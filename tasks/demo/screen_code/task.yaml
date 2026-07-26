@@ -1,0 +1,32 @@
+# The GUI task: the answer exists only as pixels.
+#
+# This is the one that makes the timing guarantee visible. The code is shipped as an
+# image in the setup stage and as text in the verify stage — so while the agent works,
+# the plaintext is not hidden anywhere in the sandbox, it is simply not there. The only
+# way to the answer is to look at the screen.
+#
+# It is also why `ale validate` cannot pass this task with a shell oracle; see oracle/.
+
+image: sandbox-base-gui
+resources: { cpus: 2, memory_mb: 2048 }
+network: { mode: block }
+timeouts: { setup: 180, agent: 600, verify: 60 }
+
+setup:
+  assets:
+    - repo: agents-last-exam/ale-tasks-assets
+      revision: e1fd49209c5173b12a0bfe3a8b951188d847e4a5
+      path: demo/screen_code/input
+      dest: /ale/input
+verify:
+  assets:
+    - repo: agents-last-exam/ale-tasks-assets
+      revision: e1fd49209c5173b12a0bfe3a8b951188d847e4a5
+      path: demo/screen_code/reference
+      dest: /ale/reference
+
+artifacts: [/ale/output]
+
+# No oracle can solve this from a shell, which is the point of the task.
+validate: { mode: manual, reason: "the answer is only on the screen; a shell oracle cannot read it" }
+metadata: { tags: [gui, smoke] }

@@ -1,41 +1,23 @@
-# ALE tasks — base template
+# ale-tasks-152
 
-The starting point for a task repository. It contains **no real tasks**: a skeleton, one
-worked example, one example kit, and the CI wiring. That emptiness is deliberate — it is
-what keeps template updates mergeable into every domain repository forever.
+The Agents' Last Exam task collection, rebuilt to the current ALE standard.
 
-## Starting a domain repository
+The name is the count we are working towards: the previous framework had 152 tasks, and
+they are being **rebuilt** here rather than adapted. Their data, prompts and scoring logic
+are source material; the structure is new. A task arrives here only once it passes
+`ale lint` and `ale validate` on its own merits.
 
-GitHub allows only one fork of a repository per organisation, so clone rather than fork
-when several domains live in the same org. The result behaves identically:
+Demo tasks first. The subject domains follow once the demo set proves the whole path.
 
-```bash
-git clone https://github.com/AgentsLastExam/ale-tasks-base.git ale-tasks-<domain>
-cd ale-tasks-<domain>
-git remote rename origin upstream
-git remote add origin <your-new-repo-url>
-git push -u origin main
-```
-
-Do **not** use GitHub's "Use this template": it creates an unrelated history, and every
-later template update then needs `--allow-unrelated-histories`.
-
-Then fill in `domain.yaml`, delete `tasks/example_task`, and write your first task:
-
-```bash
-just new-task my_first_task
-just validate
-```
-
-## Staying current
+## Staying current with the template
 
 ```bash
 git pull upstream main
 ```
 
-Template changes touch `.github/`, `Justfile`, `README.md` and the examples; your work
-lives in `tasks/` and `kits/`. The paths do not overlap, so these merges are ordinarily
-clean.
+This repository was cloned from `ale-tasks-base` and keeps it as `upstream`. Template
+changes touch `.github/`, `Justfile` and `README.md`; our work lives in `tasks/` and
+`kits/`. The paths do not overlap, so these merges are ordinarily clean.
 
 Most rule changes do not even reach here: the rules live in the `ale` tool that CI
 invokes, so tightening a lint is a version bump in `.github/workflows/ci.yml`, not a

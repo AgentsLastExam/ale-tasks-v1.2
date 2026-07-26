@@ -1,0 +1,16 @@
+# The canonical minimal task: manifest, instruction, verify, oracle. Nothing else.
+#
+# Self-contained on purpose — no assets, no kits. It is the thing a new author copies,
+# so every line in it has to be one they need.
+
+image: sandbox-base-cli
+resources: { cpus: 1, memory_mb: 512 }
+network: { mode: block }
+timeouts: { setup: 60, agent: 300, verify: 60 }
+
+artifacts: [/ale/output]
+
+params:
+  greeting: hello
+validate: { min_reward: 1.0 }
+metadata: { tags: [smoke] }
