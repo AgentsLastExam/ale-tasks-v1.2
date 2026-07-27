@@ -54,23 +54,33 @@ Two rules are worth repeating here because they are easy to get wrong:
 
 ## What the demo set covers, and what was dropped
 
-The previous framework's `demo` domain had nine tasks. Five are here; four are not, and
-the reasons are recorded so nobody re-derives them.
+The previous framework's `demo` domain had nine tasks. Six are here; three are not.
 
-| Rebuilt | Checks |
+| Task | Checks |
 |---|---|
 | `hello` | the whole path works: setup, agent, verify, a scored result |
 | `readfile_secret` | a tool result actually reached the model — the token is minted per episode and never appears in the prompt |
-| `toolcheck` | the agent's tool wiring: read, edit in place, create, execute, scored separately |
+| `tool_smoke` | **what tools this agent has, and whether they work.** The agent enumerates its own surface and exercises each one |
+| `toolcheck` | four fixed capabilities — read, edit in place, create, execute — scored from evidence on disk |
 | `netprobe` | the isolation boundary, probed as the agent rather than described |
 | `screen_code` | a desktop the agent has to look at to answer |
 
+**`tool_smoke` and `toolcheck` are not alternatives.** They answer different questions and
+both are needed:
+
+- `tool_smoke` is *discovery*. Nobody maintaining the framework knows what tools a given
+  harness exposes, and a task written against a fixed list is stale the moment a harness
+  changes. Only the agent can enumerate its own surface, so only the agent can report it —
+  the score is its own account, bought by a prompt that requires an observed return before
+  anything may be marked passed. Run against Sonnet 5 it found 24 tools, of which several
+  were ones nobody here would have thought to test.
+- `toolcheck` is *measurement*. Four capabilities every agent must have regardless of what
+  its tools are called, each verified from an effect on disk that only a working tool could
+  have produced, over values minted per episode. It cannot tell you which tool was used —
+  no task can — but it cannot be satisfied by a claim either.
+
 **Dropped:**
 
-- `tool_smoke` — replaced by `toolcheck` rather than ported. It scored the agent's own
-  report of which tools it had exercised, so an agent that claimed perfect coverage
-  without invoking anything scored full marks. Every check in `toolcheck` is an
-  observable effect on disk instead.
 - `seecheck` — `screen_code` covers it, and better: its answer is generated per episode,
   so it cannot be answered from memory of the image.
 - `apply_patch_win`, `hello_win`, `seecheck_win`, `tool_smoke_win` — Windows variants.
