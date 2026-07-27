@@ -51,3 +51,28 @@ Two rules are worth repeating here because they are easy to get wrong:
    conform to. Write those same paths literally in the instruction.
 2. **Gold answers go under `verify`.** What keeps them away from an agent is timing:
    a mount listed there is copied in during scoring and is absent while the agent works.
+
+## What the demo set covers, and what was dropped
+
+The previous framework's `demo` domain had nine tasks. Five are here; four are not, and
+the reasons are recorded so nobody re-derives them.
+
+| Rebuilt | Checks |
+|---|---|
+| `hello` | the whole path works: setup, agent, verify, a scored result |
+| `readfile_secret` | a tool result actually reached the model — the token is minted per episode and never appears in the prompt |
+| `toolcheck` | the agent's tool wiring: read, edit in place, create, execute, scored separately |
+| `netprobe` | the isolation boundary, probed as the agent rather than described |
+| `screen_code` | a desktop the agent has to look at to answer |
+
+**Dropped:**
+
+- `tool_smoke` — replaced by `toolcheck` rather than ported. It scored the agent's own
+  report of which tools it had exercised, so an agent that claimed perfect coverage
+  without invoking anything scored full marks. Every check in `toolcheck` is an
+  observable effect on disk instead.
+- `seecheck` — `screen_code` covers it, and better: its answer is generated per episode,
+  so it cannot be answered from memory of the image.
+- `apply_patch_win`, `hello_win`, `seecheck_win`, `tool_smoke_win` — Windows variants.
+  There is no Windows guest image yet; the VM backend runs Ubuntu 22.04. They will be
+  rebuilt when there is something to run them on, not before.

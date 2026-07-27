@@ -1,0 +1,22 @@
+# Does the agent's tool wiring actually work, end to end?
+#
+# Rebuilt rather than ported. The original scored the agent's own report of which tools
+# it had exercised, which means an agent that reported perfect coverage without invoking
+# anything scored full marks — a diagnostic dressed as a measurement. Every check here is
+# an observable effect on disk that only a working tool could have produced, and none of
+# the four values can be guessed: they are minted per episode.
+#
+# Partial credit is deliberate. "Reading works and editing does not" is the finding this
+# task exists to produce, and a single pass/fail would throw it away.
+
+image: sandbox-base-cli
+resources: { cpus: 1, memory_mb: 1024 }
+network: { mode: block }
+artifacts: [/ale/output]
+
+timeouts: { setup: 60, agent: 900, verify: 60 }
+
+validate: { min_reward: 1.0 }
+metadata:
+  tags: [smoke, tool-fidelity]
+  rebuilt_from: tasks/demo/tool_smoke (scored a self-report; replaced with observable evidence)
