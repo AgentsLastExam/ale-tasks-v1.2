@@ -5,6 +5,10 @@
 # the plaintext is not hidden anywhere in the sandbox, it is simply not there. The only
 # way to the answer is to look at the screen.
 #
+# Setup deletes the source image after displaying it, which is load-bearing rather than
+# tidy: an agent whose file-reading tool handles images can answer from the PNG without
+# ever looking at a screen, and did. Only pixels remain.
+#
 # It is also why `ale validate` cannot pass this task with a shell oracle; see oracle/.
 
 image: sandbox-base-gui
