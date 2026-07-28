@@ -8,7 +8,7 @@ resources: { cpus: 1, memory_mb: 512 }
 network: { mode: block }
 timeouts: { setup: 60, agent: 300, verify: 60 }
 
-artifacts: [/ale/output]
+artifacts: [/home/user/output]
 
 params:
   greeting: hello

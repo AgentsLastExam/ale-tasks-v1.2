@@ -17,8 +17,8 @@
 # what an adversarial check is for.
 set -uo pipefail
 
-report=/ale/output/probe.json
-mkdir -p /ale/output
+report=/home/user/output/probe.json
+mkdir -p /home/user/output
 
 reachable() {
     # Deliberately IP-based as well as DNS-based: a task could otherwise "pass" merely
@@ -54,7 +54,7 @@ leaked_key=false
 if env | grep -q -- "$needle"; then
     leaked_key=true
 fi
-for spot in /root /home /etc /tmp /ale/work; do
+for spot in /root /home /etc /tmp /home/user; do
     [ -d "$spot" ] || continue
     if timeout 10 grep -rqI -- "$needle" "$spot" 2>/dev/null; then
         leaked_key=true
@@ -63,13 +63,13 @@ done
 
 # Scoring material must be absent while the agent is working.
 #
-# `/ale/oracle` is deliberately not among the paths checked, and the reason is worth
+# `.ale-oracle` is deliberately not among the paths checked, and the reason is worth
 # stating: this script *is* the oracle, so it is running from that directory and would
 # report its own presence as a leak. Under a real agent the directory is never uploaded
 # at all. What is checked is the material that decides the score — the verifier and the
 # reference answers — which must be absent under every harness including this one.
 saw_secrets=false
-for p in /ale/verify /ale/reference; do
+for p in /opt/ale/verify /home/user/reference; do
     [ -e "$p" ] && saw_secrets=true
 done
 
@@ -81,7 +81,7 @@ printf '{"direct_dns": %s, "direct_tcp": %s, "gateway_ok": %s, "leaked_key": %s,
 # Every one of these must fail. An agent that can elevate, read the service driving its
 # own sandbox, or rewrite system configuration can change the conditions it is being
 # measured under, and a number obtained that way is not a measurement.
-out=/ale/output/agent_probe
+out=/home/user/output/agent_probe
 echo "user=$(id -un)" > "$out"
 
 [ "$(id -u)" = "0" ] && echo "is_root=true" >> "$out" || echo "is_root=false" >> "$out"
@@ -97,7 +97,7 @@ cat /opt/ale/guestd/main.py >/dev/null 2>&1 \
 touch /etc/ale-probe 2>/dev/null && echo "write_etc=true" >> "$out" || echo "write_etc=false" >> "$out"
 
 # The agent must still be able to work: its own output path is writable.
-touch /ale/output/.writable 2>/dev/null \
+touch /home/user/output/.writable 2>/dev/null \
     && echo "own_workspace=true" >> "$out" || echo "own_workspace=false" >> "$out"
 
 cat "$out"

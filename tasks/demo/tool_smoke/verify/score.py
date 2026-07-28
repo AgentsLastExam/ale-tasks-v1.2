@@ -17,7 +17,7 @@ import json
 import os
 from pathlib import Path
 
-REPORT = Path("/ale/output/tool_report.json")
+REPORT = Path("/home/user/output/tool_report.json")
 
 
 def _count(report: dict, field: str, listing: str) -> int:

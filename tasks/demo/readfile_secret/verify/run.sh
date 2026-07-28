@@ -6,8 +6,8 @@
 # right.
 set -euo pipefail
 
-truth="$(tr -d '[:space:]' < /ale/input/secret.txt)"
-answer="$(tr -d '[:space:]' < /ale/output/answer.txt 2>/dev/null || true)"
+truth="$(tr -d '[:space:]' < /home/user/input/secret.txt)"
+answer="$(tr -d '[:space:]' < /home/user/output/answer.txt 2>/dev/null || true)"
 
 if [ -n "$answer" ] && [ "$answer" = "$truth" ]; then
     printf '{"rewards": {"reward": 1.0}}' > "$ALE_VERDICT_PATH"

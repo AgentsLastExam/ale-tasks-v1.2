@@ -46,7 +46,7 @@ observe.
 6. Record for each tool you called whether it passed or failed, based on what you
    observed.
 7. When every available tool has been handled, write a JSON report to
-   `/ale/output/tool_report.json` with exactly this structure:
+   `/home/user/output/tool_report.json` with exactly this structure:
 
    ```json
    {

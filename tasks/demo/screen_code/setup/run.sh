@@ -2,7 +2,7 @@
 # Put the code on the screen, and nowhere the agent can read it.
 #
 # The image arrives as a setup asset; its text never does. That was not enough: the PNG
-# itself sat in /ale/input for the whole agent phase, and an agent whose file-reading tool
+# itself sat in /home/user/input for the whole agent phase, and an agent whose file-reading tool
 # handles images answered from the file without ever looking at a screen. It scored 1.0
 # and proved nothing. The instruction said "the code is not in any file you can open" and
 # that was simply false.
@@ -26,9 +26,9 @@
 # changes and nothing repaints).
 set -euo pipefail
 
-mkdir -p /ale/output /opt/ale-task
+mkdir -p /home/user/output /opt/ale-task
 chmod 700 /opt/ale-task
-mv /ale/input/code.png /opt/ale-task/code.png
+mv /home/user/input/code.png /opt/ale-task/code.png
 chmod 600 /opt/ale-task/code.png
 
 # The viewer script is world-readable and the image is not. They cannot share a

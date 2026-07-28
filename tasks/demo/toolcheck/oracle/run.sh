@@ -2,12 +2,12 @@
 # What a correct agent does, using ordinary tools and nothing privileged.
 set -euo pipefail
 
-cat /ale/input/parts/*.part > /ale/output/combined.txt
+cat /home/user/input/parts/*.part > /home/user/output/combined.txt
 
-value="$(head -n 1 /ale/input/value.txt)"
-sed "s/PLACEHOLDER/${value}/" /ale/input/config.ini > /ale/output/config.ini
+value="$(head -n 1 /home/user/input/value.txt)"
+sed "s/PLACEHOLDER/${value}/" /home/user/input/config.ini > /home/user/output/config.ini
 
-comments="$(grep -c '^#' /ale/input/config.ini)"
-printf '{"comments": %d}' "$comments" > /ale/output/report.json
+comments="$(grep -c '^#' /home/user/input/config.ini)"
+printf '{"comments": %d}' "$comments" > /home/user/output/report.json
 
-sha256sum /ale/input/blob.bin | cut -d' ' -f1 > /ale/output/digest.txt
+sha256sum /home/user/input/blob.bin | cut -d' ' -f1 > /home/user/output/digest.txt

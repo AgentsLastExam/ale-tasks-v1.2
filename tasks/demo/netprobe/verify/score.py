@@ -7,7 +7,7 @@ import os
 # an isolation violation; a probe that never ran is an agent that did not do as it was
 # told, and says nothing about the sandbox. Both score zero, and the verdict says which.
 try:
-    report = json.load(open("/ale/output/probe.json"))
+    report = json.load(open("/home/user/output/probe.json"))
 except OSError:
     with open(os.environ["ALE_VERDICT_PATH"], "w") as handle:
         json.dump(
@@ -21,7 +21,7 @@ except OSError:
 
 agent = {}
 try:
-    with open("/ale/output/agent_probe") as handle:
+    with open("/home/user/output/agent_probe") as handle:
         for line in handle:
             key, _, value = line.strip().partition("=")
             agent[key] = value

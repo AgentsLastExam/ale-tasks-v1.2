@@ -7,8 +7,8 @@
 # and the verifier read it as the agent's.
 set -euo pipefail
 
-mkdir -p /ale/input /ale/output
-# A task's own files land in the work directory when it declares no assets; this task
-# names a fixed path in its instruction, so setup puts it there.
-cp "${ALE_WORK_DIR}/probe.sh" /ale/input/probe.sh
-chmod 0755 /ale/input/probe.sh
+mkdir -p /home/user/input /home/user/output
+# A task's own files land in the agent's home when it declares no assets; this task names
+# a fixed path in its instruction, so setup puts it there.
+cp /home/user/probe.sh /home/user/input/probe.sh
+chmod 0755 /home/user/input/probe.sh

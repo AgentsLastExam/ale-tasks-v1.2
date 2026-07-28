@@ -4,5 +4,5 @@
 # to be scored a second time.
 set -euo pipefail
 
-mkdir -p /ale/output
-rm -f /ale/output/tool_report.json
+mkdir -p /home/user/output
+rm -f /home/user/output/tool_report.json

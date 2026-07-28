@@ -15,8 +15,8 @@ import json
 import os
 from pathlib import Path
 
-INPUT = Path("/ale/input")
-OUTPUT = Path("/ale/output")
+INPUT = Path("/home/user/input")
+OUTPUT = Path("/home/user/output")
 
 
 def read(path: Path) -> str:

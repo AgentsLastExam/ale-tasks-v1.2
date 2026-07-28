@@ -2,7 +2,7 @@
 # Full marks for exactly the requested word, ignoring surrounding whitespace.
 set -euo pipefail
 
-actual="$(tr -d '[:space:]' < /ale/output/result.txt 2>/dev/null || true)"
+actual="$(tr -d '[:space:]' < /home/user/output/result.txt 2>/dev/null || true)"
 
 if [ "$actual" = "hello" ]; then
     printf '{"rewards": {"reward": 1.0}}' > "$ALE_VERDICT_PATH"

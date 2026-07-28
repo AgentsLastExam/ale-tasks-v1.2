@@ -19,7 +19,7 @@
 image: sandbox-base-cli
 resources: { cpus: 1, memory_mb: 2048 }
 network: { mode: block }
-artifacts: [/ale/output]
+artifacts: [/home/user/output]
 
 timeouts: { setup: 60, agent: 1800, verify: 60 }
 
