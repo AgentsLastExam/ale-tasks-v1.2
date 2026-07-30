@@ -13,7 +13,6 @@ artifacts: [/home/user/output]
 timeouts: { setup: 60, agent: 600, verify: 60 }
 
 
-validate: { min_reward: 1.0 }
 metadata:
   tags: [smoke, tool-fidelity]
   ported_from: tasks/demo/readfile_secret (cua_bench format)

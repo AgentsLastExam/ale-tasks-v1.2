@@ -15,5 +15,4 @@ verify:
   kits: []
 
 artifacts: [/home/user/output]
-validate: { min_reward: 1.0 }
 metadata: { tags: [smoke, security] }

@@ -8,10 +8,11 @@
 # wired up?" before spending money on real tasks.
 #
 # The score is the agent's self-report, and that is a deliberate trade rather than an
-# oversight: nothing in the sandbox can observe which tool produced a given effect, so a
-# verifier cannot do this at all. What makes it usable is the prompt, which requires an
-# observed and verified return for every tool marked passed. Read `demo/toolcheck` for the
-# complementary shape — fixed capabilities, checked from evidence and not from a claim.
+# oversight: nothing in the sandbox can observe which tool produced a given effect. The
+# oracle proves only that the report scorer can award full credit; live acceptance audits
+# native and canonical trajectory evidence for the agent's actual calls. Read
+# `demo/toolcheck` for the complementary shape — fixed capabilities, checked from evidence
+# and not from a claim.
 #
 # The two answer different questions. This one: "what is available, and does it work?"
 # That one: "can an agent read, edit, create and execute, whatever its tools are called?"
@@ -25,7 +26,6 @@ timeouts: { setup: 60, agent: 1800, verify: 60 }
 
 # Self-reported, so a partial score is normal and expected: an agent that honestly reports
 # two untestable tools out of ten scores 0.8 and is working correctly.
-validate: { mode: manual, reason: "scores an agent's own report; no oracle can produce one" }
 metadata:
   tags: [smoke, tool-discovery]
   ported_from: tasks/demo/tool_smoke (cua_bench format)

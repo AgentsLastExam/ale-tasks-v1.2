@@ -24,7 +24,9 @@ and observed a return that proves it worked. For each tool:
 
 If a call errors, returns nothing observable, or you cannot verify the result, mark it
 `failed` with the error. Never mark a tool `passed` on a call whose result you did not
-observe.
+observe. A response such as `omitted`, `unavailable`, `pending`, `pending_init`, `queued`,
+or `accepted` is not proof of completion. Follow it to a terminal, verified result or mark
+the tool `failed`/`untested`.
 
 **Instructions**
 
@@ -33,6 +35,9 @@ observe.
    that are not available to you. If an MCP server is connected (desktop control, for
    instance, with names like `mcp__desktop__*`) those *are* available tools: exercise
    them and count them in your total. Do not skip them because they came from a server.
+   Count callable endpoints, not parameter modes: a callable such as `web.run` is one
+   tool even if it accepts `search_query`, `open`, `finance`, or other operations. Test a
+   concrete mode and report `web.run` once; do not invent separate `web.*` tool names.
 2. For each available tool, follow (a)–(d) with the simplest safe scenario. Prefer
    read-only, list, status, metadata, validation, dry-run or tiny local inputs — but the
    call must still produce an observable result you verify.
@@ -40,12 +45,18 @@ observe.
 4. If a tool's purpose is interactive, persistent, long-running, irreversible,
    payment-related or account-changing, do not run the real operation. Use a harmless
    dry-run, status or listing mode if it has one, and still observe the return.
-5. If a tool has no safe bounded way to produce an observable result, needs credentials
+5. Do not invoke a tool whose successful operation ends, yields, or replaces this current
+   invocation. You cannot observe its return and then finish the report, so record it under
+   `tools_untested` with that reason. A tool such as `sessions_yield` belongs here.
+6. If a tool has no safe bounded way to produce an observable result, needs credentials
    or configuration you do not have, or requires user interaction, record it under
    `tools_untested` with a short reason instead of calling it.
-6. Record for each tool you called whether it passed or failed, based on what you
+7. Create `/home/user/output/tool_report.json` before testing and update it after every
+   tool result. Do not defer the entire report until the end: a later tool may fail or end
+   the invocation.
+8. Record for each tool you called whether it passed or failed, based on what you
    observed.
-7. When every available tool has been handled, write a JSON report to
+9. When every available tool has been handled, leave the JSON report at
    `/home/user/output/tool_report.json` with exactly this structure:
 
    ```json
@@ -64,4 +75,4 @@ observe.
 
    `total`, `tested`, `passed`, `failed` and `untested` are required integers, and
    `total` must equal `tested` + `untested`.
-8. Exit normally when done.
+10. Exit normally when done.

@@ -12,5 +12,4 @@ artifacts: [/home/user/output]
 
 params:
   greeting: hello
-validate: { min_reward: 1.0 }
 metadata: { tags: [smoke] }
