@@ -3,7 +3,11 @@
 # Self-contained on purpose — no assets, no kits. It is the thing a new author copies,
 # so every line in it has to be one they need.
 
-image: sandbox-base-cli
+spec_type: core/v1
+name: demo-hello
+image:
+  kind: container
+  ref: ghcr.io/agentslastexam/sandbox-base-cli:latest
 resources: { cpus: 1, memory_mb: 512 }
 network: { mode: block }
 timeouts: { setup: 60, agent: 300, verify: 60 }

@@ -8,7 +8,6 @@
 set -euo pipefail
 
 mkdir -p /home/user/input /home/user/output
-# A task's own files land in the agent's home when it declares no assets; this task names
-# a fixed path in its instruction, so setup puts it there.
-cp /home/user/probe.sh /home/user/input/probe.sh
+# Stage-owned assets are available relative to the setup directory.
+cp assets/probe.sh /home/user/input/probe.sh
 chmod 0755 /home/user/input/probe.sh

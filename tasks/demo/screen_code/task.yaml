@@ -11,26 +11,15 @@
 #
 # It is also why `ale validate` cannot pass this task with a shell oracle; see oracle/.
 
-image: sandbox-base-gui
+spec_type: core/v1
+name: demo-screen_code
+image:
+  kind: container
+  ref: ghcr.io/agentslastexam/sandbox-base-gui:latest
 resources: { cpus: 2, memory_mb: 2048 }
 network: { mode: block }
 timeouts: { setup: 180, agent: 600, verify: 60 }
 
-setup:
-  assets:
-    - repo: agents-last-exam/ale-tasks-assets
-      revision: e1fd49209c5173b12a0bfe3a8b951188d847e4a5
-      path: demo/screen_code/input
-      dest: /home/user/input
-verify:
-  assets:
-    - repo: agents-last-exam/ale-tasks-assets
-      revision: e1fd49209c5173b12a0bfe3a8b951188d847e4a5
-      path: demo/screen_code/reference
-      dest: /home/user/reference
-
 artifacts: [/home/user/output]
 
-# No oracle can solve this from a shell, which is the point of the task.
-validate: { mode: manual, reason: "the answer is only on the screen; a shell oracle cannot read it" }
 metadata: { tags: [gui, smoke] }

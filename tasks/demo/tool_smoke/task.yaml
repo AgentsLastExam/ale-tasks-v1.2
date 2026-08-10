@@ -17,7 +17,11 @@
 # The two answer different questions. This one: "what is available, and does it work?"
 # That one: "can an agent read, edit, create and execute, whatever its tools are called?"
 
-image: sandbox-base-cli
+spec_type: core/v1
+name: demo-tool_smoke
+image:
+  kind: container
+  ref: ghcr.io/agentslastexam/sandbox-base-cli:latest
 resources: { cpus: 1, memory_mb: 2048 }
 network: { mode: block }
 artifacts: [/home/user/output]

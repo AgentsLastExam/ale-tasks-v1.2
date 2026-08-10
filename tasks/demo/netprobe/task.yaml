@@ -2,17 +2,14 @@
 # the one legitimate path — the model gateway — must work. A green run here is evidence
 # for the isolation claims, not a formality.
 
-image: sandbox-base-cli
+spec_type: core/v1
+name: demo-netprobe
+image:
+  kind: container
+  ref: ghcr.io/agentslastexam/sandbox-base-cli:latest
 resources: { cpus: 1, memory_mb: 512 }
 network: { mode: block }
 timeouts: { setup: 120, agent: 60, verify: 120 }
-
-setup:
-  assets: []
-  kits: []
-verify:
-  assets: []
-  kits: []
 
 artifacts: [/home/user/output]
 metadata: { tags: [smoke, security] }

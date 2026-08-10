@@ -13,7 +13,11 @@
 # Partial credit is deliberate. "Reading works and editing does not" is the finding this
 # task exists to produce, and a single pass/fail would throw it away.
 
-image: sandbox-base-cli
+spec_type: core/v1
+name: demo-toolcheck
+image:
+  kind: container
+  ref: ghcr.io/agentslastexam/sandbox-base-cli:latest
 resources: { cpus: 1, memory_mb: 1024 }
 network: { mode: block }
 artifacts: [/home/user/output]
