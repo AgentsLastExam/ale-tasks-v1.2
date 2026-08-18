@@ -15,7 +15,7 @@ spec_type: core/v1
 name: demo-screen_code
 image:
   kind: container
-  ref: ghcr.io/agentslastexam/sandbox-base-gui:latest
+  ref: ghcr.io/agentslastexam/container-ubuntu22-base:latest
 resources: { cpus: 2, memory_mb: 2048 }
 network: { mode: block }
 timeouts: { setup: 180, agent: 600, verify: 60 }

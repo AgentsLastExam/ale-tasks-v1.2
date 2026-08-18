@@ -9,7 +9,7 @@ spec_type: core/v1
 name: demo-readfile_secret
 image:
   kind: container
-  ref: ghcr.io/agentslastexam/sandbox-base-cli:latest
+  ref: ghcr.io/agentslastexam/container-ubuntu22-base:latest
 resources: { cpus: 1, memory_mb: 1024 }
 network: { mode: block }
 artifacts: [/home/user/output]
