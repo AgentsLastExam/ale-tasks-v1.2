@@ -1,5 +1,5 @@
 import json
-import re
+import math
 from pathlib import Path
 
 from ale_verify import CheckResult, Verification
@@ -29,29 +29,45 @@ reference_payloads = {
 }
 report = score_submission(output_payloads, reference_payloads)
 
-evidence_keys = {
-    "tier1": ("tier1_terminal_prices_f8",),
-    "tier2": ("tier2_terminal_prices_f8", "tier2_exercise_boundary_f8"),
-    "tier3": (
-        "tier3_terminal_basket_f8",
-        "tier3_correlated_normals_f8",
-        "tier3_stop_times_i8",
-    ),
-}
 try:
     submitted_evidence = json.loads((OUTPUT / "computation_evidence.json").read_text())
 except (OSError, ValueError):
     submitted_evidence = {}
 expected_evidence = json.loads((REFERENCE / "computation_evidence.json").read_text())
-digest_pattern = re.compile(r"sha256:[0-9a-f]{64}\Z")
+
+
+def numeric_vector(key: str, length: int, tolerance: float) -> bool:
+    actual = submitted_evidence.get(key)
+    expected = expected_evidence[key]
+    if not isinstance(actual, list) or len(actual) != length:
+        return False
+    if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in actual):
+        return False
+    values = [float(x) for x in actual]
+    return all(math.isfinite(x) for x in values) and all(
+        abs(a - e) <= tolerance for a, e in zip(values, expected)
+    )
 
 
 def evidence_passes(tier: str) -> bool:
-    return all(
-        isinstance(submitted_evidence.get(key), str)
-        and digest_pattern.fullmatch(submitted_evidence[key]) is not None
-        and submitted_evidence[key] == expected_evidence[key]
-        for key in evidence_keys[tier]
+    if tier == "tier1":
+        return numeric_vector("tier1_terminal_summary", 7, 1e-6)
+    if tier == "tier2":
+        return (
+            numeric_vector("tier2_terminal_summary", 7, 1e-6)
+            and numeric_vector("tier2_boundary_summary", 7, 0.02)
+        )
+    histogram_ok = numeric_vector("tier3_stop_time_histogram", 101, 0.002)
+    if histogram_ok:
+        actual_histogram = submitted_evidence["tier3_stop_time_histogram"]
+        expected_histogram = expected_evidence["tier3_stop_time_histogram"]
+        histogram_ok = sum(abs(float(a) - e) for a, e in zip(actual_histogram, expected_histogram)) <= 0.02
+    return (
+        numeric_vector("tier3_terminal_basket_summary", 7, 1e-6)
+        and numeric_vector("tier3_correlated_normal_means", 5, 1e-6)
+        and numeric_vector("tier3_correlated_normal_stds", 5, 1e-6)
+        and numeric_vector("tier3_correlated_normal_correlation", 25, 1e-6)
+        and histogram_ok
     )
 
 

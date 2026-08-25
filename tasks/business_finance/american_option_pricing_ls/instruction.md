@@ -14,17 +14,19 @@ Tier 1 and Tier 2 together earn half credit. All three tiers are required for fu
 
 All deliverables must be written under `/home/user/output`. You may place implementation files there as well, but only the three artifacts above are required.
 
-`computation_evidence.json` must contain SHA-256 digests of canonical intermediate arrays. For floating arrays, first apply `numpy.round(value, 10)`, convert with `numpy.asarray(..., dtype="<f8", order="C")`, and make the result C-contiguous. For stop times, convert with `numpy.asarray(value, dtype="<i8", order="C")` and make it C-contiguous. Hash `array.tobytes(order="C")`. Use lowercase `sha256:<64 hex>` strings with this schema:
+`computation_evidence.json` must contain numerical fingerprints of intermediate arrays. Define `summary(x)` as `[mean, std, q01, q10, q50, q90, q99]`, using NumPy population standard deviation (`ddof=0`) and `numpy.quantile(x, [0.01, 0.10, 0.50, 0.90, 0.99])`. Use this schema:
 
 ```json
 {
-  "tier1_terminal_prices_f8": "sha256:...",
-  "tier2_terminal_prices_f8": "sha256:...",
-  "tier2_exercise_boundary_f8": "sha256:...",
-  "tier3_terminal_basket_f8": "sha256:...",
-  "tier3_correlated_normals_f8": "sha256:...",
-  "tier3_stop_times_i8": "sha256:..."
+  "tier1_terminal_summary": [7 finite numbers],
+  "tier2_terminal_summary": [7 finite numbers],
+  "tier2_boundary_summary": [7 finite numbers],
+  "tier3_terminal_basket_summary": [7 finite numbers],
+  "tier3_correlated_normal_means": [5 finite numbers],
+  "tier3_correlated_normal_stds": [5 finite numbers],
+  "tier3_correlated_normal_correlation": [25 finite numbers, row-major 5x5],
+  "tier3_stop_time_histogram": [101 finite numbers]
 }
 ```
 
-Here, terminal-price and terminal-basket arrays are in path order, `tier3_correlated_normals_f8` is the complete `(n_paths, n_steps, n_assets)` correlated-normal array, and stop times are the integer exercise-step indices returned by backward induction. These evidence values are required for the corresponding tiers and are checked against protected fixed-seed references.
+For `tier2_boundary_summary`, apply `summary` only to finite boundary entries. Compute correlated-normal means and population standard deviations over the path and time axes. Compute the correlation matrix with `numpy.corrcoef(Z_corr.reshape(-1, 5), rowvar=False)` and flatten it in C row-major order. Compute the stop-time histogram with `numpy.bincount(stop_time, minlength=101) / n_paths`; its indices are exercise steps 0 through 100. These evidence values are checked against protected fixed-seed references with numerical tolerances, so equivalent vectorized operation orders are accepted.

@@ -14,7 +14,6 @@ Author: reference implementation for Agent-HLE task 14.
 """
 
 import json
-import hashlib
 import time
 import numpy as np
 from scipy.stats import norm
@@ -23,10 +22,10 @@ from pathlib import Path
 EVIDENCE = {}
 
 
-def evidence_hash(name, value, dtype):
-    canonical = np.round(value, 10) if dtype == "<f8" else value
-    array = np.ascontiguousarray(np.asarray(canonical, dtype=dtype, order="C"))
-    EVIDENCE[name] = "sha256:" + hashlib.sha256(array.tobytes(order="C")).hexdigest()
+def summary(value):
+    array = np.asarray(value, dtype=float)
+    quantiles = np.quantile(array, [0.01, 0.10, 0.50, 0.90, 0.99])
+    return [float(np.mean(array)), float(np.std(array)), *[float(x) for x in quantiles]]
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +55,7 @@ def mc_european_put(S0, K, r, sigma, T, n_paths, seed):
     rng = np.random.default_rng(seed)
     Z = rng.standard_normal(n_paths)
     ST = S0 * np.exp((r - 0.5 * sigma**2) * T + sigma * np.sqrt(T) * Z)
-    evidence_hash("tier1_terminal_prices_f8", ST, "<f8")
+    EVIDENCE["tier1_terminal_summary"] = summary(ST)
     payoffs = np.maximum(K - ST, 0.0)
     price = np.exp(-r * T) * np.mean(payoffs)
     se = np.exp(-r * T) * np.std(payoffs) / np.sqrt(n_paths)
@@ -200,7 +199,7 @@ def longstaff_schwartz(paths, K, r, T, poly_degree=3):
         if exercise.any():
             exercise_boundary[t] = np.max(S_t[exercise_indices])
         else:
-            exercise_boundary[t] = 0.0
+            exercise_boundary[t] = np.nan
 
     # Discount all cashflows to time 0
     discounted = cashflows * np.exp(-r * dt * stop_time)
@@ -225,11 +224,11 @@ def run_tier2():
 
     # Simulate paths
     paths = simulate_gbm_paths(S0, r, sigma, T, n_steps, n_paths, seed)
-    evidence_hash("tier2_terminal_prices_f8", paths[:, -1], "<f8")
+    EVIDENCE["tier2_terminal_summary"] = summary(paths[:, -1])
 
     # Longstaff-Schwartz
     am_price, am_se, ex_boundary = longstaff_schwartz(paths, K, r, T, poly_degree)
-    evidence_hash("tier2_exercise_boundary_f8", ex_boundary, "<f8")
+    EVIDENCE["tier2_boundary_summary"] = summary(ex_boundary[np.isfinite(ex_boundary)])
 
     # European put from same paths (for early-exercise premium calculation)
     payoff_T = np.maximum(K - paths[:, -1], 0.0)
@@ -575,18 +574,24 @@ def run_tier3():
     print("Tier 3  Simulating correlated GBM paths...")
     paths, Z_corr = simulate_correlated_gbm(S0_vec, r, sigma_vec, T,
                                              n_steps, n_paths, rho, seed)
-    evidence_hash("tier3_correlated_normals_f8", Z_corr, "<f8")
+    EVIDENCE["tier3_correlated_normal_means"] = [float(x) for x in np.mean(Z_corr, axis=(0, 1))]
+    EVIDENCE["tier3_correlated_normal_stds"] = [float(x) for x in np.std(Z_corr, axis=(0, 1))]
+    EVIDENCE["tier3_correlated_normal_correlation"] = [
+        float(x) for x in np.corrcoef(Z_corr.reshape(-1, n_assets), rowvar=False).ravel()
+    ]
 
     # Longstaff-Schwartz for basket
     print("Tier 3  Running Longstaff-Schwartz...")
     am_price, am_se, stop_time = longstaff_schwartz_basket(
         paths, weights, K, r, T, poly_degree)
-    evidence_hash("tier3_stop_times_i8", stop_time, "<i8")
+    EVIDENCE["tier3_stop_time_histogram"] = [
+        float(x) for x in np.bincount(stop_time, minlength=n_steps + 1) / n_paths
+    ]
 
     # European basket put from same paths
     w = np.array(weights)
     basket_T = paths[:, -1, :] @ w
-    evidence_hash("tier3_terminal_basket_f8", basket_T, "<f8")
+    EVIDENCE["tier3_terminal_basket_summary"] = summary(basket_T)
     euro_payoff = np.maximum(K - basket_T, 0.0)
     euro_mc = np.exp(-r * T) * np.mean(euro_payoff)
     early_ex_premium = am_price - euro_mc
