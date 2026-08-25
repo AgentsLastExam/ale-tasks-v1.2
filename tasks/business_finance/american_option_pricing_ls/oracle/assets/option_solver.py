@@ -206,7 +206,7 @@ def longstaff_schwartz(paths, K, r, T, poly_degree=3):
     price = np.mean(discounted)
     se = np.std(discounted) / np.sqrt(n_paths)
 
-    return price, se, exercise_boundary
+    return price, se, exercise_boundary, stop_time
 
 
 def run_tier2():
@@ -227,8 +227,11 @@ def run_tier2():
     EVIDENCE["tier2_terminal_summary"] = summary(paths[:, -1])
 
     # Longstaff-Schwartz
-    am_price, am_se, ex_boundary = longstaff_schwartz(paths, K, r, T, poly_degree)
+    am_price, am_se, ex_boundary, stop_time = longstaff_schwartz(paths, K, r, T, poly_degree)
     EVIDENCE["tier2_boundary_summary"] = summary(ex_boundary[np.isfinite(ex_boundary)])
+    EVIDENCE["tier2_stop_time_histogram"] = [
+        float(x) for x in np.bincount(stop_time, minlength=n_steps + 1) / n_paths
+    ]
 
     # European put from same paths (for early-exercise premium calculation)
     payoff_T = np.maximum(K - paths[:, -1], 0.0)

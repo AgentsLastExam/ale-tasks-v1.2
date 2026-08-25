@@ -2,7 +2,7 @@
 
 Implement the three-tier numerical benchmark described in `/home/user/task/problem_spec.md`. Read that specification in full before implementing the solver.
 
-Produce these two artifacts:
+Produce these three artifacts:
 
 - `/home/user/output/results.json`
 - `/home/user/output/exercise_boundary_tier2.npy`
@@ -21,6 +21,7 @@ All deliverables must be written under `/home/user/output`. You may place implem
   "tier1_terminal_summary": [7 finite numbers],
   "tier2_terminal_summary": [7 finite numbers],
   "tier2_boundary_summary": [7 finite numbers],
+  "tier2_stop_time_histogram": [101 finite numbers],
   "tier3_terminal_basket_summary": [7 finite numbers],
   "tier3_correlated_normal_means": [5 finite numbers],
   "tier3_correlated_normal_stds": [5 finite numbers],
@@ -29,4 +30,4 @@ All deliverables must be written under `/home/user/output`. You may place implem
 }
 ```
 
-For `tier2_boundary_summary`, apply `summary` only to finite boundary entries. Compute correlated-normal means and population standard deviations over the path and time axes. Compute the correlation matrix with `numpy.corrcoef(Z_corr.reshape(-1, 5), rowvar=False)` and flatten it in C row-major order. Compute the stop-time histogram with `numpy.bincount(stop_time, minlength=101) / n_paths`; its indices are exercise steps 0 through 100. These evidence values are checked against protected fixed-seed references with numerical tolerances, so equivalent vectorized operation orders are accepted.
+For `tier2_boundary_summary`, apply `summary` only to finite boundary entries. Compute correlated-normal means and population standard deviations over the path and time axes. Compute the correlation matrix with `numpy.corrcoef(Z_corr.reshape(-1, 5), rowvar=False)` and flatten it in C row-major order. For each tier's stop-time histogram, use `numpy.bincount(stop_time, minlength=101) / n_paths`; its indices are exercise steps 0 through 100. Evidence is compared distributionally with Monte Carlo-scale tolerances, so valid RNG call shapes, batching strategies, and vectorized operation orders are accepted.

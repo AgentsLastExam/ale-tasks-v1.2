@@ -36,7 +36,7 @@ except (OSError, ValueError):
 expected_evidence = json.loads((REFERENCE / "computation_evidence.json").read_text())
 
 
-def numeric_vector(key: str, length: int, tolerance: float) -> bool:
+def numeric_vector(key: str, length: int, tolerances: float | list[float]) -> bool:
     actual = submitted_evidence.get(key)
     expected = expected_evidence[key]
     if not isinstance(actual, list) or len(actual) != length:
@@ -44,30 +44,37 @@ def numeric_vector(key: str, length: int, tolerance: float) -> bool:
     if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in actual):
         return False
     values = [float(x) for x in actual]
-    return all(math.isfinite(x) for x in values) and all(
-        abs(a - e) <= tolerance for a, e in zip(values, expected)
+    limits = [float(tolerances)] * length if isinstance(tolerances, (int, float)) else tolerances
+    return len(limits) == length and all(math.isfinite(x) for x in values) and all(
+        abs(a - e) <= limit for a, e, limit in zip(values, expected, limits)
     )
+
+
+def histogram_matches(key: str, bin_tolerance: float, l1_tolerance: float) -> bool:
+    if not numeric_vector(key, 101, bin_tolerance):
+        return False
+    actual = submitted_evidence[key]
+    expected = expected_evidence[key]
+    return abs(sum(float(x) for x in actual) - 1.0) <= 1e-6 and sum(
+        abs(float(a) - e) for a, e in zip(actual, expected)
+    ) <= l1_tolerance
 
 
 def evidence_passes(tier: str) -> bool:
     if tier == "tier1":
-        return numeric_vector("tier1_terminal_summary", 7, 1e-6)
+        return numeric_vector("tier1_terminal_summary", 7, [0.25, 0.20, 0.80, 0.40, 0.30, 0.50, 1.00])
     if tier == "tier2":
         return (
-            numeric_vector("tier2_terminal_summary", 7, 1e-6)
-            and numeric_vector("tier2_boundary_summary", 7, 0.02)
+            numeric_vector("tier2_terminal_summary", 7, [0.25, 0.20, 0.80, 0.40, 0.30, 0.50, 1.00])
+            and numeric_vector("tier2_boundary_summary", 7, 1.5)
+            and histogram_matches("tier2_stop_time_histogram", 0.012, 0.20)
         )
-    histogram_ok = numeric_vector("tier3_stop_time_histogram", 101, 0.002)
-    if histogram_ok:
-        actual_histogram = submitted_evidence["tier3_stop_time_histogram"]
-        expected_histogram = expected_evidence["tier3_stop_time_histogram"]
-        histogram_ok = sum(abs(float(a) - e) for a, e in zip(actual_histogram, expected_histogram)) <= 0.02
     return (
-        numeric_vector("tier3_terminal_basket_summary", 7, 1e-6)
-        and numeric_vector("tier3_correlated_normal_means", 5, 1e-6)
-        and numeric_vector("tier3_correlated_normal_stds", 5, 1e-6)
-        and numeric_vector("tier3_correlated_normal_correlation", 25, 1e-6)
-        and histogram_ok
+        numeric_vector("tier3_terminal_basket_summary", 7, [0.15, 0.10, 0.50, 0.25, 0.20, 0.30, 0.60])
+        and numeric_vector("tier3_correlated_normal_means", 5, 0.001)
+        and numeric_vector("tier3_correlated_normal_stds", 5, 0.001)
+        and numeric_vector("tier3_correlated_normal_correlation", 25, 0.001)
+        and histogram_matches("tier3_stop_time_histogram", 0.007, 0.10)
     )
 
 
