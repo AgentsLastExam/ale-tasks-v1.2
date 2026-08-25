@@ -1,0 +1,21 @@
+spec_type: core/v1
+name: business-finance-american-option-pricing-ls
+environment: core/standard
+image:
+  kind: container
+resources:
+  cpus: 4
+  memory_mb: 6144
+  storage_mb: 2048
+  gpus: 0
+  sudo: false
+network:
+  mode: block
+timeouts:
+  setup: 60
+  agent: 28800
+  verify: 300
+artifacts:
+  - /home/user/output
+metadata:
+  tags: [business-finance, monte-carlo, numerical-computing]
