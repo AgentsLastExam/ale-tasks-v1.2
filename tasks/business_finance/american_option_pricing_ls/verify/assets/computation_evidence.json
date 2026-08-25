@@ -1,0 +1,8 @@
+{
+  "tier1_terminal_prices_f8": "sha256:25a85efd900d5673a296127468596bd9ca88d3d260dfc6d172ede4795d87c2cf",
+  "tier2_exercise_boundary_f8": "sha256:2302462688c615a225f35b9f2eb210100a20e1045aaa62d4e1d461f3a38203ca",
+  "tier2_terminal_prices_f8": "sha256:56ea175de1315153563e82444f35f9a4a7cc764c6cee9259959916a17e2d4356",
+  "tier3_correlated_normals_f8": "sha256:e5f5f9b68a0269b74091e215ad1d0e1a2f51028b238d6cb525900d5968f26546",
+  "tier3_stop_times_i8": "sha256:6337b47bb589402fbc71121b9df9c20731f6bbd359f189cb7fc64496d178fed8",
+  "tier3_terminal_basket_f8": "sha256:d8cc7cfca7003301207f9fd49a42838c3fbc333b7dcc2014a6b2d406ce1810aa"
+}

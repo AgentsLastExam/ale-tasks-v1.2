@@ -14,10 +14,19 @@ Author: reference implementation for Agent-HLE task 14.
 """
 
 import json
+import hashlib
 import time
 import numpy as np
 from scipy.stats import norm
 from pathlib import Path
+
+EVIDENCE = {}
+
+
+def evidence_hash(name, value, dtype):
+    canonical = np.round(value, 10) if dtype == "<f8" else value
+    array = np.ascontiguousarray(np.asarray(canonical, dtype=dtype, order="C"))
+    EVIDENCE[name] = "sha256:" + hashlib.sha256(array.tobytes(order="C")).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -47,6 +56,7 @@ def mc_european_put(S0, K, r, sigma, T, n_paths, seed):
     rng = np.random.default_rng(seed)
     Z = rng.standard_normal(n_paths)
     ST = S0 * np.exp((r - 0.5 * sigma**2) * T + sigma * np.sqrt(T) * Z)
+    evidence_hash("tier1_terminal_prices_f8", ST, "<f8")
     payoffs = np.maximum(K - ST, 0.0)
     price = np.exp(-r * T) * np.mean(payoffs)
     se = np.exp(-r * T) * np.std(payoffs) / np.sqrt(n_paths)
@@ -215,9 +225,11 @@ def run_tier2():
 
     # Simulate paths
     paths = simulate_gbm_paths(S0, r, sigma, T, n_steps, n_paths, seed)
+    evidence_hash("tier2_terminal_prices_f8", paths[:, -1], "<f8")
 
     # Longstaff-Schwartz
     am_price, am_se, ex_boundary = longstaff_schwartz(paths, K, r, T, poly_degree)
+    evidence_hash("tier2_exercise_boundary_f8", ex_boundary, "<f8")
 
     # European put from same paths (for early-exercise premium calculation)
     payoff_T = np.maximum(K - paths[:, -1], 0.0)
@@ -563,15 +575,18 @@ def run_tier3():
     print("Tier 3  Simulating correlated GBM paths...")
     paths, Z_corr = simulate_correlated_gbm(S0_vec, r, sigma_vec, T,
                                              n_steps, n_paths, rho, seed)
+    evidence_hash("tier3_correlated_normals_f8", Z_corr, "<f8")
 
     # Longstaff-Schwartz for basket
     print("Tier 3  Running Longstaff-Schwartz...")
     am_price, am_se, stop_time = longstaff_schwartz_basket(
         paths, weights, K, r, T, poly_degree)
+    evidence_hash("tier3_stop_times_i8", stop_time, "<i8")
 
     # European basket put from same paths
     w = np.array(weights)
     basket_T = paths[:, -1, :] @ w
+    evidence_hash("tier3_terminal_basket_f8", basket_T, "<f8")
     euro_payoff = np.maximum(K - basket_T, 0.0)
     euro_mc = np.exp(-r * T) * np.mean(euro_payoff)
     early_ex_premium = am_price - euro_mc
@@ -657,6 +672,8 @@ def main():
 
     # Save exercise boundary for Tier 2
     np.save(output_dir / "exercise_boundary_tier2.npy", t2_boundary)
+    with open(output_dir / "computation_evidence.json", "w") as f:
+        json.dump(EVIDENCE, f, indent=2, sort_keys=True)
 
     # Summary
     print("\n" + "=" * 60)
