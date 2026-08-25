@@ -22,7 +22,8 @@ TIER1_TOLERANCES = {
 TIER2_PRICE_TOLERANCE = 0.20
 TIER3_PRICE_TOLERANCE = 0.30
 SEEDED_MC_TOLERANCE = 1e-6
-GREEK_FACTOR_LIMIT = 3.0
+DELTA_ABS_TOLERANCE = 0.002
+VEGA_ABS_TOLERANCE = 0.15
 BOUNDARY_MIN = 70.0
 BOUNDARY_MAX = 115.0
 
@@ -352,13 +353,19 @@ def _validate_tier3(results: dict[str, Any], reference: dict[str, Any]) -> TierR
         ref_deltas = _float_list(ref["deltas"], "reference.tier3.deltas", 5)
         ref_vegas = _float_list(ref["vegas"], "reference.tier3.vegas", 5)
         for idx, (actual, target) in enumerate(zip(deltas, ref_deltas)):
-            ratio = abs(actual) / max(abs(target), 1e-12)
-            if ratio < 1.0 / GREEK_FACTOR_LIMIT or ratio > GREEK_FACTOR_LIMIT:
-                return _fail(f"tier3 delta[{idx}] is outside the allowed factor-{GREEK_FACTOR_LIMIT} band", ratio=ratio)
+            error = abs(actual - target)
+            if error > DELTA_ABS_TOLERANCE:
+                return _fail(
+                    f"tier3 delta[{idx}] differs from the pathwise reference by {error:.6g} > {DELTA_ABS_TOLERANCE}",
+                    delta_abs_error=error,
+                )
         for idx, (actual, target) in enumerate(zip(vegas, ref_vegas)):
-            ratio = abs(actual) / max(abs(target), 1e-12)
-            if ratio < 1.0 / GREEK_FACTOR_LIMIT or ratio > GREEK_FACTOR_LIMIT:
-                return _fail(f"tier3 vega[{idx}] is outside the allowed factor-{GREEK_FACTOR_LIMIT} band", ratio=ratio)
+            error = abs(actual - target)
+            if error > VEGA_ABS_TOLERANCE:
+                return _fail(
+                    f"tier3 vega[{idx}] differs from the pathwise reference by {error:.6g} > {VEGA_ABS_TOLERANCE}",
+                    vega_abs_error=error,
+                )
 
         weights = _float_list(tier["weights"], "tier3.weights", 5)
         s0 = _float_list(tier["S0"], "tier3.S0", 5)
