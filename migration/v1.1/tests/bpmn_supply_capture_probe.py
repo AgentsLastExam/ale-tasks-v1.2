@@ -21,6 +21,7 @@ from types import SimpleNamespace
 
 import yaml
 
+from ale.core.errors import ArtifactTransferError
 from ale.core.sandbox import OperatingSystem
 from ale.run.episode import _Artifacts
 
@@ -172,6 +173,13 @@ async def check_case(name, mutate, expected):
 
         live = migrated_score()
         assert source_score == live == expected, (name, source_score, live, expected)
+        if not output.exists():
+            try:
+                await _Artifacts(temp / "without-opt-in").collect(sandbox, str(output), "result")
+            except ArtifactTransferError:
+                pass
+            else:
+                raise AssertionError(f"{name}: missing output should fail without the opt-in")
         manifest = yaml.safe_load((task / "task.yaml").read_text())
         sink = _Artifacts(temp / "run")
         await sink.collect(
