@@ -2297,7 +2297,12 @@ Known migration issues under investigation:
   both agents inspected the video and rulebook and produced eight credited rows,
   but chose different elements and values. The Docker scorer rejected its third
   row. Poppler is 22.02.0-2ubuntu0.12 in Docker versus 22.02.0-2ubuntu0.14 on
-  the original VM; asset publication and broader parity checks remain.
+  the original VM; asset publication and broader parity checks remain. The
+  source's only task is named `variant_1` even though it is list index 0.
+  Its updated verifier preserves the missing-reference error and selects the
+  scored workbook. Nine local wrapper/capture comparisons passed with a scorer
+  spy; the updated Task still needs real workbook and Docker validation. Its
+  artifact handling requires ALE PRs #15, #25 and #26.
 - Asset publication requires authorized access to the private `agents-last-exam`
   Hugging Face asset dataset and Git LFS. Local materialized assets are not committed.
 - The A/B analysis agent scored 0.8 versus the historical VM's 1.0 because its
