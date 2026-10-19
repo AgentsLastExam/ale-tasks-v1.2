@@ -28,6 +28,8 @@ deterministic oracle reconstruction.
 | `health_medicine/flusight_offline_hosp_forecast_2024_12_14` | [#17](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/17) | `509870d85397c85f2e8cab7db6f2d47daf0de7f7` |
 | `health_medicine/ct_geometry_calibration_catphan` | [#18](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/18) | `78e61207e1495ab97e49e3732bc6bda5c3cda217` |
 | `physical_sciences/hst_acs_wfc_visit_reduction` | [#19](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/19) | `55d4c9aca8e86b931429324fd8f99585b2b396fb` |
+| `computing_math/dit_pipeline_cfg_alignment_fid_256_001` | [#20](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/20) | `7c4787e619cfef96f34f39d182d6d6cc1c610ed9` |
+| `computing_math/cp_test_gen_1` | [#21](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/21) | `34efff6ff2c9fb7ee1921ba6ed44ca3ec92bd822` |
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches

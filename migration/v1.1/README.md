@@ -1023,8 +1023,8 @@ Known migration issues under investigation:
   VM's 1.0. The checked-in manifest's `task_prompt.md` hash differs from the
   actual VM input, but the Docker file matches the VM trajectory verbatim.
   A fresh Codex/Astra-high Docker run also scored 1.0, passing all five cases;
-  it used a local repair and ran its own guidance and scheduler tests. Assets
-  are unpublished.
+  it used a local repair and ran its own guidance and scheduler tests. A private
+  asset draft has been pulled and checked; final publication remains.
 
 - `cailian_road_highway_alignment_2` is a Linux VM draft with the original
   eight task inputs and native FreeCAD/Road scoring code. On the local probe
@@ -1862,8 +1862,9 @@ Known migration issues under investigation:
   matched on 0, 0.5 and 1.0 scores, missing paths, invalid generators and links.
   This does not rerun the original time-limited judge and requires ALE PRs #15
   and #25. Full revalidation of this revision, a complete oracle, a same-agent
-  comparison, private asset publication and repeated VM/Docker time-limited
-  verdict comparisons remain. Two separate valid synthetic inputs each produce
+  comparison, final asset publication and repeated VM/Docker time-limited
+  verdict comparisons remain. A private asset draft has been pulled and checked.
+  Two separate valid synthetic inputs each produce
   two distinct answers according to the checksum-pinned original reference but
   only one according to the original `c` and `e` submissions, respectively.
   `migration/v1.1/tests/cp_hash_collision_probe.py` compiles and checks those
@@ -2419,8 +2420,8 @@ Known migration issues under investigation:
   against the decrypted v1.1 reference. A clean Task copy passed Docker
   validation with untouched 0 and reference-copying oracle 1 (`validate-836cc19f`)
   using separate solver and verifier images. The historical VM and fresh Docker
-  Codex/Astra-high trials both scored 1. Authorized Google Cloud access and
-  private ALE asset publication remain necessary.
+  Codex/Astra-high trials both scored 1. A private asset draft has been pulled
+  and checked; final publication and current-revision revalidation remain.
 - `flusight_offline_hosp_forecast_2024_12_14` reconstructs the historical
   snapshot, runtime manifests, wrappers and protected forecast scorer from
   hash-pinned original bucket objects. A clean Task copy passed Docker
