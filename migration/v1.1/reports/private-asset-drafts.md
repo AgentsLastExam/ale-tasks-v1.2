@@ -1,11 +1,11 @@
 # Private asset drafts
 
 These task-scoped drafts belong to the private `agents-last-exam/ale-tasks-152`
-dataset. Each contains only the owning task's stage assets. The source Task
-files at `ed89ff6d84cdac7f4708f7d921cde2a6f4d8cc38` match the imported source
-used for their prior tests. Every listed asset revision was pulled into a clean
-worktree and checked against the task's pinned hashes or its deterministic
-oracle reconstruction.
+dataset. Each contains only the owning task's stage assets. Unless noted below,
+the source Task files at `ed89ff6d84cdac7f4708f7d921cde2a6f4d8cc38` match the
+imported source used for their prior tests. Every listed asset revision was pulled
+into a clean worktree and checked against the task's pinned hashes or its
+deterministic oracle reconstruction.
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
@@ -27,6 +27,11 @@ oracle reconstruction.
 | `engineering/power_10kv_feeder_reliability_001` | [#16](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/16) | `0e32e1833cc7bd31dcd9365127132bbac673f55c` |
 | `health_medicine/flusight_offline_hosp_forecast_2024_12_14` | [#17](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/17) | `509870d85397c85f2e8cab7db6f2d47daf0de7f7` |
 | `health_medicine/ct_geometry_calibration_catphan` | [#18](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/18) | `78e61207e1495ab97e49e3732bc6bda5c3cda217` |
+| `physical_sciences/hst_acs_wfc_visit_reduction` | [#19](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/19) | `55d4c9aca8e86b931429324fd8f99585b2b396fb` |
+
+The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
+which makes its reference-replay probe reproducible. Its pulled oracle matches
+the probe regenerated from the pinned reference assets.
 
 The draft commits are not on the dataset's main branch. A clean checkout must
 select the specific asset revision until publication is complete. These checks

@@ -1439,8 +1439,8 @@ Known migration issues under investigation:
   the original zero or error for missing output, input and software directories.
   An unrelated dangling link in an included input still causes capture failure,
   although the original may return zero; this remains unresolved. The changed
-  verifier and manifest still need fresh Docker validation and a model run;
-  asset publication also remains.
+  verifier and manifest still need fresh Docker validation and a model run. A
+  private asset draft has been pulled and checked; final publication remains.
 
 - `phonon_dispersion_thermodynamics` stages the original problem, optional
   runtime manifest and private numerical reference with the unchanged scorer.
