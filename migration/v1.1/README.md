@@ -71,6 +71,11 @@ including missing outputs, a linked scored file and malformed outputs. The
 local Sandbox substitute approximates QEMU's file enumeration; it does not
 exercise the real QEMU provider. QEMU integration and a full Task run are
 pending. VM path filtering is not enabled by this change.
+The Linux VM `bpmn_category_governance_restructuring_l3` draft uses the same
+opt-in. Four local source, verifier and capture comparisons cover missing and
+partial output and the missing-scenario error, including their check order;
+they do not exercise QEMU or the Flowable suite. Both VM Tasks require the
+proposed engine change and fresh QEMU validation.
 
 The power-feeder, TCGA-LUAD, yeast and SSE drafts also require ALE PR
 [#26](https://github.com/AgentsLastExam/ale/pull/26), which can preserve a
