@@ -24,6 +24,9 @@ oracle reconstruction.
 | `computing_math/ranking_node_feature_parity_recovery_instance_1` | [#13](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/13) | `fc025041c68c404136638e8a756c0b8c0c863275` |
 | `health_medicine/simglucose_safe_basal_control_instance_1` | [#14](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/14) | `a33a6acc9f54e67d5f43d0f0f95b28239de780ab` |
 | `business_finance/basel_operational_risk_bia_cn` | [#15](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/15) | `a639d9ea45429a3e1e8173015fb1f8170fb7e722` |
+| `engineering/power_10kv_feeder_reliability_001` | [#16](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/16) | `0e32e1833cc7bd31dcd9365127132bbac673f55c` |
+| `health_medicine/flusight_offline_hosp_forecast_2024_12_14` | [#17](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/17) | `509870d85397c85f2e8cab7db6f2d47daf0de7f7` |
+| `health_medicine/ct_geometry_calibration_catphan` | [#18](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/18) | `78e61207e1495ab97e49e3732bc6bda5c3cda217` |
 
 The draft commits are not on the dataset's main branch. A clean checkout must
 select the specific asset revision until publication is complete. These checks

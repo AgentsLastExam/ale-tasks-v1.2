@@ -1663,8 +1663,9 @@ Known migration issues under investigation:
   five matching input hashes, reference and unchanged leaf-level scorer. It
   collects the input as well as output so the original input-integrity diagnostics
   can run. Untouched/oracle validation passed 0/1 (`validate-4d3f6d0b`) before
-  the later artifact selection change described above. The v1.1
-  inventory contains no Codex/Astra-high baseline, and the assets are unpublished.
+  the later artifact selection change described above. The v1.1 inventory contains
+  no Codex/Astra-high baseline. A private asset draft has been pulled and checked;
+  final publication and current-revision revalidation remain.
 
 - `marc_remediation_folio_overlay` uses the VM's Python 3.12.13 and original
   protected evaluator. Untouched/oracle validation passed 0/1 (`validate-1d88a822`).
@@ -2408,9 +2409,9 @@ Known migration issues under investigation:
   and the unmerged artifact-exclusion feature, before the later artifact
   selection change. The previous bucket's reference
   differs and is not a valid substitute. The reference-copying oracle only tests
-  scoring; no historical Codex/Astra-high VM baseline was found. Authorized
-  Google Cloud access, the archive password and private ALE asset publication
-  remain necessary.
+  scoring; no historical Codex/Astra-high VM baseline was found. The materializer
+  requires Google Cloud access and the archive password. A private asset draft has
+  been pulled and checked; final publication and current-revision revalidation remain.
 - `dit_pipeline_cfg_alignment_fid_256_001` reconstructs its four inputs and
   software note from hash-pinned v1.1 bucket objects. It reconstructs the
   verifier reference by applying the repair recorded in the v1.1 reference
@@ -2437,15 +2438,17 @@ Known migration issues under investigation:
   `ALE_FLUSIGHT_HISTORICAL_OUTPUT` pointing to the frozen source and prior
   fixtures, use the engine checkout to run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/flusight_capture_probe.py`.
-  Authorized Google Cloud access and private ALE asset publication are required.
+  A private asset draft has been pulled and checked; final publication and a
+  fresh agent comparison remain necessary.
 - `ct_geometry_calibration_catphan` reconstructs its original inputs and
   protected reference from hash-pinned bucket objects. The LEAP CPU library and
   Python wrappers are fetched from the pinned v1.1 source commit and checked
   against the original image. Its oracle reconstructs the geometry recorded in
   the historical trajectory. A clean Task copy passed Docker validation with
   untouched 0 and reconstructed-geometry oracle 1 (`validate-de3af8dc`); the
-  historical VM also scored 1. A fresh agent comparison, authorized Google
-  Cloud access and private ALE asset publication remain necessary.
+  historical VM also scored 1. A private asset draft has been pulled and checked;
+  final publication, current-revision revalidation and a fresh agent comparison
+  remain necessary.
 - `ranking_node_feature_parity_recovery_instance_1` reconstructs its seeded
   workspace, runtime manifest and original reference solution from hash-pinned
   bucket objects. A clean Task copy passed Docker validation with untouched 0
