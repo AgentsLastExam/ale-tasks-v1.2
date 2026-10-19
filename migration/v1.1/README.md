@@ -2405,8 +2405,12 @@ Known migration issues under investigation:
   and reference-copying oracle 1 (`validate-58f82c90`), using a separate verifier
   image. The historical VM and fresh Docker Codex/Astra-high trials both scored
   0, but numerical failure details differed and the historical scored artifacts
-  were not retained. The reference-copying oracle only tests scoring. Authorized
-  Google Cloud access and private ALE asset publication remain necessary.
+  were not retained. The reference-copying oracle only tests scoring. Nine local
+  original-entrypoint, verifier and captured-evidence comparisons matched,
+  including numerical mismatches, invalid files and linked output. They used
+  host NumPy 2.5.4 instead of the verifier image's 2.4.4. A private asset draft
+  has been pulled and checked; final publication and current container
+  validation remain necessary.
 - `power_10kv_feeder_reliability_001` reconstructs its inputs and software from
   hash-pinned v1.1 bucket objects and decrypts its hash-pinned v1.1 reference
   archive. A clean Task copy passed Docker validation with untouched 0 and
