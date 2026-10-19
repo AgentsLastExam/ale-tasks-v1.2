@@ -13,10 +13,15 @@ REFERENCE = Path('assets/reference')
 SCORER = Path('verify_submission.py').resolve()
 
 
-def main():
+def evaluate():
     required = ('frozen_hashes.json', 'reference_metrics.json', 'starter_project.zip')
-    if any(not (REFERENCE / name).is_file() for name in required):
+    reference_paths = (REFERENCE, *(REFERENCE / name for name in required))
+    if any(not (path.is_file() or path.is_dir()) for path in reference_paths):
         raise RuntimeError('The OpenROAD evaluator reference is incomplete')
+    # The v1.1 entrypoint checks its references first, then awards zero for a
+    # missing submission without attempting to unpack or read those references.
+    if not (OUTPUT.is_file() or OUTPUT.is_dir()):
+        return {'normalized_score': 0.0}
     with tempfile.TemporaryDirectory(prefix='ale-openroad-', dir='/dev/shm') as directory:
         work = Path(directory)
         shutil.copytree(REFERENCE, work / 'reference')
@@ -40,6 +45,12 @@ def main():
             raise RuntimeError('OpenROAD verifier returned no valid score') from error
         if not math.isfinite(score) or not 0 <= score <= 1:
             raise RuntimeError('OpenROAD verifier returned an invalid score')
+    return payload
+
+
+def main():
+    payload = evaluate()
+    score = float(payload['normalized_score'])
     verification = Verification()
     verification.check('v1_1_score', CheckResult(score, raw_value=payload))
     verification.aggregate('overall', inputs=['v1_1_score'])
