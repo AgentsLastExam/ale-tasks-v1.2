@@ -1127,7 +1127,13 @@ Known migration issues under investigation:
   installed and imported in Docker. The wrapper now follows v1.1's order for
   missing output and reference files and propagates malformed CSV errors as the
   original does; seven direct scorer comparisons agree. Full ALE validation of
-  this revision and asset publication remain pending.
+  this revision and asset publication remain pending. The Task now captures
+  only `output/predictions.csv`: an unrelated symlink previously caused artifact
+  collection to fail before grading. Eleven local comparisons of the original
+  evaluator with ALE scoring and capture/restore agree, including that case,
+  selected symlinks, missing paths and malformed outputs. They use a local
+  Sandbox substitute; Docker revalidation is pending. File selection, missing
+  roots and preserving a selected directory require ALE PRs #15, #25 and #26.
 
 - `egt710_table1_smiles_extraction` is a Windows VM draft. Its original paper,
   ChemInfo shortcut, RDKit 2025.9.6 packages, reference and verifier have been
