@@ -62,6 +62,16 @@ instead of failing during collection. Its unit tests pass; its shared and
 separate Docker integration tests are queued and have not run. This change
 alone does not establish any Task's scorer or full runtime parity.
 
+The Linux VM `bpmn_supply_disruption_l3` draft opts into missing-root capture:
+its original evaluator returns zero when the output directory is absent.
+ALE PR [#30](https://github.com/AgentsLastExam/ale/pull/30), stacked on #29,
+extends that opt-in to Linux VMs. Nine local comparisons using the original
+entrypoint and scorer matched the live ALE verifier and captured evidence,
+including missing outputs, a linked scored file and malformed outputs. The
+local Sandbox substitute approximates QEMU's file enumeration; it does not
+exercise the real QEMU provider. QEMU integration and a full Task run are
+pending. VM path filtering is not enabled by this change.
+
 The power-feeder, TCGA-LUAD, yeast and SSE drafts also require ALE PR
 [#26](https://github.com/AgentsLastExam/ale/pull/26), which can preserve a
 selected file path's directory type without copying that directory's contents.
