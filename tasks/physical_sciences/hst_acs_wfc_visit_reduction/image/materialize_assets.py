@@ -50,13 +50,18 @@ def create_probe(staging: Path) -> None:
     """Replay original reference outputs; this is not a general HST reducer."""
     root = staging / "verify/assets/reference_outputs"
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    # Fixed metadata and stored members keep the generated oracle byte-stable
+    # across build times and zlib versions; only its contents are used for scoring.
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as archive:
         for folder in (root / "hidden", root / "visible"):
             for path in sorted(folder.rglob("*")):
                 if path.is_file():
-                    archive.writestr(
-                        path.relative_to(folder).as_posix(), path.read_bytes()
+                    entry = zipfile.ZipInfo(
+                        path.relative_to(folder).as_posix(), (1980, 1, 1, 0, 0, 0)
                     )
+                    entry.create_system = 3
+                    entry.external_attr = 0o600 << 16
+                    archive.writestr(entry, path.read_bytes())
     payload = base64.b64encode(buffer.getvalue()).decode("ascii")
     script = '''#!/usr/bin/env python3
 """Oracle scoring probe: replay reference outputs, not a scientific reducer."""

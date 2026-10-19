@@ -1417,7 +1417,12 @@ Known migration issues under investigation:
   materializer reconstructs all visible inputs and protected hidden visits from
   hash-pinned release sources and generates the reference-replay probe. The clean
   reconstruction passed 0/1 (`validate-1b21aa79`) on engine `f516c42`; all 15
-  replayed reference files match the previous probe byte for byte. The archived
+  replayed reference files match the previous probe byte for byte. The materializer
+  now generates the probe with fixed ZIP metadata and uncompressed members, so
+  the same inputs yield identical bytes across build times and zlib versions.
+  Local checks compared the prior and updated probe code and all 15 reference
+  members across three visits; fresh container validation is still required.
+  The archived
   Codex script reproduces all four logged visible-visit shifts and scores 1.0
   on that visit. Under the same locked dependencies, the migrated evaluator
   returns 0 because the script's fit fails on the first hidden visit; the
