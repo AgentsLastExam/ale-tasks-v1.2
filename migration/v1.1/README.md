@@ -2385,7 +2385,11 @@ Known migration issues under investigation:
   above. Earlier VM and Docker Codex/Astra-high trials both
   scored 1 and reported close numerical results; the historical output files
   were not retained. The copied reference only tests scoring. A private asset
-  draft is available; final publication and current-revision validation remain.
+  draft is available. Eleven local source-entrypoint, live-verifier and captured
+  evidence comparisons matched, including the partial score 2/3, missing inputs,
+  malformed outputs and a linked output. They used host NumPy 2.5.4 rather than
+  the Docker image's NumPy 2.2.6. Final publication and current-revision container
+  validation remain.
 - `particle_filter_nonlinear_tracking` reconstructs its original inputs,
   supplied software and protected reference outputs from hash-pinned bucket
   objects. A clean Task copy passed Docker validation with untouched 0 and
