@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/output_contract.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/output_contract.json",
+      "sha256": "591d0e694e2714a76e07bde215f9d5b33d5cc6757dbec70b68d65d02e878f559"
+    },
+    {
+      "destination": "image/assets/input/raw_customers/customers.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_customers/customers.json",
+      "sha256": "6a2910505413a0ecea128edd91e35886a12f52b59310eb75883844fbc0972f77"
+    },
+    {
+      "destination": "image/assets/input/raw_products/product_catalog.tsv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_products/product_catalog.tsv",
+      "sha256": "f403af1f0195225ba153bcc84652cd6b513f13b88e7467cd1c4e6150488cb136"
+    },
+    {
+      "destination": "image/assets/input/raw_transactions/transactions_2024_01.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_transactions/transactions_2024_01.csv",
+      "sha256": "db2e9437439200aa53ea29b2eb0ff4a5f1f870bc9873555ed9d3cd4c4926cb75"
+    },
+    {
+      "destination": "image/assets/input/raw_transactions/transactions_2024_02.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_transactions/transactions_2024_02.csv",
+      "sha256": "cddda17955f98f6b7d0ed0747e3d76c83013a43d5309533d8b671c92830a4cc3"
+    },
+    {
+      "destination": "image/assets/input/raw_transactions/transactions_2024_03.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_transactions/transactions_2024_03.csv",
+      "sha256": "b7defe5d5b01813177764c2fe7a40070670f7ab0d5daf616067cd4a3b1e7f0c5"
+    },
+    {
+      "destination": "image/assets/input/raw_transactions/transactions_2024_04.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_transactions/transactions_2024_04.csv",
+      "sha256": "6eeaa791b8798580f6aec80fef2b60e9265f8f803e668fe4c60434a1381f02ba"
+    },
+    {
+      "destination": "image/assets/input/raw_transactions/transactions_2024_05.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_transactions/transactions_2024_05.csv",
+      "sha256": "9cfda4dbd58aa8cc666285fbc834f4270164a212fe308dab9075d158fe84e02d"
+    },
+    {
+      "destination": "image/assets/input/raw_transactions/transactions_2024_06.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/raw_transactions/transactions_2024_06.csv",
+      "sha256": "1bb67f73524b507dcb1097fbd7b84587dfced01af761d152eaa1d6bbec2c3b15"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "92962aa8eeae9b769254832fb8ecee21ae27d74b33c6abdfb5ead33f783a51e7"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "ade9c0f41a46c33092cf2311aeaee73888003f62c7b73cd4b0299e5eeaeb9566"
+    },
+    {
+      "destination": "image/assets/input/target_schema_spec.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/target_schema_spec.json",
+      "sha256": "ec46b1cbe2e4eb0144c4994d213fcb7a704a38d0a1cde2e8c3186ed22a3bbae9"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/input/task_prompt.md",
+      "sha256": "9d7dcab61ce96f615874624aa38fcc44315c3dd108b92cf11a596a0818bc22ae"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/software/README.txt",
+      "sha256": "683406cd096c137afb6d904850f5cb3bd51dbdac2866dd5305e6e9bb674418df"
+    },
+    {
+      "destination": "image/assets/software/python_etl_env.sh",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/software/python_etl_env.sh",
+      "sha256": "aca2d55861fc69801b427bb7c537568ca96954f2ba840005a0fd874ddb0aa8c2"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/data_quality_report.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "data_quality_report.json",
+      "output_sha256": "042c9a40cc544b439d97780ed6d47c22576d78daf813798aa9b15a04e62cc8bb"
+    },
+    {
+      "destination": "verify/assets/source_manifest.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "source_manifest.json",
+      "output_sha256": "3e9ee5912166f2688da28a88f555c3fb4b901663b32305c0c62430b05842c2db"
+    },
+    {
+      "destination": "verify/assets/warehouse.db",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "warehouse.db",
+      "output_sha256": "9e335704e7f5cbc149bb319bdb410a6cee62876c6404eb42d16da703f1ed0c8d"
+    },
+    {
+      "destination": "verify/assets/warehouse_summary.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "warehouse_summary.json",
+      "output_sha256": "888a8ddef80b5c0f53de3c72a970542ef3ba82eeae6f43097c4793750e4deb74"
+    },
+    {
+      "destination": "oracle/assets/data_quality_report.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "data_quality_report.json",
+      "output_sha256": "042c9a40cc544b439d97780ed6d47c22576d78daf813798aa9b15a04e62cc8bb"
+    },
+    {
+      "destination": "oracle/assets/warehouse.db",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "warehouse.db",
+      "output_sha256": "9e335704e7f5cbc149bb319bdb410a6cee62876c6404eb42d16da703f1ed0c8d"
+    },
+    {
+      "destination": "oracle/assets/warehouse_summary.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
+      "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",
+      "format": "7z",
+      "member": "warehouse_summary.json",
+      "output_sha256": "888a8ddef80b5c0f53de3c72a970542ef3ba82eeae6f43097c4793750e4deb74"
+    }
+  ]
+}

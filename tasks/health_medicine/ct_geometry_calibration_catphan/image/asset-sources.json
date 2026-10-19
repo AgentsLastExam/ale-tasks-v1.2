@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/reconstruct.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/ct_geometry_calibration_catphan/instance_1/input/reconstruct.py",
+      "sha256": "b9ff0e4ceea5df3f3c810688a9de84411853e80c53578eb0302f4e801fc7a65b"
+    },
+    {
+      "destination": "image/assets/input/reference_image.npy",
+      "source": "gs://ale-data-public/v1.1/health_medicine/ct_geometry_calibration_catphan/instance_1/input/reference_image.npy",
+      "sha256": "c12f859ab1a0e8a44d87bb4c1bdeb5ae6cb6cee25ffb75983684786977f6ad94"
+    },
+    {
+      "destination": "image/assets/input/sinogram.npy",
+      "source": "gs://ale-data-public/v1.1/health_medicine/ct_geometry_calibration_catphan/instance_1/input/sinogram.npy",
+      "sha256": "af66c7bf23e65e41aa3b6e0f8732e15be1fe10434ab5ac9526062fe7fac0160e"
+    },
+    {
+      "destination": "image/assets/software/python",
+      "source": "gs://ale-data-public/v1.1/health_medicine/ct_geometry_calibration_catphan/instance_1/software/python",
+      "sha256": "343670db4110b13fc2bf52a1e068998de7c5ffb61c5b3b943857e9bb84f2d314"
+    },
+    {
+      "destination": "verify/assets/reference_image.npy",
+      "source": "gs://ale-data-public/health_medicine/ct_geometry_calibration_catphan/instance_1/reference/reference_image.npy",
+      "sha256": "c12f859ab1a0e8a44d87bb4c1bdeb5ae6cb6cee25ffb75983684786977f6ad94"
+    },
+    {
+      "destination": "image/assets/vendor/leap_filter_sequence.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leap_filter_sequence.py",
+      "sha256": "d83294f0466509422eec59faa3714c770b584f17a456d834e15f476b4b7f6ac1"
+    },
+    {
+      "destination": "image/assets/vendor/leap_preprocessing_algorithms.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leap_preprocessing_algorithms.py",
+      "sha256": "7427e2e9fa5cfc6622b243c4220ee4d6ca09cd24039159192e5136f38b34c385"
+    },
+    {
+      "destination": "image/assets/vendor/leapctype.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leapctype.py",
+      "sha256": "7d22605b1f4048666a548a7bb4b2c9d1c9a63b20088e49fc1d302a32873691fb"
+    },
+    {
+      "destination": "image/assets/vendor/leaptorch.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leaptorch.py",
+      "sha256": "abc74efc6b306932b2a4db857f8f5dc8c0ba4e963e2ac0547ac46de98c634f83"
+    },
+    {
+      "destination": "image/assets/vendor/libleapct.so",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/libleapct.so",
+      "sha256": "124e0214dd48995e1c204964abb7629d34d3748adc12bb65fb8bc3d756ed7650"
+    }
+  ]
+}

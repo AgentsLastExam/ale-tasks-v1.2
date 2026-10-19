@@ -1,0 +1,916 @@
+{
+  "packages": [
+    {
+      "name": "DBI",
+      "version": "1.2.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/DBI/DBI_1.2.3.tar.gz",
+      "sha256": "5e2743a16ef4d16a30419cba56c509aea1be18b4fb8a4014ef0017d8183e1a82"
+    },
+    {
+      "name": "Deriv",
+      "version": "4.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/Deriv/Deriv_4.2.0.tar.gz",
+      "sha256": "100ca47047867031d11a692b9408c32795333045c13b05737c1bd7ccb4f35d92"
+    },
+    {
+      "name": "Formula",
+      "version": "1.2-5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/Formula/Formula_1.2-5.tar.gz",
+      "sha256": "bce401e47ce33ec4c0e827b9b2325aeac84c318fc476c6857bcc4fea034e7a06"
+    },
+    {
+      "name": "MASS",
+      "version": "7.3-65",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/MASS/MASS_7.3-65.tar.gz",
+      "sha256": "b06d319d5ae0fcdbe02ec0a220f8e2c8a831a4fa2676d29d3d6afe8c286702b8"
+    },
+    {
+      "name": "R.methodsS3",
+      "version": "1.8.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/R.methodsS3/R.methodsS3_1.8.2.tar.gz",
+      "sha256": "0a2d282207bb66fda36058be9963e62d05aa6f145a5ef8032217bef963666407"
+    },
+    {
+      "name": "R6",
+      "version": "2.6.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/R6/R6_2.6.1.tar.gz",
+      "sha256": "586ac3b49cf53294a57935a150793a994db5229509feab7c51c7d1b2073df910"
+    },
+    {
+      "name": "RColorBrewer",
+      "version": "1.1-3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/RColorBrewer/RColorBrewer_1.1-3.tar.gz",
+      "sha256": "87da4805036a319f2b1ab79804134d99e72bc24ebe43bd9bef1cc6982359f767"
+    },
+    {
+      "name": "Rcpp",
+      "version": "1.1.1-1",
+      "source": "https://packagemanager.posit.co/cran/2026-04-23/src/contrib/Archive/Rcpp/Rcpp_1.1.1-1.tar.gz",
+      "sha256": "f7fa3e371a2a16f190a46d9699b4539238915088a17d68d93e5fc2e7e19c288c"
+    },
+    {
+      "name": "S7",
+      "version": "0.2.1-1",
+      "source": "https://packagemanager.posit.co/cran/2026-04-17/src/contrib/Archive/S7/S7_0.2.1-1.tar.gz",
+      "sha256": "fa3a255a4d6bed632f383fde59c353efcef0333a75b21a4bba00cba458650d87"
+    },
+    {
+      "name": "SparseM",
+      "version": "1.84-2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/SparseM/SparseM_1.84-2.tar.gz",
+      "sha256": "304286cd0d4b40d61bf2d644d7422e7ab4cc515da53c6ab04796a5cbaac7ef94"
+    },
+    {
+      "name": "TCGAbiolinksGUI.data",
+      "version": "1.30.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/data/experiment/src/contrib/TCGAbiolinksGUI.data_1.30.0.tar.gz",
+      "sha256": "c3f5dcb92b5ef4a96d18bac8660b3cb997e5ad1434bd155742b60d753e36615d"
+    },
+    {
+      "name": "XML",
+      "version": "3.99-0.23",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/XML/XML_3.99-0.23.tar.gz",
+      "sha256": "b1c69ad7cc7729c5abbae3edfb073dd51390879ffe9c7b58655ece8a7d3c0f35"
+    },
+    {
+      "name": "abind",
+      "version": "1.4-8",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/abind/abind_1.4-8.tar.gz",
+      "sha256": "aa184bb3856aee9106b8bf5dceb0ff8ffd4565cf73cbdc621a5f2b428b7a0c83"
+    },
+    {
+      "name": "backports",
+      "version": "1.5.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/backports/backports_1.5.0.tar.gz",
+      "sha256": "a0546cd0d0bc11273f5620ed7348c1ab032bda0ac10b134328f6b0334cec818b"
+    },
+    {
+      "name": "bit",
+      "version": "4.6.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/bit/bit_4.6.0.tar.gz",
+      "sha256": "b7647b93eba46c785c1d0dc20152a150af67d2b595141f7a51ff258a06591449"
+    },
+    {
+      "name": "boot",
+      "version": "1.3-32",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/boot/boot_1.3-32.tar.gz",
+      "sha256": "30e3070505135f767a252b36756eae89f1f9842dce2d6fe7edd3b2e41cf446f1"
+    },
+    {
+      "name": "carData",
+      "version": "3.0-6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/carData/carData_3.0-6.tar.gz",
+      "sha256": "4e79af7e9b7ddf07df5f0e5d78b576122f8f4232fc3d0d79d27ff00fd12b1e43"
+    },
+    {
+      "name": "cli",
+      "version": "3.6.6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/cli/cli_3.6.6.tar.gz",
+      "sha256": "27b5e74a6b2a8264457ce8412ded40aa7b660e01894bea4bfde956bbc4b5b294"
+    },
+    {
+      "name": "clipr",
+      "version": "0.8.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/clipr/clipr_0.8.0.tar.gz",
+      "sha256": "e79390c9ac94bf654f6b65d1478bf43a2df3a470439acb08c9e4b5ae3fb1a219"
+    },
+    {
+      "name": "colorspace",
+      "version": "2.1-2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/colorspace/colorspace_2.1-2.tar.gz",
+      "sha256": "e2d6ad2cd21bed2404d801e30cccaad5845e6105b577a5d81f99d4cf48656006"
+    },
+    {
+      "name": "commonmark",
+      "version": "2.0.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/commonmark/commonmark_2.0.0.tar.gz",
+      "sha256": "c3a033013ee002920472a42e2ee11b7fc1507f39624c7f5a92fd10f0ee710932"
+    },
+    {
+      "name": "corrplot",
+      "version": "0.95",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/corrplot/corrplot_0.95.tar.gz",
+      "sha256": "558a2c6bab8c075157cd00724e2eb834fe21fde944224d51c19836bf1e088ef5"
+    },
+    {
+      "name": "cpp11",
+      "version": "0.5.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/cpp11/cpp11_0.5.4.tar.gz",
+      "sha256": "2aaddb9c84c388630b144f060927d13501852b9f3524d99924dfcda0a8205be3"
+    },
+    {
+      "name": "crayon",
+      "version": "1.5.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/crayon/crayon_1.5.3.tar.gz",
+      "sha256": "54d0c5414dd95d9d7f1a70b9e0d5f79a72b6104f55582cfecc1bd30b7d2eef60"
+    },
+    {
+      "name": "curl",
+      "version": "7.0.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/curl/curl_7.0.0.tar.gz",
+      "sha256": "97a7429a9e7ba6959ab324cbe66c82e338d8cb9389cb0b1af14dd9bc505208bc"
+    },
+    {
+      "name": "data.table",
+      "version": "1.18.2.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/data.table/data.table_1.18.2.1.tar.gz",
+      "sha256": "c98db6db4f582edc94fcd699ae243a1ab294dd01ab3a50e5d0a1d1e7a083ef29"
+    },
+    {
+      "name": "digest",
+      "version": "0.6.37",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/digest/digest_0.6.37.tar.gz",
+      "sha256": "10dc8e66e97ab975fdd7073657d43ba7b3c51535fd485e6f9ffca1289db43d33"
+    },
+    {
+      "name": "evaluate",
+      "version": "1.0.5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/evaluate/evaluate_1.0.5.tar.gz",
+      "sha256": "63b1bfa40e1c35066354d2eb93ac93decc0845b4150fd8867d0d40b775851b46"
+    },
+    {
+      "name": "exactRankTests",
+      "version": "0.8-36",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/exactRankTests/exactRankTests_0.8-36.tar.gz",
+      "sha256": "dfb6da3e952c94fe1f02b1202633b86ce0d92ebd98cc444feb46a88ec412bc6b"
+    },
+    {
+      "name": "farver",
+      "version": "2.1.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/farver/farver_2.1.2.tar.gz",
+      "sha256": "f13b9f6c87e5ad6fc1805596239a073ea7e0983d56b9148d2d1745b3f5f42b1f"
+    },
+    {
+      "name": "fastmap",
+      "version": "1.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/fastmap/fastmap_1.2.0.tar.gz",
+      "sha256": "460e2a3c423df89851f98f43de95827fd7c6b767366fb6cc23492834cf7171a2"
+    },
+    {
+      "name": "filelock",
+      "version": "1.0.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/filelock/filelock_1.0.3.tar.gz",
+      "sha256": "45aa7badafb28b60f16ded2affa565b45252ab7ec136170c61270b9d78412137"
+    },
+    {
+      "name": "fracdiff",
+      "version": "1.5-3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/fracdiff/fracdiff_1.5-3.tar.gz",
+      "sha256": "7a9c13ceafea5e08f66e3b22fbd0be43cdab4ca0fd2c09dd52e482a1f40ec0dd"
+    },
+    {
+      "name": "generics",
+      "version": "0.1.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/generics/generics_0.1.4.tar.gz",
+      "sha256": "ef76e2bd0721831bc0d4c9af41efcc367489d5cab13a3a91194baa04876e2110"
+    },
+    {
+      "name": "glue",
+      "version": "1.8.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/glue/glue_1.8.0.tar.gz",
+      "sha256": "ae611639812740ce2dcea47f1e25a65802fce60e994a7d6e8518f7820c157897"
+    },
+    {
+      "name": "jpeg",
+      "version": "0.1-11",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/jpeg/jpeg_0.1-11.tar.gz",
+      "sha256": "882e94f6e34788b9ebc3642ddb4665f15b00da5a107c6283f721a5afcc9c64f2"
+    },
+    {
+      "name": "jsonlite",
+      "version": "2.0.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/jsonlite/jsonlite_2.0.0.tar.gz",
+      "sha256": "887344a4c87300b3756614a2c403f6e00b0ad95ddd3b671dcbe0e8e9a1103841"
+    },
+    {
+      "name": "labeling",
+      "version": "0.4.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/labeling/labeling_0.4.3.tar.gz",
+      "sha256": "9b56821964d7fcfe09d47b0d489a7f988db8f7878fb4bf001e6ac7aed989f3e1"
+    },
+    {
+      "name": "lattice",
+      "version": "0.22-9",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/lattice/lattice_0.22-9.tar.gz",
+      "sha256": "6a493f5ebb18630a620297b302e94caf62a2e984ecd8c227aadf20d72cc1a254"
+    },
+    {
+      "name": "magrittr",
+      "version": "2.0.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/magrittr/magrittr_2.0.4.tar.gz",
+      "sha256": "a34c94c5475f42a5e69ab53a649479753c0c0f2699e42a6b603bf4c875eb3b1d"
+    },
+    {
+      "name": "matrixStats",
+      "version": "1.5.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/matrixStats/matrixStats_1.5.0.tar.gz",
+      "sha256": "7876519ee0627fe4b0a95afa340b381b2d69ed333120c3708acf553f0eece079"
+    },
+    {
+      "name": "microbenchmark",
+      "version": "1.5.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/microbenchmark/microbenchmark_1.5.0.tar.gz",
+      "sha256": "1b186ec57c425ad5aeb3685df529f15a9028b34c262d68b3de000a4aa044ab7d"
+    },
+    {
+      "name": "mime",
+      "version": "0.13",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/mime/mime_0.13.tar.gz",
+      "sha256": "f25183fe5cd8caf179024aff19d86ccc6cb725a9e24f769606e215925976d8b6"
+    },
+    {
+      "name": "mvtnorm",
+      "version": "1.3-6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/mvtnorm/mvtnorm_1.3-6.tar.gz",
+      "sha256": "e1ba938a807f4ac835ac532996f8c8a4de8d11ab6183eb041b4a4c5f1fdad9c6"
+    },
+    {
+      "name": "nloptr",
+      "version": "2.2.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/nloptr/nloptr_2.2.1.tar.gz",
+      "sha256": "73760a662b5384a28aa4266c5b349c374ac87a9c87d412bb8b79259323133a6a"
+    },
+    {
+      "name": "nnet",
+      "version": "7.3-20",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/nnet/nnet_7.3-20.tar.gz",
+      "sha256": "c140f915be14ee628d3264c7e0c1a5bc8be56597508519ce29ab334bdd0e4bf4"
+    },
+    {
+      "name": "numDeriv",
+      "version": "2016.8-1.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/numDeriv/numDeriv_2016.8-1.1.tar.gz",
+      "sha256": "24cc9d48c3f8d76f03fce268f22220823e6da7ba065481723a2d08d257993bf9"
+    },
+    {
+      "name": "pkgconfig",
+      "version": "2.0.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/pkgconfig/pkgconfig_2.0.3.tar.gz",
+      "sha256": "fffe5625fb6912f3c4bb068561ec3025b15645fc0e4007b8e43ab78f87e4f8af"
+    },
+    {
+      "name": "plogr",
+      "version": "0.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/plogr/plogr_0.2.0.tar.gz",
+      "sha256": "143470d8685204e08712782d6475f0732906393cde7d9441e95cbb86f4ae6d8e"
+    },
+    {
+      "name": "png",
+      "version": "0.1-9",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/png/png_0.1-9.tar.gz",
+      "sha256": "a20698d524c0f539cffa12c6b36ef5d7666279900bae0be5ac77e82d729a7eba"
+    },
+    {
+      "name": "polynom",
+      "version": "1.4-1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/polynom/polynom_1.4-1.tar.gz",
+      "sha256": "c76248a7b9da308dc4c01e55f42aeb54ab798c7f48ec7518ab050c4ec8ad5fc3"
+    },
+    {
+      "name": "prettyunits",
+      "version": "1.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/prettyunits/prettyunits_1.2.0.tar.gz",
+      "sha256": "2c02bb99b8e14f3ee1cdfcc10b08257edf90dc8ea3b67f98076ef749eee690d3"
+    },
+    {
+      "name": "rappdirs",
+      "version": "0.3.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/rappdirs/rappdirs_0.3.3.tar.gz",
+      "sha256": "279de70dd59b59c90e6b7664f546029ca21ec3fb9c55f0f7a992d5eb6026fc9f"
+    },
+    {
+      "name": "rbibutils",
+      "version": "2.4.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/rbibutils/rbibutils_2.4.1.tar.gz",
+      "sha256": "4262048ae17fd5057259a37e1b0f7628309fad5e7b144a427294fe8e17fa06d1"
+    },
+    {
+      "name": "rlang",
+      "version": "1.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/rlang/rlang_1.2.0.tar.gz",
+      "sha256": "24919b849f831556c52db257500ad9d1a12e23a6d9407fa2c4764092833356bd"
+    },
+    {
+      "name": "stringi",
+      "version": "1.8.7",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/stringi/stringi_1.8.7.tar.gz",
+      "sha256": "908e75c09846cb1bdbec2b080a7c311eb3c7f3faeb038be501ab42d5e03f6f8e"
+    },
+    {
+      "name": "sys",
+      "version": "3.4.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/sys/sys_3.4.3.tar.gz",
+      "sha256": "aea9770a412bd0c2f9600449238cd69b8f16104b0525b36d4bf4f0231156c9bb"
+    },
+    {
+      "name": "timeDate",
+      "version": "4052.112",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/timeDate/timeDate_4052.112.tar.gz",
+      "sha256": "4184b405968c5afcadf179b496cf68d773da17e155897d92617f89525694e96c"
+    },
+    {
+      "name": "utf8",
+      "version": "1.2.6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/utf8/utf8_1.2.6.tar.gz",
+      "sha256": "564a322d61db9dcd1fa7ee13434297f971665ab5177f716bcac34405aa55037c"
+    },
+    {
+      "name": "viridisLite",
+      "version": "0.4.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/viridisLite/viridisLite_0.4.3.tar.gz",
+      "sha256": "cdbd790964a56d9b3ddde7f7b52d45a6a60fe130ef3db58ce52b3bc67ccdd5ad"
+    },
+    {
+      "name": "withr",
+      "version": "3.0.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/withr/withr_3.0.2.tar.gz",
+      "sha256": "f5847779dbc86ffadc3e525cf71b4169dc10281987f2839c67d9564c31b027b8"
+    },
+    {
+      "name": "xfun",
+      "version": "0.57",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/xfun/xfun_0.57.tar.gz",
+      "sha256": "626949641483f193a75eaebf7ffe626dd948bb13a59ae1d519a78ab3b081ec94"
+    },
+    {
+      "name": "yaml",
+      "version": "2.3.10",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/yaml/yaml_2.3.10.tar.gz",
+      "sha256": "b720352e064d72bc2a342b3079243591d45c04edc852481622c7ec01a0a8e8e8"
+    },
+    {
+      "name": "BiocGenerics",
+      "version": "0.56.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/BiocGenerics_0.56.0.tar.gz",
+      "sha256": "17795ff63ca767a48df95d2f4c774400c6098102dce9ffcb5db2596a6d9b68e0"
+    },
+    {
+      "name": "Matrix",
+      "version": "1.7-5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/Matrix/Matrix_1.7-5.tar.gz",
+      "sha256": "5b277ea280382613dbe58e0959e3e9691bf4ad5187296857d85ec092dfc15cc1"
+    },
+    {
+      "name": "MatrixGenerics",
+      "version": "1.22.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/MatrixGenerics_1.22.0.tar.gz",
+      "sha256": "b53dcb3c9ac7e1e6e0a297f90c1603ab2a39e052718bd70d76aeed6f6110557a"
+    },
+    {
+      "name": "R.oo",
+      "version": "1.27.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/R.oo/R.oo_1.27.1.tar.gz",
+      "sha256": "8414ef2b5a25dc65b315afac09ed6883cfd4de2facd68c5d91eac60c59884c19"
+    },
+    {
+      "name": "RcppArmadillo",
+      "version": "15.2.4-1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/RcppArmadillo/RcppArmadillo_15.2.4-1.tar.gz",
+      "sha256": "00a46698ea2034e0ee7d4d4a00112b3dd6af023473707ac67556e87e79b082d9"
+    },
+    {
+      "name": "RcppEigen",
+      "version": "0.3.4.0.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/RcppEigen/RcppEigen_0.3.4.0.2.tar.gz",
+      "sha256": "f4f1ef38d4b60b890cb61f1defbbb2ec04b89542f89a690ec737a6e1530a8757"
+    },
+    {
+      "name": "Rdpack",
+      "version": "2.6.6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/Rdpack/Rdpack_2.6.6.tar.gz",
+      "sha256": "a71e6b6ea77a7c8277cfbef97a56fd5a786e8824efc55cd64810f86dc957453c"
+    },
+    {
+      "name": "askpass",
+      "version": "1.2.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/askpass/askpass_1.2.1.tar.gz",
+      "sha256": "310ca256386f1297fb3bc40b2ac88d00fe42d941e42ad2a0761117bdac03601d"
+    },
+    {
+      "name": "bit64",
+      "version": "4.6.0-1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/bit64/bit64_4.6.0-1.tar.gz",
+      "sha256": "8935fae672154e9b364e863190274e32a229587b2d3cbbbd66aafcac99ef87e8"
+    },
+    {
+      "name": "cachem",
+      "version": "1.1.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/cachem/cachem_1.1.0.tar.gz",
+      "sha256": "b6aad32383658fb598616355d512c89527aa21512fc7fb53e586d134b06a17b6"
+    },
+    {
+      "name": "downloader",
+      "version": "0.4.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/downloader/downloader_0.4.1.tar.gz",
+      "sha256": "4fdaae94cb1b5013b6974799850b63e18f9b52fc06863c1a8c81532505418048"
+    },
+    {
+      "name": "highr",
+      "version": "0.11",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/highr/highr_0.11.tar.gz",
+      "sha256": "5edf9da41e345240bdcfc03f22ce6cef7862c12b48addfc0ab8755a64922d225"
+    },
+    {
+      "name": "isoband",
+      "version": "0.3.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/isoband/isoband_0.3.0.tar.gz",
+      "sha256": "13d6ac1bc8055d4892f7fecc3c955197fd9e0dbfa6e72f06028c62928d3db441"
+    },
+    {
+      "name": "lifecycle",
+      "version": "1.0.5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/lifecycle/lifecycle_1.0.5.tar.gz",
+      "sha256": "3ca2451dc1a4957832cb8d8dc9823b23378b5a1d9bb0c9cbc212d14849d83ab7"
+    },
+    {
+      "name": "litedown",
+      "version": "0.9",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/litedown/litedown_0.9.tar.gz",
+      "sha256": "f0bbbb41c6c37e690046ccf0b84c6c4631c2f7b5b33b4784bfe3eb1dc82b9983"
+    },
+    {
+      "name": "maxstat",
+      "version": "0.7-26",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/maxstat/maxstat_0.7-26.tar.gz",
+      "sha256": "c7f8a62d1edf8aa24f376e418c126f3afde7b1e6ba5c76a09d214661dde4bfb1"
+    },
+    {
+      "name": "minqa",
+      "version": "1.2.8",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/minqa/minqa_1.2.8.tar.gz",
+      "sha256": "48a98334135fe089d5a2c4d22be7063a710934a17f0f17f9690df5d8f6277b7c"
+    },
+    {
+      "name": "nlme",
+      "version": "3.1-169",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/nlme/nlme_3.1-169.tar.gz",
+      "sha256": "02629f2cc22b38d8ad84d3f214cce680e36c20614cdee2d503603a3f42b6d0d2"
+    },
+    {
+      "name": "plyr",
+      "version": "1.8.9",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/plyr/plyr_1.8.9.tar.gz",
+      "sha256": "100dc0a36552a955d2c706b23542220bc5cffd74479b06584591a0498f60dd0b"
+    },
+    {
+      "name": "tzdb",
+      "version": "0.5.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/tzdb/tzdb_0.5.0.tar.gz",
+      "sha256": "4bf3870bdfadda89817e28097157f304120990b31d443a0842cdfcdf041fbd0b"
+    },
+    {
+      "name": "xml2",
+      "version": "1.5.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/xml2/xml2_1.5.2.tar.gz",
+      "sha256": "24ef2c135e6e69301efaf1e70e0f308269a383a4810c99873719cf2cd2c3bbf5"
+    },
+    {
+      "name": "zoo",
+      "version": "1.8-15",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/zoo/zoo_1.8-15.tar.gz",
+      "sha256": "9e48da61b75cf4c6831f5e48e263d45459fb1d81f0a62305c1cc0410fe24e110"
+    },
+    {
+      "name": "Biobase",
+      "version": "2.70.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/Biobase_2.70.0.tar.gz",
+      "sha256": "530a7435640e86c34db16bcc4c8a38b5046ac79512a86e7b97f66a9d57813cbc"
+    },
+    {
+      "name": "MatrixModels",
+      "version": "0.5-4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/MatrixModels/MatrixModels_0.5-4.tar.gz",
+      "sha256": "da47cdf26ccd870f2c04a218a3603b1215ef71163ccc51b0656832d5cff8fbc5"
+    },
+    {
+      "name": "R.utils",
+      "version": "2.13.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/R.utils/R.utils_2.13.0.tar.gz",
+      "sha256": "c910ef405d87b268162fb77f7d8eb486b04da1b5c0508097937b2c7a2cdb2d3b"
+    },
+    {
+      "name": "S4Vectors",
+      "version": "0.49.1-1",
+      "source": "https://packagemanager.posit.co/cran/2026-04-17/src/contrib/Archive/S4Vectors/S4Vectors_0.49.1-1.tar.gz",
+      "sha256": "2416c803954f2bedd29894c456dcbfacafac30c14d2116e9c1fe216624f13ef3"
+    },
+    {
+      "name": "gtable",
+      "version": "0.3.6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/gtable/gtable_0.3.6.tar.gz",
+      "sha256": "4e96a8888995f7c535c696c5ccf5da1839aaea5368b7f03b798e0453adba8087"
+    },
+    {
+      "name": "knitr",
+      "version": "1.50",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/knitr/knitr_1.50.tar.gz",
+      "sha256": "2e89e26f2626c047b0965f8a20284ba2df8e2896977d659ab2f98fd9ef0c7233"
+    },
+    {
+      "name": "lmtest",
+      "version": "0.9-40",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/lmtest/lmtest_0.9-40.tar.gz",
+      "sha256": "82a3a1c68bf25c7de11946de75da8fc943aa1212fce6aa675b03ea158f403a27"
+    },
+    {
+      "name": "markdown",
+      "version": "2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/markdown/markdown_2.0.tar.gz",
+      "sha256": "d9d31ea4f5e9721f32a4e32b03d4dc87167656cd4c09615534f588993d1b5a5b"
+    },
+    {
+      "name": "memoise",
+      "version": "2.0.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/memoise/memoise_2.0.1.tar.gz",
+      "sha256": "d2c1018e70a8548bbf959cf82e5f054588c9cb63a9ecfb21028931cf0061a48b"
+    },
+    {
+      "name": "mgcv",
+      "version": "1.9-4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/mgcv/mgcv_1.9-4.tar.gz",
+      "sha256": "32b5b6f8ed2981df59b0610375171c1ae2b320359a79e631bd838fea1bdd0ed2"
+    },
+    {
+      "name": "openssl",
+      "version": "2.3.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/openssl/openssl_2.3.4.tar.gz",
+      "sha256": "52d08d9b7489fcd595f8cccbb5febaf735883625695efb5aa5bdab3058075edc"
+    },
+    {
+      "name": "reformulas",
+      "version": "0.4.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/reformulas/reformulas_0.4.4.tar.gz",
+      "sha256": "07bd750c3611e3208993e9b325cfb51c71b63e57e869e67a84d4fdebf2a5d947"
+    },
+    {
+      "name": "scales",
+      "version": "1.4.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/scales/scales_1.4.0.tar.gz",
+      "sha256": "8e2c3c8976c4b3c305f11e69088695868c84f834fb26b15b434d06279ae91a90"
+    },
+    {
+      "name": "survival",
+      "version": "3.8-6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/survival/survival_3.8-6.tar.gz",
+      "sha256": "fa9bc34b4499abc2ed17d19c52ce8d3bf68c06ae6bdd8f3b5012d81c0963337b"
+    },
+    {
+      "name": "urca",
+      "version": "1.3-4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/urca/urca_1.3-4.tar.gz",
+      "sha256": "2be3f62b05d0e15f3cb06772039b32b2d91be16eb369a207d6e09e103c7cdeb6"
+    },
+    {
+      "name": "vctrs",
+      "version": "0.7.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/vctrs/vctrs_0.7.3.tar.gz",
+      "sha256": "2d18439f768b57c8c09e47ed9ee7b51ceb0ebca44bbd294878ba9a4a8764c4ae"
+    },
+    {
+      "name": "IRanges",
+      "version": "2.44.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/IRanges_2.44.0.tar.gz",
+      "sha256": "244e55ca485805ae2fcae8621dec7bb35e9fcd0da707271eb5ef984b88605042"
+    },
+    {
+      "name": "blob",
+      "version": "1.2.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/blob/blob_1.2.4.tar.gz",
+      "sha256": "c211dafa4ea32aaea75ca13ecfc767d71504a8844c550f5ff18c65a60f20c815"
+    },
+    {
+      "name": "ggplot2",
+      "version": "4.0.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/ggplot2/ggplot2_4.0.2.tar.gz",
+      "sha256": "d98815a722e5e8b48c2fcee3f30ebb66586d32cb94d481a58742e56f7745a357"
+    },
+    {
+      "name": "gridExtra",
+      "version": "2.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/gridExtra/gridExtra_2.3.tar.gz",
+      "sha256": "51403f032e0d6d7fca6a5dc310883f0b7d39cd8da92629fa5377df456889a594"
+    },
+    {
+      "name": "hms",
+      "version": "1.1.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/hms/hms_1.1.4.tar.gz",
+      "sha256": "e0d8b18ee33c44ddbb918ff9e6d78ea851d9deed485e93fa9caa1d2a4878eca4"
+    },
+    {
+      "name": "httr",
+      "version": "1.4.7",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/httr/httr_1.4.7.tar.gz",
+      "sha256": "7cd83395f99633504deb15bcf133616624fe1b52db39e66c9319c5fd057fb95b"
+    },
+    {
+      "name": "httr2",
+      "version": "1.2.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/httr2/httr2_1.2.2.tar.gz",
+      "sha256": "be3003e0964300ae77f58fa86bd209f63fbb4aa2dbba0d965d9309052f226cb6"
+    },
+    {
+      "name": "lme4",
+      "version": "2.0-1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/lme4/lme4_2.0-1.tar.gz",
+      "sha256": "103aa15f4efeeff80f688db4fc6fee0114394424b26690e1ba2ed712297a4dc4"
+    },
+    {
+      "name": "pillar",
+      "version": "1.11.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/pillar/pillar_1.11.1.tar.gz",
+      "sha256": "d67a3746698206b56c2f8e5457e48343ade87e86cbbf77d564931aa4f9cc0e4e"
+    },
+    {
+      "name": "purrr",
+      "version": "1.1.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/purrr/purrr_1.1.0.tar.gz",
+      "sha256": "0309f2e661dc34c2abc8a0a5b905a3223d50c74d4c94c919867187dcd9a2b5d2"
+    },
+    {
+      "name": "quantreg",
+      "version": "6.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/quantreg/quantreg_6.1.tar.gz",
+      "sha256": "3565f2cc15335914b9a8682c703126e51ae22c4ccf21d85111ca7bcbe1bee752"
+    },
+    {
+      "name": "stringr",
+      "version": "1.5.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/stringr/stringr_1.5.2.tar.gz",
+      "sha256": "013fe3a42a0cf0647705becefb0c357b9dca0a835396deddff5ab238028811d3"
+    },
+    {
+      "name": "tidyselect",
+      "version": "1.2.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/tidyselect/tidyselect_1.2.1.tar.gz",
+      "sha256": "9f58032a71c50d329d9c51397e8579acbcaf57241550c98beec9bda5a9497c63"
+    },
+    {
+      "name": "RSQLite",
+      "version": "2.4.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/RSQLite/RSQLite_2.4.3.tar.gz",
+      "sha256": "dafe3b2474bec042498d9c4e73695b40264abd80173a8a3055cebd163a7bb42b"
+    },
+    {
+      "name": "S4Arrays",
+      "version": "1.10.1",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/S4Arrays_1.10.1.tar.gz",
+      "sha256": "a3ceed75583236f2cb207f30f614d25b512e43ba008107dbda8425cfb4e47167"
+    },
+    {
+      "name": "Seqinfo",
+      "version": "1.0.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/Seqinfo_1.0.0.tar.gz",
+      "sha256": "d72c95a5593ef0c5e343baa7d935583540abdc30c6f4d4c9178ecc8d89234d82"
+    },
+    {
+      "name": "XVector",
+      "version": "0.50.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/XVector_0.50.0.tar.gz",
+      "sha256": "c963d04bd4c5c0387c401158408e02a08f1e9051124cae4154045c903c8be390"
+    },
+    {
+      "name": "cowplot",
+      "version": "1.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/cowplot/cowplot_1.2.0.tar.gz",
+      "sha256": "999cce72f858aabe5abc77f9e6294109957de7c0f07771884985761c6891a9b1"
+    },
+    {
+      "name": "forecast",
+      "version": "9.0.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/forecast/forecast_9.0.2.tar.gz",
+      "sha256": "66e2cbd3ee7cada063452aa565e3887ea7d6a32d8d1cac6910577170cd470ee0"
+    },
+    {
+      "name": "ggrepel",
+      "version": "0.9.8",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/ggrepel/ggrepel_0.9.8.tar.gz",
+      "sha256": "75c404f1e8803dd40cb88c88b7bd8939b6ead899a402aa5566daccee72570540"
+    },
+    {
+      "name": "ggsci",
+      "version": "4.3.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/ggsci/ggsci_4.3.0.tar.gz",
+      "sha256": "a0a8c66766f50966a9dd2f8276cc552679b2e5a03236a4d51da38695bd66b04b"
+    },
+    {
+      "name": "ggsignif",
+      "version": "0.6.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/ggsignif/ggsignif_0.6.4.tar.gz",
+      "sha256": "df35363d2a899df055093873d866be70eeb3449ba14263216c860a9d3c116f48"
+    },
+    {
+      "name": "gridtext",
+      "version": "0.1.6",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/gridtext/gridtext_0.1.6.tar.gz",
+      "sha256": "28b3c3e037878c04962403d6313cf14066397e03996f6b636f901507bd356d2a"
+    },
+    {
+      "name": "progress",
+      "version": "1.2.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/progress/progress_1.2.3.tar.gz",
+      "sha256": "dcab090978ea0ce052619e5ace3aeaf8c82c6b6160bb5cf948192769c8a86619"
+    },
+    {
+      "name": "selectr",
+      "version": "0.5-1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/selectr/selectr_0.5-1.tar.gz",
+      "sha256": "ab10f611e6bf47a0b349e58bc65c311a2881bbe1c0c39fb136e2ee13e6a3c407"
+    },
+    {
+      "name": "tibble",
+      "version": "3.3.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/tibble/tibble_3.3.0.tar.gz",
+      "sha256": "ed286ea46f226470b29e2842921354760f408b652c9b90f81598090f542080b0"
+    },
+    {
+      "name": "Biostrings",
+      "version": "2.78.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/Biostrings_2.78.0.tar.gz",
+      "sha256": "b3ab668e0202a1be3ca04e5e09bf85c51ea6a23a6a4231df7c35eac1233fd685"
+    },
+    {
+      "name": "GenomicRanges",
+      "version": "1.62.1",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/GenomicRanges_1.62.1.tar.gz",
+      "sha256": "60fc1b77dc280e7384be30d62e1125a18be111a9a1c1581f5dc5c4311a7bc5d5"
+    },
+    {
+      "name": "SparseArray",
+      "version": "1.10.10",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/SparseArray_1.10.10.tar.gz",
+      "sha256": "7c516c3e2f9dab11c10c6e75caf2254463c5792b711035ca3cf8475e946b81a5"
+    },
+    {
+      "name": "dplyr",
+      "version": "1.1.4",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/dplyr/dplyr_1.1.4.tar.gz",
+      "sha256": "f3b6fb1afec8aeaf4c56ed0f8535b5d7851f74d5d9a8289bf7d8a7f1a42ff552"
+    },
+    {
+      "name": "ggtext",
+      "version": "0.1.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/ggtext/ggtext_0.1.2.tar.gz",
+      "sha256": "e16c75bae8268f3e0105c39d9cf5cf74c1895eb688b91019ce7fc53ff6891f5a"
+    },
+    {
+      "name": "rvest",
+      "version": "1.0.5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/rvest/rvest_1.0.5.tar.gz",
+      "sha256": "153b60308f2481d2548970862d12b2c9cf7eb9b0f1e7f10312d63ca0ed1de857"
+    },
+    {
+      "name": "vroom",
+      "version": "1.7.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/vroom/vroom_1.7.1.tar.gz",
+      "sha256": "4baef90afa2650688336ca9bef77f92dd9800a06b7aff0b90d7745dff5276bc8"
+    },
+    {
+      "name": "DelayedArray",
+      "version": "0.36.1",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/DelayedArray_0.36.1.tar.gz",
+      "sha256": "3ac71b2914c233c9fb57f5f1c94f59d8e40dd339ba1777d6740015c01d6519ee"
+    },
+    {
+      "name": "KEGGREST",
+      "version": "1.50.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/KEGGREST_1.50.0.tar.gz",
+      "sha256": "85d5c1838cb4d02b04e3ab958a2097c3fd23f586d34e867d297c644555555c25"
+    },
+    {
+      "name": "readr",
+      "version": "2.2.0",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/readr/readr_2.2.0.tar.gz",
+      "sha256": "ee48f20bad276b16a1b5c76d3772449c3bd8627b7748470a404328468a823ce1"
+    },
+    {
+      "name": "tidyr",
+      "version": "1.3.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/tidyr/tidyr_1.3.1.tar.gz",
+      "sha256": "55fd30c1359c512d2951d5a9a0cc079be7d5438a1c58e96273b7bdf75d0e4aef"
+    },
+    {
+      "name": "AnnotationDbi",
+      "version": "1.72.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/AnnotationDbi_1.72.0.tar.gz",
+      "sha256": "6774d57293bb7a45b81fa60433ba360f5197a5427384597f400218d0519ff96f"
+    },
+    {
+      "name": "SummarizedExperiment",
+      "version": "1.40.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/SummarizedExperiment_1.40.0.tar.gz",
+      "sha256": "6976456849cb849d27da2de62e93c8c154a663a9cd65c587687ad10f5b76b4f6"
+    },
+    {
+      "name": "broom",
+      "version": "1.0.10",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/broom/broom_1.0.10.tar.gz",
+      "sha256": "ab2162c6ef0bfb890a2e223d76409827ea1fb763232610de9ad8567be6e09f07"
+    },
+    {
+      "name": "dbplyr",
+      "version": "2.5.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/dbplyr/dbplyr_2.5.1.tar.gz",
+      "sha256": "2a8e39c2309f63f5b2673023badbef890a2a027b84b761c7b3f20fd5077421a8"
+    },
+    {
+      "name": "BiocFileCache",
+      "version": "3.0.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/BiocFileCache_3.0.0.tar.gz",
+      "sha256": "15bf0702cdb69d450415e78a6b3d695fd5531a01a05936269787c58557dd993d"
+    },
+    {
+      "name": "modelr",
+      "version": "0.1.11",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/modelr/modelr_0.1.11.tar.gz",
+      "sha256": "74141ba043de45fc5214ff756dbb0dc43a6758873c30300d4c74939b72537555"
+    },
+    {
+      "name": "biomaRt",
+      "version": "2.66.2",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/biomaRt_2.66.2.tar.gz",
+      "sha256": "f0de331050847834c2046dc4940e58f1f0a47d994b043665cdbb0ccde8749aab"
+    },
+    {
+      "name": "doBy",
+      "version": "4.7.1",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/doBy/doBy_4.7.1.tar.gz",
+      "sha256": "f6eacd7af6cac7cfdc4cdb330a1adc001e6d883adb8363344da7afd963658faa"
+    },
+    {
+      "name": "TCGAbiolinks",
+      "version": "2.38.0",
+      "source": "https://bioconductor.posit.co/packages/3.22/bioc/src/contrib/TCGAbiolinks_2.38.0.tar.gz",
+      "sha256": "e95287755bee92673c13026516eae0c06fc1ec874892c2b5c75f1bc024f25dfb"
+    },
+    {
+      "name": "pbkrtest",
+      "version": "0.5.5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/pbkrtest/pbkrtest_0.5.5.tar.gz",
+      "sha256": "2111aa0dd6a2bfb2d7b7a407c5f1422b8158b6b14ca2c55e0a4568943bce5110"
+    },
+    {
+      "name": "car",
+      "version": "3.1-5",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/car/car_3.1-5.tar.gz",
+      "sha256": "74066cf6af8ff1c50276459ab06679dd12a06e39ec014f3f932c29c699ece495"
+    },
+    {
+      "name": "rstatix",
+      "version": "0.7.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/rstatix/rstatix_0.7.3.tar.gz",
+      "sha256": "8f93191f31111f83290f2b2315de1c9d3f26fd2e0b301e4f900aff8217e180c7"
+    },
+    {
+      "name": "ggpubr",
+      "version": "0.6.3",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/ggpubr/ggpubr_0.6.3.tar.gz",
+      "sha256": "e0c5a987fb9ddadf0f60c587021a3eeea7ad5b72ffa8e7d39fc995a73465aee4"
+    },
+    {
+      "name": "survminer",
+      "version": "0.5.2",
+      "source": "https://packagemanager.posit.co/cran/2026-10-09/src/contrib/Archive/survminer/survminer_0.5.2.tar.gz",
+      "sha256": "f5968e7a2611f04287d59541e27e4f2d06af537078ebd31d30428c7867acdcb1"
+    }
+  ]
+}

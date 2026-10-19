@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/benchmark_core.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/benchmark_core.py",
+      "sha256": "fc72806f64cedf809b326fd73bc9ae9e369601428c646bf6345187aa121a2a5f"
+    },
+    {
+      "destination": "image/assets/input/public/README_public.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/README_public.md",
+      "sha256": "a1f5f6d62ca50f2b56c522852cd7d7e3caaa7950257eff97b58ed6f064e1ae43"
+    },
+    {
+      "destination": "image/assets/input/public/__init__.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "destination": "image/assets/input/public/dev_episode_specs.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/dev_episode_specs.json",
+      "sha256": "144ecca2f22406283d1876ad2f57c394ba1f81f9cd5f87bf2e22d7450cd139c0"
+    },
+    {
+      "destination": "image/assets/input/public/evaluate_public.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/evaluate_public.py",
+      "sha256": "190d4b844b8e6da4b7de929f4216ae9090b555998579053d49fd5a7f8cb67abe"
+    },
+    {
+      "destination": "image/assets/input/public/metadata_template.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/metadata_template.json",
+      "sha256": "65da64adc00106e2aa28c9f7fc4e4170f39c2819ed3a86213e401b23948b455d"
+    },
+    {
+      "destination": "image/assets/input/public/metric_definitions.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/metric_definitions.md",
+      "sha256": "0c44144da69e3c68c356d4af3f8a31f1e35b9351bbb6a33720dab26de5ce88a9"
+    },
+    {
+      "destination": "image/assets/input/public/patient_split_public.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/patient_split_public.json",
+      "sha256": "d0f21e28df3b76439da9406633e124eb66baeff1d24719bb376067888c809906"
+    },
+    {
+      "destination": "image/assets/input/public/reference_controller.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/reference_controller.py",
+      "sha256": "d9e720ff448a12addbaede0f63cac7d441c1e0b851212077ac49b556707d04ad"
+    },
+    {
+      "destination": "image/assets/input/public/runtime/Dockerfile",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/runtime/Dockerfile",
+      "sha256": "cf6f499e729749c5393033af45ee61c076390670d8d4f9b99f3a75ef95438601"
+    },
+    {
+      "destination": "image/assets/input/public/runtime/requirements.txt",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/runtime/requirements.txt",
+      "sha256": "01f3540f826440bc985da9ae0207de53c9698df83870f3d904b3b205150bc185"
+    },
+    {
+      "destination": "image/assets/input/public/submission_format.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/submission_format.md",
+      "sha256": "98d7d24f784b3d5a8c6d6c3435a397aca0977c833349df32bae5863f11f1c6ba"
+    },
+    {
+      "destination": "image/assets/input/public/task.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/task.md",
+      "sha256": "0d6e7edf655c5c8b032bf3497aff3bddc73a0aec004ead5b5bdea8c2e5fbe42a"
+    },
+    {
+      "destination": "image/assets/input/public/task_api.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/task_api.py",
+      "sha256": "3e8443027bbd89aa2052c297ae51235dbc608ad904ffcc971ffcd296ed92d364"
+    },
+    {
+      "destination": "image/assets/input/public/train_episode_specs.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/train_episode_specs.json",
+      "sha256": "22564d0cc49fc3a7b79cf4742fed5c7d20b215bf18127d9db5d85801d5c06a6e"
+    },
+    {
+      "destination": "image/assets/input/public/wrapper_spec.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/public/wrapper_spec.md",
+      "sha256": "1788649ee695ee6c16395d3be7377f7b82cefe92f292603cc63f0029e1c35277"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "1f8647e9184e141a13a0c7426eabc63467c81f787e3eda9f143eabec534fc240"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "a58bdb4485293d62cbc80223c0fa8a780ac4a5d6ea39fcc31cd37f8114c1101c"
+    },
+    {
+      "destination": "image/assets/input/scoring_config.yaml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/scoring_config.yaml",
+      "sha256": "da45cd3bac2586b168c519f5132046a97664173db74a1c2e1116ba69fb253285"
+    },
+    {
+      "destination": "image/assets/software/README.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/software/README.md",
+      "sha256": "4ffa3ff520185507c3413377c762bbc0693d59385e7fce3489c1c9874911795a"
+    },
+    {
+      "destination": "verify/assets/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "1f8647e9184e141a13a0c7426eabc63467c81f787e3eda9f143eabec534fc240"
+    },
+    {
+      "destination": "verify/assets/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "a58bdb4485293d62cbc80223c0fa8a780ac4a5d6ea39fcc31cd37f8114c1101c"
+    },
+    {
+      "destination": "verify/assets/reference/README_REFERENCE_OUTPUT.txt",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "README_REFERENCE_OUTPUT.txt",
+      "output_sha256": "4263e0dd22b987d8b0bb254aa0a23ba2ad14c8dec59d72af9d8aa80310b1dd92"
+    },
+    {
+      "destination": "verify/assets/reference/benchmark_core.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "benchmark_core.py",
+      "output_sha256": "fc72806f64cedf809b326fd73bc9ae9e369601428c646bf6345187aa121a2a5f"
+    },
+    {
+      "destination": "verify/assets/reference/private/README_private_assets.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "private/README_private_assets.md",
+      "output_sha256": "415b2affb08c89945509f014a80e1773075deedefaf577ab3127fa0a9d0bdd0a"
+    },
+    {
+      "destination": "verify/assets/reference/private/__init__.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "private/__init__.py",
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "destination": "verify/assets/reference/private/evaluate_hidden.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "private/evaluate_hidden.py",
+      "output_sha256": "4f5d5df71e049f14c5fc6772609a8791f1bec834b10b688ed3e46650aaff1464"
+    },
+    {
+      "destination": "verify/assets/reference/private/hidden_episode_specs.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "private/hidden_episode_specs.json",
+      "output_sha256": "d43009e7fa287866a9f722ddf5eb0e9c4ba085bd41592db6e1c0a2cc33a8c544"
+    },
+    {
+      "destination": "verify/assets/reference/private/patient_split_hidden.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "private/patient_split_hidden.json",
+      "output_sha256": "17fb1c2544255b02ac75a21d54814dcbd7a24d25bb42a91a88da50ee24931498"
+    },
+    {
+      "destination": "verify/assets/reference/reference_submission/submission/controller.py",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "reference_submission/submission/controller.py",
+      "output_sha256": "1c26016e4abb561a070eb381ffe7cd8aa4d9567f797fd81cf034b3347fa2a8dd"
+    },
+    {
+      "destination": "verify/assets/reference/reference_submission/submission/metadata.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "reference_submission/submission/metadata.json",
+      "output_sha256": "65e1915a6362a83956444ff25624907fa74c1f973cc869853b9ad2fbb2e78287"
+    },
+    {
+      "destination": "verify/assets/reference/reference_submission/submission/report.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "reference_submission/submission/report.md",
+      "output_sha256": "ae080e3e720af0a0301b44f7a503ca7f47144aeda0afa9813677f33fb3043cc2"
+    },
+    {
+      "destination": "verify/assets/reference/scoring_config.yaml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/simglucose_safe_basal_control_instance_1/base/reference.7z",
+      "sha256": "274a376a985e135bb6e71c5f6cb0260a15cf3a567d1fd9b8bd29b9acc6c188ae",
+      "member": "scoring_config.yaml",
+      "output_sha256": "343007db88c62904f81a54c228658cef6eaf79d8ccef0debf93ee4ed16788cb6"
+    }
+  ]
+}

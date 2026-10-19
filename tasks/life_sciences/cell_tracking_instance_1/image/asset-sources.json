@@ -1,0 +1,638 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/01/t000.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t000.tif",
+      "sha256": "91d4b833a9794ffb923e065034301e08f7a34d4ea343b7c4e569ddf9c16a38a2"
+    },
+    {
+      "destination": "image/assets/input/01/t001.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t001.tif",
+      "sha256": "ddef155bd09e89643096585f974300ef4e2aef0992783462dab2db1993b4a4ff"
+    },
+    {
+      "destination": "image/assets/input/01/t002.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t002.tif",
+      "sha256": "e85c0e24991f5f2af642b5a6deee8c493799135510f3aa6db4554c078ef4e45d"
+    },
+    {
+      "destination": "image/assets/input/01/t003.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t003.tif",
+      "sha256": "1cf85b0e1a0eb5f1652cf0b050b64e13c49dced1a97f0d417d30866304c46ee0"
+    },
+    {
+      "destination": "image/assets/input/01/t004.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t004.tif",
+      "sha256": "26de3a788b792ff812c9a388683a76a18bc6e7b5f63cc3b76533d9c184cc7ff9"
+    },
+    {
+      "destination": "image/assets/input/01/t005.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t005.tif",
+      "sha256": "ffad82b7ae45521ce8c96fb21fc1b9b293694695060e643a9b9be361f2a091b5"
+    },
+    {
+      "destination": "image/assets/input/01/t006.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t006.tif",
+      "sha256": "3be85cb4dbcd26d23a8ae3c45e9b8dc3c2438e73b9a63d7c4a131edc8a138c44"
+    },
+    {
+      "destination": "image/assets/input/01/t007.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t007.tif",
+      "sha256": "9b25b03795189738547bfa778d7cd8d01ecab53ae51fddb473fec271200034cb"
+    },
+    {
+      "destination": "image/assets/input/01/t008.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t008.tif",
+      "sha256": "92d6cd2b2a92d66394014966467bd5dbb26c1e1189220d44cbd8632bc558ff65"
+    },
+    {
+      "destination": "image/assets/input/01/t009.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t009.tif",
+      "sha256": "2bf16f91b3711029226959b6b85e688cf5b2d75c32a509e8fbbd8b40c7077a3a"
+    },
+    {
+      "destination": "image/assets/input/01/t010.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t010.tif",
+      "sha256": "5ef22d7645e4ac1cde3dac605ebc780cd20a64f44c3c4060661716d5246f0650"
+    },
+    {
+      "destination": "image/assets/input/01/t011.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t011.tif",
+      "sha256": "f2fc3d324391f7f05f6bf16623c1e05b20a3e88dac741d9910ec39401735b3f0"
+    },
+    {
+      "destination": "image/assets/input/01/t012.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t012.tif",
+      "sha256": "dd638af7111104502ea45a69240af8cdc49e4a44c9e94913644f8c1a218c46b4"
+    },
+    {
+      "destination": "image/assets/input/01/t013.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t013.tif",
+      "sha256": "f6f01b2036c53a60eaa203f4d317b25cbb42374df07c948bc821644670fafef1"
+    },
+    {
+      "destination": "image/assets/input/01/t014.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t014.tif",
+      "sha256": "e4ce1a0741bf1511b11da0ead1931fb0af634c8958c2936c98542eb0f6d18ded"
+    },
+    {
+      "destination": "image/assets/input/01/t015.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t015.tif",
+      "sha256": "b520961d78e53e59b46b11d68c1f2bf912c79d156cb7e35dc404ecb5d15693d9"
+    },
+    {
+      "destination": "image/assets/input/01/t016.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t016.tif",
+      "sha256": "abf425b52d6a27ee1a69d06e8a86f7449c48e1b52e601c09a5a6aee7f1bf30fa"
+    },
+    {
+      "destination": "image/assets/input/01/t017.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t017.tif",
+      "sha256": "bcbf408c6346e71c7f05537fe6d482a07ce10b7c96b3752840f8ee5871a9268d"
+    },
+    {
+      "destination": "image/assets/input/01/t018.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t018.tif",
+      "sha256": "4da87bd6c52aefca14128041a840f415ef5ee452e3045503ac8dab46fdb16917"
+    },
+    {
+      "destination": "image/assets/input/01/t019.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t019.tif",
+      "sha256": "6415a8e3477b9dbaec34faefe3a5f4e2fb2734efdf1dce8dd70eba1628c1ce8d"
+    },
+    {
+      "destination": "image/assets/input/01/t020.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t020.tif",
+      "sha256": "c05ddbfc2cc4a902211388f605b1a117d4f0c4143a0f8fd6042118eea23b47c8"
+    },
+    {
+      "destination": "image/assets/input/01/t021.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t021.tif",
+      "sha256": "91bcc10b462df5287ae2aa634564b104773cba18b2d4ae3a2bcd6ac444217e03"
+    },
+    {
+      "destination": "image/assets/input/01/t022.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t022.tif",
+      "sha256": "513b894165ad9cf65182ea4554a24e9dfb212b007a74c8786288e2d822893279"
+    },
+    {
+      "destination": "image/assets/input/01/t023.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t023.tif",
+      "sha256": "7bc6f0974b729d6b4e81c612c9aaaf7478e5693fad9b9793c7076e826463bfb8"
+    },
+    {
+      "destination": "image/assets/input/01/t024.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t024.tif",
+      "sha256": "9685ce05e87ec9d8bdcb497dd68b1c46d7c9fba535115bd9c42c2b30c9936be7"
+    },
+    {
+      "destination": "image/assets/input/01/t025.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t025.tif",
+      "sha256": "9a4b905d09bab952fe0b70c7cfd81fefd4cd8b125338cd3bb16c84c7c2b387b1"
+    },
+    {
+      "destination": "image/assets/input/01/t026.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t026.tif",
+      "sha256": "1d136a2bae010d2315ad04eecb9c3f896956a06e302aab568257f365255f96d6"
+    },
+    {
+      "destination": "image/assets/input/01/t027.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t027.tif",
+      "sha256": "ca099e3d8dd636cca92ba1f074717eb407c3601a0e9c00c1db4b6c2a0100c585"
+    },
+    {
+      "destination": "image/assets/input/01/t028.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t028.tif",
+      "sha256": "fc3302f25b16eb0432caa822a9faafe787eda5b4357af85f41fd8787a7126f84"
+    },
+    {
+      "destination": "image/assets/input/01/t029.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/01/t029.tif",
+      "sha256": "4255a5ab9d2fba9ca4e20cd1177c46ccbf08891d243d6ea7bd51d6e41e85aa16"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "5e84e5e8b7aab4d80b04322952a0bbaa8a4af95422e01f94c209e5bc4b25421d"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "54c91ab88aa18ad54ab8bdd77387423e1ac78493dd9a1a57fcd849c688ffb21e"
+    },
+    {
+      "destination": "image/assets/software/python_cell_tracking.sh",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/software/python_cell_tracking.sh",
+      "sha256": "7a761df46c31f74eacd4c032c946546df747753820e886b4cd8b873f19d9f1e1",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg000.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg000.tif",
+      "output_sha256": "3be919d008895152cf3db9ee89eb0a276f4eb6e506f1f06333501bd2fb673932"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg002.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg002.tif",
+      "output_sha256": "376c7d270314f83b4091edad0616659cf16805883c9d74393bf4b8c752e648b7"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg006.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg006.tif",
+      "output_sha256": "bec92a7e7f656888419a0e9a96f9d8cf35054fd15f0eda15007fd13468bcdb97"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg014.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg014.tif",
+      "output_sha256": "1567c78519e94cdb51e525c14b6109f21b30ed1c9c45dd9910f973eacaf3aaeb"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg015.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg015.tif",
+      "output_sha256": "43145fab1057f759e2a4243c9236d73a2aacbcbcd0c015facd4f6b7b15ea6610"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg019.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg019.tif",
+      "output_sha256": "85eaa318b5eb9d97472af11a03e9daa7b7b7d4bd0123d67f04495c14e5d6f6cb"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg025.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg025.tif",
+      "output_sha256": "b99e3898ed86ce9ec044a430adaf7f361eba3d424a32c2d3ba15e588465cbccc"
+    },
+    {
+      "destination": "verify/assets/01_GT/SEG/man_seg027.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/SEG/man_seg027.tif",
+      "output_sha256": "b2576fc204e992d02f2a1c786f50d1541c6b5a4d46ebe9ec2f91a2fc3f005c45"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track.txt",
+      "output_sha256": "a1eb77c08c2ae6eb2a621d91cc6c6d7576dcc18b1d36736c83c253ce6bddf595"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track000.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track000.tif",
+      "output_sha256": "4bfc808330e21a5fb68c6478741b9ef68d953783d129cae1c9083e022d46b9df"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track001.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track001.tif",
+      "output_sha256": "5826363282be0b440a6c06b1bde3465454732aa7dc0de9a3070aa1802e8bd36b"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track002.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track002.tif",
+      "output_sha256": "a1d469fadcfbec3b7a44659ad706c78460a9b373a92bcdb6e65952fd837dc0ba"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track003.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track003.tif",
+      "output_sha256": "0be0a973818b2b641d706159f77c53782d14fe8d3b81ea6f092fd18fc88e4ea4"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track004.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track004.tif",
+      "output_sha256": "1fbbf610d8bde2e430d5954752a24e34b8a1f08b445d2c1b8eed8e5f8ffab80d"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track005.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track005.tif",
+      "output_sha256": "2c2f9cea8291c53d0dab69d4c9242905f3ab2da6a9a4c678a815169aec9a01d9"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track006.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track006.tif",
+      "output_sha256": "ad872411894cc342af5ec37b0530c0a014c6ada765b244f7dafe3facddf24d46"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track007.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track007.tif",
+      "output_sha256": "7aa69b25f65be5281034e04148da85d07202b619e8689f12430a16ac02beba4a"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track008.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track008.tif",
+      "output_sha256": "bebb5b35ac6bb8e9935586480758164a46e6b34e5ef58f7fff14193acf6c7e30"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track009.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track009.tif",
+      "output_sha256": "08ab588d7cccd25804332e7442edad2eb1bf717c0e23b0e6c68668756c2317c0"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track010.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track010.tif",
+      "output_sha256": "d070062bb14ddd31a7b84da5ace05a4d5b749b2c8ab7adec012f811091702416"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track011.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track011.tif",
+      "output_sha256": "01fa7335f5eb7115ae96d5821f023974f1a61508c7e00578b65c84dd5dfd2c5b"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track012.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track012.tif",
+      "output_sha256": "31e1073ca58685a8b937515e055dba06d17bf7080b27b6bd9752d3ca96a58029"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track013.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track013.tif",
+      "output_sha256": "446917d2bbea90bd3444784fd19e5821496156aa4b186a2b648b658519ded6f7"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track014.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track014.tif",
+      "output_sha256": "cc651169ba3490b317bb78c7abd12e162bada0528366c90ca15da4799f752faa"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track015.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track015.tif",
+      "output_sha256": "5319f94f8205cf2c0e627be7e271647d84c3b44e6aaa05daa66c9e35cb5aa575"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track016.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track016.tif",
+      "output_sha256": "405ff9d011c23e85297d366b3492e22702df03dd0427952f42137ebd76eaa41d"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track017.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track017.tif",
+      "output_sha256": "a665b15d481472deacb28bac3cd11fd16075c9f75d3525017b50cfe1c2319d67"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track018.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track018.tif",
+      "output_sha256": "31ae1f277eada34842730c2e8766a58d6f43cd4915562d4f3a494860607e5594"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track019.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track019.tif",
+      "output_sha256": "401e54ecad9df02dd0acee7a6e2d4affd3258d2375782571befbf70c73da1dfb"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track020.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track020.tif",
+      "output_sha256": "032eaee9643fe5109b4c43a8599a3939c123c021e91f5a4788bd8f8c140b6a80"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track021.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track021.tif",
+      "output_sha256": "de0a94204e07b01d8a9b351b557212bbee435877a61a47a4f30152fd3a42559b"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track022.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track022.tif",
+      "output_sha256": "d484fb87478587feb9ee4abfd3277c8944cc323b5d952dc16fb3618a7d909f03"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track023.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track023.tif",
+      "output_sha256": "4c9a8117e14a38c381af44388f339d9a7d7438cc87eae6be5ffcd31eb5687018"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track024.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track024.tif",
+      "output_sha256": "c9d546e7a79e83d800c32493982f402c591cf0213d6e323ec01d3fde1426432f"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track025.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track025.tif",
+      "output_sha256": "69beab89621db154c339f28fd3208547ca0d9cf765d548efde28eed5c23536af"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track026.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track026.tif",
+      "output_sha256": "e50f1bdf9b4f9ccab34da29b89f6f5ed436288c154369772640fc5bfca40903f"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track027.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track027.tif",
+      "output_sha256": "75f74aa3a1078f1110eb8ec76fef7a146abfa4fbe724a7c4f3e24a0391976732"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track028.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track028.tif",
+      "output_sha256": "3fe1c892da96ac35a1924fa171a806f3278387fc54bf8193404a211839556e11"
+    },
+    {
+      "destination": "verify/assets/01_GT/TRA/man_track029.tif",
+      "source": "gs://ale-data-public/v1.1/life_sciences/cell_tracking_instance_1/base/reference.7z",
+      "sha256": "5d42fd35cc4b8106a1d2218a70a14b4a27ea812e6bc7136a1adf4d42a48867bd",
+      "format": "7z",
+      "member": "01_GT/TRA/man_track029.tif",
+      "output_sha256": "7b70b214afe7a05a8837dc54a59c6d551dcfb92b878ccb5c5fa67cce74cca5b2"
+    },
+    {
+      "destination": "oracle/assets/mask000.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask000.tif",
+      "sha256": "0d7293cb7300b38d9c37992165820db16ab06339c2103ec0d4651ecda856fcb4"
+    },
+    {
+      "destination": "oracle/assets/mask001.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask001.tif",
+      "sha256": "5826363282be0b440a6c06b1bde3465454732aa7dc0de9a3070aa1802e8bd36b"
+    },
+    {
+      "destination": "oracle/assets/mask002.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask002.tif",
+      "sha256": "ff7db74c018a8c82839147c14178df754744df990b4cf667327840971fc33be3"
+    },
+    {
+      "destination": "oracle/assets/mask003.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask003.tif",
+      "sha256": "0be0a973818b2b641d706159f77c53782d14fe8d3b81ea6f092fd18fc88e4ea4"
+    },
+    {
+      "destination": "oracle/assets/mask004.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask004.tif",
+      "sha256": "1fbbf610d8bde2e430d5954752a24e34b8a1f08b445d2c1b8eed8e5f8ffab80d"
+    },
+    {
+      "destination": "oracle/assets/mask005.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask005.tif",
+      "sha256": "2c2f9cea8291c53d0dab69d4c9242905f3ab2da6a9a4c678a815169aec9a01d9"
+    },
+    {
+      "destination": "oracle/assets/mask006.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask006.tif",
+      "sha256": "e1a4ce56b74ca7d98598ed915866b49bc8d9e5dd018e756e9dcad296a5732712"
+    },
+    {
+      "destination": "oracle/assets/mask007.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask007.tif",
+      "sha256": "7aa69b25f65be5281034e04148da85d07202b619e8689f12430a16ac02beba4a"
+    },
+    {
+      "destination": "oracle/assets/mask008.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask008.tif",
+      "sha256": "bebb5b35ac6bb8e9935586480758164a46e6b34e5ef58f7fff14193acf6c7e30"
+    },
+    {
+      "destination": "oracle/assets/mask009.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask009.tif",
+      "sha256": "08ab588d7cccd25804332e7442edad2eb1bf717c0e23b0e6c68668756c2317c0"
+    },
+    {
+      "destination": "oracle/assets/mask010.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask010.tif",
+      "sha256": "d070062bb14ddd31a7b84da5ace05a4d5b749b2c8ab7adec012f811091702416"
+    },
+    {
+      "destination": "oracle/assets/mask011.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask011.tif",
+      "sha256": "01fa7335f5eb7115ae96d5821f023974f1a61508c7e00578b65c84dd5dfd2c5b"
+    },
+    {
+      "destination": "oracle/assets/mask012.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask012.tif",
+      "sha256": "31e1073ca58685a8b937515e055dba06d17bf7080b27b6bd9752d3ca96a58029"
+    },
+    {
+      "destination": "oracle/assets/mask013.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask013.tif",
+      "sha256": "446917d2bbea90bd3444784fd19e5821496156aa4b186a2b648b658519ded6f7"
+    },
+    {
+      "destination": "oracle/assets/mask014.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask014.tif",
+      "sha256": "e3b9e06c0d365c1c9dde6d0f372c9dddf93968b31ee7249906a209b5636488d2"
+    },
+    {
+      "destination": "oracle/assets/mask015.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask015.tif",
+      "sha256": "02d91e84794a074e354d63ce3b9bde509cad645a97a8a9f959a121f8b34fcada"
+    },
+    {
+      "destination": "oracle/assets/mask016.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask016.tif",
+      "sha256": "405ff9d011c23e85297d366b3492e22702df03dd0427952f42137ebd76eaa41d"
+    },
+    {
+      "destination": "oracle/assets/mask017.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask017.tif",
+      "sha256": "a665b15d481472deacb28bac3cd11fd16075c9f75d3525017b50cfe1c2319d67"
+    },
+    {
+      "destination": "oracle/assets/mask018.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask018.tif",
+      "sha256": "31ae1f277eada34842730c2e8766a58d6f43cd4915562d4f3a494860607e5594"
+    },
+    {
+      "destination": "oracle/assets/mask019.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask019.tif",
+      "sha256": "f47dd78d3bf32bb3201e743c8da9eff94f027e369b6c33c95fc86873e548dea7"
+    },
+    {
+      "destination": "oracle/assets/mask020.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask020.tif",
+      "sha256": "032eaee9643fe5109b4c43a8599a3939c123c021e91f5a4788bd8f8c140b6a80"
+    },
+    {
+      "destination": "oracle/assets/mask021.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask021.tif",
+      "sha256": "de0a94204e07b01d8a9b351b557212bbee435877a61a47a4f30152fd3a42559b"
+    },
+    {
+      "destination": "oracle/assets/mask022.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask022.tif",
+      "sha256": "d484fb87478587feb9ee4abfd3277c8944cc323b5d952dc16fb3618a7d909f03"
+    },
+    {
+      "destination": "oracle/assets/mask023.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask023.tif",
+      "sha256": "4c9a8117e14a38c381af44388f339d9a7d7438cc87eae6be5ffcd31eb5687018"
+    },
+    {
+      "destination": "oracle/assets/mask024.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask024.tif",
+      "sha256": "c9d546e7a79e83d800c32493982f402c591cf0213d6e323ec01d3fde1426432f"
+    },
+    {
+      "destination": "oracle/assets/mask025.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask025.tif",
+      "sha256": "f84fd66bdbfad545005b4d0c4fedba23b2062da396418eae43c4c9586efde224"
+    },
+    {
+      "destination": "oracle/assets/mask026.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask026.tif",
+      "sha256": "e50f1bdf9b4f9ccab34da29b89f6f5ed436288c154369772640fc5bfca40903f"
+    },
+    {
+      "destination": "oracle/assets/mask027.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask027.tif",
+      "sha256": "72aef5bf1b7708fdfa6a4265d98a56c5f37853028e7b17e62a903ebd9fae13b2"
+    },
+    {
+      "destination": "oracle/assets/mask028.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask028.tif",
+      "sha256": "3fe1c892da96ac35a1924fa171a806f3278387fc54bf8193404a211839556e11"
+    },
+    {
+      "destination": "oracle/assets/mask029.tif",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/mask029.tif",
+      "sha256": "7b70b214afe7a05a8837dc54a59c6d551dcfb92b878ccb5c5fa67cce74cca5b2"
+    },
+    {
+      "destination": "oracle/assets/res_track.txt",
+      "source": "gs://agenthle/life_sciences/cell_tracking_instance_1/base/output_test_pos/res_track.txt",
+      "sha256": "a1eb77c08c2ae6eb2a621d91cc6c6d7576dcc18b1d36736c83c253ce6bddf595"
+    }
+  ]
+}

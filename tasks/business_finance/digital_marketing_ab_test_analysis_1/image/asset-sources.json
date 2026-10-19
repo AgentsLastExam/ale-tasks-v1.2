@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/active_experiment_customers.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/active_experiment_customers.csv",
+      "sha256": "d7cd6a6a1a441b4e43d32c8d93d027518c8a248f8089125182eb2d25b52d64d7"
+    },
+    {
+      "destination": "image/assets/input/eligible_population.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/eligible_population.csv",
+      "sha256": "d77176238d862a8d90d1e620518551a8ad4e74164ff6f6cb5684afd36d366659"
+    },
+    {
+      "destination": "image/assets/input/exclusion_rules.yaml",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/exclusion_rules.yaml",
+      "sha256": "243a978ec7df7ed84b676ed8397cb4c81436e669cf9a280358a98c6c268c8d28"
+    },
+    {
+      "destination": "image/assets/input/experiment_brief.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/experiment_brief.md",
+      "sha256": "e429920e7c6afd9bd68b84513d69595ac5596cf9c70813abb3c276d5c91b5e54"
+    },
+    {
+      "destination": "image/assets/input/experiment_results_raw.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/experiment_results_raw.csv",
+      "sha256": "0bdf15922fe8758e0463a8e96ef0e2c5fe6198c81422a7617c5174ae60401c10"
+    },
+    {
+      "destination": "image/assets/input/historical_metrics.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/historical_metrics.csv",
+      "sha256": "59b8cdc83e89bf4db9cc49083f50b16891e359dbb1380bdde12b6b1b76415bea"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "15a09d9732177261402ea367e018c4fd3c672753205141077832b68d50b1bcc1"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/input/runtime_env/uv.lock",
+      "sha256": "4230eb4ec50e85e387c2a115809235c4ac36534788269516e85a0ea0b2d7862a"
+    },
+    {
+      "destination": "image/assets/software/README.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/digital_marketing_ab_test_analysis_1/base/software/README.md",
+      "sha256": "5196a6e327c0ec3939b89580d5c0a86908377f7dfaeb996f504de0337ef45220"
+    },
+    {
+      "destination": "verify/assets/experiment_report.md",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/experiment_report.md",
+      "sha256": "d4cbed84055288ed74dc4248218f60a98a4e5be003667dfe01bc9d8e1b72c69e"
+    },
+    {
+      "destination": "verify/assets/experiment_results.tsv",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/experiment_results.tsv",
+      "sha256": "8220c90516219e4a88efb8e8fa80e11e40c517f181cd6408c4a07d8722e9fd54"
+    },
+    {
+      "destination": "verify/assets/randomization_assignment.csv",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/randomization_assignment.csv",
+      "sha256": "17df1cb3ccd7443ddf454495ec6f3c345fe79c121a02aa71ac4b06879b63c3df"
+    },
+    {
+      "destination": "verify/assets/verification_contract.json",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/verification_contract.json",
+      "sha256": "f0fa45431cf7445bbd435f0cfe215b22562505e6e2804ab88d15eb99cd2db663"
+    },
+    {
+      "destination": "oracle/assets/experiment_report.md",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/experiment_report.md",
+      "sha256": "d4cbed84055288ed74dc4248218f60a98a4e5be003667dfe01bc9d8e1b72c69e"
+    },
+    {
+      "destination": "oracle/assets/experiment_results.tsv",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/experiment_results.tsv",
+      "sha256": "8220c90516219e4a88efb8e8fa80e11e40c517f181cd6408c4a07d8722e9fd54"
+    },
+    {
+      "destination": "oracle/assets/randomization_assignment.csv",
+      "source": "gs://ale-data-public/business_finance/digital_marketing_ab_test_analysis_1/base/reference/randomization_assignment.csv",
+      "sha256": "17df1cb3ccd7443ddf454495ec6f3c345fe79c121a02aa71ac4b06879b63c3df"
+    }
+  ]
+}

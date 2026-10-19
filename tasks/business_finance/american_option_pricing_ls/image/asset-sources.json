@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/problem_spec.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/american_option_pricing_ls/base/input/problem_spec.md",
+      "sha256": "bf973f675ecf7b64caf58d5de3cab5d0413d59afed0619e682e87c173697cdd0"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/business_finance/american_option_pricing_ls/base/input/runtime_env/pyproject.toml",
+      "sha256": "7fab6edbb35a93f3836869198f49ed5ee94ea659847f586ca64b8e2454e0a147"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/business_finance/american_option_pricing_ls/base/input/runtime_env/uv.lock",
+      "sha256": "b25d839e75278c6c8b282bd5d75c2a26e11d5b6a6a309c0f9292c4620f322a6a"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/american_option_pricing_ls/base/software/README.txt",
+      "sha256": "4db491649c7d311808da515481932bbffbaa812ca53285d950894023a698323d"
+    },
+    {
+      "destination": "image/assets/software/python.sh",
+      "source": "gs://ale-data-public/v1.1/business_finance/american_option_pricing_ls/base/software/python.sh",
+      "sha256": "f605f3b7ce07622899ec4f5a97c66407c70c96d32d1150eb9faca44df9ddff39"
+    },
+    {
+      "destination": "verify/assets/exercise_boundary_tier2.npy",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/exercise_boundary_tier2.npy",
+      "sha256": "a221c72b62ea0a486e72cb59dc8524ec742c93d5630721602aa68f5a4dcfa55f"
+    },
+    {
+      "destination": "verify/assets/option_solver.py",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/option_solver.py",
+      "sha256": "946a175dea893e39c80beb2c5340185637f2ad70d71abe4c5b28fcb18dfcfb32"
+    },
+    {
+      "destination": "verify/assets/reference_manifest.json",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/reference_manifest.json",
+      "sha256": "0e3ee8895ee4143638c202fb99b2aa55d560ada87a1f03f8af84b31f0278efe9"
+    },
+    {
+      "destination": "verify/assets/results.json",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/results.json",
+      "sha256": "19afb1ccb19bc85713a2e3bb13e88874a5ca363213202a5f4f881fb9ec226cba"
+    },
+    {
+      "destination": "oracle/assets/exercise_boundary_tier2.npy",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/exercise_boundary_tier2.npy",
+      "sha256": "a221c72b62ea0a486e72cb59dc8524ec742c93d5630721602aa68f5a4dcfa55f"
+    },
+    {
+      "destination": "oracle/assets/option_solver.py",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/option_solver.py",
+      "sha256": "946a175dea893e39c80beb2c5340185637f2ad70d71abe4c5b28fcb18dfcfb32"
+    },
+    {
+      "destination": "oracle/assets/results.json",
+      "source": "gs://ale-data-public/business_finance/american_option_pricing_ls/base/reference/results.json",
+      "sha256": "19afb1ccb19bc85713a2e3bb13e88874a5ca363213202a5f4f881fb9ec226cba"
+    }
+  ]
+}

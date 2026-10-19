@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/agora_classify_instance1_INPUT_FINAL.txt",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/agora_classify_instance1_INPUT_FINAL.txt",
+      "sha256": "f076aa79869912262df038ca14cce7b42fc3020453a7e4c89e01ad134022b618"
+    },
+    {
+      "destination": "image/assets/input/document_index.json",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/document_index.json",
+      "sha256": "a6d5d86d8f99fe47ee680a6dc1f5fb1d30314b130ef0dd0e0ec3a60dcf470019"
+    },
+    {
+      "destination": "image/assets/input/documents/1293_take_it_down_act.txt",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/documents/1293_take_it_down_act.txt",
+      "sha256": "900d7bda4a148af309395de5f51f24df0998eead928dc82f8144362ca751b7a5"
+    },
+    {
+      "destination": "image/assets/input/documents/2047_sanjose_ai_policy_1_7_12.txt",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/documents/2047_sanjose_ai_policy_1_7_12.txt",
+      "sha256": "8f167c4b44ddec876297fd0d72178f626b85eaa446a53509a5d51f6cd5ae5bc0"
+    },
+    {
+      "destination": "image/assets/input/documents/768_anthropic_responsible_scaling_policy.txt",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/documents/768_anthropic_responsible_scaling_policy.txt",
+      "sha256": "2e618cf2dc6a1005549da36a04267a1d7d56f7edf1a4a38d2fc3558d9091d177"
+    },
+    {
+      "destination": "image/assets/input/task_spec.md",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/task_spec.md",
+      "sha256": "4fc9631469924285ecb8340d8f5f6eb96b3e549182a50e8cd280c1c22d9a881d"
+    },
+    {
+      "destination": "image/assets/input/taxonomy_and_instructions.md",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/input/taxonomy_and_instructions.md",
+      "sha256": "b2995010bdf62fca0236e926158e1e42172409043a547e73554f520dbf134428"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/software/README.txt",
+      "sha256": "e8e927a2dbfbe5046dab70db0e8336651b3f58bc604f065a563a8112572fa486"
+    },
+    {
+      "destination": "image/assets/software/python",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/software/python",
+      "sha256": "7eb483a0cbe768a3ea4005ec24251aaae5b5abf1c940050a9e4a3179702baf78"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/document_texts.json",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/reference.7z",
+      "sha256": "b23032b280a9da152f15a63f169d36f080300ea289400ecc6c92d74ef299098c",
+      "format": "7z",
+      "member": "document_texts.json",
+      "output_sha256": "32890a9d459681cfa7df6b0a83e17d71c42b4736e3a633eebc8ddd184ccb1eb0"
+    },
+    {
+      "destination": "verify/assets/ground_truth_FINAL.json",
+      "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/reference.7z",
+      "sha256": "b23032b280a9da152f15a63f169d36f080300ea289400ecc6c92d74ef299098c",
+      "format": "7z",
+      "member": "ground_truth_FINAL.json",
+      "output_sha256": "e454a1afb0efbe340f3155ea511724edc5efe75bff2e006171bd262a55acbab4"
+    }
+  ]
+}

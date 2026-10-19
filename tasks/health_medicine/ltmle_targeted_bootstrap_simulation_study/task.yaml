@@ -1,0 +1,27 @@
+spec_type: core/v1
+name: ltmle-targeted-bootstrap-simulation-study
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 2700}
+artifacts:
+  - /home/user/ltmle_targeted_bootstrap_simulation_study/base
+artifact_include_files:
+  - output/02_variance_methods_longitudinal.R
+  - output/03_simulation_runner_longitudinal.R
+  - output/04_analysis_functions_longitudinal.R
+  - output/05_run_full_simulation_longitudinal.R
+  - output/06_analyze_part2_results_longitudinal.R
+  - output/06b_analyze_by_sample_size.R
+  - output/summary.csv
+  - output/raw_results.csv
+  - output/report.pdf
+artifact_include_directories:
+  - input
+artifact_preserve_file_directories: true
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, health-medicine]

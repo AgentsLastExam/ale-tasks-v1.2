@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/data/afc_hangzhou.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/data/afc_hangzhou.csv",
+      "sha256": "0bd6f5a3caaca5d79add8413466d6bd0d543bdb37b85d6b5c480b008910c4c1a"
+    },
+    {
+      "destination": "image/assets/input/gis/hangzhou_lines.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/gis/hangzhou_lines.json",
+      "sha256": "a01e815c425b4c0f226a6783251a48e3ee0eb0b88307f1ae07fe2280638b5700"
+    },
+    {
+      "destination": "image/assets/input/gis/hangzhou_stations.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/gis/hangzhou_stations.json",
+      "sha256": "d0458d22b7dd8c0804291b65dd48bc93df88cd7cca6409210d2e4444466c5d35"
+    },
+    {
+      "destination": "image/assets/input/network_config/operation_parameters.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/network_config/operation_parameters.json",
+      "sha256": "65247d4a86a8fdfec184260286c33e61986a9b411fec3d0b4c6771e9c63a21cc"
+    },
+    {
+      "destination": "image/assets/input/network_config/station_sequence.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/network_config/station_sequence.csv",
+      "sha256": "c3e4e6333d02edd4a98459efe49c16a454660ba707e98f8aa8002c699334b256"
+    },
+    {
+      "destination": "image/assets/input/output_contract.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/output_contract.json",
+      "sha256": "3cc157f4bdcc2066c33e5cedcfe00b5a0f03ec6c863e7cb99ecf608b1f3029c8"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/runtime_env/pyproject.toml",
+      "sha256": "0f8f84a7803572ffcf18584c4a2fb481be8a0391f954391466f00ea8dcac4a57"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/runtime_env/uv.lock",
+      "sha256": "829c9820c17cd788aa593ab9a9f98ce0232ba2408c694ae41b5e4c7e590b5566"
+    },
+    {
+      "destination": "image/assets/input/simulation_contract.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/simulation_contract.md",
+      "sha256": "5ad66976c58518603b1a07a9cf6d72d1f774617b0a54d087706c344e761eb21f"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/input/task_prompt.md",
+      "sha256": "2407cdc9f056393ad553412005a4e5ffcaad2bed83bd46c0a6d24d61e2f7489a"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_uv_env.sh",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/software/bootstrap_uv_env.sh",
+      "sha256": "e86cfc114e34cf3310ccd5a708323f50ccd87f8408c4b6eb8d82479e9bda9fd1",
+      "executable": true
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://ale-data-public/v1.1/transport_safety/abm_hangzhou_metro/base/software/python_with_task_deps.sh",
+      "sha256": "50900c195736aa39a29c7ec422927b5d1c1fb8a326df59c0f0885c69b2ab26c7",
+      "executable": true
+    }
+  ]
+}

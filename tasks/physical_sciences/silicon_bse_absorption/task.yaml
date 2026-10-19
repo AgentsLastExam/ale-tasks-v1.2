@@ -1,0 +1,25 @@
+spec_type: core/v1
+name: silicon-bse-absorption
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/silicon_bse_absorption/base/output
+artifact_include_files:
+  - bandstructure.dat
+  - eqp.dat
+  - eqp_q.dat
+  - absorption_eh.dat
+  - absorption_noeh.dat
+  - eigenvalues.dat
+  - eigenvalues_noeh.dat
+  - bandstructure_inteqp.png
+  - absorption.png
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 8192, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, physical-sciences]
+  network_justification: Preserve the original Linux VM's network access.

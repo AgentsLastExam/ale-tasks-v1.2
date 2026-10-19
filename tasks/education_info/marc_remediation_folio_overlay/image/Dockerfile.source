@@ -1,0 +1,37 @@
+# Experimental alternative to the original VM-derived Python runtime.
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0 AS runtime
+RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' \
+           -e 's|http://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' \
+           /etc/apt/sources.list \
+    && apt-get update -o Acquire::Check-Valid-Until=false \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       libbz2-1.0 libcrypt1 libexpat1 libffi8 libgdbm6 libgdbm-compat4 \
+       liblzma5 libncursesw6 libnsl2 libreadline8 libsqlite3-0 libssl3 \
+       libtcl8.6 libtinfo6 libtk8.6 libuuid1 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS build
+RUN apt-get update -o Acquire::Check-Valid-Until=false \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       build-essential ca-certificates curl libbz2-dev libcrypt-dev libexpat1-dev \
+       libffi-dev libgdbm-dev liblzma-dev libncursesw5-dev libnsl-dev \
+       libreadline-dev libsqlite3-dev libssl-dev tk-dev uuid-dev xz-utils zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/python.tar.xz https://www.python.org/ftp/python/3.12.13/Python-3.12.13.tar.xz \
+    && echo 'c08bc65a81971c1dd5783182826503369466c7e67374d1646519adf05207b684  /tmp/python.tar.xz' | sha256sum -c - \
+    && mkdir /tmp/python-src \
+    && tar -xJf /tmp/python.tar.xz --strip-components=1 -C /tmp/python-src \
+    && cd /tmp/python-src \
+    && ./configure --prefix=/opt/v11-python312 --with-system-expat --without-ensurepip \
+    && make -j2 \
+    && make altinstall
+
+FROM runtime
+COPY --from=build /opt/v11-python312/ /opt/v11-python312/
+RUN ln -sf /opt/v11-python312/bin/python3.12 /usr/bin/python3.12 \
+    && /usr/bin/python3.12 -I -c 'import bz2, ctypes, curses, dbm, lzma, readline, sqlite3, ssl, tkinter, uuid, xml.etree.ElementTree; import sys; assert sys.version_info[:3] == (3, 12, 13)'
+COPY --chown=user:user assets/input/ /home/user/marc_remediation_folio_overlay/base/input/
+COPY --chown=user:user assets/software/ /home/user/marc_remediation_folio_overlay/base/software/
+RUN chmod 0755 /home/user/marc_remediation_folio_overlay/base/software/python3.12 \
+    && mkdir -p /home/user/marc_remediation_folio_overlay/base/output \
+    && chown -R user:user /home/user/marc_remediation_folio_overlay/base

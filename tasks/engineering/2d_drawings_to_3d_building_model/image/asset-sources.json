@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "inputs": [
+    {
+      "path": "3D Snapshot.png",
+      "sha256": "effe1a86ce5ac9e5aedd3a05bbaa13eb653a7aa17d8a6811795806cc059de6d2"
+    },
+    {
+      "path": "README.md",
+      "sha256": "c9cb6e938ccbea34c447202b4a11fbb71667ce7f0a4e10ed6cfcf998dc95f6fc"
+    },
+    {
+      "path": "architectural_drawings/Diagram.pdf",
+      "sha256": "2f3d098b6ca28367a4596600642926dc644424c56d0680bb3c04d8814e88a7fe"
+    },
+    {
+      "path": "architectural_drawings/Hall First Floor_Layout.pdf",
+      "sha256": "3ee87ddfb02a5a8dc72a061ffeb96d99e7021c5f1476d5a9b1f5f1e75d832db0"
+    },
+    {
+      "path": "architectural_drawings/Hall Ground Floor_Layout.pdf",
+      "sha256": "519382da035c20beb9180c13f4a3777c0e5c37225fb2ed53dfbc423510c219e5"
+    },
+    {
+      "path": "architectural_drawings/Hall Second Floor_Layout.pdf",
+      "sha256": "7c2198bdb0dbda56c14d3de1449d0b07ecaba83798ddfe3d8417500d5e972890"
+    },
+    {
+      "path": "architectural_drawings/Hostel_ Elevation and Section.pdf",
+      "sha256": "097f7849ca9e16042dc355c8155ffb30f3e49d7b48ef3171899e8d7c85262de5"
+    },
+    {
+      "path": "architectural_drawings/Tower_Layout.pdf",
+      "sha256": "2b4bb80bb04b0f8511459a047e1bf1e600f9dc4f1b9cda116f57ffcfb761826b"
+    },
+    {
+      "path": "base_model.3dm",
+      "sha256": "9039c0fb6c9c757728f9ac844c099903944c1aad66f588dbaeb0c4f61ab6d638"
+    },
+    {
+      "path": "base_model.obj",
+      "sha256": "28a8d2ab61c056f8621a729b40e3c73a0634cc2ca7394f4bace48735f3fd7714"
+    },
+    {
+      "path": "output_contract.json",
+      "sha256": "1cec859dfb5036b244cef5514e27cd4e1ee350130d89b351521f713e42444f01"
+    }
+  ],
+  "reference_archive_sha256": "9ab1865c37a63540f16e88ead1f5b847a39ac958e47252d4b12ddab07daa7f3f",
+  "reference_files": [
+    {
+      "path": "eval_config.json",
+      "sha256": "4afa5340ee0890516c0fc4322e2bbe0c49905c0f7be2c2a492d5d8b815860d99"
+    },
+    {
+      "path": "reference_renders_linux/axon_NE.png",
+      "sha256": "0657280d38ed6d4fc25a44d3032aafe8317ccb246bcc665c40fb978d1a4b45e8"
+    },
+    {
+      "path": "reference_renders_linux/axon_NW.png",
+      "sha256": "e6248e9880c2bd24bdbdc615d6ed074459ba842e96d5450f6a4b6194882d8fb3"
+    },
+    {
+      "path": "reference_renders_linux/axon_SE.png",
+      "sha256": "91e85f42dc23069704952359c8abd3258d56765dfd0169f3707dbd1fac36ed43"
+    },
+    {
+      "path": "reference_renders_linux/axon_SW.png",
+      "sha256": "7ffa17e4ba6d25b34d37d46e82b44c9ee9aa18116969a6c1014f0d37529bed7f"
+    },
+    {
+      "path": "reference_renders_linux/elevation_east.png",
+      "sha256": "1127c32d321a81c3e198aa0ce9cec27911a9e53c956d4466f725d10875c17252"
+    },
+    {
+      "path": "reference_renders_linux/elevation_north.png",
+      "sha256": "9fe20308201cbc3619b17d5380cf7ecfcaec3daf0079daa92d848294c71931b2"
+    },
+    {
+      "path": "reference_renders_linux/elevation_south.png",
+      "sha256": "4ebbcecb85ea01c0b8bd88a3e6cb989258eb08845d87fdaed03150c929979514"
+    },
+    {
+      "path": "reference_renders_linux/elevation_west.png",
+      "sha256": "4340be3689eaaed5a528be69e40105bdcdbb47ed2468ed59cb141f86f30eda75"
+    },
+    {
+      "path": "reference_renders_linux/plan_hall_first.png",
+      "sha256": "bfa7aa695a89be4c5f41b66784e60fffff3584f403b425b630226b0ac3ea878d"
+    },
+    {
+      "path": "reference_renders_linux/plan_hall_ground.png",
+      "sha256": "34036712e41f6d096e2ecb9787603cf08b1a835a46e224b484650508072bc379"
+    },
+    {
+      "path": "reference_renders_linux/plan_hall_second.png",
+      "sha256": "46cbf01e39e772c119a31b4fdaf7e03cfde1194e174e65d0490cb1f67a0515ff"
+    },
+    {
+      "path": "reference_renders_linux/plan_tower_typical.png",
+      "sha256": "72792a04ac96b7037cc1a2077fc252ddabfc24c1586dcf4abc10eed2959a0ce4"
+    },
+    {
+      "path": "reference_renders_linux/section_EW.png",
+      "sha256": "ed421049c968d21b7096969f3e038a69d4f07d0afcb818fce4e12c676afed294"
+    },
+    {
+      "path": "reference_renders_linux/section_NS.png",
+      "sha256": "04029d792606aaf4ab130f8afb8def2f1ad02425d8689e903c6408819757a06a"
+    }
+  ],
+  "blender_sha256": "085a7ed4ed80c3cb66783bad76f236f39897de5d33884abd133e0c6db94c0f14",
+  "historical_script_sha256": "e0896f537a7f55c26801f019fd2f74c234c087c72a06d090f197e9bb5d4ee097",
+  "oracle_script_sha256": "39ab1209f3d903d6843b9ae36456ca12ff6be1b306bcf72e368c641a5f05517e"
+}

@@ -1,0 +1,20 @@
+spec_type: core/v1
+name: celegans-neuron-tracking-137
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 3600}
+artifacts:
+  - /home/user/celegans_neuron_tracking/137
+artifact_include_files:
+  - output/137.h5
+  - input/137.h5
+  - input/runtime_env/pyproject.toml
+  - input/runtime_env/uv.lock
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, psychology-neuro, variant-137]
+  network_justification: Preserve the original VM's access for the frozen Python runtime.

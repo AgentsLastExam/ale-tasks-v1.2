@@ -1,0 +1,14 @@
+#%Module1.0#####################################################################
+###
+### SMV6 modulefile
+###
+
+proc ModulesHelp { } {
+        puts stderr "\tAdds smokeview bin location to your PATH environment variable"
+}
+
+module-whatis   "Loads smokeview path"
+
+# FDS paths
+
+prepend-path    PATH            /home/user/FDS/FDS6/smvbin

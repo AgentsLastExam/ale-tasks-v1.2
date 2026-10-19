@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/cc_codes_quits_extraction.tex",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/cc_codes_quits_extraction.tex",
+      "sha256": "f08ed64205813fb53dfb9889300d08e19f20bf5a7536b3be5053e7f940a71f3e"
+    },
+    {
+      "destination": "image/assets/input/experiment.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/experiment.md",
+      "sha256": "7bcf36783496f766de181a5aa793b65c203dc44618852694ffbcdab0e589c1be"
+    },
+    {
+      "destination": "image/assets/input/fast_decoder.c",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/fast_decoder.c",
+      "sha256": "4fe2f9fc9c14b0a2135180e3b5e6d4c41bfc1906bc4a851210732aa16899b9fd",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/input/fast_decoder.so",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/fast_decoder.so",
+      "sha256": "30115fe665fe31341e1b461c1c9e568e2d518eb939815b1ac9290756e6779e5c",
+      "mode": 509
+    },
+    {
+      "destination": "image/assets/input/fd_wrapper.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/fd_wrapper.py",
+      "sha256": "4f824f5634e52c774b8978baea766cdd06daa3020d5360e152b047a745fda894"
+    },
+    {
+      "destination": "image/assets/input/output_requirements.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/output_requirements.txt",
+      "sha256": "ae35692093de22a210fd6c56038ef4e65f95eacd6bbbd99dff309019faba1dfc",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/input/quits_source.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/quits_source.txt",
+      "sha256": "a7fdcd5314869de2863ed7e0ec8085cbd6fb752866a83c01e1ebc2cb64342331",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/input/requirements.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/requirements.txt",
+      "sha256": "c29429c7b0ea9c7e279b097a0cef49e939b20433461bea3ebe6191a8c16f772a",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/runtime_env/pyproject.toml",
+      "sha256": "5c0bec419960d95a5fdebd4aa40d0346c1cc5eb95f39d8bb1af322ea606cfe9f",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/runtime_env/uv.lock",
+      "sha256": "c4c9fdc7c090d0b798b6bbe8f40c23d96862714220cdaf38cc057e49ab98ba13",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/input/simulation_grid.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/simulation_grid.csv",
+      "sha256": "d05e65d29907e6f5836fae59139714b6ae9faee76653fb612a72a6a20b7354fe",
+      "mode": 384
+    },
+    {
+      "destination": "image/assets/input/task_description.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/task_description.txt",
+      "sha256": "1027b95bba952edf6fd6c2617e152161ebdd84934f9ff27e3bc27aeab42c1462",
+      "mode": 436
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/software/README.txt",
+      "sha256": "16db6182050b981ae083131d33aa47ef040514d228df8ef67dfaa10f3531d2da",
+      "mode": 384
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "mode": 493
+    },
+    {
+      "destination": "verify/assets/logical_error_rates_3codes.csv",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/reference.7z",
+      "sha256": "6bc40c7c98943bc8508834dcc1b7d244655eae9b5e7505e6c8643fc9701c84d2",
+      "format": "7z",
+      "member": "logical_error_rates_3codes.csv",
+      "output_sha256": "489f317c20a572900e5cc0efbc57174ea093aa8c45b419d520fde9b4989b84d0"
+    },
+    {
+      "destination": "verify/assets/stage1_manifest.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/reference.7z",
+      "sha256": "6bc40c7c98943bc8508834dcc1b7d244655eae9b5e7505e6c8643fc9701c84d2",
+      "format": "7z",
+      "member": "stage1_manifest.json",
+      "output_sha256": "4ee8e45ab3207b874759b6b444774e195890ad418c06bfe54a7cd5e0c43a7453"
+    },
+    {
+      "destination": "verify/assets/three_codes_lfr_reference.png",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/reference.7z",
+      "sha256": "6bc40c7c98943bc8508834dcc1b7d244655eae9b5e7505e6c8643fc9701c84d2",
+      "format": "7z",
+      "member": "three_codes_lfr_reference.png",
+      "output_sha256": "2ecb4051212aca59a0a6387731f954d978038846d0006fb7afee93b371ad46bd"
+    },
+    {
+      "destination": "oracle/assets/solution/source/fd_wrapper.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/fd_wrapper.py",
+      "sha256": "4f824f5634e52c774b8978baea766cdd06daa3020d5360e152b047a745fda894"
+    },
+    {
+      "destination": "oracle/assets/solution/source/fast_decoder.c",
+      "source": "gs://ale-data-public/v1.1/computing_math/clustered_cyclic_code_circuit_level_simulation/base/input/fast_decoder.c",
+      "sha256": "4fe2f9fc9c14b0a2135180e3b5e6d4c41bfc1906bc4a851210732aa16899b9fd"
+    }
+  ],
+  "historical_sources": {
+    "source": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/computing_math__clustered_cyclic_code_circuit_level_simulation/v0/20261013_205351/origin_log/codex/telemetry.jsonl",
+    "sha256": "a525c693c5e60365f5525e4d5150b3a2affc06e8d9b0813913b0ea381eaf9933",
+    "files": {
+      "construction.py": "06afcbff6c0f0a0ae7c8d748cf683fde9e1f02182a6dbf7cebe5787c5fb4bc59",
+      "dem.py": "0b1bcc2ccb65ea314db467a081cece8244871295c309a0db97277fba2b81eca4",
+      "simulate.py": "ab25818b6fcd63c1c7cba0d58fdc550bde4e90b80cd39ac2a959737eebf0526d",
+      "test_simulation.py": "0a8d10d40bb38d562808c7c186959ed5ad2be7692b2246a7c5173877bd451b77",
+      "README.md": "433985c0c4a6ea2a064084a008d34ac312927c0b12adefdd13d7cf8518cf912c",
+      "audit_samples.py": "e4764dac0e45135ada5521a469977e38ef0cf2d0de01652a21b92e9d94aacfc4"
+    }
+  },
+  "runtime_description_sha256": "81bc39da83db1328ce3f35a0472dfa02c3c4bd24a949c7d7fe13e845fbff2826"
+}

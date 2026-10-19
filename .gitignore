@@ -6,3 +6,13 @@ __pycache__/
 
 # Materialised assets never belong in git
 .assets/
+
+# Materialized Task stage assets are synchronized separately.
+tasks/**/image/assets/
+tasks/**/setup/assets/
+tasks/**/verify/assets/
+tasks/**/oracle/assets/
+.venv/
+venv/
+dist/
+*.egg-info/

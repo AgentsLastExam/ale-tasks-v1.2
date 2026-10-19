@@ -1,0 +1,342 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/calibration_report.schema.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/calibration_report.schema.json",
+      "sha256": "47326532c37d12e718df4635f8c5591724cc4ce52d72a75fdb0a091993287d1d"
+    },
+    {
+      "destination": "image/assets/input/examples/report_template.example.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/examples/report_template.example.json",
+      "sha256": "228b6011a658ef786635afc963e1ce6b8ca46b7b87b703ae1b4d39564fbbc386"
+    },
+    {
+      "destination": "image/assets/input/output_contract.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/output_contract.json",
+      "sha256": "108b70724dc27bf5efb579690de56c0ab6f9c793b85976cefec6fd1296bdf7f4"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/runtime_env/pyproject.toml",
+      "sha256": "97ed74d3ee5180608ce15f9b2e7fb4c631fa5c963f304ad99e99a34b5446f592"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/runtime_env/uv.lock",
+      "sha256": "9fd0807dd7aeb620187709cdca5c664a674325be3b82e511309ba04794734044"
+    },
+    {
+      "destination": "image/assets/input/starter_project/README.md",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/README.md",
+      "sha256": "49bd6963579dbda0a8a3054c506535e735a5191cdb3ee3ccdabe6467c4c540c9"
+    },
+    {
+      "destination": "image/assets/input/starter_project/examples/report_template.example.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/examples/report_template.example.json",
+      "sha256": "228b6011a658ef786635afc963e1ce6b8ca46b7b87b703ae1b4d39564fbbc386"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/PROVENANCE.md",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/PROVENANCE.md",
+      "sha256": "6516b4db0d722a7c3d70f6421280b5f29e8e0f161479cdd0cccd11ed8e68670e"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/atspm/signals_reference.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/atspm/signals_reference.json",
+      "sha256": "5096ba9f3cab6fe9ea1a6b2f85abfe97f9476f1a4d61030e68126afac275c064"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/detectors/counts_AM_peak.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/detectors/counts_AM_peak.xml",
+      "sha256": "e4dcad031e4e09894c7e0df93a29d7093974581caf2e5dd0fa2469df3ee52a50"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/detectors/detector_data_dictionary.md",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/detectors/detector_data_dictionary.md",
+      "sha256": "3041b7795425351a82e912732973f2abf1568b1fcdad2e83c52e07acd3dae64d"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/detectors/detectors_public.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/detectors/detectors_public.add.xml",
+      "sha256": "fc971baa38dfbf14968633ff34e6ce873e3b989db63d49e4448c779aaf0533de"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/gtfs/gtfs_placeholder.zip",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/gtfs/gtfs_placeholder.zip",
+      "sha256": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/network/starter.net.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/network/starter.net.xml",
+      "sha256": "becce0a580f52489415c406992a569e581f9c867463d995700812956fdebe484"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/od/control_totals.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/od/control_totals.json",
+      "sha256": "3617d5ffc0e1665239e00c87c9b7ebc2955b946adff57ef12e308aabec0c5ed7"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/od/seed_od.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/od/seed_od.xml",
+      "sha256": "2b87204abe1d2149a2aee8d27bbb37e1d2050ce4edef4e6566693d8042c87785"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/od/taz.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/od/taz.xml",
+      "sha256": "97e1c5674e7459654d6433f71a5cd32e3d229374192f9c7f5db39ba16c992831"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/osm/study_area.osm",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/osm/study_area.osm",
+      "sha256": "265e3831529bc2fe65df647f5c7e16488abd72c8df3b185cdba80d0ab0208f46"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/starter/routes_broken.rou.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/starter/routes_broken.rou.xml",
+      "sha256": "18b393b4893e5117f3c8307a23965ffe5aa80cf76cb9dcc8796c085b8b44d93e"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/starter/sumocfg_broken.sumocfg",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/starter/sumocfg_broken.sumocfg",
+      "sha256": "8e310815df5b1b29bc27e2a9f4fab3ae1011604e83030a08166c7d7b5be4f0ad"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/starter/tlsLogic_broken.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/starter/tlsLogic_broken.add.xml",
+      "sha256": "3f82ae2c236ed18f614ecd82e2e97aa42a4381973a411403df3ec7c7f91db88e"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/starter/vtypes_arterial_wrong.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/starter/vtypes_arterial_wrong.add.xml",
+      "sha256": "25194998e38367a4b5b64875464d37b56b75848d26500b985f941840761f3acb"
+    },
+    {
+      "destination": "image/assets/input/starter_project/inputs/travel_times/bluetooth_corridors.csv",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/starter_project/inputs/travel_times/bluetooth_corridors.csv",
+      "sha256": "b875bc493497116bbe67590bc1200b6381e54bbadeecf009c74bd67185f85dfc"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/task_prompt.md",
+      "sha256": "27f4677c00654f2367ae114c0c546a536223aa172d032e35624f08b008e0b0f2"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_uv_env.sh",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/software/bootstrap_uv_env.sh",
+      "sha256": "0ca883bd36f3b6ff18af2cd5b54c126fec47194a42bbacf0e4aa9471534b4f4b"
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/software/python_with_task_deps.sh",
+      "sha256": "b041151a79866f73ed10afcdce98302511b6471230772a5b4b660b5469fc79b6"
+    },
+    {
+      "destination": "image/assets/software/run_in_task_env.sh",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/software/run_in_task_env.sh",
+      "sha256": "9d703d7db3d3ec86c1f716644a1f2f259dd6031acdead5e6f3e1cc0e5f3fd7b1"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/calibration_report.schema.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/calibration_report.schema.json",
+      "output_sha256": "47326532c37d12e718df4635f8c5591724cc4ce52d72a75fdb0a091993287d1d"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/evaluate.py",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/evaluate.py",
+      "output_sha256": "ef853b1aa6edc07b648a3dcd69842e301fba738ec41cf3a4fdc9718ffd4fb37f"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth/control_totals.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/control_totals.json",
+      "output_sha256": "60a49910196f76130b6d99f7ab10b797ea9e31671d3076778068bbdeecaf551d"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth/corridor_tt.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/corridor_tt.json",
+      "output_sha256": "f609c4e42e036cd0df8a7cf90dbca79689c4a4f4318e2b054c32133936060200"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth/holdout_detectors.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/holdout_detectors.add.xml",
+      "output_sha256": "1be56cc9fbc54283908d49b1b4e0145b71619745e73f539d15791de28ab71248"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth/holdout_detectors.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/holdout_detectors.json",
+      "output_sha256": "a7743d8e2f071b2f6d59d51d970bd86e2040cd41967ab32a51f4822ca9001c84"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth/observed_counts.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/observed_counts.json",
+      "output_sha256": "5a7ebce4d8fe033d534bd8046bd78923102158f717d47a35d325f6bebc2706c4"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth/signals_reference.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/signals_reference.json",
+      "output_sha256": "5096ba9f3cab6fe9ea1a6b2f85abfe97f9476f1a4d61030e68126afac275c064"
+    },
+    {
+      "destination": "verify/assets/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/runtime_env/pyproject.toml",
+      "sha256": "97ed74d3ee5180608ce15f9b2e7fb4c631fa5c963f304ad99e99a34b5446f592"
+    },
+    {
+      "destination": "verify/assets/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/input/runtime_env/uv.lock",
+      "sha256": "9fd0807dd7aeb620187709cdca5c664a674325be3b82e511309ba04794734044"
+    },
+    {
+      "destination": "oracle/assets/generator/make_baselines.py",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/make_baselines.py",
+      "output_sha256": "26d4212ca7c96627016f79e41be136feec623977d7857f8a275c4b62caf9e440"
+    },
+    {
+      "destination": "oracle/assets/generator/evaluate.py",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/evaluate.py",
+      "output_sha256": "ef853b1aa6edc07b648a3dcd69842e301fba738ec41cf3a4fdc9718ffd4fb37f"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_outputs/corridor_tt.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_outputs/corridor_tt.json",
+      "output_sha256": "f609c4e42e036cd0df8a7cf90dbca79689c4a4f4318e2b054c32133936060200"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/network.net.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/network.net.xml",
+      "output_sha256": "05d58bb2456867f63d418ab5c149aa2d5d91db9ce742a9002af6ceb9ad58a69c"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/additionals/vtypes.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/additionals/vtypes.add.xml",
+      "output_sha256": "6f683eb0a02f0f964cc83cd7841d570bfd5d476e3a177cb080c3d41f487a6dbe"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/additionals/tlsLogic.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/additionals/tlsLogic.add.xml",
+      "output_sha256": "85305192ae0f0fcda93c050feeabb39198bfd2a74d65a182f0797375a61fd645"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/additionals/turn_restrictions.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/additionals/turn_restrictions.add.xml",
+      "output_sha256": "3629d9e6a1b3871b27dbf3f572f9b8100490d6894c0321bca2bdf6e84e7dd4ad"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/additionals/bus_stops.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/additionals/bus_stops.add.xml",
+      "output_sha256": "e6209bd78e09de48f8160b53ee000f2bab00b42fd91cee9ce8928f7b612ed571"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/demand/routes.rou.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/demand/routes.rou.xml",
+      "output_sha256": "12b4d7e9106fb62795a78df590273a4f9f1ae1ea161fce9ef1cdbb978efbfc9f"
+    },
+    {
+      "destination": "oracle/assets/generator/reference_project/detectors_public.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/reference_project/detectors_public.add.xml",
+      "output_sha256": "fc971baa38dfbf14968633ff34e6ce873e3b989db63d49e4448c779aaf0533de"
+    },
+    {
+      "destination": "oracle/assets/generator/ground_truth/control_totals.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/control_totals.json",
+      "output_sha256": "60a49910196f76130b6d99f7ab10b797ea9e31671d3076778068bbdeecaf551d"
+    },
+    {
+      "destination": "oracle/assets/generator/ground_truth/corridor_tt.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/corridor_tt.json",
+      "output_sha256": "f609c4e42e036cd0df8a7cf90dbca79689c4a4f4318e2b054c32133936060200"
+    },
+    {
+      "destination": "oracle/assets/generator/ground_truth/holdout_detectors.add.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/holdout_detectors.add.xml",
+      "output_sha256": "1be56cc9fbc54283908d49b1b4e0145b71619745e73f539d15791de28ab71248"
+    },
+    {
+      "destination": "oracle/assets/generator/ground_truth/holdout_detectors.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/holdout_detectors.json",
+      "output_sha256": "a7743d8e2f071b2f6d59d51d970bd86e2040cd41967ab32a51f4822ca9001c84"
+    },
+    {
+      "destination": "oracle/assets/generator/ground_truth/observed_counts.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/observed_counts.json",
+      "output_sha256": "5a7ebce4d8fe033d534bd8046bd78923102158f717d47a35d325f6bebc2706c4"
+    },
+    {
+      "destination": "oracle/assets/generator/ground_truth/signals_reference.json",
+      "source": "gs://ale-data-public/v1.1/engineering/sumo_urban_am_peak_calibration/base/reference.7z",
+      "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
+      "format": "7z",
+      "member": "evaluator_only/ground_truth/signals_reference.json",
+      "output_sha256": "5096ba9f3cab6fe9ea1a6b2f85abfe97f9476f1a4d61030e68126afac275c064"
+    }
+  ]
+}

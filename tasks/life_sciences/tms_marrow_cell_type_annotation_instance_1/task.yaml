@@ -1,0 +1,15 @@
+spec_type: core/v1
+name: tms-marrow-cell-type-annotation
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/tms_marrow_cell_type_annotation_instance_1/base/output
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 2, memory_mb: 2048, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, life-sciences]
+  network_justification: Preserve the original Linux VM's network access.

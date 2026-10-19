@@ -1,0 +1,29 @@
+spec_type: core/v1
+name: prostate-imrt-matrad-reproduction
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 3600}
+artifacts:
+  - /home/user/prostate_imrt_matrad_reproduction/base
+artifact_include_files:
+  - output/RTPLAN.dcm
+  - output/RTDOSE.dcm
+  - output/RTSTRUCT_corrected.dcm
+  - output/replay_state.mat
+  - output/matRad_workspace.mat
+  - output/dvh_metrics.csv
+  - output/plan_metrics.json
+  - output/beam_summary.csv
+  - output/figures/axial.png
+  - output/figures/sagittal.png
+  - output/figures/coronal.png
+  - output/report.md
+  - output/decisions.md
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, health-medicine, matrad]
+  network_justification: Preserve the original Linux VM's network access for the solver.

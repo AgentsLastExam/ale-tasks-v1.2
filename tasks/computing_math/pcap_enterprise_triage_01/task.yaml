@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: pcap-enterprise-triage-01
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 300, agent: 7200, verify: 300}
+artifacts:
+  - C:\Users\User\pcap_enterprise_triage_01\base\output
+metadata:
+  tags: [v1.1, computing-math, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM's network access.

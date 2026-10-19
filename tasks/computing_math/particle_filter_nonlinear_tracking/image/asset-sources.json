@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/problem_spec.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/particle_filter_nonlinear_tracking/base/input/problem_spec.md",
+      "sha256": "6359f1162edcb0a4256c1a61bab07a94aa954bb04b0246751db802d108dbe6f0"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/particle_filter_nonlinear_tracking/base/input/runtime_env/pyproject.toml",
+      "sha256": "73ce492b3fbb91826a6162edcd57cf62044a83d06dfecbe82553c8a76d4557ab"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/particle_filter_nonlinear_tracking/base/input/runtime_env/uv.lock",
+      "sha256": "f60d0b4f68b63e8cf7dcccc4707efef9d0baba10c41c5e1648dcbaf06a1db7b4"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/particle_filter_nonlinear_tracking/base/software/README.txt",
+      "sha256": "76d0849f0d80759f88a136b26b7be623a05d77f8b88758b9b65988b238ef5034"
+    },
+    {
+      "destination": "image/assets/software/python.sh",
+      "source": "gs://ale-data-public/v1.1/computing_math/particle_filter_nonlinear_tracking/base/software/python.sh",
+      "sha256": "fb4cdb9fe646ec065dfca3398bdf792cd442c4e36b4cd6b8a808fed89f565326"
+    },
+    {
+      "destination": "verify/assets/tier2_results.npz",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/tier2_results.npz",
+      "sha256": "5721d93b404769a76e7b6449a768b1ac34fe92cb766df1900752eb72fe4e4749"
+    },
+    {
+      "destination": "verify/assets/tier3_results.npz",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/tier3_results.npz",
+      "sha256": "85695a3b2a49ca85d2a9e91a57c6d2d2b15325e392aa599fc535397942a31448"
+    },
+    {
+      "destination": "oracle/assets/pf_solver.py",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/pf_solver.py",
+      "sha256": "0c4e95a8198cad04e1ff19f1d19860f51be23f7d7e311bbaccaa54ea8ad9305b"
+    },
+    {
+      "destination": "oracle/assets/results.json",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/results.json",
+      "sha256": "7238843ba22d875af8382a4351f797bfb7f5ad9a0b9c4921e57d5977a1b41f24"
+    },
+    {
+      "destination": "oracle/assets/tier1_results.npz",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/tier1_results.npz",
+      "sha256": "4e78f18dc54732bb596306c91bc39d0ee66e098d2bc7d2dc96146e49f3432c47"
+    },
+    {
+      "destination": "oracle/assets/tier2_results.npz",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/tier2_results.npz",
+      "sha256": "5721d93b404769a76e7b6449a768b1ac34fe92cb766df1900752eb72fe4e4749"
+    },
+    {
+      "destination": "oracle/assets/tier3_results.npz",
+      "source": "gs://ale-data-public/computing_math/particle_filter_nonlinear_tracking/base/reference/tier3_results.npz",
+      "sha256": "85695a3b2a49ca85d2a9e91a57c6d2d2b15325e392aa599fc535397942a31448"
+    }
+  ]
+}

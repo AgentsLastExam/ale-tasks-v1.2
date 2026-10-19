@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/Denver_current_TMY.epw",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/Denver_current_TMY.epw",
+      "sha256": "75841a7b71cbdedeeb2973ce184fe03b97d466c743ce891485452698fff46ade"
+    },
+    {
+      "destination": "image/assets/input/SFH.idf",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/SFH.idf",
+      "sha256": "8c0594326e540ca2362c6576e19f3553e75d321c6e39e8b4fad565729f37d5dc"
+    },
+    {
+      "destination": "image/assets/input/benchmark_driver.py",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/benchmark_driver.py",
+      "sha256": "e0334d52de4945180f3872b335e07aeefe68d52bdfc0fa0302a416658f39090f"
+    },
+    {
+      "destination": "image/assets/input/canonical_baseline.csv",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/canonical_baseline.csv",
+      "sha256": "05950a41e800efeebe9e375b055ed84aa6389538f949ef3e6d1cf1db032a86e7"
+    },
+    {
+      "destination": "image/assets/input/controller.py",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/controller.py",
+      "sha256": "095e0719eb61406a8a5d2288ce80eb66a74f0647b78ac4ce0b203d3e45c52755"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/runtime_env/pyproject.toml",
+      "sha256": "a1a9009dcb77901284c07d6f3f722e16bb1775de05807b478cda24aecfd2a4a3"
+    },
+    {
+      "destination": "image/assets/input/task_spec.json",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/input/task_spec.json",
+      "sha256": "0ecfe9177950ac537ad631443b07b10ac8e7e424da9283b503e8046638108541"
+    },
+    {
+      "destination": "image/assets/software/README.md",
+      "source": "gs://ale-data-public/v1.1/engineering/mpc_control_building_v1/base/software/README.md",
+      "sha256": "58a81970fa72791890faf0aad809b0e248933f92a5e019118d1b9d3975294be2"
+    },
+    {
+      "destination": "image/assets/energyplus-22.1.0.tar.gz",
+      "source": "https://github.com/NatLabRockies/EnergyPlus/releases/download/v22.1.0/EnergyPlus-22.1.0-ed759b17ee-Linux-Ubuntu20.04-x86_64.tar.gz",
+      "sha256": "b8f0a446e1fb55791e113981a3524d70bf4046a49c8ae3b68c193677fd773a8b"
+    }
+  ]
+}

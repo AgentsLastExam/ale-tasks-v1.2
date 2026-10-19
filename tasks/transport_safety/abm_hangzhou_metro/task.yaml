@@ -1,0 +1,17 @@
+spec_type: core/v1
+name: abm-hangzhou-metro
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 600}
+artifacts:
+  - /home/user/abm_hangzhou_metro/base/input
+  - /home/user/abm_hangzhou_metro/base/output
+artifact_excludes: [.runtime_state]
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, transport-safety]
+  network_justification: Preserve the original Linux VM's network access.

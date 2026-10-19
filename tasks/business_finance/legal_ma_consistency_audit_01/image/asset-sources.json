@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/document_manifest.json",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/document_manifest.json",
+      "sha256": "d9d1aece2cd821ef2442ba4adb71f43dad77b7ddf60b2fa74d3d001cc782cf05"
+    },
+    {
+      "destination": "image/assets/input/extracted_text/announcement.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/extracted_text/announcement.txt",
+      "sha256": "79ea74195d56703590e8d5435d5c8d31c1883e08d617e448aa0922ae396e5a9c"
+    },
+    {
+      "destination": "image/assets/input/extracted_text/buyer1_report.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/extracted_text/buyer1_report.txt",
+      "sha256": "475e74914bc9f82bed918030f648e28def74073f5b097120b4e2f4a6c26db4dd"
+    },
+    {
+      "destination": "image/assets/input/extracted_text/buyer2_report.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/extracted_text/buyer2_report.txt",
+      "sha256": "55e0be40a4c308ed2b5b60717613975240f09590c9d74c4c4669688edd87abda"
+    },
+    {
+      "destination": "image/assets/input/extracted_text/seller_report.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/extracted_text/seller_report.txt",
+      "sha256": "9e458daa6006bef4140c5d66e4df84d7a016f4337d162976d5112bf45283a23c"
+    },
+    {
+      "destination": "image/assets/input/source_documents/announcement.pdf",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/source_documents/announcement.pdf",
+      "sha256": "736028a5b744475073f8cd383ff5748613f1a6aa5b2d116cc48c1a8353fbd4df"
+    },
+    {
+      "destination": "image/assets/input/source_documents/buyer1_report.pdf",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/source_documents/buyer1_report.pdf",
+      "sha256": "610060295aa4dbe98762c0a9067e03b0e2f9929e964eaa7efac1dcaaed7de62f"
+    },
+    {
+      "destination": "image/assets/input/source_documents/buyer2_report.pdf",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/source_documents/buyer2_report.pdf",
+      "sha256": "3655f3977b198a9c85cbe1a4cb66b05e70553d6a2aba57a7e6cf5589c93761e7"
+    },
+    {
+      "destination": "image/assets/input/source_documents/seller_report.pdf",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/source_documents/seller_report.pdf",
+      "sha256": "e2c23bd665ce4f89f11a208fcfa0f99ff7acd4bf02a7ceae9d7fa0199af6d474"
+    },
+    {
+      "destination": "image/assets/input/task_brief.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/input/task_brief.md",
+      "sha256": "a35e1b9c9ef8b0a7ea7a95ea4c66f4d5337051e812ad47aa21dec591133d252f"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/software/README.txt",
+      "sha256": "ed75b6e405a405dc6e98535c99944bf02bc4b1cd1f3aaf736bc1212fb60ddc91"
+    },
+    {
+      "destination": "image/assets/software/python",
+      "source": "gs://ale-data-public/v1.1/business_finance/legal_ma_consistency_audit_01/base/software/python",
+      "sha256": "38fd48f6daf1855cd07da9f240898ca72a8512d8b01c67dda120503da8755f53"
+    },
+    {
+      "destination": "verify/assets/gold_findings.json",
+      "source": "gs://ale-data-public/business_finance/legal_ma_consistency_audit_01/base/reference/gold_findings.json",
+      "sha256": "d1e0109f692bb8e73e1f1457d8d3c6eb38753dd93c3025a3f70e7c28ba06dd62"
+    }
+  ]
+}

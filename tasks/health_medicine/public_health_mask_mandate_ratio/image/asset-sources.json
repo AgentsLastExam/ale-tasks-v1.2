@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "task": "public_health_mask_mandate_ratio",
+  "release": "gs://ale-data-public/v1.1/health_medicine/public_health_mask_mandate_ratio/base/",
+  "release_files": {
+    "input/county_panel.csv": "330053f71110820d930fed676a03f0a8ce1e2ee1d3d0abcb1531c3c93abf1157",
+    "input/matched_pairs.csv": "df7a2c89942207449734d23124242279fb471475f5da8a71275d7522e8aedcad",
+    "input/output_schema.json": "765d1340d1091b7cf8f17203af5b5afda5f7b8f046bb6f3f54583fabee3c6df2",
+    "input/task_prompt.md": "51ed5873f4526a7cb35e60a986f79a4614e8a711b262bc3024c19099ea791367",
+    "software/README.txt": "e748b7eabbd58145c21e4bff46babbd918f376e40c9e9cd173dd47d21d0c873f"
+  },
+  "r_runtime_sha256": "b8606b6ed7d71a47b19f19098917218de5a1f9881cafe6edb25bf4e1a0d6dfe6",
+  "reference_archive_sha256": "46092050a19e416d73721d61f58bb547c208750040a0d91b4d49878dbef3808e",
+  "reference_files": {
+    "reference_output.json": "e55d5c47f0769e95517686e1b705d931374ff02f2a9ffa90f6ad9af1150b36a9",
+    "source_manifest.json": "54ee1402c25faa81dd67334e38cdf317a09a4ba9a7c9422da2072013bf3a3c25"
+  }
+}

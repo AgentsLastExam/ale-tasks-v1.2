@@ -1,0 +1,462 @@
+{
+  "version": 1,
+  "python": "3.10",
+  "packages": [
+    {
+      "name": "CellProfiler",
+      "version": "4.2.8",
+      "file": "CellProfiler-4.2.8-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/52/37/773e569e70700231ae56bc7d6ee42fd88a0c3fe56d8b4dcc2f7f9da17abf/CellProfiler-4.2.8-py3-none-any.whl",
+      "sha256": "6aab5106ebe52bbfd0c967720194bad01928a4571bbc571b6f376ecd1a2f8d5d"
+    },
+    {
+      "name": "Cython",
+      "version": "0.29.37",
+      "file": "Cython-0.29.37-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_24_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/5b/b7/6e35bbbf253ff6c383eec57baab1c6814107b2b9caf26b10e9c25014bb1e/Cython-0.29.37-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_24_x86_64.whl",
+      "sha256": "12192ab269e7185720f2d2f8894587bf1da4276db1b9b869e4622a093f18cae6"
+    },
+    {
+      "name": "ImageIO",
+      "version": "2.37.3",
+      "file": "imageio-2.37.3-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/49/fa/391e437a34e55095173dca5f24070d89cbc233ff85bf1c29c93248c6588d/imageio-2.37.3-py3-none-any.whl",
+      "sha256": "46f5bb8522cd421c0f5ae104d8268f569d856b29eb1a13b92829d1970f32c9f0"
+    },
+    {
+      "name": "Jinja2",
+      "version": "3.1.6",
+      "file": "jinja2-3.1.6-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+      "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"
+    },
+    {
+      "name": "MarkupSafe",
+      "version": "3.0.3",
+      "file": "markupsafe-3.0.3-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/af/cd/ce6e848bbf2c32314c9b237839119c5a564a59725b53157c856e90937b7a/markupsafe-3.0.3-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "f42d0984e947b8adf7dd6dde396e720934d12c506ce84eea8476409563607591"
+    },
+    {
+      "name": "PyWavelets",
+      "version": "1.4.1",
+      "file": "PyWavelets-1.4.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/3e/fc/651024e8b6e69bef6def2cbe27d520309f4ffc56b8d4885ab7046e1edc6c/PyWavelets-1.4.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "da7b9c006171be1f9ddb12cc6e0d3d703b95f7f43cb5e2c6f5f15d3233fcf202"
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.7.0",
+      "file": "annotated_types-0.7.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/78/b6/6307fbef88d9b5ee7421e68d78a9f162e0da4900bc5f5793f6d3d0e34fb8/annotated_types-0.7.0-py3-none-any.whl",
+      "sha256": "1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53"
+    },
+    {
+      "name": "boto3",
+      "version": "1.42.89",
+      "file": "boto3-1.42.89-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/b9/33/55103ba5ef9975ea54b8d39e69b76eb6e9fded3beae5f01065e26951a3a1/boto3-1.42.89-py3-none-any.whl",
+      "sha256": "6204b189f4d0c655535f43d7eaa57ff4e8d965b8463c97e45952291211162932"
+    },
+    {
+      "name": "botocore",
+      "version": "1.42.89",
+      "file": "botocore-1.42.89-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/91/f1/90a7b8eda38b7c3a65ca7ee0075bdf310b6b471cb1b95fab6e8994323a50/botocore-1.42.89-py3-none-any.whl",
+      "sha256": "d9b786c8d9db6473063b4cc5be0ba7e6a381082307bd6afb69d4216f9fa95f35"
+    },
+    {
+      "name": "cellprofiler-core",
+      "version": "4.2.8",
+      "file": "cellprofiler_core-4.2.8-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/bf/26/fd5344f681827a4fdb30116200edf090bdec11a29cf4dc2771e32886be53/cellprofiler_core-4.2.8-py3-none-any.whl",
+      "sha256": "7cbd0618570a2648d269b0bc48dac400f6755f5c0d8f77082b0f9418afa35df7"
+    },
+    {
+      "name": "centrosome",
+      "version": "1.2.3",
+      "file": "centrosome-1.2.3-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/19/52/2ef0738d12b84da6ce7009d4b9f089ff5acc709cb7e80b48742b60060872/centrosome-1.2.3-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "1c3e1b3905b8e0495f16b22419c9627cf67e3935b312b18145b50abb3e573012"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.2.25",
+      "file": "certifi-2026.2.25-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/9a/3c/c17fb3ca2d9c3acff52e30b309f538586f9f5b9c9cf454f3845fc9af4881/certifi-2026.2.25-py3-none-any.whl",
+      "sha256": "027692e4402ad994f1c42e52a4997a9763c646b73e4096e4d5d6db8af1d6f0fa"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.4.7",
+      "file": "charset_normalizer-3.4.7-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/20/e7/bed0024a0f4ab0c8a9c64d4445f39b30c99bd1acd228291959e3de664247/charset_normalizer-3.4.7-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "cf29836da5119f3c8a8a70667b0ef5fdca3bb12f80fd06487cfa575b3909b393"
+    },
+    {
+      "name": "contourpy",
+      "version": "1.1.1",
+      "file": "contourpy-1.1.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/f1/6b/e4b0f8708f22dd7c321f87eadbb98708975e115ac6582eb46d1f32197ce6/contourpy-1.1.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "462c59914dc6d81e0b11f37e560b8a7c2dbab6aca4f38be31519d442d6cde1a1"
+    },
+    {
+      "name": "cycler",
+      "version": "0.12.1",
+      "file": "cycler-0.12.1-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl",
+      "sha256": "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30"
+    },
+    {
+      "name": "deprecation",
+      "version": "2.1.0",
+      "file": "deprecation-2.1.0-py2.py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/02/c3/253a89ee03fc9b9682f1541728eb66db7db22148cd94f89ab22528cd1e1b/deprecation-2.1.0-py2.py3-none-any.whl",
+      "sha256": "a10811591210e1fb0e768a8c25517cabeabcba6f0bf96564f8ff45189f90b14a"
+    },
+    {
+      "name": "docutils",
+      "version": "0.15.2",
+      "file": "docutils-0.15.2-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/22/cd/a6aa959dca619918ccb55023b4cb151949c64d4d5d55b3f4ffd7eee0c6e8/docutils-0.15.2-py3-none-any.whl",
+      "sha256": "6c4f696463b79f1fb8ba0c594b63840ebd41f059e92b31957c46b74a4599b6d0"
+    },
+    {
+      "name": "fonttools",
+      "version": "4.62.1",
+      "file": "fonttools-4.62.1-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/42/09/7dbe3d7023f57d9b580cfa832109d521988112fd59dddfda3fddda8218f9/fonttools-4.62.1-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "7bca7a1c1faf235ffe25d4f2e555246b4750220b38de8261d94ebc5ce8a23c23"
+    },
+    {
+      "name": "future",
+      "version": "1.0.0",
+      "file": "future-1.0.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/da/71/ae30dadffc90b9006d77af76b393cb9dfbfc9629f339fc1574a1c52e6806/future-1.0.0-py3-none-any.whl",
+      "sha256": "929292d34f5872e70396626ef385ec22355a1fae8ad29e1a734c3e43f9fbc216"
+    },
+    {
+      "name": "h5py",
+      "version": "3.6.0",
+      "file": "h5py-3.6.0-cp310-cp310-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/96/2e/1be92623969c1b9df2d839b42db24b616861e988c8eac0340d28d5c45ed4/h5py-3.6.0-cp310-cp310-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+      "sha256": "98646e659bf8591a2177e12a4461dced2cad72da0ba4247643fd118db88880d2"
+    },
+    {
+      "name": "idna",
+      "version": "3.11",
+      "file": "idna-3.11-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/0e/61/66938bbb5fc52dbdf84594873d5b51fb1f7c7794e9c0f5bd885f30bc507b/idna-3.11-py3-none-any.whl",
+      "sha256": "771a87f49d9defaf64091e6e6fe9c18d4833f140bd19464795bc32d966ca37ea"
+    },
+    {
+      "name": "inflect",
+      "version": "6.2.0",
+      "file": "inflect-6.2.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/6a/e1/79603e4ae91b38a91dfd855f92321afb65e7f3d0192ac831d00bc9c45cca/inflect-6.2.0-py3-none-any.whl",
+      "sha256": "5a005e0c9afe152cc95d552a59b8b0c19efc51823405b43d89e984f0c33bc243"
+    },
+    {
+      "name": "jmespath",
+      "version": "1.1.0",
+      "file": "jmespath-1.1.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/14/2f/967ba146e6d58cf6a652da73885f52fc68001525b4197effc174321d70b4/jmespath-1.1.0-py3-none-any.whl",
+      "sha256": "a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64"
+    },
+    {
+      "name": "joblib",
+      "version": "1.5.3",
+      "file": "joblib-1.5.3-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/7b/91/984aca2ec129e2757d1e4e3c81c3fcda9d0f85b74670a094cc443d9ee949/joblib-1.5.3-py3-none-any.whl",
+      "sha256": "5fc3c5039fc5ca8c0276333a188bbd59d6b7ab37fe6632daa76bc7f9ec18e713"
+    },
+    {
+      "name": "kiwisolver",
+      "version": "1.5.0",
+      "file": "kiwisolver-1.5.0-cp310-cp310-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/f1/0e/ba4ae25d03722f64de8b2c13e80d82ab537a06b30fc7065183c6439357e3/kiwisolver-1.5.0-cp310-cp310-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+      "sha256": "62f59da443c4f4849f73a51a193b1d9d258dcad0c41bc4d1b8fb2bcc04bfeb22"
+    },
+    {
+      "name": "mahotas",
+      "version": "1.4.18",
+      "file": "mahotas-1.4.18-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/54/1a/2f6dbb52599c9da9aac6da0f60950f6b7eed54a3d38779bf0f80d41b3eb9/mahotas-1.4.18-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "9f890b79891184a4a6dcc274da847fbf54fe4b8fa8839705af677cdb63536f22"
+    },
+    {
+      "name": "matplotlib",
+      "version": "3.7.5",
+      "file": "matplotlib-3.7.5-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/b7/e2/f68aeaedf0ef57cbb793637ee82e62e64ea26cee908db0fe4f8e24d502c0/matplotlib-3.7.5-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "1210b7919b4ed94b5573870f316bca26de3e3b07ffdb563e79327dc0e6bba515"
+    },
+    {
+      "name": "mysqlclient",
+      "version": "1.4.6",
+      "file": "mysqlclient-1.4.6.tar.gz",
+      "type": "sdist",
+      "url": "https://files.pythonhosted.org/packages/d0/97/7326248ac8d5049968bf4ec708a5d3d4806e412a42e74160d7f266a3e03a/mysqlclient-1.4.6.tar.gz",
+      "sha256": "f3fdaa9a38752a3b214a6fe79d7cae3653731a53e577821f9187e67cbecb2e16"
+    },
+    {
+      "name": "networkx",
+      "version": "3.4.2",
+      "file": "networkx-3.4.2-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/b9/54/dd730b32ea14ea797530a4479b2ed46a6fb250f682a9cfb997e968bf0261/networkx-3.4.2-py3-none-any.whl",
+      "sha256": "df5d4365b724cf81b8c6a7312509d0c22386097011ad1abe274afd5e9d3bbc5f"
+    },
+    {
+      "name": "numpy",
+      "version": "1.21.6",
+      "file": "numpy-1.21.6-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/6f/7b/036000a55680e6c7eb81502b0aa27ce0ed65d4d8805613909967d9f8baf6/numpy-1.21.6-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "5f30427731561ce75d7048ac254dbe47a2ba576229250fb60f0fb74db96501a1"
+    },
+    {
+      "name": "packaging",
+      "version": "26.1",
+      "file": "packaging-26.1-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/7a/c2/920ef838e2f0028c8262f16101ec09ebd5969864e5a64c4c05fad0617c56/packaging-26.1-py3-none-any.whl",
+      "sha256": "5d9c0669c6285e491e0ced2eee587eaf67b670d94a19e94e3984a481aba6802f"
+    },
+    {
+      "name": "pillow",
+      "version": "12.2.0",
+      "file": "pillow-12.2.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/b5/42/bbcb6051030e1e421d103ce7a8ecadf837aa2f39b8f82ef1a8d37c3d4ebc/pillow-12.2.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "88d387ff40b3ff7c274947ed3125dedf5262ec6919d83946753b5f3d7c67ea4c"
+    },
+    {
+      "name": "pip",
+      "version": "24.3.1",
+      "file": "pip-24.3.1-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/ef/7d/500c9ad20238fcfcb4cb9243eede163594d7020ce87bd9610c9e02771876/pip-24.3.1-py3-none-any.whl",
+      "sha256": "3790624780082365f47549d032f3770eeb2b1e8bd1f7b2e02dace1afa361b4ed"
+    },
+    {
+      "name": "prokaryote",
+      "version": "2.4.4",
+      "file": "prokaryote-2.4.4-py2.py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/0f/d0/a90c87a017f07c6654981c940a512c8ee8049375cf748920dcc369fd6a59/prokaryote-2.4.4-py2.py3-none-any.whl",
+      "sha256": "d63c5ba0b64833287de9577596367a0b5dbc6cba8d90abd9e82cee81fc6940f2"
+    },
+    {
+      "name": "psutil",
+      "version": "7.2.2",
+      "file": "psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/b5/70/5d8df3b09e25bce090399cf48e452d25c935ab72dad19406c77f4e828045/psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.13.1",
+      "file": "pydantic-2.13.1-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/81/5a/2225f4c176dbfed0d809e848b50ef08f70e61daa667b7fa14b0d311ae44d/pydantic-2.13.1-py3-none-any.whl",
+      "sha256": "9557ecc2806faaf6037f85b1fbd963d01e30511c48085f0d573650fdeaad378a"
+    },
+    {
+      "name": "pydantic_core",
+      "version": "2.46.1",
+      "file": "pydantic_core-2.46.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/98/ae/46f8d693caefc09d8e2d3f19a6b4f2252cf6542f0b555759f2b5ec2b4ca5/pydantic_core-2.46.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "fb5cd53264c9906c163a71b489e9ac71b0ae13a2dd0241e6129f4df38ba1c814"
+    },
+    {
+      "name": "pyparsing",
+      "version": "3.3.2",
+      "file": "pyparsing-3.3.2-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/10/bd/c038d7cc38edc1aa5bf91ab8068b63d4308c66c4c8bb3cbba7dfbc049f9c/pyparsing-3.3.2-py3-none-any.whl",
+      "sha256": "850ba148bd908d7e2411587e247a1e4f0327839c40e2e5e6d05a007ecc69911d"
+    },
+    {
+      "name": "python-bioformats",
+      "version": "4.1.0",
+      "file": "python_bioformats-4.1.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/7c/01/cba5e0436a0d5deee6f97ba9d50ad10988f045f5b20b2e268a4b08482d68/python_bioformats-4.1.0-py3-none-any.whl",
+      "sha256": "a245ed2a19b8cab3dfe1454b3e31a745fba22e23db316f8eab6031a65ab962d5"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "file": "python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "sha256": "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427"
+    },
+    {
+      "name": "python-javabridge",
+      "version": "4.0.5",
+      "file": "python_javabridge-4.0.5.tar.gz",
+      "type": "sdist",
+      "url": "https://files.pythonhosted.org/packages/d4/8b/6e3fe46376fd2053004aeee97825e82c21dd52f662073c93eea3ef8552da/python_javabridge-4.0.5.tar.gz",
+      "sha256": "0cf3292466142468a6134c91c118d453497eaf0e76b59be442bf4985683dcccd"
+    },
+    {
+      "name": "pyzmq",
+      "version": "22.3.0",
+      "file": "pyzmq-22.3.0-cp310-cp310-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/e6/3d/f0a39a4e94b4db31561a3431d035ddf53b52fc8c0dc09cfc704b24d58f0f/pyzmq-22.3.0-cp310-cp310-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+      "sha256": "ea12133df25e3a6918718fbb9a510c6ee5d3fdd5a346320421aac3882f4feeea"
+    },
+    {
+      "name": "requests",
+      "version": "2.33.1",
+      "file": "requests-2.33.1-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/d7/8e/7540e8a2036f79a125c1d2ebadf69ed7901608859186c856fa0388ef4197/requests-2.33.1-py3-none-any.whl",
+      "sha256": "4e6d1ef462f3626a1f0a0a9c42dd93c63bad33f9f1c1937509b8c5c8718ab56a"
+    },
+    {
+      "name": "s3transfer",
+      "version": "0.16.0",
+      "file": "s3transfer-0.16.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/fc/51/727abb13f44c1fcf6d145979e1535a35794db0f6e450a0cb46aa24732fe2/s3transfer-0.16.0-py3-none-any.whl",
+      "sha256": "18e25d66fed509e3868dc1572b3f427ff947dd2c56f844a5bf09481ad3f3b2fe"
+    },
+    {
+      "name": "scikit-image",
+      "version": "0.18.3",
+      "file": "scikit-image-0.18.3.tar.gz",
+      "type": "sdist",
+      "url": "https://files.pythonhosted.org/packages/c0/f2/8653713d01c46ed679f37848528adae1e988e1120f16fa589b200cca1720/scikit-image-0.18.3.tar.gz",
+      "sha256": "ecae99f93f4c5e9b1bf34959f4dc596c41f2f6b2fc407d9d9ddf85aebd3137ca"
+    },
+    {
+      "name": "scikit-learn",
+      "version": "0.24.2",
+      "file": "scikit-learn-0.24.2.tar.gz",
+      "type": "sdist",
+      "url": "https://files.pythonhosted.org/packages/05/04/507280f20fafc8bc94b41e0592938c6f4a910d0e066be7c8ff1299628f5d/scikit-learn-0.24.2.tar.gz",
+      "sha256": "d14701a12417930392cd3898e9646cf5670c190b933625ebe7511b1f7d7b8736"
+    },
+    {
+      "name": "scipy",
+      "version": "1.9.0",
+      "file": "scipy-1.9.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/e7/cc/82a1ce76bb5b6177fdd5d0f98e2953436abcdfdaa4412d45b54e75821bad/scipy-1.9.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "79dd7876614fc2869bf5d311ef33962d2066ea888bc66c80fd4fa80f8772e5a9"
+    },
+    {
+      "name": "sentry-sdk",
+      "version": "0.18.0",
+      "file": "sentry_sdk-0.18.0-py2.py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/cd/df/1145dc9389138eb47649806b42aaad5b0ecdfd3e93c7c51c1fffd80a8f90/sentry_sdk-0.18.0-py2.py3-none-any.whl",
+      "sha256": "6222cf623e404c3e62b8e0e81c6db866ac2d12a663b7c1f7963350e3f397522a"
+    },
+    {
+      "name": "setuptools",
+      "version": "59.8.0",
+      "file": "setuptools-59.8.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/8d/25/88b377b99ffb4ad0fc44ff5735fd6be605b2183f743d1ff5c10b7790cea5/setuptools-59.8.0-py3-none-any.whl",
+      "sha256": "608a7885b664342ae9fafc43840b29d219c5a578876f6f7e00c4e2612160587f"
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "file": "six-1.17.0-py2.py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
+      "sha256": "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+    },
+    {
+      "name": "threadpoolctl",
+      "version": "3.6.0",
+      "file": "threadpoolctl-3.6.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/32/d5/f9a850d79b0851d1d4ef6456097579a9005b31fea68726a4ae5f2d82ddd9/threadpoolctl-3.6.0-py3-none-any.whl",
+      "sha256": "43a0b8fd5a2928500110039e43a5eed8480b918967083ea48dc3ab9f13c4a7fb"
+    },
+    {
+      "name": "tifffile",
+      "version": "2022.4.8",
+      "file": "tifffile-2022.4.8-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/49/5e/4670f23f4234a1d4dbf6722e2b265ce2efeef334ff3d1d3b725c8d1ca29e/tifffile-2022.4.8-py3-none-any.whl",
+      "sha256": "00795738af6ebaf98da456eca2c637febde4fd467477c4ef2e09482883d44aed"
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.2",
+      "file": "typing_inspection-0.4.2-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/dc/9b/47798a6c91d8bdb567fe2698fe81e0c6b7cb7ef4d13da4114b41d239f65d/typing_inspection-0.4.2-py3-none-any.whl",
+      "sha256": "4ed1cacbdc298c220f1bd249ed5287caa16f34d44ef4e9c3d0cbad5b521545e7"
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.15.0",
+      "file": "typing_extensions-4.15.0-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/18/67/36e9267722cc04a6b9f15c7f3441c2363321a3ea07da7ae0c0707beb2a9c/typing_extensions-4.15.0-py3-none-any.whl",
+      "sha256": "f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548"
+    },
+    {
+      "name": "urllib3",
+      "version": "2.6.3",
+      "file": "urllib3-2.6.3-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/39/08/aaaad47bc4e9dc8c725e68f9d04865dbcb2052843ff09c97b08904852d84/urllib3-2.6.3-py3-none-any.whl",
+      "sha256": "bf272323e553dfb2e87d9bfd225ca7b0f467b919d7bbd355436d3fd37cb0acd4"
+    },
+    {
+      "name": "wheel",
+      "version": "0.46.3",
+      "file": "wheel-0.46.3-py3-none-any.whl",
+      "type": "bdist_wheel",
+      "url": "https://files.pythonhosted.org/packages/87/22/b76d483683216dde3d67cba61fb2444be8d5be289bf628c13fc0fd90e5f9/wheel-0.46.3-py3-none-any.whl",
+      "sha256": "4b399d56c9d9338230118d705d9737a2a468ccca63d5e813e2a4fc7815d8bc4d"
+    },
+    {
+      "name": "wxPython",
+      "version": "4.2.5",
+      "file": "wxpython-4.2.5-cp310-cp310-linux_x86_64.whl",
+      "type": "bdist_wheel",
+      "url": "https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxpython-4.2.5-cp310-cp310-linux_x86_64.whl",
+      "sha256": "d0325363773682d5db94e33cbdee2a6c9060135d753ed7b02fe86f056fe2b715"
+    }
+  ]
+}

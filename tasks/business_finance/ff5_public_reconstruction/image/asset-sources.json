@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/README.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/input/README.md",
+      "sha256": "baf3dd630d8c8b0b6c7d375b9406d3e2118445a91af76622eb94a29580fd79bb"
+    },
+    {
+      "destination": "image/assets/input/agent_prompt.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/input/agent_prompt.md",
+      "sha256": "474709c1f5383f6e29e8e7561d3384c521293366847034220bb1ce7ca0342d32"
+    },
+    {
+      "destination": "image/assets/input/manifest.json",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/input/manifest.json",
+      "sha256": "27a8d635efa9ef2d57da2bd2c8eecc2ef7a5752352c259ada996c16631a7bcd4"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/input/runtime_env/pyproject.toml",
+      "sha256": "8be7603824375f8a80dbb1365349ccfc32c4e8c9240f8555694ee6d822869ff3"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/input/runtime_env/uv.lock",
+      "sha256": "30ac00e59bae1ef02f2a94f4605d8e0fc157d22514dc70f169f0a8750e42753e"
+    },
+    {
+      "destination": "image/assets/software/browser",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/software/browser",
+      "sha256": "4ddb709d72677661e45e0d24fa43186bc91ce2640829b8e28f8f77ca9c3c6add"
+    },
+    {
+      "destination": "image/assets/software/python",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/software/python",
+      "sha256": "c54de4979c8c6f019d7e9f018353418d573dfb0ed5f6dec488ef9c582cdb9f41"
+    },
+    {
+      "destination": "image/assets/software/uv",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/software/uv",
+      "sha256": "86a11998baff87e052754ad7985b473c34e5d5db0adf56f24d1c7c2fe7b73d46"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "image/assets/chrome",
+      "source": "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/google-chrome-stable_130.0.6723.58-1_amd64.deb",
+      "sha256": "1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478",
+      "format": "deb-chrome"
+    },
+    {
+      "destination": "verify/assets/evaluation_contract.json",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/reference.7z",
+      "sha256": "e48393d7dcdd89b2b839108d6573fc52047311b520aa496ed0782a3710ed9fec",
+      "format": "7z",
+      "member": "evaluation_contract.json",
+      "output_sha256": "ec75668c43b9633b59f737dffbf5bba90d683badb487164da586ea38e3e1b646"
+    },
+    {
+      "destination": "verify/assets/five_factor.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/reference.7z",
+      "sha256": "e48393d7dcdd89b2b839108d6573fc52047311b520aa496ed0782a3710ed9fec",
+      "format": "7z",
+      "member": "five_factor.csv",
+      "output_sha256": "b1b74d178ced4491025e69de6724fb42dd358dbd715134b7d9b147906c30fc69"
+    },
+    {
+      "destination": "verify/assets/normalized_gold_2015_onward.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/reference.7z",
+      "sha256": "e48393d7dcdd89b2b839108d6573fc52047311b520aa496ed0782a3710ed9fec",
+      "format": "7z",
+      "member": "normalized_gold_2015_onward.csv",
+      "output_sha256": "17579ec2a9f0f61c6621401a2f7cf9a7ca665b2ea0c9757ce4f9a26dd3af2fb8"
+    },
+    {
+      "destination": "oracle/assets/ff5_factors_monthly_2015_onward.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/ff5_public_reconstruction/base/reference.7z",
+      "sha256": "e48393d7dcdd89b2b839108d6573fc52047311b520aa496ed0782a3710ed9fec",
+      "format": "7z",
+      "member": "normalized_gold_2015_onward.csv",
+      "output_sha256": "17579ec2a9f0f61c6621401a2f7cf9a7ca665b2ea0c9757ce4f9a26dd3af2fb8"
+    }
+  ]
+}

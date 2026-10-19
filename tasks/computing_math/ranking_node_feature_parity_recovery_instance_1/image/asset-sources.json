@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/instruction.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/instruction.md",
+      "sha256": "002aa35f97f3c30070fa793e1713abedca20e3fb0933b979aed8e1d9f57dc1c4"
+    },
+    {
+      "destination": "verify/assets/input/instruction.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/instruction.md",
+      "sha256": "002aa35f97f3c30070fa793e1713abedca20e3fb0933b979aed8e1d9f57dc1c4"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "307039850ee779565dc89a1854e32a5db1d5035fae708cfb2ec583c4b4487840"
+    },
+    {
+      "destination": "verify/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "307039850ee779565dc89a1854e32a5db1d5035fae708cfb2ec583c4b4487840"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "f608901d19e121b69f346e9314c8a31c56078430c5dde40f0b9aa2faddb57533"
+    },
+    {
+      "destination": "verify/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "f608901d19e121b69f346e9314c8a31c56078430c5dde40f0b9aa2faddb57533"
+    },
+    {
+      "destination": "image/assets/input/workspace_seed.tar.gz",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/workspace_seed.tar.gz",
+      "sha256": "029c004f9e35aa8ed50903810bc23f6ca16bfc7a40be55b59564393aed3eee59"
+    },
+    {
+      "destination": "verify/assets/input/workspace_seed.tar.gz",
+      "source": "gs://ale-data-public/v1.1/computing_math/ranking_node_feature_parity_recovery_instance_1/base/input/workspace_seed.tar.gz",
+      "sha256": "029c004f9e35aa8ed50903810bc23f6ca16bfc7a40be55b59564393aed3eee59"
+    },
+    {
+      "destination": "oracle/assets/safe_recover.py",
+      "source": "gs://ale-data-public/computing_math/ranking_node_feature_parity_recovery_instance_1/base/reference/safe_recover.py",
+      "sha256": "fdc6e868a66170456af449911edf92900ff6e444193030a5a1c7a76e6684302c"
+    }
+  ]
+}

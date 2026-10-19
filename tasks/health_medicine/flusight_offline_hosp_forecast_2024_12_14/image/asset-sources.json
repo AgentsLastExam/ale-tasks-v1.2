@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/TASK_INSTRUCTIONS.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/TASK_INSTRUCTIONS.md",
+      "sha256": "7592d2158cfa17367ce5f49828f16bb1509b57b69d0672cec32dcb699f978d03"
+    },
+    {
+      "destination": "image/assets/input/forecast_output_schema.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/forecast_output_schema.md",
+      "sha256": "1dee62f556e998206241d6e121a8b10f6aa3e4c556f2c7587a114ba8da5f86ed"
+    },
+    {
+      "destination": "image/assets/input/forecast_output_template.csv",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/forecast_output_template.csv",
+      "sha256": "3cad56c9f3ac6c8c5e91c3bb80b8a865f25fc0a21f9f45b9af0a76c0a6836c55"
+    },
+    {
+      "destination": "image/assets/input/historical_weekly_hospital_admissions_asof_2024-12-14.csv",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/historical_weekly_hospital_admissions_asof_2024-12-14.csv",
+      "sha256": "61c165879482bb0c8b77865006037db442198752542c9ecf08753a5cb9d54d30"
+    },
+    {
+      "destination": "image/assets/input/locations.csv",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/locations.csv",
+      "sha256": "543793b7d945ba0ddf25b244f2e2a026c6583f64fe5f0f4f1e0f5acf193d92bf"
+    },
+    {
+      "destination": "image/assets/input/output_contract.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/output_contract.json",
+      "sha256": "a25b247767e6efcfd4e53e82112828a68917f7a3f79c40c8c7b755926f7852c0"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/runtime_env/pyproject.toml",
+      "sha256": "f921e1aadc3aa426350b06842f514f5399e7a2082b60ca9453d954822fa07ede"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/runtime_env/uv.lock",
+      "sha256": "d4159664810509220f138cba391641e75d4fc4c95a7be5f96587cf06a1f6df76"
+    },
+    {
+      "destination": "image/assets/input/source_provenance.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/source_provenance.md",
+      "sha256": "922cff4c03a190526b9f50a6e804dd18e7d22ad84664c7f196bd4ab1c1892d2a"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/input/task_prompt.md",
+      "sha256": "0becca9e2dbe0c5ee2e41c9eed4252bf1cc085a8a115b5ff0446eef9a7463ff2"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_runtime.sh",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/software/bootstrap_runtime.sh",
+      "sha256": "6439b0b0006a7c08ef376265420ad3a99abdda1b2a720dced694913e235260e7"
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://ale-data-public/v1.1/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/software/python_with_task_deps.sh",
+      "sha256": "3a279a4b0f2d341ac759a819c350d6cb59c35f95a0541189ee3fcea375250624"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/evaluate_submission.py",
+      "source": "gs://ale-data-public/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/reference/evaluator_only/evaluate_submission.py",
+      "sha256": "b199c26e653a48d4a104de9d4ca0107b73dae5a1ecfe2f859916772d2663f52e"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/ground_truth_future_weeks.csv",
+      "source": "gs://ale-data-public/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/reference/evaluator_only/ground_truth_future_weeks.csv",
+      "sha256": "44a5794d182c292779cff235fe377068b4c5229998ac425a7887b2fa11f7e731"
+    },
+    {
+      "destination": "verify/assets/evaluator_only/perfect_reference_output.csv",
+      "source": "gs://ale-data-public/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/reference/evaluator_only/perfect_reference_output.csv",
+      "sha256": "ef2b33acdc61e064f5134866c6c886ca4814d66fa4b2401c99741b0046de9591"
+    },
+    {
+      "destination": "verify/assets/scoring_baseline.json",
+      "source": "gs://ale-data-public/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/reference/scoring_baseline.json",
+      "sha256": "37b514a8df02a6e7139851136910ea649737c1a691ad23d8821b04d42f682dbb"
+    },
+    {
+      "destination": "oracle/assets/perfect_reference_output.csv",
+      "source": "gs://ale-data-public/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base/reference/evaluator_only/perfect_reference_output.csv",
+      "sha256": "ef2b33acdc61e064f5134866c6c886ca4814d66fa4b2401c99741b0046de9591"
+    }
+  ]
+}

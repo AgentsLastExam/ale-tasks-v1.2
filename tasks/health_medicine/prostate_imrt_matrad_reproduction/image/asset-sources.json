@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "release": "gs://ale-data-public/v1.1/health_medicine/prostate_imrt_matrad_reproduction/base/",
+  "input_manifest_sha256": "e18e19f1625a754ea665c481ee8c9a1fe36b97aacb88034015e7c345e977546e",
+  "software_sha256": "46c66090ee65a0d57dd17b1695c5de73d98c7ae8330e2988639290b2b6698ef7",
+  "micromamba_url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.5.0-2/micromamba-linux-64",
+  "micromamba_sha256": "c04571cfb0750e5432d530a3068b8fcd232ebed3133358e056e59a90b9852b00",
+  "reference_archive_sha256": "f54f75165d7ba434413c6f8dc8c557a45361d6bb6103ed6a3c4996ca2fb375fa",
+  "reference_members": [
+    {
+      "member": "RTDOSE_reference.dcm",
+      "destination": "verify/assets/RTDOSE_reference.dcm",
+      "sha256": "866da8bbf632e4b1ce2d38dd9de4c8ba747ea4e66d57cb89fd52163e1b7dfa21"
+    },
+    {
+      "member": "RTPLAN_reference.dcm",
+      "destination": "verify/assets/RTPLAN_reference.dcm",
+      "sha256": "e59ddeba7913b7b48a0a707d80bdebe657fed023c4d895acf3f5af0dc70b4026"
+    },
+    {
+      "member": "RTSTRUCT_gold.dcm",
+      "destination": "verify/assets/RTSTRUCT_gold.dcm",
+      "sha256": "c83e34d6aadb93b5523b53bb52d75bae26284c21d7a551e35337a5f46a99f76b"
+    },
+    {
+      "member": "reference_calibration.json",
+      "destination": "verify/assets/reference_calibration.json",
+      "sha256": "a9e52aadbffe30125a98852ab5b92540bfc75238476b56ab88eb8d96fa9630b2"
+    },
+    {
+      "member": "RTDOSE_reference.dcm",
+      "destination": "oracle/assets/gold/RTDOSE.dcm",
+      "sha256": "866da8bbf632e4b1ce2d38dd9de4c8ba747ea4e66d57cb89fd52163e1b7dfa21"
+    },
+    {
+      "member": "RTPLAN_reference.dcm",
+      "destination": "oracle/assets/gold/RTPLAN.dcm",
+      "sha256": "e59ddeba7913b7b48a0a707d80bdebe657fed023c4d895acf3f5af0dc70b4026"
+    },
+    {
+      "member": "replay_state.mat",
+      "destination": "oracle/assets/replay_state.mat",
+      "sha256": "3996329ef93a0aa42c7084fa7e40c29e50cd6c6fee8afdc235bb2d4f3d50856b"
+    },
+    {
+      "member": "evaluator_scripts/package_submission.py",
+      "destination": "oracle/assets/package_submission.py",
+      "sha256": "ac584df84d6e841eeb7c73da1d4a41461b3a8d3f2fdc65438ce91b6279dc6e6e"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+spec_type: core/v1
+name: sec-10k-financial-parsing
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 900}
+artifacts:
+  - /home/user/sec_10k_financial_parsing/base
+artifact_include_files:
+  - output/qa_answers.json
+artifact_include_directories:
+  - output/extractions
+  - output/raw_extractions
+  - output/run2_extractions
+metadata:
+  tags: [v1.1, business-finance]
+  network_justification: Preserve the original Linux VM's network access.

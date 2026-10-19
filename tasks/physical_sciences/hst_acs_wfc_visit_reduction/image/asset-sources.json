@@ -1,0 +1,422 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/TASK_PROMPT.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/TASK_PROMPT.md",
+      "sha256": "d2988e1afdfc3b1d40978ed83fe8f4558fc30762a5a5fdbc24f473ac40f459e1"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/README_VISIT.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/README_VISIT.md",
+      "sha256": "b5d6e919ed7b29dffc78491d6ae8a76f4e2f445dadbc4055d0dcac708a82e7a8"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/calibration_reference/acs_reference_context.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/calibration_reference/acs_reference_context.json",
+      "sha256": "16f32bfdbc4554dfcd21d81f9694fb98a2fbd08cd151bee89462105276676ab1"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j01_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j01_dq.csv",
+      "sha256": "d61947a8cc44f0200936425df9e4a34f1ec051a1501980bcc2ec1a06e96636e0"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j02_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j02_dq.csv",
+      "sha256": "d379e3768e7af3da50f20fff8cf28fc0c053743cdc0095e1e0fd13af886f81d9"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j03_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j03_dq.csv",
+      "sha256": "b5ebfc0f1b40b6128a8a82a51a9df18c1699d9f9a2e06f186766ef652ed4eaf1"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j04_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/dq/acs_visit_f606w_lockman_j04_dq.csv",
+      "sha256": "8ca23f14c99ea2f462afe1fac14b20b62090965ced5021c59c9b7aef154c3f52"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j01_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j01_flt.fits",
+      "sha256": "858edf2e362a8479b3b61067c8920d16328643ce417c9d48db8873b723d43789"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j02_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j02_flt.fits",
+      "sha256": "da2f4b6d89b944ef55babececf6d449c72a867a50bb9ca2ee865f9939bb22c5e"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j03_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j03_flt.fits",
+      "sha256": "b9710fd9313b826f712c58c364eb25848c0d91c07acb1c70ec56c568d911c335"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j04_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/exposures/acs_visit_f606w_lockman_j04_flt.fits",
+      "sha256": "4c3132eab4b966c1ccb85246d1d3a295269636766545d0521282ec58d17e7152"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/reference_catalogs/gaia_seed.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/reference_catalogs/gaia_seed.csv",
+      "sha256": "daab11610543bf13898e74d76ad90240f8a554d558a265f6eff2c562cc475b3b"
+    },
+    {
+      "destination": "image/assets/input/acs_visit_f606w_lockman/visit_asn.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/acs_visit_f606w_lockman/visit_asn.csv",
+      "sha256": "587cd3a04e468198ea0c72d6c4bba345e0aca81cef6d4546948c9c5ff310ca9c"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/runtime_env/pyproject.toml",
+      "sha256": "d6945c60541c1661e33e694beab86528ba2a02d50d22fc9f685fc4c8c7b3dba5"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/runtime_env/uv.lock",
+      "sha256": "5afbbe2332bc928eb08aaf92e67447e99fd85159b1f79d671f4e690ddcccce3c"
+    },
+    {
+      "destination": "image/assets/input/starter_project/README.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/starter_project/README.md",
+      "sha256": "0cf39cc4440bc68d3fee06f6d82e1841f07760bf8f033a4c3d802966a6f33699"
+    },
+    {
+      "destination": "image/assets/input/starter_project/reduce_visit.py",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/starter_project/reduce_visit.py",
+      "sha256": "c1e6e2aaf7d2d8fd850a131e32524964352e0eb7084c696c3b3b9cdc6db1ba09"
+    },
+    {
+      "destination": "image/assets/input/starter_project/requirements.txt",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/starter_project/requirements.txt",
+      "sha256": "4ddc9fac6812009f664a46c80b8fd573c9f2bcc4ac391cca9531ca94cd432e63"
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/software/python_with_task_deps.sh",
+      "sha256": "3b275d04d627c1a1e092fbd2c8eea1397c0af64a6ffc210adf01ff2134d798b1"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/README_VISIT.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/README_VISIT.md",
+      "output_sha256": "2cbfb4d1c5bbff20853e6b0e0a5a4eb8aa3badc2a1409d34dafa6f752a7aa546"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/calibration_reference/acs_reference_context.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/calibration_reference/acs_reference_context.json",
+      "output_sha256": "339a79435f2a451bfb5e3b8e7d9af79ad1130571a09dd58e02add84c4ff3b943"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j01_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j01_dq.csv",
+      "output_sha256": "1db5cfd34097e6f54f41914768f54642cb7a664ac9c19add1e330ad8f44e3910"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j02_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j02_dq.csv",
+      "output_sha256": "0d0690693a372a3ac0ee3c79f03752aa106b81a4d56ef55066e1db6dc23b28a3"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j03_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j03_dq.csv",
+      "output_sha256": "5c18137ec20f89b0580636295ffe15db3f6b20aec9ef7093f0b8df5151c71504"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j04_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/dq/acs_visit_f475w_groth_j04_dq.csv",
+      "output_sha256": "159d0203f3c391e5ecf8e45e0bff52e4c478f8f233d2642eba486fffba9f05d2"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j01_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j01_flt.fits",
+      "output_sha256": "8423eaf91ecd98630866e0d0e6932a233a18b986837cb615206141c7fac032d4"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j02_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j02_flt.fits",
+      "output_sha256": "fa44b877a78f3438b2289474f811097cec155b8afa1d2318c8ea76dda6b410ad"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j03_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j03_flt.fits",
+      "output_sha256": "a17536a22c4281d074515967fc52c7dfc3dd97645913c371e842b8ec4b7afb7e"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j04_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/exposures/acs_visit_f475w_groth_j04_flt.fits",
+      "output_sha256": "bd2ba761f8b4bc8d926763addb6ef4d8195563c38813f1e83eae1df28958d924"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/reference_catalogs/gaia_seed.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/reference_catalogs/gaia_seed.csv",
+      "output_sha256": "94e052ba0e964929973bd628d71533c839005ab3536745f321d97926a8575a7c"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f475w_groth/visit_asn.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f475w_groth/visit_asn.csv",
+      "output_sha256": "9c35208c45101e6236d91e0c3adf782b27d621d6394e099a3863d80977bdf7ca"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/README_VISIT.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/README_VISIT.md",
+      "output_sha256": "ea3979d07342ebe758b508332a3cfd99147ea1be4e5f96f96164f5c9be7052bd"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/calibration_reference/acs_reference_context.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/calibration_reference/acs_reference_context.json",
+      "output_sha256": "09d24514875d32f8267b3fc4507ad46ae7cc1d11acb482c32d905d5340fa7488"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j01_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j01_dq.csv",
+      "output_sha256": "4025f21da49d5f7039b09ddac02378e5f2246f5c57aa95a6b84de1bceacd67dd"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j02_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j02_dq.csv",
+      "output_sha256": "8955aaeddd9048bbba9b3023d9ae87c514275028d6c46a700a5678cccd61e03d"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j03_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j03_dq.csv",
+      "output_sha256": "e4230d0d93555fc365d92e54033846cc322c10149f3e8851ef5880e4aa2c19fc"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j04_dq.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/dq/acs_visit_f814w_elias_j04_dq.csv",
+      "output_sha256": "6195bf94c064634bfa72315e406b975e90a06a0a89af9e28ce79f6be772489f0"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j01_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j01_flt.fits",
+      "output_sha256": "15fef6597505f629423bcdef573384aba473ae90a47f0d9c6cbf7af6e18b5bb3"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j02_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j02_flt.fits",
+      "output_sha256": "89b34d39980379feb34cce23ec48382b70323e004857834f4911a9534ae1ebf4"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j03_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j03_flt.fits",
+      "output_sha256": "b5b993769e3ecf736ffc09d2b0226a1270c4373e7171ad2eebcc510daeef21f1"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j04_flt.fits",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/exposures/acs_visit_f814w_elias_j04_flt.fits",
+      "output_sha256": "17ee1eef2fd77cec09cc771c1537c047b5a636343d4d46b70d9f6effb7b14735"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/reference_catalogs/gaia_seed.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/reference_catalogs/gaia_seed.csv",
+      "output_sha256": "0c7ab6b62666778b888a5f4a8df6e5cc83d90640d92ceff78858bcb6754c795e"
+    },
+    {
+      "destination": "verify/assets/hidden_input/acs_visit_f814w_elias/visit_asn.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "hidden_input/acs_visit_f814w_elias/visit_asn.csv",
+      "output_sha256": "20c0d535dfcde7c84d1c1f420bbab41abdcc9599db03dd773cf6f541ff95f1ed"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f475w_groth/alignment_solution.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f475w_groth/alignment_solution.csv",
+      "output_sha256": "3e29f3255af1ad236c4583a2c4c6c64ca816efbe16e89c8759a12533c7da57b1"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f475w_groth/drizzled_image.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f475w_groth/drizzled_image.csv",
+      "output_sha256": "18eca91bb7c81fe53022b1416fdd0e0e0cd111e6a0ea6e3ddca61a84fbe209b0"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f475w_groth/photometry_qc.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f475w_groth/photometry_qc.json",
+      "output_sha256": "e81bfbc1017d0b22536bd57d9a6aadb0eca66246e2f91dab56adba8bd2c3f4ba"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f475w_groth/reduction_report.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f475w_groth/reduction_report.md",
+      "output_sha256": "f82549ada9b5769cc51a91cbcbb882acbe96dd3e5880f2a11f849eb63165560b"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f475w_groth/source_catalog.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f475w_groth/source_catalog.csv",
+      "output_sha256": "388e6e26964dca12665daa94231ec075af3343677ca2e435fc3f2d07da0d517d"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f814w_elias/alignment_solution.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f814w_elias/alignment_solution.csv",
+      "output_sha256": "478b95aa0afec5b4223d18373ed8018921a96693460ea6a9b3828ab400d8e303"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f814w_elias/drizzled_image.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f814w_elias/drizzled_image.csv",
+      "output_sha256": "df70b410ad16173ae392a9b810e6cafdaf3c61fc59ec78730558f07defb6995c"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f814w_elias/photometry_qc.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f814w_elias/photometry_qc.json",
+      "output_sha256": "5a096e27b95c5d89df8f4f2fa2f8a02663387036ca67febb51c91c33c05b72f3"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f814w_elias/reduction_report.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f814w_elias/reduction_report.md",
+      "output_sha256": "ce2c315ab522e05c490c29cebfd489b2f8ceb3c1753ec9b2cfe25aed695fe4f1"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/hidden/acs_visit_f814w_elias/source_catalog.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/hidden/acs_visit_f814w_elias/source_catalog.csv",
+      "output_sha256": "a12819427fadd9f98d6b6fc859fc5eb51366f92a886f7b9d1e65367062ff8e20"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/visible/acs_visit_f606w_lockman/alignment_solution.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/visible/acs_visit_f606w_lockman/alignment_solution.csv",
+      "output_sha256": "3def7de52519dffc5d4e52aa1a0f7e67e76c785146e2e5944f470dbf27b989aa"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/visible/acs_visit_f606w_lockman/drizzled_image.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/visible/acs_visit_f606w_lockman/drizzled_image.csv",
+      "output_sha256": "662e167217343d59dc81f426bc5b2d2cfb107ebed8cd1adfa03b221fc09c8968"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/visible/acs_visit_f606w_lockman/photometry_qc.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/visible/acs_visit_f606w_lockman/photometry_qc.json",
+      "output_sha256": "c7854ac9c70a50aacf5cf5a0655549613084cb2270170c7d21508a3cff3196e0"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/visible/acs_visit_f606w_lockman/reduction_report.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/visible/acs_visit_f606w_lockman/reduction_report.md",
+      "output_sha256": "a290d6e8f3de3bc63f4ad64c11cdebf06fe9bca6f93db2ae9480079ddd775a0a"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/visible/acs_visit_f606w_lockman/source_catalog.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/reference.7z",
+      "sha256": "acd88207d3f2c283287cb78c8faf2c4456d23fd2fcd6df90c6191f924a9be031",
+      "format": "7z",
+      "member": "reference_outputs/visible/acs_visit_f606w_lockman/source_catalog.csv",
+      "output_sha256": "6663b1faf89e2710dbda48eb5a2c141c7a40999cdce89e909b2efa1c2b7282c3"
+    },
+    {
+      "destination": "verify/assets/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/runtime_env/pyproject.toml",
+      "sha256": "d6945c60541c1661e33e694beab86528ba2a02d50d22fc9f685fc4c8c7b3dba5"
+    },
+    {
+      "destination": "verify/assets/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/hst_acs_wfc_visit_reduction/base/input/runtime_env/uv.lock",
+      "sha256": "5afbbe2332bc928eb08aaf92e67447e99fd85159b1f79d671f4e690ddcccce3c"
+    }
+  ]
+}

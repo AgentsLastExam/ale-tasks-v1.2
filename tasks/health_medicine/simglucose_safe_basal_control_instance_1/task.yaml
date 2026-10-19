@@ -1,0 +1,18 @@
+spec_type: core/v1
+name: simglucose-safe-basal-control
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 3900}
+artifacts:
+  - /home/user/simglucose_safe_basal_control_instance_1/base/input
+  - /home/user/simglucose_safe_basal_control_instance_1/base/output
+artifact_excludes: [.venv, __pycache__, .cache]
+artifact_allow_missing: true
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 8192, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, health-medicine]
+  network_justification: Preserve the original Linux VM's network access.

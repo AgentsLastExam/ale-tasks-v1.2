@@ -1,0 +1,1611 @@
+{
+  "version": 1,
+  "bucket": "ale-data-public",
+  "prefix": "v1.1/visual_media/project_migration/celeste_symphonic_suite/",
+  "release_files": [
+    {
+      "path": "input/project/conversion-manifest.json",
+      "size": 6076723,
+      "generation": "1791443793858974",
+      "md5": "fbRQuGBDhrPr52Q5l4wj9Q==",
+      "sha256": "cbaa277fc17cdde24b6f19d2015a49a2823edeccabc2e8d0bbf12274056470ce"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-01-part-01.mid",
+      "size": 62876,
+      "generation": "1791443793671979",
+      "md5": "rHNMO0qUBIThkLe4EEyeDw==",
+      "sha256": "987a85843f9de4c1994845f1740544ce4592c6d4af1ba0009800ffe7d5a17f40"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-01-part-2.mid",
+      "size": 64479,
+      "generation": "1791443793969770",
+      "md5": "YHMWz1tv8NHaGPEn2MTveA==",
+      "sha256": "dbe923bdb00c667e0ef38f601785e4ab3bafd5f88d1ba18ec73174b31b6ea624"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-01-part-3.mid",
+      "size": 64479,
+      "generation": "1791443794339564",
+      "md5": "15olki2gO4kXidIexhTAcw==",
+      "sha256": "25fa09c26255b4fe6bcc79d67f8a2eddf434bc96748a989f99994b6429941829"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-02-part-01.mid",
+      "size": 58159,
+      "generation": "1791443794681818",
+      "md5": "/Bk2z8k6RY68z3rg4xsosw==",
+      "sha256": "9f4430b404e23bd0f156d3b27f8d781dd8b1f9fb6af5563367641b5956d99635"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-02-part-2.mid",
+      "size": 59473,
+      "generation": "1791443794929986",
+      "md5": "MTYRISe3YfeB/uBguULPwg==",
+      "sha256": "855fe284023aa9512b90b10c93d089a2df60259106a9c32466ab06085bbe017e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-02-part-3.mid",
+      "size": 59473,
+      "generation": "1791443794990211",
+      "md5": "JKvnkPXT2RvYY79LATkepA==",
+      "sha256": "2cfec43aa0a986d42b469808d41e79803407cf73d717cc347b9e8a7057ce5b01"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-04-part-01.mid",
+      "size": 44781,
+      "generation": "1791443795330295",
+      "md5": "yRvnIngB4Oq7dMQ6pfMuRw==",
+      "sha256": "961d3694546e31b677ede3e032ac8788b33f87774056c8c29df389775e4d375e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-04-part-2.mid",
+      "size": 45634,
+      "generation": "1791443795354305",
+      "md5": "wXClrtJy0CozE3OxRfUVfQ==",
+      "sha256": "a3fce9f7cec5fe52829ddcf2840cf2be5bb28e77453573aa2cb248a7695a9a66"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-04-part-3.mid",
+      "size": 45635,
+      "generation": "1791443795622503",
+      "md5": "3KN/dk6HWP86BYl4R2iHzQ==",
+      "sha256": "31c2edbf6ef4c805799c1e99f56d30f9b02443c300aca759a5c751390e4c2383"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-05-part-01.mid",
+      "size": 40943,
+      "generation": "1791443796052479",
+      "md5": "kom65CrS1xFeimfHIvdJHg==",
+      "sha256": "015bf7eb336dae095858ac898bffb302b30837f71b896ce561e4a7b185de4b21"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-05-part-2.mid",
+      "size": 41642,
+      "generation": "1791443796286954",
+      "md5": "jYZ+nunmyDOJn+hq1n4SbQ==",
+      "sha256": "8e56a9ed8e20404bc84310f7a8c5c62e3ea55fe04d24c96c1390628e69d66da1"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-05-part-3.mid",
+      "size": 41638,
+      "generation": "1791443796330095",
+      "md5": "RREg1VvMnA5h/ocGHMotLw==",
+      "sha256": "9af3039d647a1f7a7345f123933a8b97a7984c23e5cfedfe611aa904c583f9d0"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-07-part-01.mid",
+      "size": 64276,
+      "generation": "1791443796717847",
+      "md5": "hOpdDhR9sZ21rwSkhh5ENA==",
+      "sha256": "8b9681ce89d9d72e0d12b0676479de45cf456d2bae5912e8298c210747b172bb"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-07-part-2.mid",
+      "size": 65669,
+      "generation": "1791443796698096",
+      "md5": "HYMsfg7Eo0jQ6aQ/Mu2ChA==",
+      "sha256": "de94f2ee85bc64a14e3cfc4428c6b8dab3684f678b4fc4760c7c9f5fd32232af"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-07-part-3.mid",
+      "size": 65665,
+      "generation": "1791443797036916",
+      "md5": "/qGvrFslUsNZnHY6h3p49g==",
+      "sha256": "fe9d6278e253b2e3a3c25310e1a87c223cf57912dbdf6b2ea567925ecf6af650"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-08-part-01.mid",
+      "size": 62654,
+      "generation": "1791443797492282",
+      "md5": "XniVR1ir5gpD5SHfE5cOxw==",
+      "sha256": "c90c5e7ea46a677320621d13742aacf106203d46a61793b5a69a7a35409260c6"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-08-part-2.mid",
+      "size": 63900,
+      "generation": "1791443797610861",
+      "md5": "OTrrERaMJSpX4ipSy/2rjQ==",
+      "sha256": "02090d15a746964db855a52f3982c0614df2c90f44fd55744ab9d9a5cd60f777"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-08-part-3.mid",
+      "size": 63900,
+      "generation": "1791443797620370",
+      "md5": "+UcizmbaGscF9hQdjdbQ4w==",
+      "sha256": "304541dd32cc1489dfc94558c82748cf98c322b2d2874cc704a5967cb2511900"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-10-part-01.mid",
+      "size": 46984,
+      "generation": "1791443798001510",
+      "md5": "sjsH7Dr0m2+MkI/oSehbSw==",
+      "sha256": "ba3588ee2022c5f205bc747e169d354c040578a9c7cf0fb366674fab6046fefd"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-10-part-2.mid",
+      "size": 47689,
+      "generation": "1791443798075301",
+      "md5": "Kx5C+aWENuHwsPE92pfRgw==",
+      "sha256": "313c5ee8a63b600d7fc07dd19c7a4a7be52b50adf9cab0f18c24b9b2f07854be"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-10-part-3.mid",
+      "size": 47689,
+      "generation": "1791443798752219",
+      "md5": "7jvE9GmFSYKbDUYsWAvp2g==",
+      "sha256": "8b6bfb8dd1a6f02beb6c449ca6f8cc8849afb0facd6f1d9e22ce637c3a011cb9"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-12-part-01.mid",
+      "size": 19280,
+      "generation": "1791443798872662",
+      "md5": "0S1NAyHzKeY0qRP2l6acMg==",
+      "sha256": "fbb011061ee601ee0ec413734ec912d227445e9c32f03ca0cf5d043de7eb8883"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-12-part-2.mid",
+      "size": 19721,
+      "generation": "1791443798927029",
+      "md5": "pAL0AoYuJzmr7WlPIUsNTA==",
+      "sha256": "2915be206069a0e14614b5ca012fe1ba2cd1924ebe91056ecd802cdebc70f73e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-12-part-3.mid",
+      "size": 19721,
+      "generation": "1791443798990717",
+      "md5": "u4Nko3mTsz0EHMwbxbQQ9A==",
+      "sha256": "65ba247e9d6d1a54fc42d403530e640d94a5efa701228f2ee4afc796db8a98e4"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-13-part-01.mid",
+      "size": 33076,
+      "generation": "1791443799573096",
+      "md5": "KRQSlS+DIVNwKMEKtwcURA==",
+      "sha256": "79e21ae37adf771db7a951c90aded9cf308dfb60f768dd20a12098ba7e83e6a3"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-13-part-2.mid",
+      "size": 33529,
+      "generation": "1791443799404006",
+      "md5": "Vcefnx1zZnpekNWdkauZGg==",
+      "sha256": "2979617dd872b068188270c5ac996dcaba41607b560218f614ae67728edc8118"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-13-part-3.mid",
+      "size": 33529,
+      "generation": "1791443800022948",
+      "md5": "dD8cdtFCoqcRSNx7dIXiWw==",
+      "sha256": "3a3a28a67e76a105fc19c8bb5094b9e060c31eabaf80752600d703f0915bfc41"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-14-part-01-muted-1.mid",
+      "size": 11140,
+      "generation": "1791443800175752",
+      "md5": "u2olZ6Zio720KVbRhYN4GA==",
+      "sha256": "5c445a5cb84c1fefe67fa1cc252700eb6e9f250aa07045d05f2cd221710a56d5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-14-part-01-muted-2.mid",
+      "size": 11140,
+      "generation": "1791443800297840",
+      "md5": "u2olZ6Zio720KVbRhYN4GA==",
+      "sha256": "5c445a5cb84c1fefe67fa1cc252700eb6e9f250aa07045d05f2cd221710a56d5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-14-part-01-muted.mid",
+      "size": 10996,
+      "generation": "1791443800392269",
+      "md5": "VPKI8AWNsw9UAYFowKShIA==",
+      "sha256": "859633803f3f65ad2facdc58671750bd4f6317f58577f424659c48ee07e4bb21"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-14-part-01.mid",
+      "size": 9424,
+      "generation": "1791443800661272",
+      "md5": "pi+mc2ZIx/U1y9JMIOupxg==",
+      "sha256": "83d2bdbdaae51ee0adb2bf5aa3cbec37f76071ad4369b3e2c4d1ded264a84f80"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-14-part-2.mid",
+      "size": 9792,
+      "generation": "1791443800936051",
+      "md5": "136dR0RLIsD71N69ST5VAw==",
+      "sha256": "ae0d46fa30d10538171313b8c7b414d2cde0b7ad9f092c42072bf9297c550e79"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-14-part-3.mid",
+      "size": 9792,
+      "generation": "1791443801304301",
+      "md5": "+dMvXjZp2Oe0nOApQmTfyA==",
+      "sha256": "9e367b6947a8d8827dbd99f58c1fe1ca4f17d54f3085586304f52f151ffaaeef"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-15-part-01.mid",
+      "size": 40943,
+      "generation": "1791443801493189",
+      "md5": "vbuD5AsIjj4Q8B1YUqzD1w==",
+      "sha256": "fbdcfb9dde0289a759ecc2ed9fd265eb1158127e2da6bdd5e7c1bd2d0c9c8ce6"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-15-part-2.mid",
+      "size": 41653,
+      "generation": "1791443801638068",
+      "md5": "O7tAIyLFRAgDWUKadq9yFQ==",
+      "sha256": "508930812b337c66202b56b133df2e6079bee335feba18812e246b58a7b70189"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-15-part-3.mid",
+      "size": 41653,
+      "generation": "1791443801743243",
+      "md5": "vUSa4TggLKTOtF8jIRM+Jg==",
+      "sha256": "346c6ef52512c010c509d0a613b535d85a746423ebc1f8a17754187871cf8f86"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-16-part-01.mid",
+      "size": 37221,
+      "generation": "1791443801974814",
+      "md5": "oZNU1L59a/vaeFcDgZoXmg==",
+      "sha256": "e5ddc87a8d67634e63c5db8ab4b586d4fe292608f2e5c9f3f4cfed3af022efbb"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-16-part-2.mid",
+      "size": 37862,
+      "generation": "1791443802247214",
+      "md5": "iQYpqYJNdOfKjSF6F+xCpA==",
+      "sha256": "c6a685b5271cefd65f749737aede4edadaaaa1ed2e07c3a8a8c4389c452aeb87"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-16-part-3.mid",
+      "size": 37862,
+      "generation": "1791443802608726",
+      "md5": "GH/10M7Onob2QVqCD99DlA==",
+      "sha256": "da93d2b159ed3696cdd8c620599c92b34add2698481edce5a1903422be96bbea"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-17-part-01-muted-1.mid",
+      "size": 21991,
+      "generation": "1791443802964526",
+      "md5": "6lGod9QT671c0Tbx6Ii6Mw==",
+      "sha256": "60d8e05932d613503ebf3929cedf24ab1c1d03b0352ef52c637a4d48b66a1b74"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-17-part-01-muted-2.mid",
+      "size": 21991,
+      "generation": "1791443803067368",
+      "md5": "6lGod9QT671c0Tbx6Ii6Mw==",
+      "sha256": "60d8e05932d613503ebf3929cedf24ab1c1d03b0352ef52c637a4d48b66a1b74"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-17-part-01-muted.mid",
+      "size": 21765,
+      "generation": "1791443803060775",
+      "md5": "1v6RvPaBDYc38LeoPW5hqQ==",
+      "sha256": "9a1ddbcd67acc77e419aab361e27d5a0490aa60b2eacc09ff6a70d7e9101382d"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-17-part-01.mid",
+      "size": 15264,
+      "generation": "1791443803292661",
+      "md5": "YAWRKvIEbIsRgGQs8zxkJg==",
+      "sha256": "def278cd21084a2b865fe5d27e5af35954f7c0e5ee81603051233582df082235"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-17-part-2.mid",
+      "size": 15896,
+      "generation": "1791443803565112",
+      "md5": "+dLPZwLsF70rCAMWFjnQbw==",
+      "sha256": "ec0c6d4ca64f7452e5cf5b557a120b8b7465946effa196163eb92861244dd94e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-17-part-3.mid",
+      "size": 15896,
+      "generation": "1791443804008202",
+      "md5": "lWYXRV7v/jIxF73h1U0YVg==",
+      "sha256": "52ca41c62b793b4ea5411882e5057df54cf4cc50519f02af424fcfccb843e345"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-18-part-01.mid",
+      "size": 31622,
+      "generation": "1791443804279074",
+      "md5": "l5Vo+JdRJdzMQCI80PrbnA==",
+      "sha256": "a6695b255dd4456136eb2c61e399cf4419a0d8d0117a8bc88bf868b936bf2830"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-18-part-2.mid",
+      "size": 32179,
+      "generation": "1791443804360882",
+      "md5": "6E0/qtndgjAIcilxSUnavA==",
+      "sha256": "6288991948adc8fe20c3a41a1d36faf88e82671f68df97bbb2e123e4b1bd24ec"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-18-part-3.mid",
+      "size": 32179,
+      "generation": "1791443804392922",
+      "md5": "+Zg0ECi0AHi26c6/O24KJA==",
+      "sha256": "8fbcbdefdb38d3a56b754467e72da06b0d736bde0a2a0831ba36fd89c1a2f90e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-19-part-01.mid",
+      "size": 19525,
+      "generation": "1791443804681786",
+      "md5": "oyeJ8y2ACUvuuSex37WYAw==",
+      "sha256": "fbb4b8e5bb1339dff26e3d9ca0edd9706559bd5374f9be12316c5fa562f02418"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-19-part-2.mid",
+      "size": 19948,
+      "generation": "1791443804904660",
+      "md5": "A8N4zEbYfAeIOGaZj8aUSA==",
+      "sha256": "eb215318200ab2a36e81c24948d9cefacc482b84323fd66404ca9ed3b817ec4d"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-19-part-3.mid",
+      "size": 19948,
+      "generation": "1791443805394758",
+      "md5": "vSXu4OE58KRFYm5y1Mlg4Q==",
+      "sha256": "b694f555a32ea2cce0a84a48121d24c8ebf2534d334dc5d77dd69f7c21daa5d3"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-20-part-01.mid",
+      "size": 22869,
+      "generation": "1791443805603432",
+      "md5": "LYH4rlcoPMv5x0O18goDNg==",
+      "sha256": "cb84a5a7a059c36f902e62483117c3bbc56dcac45b4393f7b6701ab75cf6f45a"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-20-part-2.mid",
+      "size": 23452,
+      "generation": "1791443805695062",
+      "md5": "UIdMIOLySlSg/G1E7tW9Lg==",
+      "sha256": "b92fe3310ad76c2049c83c76bb0351f5c0d72b47e1d0958a327fe2d3b2f7ad6c"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-20-part-3.mid",
+      "size": 23452,
+      "generation": "1791443805781083",
+      "md5": "gF2lqQMmv5gZFG2z9Bi30A==",
+      "sha256": "6036a51b60228603912d8592a8761b6da9433af84baaecec68f459a739f599be"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-21-part-01.mid",
+      "size": 10723,
+      "generation": "1791443806016822",
+      "md5": "pTm8yd+jSdAxCmCShmsizA==",
+      "sha256": "ba04b10c2a31df51cbd82906f9e7cc196737ef645fbeb08f4b1bfda654e2708e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-21-part-2.mid",
+      "size": 11203,
+      "generation": "1791443806330881",
+      "md5": "ivMt6O7i/uc3sThPZ2czHg==",
+      "sha256": "c4615c374df40507aaa0bd50db83c80f9b296a4d30082d438e0266bcc37f3e2f"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-21-part-3.mid",
+      "size": 11203,
+      "generation": "1791443806875174",
+      "md5": "bXB0PtU4oCiuPY5w/k7fwA==",
+      "sha256": "4fd407754c500962fbdf84b566ef616411ad2bcc44f414b1b5a7bce1808a40c1"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-22-part-01.mid",
+      "size": 194,
+      "generation": "1791443806998139",
+      "md5": "mPY87NxOhqWJHxQZiOIf7g==",
+      "sha256": "d329c17b3dcca27258de4a9d1b73aa299c02b329465051c33d5c6c0e0dec9fbd"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-22-part-2.mid",
+      "size": 200,
+      "generation": "1791443807110308",
+      "md5": "QHTjrzL40/dY5TWoETOwFA==",
+      "sha256": "f72ead13428696b8587061563d08aef273f98df5ad935d5e9da761c0e3ecb8d5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-22-part-3.mid",
+      "size": 200,
+      "generation": "1791443807146434",
+      "md5": "QHTjrzL40/dY5TWoETOwFA==",
+      "sha256": "f72ead13428696b8587061563d08aef273f98df5ad935d5e9da761c0e3ecb8d5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-23-part-01.mid",
+      "size": 17929,
+      "generation": "1791443807335605",
+      "md5": "vPtOfYsz819+yblAn+GeVw==",
+      "sha256": "93cbacaf9008292043d1e4f76948b8f285a61d9b791f418ee84d1b880251ebb7"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-23-part-2.mid",
+      "size": 18256,
+      "generation": "1791443807637269",
+      "md5": "U2Cdl1XGG04vfe+iFWpWaw==",
+      "sha256": "7cf9c703ab8dd042941fa36c72790360290adc9e228fc15425d22227f64ca2ec"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-23-part-3.mid",
+      "size": 18256,
+      "generation": "1791443808241659",
+      "md5": "U2Cdl1XGG04vfe+iFWpWaw==",
+      "sha256": "7cf9c703ab8dd042941fa36c72790360290adc9e228fc15425d22227f64ca2ec"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-24-part-01.mid",
+      "size": 10134,
+      "generation": "1791443808422986",
+      "md5": "4GxeLiLWs1nIAObQuKlUcw==",
+      "sha256": "f74687accd8f8c9667580b6fe62f7d9f6eacc45e4ec6996455ff4bde06219eea"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-24-part-2.mid",
+      "size": 10275,
+      "generation": "1791443808546428",
+      "md5": "w5NIHUPQM0FlnnVDNCQSiQ==",
+      "sha256": "753b8b02df27dd3768ad9578544d88185c5e22ce5b12a18f59905b2fc99a5e67"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-24-part-3.mid",
+      "size": 10275,
+      "generation": "1791443808495286",
+      "md5": "w5NIHUPQM0FlnnVDNCQSiQ==",
+      "sha256": "753b8b02df27dd3768ad9578544d88185c5e22ce5b12a18f59905b2fc99a5e67"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-25-part-01.mid",
+      "size": 2501,
+      "generation": "1791443808744731",
+      "md5": "P1Uss2uIlGa26IkMgB4jDg==",
+      "sha256": "1f16a9b3a67ed096dd40400444c580788261431006c891412b67ea4598e031e4"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-25-part-2.mid",
+      "size": 2591,
+      "generation": "1791443808935582",
+      "md5": "W583zpLNkOcj3KhOyitevA==",
+      "sha256": "dfde1addcc940be546b7f0fc8cdf45fe5db89d1ea5aa2700c586540372710399"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-25-part-3.mid",
+      "size": 2591,
+      "generation": "1791443809538042",
+      "md5": "zH6VA7iMs7Fp58ytiPhXxw==",
+      "sha256": "83d5610e90c46f204e3c37f024cefa25364a3b8fab658bfbb86ea205cf18033b"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-26-part-01.mid",
+      "size": 1031,
+      "generation": "1791443809759189",
+      "md5": "o7yZMhJm2nWelOGhlaNvOQ==",
+      "sha256": "26c153c49b3d94f599f0936834b3fdf09ef9797ce78f9ffaeb726822e1fd7a8b"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-26-part-2.mid",
+      "size": 1092,
+      "generation": "1791443809828928",
+      "md5": "HktzdTp8w63PziZppt0DJA==",
+      "sha256": "c10c877be667c1153545696f80764ea59aa241eb80eaa6e1a9b67e2752d62677"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-26-part-3.mid",
+      "size": 1092,
+      "generation": "1791443809911581",
+      "md5": "yA4hdzEvk6YyWhNAdl9qRA==",
+      "sha256": "a1e0ec782429782e4aad1c0c6c11673ad8f758d809ab702b2aca9cf3134f97ea"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-28-part-01.mid",
+      "size": 51034,
+      "generation": "1791443810123712",
+      "md5": "rFNyxyKpvWf1o2mtl56KFw==",
+      "sha256": "22d8f460f57ba5243af5088be9a1b7266f9de386240292cf12d6e60a72df94dc"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-28-part-2.mid",
+      "size": 51107,
+      "generation": "1791443810252514",
+      "md5": "cMSdMbTRUElER+6Xpq1yYw==",
+      "sha256": "b3a01fb65b7dc62e3b637c8508e803f6f2b8524b7cdb2c3b487efd07716ac2b8"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-28-part-3.mid",
+      "size": 51107,
+      "generation": "1791443810949157",
+      "md5": "cMSdMbTRUElER+6Xpq1yYw==",
+      "sha256": "b3a01fb65b7dc62e3b637c8508e803f6f2b8524b7cdb2c3b487efd07716ac2b8"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-29-part-01.mid",
+      "size": 3109,
+      "generation": "1791443811059565",
+      "md5": "kEykAvBZE9j8cpiyq8/oFA==",
+      "sha256": "50ee4956948b4a5daaba6e11fc376402e7180ab7f842040974c0904185f936ec"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-29-part-2.mid",
+      "size": 3134,
+      "generation": "1791443811223238",
+      "md5": "M+FyN782QTbEE0MlRWJ/LQ==",
+      "sha256": "c031f8bc832aeb94a858743c0f499f3d817c247ca4a4dd22f96dba1005ff2ee8"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-29-part-3.mid",
+      "size": 3134,
+      "generation": "1791443811293926",
+      "md5": "M+FyN782QTbEE0MlRWJ/LQ==",
+      "sha256": "c031f8bc832aeb94a858743c0f499f3d817c247ca4a4dd22f96dba1005ff2ee8"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-31-part-01.mid",
+      "size": 5842,
+      "generation": "1791443811473671",
+      "md5": "U4wyk91GYMMw8o3sLMAE1Q==",
+      "sha256": "d7688264177b8bf75e52d1d4dd8ba5201dd9d9c7c3dd3f499d1a2d3ff2a00849"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-31-part-2.mid",
+      "size": 6130,
+      "generation": "1791443811584319",
+      "md5": "a8Xjx794PxALTS2eRi5ykw==",
+      "sha256": "8bab4212b72f85678e8b64897be70fb898b020d9041e3219727fc990910d3998"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-31-part-3.mid",
+      "size": 6130,
+      "generation": "1791443812235757",
+      "md5": "a8Xjx794PxALTS2eRi5ykw==",
+      "sha256": "8bab4212b72f85678e8b64897be70fb898b020d9041e3219727fc990910d3998"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-32-part-01.mid",
+      "size": 8646,
+      "generation": "1791443812374904",
+      "md5": "gs4+mLK/7CxXXH2hJ803Ag==",
+      "sha256": "fe7ffd85b0f38ece17de7ddebd82f550b14647c83d2a7e26d69398d6148ac0d9"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-32-part-2.mid",
+      "size": 8778,
+      "generation": "1791443812545836",
+      "md5": "CLlCbceEVjOiMbqvYsbZ0g==",
+      "sha256": "33c1ef7b1c447415b4f2466fde6cb558e36ba57d510c2513e7ebc91e59e8c537"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-32-part-3.mid",
+      "size": 8778,
+      "generation": "1791443812654206",
+      "md5": "CLlCbceEVjOiMbqvYsbZ0g==",
+      "sha256": "33c1ef7b1c447415b4f2466fde6cb558e36ba57d510c2513e7ebc91e59e8c537"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-33-part-01.mid",
+      "size": 530,
+      "generation": "1791443812883050",
+      "md5": "AzQTS7kmCkxAYmt4eNuXQw==",
+      "sha256": "aa93e54355fb22dc57b7642b7dccd5f0c95188e2257db91a586b7549e089f3a2"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-33-part-2.mid",
+      "size": 532,
+      "generation": "1791443812881302",
+      "md5": "nqSMVJ468z5kSRq1im7GYQ==",
+      "sha256": "3972930d4a1f91dec4dd4f8ea9a711ce742d26b67cd34744deefeced7c99705c"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-33-part-3.mid",
+      "size": 532,
+      "generation": "1791443813609771",
+      "md5": "l9FmgS0mt3qg79z4KKwNeA==",
+      "sha256": "54fe230b9dca0eb67ebe6b1d9a189c30fe9052e87bccf6a146ae9b0a141e1a65"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-34-part-01.mid",
+      "size": 8487,
+      "generation": "1791443813681957",
+      "md5": "N5tHMVdj0vW3q3acOR1KgQ==",
+      "sha256": "17683378b3fe7e719f30bdf82b52d1d56144b62a95dea36e57f919d641ce9f38"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-34-part-2.mid",
+      "size": 8808,
+      "generation": "1791443813924149",
+      "md5": "Ms/D+w/OHsQVXC3yKa4P/g==",
+      "sha256": "743a2fa3d0bf0aabb8ee0da5b02773092948e969131a594f071d092514888cb9"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-34-part-3.mid",
+      "size": 8808,
+      "generation": "1791443813959221",
+      "md5": "JqJSKFhkCYzxqHujvSZXNQ==",
+      "sha256": "de569c92945271315407789c0736444180de514f20c18f0b3cfed8f9d6cfba58"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-35-part-01.mid",
+      "size": 8622,
+      "generation": "1791443814156159",
+      "md5": "bmJkbHKkmQrX3wdAqE0AFA==",
+      "sha256": "3fe4af0e3a19bdcfab3cf574e7b4c5d19a3de724efe81ab6bece2052a88f04c4"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-35-part-2.mid",
+      "size": 8944,
+      "generation": "1791443814282241",
+      "md5": "rWkeeiVbfCD1SgXcEiFEHw==",
+      "sha256": "20601aae69120c872903a8b14a17f2a6f5e3d64af6d9210d00aab07b03f4185b"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-35-part-3.mid",
+      "size": 8944,
+      "generation": "1791443814981609",
+      "md5": "Jm2bC/PtB4a0DWSnrp1TAg==",
+      "sha256": "b6ef91929911434480e4b6fe87062e2500199857fa34c445413a9734b695d3d9"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-36-part-01.mid",
+      "size": 8707,
+      "generation": "1791443815062995",
+      "md5": "r7qNA1Hu69ahRnqGgrJUKQ==",
+      "sha256": "7b6012fa17cdd81decefddd7a8a97550262c3af6ca02fa3e58142c108a745d69"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-36-part-2.mid",
+      "size": 9026,
+      "generation": "1791443815219378",
+      "md5": "td1+w5kuDcsaijrGKroJeA==",
+      "sha256": "adc6cbd8413471964150e25faf2eb081e66533c780a5dc960269bf69c74d6341"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-36-part-3.mid",
+      "size": 9026,
+      "generation": "1791443815266013",
+      "md5": "yU/obYeLSxULgVJsXDSIbg==",
+      "sha256": "728b9059329cc4aece54b5f3289affb51d69e75ca4a925b4d66595fe6d12b284"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-37-part-01.mid",
+      "size": 8037,
+      "generation": "1791443815477793",
+      "md5": "Mzmeht2hotH/5jQd1jqGtA==",
+      "sha256": "65e8bd4dbe4ea03383ddd8d7162cb92c65825b3862d3794fdc244704f1c56900"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-37-part-2.mid",
+      "size": 8366,
+      "generation": "1791443815655608",
+      "md5": "p/JxIGZaILyI+Y9rrGDsBA==",
+      "sha256": "05014f24f0fb7e4a713efd4eae2b3c82df19e7a32f672965ec447e5703eb07dd"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-37-part-3.mid",
+      "size": 8366,
+      "generation": "1791443816343490",
+      "md5": "cVekUOEsZiNlypmfajPZLg==",
+      "sha256": "e0a6ba366ad9d57d88a0b01f972ed11626ed28ed0aa2a8e5bee2364edb207acb"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-38-part-01.mid",
+      "size": 95716,
+      "generation": "1791443816429811",
+      "md5": "ybuVkjVNrT9VQUaewrJIFw==",
+      "sha256": "eb95a167550f3e5ba1b785c7eb3d53f60e753f5677c97e5d668c100ee7c96211"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-38-part-2.mid",
+      "size": 96034,
+      "generation": "1791443816620419",
+      "md5": "Trk7FKkckdwlhPmZBLDfww==",
+      "sha256": "0e492d4fcd5bd328b91b912896e9c086fab21b04d737ff5853a4b179d8389df5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-38-part-3.mid",
+      "size": 96033,
+      "generation": "1791443816667165",
+      "md5": "IjVsLR7TOvUqgn2xsvUTHw==",
+      "sha256": "01d3f1ecc7a57465307aa3c5c10feb66d39038059d4acaf6250733ddc4f3b943"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-39-part-01.mid",
+      "size": 151827,
+      "generation": "1791443816805282",
+      "md5": "d1ai29bVm3WOsJadFjMr+A==",
+      "sha256": "0c3b2d8c1bbc39b5d0fde61267922a548db1d15e3e82bed571500583443897ed"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-39-part-2.mid",
+      "size": 152383,
+      "generation": "1791443817065468",
+      "md5": "lnlYjr5R4ViF1TJsqnrF3Q==",
+      "sha256": "78abf677ac5e7934498b47f5de20608ef97c18efa5c4f68046bd92dd40e27ee8"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-39-part-3.mid",
+      "size": 152383,
+      "generation": "1791443817751205",
+      "md5": "UO4f71YYCXILFZGJPHbZ+w==",
+      "sha256": "3fd7df0ee088bb5b20035b5f41df6228916b99804149d9ea7073ab4ca5cb1d67"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-40-part-01.mid",
+      "size": 24272,
+      "generation": "1791443817740972",
+      "md5": "crPNjyGMqMOtrDzA+rIDbg==",
+      "sha256": "ec3222e87d6286bd26506efb5962972eb331c0e8a8ce26e9ba433ad571fddb03"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-40-part-2.mid",
+      "size": 24937,
+      "generation": "1791443817886895",
+      "md5": "lFa45YJ9eC1sFBPFEru7rA==",
+      "sha256": "64d625fd7cc35b4073cc6adf4fee5b0bd6c23d9dc4169169b62ff4c8ad828c56"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-40-part-3.mid",
+      "size": 24937,
+      "generation": "1791443817978651",
+      "md5": "K+fG/Iam+c2z50yLGqbABg==",
+      "sha256": "f6af43831579b572160aff18001b87213c1189a24f98d254c9b1b26e4d51f908"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-41-part-01.mid",
+      "size": 55965,
+      "generation": "1791443818214654",
+      "md5": "iaRaf0xvDKeuDVK425rXUg==",
+      "sha256": "de07c18e3db15c007cb3e86af086d6ae380dfaee46180b352980608b1b50b912"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-41-part-2.mid",
+      "size": 57241,
+      "generation": "1791443818517733",
+      "md5": "ZPW6CO8XAJJzQazTpN9a8g==",
+      "sha256": "634a67e4be9fe5ae15eb85cfbfa7463e546faff013bd57388e36210758441cc1"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-41-part-3.mid",
+      "size": 57241,
+      "generation": "1791443819034039",
+      "md5": "BTbCItvG1EbSjONTkrShyw==",
+      "sha256": "070d1a9ac5c81ca767125a8d8a3989b193b8bf10c6128d39a78df211d213d6b5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-42-part-01.mid",
+      "size": 24468,
+      "generation": "1791443819156564",
+      "md5": "g2TvkV37Ij9p5OfuVLB43A==",
+      "sha256": "e6f89cc3e0584618d76eefdf4065fa676ceab36f68c598e22e913541445458c8"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-42-part-2.mid",
+      "size": 25135,
+      "generation": "1791443819304351",
+      "md5": "2ps9JsFn0BxMBN0OOrqB0Q==",
+      "sha256": "d944ef031b5a198ce8e397e39a0f6afeec17374f7de1fd4709b34262663fb196"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-42-part-3.mid",
+      "size": 25135,
+      "generation": "1791443819386559",
+      "md5": "SmxLDCGbn7WN9h1xTo0Tmg==",
+      "sha256": "9a9ef2f17983e09ac44e2afabaa87826b84bcd31bdc3d9bcf2ab769a786e6d10"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-43-part-01.mid",
+      "size": 53151,
+      "generation": "1791443819571453",
+      "md5": "q3W2mXqz60Oc98LAb9YQOQ==",
+      "sha256": "d86e9dd96f08ffae5c07a7669233e2b0460c123c35a8710b19d6962e37ea56db"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-43-part-2.mid",
+      "size": 53949,
+      "generation": "1791443819842823",
+      "md5": "m0w9RCay7UmYUj9d9SxXmQ==",
+      "sha256": "7cd405a895d27deb51c2467df41b15c69cb82c55602e9d10d5882e078de39513"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-43-part-3.mid",
+      "size": 53949,
+      "generation": "1791443820348572",
+      "md5": "nXcBqHs8W3L+Bh7XCvn58w==",
+      "sha256": "a04f31f813777036eb4e55ef9dfce2a4b8acdae49a47dcd75c882e0670cbf4f4"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-44-part-01.mid",
+      "size": 19240,
+      "generation": "1791443820543617",
+      "md5": "ebCOGIlgmxaDuxSZQjg13w==",
+      "sha256": "d91c595365deb80155bb543100ef08215e6a1a501820f6359cb8007a0984c189"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-44-part-2.mid",
+      "size": 19874,
+      "generation": "1791443820643724",
+      "md5": "KxLoEc9McXfo6WKzs0B87Q==",
+      "sha256": "1c1cfc93289bbfd5d97874d29261c75db37227c269ea2c54e12f41ad3d8becbe"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-44-part-3.mid",
+      "size": 19874,
+      "generation": "1791443820780779",
+      "md5": "qsg77W/tEq6Q1KlL+DS+OQ==",
+      "sha256": "d1416785bf15d39c6f758b64ee2b2236113b2c6166317366c2c48d8859f8bf66"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-45-part-01.mid",
+      "size": 59695,
+      "generation": "1791443820905293",
+      "md5": "wm+8HSV6sIdr+e5qBfVuYA==",
+      "sha256": "3d75bf6a55b7e714b8865b885363ddf3cbea2c5b4ff2a2b9d04bc3b60339c6b9"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-45-part-2.mid",
+      "size": 61157,
+      "generation": "1791443821148656",
+      "md5": "bPyAcVlygW159C4srCQtUg==",
+      "sha256": "8412de53b941e4583041e76297486563066923e60feb4ec41bb7f5119ebe580e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-45-part-3.mid",
+      "size": 61157,
+      "generation": "1791443821736928",
+      "md5": "QhqdrCzbgZLq2no+gh9aLQ==",
+      "sha256": "075dbb67821e2247420d7cf3b1e99f5d87d394c02e413df6593462fae17dfe41"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-46-part-01.mid",
+      "size": 16239,
+      "generation": "1791443821874875",
+      "md5": "H1/hoVwOsVSDh7WtSTXHiw==",
+      "sha256": "0f9b0612261bc21ebd81316447c3a70dbcc739b70571c48b07831980c4510c4f"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-46-part-2.mid",
+      "size": 16909,
+      "generation": "1791443822014052",
+      "md5": "wsN4zW+iGwFe0Z4EKb/N+w==",
+      "sha256": "b51f875619cff8e4f723f4e5b66062a2ffdd8796959f5a26047fa560c96c4bd5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-46-part-3.mid",
+      "size": 16910,
+      "generation": "1791443822100521",
+      "md5": "X0Ec2wnCkgrp/jrFAU75fA==",
+      "sha256": "6b572df5f064ae8355aa700fc9b5084bca3ca0d36b67dec756f270a0fcad7baf"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-47-part-01.mid",
+      "size": 47608,
+      "generation": "1791443822289799",
+      "md5": "rVTUlmx0++wsGbMyKatPxg==",
+      "sha256": "02b831c8e068d7ac56d3fb6bf54db6382071bd04cadccff4d387a35b3bb64b0a"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-47-part-2.mid",
+      "size": 49026,
+      "generation": "1791443822507404",
+      "md5": "MmQMWZ1TFAWKh0RqER/ODQ==",
+      "sha256": "b40cb2dacb661f58d97e81b4851f4a00bc42d6f57e72729cea02ed5a3b35512a"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-47-part-3.mid",
+      "size": 49026,
+      "generation": "1791443823064622",
+      "md5": "4CyzMibJv/QR2R9QxdMTbw==",
+      "sha256": "3405925d1813df5e80680cbc061fad08b2fdf7ebf406d9acb696a1e47cf084cf"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-48-part-01.mid",
+      "size": 14253,
+      "generation": "1791443823271154",
+      "md5": "CRSf/+eYEDrleoyUYMJRwg==",
+      "sha256": "d37481cf698d10d4f317c7ed007b56e4949a5c51a3d06a0c7d4f4e39f4252db5"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-48-part-2.mid",
+      "size": 14851,
+      "generation": "1791443823354040",
+      "md5": "zEH2oT9te64zUjVwVEZMWg==",
+      "sha256": "062876237898d3ce74cca6c71f5a90ca27838149bb37781943ed1edb0ce13c98"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-48-part-3.mid",
+      "size": 14852,
+      "generation": "1791443823473150",
+      "md5": "Mi7ZDGekKUUnloSh5Ao28A==",
+      "sha256": "40dd7ce36be5b2f9d2453e6101ce65cf1d95739583881ba39fbae18ca9fda58e"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-49-part-01.mid",
+      "size": 26741,
+      "generation": "1791443823617037",
+      "md5": "g7/IhmdlEnC4mEHMDhNzkA==",
+      "sha256": "1947388105d4dfeca31d683fbc1347669ed5f2d78455e493352edafa7777a5a9"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-49-part-2.mid",
+      "size": 27442,
+      "generation": "1791443823845684",
+      "md5": "1zo3eYtH3jW+tG93dRonHw==",
+      "sha256": "b27520020105f8f516af528ec81e772366e45bed0fc03573715fbfc234219de2"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-49-part-3.mid",
+      "size": 27442,
+      "generation": "1791443824350522",
+      "md5": "fXUVa1BvGniD3o1eRhXnoA==",
+      "sha256": "0eca32498b597a91b227ab143b8df1f4edbd474bab2c7aefa64ac0829e948961"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-50-part-01.mid",
+      "size": 18718,
+      "generation": "1791443824628575",
+      "md5": "/ONplSAJg0KDSakl4juGPw==",
+      "sha256": "53c1d910599a773135ea875cc574ccd2de1c87962051b3867fcaf670ca871deb"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-50-part-2.mid",
+      "size": 19080,
+      "generation": "1791443824665280",
+      "md5": "jrrpYZhCKVMmvj27NpMcYg==",
+      "sha256": "bfc6a1fd7ce195a0bf471579dbe85bc2bc2e9b0b8f2deaa6388ae32c2d66e85d"
+    },
+    {
+      "path": "input/project/interchange/Celeste/midifiles/lane-50-part-3.mid",
+      "size": 19080,
+      "generation": "1791443824788324",
+      "md5": "9W1q766EQnreN0vIxMZ7Wg==",
+      "sha256": "275ec5e95b33de07479badf2b3295434c6213013660c11ee5598c4c48fd9b55c"
+    },
+    {
+      "path": "input/project/native-initializers.tsv",
+      "size": 2408,
+      "generation": "1791443825049094",
+      "md5": "1gZrTiLTl3bDFmSgods7yg==",
+      "sha256": "f532f99a469ded4707c9cb5489b0e816551a5ce8f3c6b4c70a20aa4be40593a7"
+    },
+    {
+      "path": "input/project/project.ardour",
+      "size": 570891,
+      "generation": "1791443825303238",
+      "md5": "DzrosmuA/Z35LCfWYix1Xg==",
+      "sha256": "b15a60f8e8d8b4a0d04a6b1d9bd056e88edf1807f5fe5a061b1d5de4a91b64d7"
+    },
+    {
+      "path": "input/project/source-state/native-dawproject.xml",
+      "size": 83809,
+      "generation": "1791443825746357",
+      "md5": "TH5Ij1ahXpjCZov1xYncYg==",
+      "sha256": "e260a5326dd738453e854457bbfa2d761d276db17ac41f8eb098ca52555dbde4"
+    },
+    {
+      "path": "input/project/source-state/original-events.jsonl.gz",
+      "size": 1275218,
+      "generation": "1791443826162599",
+      "md5": "8n5jaNJNlbbK6aU19NtRJw==",
+      "sha256": "e01b9532d8eb4980b42e248eed3b25fa4495f1639d12aa0ac4d5998b577b8255"
+    },
+    {
+      "path": "input/project/source-state/original-track-archive.xml.gz",
+      "size": 31742121,
+      "generation": "1791443826429734",
+      "md5": "1A9a3X6I1VMPxFBFDJLNCg==",
+      "sha256": "037205d7e1c9428f16ee705ef17346b8b13bc2422b5b4ca121451258e4470278"
+    },
+    {
+      "path": "input/project/source-state/plugins/0EE8CABD-DA50-470D-AD06-7B0B8165EB11.vstpreset",
+      "size": 4474,
+      "generation": "1791443826248111",
+      "md5": "TujhzCQJMnR57KASJoacog==",
+      "sha256": "586c5a50b4e96ffaf03aef94b9444e3a26d5e9181e887a94d25199b6cb0d51d3"
+    },
+    {
+      "path": "input/project/source-state/plugins/1148832A-B56F-4008-AA6B-722A2FBE8EB1.vstpreset",
+      "size": 4020,
+      "generation": "1791443826407133",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/12BE9ED1-2916-4FB1-874A-B2C9BE987252.vstpreset",
+      "size": 665163,
+      "generation": "1791443826674636",
+      "md5": "VOeftZsM6K+iRvyK6jewpw==",
+      "sha256": "a5a89512391c75b273cb5ef166902e650b7ad77372e2e9f2cec590557bbee414"
+    },
+    {
+      "path": "input/project/source-state/plugins/163FE328-F85E-40F6-9491-B49ACF49F6AD.vstpreset",
+      "size": 885510,
+      "generation": "1791443827049117",
+      "md5": "HP4u/IsauNL1SAlc34oLzQ==",
+      "sha256": "3bda6b8180bc5bca4b7e930ee5907d97576654338d5c33809ef807693e162202"
+    },
+    {
+      "path": "input/project/source-state/plugins/16A3958A-2AE7-43F6-9F40-3793FCE7C6EA.vstpreset",
+      "size": 4020,
+      "generation": "1791443827496861",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/186BDEC2-D879-42DD-9818-0EE62C212756.vstpreset",
+      "size": 1360,
+      "generation": "1791443827504396",
+      "md5": "NXDI0yqgqvo5WjN5unIzBQ==",
+      "sha256": "c13e07370e969ac414535e6103f0e0d8c19e0a1a48ced0cef6acb66e2fa52053"
+    },
+    {
+      "path": "input/project/source-state/plugins/1891B1C7-970F-444E-9FF0-40B937C572A0.vstpreset",
+      "size": 4474,
+      "generation": "1791443827821219",
+      "md5": "5w76CRawa3LGvQs8c/kQXA==",
+      "sha256": "8144534e7ad608f4e30473c916dc8ad90a599d87c40259ab77c47d2fe2b51a77"
+    },
+    {
+      "path": "input/project/source-state/plugins/2698C80E-09B7-42E1-874E-39524F726E8D.vstpreset",
+      "size": 4020,
+      "generation": "1791443827846205",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/2AF6F48E-074A-44D5-860E-84D6D8C6C79C.vstpreset",
+      "size": 2083,
+      "generation": "1791443827950315",
+      "md5": "QZQnPhQtBhn2mDQscPRdBA==",
+      "sha256": "4ceda9346d43adc8ef2454e88048d7aef3864c8d222ba941dae32e928d1b30aa"
+    },
+    {
+      "path": "input/project/source-state/plugins/39281B10-8FC0-4F75-A385-40CB202D6CD8.vstpreset",
+      "size": 4020,
+      "generation": "1791443828453386",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/407CB757-92F1-4031-98BA-E40A40BC2C0E.vstpreset",
+      "size": 151423,
+      "generation": "1791443828827383",
+      "md5": "Qr4ddiCZl0ROoRfjXZkiDA==",
+      "sha256": "091b611c8398baa35c18e8bb4a67956ae8c094ddbc17bd53c3a037ca9682aa74"
+    },
+    {
+      "path": "input/project/source-state/plugins/479ECAF6-B347-4DB3-B6AB-E47955998A96.vstpreset",
+      "size": 1790031,
+      "generation": "1791443828995779",
+      "md5": "K5f2O9Krm6+s+EBYrCEpZA==",
+      "sha256": "37dc24811ef98d2268028e6ca865abfa7757896a097913ee3660a4542abf9a6d"
+    },
+    {
+      "path": "input/project/source-state/plugins/49511881-1160-4BF0-8054-90650E77577B.vstpreset",
+      "size": 4020,
+      "generation": "1791443829130532",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/49927413-BFF2-4057-836C-3C7FDB4A9F37.vstpreset",
+      "size": 4020,
+      "generation": "1791443829171201",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/524B02F1-C398-4700-A91A-57063998CCB4.vstpreset",
+      "size": 4020,
+      "generation": "1791443829299667",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/54154D8A-9B20-4E9D-9C6F-CFB407714694.vstpreset",
+      "size": 1657162,
+      "generation": "1791443829834087",
+      "md5": "fYwQG9Y77L5BfVSAv3h+kw==",
+      "sha256": "e436a74fdd0c7d7d7993fb5724b2e351f8a5509b410a52b311c6abdeceba8101"
+    },
+    {
+      "path": "input/project/source-state/plugins/56A315AF-8919-4677-8125-35CEB47A4DBB.vstpreset",
+      "size": 4020,
+      "generation": "1791443830178624",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/5B6A0440-9F3D-4E3C-B87B-6BB45ABA06D4.vstpreset",
+      "size": 4474,
+      "generation": "1791443830296968",
+      "md5": "GOVOi3dyr1tpgaQcyXWKuQ==",
+      "sha256": "dc2033070e1140e00c6952c52a0195bd1224bce3ef4024465cea7bd82f673a86"
+    },
+    {
+      "path": "input/project/source-state/plugins/64A7C386-2B9A-405F-855B-6C3B0251251E.vstpreset",
+      "size": 4020,
+      "generation": "1791443830510199",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/680F8F00-E47B-4F14-A662-988831FEB8DB.vstpreset",
+      "size": 4020,
+      "generation": "1791443830491448",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/70B09A70-A7D5-46D8-B0BD-105B381B7A58.vstpreset",
+      "size": 4020,
+      "generation": "1791443830655548",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/795BE9EE-9C8F-4672-9F98-F3D89A387910.vstpreset",
+      "size": 1126152,
+      "generation": "1791443831193270",
+      "md5": "UhXNzR1cFpp9obAOKDMZPA==",
+      "sha256": "e861d8d450869de8c8a29f453cc21f39bed441db1a5cc289d819dd665883edf5"
+    },
+    {
+      "path": "input/project/source-state/plugins/7CF80A73-22AB-4F8A-89AE-9508CFBC455A.vstpreset",
+      "size": 1360,
+      "generation": "1791443831508346",
+      "md5": "NXDI0yqgqvo5WjN5unIzBQ==",
+      "sha256": "c13e07370e969ac414535e6103f0e0d8c19e0a1a48ced0cef6acb66e2fa52053"
+    },
+    {
+      "path": "input/project/source-state/plugins/82E52786-97DE-4E91-BDE5-E846AEC3768C.vstpreset",
+      "size": 4020,
+      "generation": "1791443831619488",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/87B4DA0B-C293-4916-BB15-6388EAFD9FA8.vstpreset",
+      "size": 4020,
+      "generation": "1791443831898202",
+      "md5": "56ZFS+Pzr8RZUjOROByE4g==",
+      "sha256": "60bd192a77c9f8a9b66f921a2ae5dc8f848348aeef502934e65b487c37b8d5d4"
+    },
+    {
+      "path": "input/project/source-state/plugins/913C5D99-7254-4B96-BCD3-A5871D1C6472.vstpreset",
+      "size": 4474,
+      "generation": "1791443831845957",
+      "md5": "Byfas9PTuadnR3bZBAWUOQ==",
+      "sha256": "4eaeaaf48e76e86c2b2d887d68aaa03a4bd6042614675eefdd0d96291d89772d"
+    },
+    {
+      "path": "input/project/source-state/plugins/918D6B38-97F8-41B9-998C-B31D2AB1293D.vstpreset",
+      "size": 4474,
+      "generation": "1791443832005444",
+      "md5": "D0fuGLmvYsUzGk+eK5zT/g==",
+      "sha256": "ef413a67349422d2ea244fa1ed87cb85752cb29ea8dfb1ecc22048d8f264530d"
+    },
+    {
+      "path": "input/project/source-state/plugins/91E5992C-58AA-482A-B1E0-CBE02930747C.vstpreset",
+      "size": 1291722,
+      "generation": "1791443832569881",
+      "md5": "PoWv1m3EwtIFxmKnWWkslA==",
+      "sha256": "da6b0a7398c427f53607115b9f5cfbeef75450a4aa49d73e88bb2f23af6066aa"
+    },
+    {
+      "path": "input/project/source-state/plugins/94BB60B1-DD38-4C87-B5CF-C4D1762624BA.vstpreset",
+      "size": 292237,
+      "generation": "1791443832859479",
+      "md5": "0CMjCud5tWFihMO4XxUkAg==",
+      "sha256": "198995d632d1d1941c39ecfe1f0eab7f79b469bd07bfdced408ff3af14b40801"
+    },
+    {
+      "path": "input/project/source-state/plugins/988F0157-DCAF-4172-8CE8-D4715461B4B8.vstpreset",
+      "size": 1360,
+      "generation": "1791443832969229",
+      "md5": "RZ2h+RXMYLWVMcMh7x5CBg==",
+      "sha256": "a18942b7302af9cb2eeefd86f2572f863325b0d575a0c1f7ef9da63e4ba50209"
+    },
+    {
+      "path": "input/project/source-state/plugins/99435376-EF43-4445-80FC-616FEDDABFB2.vstpreset",
+      "size": 1520247,
+      "generation": "1791443833257340",
+      "md5": "V/P/TlDVa9AJUbt57YSFkA==",
+      "sha256": "3e2cd5f9d912c9dc86528ca0952bcbec8f4106664b1b124d7e7027f5a08ee298"
+    },
+    {
+      "path": "input/project/source-state/plugins/A6731ADB-3A40-44AF-91F9-036909F391CE.vstpreset",
+      "size": 4020,
+      "generation": "1791443833212057",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/A7E74972-8A6B-4D8C-AF3D-96AEBDDC4A69.vstpreset",
+      "size": 4020,
+      "generation": "1791443833357464",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/AB2EAD7D-8D90-4F8C-A11C-2DAF39B6830A.vstpreset",
+      "size": 4020,
+      "generation": "1791443833868136",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/B167BA6A-3EFB-46C6-B841-55A42F265342.vstpreset",
+      "size": 531926,
+      "generation": "1791443834264222",
+      "md5": "tGLF9ePi/4ETgV0kzZF5HA==",
+      "sha256": "5cec0bd064dec66b96c3f3fde11bac34285fb90d547af3bbcde8d28e397ac435"
+    },
+    {
+      "path": "input/project/source-state/plugins/B2550CFF-310D-4862-92DC-760A196A3A03.vstpreset",
+      "size": 4020,
+      "generation": "1791443834319393",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/B7BF80D6-5EA5-4A6B-915D-68939EFBCDB0.vstpreset",
+      "size": 1132561,
+      "generation": "1791443834594970",
+      "md5": "10GpqqYJlesS1PR6pmqDSQ==",
+      "sha256": "d641f44a67aec57f0f4fbf71ea27b24dd77b20b92634b865a0cf2363743d38ca"
+    },
+    {
+      "path": "input/project/source-state/plugins/BC3B01B1-B703-4116-90F1-0FD392BFE292.vstpreset",
+      "size": 4020,
+      "generation": "1791443834563207",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/BECA128F-379F-484E-9E9D-47E63A563D1B.vstpreset",
+      "size": 4020,
+      "generation": "1791443834754399",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/BFCA760F-6F5D-43F0-B2B8-7406BBCCEB76.vstpreset",
+      "size": 370458,
+      "generation": "1791443835209773",
+      "md5": "W/MNFl3tVkQLOwxRSeLXQA==",
+      "sha256": "c09019e560d01630bcbcdf686026a2e18c81cc9a5202a303e93b1e21fd733886"
+    },
+    {
+      "path": "input/project/source-state/plugins/C10151A6-E265-4210-92B8-FBDEB1860C6F.vstpreset",
+      "size": 209811,
+      "generation": "1791443835663139",
+      "md5": "r8wEQSkaF4YOyyGEggWEbQ==",
+      "sha256": "f183aa32e4ab03d695e1feca161305feaca8762b4822e4b11dff6901dfbf7fea"
+    },
+    {
+      "path": "input/project/source-state/plugins/C1597261-D5B3-4CCC-985C-39D61CD28CD2.vstpreset",
+      "size": 1524799,
+      "generation": "1791443835722911",
+      "md5": "SpKwkt2pWdnb0eZPUdCuSg==",
+      "sha256": "ed90743857b21dae325810790becfe2040f1d94d1d12c775d9176977d580b6fc"
+    },
+    {
+      "path": "input/project/source-state/plugins/C7D40467-5A3E-4657-BF30-101DF18D8A9C.vstpreset",
+      "size": 184535,
+      "generation": "1791443836028895",
+      "md5": "g57OFEffu6StgK2jU3Rtfw==",
+      "sha256": "5667e55e32caf7d55578eed0f27ede04d3b5048a0d7734dffc3c60280738970a"
+    },
+    {
+      "path": "input/project/source-state/plugins/CB361898-6BA9-4FD2-8C2E-8701866630E6.vstpreset",
+      "size": 16284,
+      "generation": "1791443835908647",
+      "md5": "jhjahqRoKAkBunUN3DpzAQ==",
+      "sha256": "a0ac300d5d61ea6b668be390e31bed6304cc55c723bc804658f5e710d1a7d20d"
+    },
+    {
+      "path": "input/project/source-state/plugins/CE087066-6EB5-4B19-B0B6-50F500236C20.vstpreset",
+      "size": 4020,
+      "generation": "1791443836108747",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/CE17F1B1-6FAF-4AD8-91A3-137CCA4AA6F9.vstpreset",
+      "size": 1412074,
+      "generation": "1791443836567499",
+      "md5": "MbNPV8KmlHDcKUqTB3V7lw==",
+      "sha256": "f7078a4cc6e628d95458b066e7b26a7bde7fbc55745bc602f33599f6888816be"
+    },
+    {
+      "path": "input/project/source-state/plugins/D304AB2A-CC4C-475F-9F18-9737EFBED6A1.vstpreset",
+      "size": 4474,
+      "generation": "1791443837021172",
+      "md5": "5w76CRawa3LGvQs8c/kQXA==",
+      "sha256": "8144534e7ad608f4e30473c916dc8ad90a599d87c40259ab77c47d2fe2b51a77"
+    },
+    {
+      "path": "input/project/source-state/plugins/D4069072-4E4C-483C-9B40-530174550D83.vstpreset",
+      "size": 4020,
+      "generation": "1791443837076390",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/D79D914D-FD7D-4ACB-AA90-AA2E131EF437.vstpreset",
+      "size": 2340,
+      "generation": "1791443837224921",
+      "md5": "8/uZ2oBHxIUnubLw3EQ64A==",
+      "sha256": "a63fe2eeee983f559170d9a9305d3bb493b5a50f308148424daf2e5143129249"
+    },
+    {
+      "path": "input/project/source-state/plugins/DBDB68C8-0231-4E19-8FDC-E08D171EB646.vstpreset",
+      "size": 5845765,
+      "generation": "1791443837605954",
+      "md5": "/gWSnHOmRcvtZONl6yDExA==",
+      "sha256": "b446a3ca0ec8306322150106ca5ec463e4fe4cf6eb43fd3f4d713480868a56f3"
+    },
+    {
+      "path": "input/project/source-state/plugins/E4CA0C46-EA3A-4CBB-9625-993205ABEA65.vstpreset",
+      "size": 4020,
+      "generation": "1791443837472061",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/EDF6A8F2-EDDD-439B-A15D-619934089EB3.vstpreset",
+      "size": 4020,
+      "generation": "1791443837879591",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/EFFD5B76-14F9-409B-BC90-B2B125AD5EEF.vstpreset",
+      "size": 4020,
+      "generation": "1791443838378238",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/F00C60A0-8B72-41BE-B417-42DF73B4CBAC.vstpreset",
+      "size": 996316,
+      "generation": "1791443838442819",
+      "md5": "NYGPoD0Ml1VBebM6na3FWw==",
+      "sha256": "67f2c5591896f733c7dab1f353584bee9a50671e7766f33fe681f62c6c0c1e36"
+    },
+    {
+      "path": "input/project/source-state/plugins/F058AE1D-08B9-41EB-8725-2DB4AD32B1A1.vstpreset",
+      "size": 1861372,
+      "generation": "1791443838625806",
+      "md5": "Q7qazFoz5LeCNmRVfApkTg==",
+      "sha256": "02b1dd13d1522ed281e821f383c517d7e0563e6b11cd4e3ec5ee18d963a9ca00"
+    },
+    {
+      "path": "input/project/source-state/plugins/F25573B3-F68E-4ED8-B44C-702FDF3D9C10.vstpreset",
+      "size": 914486,
+      "generation": "1791443838817635",
+      "md5": "VYZtdAfwG3ENuYgYxZp1+A==",
+      "sha256": "0ca05567c33c14942fbd14695a38eb312ca26c110911d460e675812d453bcaf0"
+    },
+    {
+      "path": "input/project/source-state/plugins/F26EE55F-35AB-42BF-8C9A-5CCFEA05D9D3.vstpreset",
+      "size": 4020,
+      "generation": "1791443838879094",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "input/project/source-state/plugins/F839990B-FDC0-4054-AE48-0376C8353768.vstpreset",
+      "size": 4020,
+      "generation": "1791443839175333",
+      "md5": "yTwHq3KznObvLwKvFEGcgQ==",
+      "sha256": "1938e55ceaad0fc483a259b8d58d9affe8722850356b5b0ef519943f68cab4b1"
+    },
+    {
+      "path": "software/__init__.py",
+      "size": 1,
+      "generation": "1791443839791573",
+      "md5": "aLMp2piT40CZx9itXLnJQA==",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "software/audio_delivery.py",
+      "size": 1569,
+      "generation": "1791964185203946",
+      "md5": "nIutkutlB/KtDGts51MHdQ==",
+      "sha256": "38b337b3474fbd8ae2d7e3bdaab7e92ab01978c14322516c3409eb480611814c"
+    },
+    {
+      "path": "software/build_batch_helper.py",
+      "size": 4352,
+      "generation": "1791443840170113",
+      "md5": "Sxt0IJTexl8mZY1zqjA7Dw==",
+      "sha256": "3d97ad8ef8abe47cc390537ab24c9d6cfb61302bf1e1afa3630222bcc344473a"
+    },
+    {
+      "path": "software/native_audio.py",
+      "size": 4567,
+      "generation": "1791443841074008",
+      "md5": "+AVfFuSm1alPdUz/Jt8Y0w==",
+      "sha256": "a636806c0fb3006d935b2f2217a2bd0adc72898347aafd4cb476dcb85cefdf8f"
+    },
+    {
+      "path": "software/native_batch.py",
+      "size": 6493,
+      "generation": "1791443841269119",
+      "md5": "egwOXjWm2qAmi1VJ6Cdzyg==",
+      "sha256": "4a1e8b65d6d77da6e45da3e6f3a3284df33ca3e9f1771157f573be1e0ff5a4ac"
+    },
+    {
+      "path": "software/native_batch_export.cc",
+      "size": 4041,
+      "generation": "1791443841506440",
+      "md5": "hD4ZoFfOVOuqTGZTt7yNPQ==",
+      "sha256": "ea7f2107dc96c32afd5fb7a364ece810ad9f11e46b84f3e3f5d13d42685ac400"
+    },
+    {
+      "path": "software/prepare_batch.lua",
+      "size": 540,
+      "generation": "1791443841824035",
+      "md5": "dv2ZBVr/ZhHU0gRxivK/FA==",
+      "sha256": "6e138cdf0952f61b33beaff36ba15f042a3f6b03c4dbb3c36d617fca349311ec"
+    },
+    {
+      "path": "software/prepare_solos.lua",
+      "size": 685,
+      "generation": "1791443842374399",
+      "md5": "XzhqEugLLcP2LkGm5tfsQw==",
+      "sha256": "682b3a1d7b3c39fbfd455448313047cedf3ff61ebcbbeca19ae9cac51eecef71"
+    },
+    {
+      "path": "software/rebind.py",
+      "size": 652,
+      "generation": "1791443842824011",
+      "md5": "Qa1xRPorgLdZfI46cdBkng==",
+      "sha256": "7e2fb246e5a7faedf75ef71e5e0ca612872fdaa16ddc67ca3f3f52bca696b536"
+    },
+    {
+      "path": "software/rubric.txt",
+      "size": 2798,
+      "generation": "1791964194635693",
+      "md5": "0NVfwroGi1uVj/jVCFcCUg==",
+      "sha256": "2db8884d6acc397c4960cfc861674451225199d1a5008418d1f911be5cbc08bd"
+    }
+  ],
+  "reference": {
+    "size": "1223054466",
+    "generation": "1791443848523729",
+    "md5Hash": "mOmusWaXq0j46yAwYvd+tw==",
+    "crc32c": "09VwiA=="
+  },
+  "reference_files": {
+    "stems/Bass Trombone.flac": {
+      "size": 29184274,
+      "crc32": 2394900114
+    },
+    "stems/Bassoon,Contrabasoon.flac": {
+      "size": 68323573,
+      "crc32": 1395722349
+    },
+    "stems/Cello.flac": {
+      "size": 88317244,
+      "crc32": 2450643926
+    },
+    "stems/Clarinet, Bass Clarinet.flac": {
+      "size": 85462590,
+      "crc32": 2202605456
+    },
+    "stems/Contrabass.flac": {
+      "size": 52027726,
+      "crc32": 3736699323
+    },
+    "stems/Harp.flac": {
+      "size": 98731222,
+      "crc32": 777820871
+    },
+    "stems/Horns.flac": {
+      "size": 67844505,
+      "crc32": 2859811575
+    },
+    "stems/Oboe, English Horn.flac": {
+      "size": 61423550,
+      "crc32": 2920358507
+    },
+    "stems/Percussion High.flac": {
+      "size": 57733415,
+      "crc32": 4152493624
+    },
+    "stems/Percussion Low.flac": {
+      "size": 8775027,
+      "crc32": 106956565
+    },
+    "stems/Percussion Mallets.flac": {
+      "size": 5065602,
+      "crc32": 1245772368
+    },
+    "stems/Piano.flac": {
+      "size": 105400358,
+      "crc32": 3368832061
+    },
+    "stems/Piccolo, Flute.flac": {
+      "size": 70910000,
+      "crc32": 1288912509
+    },
+    "stems/Pizzicato.flac": {
+      "size": 15424891,
+      "crc32": 2644876347
+    },
+    "stems/Trombones.flac": {
+      "size": 38848687,
+      "crc32": 408821599
+    },
+    "stems/Trumpets.flac": {
+      "size": 53095028,
+      "crc32": 1528235702
+    },
+    "stems/Tuba.flac": {
+      "size": 37774071,
+      "crc32": 559459627
+    },
+    "stems/Viola.flac": {
+      "size": 89144456,
+      "crc32": 1261771584
+    },
+    "stems/Violin 1.flac": {
+      "size": 98136228,
+      "crc32": 1821663656
+    },
+    "stems/Violin 2.flac": {
+      "size": 94663069,
+      "crc32": 3537424006
+    }
+  },
+  "runtime_from_vm": {
+    "bin/with-env": {
+      "size": 588,
+      "sha256": "169811755b443f6544a59274763e4cda26eebb8c5abc2bf32521bb7ef4d0b360",
+      "mode": 493
+    },
+    "lib/batch_export.so": {
+      "size": 29360,
+      "sha256": "00ecb8740bebbaa7553dcd54c17440fc917b0013f32681a1a59ad2920e85739b",
+      "mode": 493
+    },
+    "lib/export_ready.so": {
+      "size": 15752,
+      "sha256": "df4f19cc63b3f57626c689f9e52880f63924ca06f594a31caa19e88aa07e9f2c",
+      "mode": 493
+    },
+    "lv2/a-fluid-dynamic.lv2/a-fluidsynth.so": {
+      "size": 40680,
+      "sha256": "7539133c23a14a52f159cd941f75efe3aec6311da0f1e34fed472c295cb7009f",
+      "mode": 493
+    },
+    "lv2/a-fluid-dynamic.lv2/a-fluidsynth.ttl": {
+      "size": 5694,
+      "sha256": "dd6853de1b0a9d86e18f24dc880e721f2f4c47a8dd9dd77c6fdd6c1b8303ec73",
+      "mode": 420
+    },
+    "lv2/a-fluid-dynamic.lv2/manifest.ttl": {
+      "size": 221,
+      "sha256": "3c55b5868a09b8dbafbcfc98da4c839db1ecf0bf543b70f5772075037e32a19d",
+      "mode": 420
+    }
+  }
+}

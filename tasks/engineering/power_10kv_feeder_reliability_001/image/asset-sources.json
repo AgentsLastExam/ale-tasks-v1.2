@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/gis.null.svg",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/input/gis.null.svg",
+      "sha256": "a4bde7d50e5ca542fb7dee47356758aa1588f66a611ceacb49dbc3ce58b0dcda"
+    },
+    {
+      "destination": "image/assets/input/gis.null.xml",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/input/gis.null.xml",
+      "sha256": "35ddb36404cbbd899200dcd9ee16fad7c58dbe2a0c6c0974e7d629cf947bce5e"
+    },
+    {
+      "destination": "image/assets/input/params.json",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/input/params.json",
+      "sha256": "3465e9d1dd935d52d25c91de913cd8b42e66f465c052bc2a943b6dcbf6032813"
+    },
+    {
+      "destination": "image/assets/input/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/input/pyproject.toml",
+      "sha256": "6fbd923f88d54d5cccbf654c8e7f77cdf402b55d5531d8ce233d0de0a85be134"
+    },
+    {
+      "destination": "image/assets/input/uv.lock",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/input/uv.lock",
+      "sha256": "b4becd7ab07b508c4856501e835a083f227262fa2cb4a2fbb919ac19e9950efc"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_uv_env.sh",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/software/bootstrap_uv_env.sh",
+      "sha256": "bd2f362fed1b391489c28ad8e7278d6a16597ff472a5ded3412817dc16da21dd"
+    },
+    {
+      "destination": "verify/assets/reliability_indices.json",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/reference.7z",
+      "sha256": "40b139e1582044208444a0ab41fde9534dbca41c11944f855600dee5d69bf8ab",
+      "member": "reliability_indices.json",
+      "output_sha256": "688cea28b6fa7f6c6fd4253659ee783228b25d0429eaa7f585dba1993bf717cd"
+    },
+    {
+      "destination": "verify/assets/reliability_indices.normal-affine-v2.1.0.json",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/reference.7z",
+      "sha256": "40b139e1582044208444a0ab41fde9534dbca41c11944f855600dee5d69bf8ab",
+      "member": "reliability_indices.normal-affine-v2.1.0.json",
+      "output_sha256": "688cea28b6fa7f6c6fd4253659ee783228b25d0429eaa7f585dba1993bf717cd"
+    },
+    {
+      "destination": "oracle/assets/reliability_indices.json",
+      "source": "gs://ale-data-public/v1.1/engineering/power_10kv_feeder_reliability_001/base/reference.7z",
+      "sha256": "40b139e1582044208444a0ab41fde9534dbca41c11944f855600dee5d69bf8ab",
+      "member": "reliability_indices.json",
+      "output_sha256": "688cea28b6fa7f6c6fd4253659ee783228b25d0429eaa7f585dba1993bf717cd"
+    }
+  ]
+}

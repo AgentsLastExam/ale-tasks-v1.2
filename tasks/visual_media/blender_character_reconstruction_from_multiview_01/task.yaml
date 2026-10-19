@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: blender-character-reconstruction-from-multiview-01
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 8, memory_mb: 32768, sudo: true}
+network: {mode: open}
+timeouts: {setup: 600, agent: 7200, verify: 7500}
+artifacts:
+  - C:\Users\User\blender_character_reconstruction_from_multiview_01\base\output
+metadata:
+  tags: [v1.1, visual-media, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM's network access.

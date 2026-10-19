@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: ecg-rhythm-conduction-ptbxl
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 600, agent: 7200, verify: 300}
+artifacts:
+  - C:\Users\User\ecg_rhythm_conduction_ptbxl\ptbxl_2263\output
+metadata:
+  tags: [v1.1, health-medicine, pending-shared-vm-image]
+  network_justification: The original task permits installing packages and publicly available models.

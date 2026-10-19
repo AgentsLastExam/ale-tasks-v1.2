@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "bucket": "ale-data-public",
+  "release_prefix": "v1.1/life_sciences/idp_ensemble_scoring/default/",
+  "input_count": 41773,
+  "input_inventory_sha256": "d181c2b5f12a781f76e4c0c9c5c193c2f98ada19355bd4714a8062ee2016da51",
+  "reference_archive_sha256": "11b152fb218b258e0e323f69ab97bc8c7e83abe9e9f023668973fc1fa2138802",
+  "reference_members": {
+    "Expected_Final_Output.csv": "8c4133b7bab4d50781642485d88cc1f754df5466084c15c4870363e6759b46f3",
+    "reference-provenance.json": "241d32858af7da8a26b4d9bdc83ad152ac934c87a6129f06c9a2fd743da92ee0"
+  },
+  "micromamba_url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.5.0-2/micromamba-linux-64",
+  "micromamba_sha256": "c04571cfb0750e5432d530a3068b8fcd232ebed3133358e056e59a90b9852b00"
+}

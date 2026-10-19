@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: equity-research-summary-tsla-fy2023
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - C:\Users\User\equity_research_summary\tsla_fy2023\output
+metadata:
+  tags: [v1.1, business-finance, pending-shared-vm-image]
+  network_justification: The task requires live market data from Yahoo Finance.

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "release_root": "gs://ale-data-public/v1.1/life_sciences/yeast_colony_detection/base",
+  "files": {
+    "input/6-1.jpg": "17f6ba003f87bb20e51a661c5c1fdb8d908a1dee802e0c19b0ea2e6e9fc8b2d8",
+    "input/PlateTemplate.png": "3d7285797dc6d1c0b7ddd56f26eb34e69b74b2120e5371e7925aa531ab8ad40f",
+    "software/cellprofiler": "a5059416a4cf2a89f8413041962eea305c9e0a2f6359e9f7aaf9ebcf92c854b9"
+  },
+  "reference_archive_sha256": "a2079d1a5c7fcc34f69558b708dd36e6ba0f6d2681ad74c5074d8db167a1ad51",
+  "reference_members": {
+    "ground_truth/RedColonies.csv": "7d6e0202bf41321e1107c0f91377c0498a080b6de3cff3d6ccd6b3877ca87576"
+  }
+}

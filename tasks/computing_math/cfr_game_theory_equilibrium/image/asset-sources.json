@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/problem_spec.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/cfr_game_theory_equilibrium/base/input/problem_spec.md",
+      "sha256": "24a5284672120aabe6643cff8ddf4c8fdbe9a4146fbe256830901e9fd4545af4"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/cfr_game_theory_equilibrium/base/input/runtime_env/pyproject.toml",
+      "sha256": "395eb1d294513dcee71b22ba40fb5759c40041fa586f700431cb175606467ae4"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/cfr_game_theory_equilibrium/base/input/runtime_env/uv.lock",
+      "sha256": "7b47d26e2547f93dc0c4c1029e1e69fa95cedcd4914d4360db841a17d8a251fb"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_runtime.sh",
+      "source": "gs://ale-data-public/v1.1/computing_math/cfr_game_theory_equilibrium/base/software/bootstrap_runtime.sh",
+      "sha256": "9a556a61703fe24b919275a0cb93165dcb6657916b52e233afb7a7b6da2216c8"
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://ale-data-public/v1.1/computing_math/cfr_game_theory_equilibrium/base/software/python_with_task_deps.sh",
+      "sha256": "9c701b3209e03dc570780b24c8e570aa996a2629e8abc713634430dcebcc5e51"
+    },
+    {
+      "destination": "verify/assets/results.json",
+      "source": "gs://ale-data-public/computing_math/cfr_game_theory_equilibrium/base/reference/results.json",
+      "sha256": "399c501295f9615a7dad9d1731a134ff0952b902b791c55f165a3b3c33ea6e45"
+    }
+  ],
+  "oracle_telemetry": {
+    "source": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/computing_math__cfr_game_theory_equilibrium/v0/20261009_195413/origin_log/codex/telemetry.jsonl",
+    "sha256": "21d4781807b8acc343a29a166191e190cb83fe5bb5cb1f751a5c3c01361f1580",
+    "solver_sha256": "55ae8532d2accdb8189356ba5aa8c0a6c35280b586f5a81876619a5cff3b211a",
+    "reproduced_output_sha256": "1537e85f5652baf372db8183c68b6a7cc19d791191ba29de9ca2dcdf94765956"
+  }
+}

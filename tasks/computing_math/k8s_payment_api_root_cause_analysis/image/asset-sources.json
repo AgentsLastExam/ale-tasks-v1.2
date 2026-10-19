@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/cluster_state.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/k8s_payment_api_root_cause_analysis/base/input/cluster_state.txt",
+      "sha256": "d7ebcc4f10bc78803ba5993e81eccc0edb7476fca9d52616b6e10cf436e2f399"
+    },
+    {
+      "destination": "image/assets/input/deployment.yaml",
+      "source": "gs://ale-data-public/v1.1/computing_math/k8s_payment_api_root_cause_analysis/base/input/deployment.yaml",
+      "sha256": "66588c3a91719bfcdf92465dedffaea9d273856688190e618e24f78578c3bdde"
+    },
+    {
+      "destination": "image/assets/input/failing_pod.log",
+      "source": "gs://ale-data-public/v1.1/computing_math/k8s_payment_api_root_cause_analysis/base/input/failing_pod.log",
+      "sha256": "8594d8952f81ee5e4f65bf664776ee51bbcc45ecff08a823cfcb2d4ecfb475ec"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/k8s_payment_api_root_cause_analysis/base/input/task_prompt.md",
+      "sha256": "188516c1e71b247d01e347c41f79a521fcd040fdb8c2e862f946704aeb6ea3b4"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/k8s_payment_api_root_cause_analysis/base/software/README.txt",
+      "sha256": "5b7c2b07a3fcda6e8c61358d3533a9b154dee25f2907c1f5cdb5302babb2da50"
+    },
+    {
+      "destination": "oracle/assets/root_cause_analysis.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/k8s_payment_api_root_cause_analysis/base/reference.7z",
+      "sha256": "5d512e03c3676d174da45f8a159e50237bc46e91f530a8ce2f7da5138073b199",
+      "format": "7z",
+      "member": "root_cause_analysis.json",
+      "output_sha256": "8438a02a8f4fc1d747463292491413a43b0240daa8a2286f6359c97291205919"
+    }
+  ]
+}

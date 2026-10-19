@@ -1,0 +1,23 @@
+spec_type: core/v1
+name: tcga-brca-deg-analysis
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/tcga_brca_deg_analysis/base
+artifact_include_files:
+  - output/sample_summary.txt
+  - output/pca_plot.png
+  - output/deg_results_all.csv
+  - output/deg_results_significant.csv
+  - output/volcano_plot.png
+  - output/benchmark_summary.csv
+  - output/run_manifest.json
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 2, memory_mb: 2048, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, life-sciences]
+  network_justification: Preserve the original Linux VM's network access for the solver.

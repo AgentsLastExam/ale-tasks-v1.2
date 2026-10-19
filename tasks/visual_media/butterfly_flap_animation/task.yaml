@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: butterfly-flap-animation
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 8, memory_mb: 32768, sudo: true}
+network: {mode: open}
+timeouts: {setup: 300, agent: 7200, verify: 900}
+artifacts:
+  - C:\Users\User\butterfly_flap_animation\base\output
+metadata:
+  tags: [v1.1, visual-media, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM's network access.

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/pipeline_dit.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/input/pipeline_dit.py",
+      "sha256": "55b7e9337fe3551460fc51d25824461f82dc01c88c5851cf2e6a9a9325607464"
+    },
+    {
+      "destination": "image/assets/input/run_sample.sh",
+      "source": "gs://ale-data-public/v1.1/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/input/run_sample.sh",
+      "sha256": "acedb0e3385f7c259dd9d1bb1d59aae9858a0cb1a96e3a28a2e2470177e1f5f7"
+    },
+    {
+      "destination": "image/assets/input/sample.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/input/sample.py",
+      "sha256": "e8ada5e685173efaacb34a4ec85fbf74cac1dfec580e6994d28bd1dbe86e0775"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/input/task_prompt.md",
+      "sha256": "c142756401fbcf91eb4ea9439aae1d86a8be1a17fee5126b9f8e167febc1c7c0"
+    },
+    {
+      "destination": "image/assets/software/README.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/software/README.md",
+      "sha256": "2ef43eddb653896ab0b5b7ae5fe5c261799e927aed3cb57c240d27a32fd3da45"
+    },
+    {
+      "destination": "verify/assets/reference_pipeline_dit.py",
+      "source": "gs://ale-data-public/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/reference/pipeline_dit.py",
+      "sha256": "8acb15a1be22e7ea73446b12f3dc0db0d5a74c903ef744cb18353f79d60b0bab",
+      "output_sha256": "0edf666a9c7f2e8d9ab3a6d06462914e8a6c7fb9d137880809fead935d315fbc"
+    },
+    {
+      "destination": "oracle/assets/pipeline_dit.py",
+      "source": "gs://ale-data-public/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/reference/pipeline_dit.py",
+      "sha256": "8acb15a1be22e7ea73446b12f3dc0db0d5a74c903ef744cb18353f79d60b0bab",
+      "output_sha256": "0edf666a9c7f2e8d9ab3a6d06462914e8a6c7fb9d137880809fead935d315fbc"
+    }
+  ]
+}

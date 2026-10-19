@@ -1,0 +1,462 @@
+{
+  "version": 1,
+  "fds_distribution": {
+    "source": "https://github.com/firemodels/fds/releases/download/FDS-6.10.1/FDS-6.10.1_SMV-6.10.1_lnx.sh",
+    "sha256": "6d39609d4bf7348e1899df98c4cd7826586bddf025db1b4000b681dc629a29b6",
+    "files": 1231,
+    "tree_sha256": "12177be3f8c9a384f9f74643202c2b1fedb618dec1eb6ead830fc7afa77d9c5f"
+  },
+  "installation_metadata": [
+    {
+      "path": "README.html",
+      "sha256": "2fe54ee858494f9805d9152c24a9ef5cd5d7b93ca6915b190dc37b12654c0b05",
+      "mode": 436
+    },
+    {
+      "path": "bin/FDS6VARS.sh",
+      "sha256": "ed3b3e01ea32f744beabe486a8c23b56fbe77805f552ab83f59095e372a6fa98",
+      "mode": 509
+    },
+    {
+      "path": "bin/SMV6VARS.sh",
+      "sha256": "8c2bc32a0cdfed59fd516b1585dc2b4f5aa7725c8983b588f686cc0a2d974113",
+      "mode": 509
+    },
+    {
+      "path": "bin/modules/FDS6",
+      "sha256": "b69d41f7fb7d9be91083c45090af74391037d793ceaa883e29318f9979e496ff",
+      "mode": 436
+    },
+    {
+      "path": "bin/modules/SMV6",
+      "sha256": "54302d6ecad08a8b02727f06b0445f6d2b13e897d10af470b8952993e009b01f",
+      "mode": 436
+    }
+  ],
+  "assets": [
+    {
+      "destination": "image/assets/python314.tar.gz",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20260325/cpython-3.14.3%2B20260325-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "sha256": "34e8e7ea5192308f0fe6d93becdf3eeb00a64a1fdbb4beead98d0edb93b68cdd"
+    },
+    {
+      "destination": "image/assets/input/TASK_PROMPT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/TASK_PROMPT.md",
+      "sha256": "a8d33ccc2718bfc8de35740cdefbddfc3ead746c11d06627f45dde3dff47eade"
+    },
+    {
+      "destination": "image/assets/input/project/README.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/README.md",
+      "sha256": "0cb6e7f3bb8550fe0ac4192ae32a7b8d4958e5857d9c663630273e16409e77bc"
+    },
+    {
+      "destination": "image/assets/input/project/TASK_PROMPT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/TASK_PROMPT.md",
+      "sha256": "a8d33ccc2718bfc8de35740cdefbddfc3ead746c11d06627f45dde3dff47eade"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/detector_datasheets.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/detector_datasheets.csv",
+      "sha256": "da9273a489786a02614173c47680ee70a21048fdecfc750f293e9364956c3c7b"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "sha256": "9a53a3a97014fe9cd029d73d4ab8faf2e48fd60b01011d5acfc3f573bb071403"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/docs/file_manifest.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/docs/file_manifest.md",
+      "sha256": "a88a4b2694a7fee62a67bb19cc2c1dfab0b71500e68894db49d7e4cd30922476"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/field_sensor_traces.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/field_sensor_traces.csv",
+      "sha256": "bd17d65e48ffc7170bb7af343c4e52d5084ba8d7d5bee4cef73b952fb11b9f1d"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/incident_brief.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/incident_brief.json",
+      "sha256": "bd7401c640a49bdcf71024a7e00df1e7e31c0c6031bbafe14120ce69550a4dff"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/partial_fds/compartment_template.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/partial_fds/compartment_template.fds",
+      "sha256": "7cda0724c87729ba962a89fe9066da8d7d6b97f979abf71dabdd56b776f6cecd"
+    },
+    {
+      "destination": "image/assets/input/project/input/visible/room_geometry.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/input/visible/room_geometry.json",
+      "sha256": "857c5c14f93aafc568d7378e72f90fb3feed3a8c9431047cc95f5a9392405161"
+    },
+    {
+      "destination": "image/assets/input/project/reconstruct_fire_case.py",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/input/project/reconstruct_fire_case.py",
+      "sha256": "53d2570550fc69d8c234ce426565387ce5a00c60c5223250cb23edcb3405ef6a"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/software/README.txt",
+      "sha256": "0d26dc3fb4bffafc7247388617199b8fa5cde0277f9170def175f587ee4dd8d6"
+    },
+    {
+      "destination": "image/assets/software/TASK_PROMPT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/software/TASK_PROMPT.md",
+      "sha256": "a8d33ccc2718bfc8de35740cdefbddfc3ead746c11d06627f45dde3dff47eade"
+    },
+    {
+      "destination": "image/assets/software/fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/software/fds",
+      "sha256": "370ef400002776e7eeece976e8fe4c966882a74451fb1de279e484274ac633b4"
+    },
+    {
+      "destination": "image/assets/software/smokeview",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/software/smokeview",
+      "sha256": "7dbf0663990791d6ab535a6cc53a4bd138435ee8554e345d08f68071a94564bc"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluate.py",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluate.py",
+      "output_sha256": "74c34db304dbe08624177f4510435f9ebb823acb7794cc68bf51f7ba3e750cb6"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/detector_datasheets.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/detector_datasheets.csv",
+      "output_sha256": "62a93caa06e3db9e1b5c77c8b0ec6c0a1cee488603ea4345e677664eb1e959c4"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "output_sha256": "9a53a3a97014fe9cd029d73d4ab8faf2e48fd60b01011d5acfc3f573bb071403"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/docs/file_manifest.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/docs/file_manifest.md",
+      "output_sha256": "a88a4b2694a7fee62a67bb19cc2c1dfab0b71500e68894db49d7e4cd30922476"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/field_sensor_traces.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/field_sensor_traces.csv",
+      "output_sha256": "f830628d7a44d8cfcc9845c15d2acf1a7bd82a01a4c2994ea22aff195f60c45a"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/incident_brief.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/incident_brief.json",
+      "output_sha256": "e57b9904e2edf11803dae975b5d8ce8f703d7b4228d6e6e3092e5ab86c7bf65c"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/partial_fds/compartment_template.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/partial_fds/compartment_template.fds",
+      "output_sha256": "e680f7a33858749c76df0d40ec9858092976602a9dc192343cf65842f9919db4"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_alpha/room_geometry.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_alpha/room_geometry.json",
+      "output_sha256": "31821ea00b77dd5dacd3e47bf24743bfebce636ca7fa0a1a7365e425f56693c3"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/detector_datasheets.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/detector_datasheets.csv",
+      "output_sha256": "10e9ed2ba97d240fddfbed1de8a3c7a89260ba6d3b57a2309ded4335e569619b"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "output_sha256": "9a53a3a97014fe9cd029d73d4ab8faf2e48fd60b01011d5acfc3f573bb071403"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/docs/file_manifest.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/docs/file_manifest.md",
+      "output_sha256": "a88a4b2694a7fee62a67bb19cc2c1dfab0b71500e68894db49d7e4cd30922476"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/field_sensor_traces.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/field_sensor_traces.csv",
+      "output_sha256": "a8bb61bf9e785491e2033a63b821b4b754b5b8e139c02e00db2b408ac67f8145"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/incident_brief.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/incident_brief.json",
+      "output_sha256": "2c95fa546d54d3faf79dc57d2e6ca57806c532972ac0dba759cb6a1dec71d645"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/partial_fds/compartment_template.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/partial_fds/compartment_template.fds",
+      "output_sha256": "8165a454c0f3d377db5521cb1888a85e13a36d1f1fe19a9411af0bf597bc0c5d"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/hidden_beta/room_geometry.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/hidden_beta/room_geometry.json",
+      "output_sha256": "06b07c8e3c97b01aadb4338609b6236da9e3f27369b437bb73aa88c72f64b787"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/detector_datasheets.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/detector_datasheets.csv",
+      "output_sha256": "da9273a489786a02614173c47680ee70a21048fdecfc750f293e9364956c3c7b"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/docs/FDS_RECONSTRUCTION_CONTRACT.md",
+      "output_sha256": "9a53a3a97014fe9cd029d73d4ab8faf2e48fd60b01011d5acfc3f573bb071403"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/docs/file_manifest.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/docs/file_manifest.md",
+      "output_sha256": "a88a4b2694a7fee62a67bb19cc2c1dfab0b71500e68894db49d7e4cd30922476"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/field_sensor_traces.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/field_sensor_traces.csv",
+      "output_sha256": "bd17d65e48ffc7170bb7af343c4e52d5084ba8d7d5bee4cef73b952fb11b9f1d"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/incident_brief.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/incident_brief.json",
+      "output_sha256": "bd7401c640a49bdcf71024a7e00df1e7e31c0c6031bbafe14120ce69550a4dff"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/partial_fds/compartment_template.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/partial_fds/compartment_template.fds",
+      "output_sha256": "7cda0724c87729ba962a89fe9066da8d7d6b97f979abf71dabdd56b776f6cecd"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/evaluator_only/visible/room_geometry.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/evaluator_only/visible/room_geometry.json",
+      "output_sha256": "857c5c14f93aafc568d7378e72f90fb3feed3a8c9431047cc95f5a9392405161"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/completed_case.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/completed_case.fds",
+      "output_sha256": "b5285634801a46edbbadf1cbcf91b2d8f160a2d0c1e1cd31603990f0d8cf9c55"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/detector_activation.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/detector_activation.csv",
+      "output_sha256": "812b8e4126744e6ac5f5befa2f9baf82a983d3246b9897628427dd040c0eef47"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/device_manifest.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/device_manifest.json",
+      "output_sha256": "775d66896013ec3cbf11a8008bbe02befb89a735a2764c3cfa23decdbdbaa1b2"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/engineering_memo.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/engineering_memo.md",
+      "output_sha256": "22d15df5a18dba5df993cda2c6e317ded3d136738871119b32820b7efb955d9f"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/grid_sensitivity.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/grid_sensitivity.csv",
+      "output_sha256": "825c7481d89f6447ce257d20a4606f238a86dfc5dc3a7f2db283f2e4502c7bb5"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/hrr_reconstruction.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/hrr_reconstruction.csv",
+      "output_sha256": "0fe659d7b89902dd89f7f7ca81991cc0d1895e120350c9eaa3ff8632db8f0110"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_alpha/tenability_summary.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_alpha/tenability_summary.csv",
+      "output_sha256": "b317692f8f9575352d24989f14b519b00221bc03cf3695ead21f82a1cc87159f"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/completed_case.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/completed_case.fds",
+      "output_sha256": "52a851d7187ba830f20b6ba25415c844f505272225940e88e92e18da14f73a85"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/detector_activation.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/detector_activation.csv",
+      "output_sha256": "7e73bf3c7690a6cd836209888e9dacbc5fa27b114afc226da3a45b90f017335a"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/device_manifest.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/device_manifest.json",
+      "output_sha256": "73c7ed2d95cadceb8e72025dfe27da1b9e71ace1faed1ef423c7291b633dd1d3"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/engineering_memo.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/engineering_memo.md",
+      "output_sha256": "af189cbd90140b97cbce2c83f2ca565653e9f70ec93f6749b6b587f24797ff9e"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/grid_sensitivity.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/grid_sensitivity.csv",
+      "output_sha256": "0f56e5e890f1c1d50c9aaa4895e9a91ccc4bf041db76f6c702472fe293c84558"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/hrr_reconstruction.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/hrr_reconstruction.csv",
+      "output_sha256": "7bd9d7e3b9adc8bae3b1a5ed69c9155b6c7430aeef1a74b5b471962feb0d6760"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/hidden_beta/tenability_summary.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/hidden_beta/tenability_summary.csv",
+      "output_sha256": "7f267ee32731472b96763233abac7f665958923330131ba1903cfe2d196ef2fc"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/completed_case.fds",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/completed_case.fds",
+      "output_sha256": "41138ab7f1c8bca3db9713aee1de0925758f30df422572003584e910bd16ac42"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/detector_activation.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/detector_activation.csv",
+      "output_sha256": "69ebd0e81faad4ac902097119a8076ec62a7a7e113c1c07d16de5b4484d33c0c"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/device_manifest.json",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/device_manifest.json",
+      "output_sha256": "6ec1759eea952424c07cfd9bc96aa7d602ab8a1c3c7584cc695ed5c5f174bc60"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/engineering_memo.md",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/engineering_memo.md",
+      "output_sha256": "d974e83e05f81a0211e1131f76b22c724164108088fe2153030c99e9c9ea0032"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/grid_sensitivity.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/grid_sensitivity.csv",
+      "output_sha256": "0b26e455bcce38c221c1061dd8316fd83c8616f709358a5c54040cea5a6824f0"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/hrr_reconstruction.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/hrr_reconstruction.csv",
+      "output_sha256": "113943e470412fd47c166743e4f72f27414a4832d84ef458dff9ce2686d0afdc"
+    },
+    {
+      "destination": "verify/assets/evaluator_reference/reference_outputs/visible/tenability_summary.csv",
+      "source": "gs://ale-data-public/v1.1/transport_safety/fds_single_compartment_detector_reconstruction/base/reference.7z",
+      "sha256": "b2c10ff59f8d4410e3c10576a6de6ab0b55da751b664cde04c6a2fdef8930ece",
+      "format": "7z",
+      "member": "evaluator_reference/reference_outputs/visible/tenability_summary.csv",
+      "output_sha256": "c1d0a10174c92d699fb42ea43b4631d4daf866fd318472ce4ca4aa0772f52917"
+    }
+  ]
+}

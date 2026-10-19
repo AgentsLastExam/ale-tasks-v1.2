@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/1HVR.pdb",
+      "source": "gs://ale-data-public/v1.1/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/input/1HVR.pdb",
+      "sha256": "c8d3f238d3269a66823454d4681b71467b4677a18751ce094047961620b338cb"
+    },
+    {
+      "destination": "image/assets/input/1HVR_chainA.pdb",
+      "source": "gs://ale-data-public/v1.1/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/input/1HVR_chainA.pdb",
+      "sha256": "449f38bb79efc31fae481459787e2221405239f55cec06835bdf8251c3d57bfb"
+    },
+    {
+      "destination": "image/assets/input/1HVR_chainB.pdb",
+      "source": "gs://ale-data-public/v1.1/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/input/1HVR_chainB.pdb",
+      "sha256": "8ccf7b0c97923702f223f681f41ebbe17c192e4779a7e750ca424c299da43142"
+    },
+    {
+      "destination": "image/assets/input/top_preds.tar.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/input/top_preds.tar.gz",
+      "sha256": "341bc1bec8d5f80c370f2f6468de82e9298ec9305c932f668c0e3b370b6fa0d9"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/zdock_v4_reference_output.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/reference.7z",
+      "sha256": "e6c488f93523d362306a64c56537ef61c03d3688471a0046c2103437df26bf0e",
+      "format": "7z",
+      "member": "zdock_v4_reference_output.csv",
+      "output_sha256": "5e3335851d09bc9ea7ea1a6c85c131589ac2e021c51f36ec31ae8d28c577d225"
+    }
+  ]
+}

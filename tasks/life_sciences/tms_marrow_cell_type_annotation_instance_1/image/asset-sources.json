@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/allowed_labels.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/allowed_labels.txt",
+      "sha256": "6b63ce68a7f9ed1b3539e1ff10379ae5f0f85c4d3892764f1c6a12da6ed5a2ca"
+    },
+    {
+      "destination": "image/assets/input/input.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/input.txt",
+      "sha256": "e1f9783e4f6b2a74866fedaa1d9a7b2dc9b2776193c20432e004245c71f48cc7"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/runtime_env/pyproject.toml",
+      "sha256": "3b1c847c6d187299cca36a69b881ad78ab1ef38e9ffb3813ec705879b42e6e22"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/runtime_env/uv.lock",
+      "sha256": "0652b1252917b693234f007b0faa983f53f157e58ed04758ceba91c18107040e"
+    },
+    {
+      "destination": "image/assets/input/tms_marrow_unlabeled.h5ad",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/tms_marrow_unlabeled.h5ad",
+      "sha256": "af6e51452d85e63120592c6d3a1d5801caaa8a731defc1c5fc98834aa05d0ed4"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/ground_truth.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/reference.7z",
+      "sha256": "4fc2b31fe8f84064c4bb4c4f18b50a5732063b5c359a4a812f3b7b0f3c71cce9",
+      "format": "7z",
+      "member": "ground_truth.csv",
+      "output_sha256": "132991efa62788eb6db9dd995cbe772a292de80f28c1f70ab4454275a9036eae"
+    }
+  ],
+  "oracle_predictions_sha256": "63dc5fd9abe6040d05598361b2c4b4b3d14f4717109c066a03acea4e605e2ab7"
+}

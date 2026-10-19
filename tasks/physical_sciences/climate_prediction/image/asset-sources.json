@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "zarr": {
+    "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/input/data.zarr",
+    "file_count": 1160,
+    "tree_sha256": "d666f0379637da1aab799a3e91862da960681e0ba2b7692a5a362991c5a4d04d"
+  },
+  "assets": [
+    {
+      "destination": "image/assets/input/Starter.md",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/input/Starter.md",
+      "sha256": "bc918a3d12eca90f00c6bda61f0e99f13c118017b574b2ad27baf6ceea00156f"
+    },
+    {
+      "destination": "image/assets/input/metadata.json",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/input/metadata.json",
+      "sha256": "66a1d4b4b2295cc3c29f9c9175ddfa6791e247b210679c17423bf392707fd56e"
+    },
+    {
+      "destination": "image/assets/input/output_contract.json",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/input/output_contract.json",
+      "sha256": "ce16242983964cc9640fce15778758e504423a3231677d94ad30b1e60dd497ce"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/input/runtime_env/pyproject.toml",
+      "sha256": "7b151a55846c7b55731da8d773aec2f52c9f7aee1cd6e469a791b88ce950de0a"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/input/runtime_env/uv.lock",
+      "sha256": "5e12492c24763d227bd82c7e690b66edfb26452e4398f4e6110906ad43059d66"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/input/task_prompt.md",
+      "sha256": "7d0e06b663df236802cbb8b695e2dd025d0bbeaade4ac5dd3ace1beb699e62a4"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_runtime.sh",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/software/bootstrap_runtime.sh",
+      "sha256": "3cb7f349790b51da3aca0d3d8d4c7ba3cfcfa6ae7b957678a532cbb5369dcdb1"
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://agenthle/physical_sciences/climate_prediction/base/software/python_with_task_deps.sh",
+      "sha256": "4b36387ef13e7b8cf9e4c5466473355cfcbf264679cc69a5be92a8367923f70e"
+    },
+    {
+      "destination": "verify/assets/reference/evaluation_contract.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "evaluation_contract.json",
+      "output_sha256": "b868c72c270c0e2ef3ef0e42a6afa12b5231a00643c168dda36c1e630be0efa0"
+    },
+    {
+      "destination": "verify/assets/reference/processed/test_outputs.npy",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/test_outputs.npy",
+      "output_sha256": "62230019b839d0d7edf6c546194705c369367d84344ba89ef1f334ae72d081ee"
+    },
+    {
+      "destination": "verify/assets/reference/processed/train_outputs.npy",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/train_outputs.npy",
+      "output_sha256": "5a46c447c458374d7d89c72d20871b808e27d0624ce34a506731e7df2048372e"
+    },
+    {
+      "destination": "oracle/assets/processed/metadata.json",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/metadata.json",
+      "output_sha256": "57c7088ca605248a9702c0062a3f612397bbc78ac0fcae6bf4165daf283d2c66"
+    },
+    {
+      "destination": "oracle/assets/processed/test_inputs.npy",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/test_inputs.npy",
+      "output_sha256": "8d42f3f55428c551e8b2cc5f47e3691e0dea237003e16d2eae41aaaa8a67a037"
+    },
+    {
+      "destination": "oracle/assets/processed/test_predictions.npy",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/test_predictions.npy",
+      "output_sha256": "62230019b839d0d7edf6c546194705c369367d84344ba89ef1f334ae72d081ee"
+    },
+    {
+      "destination": "oracle/assets/processed/train_inputs.npy",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/train_inputs.npy",
+      "output_sha256": "9e7e618988e578b717ad601eb3ff9c3b5abc08e9cb3e856b11c404925a78d13f"
+    },
+    {
+      "destination": "oracle/assets/processed/train_outputs.npy",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "processed/train_outputs.npy",
+      "output_sha256": "5a46c447c458374d7d89c72d20871b808e27d0624ce34a506731e7df2048372e"
+    },
+    {
+      "destination": "oracle/assets/submissions/kaggle_submission.csv",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/climate_prediction/base/reference.7z",
+      "sha256": "5a5bfd5963e1e380d48aba1d6cc3f6cc8451d8cc8ae264e4d84a99e0ae1d43ad",
+      "format": "7z",
+      "member": "submissions/kaggle_submission.csv",
+      "output_sha256": "d8b972f893f2f631fa3c29645822d1047617528bde061c97bc1ada883e1761cd"
+    }
+  ]
+}

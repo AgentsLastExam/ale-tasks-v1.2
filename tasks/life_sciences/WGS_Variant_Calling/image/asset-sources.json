@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/chr17.dict",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/input/chr17.dict",
+      "sha256": "b80633517cd7b91e06f6ca4a06a5e677050950d53b8d16dc2d8ca84f821836a6"
+    },
+    {
+      "destination": "image/assets/input/chr17.fa",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/input/chr17.fa",
+      "sha256": "0394ddbeb01357968cbd490591ab79ea779c7eb3c215ad1004448220dcb1ae9f"
+    },
+    {
+      "destination": "image/assets/input/chr17.fa.fai",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/input/chr17.fa.fai",
+      "sha256": "9597aca42ec115a11a5212f8098780c759627cceb30ca8e03cf2243df2c90a3d"
+    },
+    {
+      "destination": "image/assets/input/region_R1.fastq.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/input/region_R1.fastq.gz",
+      "sha256": "97c86cd14ea081a387624f0ff836aefe45e9fe93c1803a15c34cd9352d50e630"
+    },
+    {
+      "destination": "image/assets/input/region_R2.fastq.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/input/region_R2.fastq.gz",
+      "sha256": "45ae6c59927100eea6cc6c91387372ea65156f1ec2c26fcbc6e936f0cfd775f4"
+    },
+    {
+      "destination": "verify/assets/reference/chr17.fa",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/reference.7z",
+      "sha256": "b70b6ba0da21a8a7000fafecbc8c8fdafebb4fb996fc30f7a5a290a5323391fc",
+      "format": "7z",
+      "member": "chr17.fa",
+      "output_sha256": "0394ddbeb01357968cbd490591ab79ea779c7eb3c215ad1004448220dcb1ae9f"
+    },
+    {
+      "destination": "verify/assets/reference/eval_region_confident.bed",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/reference.7z",
+      "sha256": "b70b6ba0da21a8a7000fafecbc8c8fdafebb4fb996fc30f7a5a290a5323391fc",
+      "format": "7z",
+      "member": "eval_region_confident.bed",
+      "output_sha256": "e82e418faf1d33500d6714e40820dd7c1a7f025ef53cb9a1520715b6914ca24e"
+    },
+    {
+      "destination": "verify/assets/reference/truth_chr17.vcf.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/reference.7z",
+      "sha256": "b70b6ba0da21a8a7000fafecbc8c8fdafebb4fb996fc30f7a5a290a5323391fc",
+      "format": "7z",
+      "member": "truth_chr17.vcf.gz",
+      "output_sha256": "9a2f8b50adfa24ef851fa23b639d7628688c6adfced9879b7018be8a71661e2a"
+    },
+    {
+      "destination": "verify/assets/reference/truth_chr17.vcf.gz.tbi",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/reference.7z",
+      "sha256": "b70b6ba0da21a8a7000fafecbc8c8fdafebb4fb996fc30f7a5a290a5323391fc",
+      "format": "7z",
+      "member": "truth_chr17.vcf.gz.tbi",
+      "output_sha256": "7e06ba7fd39b074a0bf5aa707e3f6b0cac3598f5df6eb3f5f4c898a8ed1fb48f"
+    },
+    {
+      "destination": "oracle/assets/truth_chr17.vcf.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/reference.7z",
+      "sha256": "b70b6ba0da21a8a7000fafecbc8c8fdafebb4fb996fc30f7a5a290a5323391fc",
+      "format": "7z",
+      "member": "truth_chr17.vcf.gz",
+      "output_sha256": "9a2f8b50adfa24ef851fa23b639d7628688c6adfced9879b7018be8a71661e2a"
+    },
+    {
+      "destination": "oracle/assets/truth_chr17.vcf.gz.tbi",
+      "source": "gs://ale-data-public/v1.1/life_sciences/WGS_Variant_Calling/base/reference.7z",
+      "sha256": "b70b6ba0da21a8a7000fafecbc8c8fdafebb4fb996fc30f7a5a290a5323391fc",
+      "format": "7z",
+      "member": "truth_chr17.vcf.gz.tbi",
+      "output_sha256": "7e06ba7fd39b074a0bf5aa707e3f6b0cac3598f5df6eb3f5f4c898a8ed1fb48f"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "software": {
+    "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/software",
+    "file_count": 979,
+    "tree_sha256": "c16831302e37b0168a1edaf01a0a82e1c140ef7f31eda72f75baaf901a031309"
+  },
+  "assets": [
+    {
+      "destination": "image/assets/input/README.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/input/README.md",
+      "sha256": "412a9db0f7e745c879d87c5e70d669845cd29f4e2303076752a77a9a697db8d2"
+    },
+    {
+      "destination": "image/assets/input/codebase.zip",
+      "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/input/codebase.zip",
+      "sha256": "06bcda9b61b823e26d4a048c57f789591f9f6044d0cce637aa9bd832346febe0"
+    },
+    {
+      "destination": "image/assets/input/paper.pdf",
+      "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/input/paper.pdf",
+      "sha256": "53adc76a3a221f1c418ead5cff804aa3d11ea2e2167c0cfb98dc1a84e4dfa5c7"
+    },
+    {
+      "destination": "verify/assets/reference/gold_table2.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/reference.7z",
+      "sha256": "489d46895eb96642924a1b3823c0ce18c171d0de8c0ec23026b803e24f5d509a",
+      "format": "7z",
+      "member": "gold_table2.json",
+      "output_sha256": "beb7d289dc9505ab49ca1f35bb24e7744b389a3fbae7fd7f337d9e701c983f0f"
+    },
+    {
+      "destination": "verify/assets/reference/provenance/raw_reference_output/gold_table2.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/reference.7z",
+      "sha256": "489d46895eb96642924a1b3823c0ce18c171d0de8c0ec23026b803e24f5d509a",
+      "format": "7z",
+      "member": "provenance/raw_reference_output/gold_table2.json",
+      "output_sha256": "2eb3dd4cf817423aabac34e404bcd6d35386c02d4d69b3609048fbda58641582"
+    },
+    {
+      "destination": "verify/assets/reference/provenance/raw_submission_manifest.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/paper_reproduction_instance_1/base/reference.7z",
+      "sha256": "489d46895eb96642924a1b3823c0ce18c171d0de8c0ec23026b803e24f5d509a",
+      "format": "7z",
+      "member": "provenance/raw_submission_manifest.json",
+      "output_sha256": "a0000757cb856643f157b7777fdbfa7c92020a3a66d5429beb53655cf3cb9a2b"
+    }
+  ],
+  "oracle_probe_sha256": "eb133f916125550be5f92435e814e6de0d698b6913371f555cac18bfeae9b88c"
+}

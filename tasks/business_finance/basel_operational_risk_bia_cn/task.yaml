@@ -1,0 +1,15 @@
+spec_type: core/v1
+name: basel-operational-risk-bia-cn
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/basel_operational_risk_bia_cn/base
+artifact_include_files:
+  - output/classified_events.csv
+  - output/capital_calculation.json
+  - output/execution_log.txt
+metadata:
+  tags: [v1.1, business-finance]
+  network_justification: Preserve the original Linux VM's network access for the solver.

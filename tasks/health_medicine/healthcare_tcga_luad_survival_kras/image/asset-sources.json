@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "release_root": "gs://ale-data-public/v1.1/health_medicine/healthcare_tcga_luad_survival_kras/base",
+  "files": {
+    "input/output_requirements.txt": "0e3c819fe5b813213d7ca8ea306f1136a745d072e08591e9179b358128e9fdda",
+    "input/runtime_notes.txt": "408614d19ecdde6c2930303b15a3a2ebc8aa60fe2deb47b636956566c196afe9",
+    "input/task_description.txt": "3c785a7a45d1d129c6154d2a86d01410717ad8205512b900af6ffa1621eac448",
+    "input/task_spec.json": "bd25dfac439cd6f3dc4d4cc7b95a933d2799fcd639f9aef9172d3f424597e206",
+    "software/README.txt": "24e68996675b1c771470450e199b911b3f3b08f4aab6a905a7f32cd3660915e6"
+  },
+  "reference_archive_sha256": "c34efe0bbc44d47975c13082b16af34d0b3a54919555f7f046992e9f33f41d02",
+  "reference_members": {
+    "evaluation_contract.json": "931463ddc059570759228c88ddd4a94e2de26ca700b7a7a8322a19dfa5dc2890",
+    "reference_outputs/analysis.R": "bea58008711a03f9883d89a1e24683b295f2d68c29c52664b990658aa418609d",
+    "reference_outputs/cohort.csv": "09fd4d0a1299ff6e53cf88250d36e7e65cbed25e587fa610885781495efd58f5",
+    "reference_outputs/cox_results.json": "22f546bfe5578cdbde4ac5c39d60ba4b7ab98b67efc21d6f427e2dad35dfa6e3",
+    "reference_outputs/km_plot.png": "2fd5510b87458d616b48a9b4f97b83a53535d3fa658b4ec2f243971ba16db0f9"
+  }
+}

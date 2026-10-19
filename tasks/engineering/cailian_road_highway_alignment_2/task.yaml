@@ -1,0 +1,13 @@
+spec_type: core/v1
+name: cailian-road-highway-alignment-2
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-linux-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 180, agent: 7200, verify: 400}
+artifacts:
+  - /home/user/cailian_road_highway_alignment_2/base/output
+metadata:
+  tags: [v1.1, engineering, pending-shared-vm-image]
+  network_justification: Preserve the original Linux VM's network access.

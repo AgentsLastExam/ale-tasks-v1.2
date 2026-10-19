@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/problem_spec.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/exact_diag_heisenberg_j1j2/base/input/problem_spec.md",
+      "sha256": "e244eb056f77922135420118e7c2fb7c1108a37975f20a3fd15d8e90bc647135"
+    },
+    {
+      "destination": "verify/assets/metadata/verification_targets.json",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/metadata/verification_targets.json",
+      "sha256": "5ded75ad4fbcd90f7011939ab77372a9283bb5d0ee89bfa07c9a13ac593c8dad"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/correlations.npz",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/correlations.npz",
+      "sha256": "333a065e5bdb907a982383053e61061f9a563454231d1bf6c5062b30404c60ce"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/dynamical_sf.npz",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/dynamical_sf.npz",
+      "sha256": "1504abdc2423435b1e54d32cf097332784c703044b34d099eaee592d82d00700"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/ground_state.npz",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/ground_state.npz",
+      "sha256": "8d20215eb17fff5f82a5e4883fda4c58bc7c51bb19e91dceb4e981c4b9d1f060"
+    },
+    {
+      "destination": "verify/assets/reference_outputs/results.json",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/results.json",
+      "sha256": "233a0d381e8625633119ed68884c39f510755a3595201010f569199698698a86"
+    },
+    {
+      "destination": "oracle/assets/correlations.npz",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/correlations.npz",
+      "sha256": "333a065e5bdb907a982383053e61061f9a563454231d1bf6c5062b30404c60ce"
+    },
+    {
+      "destination": "oracle/assets/dynamical_sf.npz",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/dynamical_sf.npz",
+      "sha256": "1504abdc2423435b1e54d32cf097332784c703044b34d099eaee592d82d00700"
+    },
+    {
+      "destination": "oracle/assets/ground_state.npz",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/ground_state.npz",
+      "sha256": "8d20215eb17fff5f82a5e4883fda4c58bc7c51bb19e91dceb4e981c4b9d1f060"
+    },
+    {
+      "destination": "oracle/assets/results.json",
+      "source": "gs://ale-data-public/physical_sciences/exact_diag_heisenberg_j1j2/base/reference/reference_outputs/results.json",
+      "sha256": "233a0d381e8625633119ed68884c39f510755a3595201010f569199698698a86"
+    }
+  ]
+}

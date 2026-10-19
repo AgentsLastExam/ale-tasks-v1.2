@@ -1,0 +1,44 @@
+<h3>Installation Notes
+<h4>Defining Environment Variables Used by FDS</h4>
+<ul>
+<li>Add the following lines to one of your startup files
+(usually /home/user/.bashrc).<br>
+<pre>
+FDSBINDIR=/home/user/FDS/FDS6/bin
+export PATH=$FDSBINDIR:$PATH
+export LD_LIBRARY_PATH=/usr/lib64:$LD_LIBRARY_PATH
+#  set OMP_NUM_THREADS to max of 4 and "Total Number of Cores" 
+#  obtained from running:
+#  grep -c processor /proc/cpuinfo
+export OMP_NUM_THREADS=4
+
+# Intel runtime environment
+
+impihome=/home/user/FDS/FDS6/bin/INTEL
+export FI_PROVIDER_PATH=$impihome/prov
+export LD_LIBRARY_PATH=$impihome/lib:$LD_LIBRARY_PATH
+export PATH=$impihome/bin:$PATH
+</pre>
+<li>or add:
+<pre>
+source /home/user/FDS/FDS6/bin/FDS6VARS.sh
+source /home/user/FDS/FDS6/bin/SMV6VARS.sh
+</pre>
+<li>or if you are using modules, add:
+<pre>
+export MODULEPATH=/home/user/FDS/FDS6/bin/modules:$MODULEPATH
+module load FDS6
+module load SMV6
+</pre>
+</ul>
+<h4>Wrapping Up the Installation</h4>
+<ul>
+<li>Log out and log back in so changes will take effect.
+</ul>
+<h4>Uninstalling FDS and Smokeview</h4>
+<ul>
+<li>To uninstall fds and smokeview, erase the directory:<br>
+/home/user/FDS/FDS6 
+<p>and remove changes you made to your startup files.
+</ul>
+

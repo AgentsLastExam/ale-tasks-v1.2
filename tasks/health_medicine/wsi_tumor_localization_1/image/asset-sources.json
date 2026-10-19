@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "inputs": {
+    "runtime_env/pyproject.toml": "b29efc700c60d981e9288deb759f3b9a9c5a074c329f43441dcb7cb01d2c27fb",
+    "tumor_001.tif": "d2ad4fcdd501eac7b49f2988f053afa5566d76083fe09c7654ad2e041d0cc74f",
+    "wsi_tools.py": "bec2f0d6fd28d9569588d2b6450e1c6b6b6d59ae5ed4e31eecce943a2af62366"
+  },
+  "reference_archive_sha256": "239fdeadf6591c6d93fedd9a0dc373bc7d5e152a8bfb5e78a6b81378fe19adba",
+  "reference_files": {
+    "ground_truth.json": "bab3c63b8fab4b562b65610639ac63047c605d369124f0805e22a8cdcb219953",
+    "tumor_001.xml": "ae16fb66f57ed8a1487179c9dcce022c4666a425635617292cadab97f81d7a8c"
+  },
+  "trajectory_sha256": "281351c210e4a6eb3985b4e329344aff95aa0d153cef7b320f35cc913dd164b4",
+  "oracle_sha256": "7a17f077b8b163c069facb05e43417321ff43877ad32e52c3e87f3116269baef"
+}

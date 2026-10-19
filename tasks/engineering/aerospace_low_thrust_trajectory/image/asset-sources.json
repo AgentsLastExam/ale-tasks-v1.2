@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/output_contract.json",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/input/output_contract.json",
+      "sha256": "10d2cfa4c96b3037cf646f4e45ee0e34f5b23e4e920e28797f05f41daafc62f4"
+    },
+    {
+      "destination": "image/assets/input/problem_spec.md",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/input/problem_spec.md",
+      "sha256": "938e3d59bf61d0c34cf7f79ab56b4d2f52ad3b3f8f9aaca3ae3e9e254de41778"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/input/runtime_env/pyproject.toml",
+      "sha256": "0ee0bac9158923853a6c78605cfba525909a70d7d19b54d9d0d675d514319122"
+    },
+    {
+      "destination": "image/assets/input/task_prompt.md",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/input/task_prompt.md",
+      "sha256": "a9e211e7dd077f51240666b75db4408e36177f8f848905b5130e06ef5b419cbc"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/software/README.txt",
+      "sha256": "25d89d4b30f4c3589c8fd3f312266110a8a7202d6790a575d2ab8f8c98157c1f"
+    },
+    {
+      "destination": "image/assets/software/python",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/software/python",
+      "sha256": "ab8b3658d7c77cef8395a886b71484059a34209f13b0464a0c3a2b0759efe2ec",
+      "executable": true
+    },
+    {
+      "destination": "image/assets/software/uv",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/software/uv",
+      "sha256": "86a11998baff87e052754ad7985b473c34e5d5db0adf56f24d1c7c2fe7b73d46",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/results.json",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "results.json",
+      "output_sha256": "0867625cf79fd683bbaa51ec9de443b23179dcd232aff79d2d9963d9ea25e2cd"
+    },
+    {
+      "destination": "verify/assets/scientific_reference_v2.json",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "scientific_reference_v2.json",
+      "output_sha256": "3d11394fa8b1c54d70063f5e27e7849ad08e4da278fe652ff4b75ac6165fa051"
+    },
+    {
+      "destination": "verify/assets/stage1_manifest.json",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "stage1_manifest.json",
+      "output_sha256": "a9420a70631a2738f1a5108d621c669833decaa844381531a7610f618be1b4ee"
+    },
+    {
+      "destination": "verify/assets/tier2_trajectory.npy",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "tier2_trajectory.npy",
+      "output_sha256": "5e5c27179ceccd01e2b934dfe7ce9b410febc73d047dd4a0e4f83534570f08ff"
+    },
+    {
+      "destination": "verify/assets/tier3_control.npy",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "tier3_control.npy",
+      "output_sha256": "4c9f9350bee02e6c4d326f58bd0445fef7189ae3717985bd840822b2bebf0131"
+    },
+    {
+      "destination": "verify/assets/tier3_trajectory.npy",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "tier3_trajectory.npy",
+      "output_sha256": "9925308c4666bdb41d96d44c50d3b766a727183db40cf746df0c8e1e3cee85ba"
+    },
+    {
+      "destination": "oracle/assets/results.json",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "results.json",
+      "output_sha256": "0867625cf79fd683bbaa51ec9de443b23179dcd232aff79d2d9963d9ea25e2cd"
+    },
+    {
+      "destination": "oracle/assets/tier2_trajectory.npy",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "tier2_trajectory.npy",
+      "output_sha256": "5e5c27179ceccd01e2b934dfe7ce9b410febc73d047dd4a0e4f83534570f08ff"
+    },
+    {
+      "destination": "oracle/assets/tier3_control.npy",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "tier3_control.npy",
+      "output_sha256": "4c9f9350bee02e6c4d326f58bd0445fef7189ae3717985bd840822b2bebf0131"
+    },
+    {
+      "destination": "oracle/assets/tier3_trajectory.npy",
+      "source": "gs://ale-data-public/v1.1/engineering/aerospace_low_thrust_trajectory/base/reference.7z",
+      "sha256": "57f9f58ac1a38731f161743d9342c95f93f482c0ab5a2f5d051a2c47096d1bbb",
+      "format": "7z",
+      "member": "tier3_trajectory.npy",
+      "output_sha256": "9925308c4666bdb41d96d44c50d3b766a727183db40cf746df0c8e1e3cee85ba"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/Binary String Copying Inputs.xlsx",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/input/Binary String Copying Inputs.xlsx",
+      "sha256": "0663f8f608f9dd964e3aa0a364801bd8f20d72d93bfc1e5905b1c3ab9abcd0c6"
+    },
+    {
+      "destination": "image/assets/input/Binary String Copying Problem Statement.pdf",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/input/Binary String Copying Problem Statement.pdf",
+      "sha256": "7adfa7580639d0bd338d9f15dafe2b809a91e23ce4e1d873162ba0040c3c374c"
+    },
+    {
+      "destination": "verify/assets/a.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "a.cpp",
+      "output_sha256": "393649e96481ede54e8c0f9bbd1065ea1b396edefbba656bbb21a76bacae3252"
+    },
+    {
+      "destination": "verify/assets/b.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "b.cpp",
+      "output_sha256": "9606e588c8acde3811df0993d214238e827051398846cdf91d3422b1dc1f55e1"
+    },
+    {
+      "destination": "verify/assets/c.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "c.cpp",
+      "output_sha256": "27f4a99550d10a7fb87c9e95c7e8a0077b6ea2649e332013a113934e4690a932"
+    },
+    {
+      "destination": "verify/assets/d.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "d.cpp",
+      "output_sha256": "7116d6c5053b1c8986a5820b8d61c70e2d1d346133be6bfab6aa30dcd718f1cf"
+    },
+    {
+      "destination": "verify/assets/e.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "e.cpp",
+      "output_sha256": "9c66c9e3c313d7411a63160b34b01ac37746f7078899ef9f2d734d2efcaec078"
+    },
+    {
+      "destination": "verify/assets/f.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "f.cpp",
+      "output_sha256": "aad40bf3e164d8e82379f218a279b5d0b717a342e8d41ecf853d1a64f6aac9ac"
+    },
+    {
+      "destination": "verify/assets/g.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "g.cpp",
+      "output_sha256": "6e57700a3325e7c9f7d730fab2f58382313ce9e3d5f0bf734a9364f2bad70afe"
+    },
+    {
+      "destination": "verify/assets/h.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "h.cpp",
+      "output_sha256": "f8a81b3f9e85c012f1dba4d76ec9a716b6c7f7e9960a92e966cbcba853e38f70"
+    },
+    {
+      "destination": "verify/assets/i.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "i.cpp",
+      "output_sha256": "df0e38f4c6a6a5a9114bdcd733372d50c08456d8e8d4e7c0e44977150bf9fdae"
+    },
+    {
+      "destination": "verify/assets/j.cpp",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "j.cpp",
+      "output_sha256": "566464a2746dbc3d280694a3d9c6cf66a14b02a99b662a5dc5a57dfdbf8ef718"
+    },
+    {
+      "destination": "verify/assets/judge.sh",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "judge.sh",
+      "output_sha256": "a951199e71e8c29dd76305ce3b7997fc1fa95e52b7bcd4657329a00af2518dd4"
+    },
+    {
+      "destination": "verify/assets/Binary String Copying GT.xlsx",
+      "source": "gs://ale-data-public/v1.1/computing_math/cp_test_gen_1/default/reference.7z",
+      "sha256": "06116fe0efad04c26d78503f34cd78d0e7929bc1a9e0071196a17c545d3a2dd8",
+      "member": "Binary String Copying GT.xlsx",
+      "output_sha256": "eab26397dbc00090be973d7f108e523857b74a81b461c28e32e909f982786b89"
+    }
+  ],
+  "historical_generator": {
+    "source": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/computing_math__cp_test_gen_1/v0/20261011_045250/origin_log/codex/telemetry.jsonl",
+    "sha256": "ff78f853e855d6c04195f23cb840373dc36da2c87efa9598627c548191ab7739",
+    "output_sha256": "857658a431584ed5a3552e5c6fa22c18ba0e54a5b43dcbe57ea311f613f4f350"
+  }
+}

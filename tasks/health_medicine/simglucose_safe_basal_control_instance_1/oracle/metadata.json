@@ -1,0 +1,7 @@
+{
+  "method_name": "historical controller",
+  "authoring_strategy": "historical replay",
+  "uses_learning": false,
+  "external_dependencies": [],
+  "notes": "Historical controller; metadata fields satisfy original submission contract."
+}

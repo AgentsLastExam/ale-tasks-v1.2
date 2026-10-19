@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: egt710-table1-smiles-extraction
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 600}
+artifacts:
+  - C:\Users\User\egt710_table1_smiles_extraction\table1\output
+metadata:
+  tags: [v1.1, physical-sciences, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM's network access.

@@ -1,0 +1,17 @@
+spec_type: core/v1
+name: idp-ensemble-scoring
+image: {kind: container}
+resources: {cpus: 16, memory_mb: 65536, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 120}
+artifacts:
+  - /home/user/idp_ensemble_scoring/default
+artifact_include_files:
+  - output/Final_Output.csv
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 2, memory_mb: 2048, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, life-sciences, ensemble-scoring]
+  network_justification: The original runtime must be installed from package registries.

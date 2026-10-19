@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "task": "legal_dr_fees_01",
+  "release": "gs://ale-data-public/v1.1/legal/legal_dr_fees_01/base/",
+  "release_files": {
+    "input/cases.json": "0d9d012a45ee0082efee5b0d6f2ff1f920e51273b04b938fe5d59e7d2b1a056d",
+    "input/document_manifest.json": "4d70666e0aec89b55ab06ae826a6f817a2f7d6c6f610a3adc576a0a5a224de96",
+    "input/documents/《北京仲裁委员会北京国际仲裁院关于小时费率计收仲裁员报酬的操作指引》.pdf": "51b88884d51d25a0f93422bcb79b2ee154a878aef510f5325d9102404d3f0ea2",
+    "input/documents/《北京仲裁委员会案件收费标准》.pdf": "01bc834ad8ed24344c086bd0bb25f8b4a12fe608fb422c2e702b8b09721b5621",
+    "input/documents/《北京仲裁委员会案件收费标准》实施细则.pdf": "bc01d11a3376dcd678c464f8ef4c5dc1c78546f65e5a997817e6a409ede84e07",
+    "input/documents/《北京仲裁委员会案件退费标准》.pdf": "c326174dc2c5e0f5a20fc575194dd508e105c04f2132573eb42d79ff0ddf0bfe",
+    "input/documents/《北京仲裁委员会调仲对接快速程序规则撤案退费标准》.pdf": "dc7a4591ac5cfac7d226cd0c4b9eb47a9ee2d17866f34b07906cc2fe02e35131",
+    "input/documents/《北京仲裁委员会调仲对接快速程序规则案件收费标准》.pdf": "da19d588f802c22de9ecb5ec5616a6448baa53af06e63abd0a4b30e1a11e9c26",
+    "input/documents/北京仲裁委员会收费标准及细则操作指引.pdf": "9237dcc32377b1fca922f3450b75a0f293c14bbdeca6c2ba47b671aa3aff3f43",
+    "input/output_contract.json": "1185a8769588772fd2e32a0cdca2d675bf134fe733c268ef75decd25aa223147",
+    "input/runtime_env/pyproject.toml": "857c17d426f2a79c5691f16bbba63e0507f93c79e7bfb3c6bd46bb883224740e",
+    "input/task_brief.md": "24932048d1df6caa18d662f1a071a35c3fa643d0830bd4ad6a18838fde200f5c",
+    "software/README.txt": "fc9b0195fd32e0b7363a7cafa27d727259bd1ec06629c313150a8849eaf57a2a",
+    "software/python3.12": "6055beb2f9c67330cea3f53c4e2252eeaa8d01d6e2689d47d35a58896aaec52e"
+  },
+  "reference_archive_sha256": "5c38145b8317ddde6be4deebcb8906295ed40e287cb260a664faa19d40bee9e6",
+  "reference_files": {
+    "answer_key.json": "26df2dd9c5a77eb84236a7a39b3a7a94e6ea78f201d805b5ba47a06094e6da94",
+    "stage1_manifest.json": "f6a297d487b977fba1d2105056794bc4fd769ec11b06b3a69408a774c3cd1ee6"
+  },
+  "python_runtime_sha256": "0e4951a877a3a94a76f641c8b2541481c40e3d6bbe4e1a97ebc568481c4cfdd3"
+}

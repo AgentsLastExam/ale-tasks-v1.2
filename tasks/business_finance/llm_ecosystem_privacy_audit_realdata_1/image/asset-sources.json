@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/gpt_action_metadata.json",
+      "source": "gs://ale-data-public/v1.1/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/input/gpt_action_metadata.json",
+      "sha256": "8366c246b24c6f1c438c2ecaf3d6d0699822c966290580e83f4a4b11fccefbda"
+    },
+    {
+      "destination": "image/assets/input/openai_gpt_actions_usage_policy.md",
+      "source": "gs://ale-data-public/v1.1/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/input/openai_gpt_actions_usage_policy.md",
+      "sha256": "8de278ee481d4be83e3a7beee439702403d1c82d8f8f87b000c855dbc755a3ce"
+    },
+    {
+      "destination": "image/assets/input/pp_action_data_entities.json",
+      "source": "gs://ale-data-public/v1.1/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/input/pp_action_data_entities.json",
+      "sha256": "e2a54fa988f757f311a69524c70bb21c4751cfe9836e84935b24029ed637caa5"
+    },
+    {
+      "destination": "image/assets/input/taxonomy.csv",
+      "source": "gs://ale-data-public/v1.1/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/input/taxonomy.csv",
+      "sha256": "1b9f0d715878550b5beff6cfab0432f45691e16695c555b437225987bf99c7ed"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/software/README.txt",
+      "sha256": "91df95a1d1ff2fe690a036cf6ca16aa1d428a20be8e6c927fa2e150f0b51ae52"
+    },
+    {
+      "destination": "image/assets/software/python",
+      "source": "gs://ale-data-public/v1.1/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/software/python",
+      "sha256": "0d690c813bcb93e3eb6028802e67f9d471f74e9564c3a153ea5b90f727bc4a76"
+    },
+    {
+      "destination": "verify/assets/cross_domain_exposure_reference.csv",
+      "source": "gs://ale-data-public/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/reference/cross_domain_exposure_reference.csv",
+      "sha256": "3645a9f7aecc0c6946d059318618a7177d0578d9ded3dc2d5fb3dabb1fb9899e"
+    },
+    {
+      "destination": "verify/assets/policy_violations_reference.json",
+      "source": "gs://ale-data-public/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/reference/policy_violations_reference.json",
+      "sha256": "9736bcd4300e3aae7b5b40913154499e60030c18ee23de54790c5e8bb4f3b5a1"
+    },
+    {
+      "destination": "oracle/assets/cross_domain_exposure_report.csv",
+      "source": "gs://ale-data-public/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/reference/cross_domain_exposure_reference.csv",
+      "sha256": "3645a9f7aecc0c6946d059318618a7177d0578d9ded3dc2d5fb3dabb1fb9899e"
+    },
+    {
+      "destination": "oracle/assets/policy_violations.json",
+      "source": "gs://ale-data-public/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/reference/policy_violations_reference.json",
+      "sha256": "9736bcd4300e3aae7b5b40913154499e60030c18ee23de54790c5e8bb4f3b5a1"
+    }
+  ]
+}

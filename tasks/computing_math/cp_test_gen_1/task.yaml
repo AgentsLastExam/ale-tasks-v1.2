@@ -1,0 +1,17 @@
+spec_type: core/v1
+name: cp-test-gen-1
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 1500}
+artifacts:
+  - /home/user/cp_test_gen_1/default
+artifact_include_files:
+  - output/gen.cpp
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, computing-math]
+  network_justification: Preserve the original Linux VM's network access for the solver.

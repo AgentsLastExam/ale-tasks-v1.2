@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/ddpm_CT.pth",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/ddpm_CT.pth",
+      "sha256": "a44cadcd32af2f0765e60d9b3fe67a1ceefa1f03c1e25c025fb2ef748da53aa6"
+    },
+    {
+      "destination": "image/assets/input/geometry.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/geometry.json",
+      "sha256": "e9a855d7af5a5f466c5b29ae4d18fbb081cce6ccb54603249b38d6aadac10208"
+    },
+    {
+      "destination": "image/assets/input/model_card.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/model_card.md",
+      "sha256": "c342153cf09504bc284efa1259abd9d994559bd8fa605c5fcc9bb27723358fd9"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/runtime_env/pyproject.toml",
+      "sha256": "2d4165c78a4856706f638587330209be819ea094304bd8e98fdb3cedca999c6a"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/runtime_env/uv.lock",
+      "sha256": "9e52b191069e9e915e2002d2be44e0554b231eb0f58e5dca2f29d4573385eb14"
+    },
+    {
+      "destination": "image/assets/input/sinogram.npy",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/sinogram.npy",
+      "sha256": "bb58aabbeb5b7c411a46d9259c2e1411c661b97b7a70f6956fd1a0226e731e68"
+    },
+    {
+      "destination": "image/assets/input/task_instructions.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/input/task_instructions.md",
+      "sha256": "0a1bdaebaf3ad46c67bce2eee7f075e3aac0838fcf84701d36ab0724c9dd75cd"
+    },
+    {
+      "destination": "image/assets/software/bootstrap_runtime.sh",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/software/bootstrap_runtime.sh",
+      "sha256": "85af58a2ccb7729411f220f3ed582ae0209f45f1ffcef5a2cbcde1b6e9d5ecc9",
+      "executable": true
+    },
+    {
+      "destination": "image/assets/software/python_with_runtime.sh",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/software/python_with_runtime.sh",
+      "sha256": "4d7b80e9a6eeb838932b575d0d466a66533cf89e304c66ba01ebbeb4ed7ca3a1",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/reference.npy",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/reference.7z",
+      "sha256": "6d1d70134340524dce57a9657d58ebc246be1e638f5821f899cac13c4c5d712d",
+      "format": "7z",
+      "member": "reference.npy",
+      "output_sha256": "f5310cc96bc58a7125229af334c9fe717a00feae8a9809e255eab28733e8864f"
+    },
+    {
+      "destination": "oracle/assets/reconstruction.npy",
+      "source": "gs://ale-data-public/v1.1/health_medicine/limited_angle_ct_dps_reconstruction/base/reference.7z",
+      "sha256": "6d1d70134340524dce57a9657d58ebc246be1e638f5821f899cac13c4c5d712d",
+      "format": "7z",
+      "member": "reference.npy",
+      "output_sha256": "f5310cc96bc58a7125229af334c9fe717a00feae8a9809e255eab28733e8864f"
+    },
+    {
+      "destination": "image/assets/vendor/leap_filter_sequence.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leap_filter_sequence.py",
+      "sha256": "d83294f0466509422eec59faa3714c770b584f17a456d834e15f476b4b7f6ac1"
+    },
+    {
+      "destination": "image/assets/vendor/leap_preprocessing_algorithms.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leap_preprocessing_algorithms.py",
+      "sha256": "7427e2e9fa5cfc6622b243c4220ee4d6ca09cd24039159192e5136f38b34c385"
+    },
+    {
+      "destination": "image/assets/vendor/leapctype.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leapctype.py",
+      "sha256": "7d22605b1f4048666a548a7bb4b2c9d1c9a63b20088e49fc1d302a32873691fb"
+    },
+    {
+      "destination": "image/assets/vendor/leaptorch.py",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/leaptorch.py",
+      "sha256": "abc74efc6b306932b2a4db857f8f5dc8c0ba4e963e2ac0547ac46de98c634f83"
+    },
+    {
+      "destination": "image/assets/vendor/libleapct.so",
+      "source": "https://raw.githubusercontent.com/rdi-berkeley/agents-last-exam/c53bb8d57a8cb456db207377a9901bcefb364ec1/env/packages-linux/leap-cpu-torch/vendor/libleapct.so",
+      "sha256": "124e0214dd48995e1c204964abb7629d34d3748adc12bb65fb8bc3d756ed7650"
+    }
+  ]
+}

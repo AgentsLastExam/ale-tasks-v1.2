@@ -1,0 +1,25 @@
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
+
+COPY assets/uv /usr/local/bin/uv
+COPY assets/chrome/ /opt/google/chrome/
+COPY --chown=user:user assets/input/ /home/user/ff5_public_reconstruction/base/input/
+COPY --chown=user:user assets/software/ /home/user/ff5_public_reconstruction/base/software/
+ENV PATH="/opt/cua-server/.venv/bin:/home/user/.local/bin:${PATH}"
+RUN chmod 0755 /usr/local/bin/uv /home/user/ff5_public_reconstruction/base/software/* \
+    && ln -s /opt/google/chrome/google-chrome /usr/bin/google-chrome \
+    && mkdir -p /home/user/ff5_public_reconstruction/base/output \
+    && chown -R user:user /home/user/ff5_public_reconstruction/base \
+    && uv python install 3.14.3 \
+    && uv venv --python 3.14.3 /opt/cua-server/.venv \
+    && uv pip install --python /opt/cua-server/.venv/bin/python \
+        numpy==2.4.4 pandas==3.0.2 requests==2.33.1 playwright==1.58.0 \
+        greenlet==3.3.2 pyee==13.0.1 typing-extensions==4.15.0 \
+        certifi==2026.2.25 charset-normalizer==3.4.7 idna==3.11 urllib3==2.6.3 \
+        python-dateutil==2.9.0.post0 six==1.17.0 \
+    && chown -R user:user /opt/cua-server/.venv /home/user/.cache/uv /home/user/.local
+
+USER user
+RUN UV_PROJECT_ENVIRONMENT=/tmp/ff5-build-env \
+    uv sync --python /usr/bin/python3.10 --project /home/user/ff5_public_reconstruction/base/input/runtime_env --frozen \
+    && rm -rf /tmp/ff5-build-env
+USER root

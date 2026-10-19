@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: odoo-v11-compact
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 600, agent: 7200, verify: 600}
+artifacts:
+  - C:\Users\User\odoo\odoo_compact\output
+metadata:
+  tags: [v1.1, business-finance, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM's network access.

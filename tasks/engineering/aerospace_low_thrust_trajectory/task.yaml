@@ -1,0 +1,20 @@
+spec_type: core/v1
+name: aerospace-low-thrust-trajectory
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 28800, verify: 3600}
+artifacts:
+  - /home/user/aerospace_low_thrust_trajectory/base
+artifact_include_files:
+  - output/results.json
+  - output/tier2_trajectory.npy
+  - output/tier3_trajectory.npy
+  - output/tier3_control.npy
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, engineering]
+  network_justification: Preserve the original Linux VM's network access for the solver.

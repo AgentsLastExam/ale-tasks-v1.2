@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "task": "humanoid_wbc_policy_evaluation",
+  "release_files": {
+    "input/output_schema.json": "f416f67bf830f6a3a6b9262d5ac6ce8f198bad8820016ef12748294fdbb29fae",
+    "input/policy_cases.json": "dfc7ae0f9d0da3f007b8477eec9d9f86fcd736cbb23834060926698512f63ec8",
+    "input/runtime_env/mjlab.zip": "f22a86d397ed1d84c915ff9ee1cc8df28123ae8512abb46f17ea73f59b3161f1",
+    "input/runtime_env/mjlab_env_export.txt": "28bc90d036716f1730524539c1f07ffd3ce1afea3873830f5e0c8176fe36d10b",
+    "input/runtime_env/motions-1.zip": "4012516fca3335aa90b74aea90e52ef60c3e4492b1ccd2d73d61c8a4f6b3c623",
+    "input/runtime_env/policies.zip": "8a65dee5594067198cbe82d80e5e7c89a7dc9e357284d9dff29bf82e38dc3660",
+    "input/task_brief.md": "0f727e1ad012de029ecd9989ff6c7c07b7f623cb1ef6d658ce4681eaa77191bf"
+  },
+  "reference_archive_sha256": "08d962fbda9b91c70784e71314432aa6057b05cede45c3634fcdd6b8e14f335f",
+  "reference_files": {
+    "expected_verdicts.json": "d458f6cc98e50c76afd2411f9df790e31144858b223d030f12450d1a0478d73c"
+  }
+}

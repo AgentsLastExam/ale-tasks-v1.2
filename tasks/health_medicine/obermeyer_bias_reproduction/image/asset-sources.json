@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/analysis_data.csv",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/input/analysis_data.csv",
+      "sha256": "e1d6bb00421bff5c2cf50590b686b728a624750445fe427a8a0a9b1e5d51fa50"
+    },
+    {
+      "destination": "image/assets/input/dummy_test.csv",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/input/dummy_test.csv",
+      "sha256": "0ff6512011544f9b9ba66fa0728e335747d6f38b3206ed241721772126da717b"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/input/runtime_env/pyproject.toml",
+      "sha256": "193f63604c78429a21deacbcbe7e1de98862c8f72f72f9f730d879c04c4cb7eb"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/input/runtime_env/uv.lock",
+      "sha256": "76587281483f9000ddc445a5a1ec632e09a80003466c3cbd8bc2195df05786cd"
+    },
+    {
+      "destination": "image/assets/input/task_instructions.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/input/task_instructions.md",
+      "sha256": "d7537565140a4545ffecd122a523c86eb3aeeb8f09a085838f1613ada712f440"
+    },
+    {
+      "destination": "image/assets/software/python_with_task_deps.sh",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/software/python_with_task_deps.sh",
+      "sha256": "f8215a3395c76f73970b72992a608d51b79cb87b0ec5abaa4c8ae06da6566242"
+    },
+    {
+      "destination": "verify/assets/reference_metrics.json",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/reference.7z",
+      "sha256": "f5e2b8251b65d97e414ada462007c45a9f3426a1a0f6171008e03f97b6d5c5d6",
+      "format": "7z",
+      "member": "reference_metrics.json",
+      "output_sha256": "5a469e982b9cbd6946615b5c1e42838ee820843185c6a619ebb24a24b3468123"
+    },
+    {
+      "destination": "oracle/assets/baseline_analysis_report.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/reference.7z",
+      "sha256": "f5e2b8251b65d97e414ada462007c45a9f3426a1a0f6171008e03f97b6d5c5d6",
+      "format": "7z",
+      "member": "baseline_analysis_report.md",
+      "output_sha256": "cd8705d509e8ca388546057b0273819b5adca1dba90fba86cbc240f25801cba0"
+    },
+    {
+      "destination": "oracle/assets/full_predictions.csv",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/reference.7z",
+      "sha256": "f5e2b8251b65d97e414ada462007c45a9f3426a1a0f6171008e03f97b6d5c5d6",
+      "format": "7z",
+      "member": "full_predictions.csv",
+      "output_sha256": "51fe742a724218892288fc48385c518c20349d972128ae3f1dcc03bf12861367"
+    },
+    {
+      "destination": "oracle/assets/revised_analysis_report.md",
+      "source": "gs://ale-data-public/v1.1/health_medicine/obermeyer_bias_reproduction/base/reference.7z",
+      "sha256": "f5e2b8251b65d97e414ada462007c45a9f3426a1a0f6171008e03f97b6d5c5d6",
+      "format": "7z",
+      "member": "revised_analysis_report.md",
+      "output_sha256": "fe22dc497efa8cefe949b3ab36b78c668e01b577a6214730dac0d7852d0d5554"
+    }
+  ]
+}

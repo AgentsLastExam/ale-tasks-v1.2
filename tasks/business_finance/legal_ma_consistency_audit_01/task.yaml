@@ -1,0 +1,13 @@
+spec_type: core/v1
+name: legal-ma-consistency-audit-01
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/legal_ma_consistency_audit_01/base
+artifact_include_files:
+  - output/audit_report.md
+metadata:
+  tags: [v1.1, business-finance, legal]
+  network_justification: Preserve the original Linux VM's network access.

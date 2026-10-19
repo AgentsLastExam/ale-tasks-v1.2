@@ -1,0 +1,22 @@
+spec_type: core/v1
+name: music-transcription-dorico-prelude
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 18000, verify: 1800}
+artifacts:
+  - /home/user/music_transcription/dorico_prelude/output
+artifact_include_files:
+  - transcription.pdf
+  - transcription.mid
+  - transcription.musicxml
+  - transcription.mscz
+  - transcription.mscx
+  - overview.png
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, visual-media, music-transcription]
+  network_justification: Preserve the original Linux VM's network access.

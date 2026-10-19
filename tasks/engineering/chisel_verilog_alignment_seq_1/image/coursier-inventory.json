@@ -1,0 +1,1178 @@
+[
+  {
+    "path": "com/github/luben/zstd-jni/1.5.5-10/zstd-jni-1.5.5-10.jar",
+    "size": 6749816,
+    "sha256": "9465fb23f4e95630f225d0108dbf9830cd8bf537dd6c63792eb7c9a7014151c1",
+    "sha1": "a97a4b9ea79c12402d47750955608d79456344c3",
+    "md5": "a2a17ed4a5204f112c4ca79c54de979a"
+  },
+  {
+    "path": "com/github/luben/zstd-jni/1.5.5-10/zstd-jni-1.5.5-10.pom",
+    "size": 2009,
+    "sha256": "a2422a1ec89e3cdbaf2d07fdb144cc22bd59d3ceb5819318d4ea46d38885196c",
+    "sha1": "76a0d0daec264e9089acbf5c5cc65abb9d5a7de0",
+    "md5": "2827b6c0dc23c67813b44b9531ff8731"
+  },
+  {
+    "path": "com/github/nscala-time/nscala-time_2.13/2.22.0/nscala-time_2.13-2.22.0.jar",
+    "size": 200745,
+    "sha256": "7fcdf69482982f0dd3f48b7dac27f091e3f1e3cb80eae4c7ac73890d51095c9c",
+    "sha1": "b2e5e02d63b9093efd8ec86c65d6a48fb742de65",
+    "md5": "477a8572075db4fbfd82e88e7077c1fc"
+  },
+  {
+    "path": "com/github/nscala-time/nscala-time_2.13/2.22.0/nscala-time_2.13-2.22.0.pom",
+    "size": 1788,
+    "sha256": "199b513823360a21ab8878ef8ab4629d699afae72b1d3634e478d181df8002b7",
+    "sha1": "6fe6f498677eab92191c0a53bbd3855f4ddbaeb8",
+    "md5": "786128fe987da0d87a7a8e916f2c9074"
+  },
+  {
+    "path": "com/github/plokhotnyuk/jsoniter-scala/jsoniter-scala-core_2.13/2.13.5.2/jsoniter-scala-core_2.13-2.13.5.2.jar",
+    "size": 175634,
+    "sha256": "86d9f5335dc6418a3b5ac28d2cfb6ed939236541566738df3bc0da2420d0f100",
+    "sha1": "703f31c196ef260cd0a2fa0c06fae45158ede36b",
+    "md5": "6aac98ef811c0e6cdc5010c098c07166"
+  },
+  {
+    "path": "com/github/plokhotnyuk/jsoniter-scala/jsoniter-scala-core_2.13/2.13.5.2/jsoniter-scala-core_2.13-2.13.5.2.pom",
+    "size": 2436,
+    "sha256": "6ba222a77aa073c34e7ce0c6d4b710383cab61d4b5f4bfe061c7f8189b91baff",
+    "sha1": "5c2d81d5bcefffaf62c27dbaf5619dd49502701e",
+    "md5": "570e6085e7946f47bad94c8e2b998ae1"
+  },
+  {
+    "path": "com/github/plokhotnyuk/jsoniter-scala/jsoniter-scala-core_2.13/2.13.5/jsoniter-scala-core_2.13-2.13.5.pom",
+    "size": 2434,
+    "sha256": "43ed0d2d09850e40071c2029184db973e0c9e1741e77267003285cef762ebdb2",
+    "sha1": "1cf52e7a0b8698f95afd78db515da7b5d6cc7727",
+    "md5": "0d29f52c51ef7a46a73462ffa8e2aa96"
+  },
+  {
+    "path": "com/github/scopt/scopt_2.13/4.1.0/scopt_2.13-4.1.0.jar",
+    "size": 127408,
+    "sha256": "2e5037bda974630b046794274e344273919abf4727acfcd86352617dce68f82b",
+    "sha1": "db670826c344b5c861620b0e329d86d2f9868285",
+    "md5": "02863400b63b3f3145204a344e8b2b72"
+  },
+  {
+    "path": "com/github/scopt/scopt_2.13/4.1.0/scopt_2.13-4.1.0.pom",
+    "size": 1717,
+    "sha256": "cfb5878cf5d988f0482346fd376a9122ef173a535e4ab33636dd96714c6f94e3",
+    "sha1": "121cbfac024aab7d84059d5b9c3630f60bf3478a",
+    "md5": "db0b676b728f201a7c4ef8fc3a245ee1"
+  },
+  {
+    "path": "com/lihaoyi/geny_2.13/1.0.0/geny_2.13-1.0.0.jar",
+    "size": 85362,
+    "sha256": "078af5bf405bbf41d6eca6441b2bcd282551d054c47acf4f949b6c983063b117",
+    "sha1": "4397ff582915d11540aec997c4e2fb768b5a8fed",
+    "md5": "a9390f124f42766b3b72f7aaaaa8d407"
+  },
+  {
+    "path": "com/lihaoyi/geny_2.13/1.0.0/geny_2.13-1.0.0.pom",
+    "size": 1503,
+    "sha256": "0d76bce68c054ec85fec68694ffad4faa62129f0b647466be200cba41f4370d6",
+    "sha1": "b72d77a7f3213514932896e29a31592b2ca8e296",
+    "md5": "f03c97c991a7655d6d51f880a3b89cdf"
+  },
+  {
+    "path": "com/lihaoyi/os-lib_2.13/0.9.1/os-lib_2.13-0.9.1.pom",
+    "size": 1834,
+    "sha256": "fcf0eb15130230e5f78dd54b8b25a9d1cef2e091e1d16b44ec7f1c9eef5ab106",
+    "sha1": "7594a74db92fc88e6cbee477b9d3afb644f261a7",
+    "md5": "dc22b1c31f4a147ad7c5b121d88daa51"
+  },
+  {
+    "path": "com/lihaoyi/os-lib_2.13/0.9.2/os-lib_2.13-0.9.2.jar",
+    "size": 367336,
+    "sha256": "814edf957545fd952e97a772d850643516acc18000119ad566c03368c43c60f2",
+    "sha1": "79cd415eb0d2337002c4aa888fd47d12aa860559",
+    "md5": "deb18296fbcd86f0577a09f7084050b2"
+  },
+  {
+    "path": "com/lihaoyi/os-lib_2.13/0.9.2/os-lib_2.13-0.9.2.pom",
+    "size": 1834,
+    "sha256": "cbc105372916ea3fb597ad16236ea0895dc501e7aa086618de0f2bab6ef176dc",
+    "sha1": "b61e6e910c28dc0d4cc43c9e0857ae9a69825c2e",
+    "md5": "2888854420ccf7e87e2873ddf71979fb"
+  },
+  {
+    "path": "com/lihaoyi/sourcecode_2.13/0.3.1/sourcecode_2.13-0.3.1.jar",
+    "size": 119360,
+    "sha256": "0e663be9a6c81e9515bdd07c04831397e38ea648a211e85ad005300fe840a03d",
+    "sha1": "dd126526e346a1bd5b213f1f8850458b0720abaf",
+    "md5": "c8001189845020804687ee654121620b"
+  },
+  {
+    "path": "com/lihaoyi/sourcecode_2.13/0.3.1/sourcecode_2.13-0.3.1.pom",
+    "size": 1908,
+    "sha256": "d1f068ae52eae497ebb876c5d42ea80662b2fe6bc31f0526631b29b3d9e7c887",
+    "sha1": "46ac0e5a92c6af47dd39e6fc2860217e5a19a0a9",
+    "md5": "ad3c942facedcfac46d1b7671f07fde6"
+  },
+  {
+    "path": "com/lihaoyi/ujson_2.13/3.1.0/ujson_2.13-3.1.0.jar",
+    "size": 240608,
+    "sha256": "dd34c47a41d005d0e0ca947e208a20fbc136ea02357333392ba9ba6a96beb1c7",
+    "sha1": "6788834810db71dc31a1445d2b8f262cc29ab3fa",
+    "md5": "5d1796d322a5cab3e7cc83cd781dc8d5"
+  },
+  {
+    "path": "com/lihaoyi/ujson_2.13/3.1.0/ujson_2.13-3.1.0.pom",
+    "size": 1799,
+    "sha256": "0c6906166ddc54607d60977ef8c380a9c4ab98d245e5147c62752b2123bf3b73",
+    "sha1": "6e718c57dfd62b781f12579df98874bba4bc0c1c",
+    "md5": "3df7b97372c4defe07cfc8c5b53531e2"
+  },
+  {
+    "path": "com/lihaoyi/upack_2.13/3.1.0/upack_2.13-3.1.0.jar",
+    "size": 110570,
+    "sha256": "95d22fef52254a6ea3ddabec144dd01ed6d9046b02cf5b124b89cf3627e8869a",
+    "sha1": "1c0750374f7538ccfa9b111e77368945401c06c9",
+    "md5": "2010bba6eb40c213c11708f6f0629a4a"
+  },
+  {
+    "path": "com/lihaoyi/upack_2.13/3.1.0/upack_2.13-3.1.0.pom",
+    "size": 1799,
+    "sha256": "3ce48d363a431d71256596dba59dbaaaff96b4751d093b5df4851c870d124422",
+    "sha1": "3d976e453b350a04db9e449c2d17ee53ef621327",
+    "md5": "af06bba519f37a08112f23cdcba6386d"
+  },
+  {
+    "path": "com/lihaoyi/upickle-core_2.13/3.1.0/upickle-core_2.13-3.1.0.jar",
+    "size": 205712,
+    "sha256": "39c52652da329751ed4bb05c62053ff91b1d86c3b06c9488b7f6bfd0d2e05feb",
+    "sha1": "96fecea74a3bb69890ec43e38bb615d18c16b307",
+    "md5": "ac8ad0be551feb30496f5992bc07863e"
+  },
+  {
+    "path": "com/lihaoyi/upickle-core_2.13/3.1.0/upickle-core_2.13-3.1.0.pom",
+    "size": 1812,
+    "sha256": "325000c224fc72714bf369c5e7863ce7fedcfb480c0a9e854c5a2a5d933a7d96",
+    "sha1": "11326866b3beffa8736d9ca6473ed84d36e55047",
+    "md5": "6c6f6cde5d1ec2979bd8ba0fcf8b751d"
+  },
+  {
+    "path": "com/lihaoyi/upickle-implicits_2.13/3.1.0/upickle-implicits_2.13-3.1.0.jar",
+    "size": 245064,
+    "sha256": "b504db94ec69487b1460e3e97cc7cfdab7960d219d5724bb62d31c044f29d5df",
+    "sha1": "a30ecfcf79f9ce809cb6163a23924145f2e7ed60",
+    "md5": "9658bb068add4254519a36ea72a2a2b2"
+  },
+  {
+    "path": "com/lihaoyi/upickle-implicits_2.13/3.1.0/upickle-implicits_2.13-3.1.0.pom",
+    "size": 2262,
+    "sha256": "b972611267603da1021a981143c4be8db5f524f9dda9cd3f5059854c85e9dc9e",
+    "sha1": "c66039a7a2111986dd495c28dea33b2e8dc65b90",
+    "md5": "8075e7e431f702639d3158ee5abdd3ec"
+  },
+  {
+    "path": "com/lihaoyi/upickle_2.13/3.1.0/upickle_2.13-3.1.0.jar",
+    "size": 114894,
+    "sha256": "9c00332462f16ccaf2f49fcd31af2040b28f0329200d02c7817e8c0841d28ebc",
+    "sha1": "17bdfe9051e5f847172348930df7bfabb5fcfdd2",
+    "md5": "28fa2d0d618754fd3232f531a3fdba7e"
+  },
+  {
+    "path": "com/lihaoyi/upickle_2.13/3.1.0/upickle_2.13-3.1.0.pom",
+    "size": 2795,
+    "sha256": "80eefbf838ce8d79650092bf63317e65bf7bf8be4d978190eb064f26ff5721ac",
+    "sha1": "8db732a967d2a99ff9c55f2b6df7077fe1ee454b",
+    "md5": "d9a4affa50190f0b091df47f2ffa9a41"
+  },
+  {
+    "path": "com/outr/moduload_2.13/1.1.7/moduload_2.13-1.1.7.jar",
+    "size": 9645,
+    "sha256": "53bdf91631e018b2cbb3a96151d34576d8c7551288a398444fc4ce6e1fbdbea1",
+    "sha1": "566494fa1f20f9cb90f7aa39cd78831e5f2ac7bf",
+    "md5": "7294162117924e5d5d67b407356693ca"
+  },
+  {
+    "path": "com/outr/moduload_2.13/1.1.7/moduload_2.13-1.1.7.pom",
+    "size": 1887,
+    "sha256": "fd57c4dcc9e1ffee828594e41472286b1c7391c686448f69a2c4ca40eff60673",
+    "sha1": "b61f960b56f1ec01cde5dcdda81cececbbf2dc65",
+    "md5": "6bf872974a0f33c0b1bd0a648cefe891"
+  },
+  {
+    "path": "com/outr/perfolation_2.13/1.2.9/perfolation_2.13-1.2.9.jar",
+    "size": 62101,
+    "sha256": "cdf192a807103ea0e26d3b16b2fe316bef4cb7f1a4c3d0cc80b9955a93f4eb4f",
+    "sha1": "a49dbe9874f5e7729ab52f10f05d3c2a905e42d3",
+    "md5": "dea86519381c82b73064fb995a3e78cb"
+  },
+  {
+    "path": "com/outr/perfolation_2.13/1.2.9/perfolation_2.13-1.2.9.pom",
+    "size": 1498,
+    "sha256": "18e65e431c617e3040cc6d9796c3cddf032850e7fba97a2a21fd28d46425cd3b",
+    "sha1": "40cb92dada036f104463c721288689f094f4e88b",
+    "md5": "28c28c6c83d6d453160cdda57158f417"
+  },
+  {
+    "path": "com/outr/scribe_2.13/3.13.0/scribe_2.13-3.13.0.jar",
+    "size": 483251,
+    "sha256": "7ab781667feef71f3da9f9170efea06771e324d7ebcfde5e1e77144550bda4e8",
+    "sha1": "fd7be17a5acc96b3657e32207058eba537e314ae",
+    "md5": "21e8d579d00ec655ce703fb991f1dde9"
+  },
+  {
+    "path": "com/outr/scribe_2.13/3.13.0/scribe_2.13-3.13.0.pom",
+    "size": 2393,
+    "sha256": "6afeaeed4c990487c0a3dcb6be00b57570dc46f886474c45dcdf5edaf8a73540",
+    "sha1": "6f6fcdb0bb45c26abff8e0db01bb4b5797b7c6ed",
+    "md5": "9deaf7459d5cf47577dfc70cb92a176e"
+  },
+  {
+    "path": "com/thoughtworks/paranamer/paranamer-parent/2.8/paranamer-parent-2.8.pom",
+    "size": 11540,
+    "sha256": "f094f01c1b5bd2a28d27063291a6dc20ea99d8209c037c990264396bcc08f7cd",
+    "sha1": "cf6b4b41703c178819e00e85cc013aea531cea31",
+    "md5": "326b455432c70a024d320e78fa7ff0f0"
+  },
+  {
+    "path": "com/thoughtworks/paranamer/paranamer/2.8/paranamer-2.8.jar",
+    "size": 34654,
+    "sha256": "688cb118a6021d819138e855208c956031688be4b47a24bb615becc63acedf07",
+    "sha1": "619eba74c19ccf1da8ebec97a2d7f8ba05773dd6",
+    "md5": "f213c72b67d4850f17a4a3e9064904de"
+  },
+  {
+    "path": "com/thoughtworks/paranamer/paranamer/2.8/paranamer-2.8.pom",
+    "size": 5274,
+    "sha256": "d5db404de0552d8dce641621132da55539d5125c3152bfec4043a16526d93856",
+    "sha1": "b0351723bce3a9e06bed96f732d8edaffbfc1ec2",
+    "md5": "3c9575633cbeae98aee54ec39d710b9c"
+  },
+  {
+    "path": "commons-io/commons-io/2.15.0/commons-io-2.15.0.jar",
+    "size": 500628,
+    "sha256": "a328dad730921d197b6a9b195dffa00e41c974c2dac8fe37e84d31706bca7792",
+    "sha1": "5c3c2db10f6f797430a7f9c696b4d1273768c924",
+    "md5": "125a9d3dc2477b10cc6fa6e89c699e81"
+  },
+  {
+    "path": "commons-io/commons-io/2.15.0/commons-io-2.15.0.pom",
+    "size": 21643,
+    "sha256": "297e85b6157de74bd6550b1af5f4696535b2ea76d805e9eb2300cf06dcc4fb9c",
+    "sha1": "f92b5e47290ee4231dc30224beaf1d2b91b3bd17",
+    "md5": "708f4a786a75f36844f402009946cb1a"
+  },
+  {
+    "path": "dev/dirs/directories/26/directories-26.jar",
+    "size": 14239,
+    "sha256": "6d18fe25aa30b7e08b908cd21151d8f96e22965c640acd7751add9bbfe6137d4",
+    "sha1": "a7fef4c8ef0831ba9ab5c029f04f6cd42d68ea18",
+    "md5": "0887bebfd3fedac728d3cf7579f4079a"
+  },
+  {
+    "path": "dev/dirs/directories/26/directories-26.pom",
+    "size": 1797,
+    "sha256": "fc8de7fc66b072f4f6d5b36febbb99c750c6ef92715625f5a3d8499405a94682",
+    "sha1": "61e172dd6bd8e560b4eaf2e8d689b9f584e1fcf8",
+    "md5": "347534b12d71fa19c33f057fe9e26d24"
+  },
+  {
+    "path": "io/get-coursier/coursier-cache_2.13/2.1.8/coursier-cache_2.13-2.1.8.jar",
+    "size": 441834,
+    "sha256": "1074ca0717d743296d8d4eec1206eb9a74cb31aa76abf307931da8fe4ac02067",
+    "sha1": "9f1b598720dcee024b41e711861cfd104eaaa405",
+    "md5": "fe93905a9d27b8f844d2dbbaba24dbec"
+  },
+  {
+    "path": "io/get-coursier/coursier-cache_2.13/2.1.8/coursier-cache_2.13-2.1.8.pom",
+    "size": 3543,
+    "sha256": "676d61b80fbd3ff468bbfc8273eafe0190667375945d296ba5ed89c211a10088",
+    "sha1": "7bab14ff964a49c129fd5ff72af8c13de1bc9c3c",
+    "md5": "9c94b21e128987ff0a85ca728f9ab9cc"
+  },
+  {
+    "path": "io/get-coursier/coursier-core_2.13/2.1.8/coursier-core_2.13-2.1.8.jar",
+    "size": 1356411,
+    "sha256": "0c83986214f80d6ae47c93884b982539feb7d07b0abf4714821d2144ea0e1378",
+    "sha1": "a60ccd585e5e1b817a3e2bbafb980c1bf05de8d8",
+    "md5": "9df4533e3599c49655d3e03ffd76a077"
+  },
+  {
+    "path": "io/get-coursier/coursier-core_2.13/2.1.8/coursier-core_2.13-2.1.8.pom",
+    "size": 2309,
+    "sha256": "d3a077091592acbeffb663ae568c9e1614ff07f6409ff899174b59479e3fa73f",
+    "sha1": "199304c55504dd8d409b45b8b19483a6beb2cef7",
+    "md5": "bd5fed493d5d45ff147a20586ace0a25"
+  },
+  {
+    "path": "io/get-coursier/coursier-proxy-setup/2.1.8/coursier-proxy-setup-2.1.8.jar",
+    "size": 6831,
+    "sha256": "6898f545052f8ca57e21d09edc4e15eefb5c729f7f2e4a726cf3a88478ec5d98",
+    "sha1": "8d57a1dd5df8136f3dd8de1c95934f1e76e37a2c",
+    "md5": "3bc1ac6140ee26aadbd85bbb99ab3efd"
+  },
+  {
+    "path": "io/get-coursier/coursier-proxy-setup/2.1.8/coursier-proxy-setup-2.1.8.pom",
+    "size": 1339,
+    "sha256": "0cef431d50876082f8824d4557fe6a23396814675649f92062bff15edc8183e4",
+    "sha1": "bc9205f1c3e84e50dcc289208d5ab4fdb6f5fcd0",
+    "md5": "aa9d1922f3a58452e8229c8b6ca369eb"
+  },
+  {
+    "path": "io/get-coursier/coursier-util_2.13/2.1.8/coursier-util_2.13-2.1.8.jar",
+    "size": 563972,
+    "sha256": "f98c2a3dedcaf87873990bc0df49cc1c70202211e96dc76813ed50bcc49ad085",
+    "sha1": "f23339f84682be3f3aa797ed9fa190a20c807223",
+    "md5": "d0e994d0d47da736c98961995fe55844"
+  },
+  {
+    "path": "io/get-coursier/coursier-util_2.13/2.1.8/coursier-util_2.13-2.1.8.pom",
+    "size": 2151,
+    "sha256": "c4184d637da47411b1b55e8e653f62733f60873d91a5666096e6fe42415f46f8",
+    "sha1": "b8e78691296914e0510d421ba3c6cae509396fa0",
+    "md5": "04e9dfbe5b6743401fd39ec4abd27800"
+  },
+  {
+    "path": "io/get-coursier/coursier_2.13/2.1.8/coursier_2.13-2.1.8.jar",
+    "size": 1106801,
+    "sha256": "530c50e3a81e24e7ff4305ea8f637db378526c31f4d9474836a785da604ecd6e",
+    "sha1": "111676b4ac8ceba9dbf8757ef01db30da432f597",
+    "md5": "b03ae6b27a834c6a38b9013625bf747a"
+  },
+  {
+    "path": "io/get-coursier/coursier_2.13/2.1.8/coursier_2.13-2.1.8.pom",
+    "size": 2949,
+    "sha256": "f5ddd507110891daa9f800ba92da6ef2df68b7048d4ec069211a2c10e216e06f",
+    "sha1": "b7bf46ae1723fc27c72e0a0a065932ae1e738c15",
+    "md5": "765f00459c1ea8206a8979d596a0c5d3"
+  },
+  {
+    "path": "io/get-coursier/jniutils/windows-jni-utils/0.3.3/windows-jni-utils-0.3.3.jar",
+    "size": 82498,
+    "sha256": "ab68efcf162355e20007b238d8108b7ffec0c06b467ee44cbb44ec3f8ac3a7e6",
+    "sha1": "dd87ff786d7017e60db771f5280ac0a91ee25238",
+    "md5": "c90965e6f663b1b9d237ee8c12c54ed7"
+  },
+  {
+    "path": "io/get-coursier/jniutils/windows-jni-utils/0.3.3/windows-jni-utils-0.3.3.pom",
+    "size": 1312,
+    "sha256": "ad53900f92683f3714be442ecb464421a5f8fa2890c1a91b1fbe3e0ecd62914b",
+    "sha1": "aff598463d9aa83553707eb80a8497a43af64b39",
+    "md5": "e716bec3b97509166999ee59e53814b1"
+  },
+  {
+    "path": "io/github/alexarchambault/concurrent-reference-hash-map/1.1.0/concurrent-reference-hash-map-1.1.0.jar",
+    "size": 27116,
+    "sha256": "552707982209afb9feffdccb2e73cc4681a1353e34a47df1bf643d1d2e0a2f61",
+    "sha1": "712a20adc0fd0fed951d863d1f28ed00c3b303b1",
+    "md5": "22fe58196ee5bde4cf0ace3fb7506a3f"
+  },
+  {
+    "path": "io/github/alexarchambault/concurrent-reference-hash-map/1.1.0/concurrent-reference-hash-map-1.1.0.pom",
+    "size": 1557,
+    "sha256": "21096686f9964694db1b8f16f471c3b9b8fb278e390950fac683760c4a6f0816",
+    "sha1": "22478372c9f70dc558da2bec1325c8e23fffa343",
+    "md5": "3a5c97979b819386122f83ff555b3590"
+  },
+  {
+    "path": "io/github/alexarchambault/data-class_2.13/0.2.6/data-class_2.13-0.2.6.jar",
+    "size": 58017,
+    "sha256": "2ed5882d03653438b52bee6a145bca84a95fe363f49afd06b9b92b5e7117afb5",
+    "sha1": "c59609aca7d1f7ac7b74373af88b765820a3f3fd",
+    "md5": "1a2dbdd18385e863cec7987947a457d9"
+  },
+  {
+    "path": "io/github/alexarchambault/data-class_2.13/0.2.6/data-class_2.13-0.2.6.pom",
+    "size": 2250,
+    "sha256": "2e4ca63ff68a1ab6aec9dc093bd1ae3dbdf3c6b9b63b046f7ea8d441419d7e08",
+    "sha1": "dd0a0011687c943a07bb1babeab8527cb51ec0c6",
+    "md5": "bfa41783f49e63ab92db9ec69a32ba4e"
+  },
+  {
+    "path": "io/github/alexarchambault/windows-ansi/windows-ansi/0.0.5/windows-ansi-0.0.5.jar",
+    "size": 2948,
+    "sha256": "f9acb082199470d4ca9165b36a4544ee9402ba09964476ba9710cd9ca4c41f69",
+    "sha1": "8ebd4736b4892e4fb84b1954ecf4f5e25dd32abc",
+    "md5": "a79f1b1045bafe773cfa6b5c0eeced55"
+  },
+  {
+    "path": "io/github/alexarchambault/windows-ansi/windows-ansi/0.0.5/windows-ansi-0.0.5.pom",
+    "size": 1695,
+    "sha256": "fcb67aff7c280058529e66216a630b633b201ebb911602c8edbdc08012492482",
+    "sha1": "af5be8c95b98b52e044cbc41e08a461fcb39b6e3",
+    "md5": "ea1a61db7b555092e92b8d40113e97af"
+  },
+  {
+    "path": "io/github/java-diff-utils/java-diff-utils-parent/4.12/java-diff-utils-parent-4.12.pom",
+    "size": 10094,
+    "sha256": "d811cf9f118cc2cad130c9427ad55c174d4c0a6f1a00ac1ae1c9bcbec5c44b19",
+    "sha1": "d03431293d9a3771696840bab5696a47d296be8e",
+    "md5": "1815638a38dca3859bf9874a3e71841e"
+  },
+  {
+    "path": "io/github/java-diff-utils/java-diff-utils/4.12/java-diff-utils-4.12.jar",
+    "size": 72305,
+    "sha256": "9990a2039778f6b4cc94790141c2868864eacee0620c6c459451121a901cd5b5",
+    "sha1": "1a712a91324d566eef39817fc5c9980eb10c21db",
+    "md5": "2bab3395dcfe2ea5b092ad646ca899d3"
+  },
+  {
+    "path": "io/github/java-diff-utils/java-diff-utils/4.12/java-diff-utils-4.12.pom",
+    "size": 2665,
+    "sha256": "c26e097edc8ec6805d1319817d23d4e496cc1015cc55dc5202112d8f6a9165fc",
+    "sha1": "1b6392edab01a816427b84396aad4fe9a6899b3e",
+    "md5": "b865bd522fada6956b6a4c0009182c56"
+  },
+  {
+    "path": "javax/inject/javax.inject/1/javax.inject-1.jar",
+    "size": 2497,
+    "sha256": "91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff",
+    "sha1": "6975da39a7040257bd51d21a231b76c915872d38",
+    "md5": "289075e48b909e9e74e6c915b3631d2e"
+  },
+  {
+    "path": "javax/inject/javax.inject/1/javax.inject-1.pom",
+    "size": 612,
+    "sha256": "943e12b100627804638fa285805a0ab788a680266531e650921ebfe4621a8bfa",
+    "sha1": "b8e00a8a0deb0ebef447570e37ff8146ccd92cbe",
+    "md5": "9df3d5f8c6041d84ae7ac6b7bbd2ebc1"
+  },
+  {
+    "path": "jline/jline/2.14.6/jline-2.14.6.jar",
+    "size": 268780,
+    "sha256": "97d1acaac82409be42e622d7a54d3ae9d08517e8aefdea3d2ba9791150c2f02d",
+    "sha1": "c3aeac59c022bdc497c8c48ed86fa50450e4896a",
+    "md5": "480423551649bc6980b43f09e4717272"
+  },
+  {
+    "path": "jline/jline/2.14.6/jline-2.14.6.pom",
+    "size": 19892,
+    "sha256": "1df7b6f08dfb81a268d6b93b659a6a9e389c5d8c32bdf0754238ba6483a4e982",
+    "sha1": "378c8caace8e1e65314477420d9734373cf29531",
+    "md5": "0bedaa3e8599ff116d0694a631e5b744"
+  },
+  {
+    "path": "joda-time/joda-time/2.10.1/joda-time-2.10.1.jar",
+    "size": 640724,
+    "sha256": "d269671656767e05a58dd634cbafc36ed70d417220b058d11c0d88dfd281616d",
+    "sha1": "9ac3dbf89dbf2ee385185dd0cd3064fe789efee0",
+    "md5": "488e6b287cde4fe6142c0da65495ab63"
+  },
+  {
+    "path": "joda-time/joda-time/2.10.1/joda-time-2.10.1.pom",
+    "size": 36525,
+    "sha256": "e08642595c4829f606038a8caa9b8561e42e6f3d4d551c3cd830a3171d9c2543",
+    "sha1": "946b6f9ef0a5722965278d1c42fe984c8a72af85",
+    "md5": "d93327e0e40412fa2dca781cc9cbf5e7"
+  },
+  {
+    "path": "net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar",
+    "size": 1879325,
+    "sha256": "66d4f819a062a51a1d5627bffc23fac55d1677f0e0a1feba144aabdd670a64bb",
+    "sha1": "1200e7ebeedbe0d10062093f32925a912020e747",
+    "md5": "bd2e5bc6b4b020c2d9a6e17a8e9bcef1"
+  },
+  {
+    "path": "net/java/dev/jna/jna/5.13.0/jna-5.13.0.pom",
+    "size": 2030,
+    "sha256": "f515c2578178f45247ecca7a9e1db109531b1c42f2424e253ceeb0f6b8d42374",
+    "sha1": "b7cc05a5394544befc936c39080a93cc8c1e082e",
+    "md5": "3eca721e718ce2c5c8e2e1baee84dc86"
+  },
+  {
+    "path": "net/jcazevedo/moultingyaml_2.13/0.4.2/moultingyaml_2.13-0.4.2.jar",
+    "size": 314048,
+    "sha256": "a304da2389f760f1a36513d8b10ba546d50243cf0b94415ea2a76906114d7197",
+    "sha1": "0b8c1c4dbe983a73696662d014fe8ff47362126e",
+    "md5": "6e0dc2aa5b580f6e947f3c8e79fa0767"
+  },
+  {
+    "path": "net/jcazevedo/moultingyaml_2.13/0.4.2/moultingyaml_2.13-0.4.2.pom",
+    "size": 2245,
+    "sha256": "5f09877bdfbaeb4d9246444c43962956a029d1b48118a26ca9032769a347cdfe",
+    "sha1": "714059f188c47c93fe0226dc72fcfbe1c05747ea",
+    "md5": "81df9f51dd40054d4ed8bd1fdb30305e"
+  },
+  {
+    "path": "org/apache/apache/23/apache-23.pom",
+    "size": 18422,
+    "sha256": "bc10624e0623f36577fac5639ca2936d3240ed152fb6d8d533ab4d270543491c",
+    "sha1": "0404949e96725e63a10a6d8f9d9b521948d170d5",
+    "md5": "299e015affdc6b789dab3a2f72c73fef"
+  },
+  {
+    "path": "org/apache/apache/27/apache-27.pom",
+    "size": 20363,
+    "sha256": "b2b0fc69e22a650c3892f1c366d77076f29575c6738df4c7a70a44844484cdf9",
+    "sha1": "ea179482b464bfc8cac939c6d6e632b6a8e3316b",
+    "md5": "c93366abaffa195103024289f1d9cbad"
+  },
+  {
+    "path": "org/apache/apache/30/apache-30.pom",
+    "size": 23241,
+    "sha256": "63dd4a393a9c0dfcb314efe83871a41d243bc8d200cbc7f2d197f30da78239d8",
+    "sha1": "8ec9c23c01b89c7c704fea3fc4822c4de4c02430",
+    "md5": "8df77a08c3db9d62ee8a93f2c74eb94f"
+  },
+  {
+    "path": "org/apache/apache/6/apache-6.pom",
+    "size": 12796,
+    "sha256": "12edb5096e13f40c362d0bd40902589fa9586505123fa26799ce50b116fa5bb3",
+    "sha1": "70e78921afc16d914e65611d18ab1b2d6cb20e57",
+    "md5": "e6132c75de59191a24dd63a95a9bce52"
+  },
+  {
+    "path": "org/apache/commons/commons-compress/1.24.0/commons-compress-1.24.0.jar",
+    "size": 1076223,
+    "sha256": "fbf2c5d275e513c08f4e4fb539726dbf3ac2142af956ba93efb983244f0c36bd",
+    "sha1": "b4b1b5a3d9573b2970fddab236102c0a4d27d35e",
+    "md5": "a99bcb4c7967d685eeecaa814b9a902d"
+  },
+  {
+    "path": "org/apache/commons/commons-compress/1.24.0/commons-compress-1.24.0.pom",
+    "size": 21798,
+    "sha256": "835aa66532c7aa5ec6e85f85289d8d3faada0c698b98b9b1a410b8a5499c30c5",
+    "sha1": "7aed3b6026a9177fa638c33e419ac57f7b10143f",
+    "md5": "a1f2fef9922d7138446ac1fb4f4b52f3"
+  },
+  {
+    "path": "org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar",
+    "size": 587402,
+    "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e",
+    "sha1": "c6842c86792ff03b9f1d1fe2aab8dc23aa6c6f0e",
+    "md5": "19fe50567358922bdad277959ea69545"
+  },
+  {
+    "path": "org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.pom",
+    "size": 30660,
+    "sha256": "82d31f1dcc4583effd744e979165b16da64bf86bca623fc5d1b03ed94f45c85a",
+    "sha1": "302d01a9279f7a400b1e767be60f12c02a5cf513",
+    "md5": "51f828b51a27ae904e020f679d8f8ce0"
+  },
+  {
+    "path": "org/apache/commons/commons-parent/52/commons-parent-52.pom",
+    "size": 79273,
+    "sha256": "75dbe8f34e98e4c3ff42daae4a2f9eb4cbcd3b5f1047d54460ace906dbb4502e",
+    "sha1": "004ee86dedc66d0010ccdc29e5a4ce014c057854",
+    "md5": "a0e09ea0dda826521484c08175ff6484"
+  },
+  {
+    "path": "org/apache/commons/commons-parent/54/commons-parent-54.pom",
+    "size": 81895,
+    "sha256": "000d8187952b223702fde296df799563f35de82ce72adb4e7bf157342378fbe3",
+    "sha1": "1f0bb4fa26349c91fea72fd70f731f752d3bde3b",
+    "md5": "946523616772fff0682f68796b5be167"
+  },
+  {
+    "path": "org/apache/commons/commons-parent/61/commons-parent-61.pom",
+    "size": 80545,
+    "sha256": "d3ec2d358481fe51260c135bb60fa5211c2f5e185a14ea7f78d03a16bd9098d7",
+    "sha1": "018672c655ff005d7962a59c74f93b2f31f27386",
+    "md5": "0d2fdf9ba65da5ad73052a752bdceeda"
+  },
+  {
+    "path": "org/apache/commons/commons-parent/64/commons-parent-64.pom",
+    "size": 77957,
+    "sha256": "6f19638994e8357b4ed734696f992057efaafa1235673998133299798e2ccddb",
+    "sha1": "aec2c7e06fc7ab9271cd4d076e8251df6a0d55da",
+    "md5": "5c615f6756bd2c29b7fb21455b2fb379"
+  },
+  {
+    "path": "org/apache/commons/commons-text/1.10.0/commons-text-1.10.0.jar",
+    "size": 238400,
+    "sha256": "770cd903fa7b604d1f7ef7ba17f84108667294b2b478be8ed1af3bffb4ae0018",
+    "sha1": "3363381aef8cef2dbc1023b3e3a9433b08b64e01",
+    "md5": "4afc9bfa2d31dbf7330c98fcc954b892"
+  },
+  {
+    "path": "org/apache/commons/commons-text/1.10.0/commons-text-1.10.0.pom",
+    "size": 20824,
+    "sha256": "388dd52348ba1842aa38aeb897c91d270b14661eb875a20fd98031535ab27567",
+    "sha1": "562cb856b03d90bbc38ccdb52831293e47e371ec",
+    "md5": "10db2ebbde78f4b08b379576da505d2f"
+  },
+  {
+    "path": "org/apache/geronimo/genesis/genesis-default-flava/2.0/genesis-default-flava-2.0.pom",
+    "size": 17810,
+    "sha256": "08e6e146f4e245266dff9dd800b12875dd2367d3f67a34ab660a126c811215f8",
+    "sha1": "3ad9b678150869f27aa7f92fb5359da79c74cda5",
+    "md5": "c2ed916e667462d05f198b38be5cc363"
+  },
+  {
+    "path": "org/apache/geronimo/genesis/genesis-java5-flava/2.0/genesis-java5-flava-2.0.pom",
+    "size": 5483,
+    "sha256": "e7c5358bbbbc27daa5b327f63bc12650a75ddc9f9ac6d4bfa12789be1f2c29db",
+    "sha1": "045137568f17802240e75e9776c9d7d948f9673a",
+    "md5": "4f292dbfd262d041dc2a0155b1cde597"
+  },
+  {
+    "path": "org/apache/geronimo/genesis/genesis/2.0/genesis-2.0.pom",
+    "size": 18418,
+    "sha256": "b9ed2f9dd434631158d77308ee5648622c229ccece1722c5e377a4296923dae6",
+    "sha1": "8d7ac66279bb3dce6f19e43a68d9e761c40b7aa3",
+    "md5": "2e9cba3923c1cf12e88f7587f421126c"
+  },
+  {
+    "path": "org/apache/xbean/xbean-reflect/3.7/xbean-reflect-3.7.jar",
+    "size": 148098,
+    "sha256": "104e5e9bb5a669f86722f32281960700f7ec8e3209ef51b23eb9b6d23d1629cb",
+    "sha1": "6072a967ec936b3bb25b421d8eca07dd750219fd",
+    "md5": "b77f0c9914e56547409e65137acba9eb"
+  },
+  {
+    "path": "org/apache/xbean/xbean-reflect/3.7/xbean-reflect-3.7.pom",
+    "size": 5092,
+    "sha256": "9795c15322c5d19af336eebd9e164fa7d5897c4b004a7d66e21635a173e748a9",
+    "sha1": "c0ade23ea098a70947671b7f612112f133b1dc98",
+    "md5": "fe4132c12c8e2ada9f8eb77b2b7c3f5c"
+  },
+  {
+    "path": "org/apache/xbean/xbean/3.7/xbean-3.7.pom",
+    "size": 15438,
+    "sha256": "ea717132de8404b62fc9097a1f3215c705d525d457be9a5f12653adc68c33ab7",
+    "sha1": "7535d6499940c84ce0af8124ea57d3cfd4b2989b",
+    "md5": "7994d39b952fe6299929401d2151d86b"
+  },
+  {
+    "path": "org/chipsalliance/chisel_2.13/6.5.0/chisel_2.13-6.5.0.jar",
+    "size": 5104924,
+    "sha256": "187ca3152a11054cddf5d4d17002f1901feb680726270714666dee3bd6f69c76",
+    "sha1": "bf8f3d36d059bc4729ccdc02340cc20c72f6c349",
+    "md5": "f41acba4974fdca78ae7d45f0ce99194"
+  },
+  {
+    "path": "org/chipsalliance/chisel_2.13/6.5.0/chisel_2.13-6.5.0.pom",
+    "size": 3960,
+    "sha256": "82fa906d46f8ce97eb93b27bd28fb099344b2b91d737d3e01123204f126e2287",
+    "sha1": "71fa471ef7538ba1f90906b1297f1c069564ebef",
+    "md5": "4f90536fd647c4afcb1305bda132126e"
+  },
+  {
+    "path": "org/chipsalliance/firtool-resolver_2.13/1.3.0/firtool-resolver_2.13-1.3.0.jar",
+    "size": 23881,
+    "sha256": "c6cf214fb53b83fff73e082b6752eab53dc67c987bbece87461600e9c0e8ad38",
+    "sha1": "94045850f8ef64451312be70ea4400a1f3b3f94b",
+    "md5": "157f59318891194b8299cf3b3514ece2"
+  },
+  {
+    "path": "org/chipsalliance/firtool-resolver_2.13/1.3.0/firtool-resolver_2.13-1.3.0.pom",
+    "size": 2226,
+    "sha256": "8ea494ce40a7bdb5764103be72aa3a66cf28231f4c0ad365a74b587080e79dc7",
+    "sha1": "27115d05ae13723c09946234c21ff98d5edf0439",
+    "md5": "91e3bbd7a10b327b6a79fd10b4b9e931"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-archiver/4.9.0/plexus-archiver-4.9.0.jar",
+    "size": 224611,
+    "sha256": "094d7eed03f8610cf149cade0340a5b2a55935dc77864e29f959c9e46a68a03e",
+    "sha1": "eb993f6e795104f3a8893073a129e25660e6ce90",
+    "md5": "024d8608a93802d81c5bf083c5b4a30a"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-archiver/4.9.0/plexus-archiver-4.9.0.pom",
+    "size": 5792,
+    "sha256": "ff107a37846c05b6f947ac64f930059221d411bb8196e0cd74973f1719fe4a00",
+    "sha1": "4eb6c34938326715e0c1bf8227ddff07212a9537",
+    "md5": "22e31d5b295f7aebb93708ba062d0bad"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-classworlds/2.6.0/plexus-classworlds-2.6.0.jar",
+    "size": 52873,
+    "sha256": "52f77c5ec49f787c9c417ebed5d6efd9922f44a202f217376e4f94c0d74f3549",
+    "sha1": "8587e80fcb38e70b70fae8d5914b6376bfad6259",
+    "md5": "67e722b27e3a33b33c1b263b99dd7c43"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-classworlds/2.6.0/plexus-classworlds-2.6.0.pom",
+    "size": 7911,
+    "sha256": "469a6c59f92effa62c0797ce7d52d2c03cf8ee1034b923c360dd78a9f505a7ba",
+    "sha1": "e05bc927ead7a1e7dc36c7daed209611d94fbb6d",
+    "md5": "4d0802615591653182cfc4d442233180"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-container-default/2.1.1/plexus-container-default-2.1.1.jar",
+    "size": 228336,
+    "sha256": "8b65840e41ca669a1a69ec1daedb3426304e560b24172cc93bb02e8c199e1ce7",
+    "sha1": "79551ce19404ad5181b8c499ff1ef304c95e0049",
+    "md5": "d9f918de257bb38b21fe2afb76e3c4d1"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-container-default/2.1.1/plexus-container-default-2.1.1.pom",
+    "size": 2926,
+    "sha256": "0f5c6e592459262fc34942c2f4df370230ec2765dd4b707f54c269fdf5c5a7e3",
+    "sha1": "dfda0425cb8a37be21da3c379aa1a16a0562d5c5",
+    "md5": "9ea40cf71977bc437cfc4bab535954b8"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-containers/2.1.1/plexus-containers-2.1.1.pom",
+    "size": 6037,
+    "sha256": "c129ae94bc6de8ba2596fcdad4b3fcfe4f67640a4cb6d76a5540182214aa833c",
+    "sha1": "b159bc1c2557f85a60cc38e7703be49c7ec95cc0",
+    "md5": "1b2171d75b32f177d88248edd34b2c59"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-io/3.4.1/plexus-io-3.4.1.jar",
+    "size": 79393,
+    "sha256": "ac3be07c2968f98656604ddb8fdf08f1cfc560bc7b329fd17847f151510dc2c4",
+    "sha1": "e9dc0280372501917a124af943dcb709f73577a2",
+    "md5": "7921fc78e18b1dc3dabe8ca5e3558657"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-io/3.4.1/plexus-io-3.4.1.pom",
+    "size": 6014,
+    "sha256": "7cd6047a0beec84b4d0d4c1a8ff4c9adb10c3f18e4fe18622f6ee7d4592b9a87",
+    "sha1": "bf8f5d5455fa2403b007e41e7800ff31783d803e",
+    "md5": "67c49e515ef6cfc2f6b6f3a1e06e210c"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-utils/4.0.0/plexus-utils-4.0.0.jar",
+    "size": 192368,
+    "sha256": "270cd703b48c6e5c8c691f1875f22d62d22cfe072c73ae2f5814d83d68c1da0b",
+    "sha1": "ff00a04ba971655ed10e9fb93bce0ed3014e9477",
+    "md5": "16481d9d3af602d73a6355e79d2de889"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus-utils/4.0.0/plexus-utils-4.0.0.pom",
+    "size": 8656,
+    "sha256": "a44c5479426dea0e7bfffd2ec3adf49c68515019788965c4d231fc3f04da4129",
+    "sha1": "647235185db6052b61e019f1f546b63658e74220",
+    "md5": "29450a04689be42dcc3a77eb676f06cd"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus/10/plexus-10.pom",
+    "size": 25398,
+    "sha256": "bba9c521064b9ca132ce97cc1cc7eb4afc2dbe32bc88cb872c88e99f6162301f",
+    "sha1": "d521749acee596e7325804c5b8fa208efa9f4263",
+    "md5": "3295e84b8a81278bde502b10ba75a30b"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus/13/plexus-13.pom",
+    "size": 27377,
+    "sha256": "575945dc08966c66eb03d5bae9135bd22ca3920a1865bb99d3ecd93bef55abd3",
+    "sha1": "85676f789cc7204850a5c072c313a5ee228b0e0c",
+    "md5": "aac752510f57b776778e9f1f3545d3f1"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus/15/plexus-15.pom",
+    "size": 27795,
+    "sha256": "96dc0fbe73664a0f05c6770910473c1a12e1c112cb648364fca867daa689c21d",
+    "sha1": "d7fdd5e1b392bbd95d2bc3093f0e5143f631f9fd",
+    "md5": "6e9e5b6ec8d4f3e13bd3d0789854dc53"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus/5.1/plexus-5.1.pom",
+    "size": 22504,
+    "sha256": "a343e44ff5796aed0ea60be11454c935ce20ab1c5f164acc8da574482dcbc7e9",
+    "sha1": "2fca82e2eb5172f6a2909bea7accc733581a8c71",
+    "md5": "24561034d1dbd16a4b13f066a8535eea"
+  },
+  {
+    "path": "org/codehaus/plexus/plexus/6.5/plexus-6.5.pom",
+    "size": 25713,
+    "sha256": "737ff2200498dd54c920712404caa4426d38639d05014ff3ef1b3e7c5bd91397",
+    "sha1": "bf76519b122eea2e701e28d16ca101d467dfa5c6",
+    "md5": "cf1a28c0c2978bca482327b8afd7d381"
+  },
+  {
+    "path": "org/fusesource/fusesource-pom/1.11/fusesource-pom-1.11.pom",
+    "size": 14572,
+    "sha256": "695db8335e33de3d403b3d1f0425970f3710a9db4a528ec460199055ef1e8ab8",
+    "sha1": "f5547b0657be718d1ec0d2816cbcd5c398d6fccb",
+    "md5": "d3f86b2e4fff0e057746a7dac524b734"
+  },
+  {
+    "path": "org/fusesource/jansi/jansi-project/1.18/jansi-project-1.18.pom",
+    "size": 10454,
+    "sha256": "02c836893cfd1f5459925a21635a5d2c41075442fb9673ad3cdaed573b9e800d",
+    "sha1": "5142f25c525a3184def79c5f690e5638971c50ff",
+    "md5": "bf4b5fc4fcb7b0b582eb3f407a8d8f4f"
+  },
+  {
+    "path": "org/fusesource/jansi/jansi/1.18/jansi-1.18.jar",
+    "size": 287352,
+    "sha256": "109e64fc65767c7a1a3bd654709d76f107b0a3b39db32cbf11139e13a6f5229b",
+    "sha1": "d9205bbcd4b5f9cd1effe752d18f73bd942d783f",
+    "md5": "6ee32de8880da9f02552474f60ab6fbd"
+  },
+  {
+    "path": "org/fusesource/jansi/jansi/1.18/jansi-1.18.pom",
+    "size": 3790,
+    "sha256": "dd8f619c2c2a4d7b6f81589428db770514528e59ce0532f0718fee33a265fb4b",
+    "sha1": "0e5be937c76095ab5b16f2cc6747cbb58b2414ce",
+    "md5": "1af8838c58e70299db0ec5a4bc7adc5a"
+  },
+  {
+    "path": "org/iq80/snappy/snappy/0.4/snappy-0.4.jar",
+    "size": 57954,
+    "sha256": "46a0c87d504ce9d6063e1ff6e4d20738feb49d8abf85b5071a7d18df4f11bac9",
+    "sha1": "a42b2d92a89efd35bb14738000dabcac6bd07a8d",
+    "md5": "f0792d1dbe7f90d8b34c7c19961e0073"
+  },
+  {
+    "path": "org/iq80/snappy/snappy/0.4/snappy-0.4.pom",
+    "size": 14537,
+    "sha256": "a709ce17111e4149d9b79a5295644e0cd5a8355aec4b2ef4c0436aba7b25d08a",
+    "sha1": "a2a52b5dc6183010d4e3d12a520ced355607ce32",
+    "md5": "f0769ac0793d2f409a5884650e1ef3ea"
+  },
+  {
+    "path": "org/jline/jline-parent/3.22.0/jline-parent-3.22.0.pom",
+    "size": 27653,
+    "sha256": "ff69472bd34dda302f4e24de29438e5de690f3cf45828e9884af3cc512e5859f",
+    "sha1": "597ecf86fdae0ffa606b3966c4da98fb8f62d4a8",
+    "md5": "bc6f4ee91f9e7820d887158d976ad28c"
+  },
+  {
+    "path": "org/jline/jline/3.22.0/jline-3.22.0.jar",
+    "size": 1060013,
+    "sha256": "7c3ec8d2c5815188bbaefa4c7c42bc9b8ec172382ca026a4b4f3d113c0b5c3e3",
+    "sha1": "512dde71f1ba9cb87f318e4e1e3acc77dc67a712",
+    "md5": "484296621ad63f16202652fbee9ce048"
+  },
+  {
+    "path": "org/jline/jline/3.22.0/jline-3.22.0.pom",
+    "size": 17706,
+    "sha256": "d1c8aae3ed14ae8e1e0ef751ee7a2671c899ec535a8a86409554addbc3d9dcf7",
+    "sha1": "32c09f6203d5ed2afe2dd7ff6c4d8d4df77ce91a",
+    "md5": "220f542a46d13f4b5a42c734f08b3e9e"
+  },
+  {
+    "path": "org/joda/joda-convert/2.2.0/joda-convert-2.2.0.jar",
+    "size": 145596,
+    "sha256": "6d9c8050943dce3e6e6cfb028a7cbd5fd46555c7edf89bf0d829061ff5d2ade6",
+    "sha1": "dbdb0135bade3d3daf11f203c45a48a2a8f41dd5",
+    "md5": "f92c15092c6e8dc9881071c1a010c131"
+  },
+  {
+    "path": "org/joda/joda-convert/2.2.0/joda-convert-2.2.0.pom",
+    "size": 8477,
+    "sha256": "35fea5cf1dab8d825cb14d5bb393553449fd0e1c61bccf0e0fc49fe7865de49b",
+    "sha1": "1d4ddc98b258feb8b251f9bd24631f66578a77de",
+    "md5": "68bfe5bb4308a20769ba524c813d9e21"
+  },
+  {
+    "path": "org/joda/joda-parent/1.4.0/joda-parent-1.4.0.pom",
+    "size": 32568,
+    "sha256": "0ea20068eba8c44eafd5b8d07902a37d3ac32ac8f75dc81b01e87d47b0fdf9ec",
+    "sha1": "b31da85d44bcad7a4b678fe7d81bdfacba058ee4",
+    "md5": "5b07c25dc8212a9c6ad858aa7dbe3657"
+  },
+  {
+    "path": "org/json4s/json4s-ast_2.13/4.0.6/json4s-ast_2.13-4.0.6.jar",
+    "size": 601457,
+    "sha256": "c9fa3c4799615ebf299f616e4817efd16dcff341e1ee04e51e741d8add68bb43",
+    "sha1": "e32f3c29518e3b02414b0e223d21fd6e91721adf",
+    "md5": "fe5fee61d51cf680244cced618bcb26d"
+  },
+  {
+    "path": "org/json4s/json4s-ast_2.13/4.0.6/json4s-ast_2.13-4.0.6.pom",
+    "size": 2084,
+    "sha256": "fd11bb25b1256abc256041dba651a34f0952c9bb66a069424a3cd7840e12b02c",
+    "sha1": "d0fc693b9616c085fe16c21698f4db6d33b9e2a6",
+    "md5": "e4e5a7f37cc82fa729941ffab55d3b38"
+  },
+  {
+    "path": "org/json4s/json4s-core_2.13/4.0.6/json4s-core_2.13-4.0.6.jar",
+    "size": 322728,
+    "sha256": "7f7a6b7802a05d75a7612d0f5c54832bd473a7c60118192713f45d80d1d51e71",
+    "sha1": "a74a639820993ddfef3d5c9a377ea4e461fcdac4",
+    "md5": "aadd6ebe751692a555d8a1b0a7a133be"
+  },
+  {
+    "path": "org/json4s/json4s-core_2.13/4.0.6/json4s-core_2.13-4.0.6.pom",
+    "size": 2623,
+    "sha256": "b6f76b58dab3334c54c48a4dc0133916f93ab636621365f800b45aef67334868",
+    "sha1": "7449c26774c9b8b89e185beb46a4cae79bf858e6",
+    "md5": "e5d0e89b512112b9c5b95a0dbaeb26e9"
+  },
+  {
+    "path": "org/json4s/json4s-native-core_2.13/4.0.6/json4s-native-core_2.13-4.0.6.jar",
+    "size": 85862,
+    "sha256": "e51e542f5c5ef25495918dfe15bfebb417cee6a56f13b188e8088f2d50df1c65",
+    "sha1": "1dcda5ff5db764f1346281cd033bc52ba021fcc6",
+    "md5": "f89cff0dcd49a4b8cec593c1d710e4a3"
+  },
+  {
+    "path": "org/json4s/json4s-native-core_2.13/4.0.6/json4s-native-core_2.13-4.0.6.pom",
+    "size": 2283,
+    "sha256": "0b9609c850a06f9e06b777d95026d522ca785b0bef1a4639ee7ab81a53d89bfe",
+    "sha1": "b5772778e5010195605b22107ac1e56d01c84973",
+    "md5": "efe7050b6e23780949dc47bd7681d539"
+  },
+  {
+    "path": "org/json4s/json4s-native_2.13/4.0.6/json4s-native_2.13-4.0.6.jar",
+    "size": 10229,
+    "sha256": "f7089df299f43c6f76cfa2876d3a9cf9fd4d983e952f6ecfe11ed4b5f129e0c6",
+    "sha1": "67a179f3761a72be331eb28bfadf1abbde4c1d1a",
+    "md5": "9ebb7ecf48a9280ec9a54f1a17d41f22"
+  },
+  {
+    "path": "org/json4s/json4s-native_2.13/4.0.6/json4s-native_2.13-4.0.6.pom",
+    "size": 2452,
+    "sha256": "d56a458a55a026f74268f38b120b8a6f2535d4b11c71545d73bd9685dc3f662f",
+    "sha1": "9c4dd458553a9a57400d91b3683781f2656f0b24",
+    "md5": "669a3bb1e8b1e92e35154d9b12c5fa38"
+  },
+  {
+    "path": "org/json4s/json4s-scalap_2.13/4.0.6/json4s-scalap_2.13-4.0.6.jar",
+    "size": 360050,
+    "sha256": "4ff2f359e2a6595d7b709ca1de43ed6da8c2cf67fe8b78f334e10f27c21c4361",
+    "sha1": "9e1d6e729fb61e594c77ab883ded8982baff2843",
+    "md5": "ed002965c4c94930493c4966623a7588"
+  },
+  {
+    "path": "org/json4s/json4s-scalap_2.13/4.0.6/json4s-scalap_2.13-4.0.6.pom",
+    "size": 2297,
+    "sha256": "25f1cca782fc00dd5bb90af5ff2ebb32273e2c159829ee17ab9830d87696ad18",
+    "sha1": "cdd93e4c29da4a2e551e91e382236aad4927f771",
+    "md5": "1a1801a7645686b9c31bc9e0d8906c83"
+  },
+  {
+    "path": "org/junit/junit-bom/5.10.0/junit-bom-5.10.0.pom",
+    "size": 5649,
+    "sha256": "e006dd8894f9fc7b75fc32bb12fe5ed8be65667d5b454f99e2e0b8c5bb8d30b3",
+    "sha1": "1136f35a5438634393bf628f69b8ca43c8518f7c",
+    "md5": "2493ad4db107240f315f047ca2681201"
+  },
+  {
+    "path": "org/junit/junit-bom/5.7.1/junit-bom-5.7.1.pom",
+    "size": 5098,
+    "sha256": "0b9b14a3d62106fafe8c68a717b87b87ad18685899451b753c04fa41b6857784",
+    "sha1": "ea517dcd1a0692cf193264d3e3ef0cc1a4a7b410",
+    "md5": "fe0413300e7711db9297a8bb11bc2118"
+  },
+  {
+    "path": "org/junit/junit-bom/5.9.0/junit-bom-5.9.0.pom",
+    "size": 5630,
+    "sha256": "d83e87f1676cde44191eec5cda690492392f26923b1e498148ca739dfed75295",
+    "sha1": "287a17c5dcfa8c0e07abd27b43d41d521e32fcae",
+    "md5": "210d11f8837647b004b73841d15bdf7c"
+  },
+  {
+    "path": "org/junit/junit-bom/5.9.3/junit-bom-5.9.3.pom",
+    "size": 5630,
+    "sha256": "4d0329cd9e72f2420e5ca15724cbfe6ffa6e5fd2888361516271190fdc342ed7",
+    "sha1": "b1874b6a66656e4f5e4b492ab321249bcb749dc7",
+    "md5": "c421c92661b1901f40745c777be457e0"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-collection-compat_2.13/2.11.0/scala-collection-compat_2.13-2.11.0.jar",
+    "size": 7090,
+    "sha256": "0c1108883b7b97851750e8932f9584346ccb23f1260c197f97295ac2e6c56cec",
+    "sha1": "a1d1a4591c59ac01f041762692d81879accd849b",
+    "md5": "2076ab90ff32338088f01ab8475c6e28"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-collection-compat_2.13/2.11.0/scala-collection-compat_2.13-2.11.0.pom",
+    "size": 2092,
+    "sha256": "20cece3425535ba0dd11991aa8e88dd67265ba39960899fc0b4f31d39d10d414",
+    "sha1": "cb745fbc7253b8cc3d452639b33d366757efc0bb",
+    "md5": "759466cb842d26e06387fdc343fac86f"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-parallel-collections_2.13/1.0.4/scala-parallel-collections_2.13-1.0.4.jar",
+    "size": 1127123,
+    "sha256": "68f266c4fa37cb20a76e905ad940e241190ce288b7e4a9877f1dd1261cd1a9a7",
+    "sha1": "9846d1ed01f24e90d7f9495987033b8274835431",
+    "md5": "a96c038421bbde012bd56338acb1d760"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-parallel-collections_2.13/1.0.4/scala-parallel-collections_2.13-1.0.4.pom",
+    "size": 1896,
+    "sha256": "fa9a9cb2f0d7914d7817ae96e05b84cb1ce115a40e23c0d25bf0321035d02b38",
+    "sha1": "95033c70b9acee656e64288fc117da446c855ba4",
+    "md5": "37066d64d40070e172ef14bdd772df11"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-xml_2.12/2.1.0/scala-xml_2.12-2.1.0.jar",
+    "size": 466520,
+    "sha256": "d9a6df43cfac692f05e7166d39aae4476a246dac7740c7794a3072f1a67280ce",
+    "sha1": "16b228fa6f9d5afece0f2d2d6d5b03d5372dbea4",
+    "md5": "eb4a36f663f35e5d97ba7f51b0e8bbca"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-xml_2.12/2.1.0/scala-xml_2.12-2.1.0.pom",
+    "size": 2629,
+    "sha256": "3222a480a238295ab5ed9aaa03d4dcedb37921f2d2353755e558a9ff9c290a57",
+    "sha1": "d07e9c55f4e6c91902087aeac9d2a9d351119c68",
+    "md5": "729e19e7eac062fba72846fd46315fc0"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-xml_2.13/2.2.0/scala-xml_2.13-2.2.0.jar",
+    "size": 546068,
+    "sha256": "0d9d63091a73cf837cd5412671a30abecad460dc254aeb43a2b18f4910af6a09",
+    "sha1": "00731a76aacf11a92eb639af55cea44248426056",
+    "md5": "d23960d74ba4748ea62df20f2f26ac1b"
+  },
+  {
+    "path": "org/scala-lang/modules/scala-xml_2.13/2.2.0/scala-xml_2.13-2.2.0.pom",
+    "size": 2925,
+    "sha256": "910418427f77f59b435b97edad6ad4076ad8ba2d5e74c193c6fd2fb5b78a8907",
+    "sha1": "34e0c00e08e5a41c0e6d4f9d38275baf5c24dc5c",
+    "md5": "b576955b6a2c1c7e45861f86028e6fc1"
+  },
+  {
+    "path": "org/scala-lang/scala-compiler/2.12.18/scala-compiler-2.12.18.jar",
+    "size": 10983677,
+    "sha256": "5680cee34200e8d8ed7965c71d8b1428d3eeb889eb14fec38d40ffbc3761a0d0",
+    "sha1": "87fa026116e55786ea1a878ea37fb13b6d1365f6",
+    "md5": "afb53ffa22aadf2f5884b120a37d46e2"
+  },
+  {
+    "path": "org/scala-lang/scala-compiler/2.12.18/scala-compiler-2.12.18.pom",
+    "size": 2473,
+    "sha256": "918708c372f0d164b8788ffdab4ef0e1146cd14ff1aa05c5035d4c4d40d1f952",
+    "sha1": "eb8ca5ce97606a7ee2ab8e056f2b442a15106268",
+    "md5": "8ea915a17a7e84997a7b9653ebbf5a23"
+  },
+  {
+    "path": "org/scala-lang/scala-compiler/2.13.12/scala-compiler-2.13.12.jar",
+    "size": 12200301,
+    "sha256": "583adb1ffa7b29fdbfdd6f4c97a396af06a8a91625d059823bba1b7172242d6a",
+    "sha1": "ba2bfd2991537e8a5163c502f7c326a23acf74a4",
+    "md5": "ea831bb2ded3ba42de9608cd0e824b7e"
+  },
+  {
+    "path": "org/scala-lang/scala-compiler/2.13.12/scala-compiler-2.13.12.pom",
+    "size": 2528,
+    "sha256": "ca731cccdbf2c44a4e43f2da9658379e1412d0eb467ae672e56f0cbd7a4bf2ae",
+    "sha1": "b18f345cea0b8869865393c33b81f74210163529",
+    "md5": "f4926ba43de7ac8efa65f8b0ae51e965"
+  },
+  {
+    "path": "org/scala-lang/scala-library/2.12.18/scala-library-2.12.18.jar",
+    "size": 5433857,
+    "sha256": "e51e6636c003359e106bea4ad99def70e613c290190c8c84f10f9560dd5b00ae",
+    "sha1": "fa825f984172f6801e3d8c476071b1823c0a925b",
+    "md5": "a7dc0cf9f73ab2dffb2f34b69e93c349"
+  },
+  {
+    "path": "org/scala-lang/scala-library/2.12.18/scala-library-2.12.18.pom",
+    "size": 1598,
+    "sha256": "c7bcae55eb71211dcb3305fd5eaff1add551c53a8b6173c1c02d800c6eacf097",
+    "sha1": "e143788a12ccf03101653a0ad8158ecda8850159",
+    "md5": "dceb5ecaeaa4a19ef1497b38e84d74d6"
+  },
+  {
+    "path": "org/scala-lang/scala-library/2.13.12/scala-library-2.13.12.jar",
+    "size": 5917034,
+    "sha256": "c6a879e4973a60f6162668542a33eaccc2bb565d1c934fb061c5844259131dd1",
+    "sha1": "3c51da898af4ebfac356fcde11388afb2ae8ee82",
+    "md5": "3a894a6b6e5eb613c3ccfbd0ceb4e9c9"
+  },
+  {
+    "path": "org/scala-lang/scala-library/2.13.12/scala-library-2.13.12.pom",
+    "size": 1598,
+    "sha256": "083308786326aa8847e6b4481c609d6c616f6e206aa2b4713a51b9b238ed465a",
+    "sha1": "89ec79b6af6585a871e601ca86c2bdfcdeda79df",
+    "md5": "4e9b7e54b24565ab3dd074ea9aa2d026"
+  },
+  {
+    "path": "org/scala-lang/scala-reflect/2.12.18/scala-reflect-2.12.18.jar",
+    "size": 3670535,
+    "sha256": "d6a24e175246541ffcbc965a231aa1d3bb01d61def196f91495690fabf9783bc",
+    "sha1": "7e1a6985bfbe78bdc94f33613301ef385d4629b4",
+    "md5": "b642844f7dde3e3cc143275a85075242"
+  },
+  {
+    "path": "org/scala-lang/scala-reflect/2.12.18/scala-reflect-2.12.18.pom",
+    "size": 1818,
+    "sha256": "8d662cc9ac08302359b7a962622c58e79a44011f43de0ed131d289fca6f86ebd",
+    "sha1": "7a479b115f28e4e4a977886fd703be68dff3ce53",
+    "md5": "f27d9decba809c886aff93e0efe7baec"
+  },
+  {
+    "path": "org/scala-lang/scala-reflect/2.13.12/scala-reflect-2.13.12.jar",
+    "size": 3775795,
+    "sha256": "c648ceb93a9fcbd22603e0be3d6a156723ae661f516c772a550a088bb3cbca7a",
+    "sha1": "88be4dbc90fdd2d12c05b6a872a9add60524461d",
+    "md5": "3520b31f3bb4d2509435c0a22b034456"
+  },
+  {
+    "path": "org/scala-lang/scala-reflect/2.13.12/scala-reflect-2.13.12.pom",
+    "size": 1832,
+    "sha256": "b856d0bbad5edcafb3c5d4a621f63608ea324ab3639abc45defe17434126cbcb",
+    "sha1": "f3a90947281ff790e0ca5892a50c132ec8900916",
+    "md5": "11b9d076fcb52971d2a0fc2ec71d245b"
+  },
+  {
+    "path": "org/scala-lang/scala2-sbt-bridge/2.13.12/scala2-sbt-bridge-2.13.12.jar",
+    "size": 268986,
+    "sha256": "4140eb596fdeb012fab7aea32cd92b654da104e5e517311c87c8e531ecc18cdb",
+    "sha1": "a736275f9d5afea8563ae4789cb45974010a495e",
+    "md5": "e93fcc2cd7f1ae97f6a6621b479384ab"
+  },
+  {
+    "path": "org/scala-lang/scala2-sbt-bridge/2.13.12/scala2-sbt-bridge-2.13.12.pom",
+    "size": 1949,
+    "sha256": "5b5fc9af9c6c92e1b4c828aa6c3f43c844ed535382cd777a1ebbd3c46b022ac8",
+    "sha1": "b03873b87ce411f1f1ac9c9a87077e6e2f371626",
+    "md5": "2847779e3111880b99bc55673a39b951"
+  },
+  {
+    "path": "org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+    "size": 41125,
+    "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0",
+    "sha1": "6c62681a2f655b49963a5983b8b0950a6120ae14",
+    "md5": "872da51f5de7f3923da4de871d57fd85"
+  },
+  {
+    "path": "org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.pom",
+    "size": 2743,
+    "sha256": "fb046a9c229437928bb11c2d27c8b5d773eb8a25e60cbd253d985210dedc2684",
+    "sha1": "749f6995b1d6591a417ca4fd19cdbddabae16fd1",
+    "md5": "b83e1639096a8500bf350cfa7d25da28"
+  },
+  {
+    "path": "org/slf4j/slf4j-parent/1.7.36/slf4j-parent-1.7.36.pom",
+    "size": 14093,
+    "sha256": "bb388d37fbcdd3cde64c3cede21838693218dc451f04040c5df360a78ed7e812",
+    "sha1": "5ee2b2ff107aa21d6e6c8b1d38ab28d02b5bf62e",
+    "md5": "e8b65d390d53a971e263e3b829824cb6"
+  },
+  {
+    "path": "org/sonatype/oss/oss-parent/9/oss-parent-9.pom",
+    "size": 6569,
+    "sha256": "fb40265f982548212ff82e362e59732b2187ec6f0d80182885c14ef1f982827a",
+    "sha1": "e5cdc4d23b86d79c436f16fed20853284e868f65",
+    "md5": "c2944a5a8a424e93d315ab18c994b4ee"
+  },
+  {
+    "path": "org/tukaani/xz/1.9/xz-1.9.jar",
+    "size": 116013,
+    "sha256": "211b306cfc44f8f96df3a0a3ddaf75ba8c5289eed77d60d72f889bb855f535e5",
+    "sha1": "1ea4bec1a921180164852c65006d928617bd2caf",
+    "md5": "57c2fbfeb55e307ccae52e5322082e02"
+  },
+  {
+    "path": "org/tukaani/xz/1.9/xz-1.9.pom",
+    "size": 2047,
+    "sha256": "093be1b03331bce2932d6825c37e98272d7621e6a9e9fb93289a002518b8dd5a",
+    "sha1": "67a95cd14d42aa16c6cc1e7a40fba28e3ddb7521",
+    "md5": "8fc6e0d84c383233314921c0719d3ba8"
+  },
+  {
+    "path": "org/virtuslab/scala-cli/config_2.13/0.2.1/config_2.13-0.2.1.jar",
+    "size": 209024,
+    "sha256": "e9567682876d6941b7daac9d995ef241aebe1c1e3dc50e123245a4df53699626",
+    "sha1": "62adf876c03be201892efc4a7ae17de89c99976b",
+    "md5": "e3c2cb8c74ddc320539ac2787521924a"
+  },
+  {
+    "path": "org/virtuslab/scala-cli/config_2.13/0.2.1/config_2.13-0.2.1.pom",
+    "size": 1972,
+    "sha256": "63a7f7e8db4cc470e22faaf3e58057250d9538c49f17d066dc065f59ea193476",
+    "sha1": "cc3e918d4cb9e0b0bbf42f51eb176b646994bf90",
+    "md5": "1bf3d3c6282233eafb5c6b11dcaad760"
+  },
+  {
+    "path": "org/yaml/snakeyaml/1.26/snakeyaml-1.26.jar",
+    "size": 309001,
+    "sha256": "d87d607e500885356c03c1cae61e8c2e05d697df8787d5aba13484c2eb76a844",
+    "sha1": "a78a8747147d2c5807683e76ec2b633e95c14fe9",
+    "md5": "72d987f6193910b63c5e6881ab64da32"
+  },
+  {
+    "path": "org/yaml/snakeyaml/1.26/snakeyaml-1.26.pom",
+    "size": 37848,
+    "sha256": "c5577a0680d8a8def4183aa4d6aed1c012026b3d89bda65cda0e18ae16130157",
+    "sha1": "ebf6b3e5c0a055d004fe639c22b6831c6e7554e5",
+    "md5": "69931a9ba7a9540990533c2b2ca9f3a1"
+  }
+]

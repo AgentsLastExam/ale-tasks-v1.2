@@ -1,0 +1,32 @@
+spec_type: core/v1
+name: spatial-transcriptomics-spatial-domain-identification
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 3600}
+artifacts:
+  - /home/user/spatial_transcriptomics_spatial_domain_identification/base/output
+artifact_include_files:
+  - summary.csv
+  - manifest.json
+  - umap_overlay_151673.png
+  - per_slice/151507_labels.csv
+  - per_slice/151508_labels.csv
+  - per_slice/151509_labels.csv
+  - per_slice/151510_labels.csv
+  - per_slice/151669_labels.csv
+  - per_slice/151670_labels.csv
+  - per_slice/151671_labels.csv
+  - per_slice/151672_labels.csv
+  - per_slice/151673_labels.csv
+  - per_slice/151674_labels.csv
+  - per_slice/151675_labels.csv
+  - per_slice/151676_labels.csv
+  - per_slice/151673_umap.csv
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, life-sciences, spatial-transcriptomics]
+  network_justification: The original task installs its frozen analysis environment from package registries.

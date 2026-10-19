@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: qm9-mmff94-forcefield-survey-1
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 300, agent: 18000, verify: 600}
+artifacts:
+  - C:\Users\User\qm9_mmff94_forcefield_survey_1\base\output
+metadata:
+  tags: [v1.1, physical-sciences, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM's network access.

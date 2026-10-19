@@ -1,0 +1,27 @@
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
+
+# The historical agent built pyBigWig during the run. Match the VM's zlib and
+# curl development headers so that source installation and remote BigWig work.
+RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|g' \
+           -e 's|http://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|g' \
+           /etc/apt/sources.list \
+    && apt-get update -o Acquire::Check-Valid-Until=false \
+    && apt-get install -y --no-install-recommends zlib1g-dev libcurl4-openssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY assets/uv /usr/local/bin/uv
+COPY assets/chrome/ /opt/google/chrome/
+COPY --chown=user:user assets/input/ /home/user/tp53_locus_variant_histone_browser_svg/base/input/
+COPY --chown=user:user assets/software/ /home/user/tp53_locus_variant_histone_browser_svg/base/software/
+ENV PATH="/opt/cua-server/.venv/bin:/home/user/.local/bin:${PATH}"
+RUN chmod 0755 /usr/local/bin/uv /home/user/tp53_locus_variant_histone_browser_svg/base/software/open_ucsc_browser.sh \
+    && ln -s /opt/google/chrome/google-chrome /usr/bin/google-chrome \
+    && mkdir -p /home/user/tp53_locus_variant_histone_browser_svg/base/output \
+      /media/user/data/agenthle/life_sciences/tp53_locus_variant_histone_browser_svg \
+    && ln -s /home/user/tp53_locus_variant_histone_browser_svg/base \
+      /media/user/data/agenthle/life_sciences/tp53_locus_variant_histone_browser_svg/base \
+    && chown -R user:user /home/user/tp53_locus_variant_histone_browser_svg/base \
+    && uv python install 3.14.3 \
+    && uv venv --python 3.14.3 /opt/cua-server/.venv \
+    && uv pip install --python /opt/cua-server/.venv/bin/python numpy==2.4.4 Pillow==12.2.0 \
+    && chown -R user:user /opt/cua-server/.venv /home/user/.cache/uv /home/user/.local

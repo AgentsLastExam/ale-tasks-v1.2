@@ -1,0 +1,13 @@
+spec_type: core/v1
+name: yi-manuscript-translation-1
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: block}
+timeouts: {setup: 300, agent: 7200, verify: 300}
+artifacts:
+  - C:\Users\User\yi_manuscript_translation_1\base\output
+metadata:
+  tags: [v1.1, education-info, pending-shared-vm-image]

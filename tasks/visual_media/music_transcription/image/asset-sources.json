@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "task": "music_transcription",
+  "release_files": {
+    "input/reference_song.mp3": "ed0d9faff57730be4b14fc124628352567273adb3ec1848fe0985cdcb7739db7",
+    "input/task_brief.json": "caef59afe7118340815c940829bec642e2b6cfca55d19518fc49736b7f65fa76"
+  },
+  "reference_archive_sha256": "e111b2ab81bef34f47e6e0dce0f22a1910c0be697c74ebcb0f6efdebd8e40ce1",
+  "reference_files": {
+    "notation_reference.json": "678601de94c9feeb1130e795e1e006f19898140df0e114e5e2eac7fe8f76140e",
+    "percussion_articulations.json": "da06827e38f53d5c931c463c2e577e8288e1876c54442cd2e6babfeb5db9ff31",
+    "reference.mid": "91a1188017ec24c03ea8c1ff0d8cf91084e06da27ca74be8af83aabb28c4830b",
+    "reference.musicxml": "c19b0fe4213ab17ff870a011e6729f117f52ca8f49337bc7808276cd1303e822"
+  },
+  "musescore_sha256": "a31b2da2dbcc2191bcc98beb7be5c15f2f517bedb3444def96fe3088b74d3a1e",
+  "oracle_files": {
+    "fixture.musicxml.gz": "2ed582dfe92a4ca51e66d98f8f58b241a6da23180670a8eb439cc611c1661e70",
+    "fixture.pdf": "9d456531df7241b32482d115731939f52c3298d9026dc347c82105706e4e7031",
+    "fixture.png": "83b9bb77d613c8a5733c108119dca6a4295e550c1ac74a26254c8e4c272336d6"
+  }
+}

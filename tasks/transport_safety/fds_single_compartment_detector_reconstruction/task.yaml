@@ -1,0 +1,15 @@
+spec_type: core/v1
+name: fds-single-compartment-detector-reconstruction
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/fds_single_compartment_detector_reconstruction/base/output
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 2, memory_mb: 4096, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, transport-safety]
+  network_justification: Preserve the original Linux VM's network access.

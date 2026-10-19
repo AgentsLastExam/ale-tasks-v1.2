@@ -1,0 +1,9 @@
+#!/bin/sh
+exec env PATH="/opt/ale-ardour/venv/bin:/usr/local/bin:$PATH" \
+    LV2_PATH="/opt/ale-ardour/lv2:/usr/local/lib/lv2:/usr/lib/lv2${LV2_PATH:+:$LV2_PATH}" \
+    LD_PRELOAD="/opt/ale-ardour/lib/export_ready.so${LD_PRELOAD:+:$LD_PRELOAD}" \
+    LD_LIBRARY_PATH="/usr/lib/ardour6${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    ARDOUR_CONFIG_PATH=/etc/ardour6:/usr/share/ardour6 \
+    ARDOUR_DLL_PATH=/usr/lib/ardour6 ARDOUR_DATA_PATH=/usr/share/ardour6 \
+    ARDOUR_BATCH_HELPER=/opt/ale-ardour/lib/batch_export.so \
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 "$@"

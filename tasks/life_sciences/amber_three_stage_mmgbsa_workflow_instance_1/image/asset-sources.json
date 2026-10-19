@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/complex_structure.pdb",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/input/complex_structure.pdb",
+      "sha256": "828a2182949314fae3d1e2204823e481a4117fa985192d951003d1ce72da6981"
+    },
+    {
+      "destination": "image/assets/input/input_environment_spec.md",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/input/input_environment_spec.md",
+      "sha256": "2089100ec9ba4d8fae81a1d30ecaee2d4b1af88e503337a581c0dbaec6fa852e"
+    },
+    {
+      "destination": "image/assets/input/prod.mdcrd",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/input/prod.mdcrd",
+      "sha256": "7293ca0609153143d0e78a4f0fd8938f92caa1a1a69b6f4eb831e3c640dbb84f"
+    },
+    {
+      "destination": "image/assets/input/task_sop.md",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/input/task_sop.md",
+      "sha256": "34242a37bf6dda7b1ccef19021edc2d63b6d9fc7acdeb091a5b6820c995010f5"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/software/README.txt",
+      "sha256": "f7e6e912320a88b579c872300194bb0fdb05b22f5b26646eaf05771afe85847f"
+    },
+    {
+      "destination": "image/assets/software/run_ambertools.sh",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/software/run_ambertools.sh",
+      "sha256": "0d299c56c35d40b2e20273ca5240f1cb94a48aef074b3d3ef55488aad36cbd64",
+      "executable": true
+    },
+    {
+      "destination": "image/assets/micromamba",
+      "source": "https://github.com/mamba-org/micromamba-releases/releases/download/2.5.0-2/micromamba-linux-64",
+      "sha256": "c04571cfb0750e5432d530a3068b8fcd232ebed3133358e056e59a90b9852b00",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/FINAL_RESULTS_MMGBSA.dat",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/reference.7z",
+      "sha256": "88e329896c2ffcf493584f7f28948ced4c5d679bd1053fae38a428138cef612a",
+      "format": "7z",
+      "member": "FINAL_RESULTS_MMGBSA.dat",
+      "output_sha256": "8f66083ed91e680b036b374ad9ce636860a5c9bfe5061932bef955826f9cd24c"
+    },
+    {
+      "destination": "oracle/assets/FINAL_RESULTS_MMGBSA.dat",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/reference.7z",
+      "sha256": "88e329896c2ffcf493584f7f28948ced4c5d679bd1053fae38a428138cef612a",
+      "format": "7z",
+      "member": "FINAL_RESULTS_MMGBSA.dat",
+      "output_sha256": "8f66083ed91e680b036b374ad9ce636860a5c9bfe5061932bef955826f9cd24c"
+    },
+    {
+      "destination": "oracle/assets/submit_min.sh",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/reference.7z",
+      "sha256": "88e329896c2ffcf493584f7f28948ced4c5d679bd1053fae38a428138cef612a",
+      "format": "7z",
+      "member": "submit_min.sh",
+      "output_sha256": "30afa509c86d29a983de70471e131eb027fc291e92f0d509cbd2c5fb7514dad7"
+    },
+    {
+      "destination": "oracle/assets/submit_mmgbsa.sh",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/reference.7z",
+      "sha256": "88e329896c2ffcf493584f7f28948ced4c5d679bd1053fae38a428138cef612a",
+      "format": "7z",
+      "member": "submit_mmgbsa.sh",
+      "output_sha256": "f15349157d395cd9c2c06c0f97fcae809c33ee64bc137575fdf2a17da5601097"
+    },
+    {
+      "destination": "oracle/assets/submit_prod.sh",
+      "source": "gs://ale-data-public/v1.1/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/reference.7z",
+      "sha256": "88e329896c2ffcf493584f7f28948ced4c5d679bd1053fae38a428138cef612a",
+      "format": "7z",
+      "member": "submit_prod.sh",
+      "output_sha256": "3d6dde4bb1574e0676015f90c19e9b69bc7342dabdf729b41a08b3dafa7ad52a"
+    }
+  ]
+}

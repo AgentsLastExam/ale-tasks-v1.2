@@ -1,0 +1,21 @@
+"""Check the task's public runtime contract inside the reconstructed image."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+manifest = json.loads(Path(sys.argv[1]).read_text())
+checks = [f'stopifnot(as.character(getRversion()) == {json.dumps(manifest["r_version"])})']
+checks += [
+    f'stopifnot(utils::compareVersion(as.character(packageVersion({json.dumps(name)})), {json.dumps(version)}) == 0)'
+    for name, version in manifest['package_versions'].items()
+]
+checks += [
+    'stopifnot(digest::digest(paste(deparse('
+    f'getFromNamespace({json.dumps(name)}, "lmtp"), width.cutoff=500L), '
+    f'collapse="\\n"), algo="sha256", serialize=FALSE) == {json.dumps(fingerprint)})'
+    for name, fingerprint in manifest['lmtp_function_fingerprints'].items()
+]
+env = {**os.environ, 'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1', 'LC_ALL': 'C', 'TZ': 'UTC'}
+subprocess.run(['/opt/R/4.3.2/bin/Rscript', '--vanilla', '-e', '\n'.join(checks)], env=env, check=True)

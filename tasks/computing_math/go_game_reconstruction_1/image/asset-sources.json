@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/input-board-position.png",
+      "source": "gs://ale-data-public/v1.1/computing_math/go_game_reconstruction_1/base/input/input-board-position.png",
+      "sha256": "e89d725ef74bcad470a6b460cff9931407bc2612e5a5c8fc13b7b3ff2cba1330"
+    },
+    {
+      "destination": "image/assets/software/sabaki-v0.52.2-linux-x64.AppImage",
+      "source": "gs://ale-data-public/v1.1/computing_math/go_game_reconstruction_1/base/software/sabaki-v0.52.2-linux-x64.AppImage",
+      "sha256": "c2e0a3e47bcd65cd8a39d7393b8f6ea4d4e81432a230c59ec7291cb478b9d446"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/ground-truth.sgf",
+      "source": "gs://ale-data-public/v1.1/computing_math/go_game_reconstruction_1/base/reference.7z",
+      "sha256": "3f7a636612a984171f54a523d670b9f8d913fe27b27ede370e07afc6d8d4049a",
+      "format": "7z",
+      "member": "ground-truth.sgf",
+      "output_sha256": "44311118c7543343042f58a1b333dfb9290792090580ea49ce7bc77978de5226"
+    },
+    {
+      "destination": "oracle/assets/reconstructed_game.sgf",
+      "source": "gs://ale-data-public/v1.1/computing_math/go_game_reconstruction_1/base/reference.7z",
+      "sha256": "3f7a636612a984171f54a523d670b9f8d913fe27b27ede370e07afc6d8d4049a",
+      "format": "7z",
+      "member": "ground-truth.sgf",
+      "output_sha256": "44311118c7543343042f58a1b333dfb9290792090580ea49ce7bc77978de5226"
+    }
+  ]
+}

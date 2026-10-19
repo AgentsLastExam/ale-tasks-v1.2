@@ -1,0 +1,21 @@
+spec_type: core/v1
+name: glm-lake-calibration
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 1800}
+artifacts:
+  - /home/user/glm_lake_calibration/base/output
+  - /home/user/glm_lake_calibration/base/input
+  - /home/user/glm_lake_calibration/base/software/glm
+  - /home/user/glm_lake_calibration/base/software/run_glm_from_input.sh
+  - /home/user/glm_lake_calibration/base/software/python_glm_env.sh
+  - /home/user/glm_lake_calibration/base/software/bin
+  - /home/user/glm_lake_calibration/base/software/lib
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 16384, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, physical-sciences]
+  network_justification: Preserve the original Linux VM's network access for the solver.

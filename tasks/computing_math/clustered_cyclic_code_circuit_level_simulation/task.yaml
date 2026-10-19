@@ -1,0 +1,80 @@
+spec_type: core/v1
+name: clustered-cyclic-code-circuit-level-simulation
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 18000, verify: 900}
+artifacts:
+  - /home/user/clustered_cyclic_code_circuit_level_simulation/base
+artifact_include_files:
+  - output/logical_error_rates_3codes.csv
+  - output/simulation_manifest.json
+  - output/source/simulate.py
+  - output/circuits/row_000.stim
+  - output/circuits/row_001.stim
+  - output/circuits/row_002.stim
+  - output/circuits/row_003.stim
+  - output/circuits/row_004.stim
+  - output/circuits/row_005.stim
+  - output/circuits/row_006.stim
+  - output/circuits/row_007.stim
+  - output/circuits/row_008.stim
+  - output/circuits/row_009.stim
+  - output/circuits/row_010.stim
+  - output/circuits/row_011.stim
+  - output/circuits/row_012.stim
+  - output/circuits/row_013.stim
+  - output/circuits/row_014.stim
+  - output/circuits/row_015.stim
+  - output/circuits/row_016.stim
+  - output/circuits/row_017.stim
+  - output/circuits/row_018.stim
+  - output/circuits/row_019.stim
+  - output/circuits/row_020.stim
+  - output/circuits/row_021.stim
+  - output/circuits/row_022.stim
+  - output/circuits/row_023.stim
+  - output/circuits/row_024.stim
+  - output/circuits/row_025.stim
+  - output/circuits/row_026.stim
+  - output/circuits/row_027.stim
+  - output/circuits/row_028.stim
+  - output/circuits/row_029.stim
+  - output/circuits/row_030.stim
+  - output/circuits/row_031.stim
+  - output/circuits/row_032.stim
+  - output/circuits/row_033.stim
+  - output/circuits/row_034.stim
+  - output/circuits/row_035.stim
+  - output/circuits/row_036.stim
+  - output/circuits/row_037.stim
+  - output/circuits/row_038.stim
+  - output/circuits/row_039.stim
+  - output/circuits/row_040.stim
+  - output/circuits/row_041.stim
+  - output/circuits/row_042.stim
+  - output/circuits/row_043.stim
+  - output/circuits/row_044.stim
+  - output/circuits/row_045.stim
+  - output/circuits/row_046.stim
+  - output/circuits/row_047.stim
+  - output/circuits/row_048.stim
+  - output/circuits/row_049.stim
+  - output/circuits/row_050.stim
+  - output/circuits/row_051.stim
+  - output/circuits/row_052.stim
+  - output/circuits/row_053.stim
+  - output/circuits/row_054.stim
+  - output/circuits/row_055.stim
+  - output/circuits/row_056.stim
+  - output/circuits/row_057.stim
+  - output/circuits/row_058.stim
+  - output/circuits/row_059.stim
+artifact_preserve_file_directories: true
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 8192, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, computing-math]
+  network_justification: Preserve original VM access to the locked scientific runtime.

@@ -1,0 +1,20 @@
+spec_type: core/v1
+name: mose2-bse-absorption-soc
+image: {kind: container}
+resources: {cpus: 16, memory_mb: 65536, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 14400, verify: 300}
+artifacts:
+  - /home/user/mose2_bse_absorption_soc/base/output
+artifact_include_files:
+  - MoSe2_bands.dat.gnu
+  - MoSe2_bands.png
+  - absorption_eh.dat
+  - exciton_absorption_spectra_avg.png
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 4, memory_mb: 8192, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, physical-sciences]
+  network_justification: Preserve the original Linux VM's network access.

@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp0_pp0_ep0.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp0_pp0_ep0.pt",
+      "sha256": "4996c163ca9caabc9abd41a616795352a9114cc4456e9abd21e493823bea4be2"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp0_pp0_ep1.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp0_pp0_ep1.pt",
+      "sha256": "7493d8cd1cbce1539f97c7190a192c6cf18a807a4d7dbb9880543bc5f76c7cc8"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp0_pp1_ep0.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp0_pp1_ep0.pt",
+      "sha256": "f0c99c076dbfd8a329973cf8ac920ad74be78bb5b1f5ea75ef5f04f0fadad183"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp0_pp1_ep1.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp0_pp1_ep1.pt",
+      "sha256": "492725b91cdd31e57d4caf47fb9caa9fd4f3f1a04204f2c53770530c3ccb8991"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp1_pp0_ep0.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp1_pp0_ep0.pt",
+      "sha256": "42222d63857412e254ba913adf9bfd4e313808cf5ac2cb46cf5b641fd9c3dce1"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp1_pp0_ep1.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp1_pp0_ep1.pt",
+      "sha256": "bbe9f67ab8674da8cb19e24acfcba97cc6cca0bc70536ae53511a761a09b0e82"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp1_pp1_ep0.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp1_pp1_ep0.pt",
+      "sha256": "288ab3a9c776d470c343bd61f40b898b891c1088e55b44d707b65db57216a22a"
+    },
+    {
+      "destination": "image/assets/input/checkpoints/shard_tp1_pp1_ep1.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/checkpoints/shard_tp1_pp1_ep1.pt",
+      "sha256": "fa9730e22a47192a3ea67e99c2ed5a741215aab02a22bd9c27b67ccc74a7a924"
+    },
+    {
+      "destination": "image/assets/input/framework/__init__.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/framework/__init__.py",
+      "sha256": "1c62994f5b9930df08089f743d4cc4e329843a7f7a50dcfc459302ee5599e270"
+    },
+    {
+      "destination": "image/assets/input/framework/config.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/framework/config.py",
+      "sha256": "a3ee932194935eade5f65930c6f7f2735b6b5c591e483c7f3b290e8c59d16c88"
+    },
+    {
+      "destination": "image/assets/input/framework/distributed.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/framework/distributed.py",
+      "sha256": "6305f86388e2963ce7a5ca2f25f6b13f1f5778a16a70908c911aff6193af7643"
+    },
+    {
+      "destination": "image/assets/input/framework/kernels.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/framework/kernels.py",
+      "sha256": "40afc3e6d43413659f08f94f4ab3ca4ba158b36170a5f022cb57808a944358d4"
+    },
+    {
+      "destination": "image/assets/input/framework/parallel.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/framework/parallel.py",
+      "sha256": "7a6c1fdfeddd18f47aa0c5fba9c6d2a32186f2b30e2b8a63b9d40eca86a49e0c"
+    },
+    {
+      "destination": "image/assets/input/framework/precision.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/framework/precision.py",
+      "sha256": "4bc649b89c486ac92302aa02ac63d819096d918c07dcb9d3c68d0d1e9c133e3f"
+    },
+    {
+      "destination": "image/assets/input/reference_model/config.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/reference_model/config.json",
+      "sha256": "a0650e053f3232e6eff2aa44fc401282e0378d67f633525b0c58fbd09ba09998"
+    },
+    {
+      "destination": "image/assets/input/reference_model/model.py",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/reference_model/model.py",
+      "sha256": "f582c83a39107dbd657b1a5ce12e42ae812e7a59e494b3af585f5b0ffb96deb7"
+    },
+    {
+      "destination": "image/assets/input/reference_output/expected_keys.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/reference_output/expected_keys.json",
+      "sha256": "d270462559985e68ab595fd66d35dbe27bd82a49c2a175327cde6d393a6826e6"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/runtime_env/pyproject.toml",
+      "sha256": "5b1f81378d935975ffeef439d7a4b72c9c93349ab92edadbb649296595addbd5"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/runtime_env/uv.lock",
+      "sha256": "a1c9fe713faa8b83dd3879e6f2b2f63f7f61f17c3da6e2800dd91ed24224521a"
+    },
+    {
+      "destination": "image/assets/input/task_instructions.md",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/task_instructions.md",
+      "sha256": "c6ade010d5344961131e86651b091e7bc4691deb9fdc2a04000bf370d7627548"
+    },
+    {
+      "destination": "image/assets/input/task_manifest.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/input/task_manifest.json",
+      "sha256": "fb133be3dffb47d667e53d5f1d71084ddb2a2c9aaa4633a17bf5d562e7a82d18"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/software/README.txt",
+      "sha256": "9061d4995f3c02e4ec29632f7699c416589ee1141af44b7e8d740eff17857639"
+    },
+    {
+      "destination": "verify/assets/expected_keys.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "expected_keys.json",
+      "output_sha256": "d270462559985e68ab595fd66d35dbe27bd82a49c2a175327cde6d393a6826e6"
+    },
+    {
+      "destination": "verify/assets/expected_model.safetensors",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "expected_model.safetensors",
+      "output_sha256": "9e37336fea9040c985b94e14e46d41fad0d069f6f2e0d2fca61e5d3c33714b18"
+    },
+    {
+      "destination": "oracle/assets/expected_model.safetensors",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "expected_model.safetensors",
+      "output_sha256": "9e37336fea9040c985b94e14e46d41fad0d069f6f2e0d2fca61e5d3c33714b18"
+    },
+    {
+      "destination": "verify/assets/input_ids.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "input_ids.pt",
+      "output_sha256": "e5bb33173825e2712d8d17d359736dc2774f27635b916bb1880065d3bd82edc2"
+    },
+    {
+      "destination": "verify/assets/logits.pt",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "logits.pt",
+      "output_sha256": "295f96134f4af72b14a204d6235b080714e86636f81efd150beb9450d1eb2ccd"
+    },
+    {
+      "destination": "verify/assets/source_manifest.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "source_manifest.json",
+      "output_sha256": "891eb55267e424f8da0029d1430ef8d89f4dd208a7e48822a8be3caae9ecebe4"
+    },
+    {
+      "destination": "verify/assets/variant_metadata.json",
+      "source": "gs://ale-data-public/v1.1/computing_math/mp_checkpoint_consolidation_v2/base/reference.7z",
+      "sha256": "3cfafdff94833d1e38f5ccfe83fc319e9b690af65acb2908ef9e57f52e9b3fa6",
+      "format": "7z",
+      "member": "variant_metadata.json",
+      "output_sha256": "497cfb6edc8a54df24f90167c619cfb8729a131ea4a19c0475cec55c9509a91e"
+    }
+  ]
+}

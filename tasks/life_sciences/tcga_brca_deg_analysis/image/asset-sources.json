@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/clinical_matrix.tsv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/clinical_matrix.tsv",
+      "sha256": "39eb3be0fb86e6a577bd2cc01502a7fa5a271e1e1cba294e9dc644ad99580d7f"
+    },
+    {
+      "destination": "image/assets/input/expression_matrix.tsv.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/expression_matrix.tsv.gz",
+      "sha256": "b0f19f587a391ecbfb5b0760c0138ad343b07560a6159767e143255c76be28d6"
+    },
+    {
+      "destination": "image/assets/input/output_requirements.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/output_requirements.txt",
+      "sha256": "48793f2b5911dea9630ede7c3d1d9634c80ed6273afc56e55af5daee2db12993"
+    },
+    {
+      "destination": "image/assets/input/requirements.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/requirements.txt",
+      "sha256": "e89be97af52540ed35c1442eb4d812a92386413675d939328070e673a3f7ff98"
+    },
+    {
+      "destination": "image/assets/input/resource_requirements.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/resource_requirements.txt",
+      "sha256": "a18e77d06ed5a6ff25755b8469a4b6c04db320ddf2ac3d4bbad841a9487b2754"
+    },
+    {
+      "destination": "image/assets/input/run_manifest_template.json",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/run_manifest_template.json",
+      "sha256": "ec53e78f682a145a9cc14f8b03f5541447a60fe617bb98e6826826de1f058a42"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/runtime_env/pyproject.toml",
+      "sha256": "2dc8fc60d2deec5c1f6454dc72df130a5a972c251118d46cf12014ad9317eeab"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/uv.lock",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/runtime_env/uv.lock",
+      "sha256": "26d00582edd5d3032ae67d091172d5bc5affe851f607e080d24f3a70389b6d1e"
+    },
+    {
+      "destination": "image/assets/input/task_description.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/task_description.txt",
+      "sha256": "8cc9559222a5d550cf3d7445172b20d7d251a8a5590ec89d8a03f9e83e9d1bde"
+    },
+    {
+      "destination": "image/assets/input/truth_breast_degs.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/input/truth_breast_degs.csv",
+      "sha256": "60aeacc38960a552982dc7a4deebf7bd57095b02d4a939b4a906179bb11742b4"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "verify/assets/deg_results_all.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/deg_results_all.csv",
+      "output_sha256": "af3c22d0d05bb4bfacc9716879b0efbb27369476b6fabe7147aeeee170e88da3"
+    },
+    {
+      "destination": "verify/assets/truth_breast_degs.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "truth_breast_degs.csv",
+      "output_sha256": "60aeacc38960a552982dc7a4deebf7bd57095b02d4a939b4a906179bb11742b4"
+    },
+    {
+      "destination": "oracle/assets/benchmark_summary.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/benchmark_summary.csv",
+      "output_sha256": "83f46a7a5da62233d5b841c6b2d20fd8fe6ad3b31168e3ef83ebc9b9d2990eda"
+    },
+    {
+      "destination": "oracle/assets/deg_results_all.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/deg_results_all.csv",
+      "output_sha256": "af3c22d0d05bb4bfacc9716879b0efbb27369476b6fabe7147aeeee170e88da3"
+    },
+    {
+      "destination": "oracle/assets/deg_results_significant.csv",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/deg_results_significant.csv",
+      "output_sha256": "d7a823ddbc69e46ec3345fe708a6eb3d13eceb35bf357d92882161f200d4839d"
+    },
+    {
+      "destination": "oracle/assets/pca_plot.png",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/pca_plot.png",
+      "output_sha256": "5ac275325d5140e0ff34f3afd9c5703b18595a055e29278693164838132589b6"
+    },
+    {
+      "destination": "oracle/assets/run_manifest.json",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/run_manifest.json",
+      "output_sha256": "f6123fdd91d66272284cd5d4f07b817313929b794efce65f57d644490e93e40f"
+    },
+    {
+      "destination": "oracle/assets/sample_summary.txt",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/sample_summary.txt",
+      "output_sha256": "a4cc813378d056efad409de967990f7b692e06a07876d3b094b80b3fca3a05eb"
+    },
+    {
+      "destination": "oracle/assets/volcano_plot.png",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tcga_brca_deg_analysis/base/reference.7z",
+      "sha256": "64481e5a3adcfecfcd662bfd63ea97dd27dc913b26b7d4932e682046847beb6e",
+      "format": "7z",
+      "member": "gold_output/volcano_plot.png",
+      "output_sha256": "01357897866ce417e2ad5a47d003645e89981f9b7ccad3eb0d3a51ddf6219ca3"
+    }
+  ]
+}

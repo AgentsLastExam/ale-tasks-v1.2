@@ -1,0 +1,43 @@
+"""Recreate the archived native alignment and its ground profile."""
+import json
+import os
+from pathlib import Path
+import sys
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+
+software = Path(os.environ['CAILIAN_SOFTWARE'])
+root = software.parent
+output = root / 'output'
+sys.path.insert(0, str(software))
+sys.path.insert(0, str(software / 'runtime/Road'))
+sys.path.insert(0, str(software / 'runtime/road-python'))
+import freecad
+freecad.__path__.append(str(software / 'runtime/Road/freecad'))
+from road_compat import export_metrics, install
+install()
+import freecad.road.init_gui
+from freecad.road.make import make_alignment, make_profile_frame
+from freecad.road.geometry.alignment.alignment import Alignment
+
+Gui.activateWorkbench('RoadWorkbench')
+doc = App.openDocument(str(root / 'input/declared-survey-terrain.FCStd'))
+alignment = make_alignment.create('Cailian Road')
+alignment.Model = Alignment(json.loads((output / 'route_geometry.json').read_text()))
+alignment.Status = 'proposed'
+alignment.addProperty('App::PropertySpeed', 'DesignSpeed', 'Design Criteria')
+alignment.DesignSpeed = '30 km/h'
+alignment.addProperty('App::PropertyLength', 'MinimumRadius', 'Design Criteria')
+alignment.MinimumRadius = '85 m'
+frame = make_profile_frame.create()
+profiles = next(item for item in alignment.Group if getattr(item.Proxy, 'Type', '') == 'Road::Profiles')
+profiles.addObject(frame)
+terrain = next(item for item in doc.Objects if getattr(getattr(item, 'Proxy', None), 'Type', '') == 'Road::Terrain')
+frame.Terrains = [terrain]
+doc.recompute()
+doc.saveAs(str(output / 'alignment.FCStd'))
+export_metrics(alignment, output / 'alignment_metrics.tsv')
+App.closeDocument(doc.Name)
+QtCore.QTimer.singleShot(100, QtCore.QCoreApplication.quit)

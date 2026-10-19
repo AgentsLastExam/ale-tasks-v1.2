@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/problem_spec.md",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/phonon_dispersion_thermodynamics/base/input/problem_spec.md",
+      "sha256": "af94ce18db6dc2d0076e806ba4abba65964a17a1bd63d55b578bda9eb54d822d"
+    },
+    {
+      "destination": "image/assets/input/runtime_env/pyproject.toml",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/phonon_dispersion_thermodynamics/base/input/runtime_env/pyproject.toml",
+      "sha256": "00c192a9c572893a8e48f89196c6dcb8a53e2e842b2c77af249143fafae66cc2"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/physical_sciences/phonon_dispersion_thermodynamics/base/software/README.txt",
+      "sha256": "cb1c58aff0434a969be37615beca441ed034c93f6c1390923047a2b51ea11304"
+    },
+    {
+      "destination": "verify/assets/reference/diatomic_1d.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/diatomic_1d.npz",
+      "sha256": "100e610d9970902139746a2b59188d07866549d092f72c8c897a80e8c48a72f3"
+    },
+    {
+      "destination": "verify/assets/reference/dispersion_2d.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/dispersion_2d.npz",
+      "sha256": "3d57da162ba52c74823ae3818f587ed9244605cfcb39d61adb7c4c776bd3d459"
+    },
+    {
+      "destination": "verify/assets/reference/dos.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/dos.npz",
+      "sha256": "6aca022c9bf43fdcb6daf24e264442fa2d25e7a374fc1696034acb7ce2909f6d"
+    },
+    {
+      "destination": "verify/assets/reference/results.json",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/results.json",
+      "sha256": "faa3ded1831394e5ba58b2dfdafe0a69c6300fb8f5693a0e4f9b8ef97f10de32"
+    },
+    {
+      "destination": "verify/assets/reference/thermodynamics.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/thermodynamics.npz",
+      "sha256": "f1c31ffe1a40e5e5a0f140d2a2e2d81e64b7427039839574c0b0a25029741acf"
+    },
+    {
+      "destination": "oracle/assets/reference/diatomic_1d.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/diatomic_1d.npz",
+      "sha256": "100e610d9970902139746a2b59188d07866549d092f72c8c897a80e8c48a72f3"
+    },
+    {
+      "destination": "oracle/assets/reference/dispersion_2d.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/dispersion_2d.npz",
+      "sha256": "3d57da162ba52c74823ae3818f587ed9244605cfcb39d61adb7c4c776bd3d459"
+    },
+    {
+      "destination": "oracle/assets/reference/dos.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/dos.npz",
+      "sha256": "6aca022c9bf43fdcb6daf24e264442fa2d25e7a374fc1696034acb7ce2909f6d"
+    },
+    {
+      "destination": "oracle/assets/reference/results.json",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/results.json",
+      "sha256": "faa3ded1831394e5ba58b2dfdafe0a69c6300fb8f5693a0e4f9b8ef97f10de32"
+    },
+    {
+      "destination": "oracle/assets/reference/thermodynamics.npz",
+      "source": "gs://ale-data-public/physical_sciences/phonon_dispersion_thermodynamics/base/reference/thermodynamics.npz",
+      "sha256": "f1c31ffe1a40e5e5a0f140d2a2e2d81e64b7427039839574c0b0a25029741acf"
+    }
+  ]
+}

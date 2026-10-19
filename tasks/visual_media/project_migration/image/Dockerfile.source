@@ -1,0 +1,48 @@
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0 AS native-build
+RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260501T000000Z/|g' \
+           -e 's|http://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260501T000000Z/|g' /etc/apt/sources.list \
+    && apt-get update -o Acquire::Check-Valid-Until=false \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ardour=1:6.9.0+ds0-1build1 gcc g++ pkg-config ca-certificates \
+       libboost-dev=1.74.0.3ubuntu7 libglib2.0-dev libxml2-dev \
+       libglibmm-2.4-dev=2.66.2-2 libsigc++-2.0-dev=2.10.4-2ubuntu3 \
+       libfluidsynth-dev=2.2.5-1 lv2-dev=1.18.2-1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY assets/source/ /tmp/native/
+RUN python3 /tmp/native/rebuild_batch_headers.py /tmp/ardour-headers \
+    && python3 /tmp/native/rebuild_fluid_source.py /tmp/fluid \
+    && mkdir -p /compiled/bin /compiled/lib /compiled/lv2/a-fluid-dynamic.lv2 \
+    && g++ -O2 -fPIC -shared -DHAVE_LV2_1_10_0 $(pkg-config --cflags fluidsynth) \
+       /tmp/fluid/a-fluid-dynamic.cc $(pkg-config --libs fluidsynth) \
+       -o /compiled/lv2/a-fluid-dynamic.lv2/a-fluidsynth.so \
+    && cp /tmp/fluid/a-fluidsynth.ttl /tmp/fluid/manifest.ttl /compiled/lv2/a-fluid-dynamic.lv2/ \
+    && gcc -O0 -fPIC -shared /tmp/native/export_ready.c -ldl -o /compiled/lib/export_ready.so \
+    && python3 /tmp/native/build_batch_helper.py --headers /tmp/ardour-headers \
+       --library-dir /usr/lib/ardour6 --output /compiled/lib/batch_export.so > /tmp/batch-build.json \
+    && rm /compiled/lib/batch_export.build.json \
+    && cp /tmp/native/with-env /compiled/bin/with-env
+
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
+RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260501T000000Z/|g' \
+           -e 's|http://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260501T000000Z/|g' /etc/apt/sources.list \
+    && apt-get update -o Acquire::Check-Valid-Until=false \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ardour=1:6.9.0+ds0-1build1 ardour-data=1:6.9.0+ds0-1build1 \
+       ardour-lv2-plugins=1:6.9.0+ds0-1build1 fluid-soundfont-gm=3.1-5.3 \
+       ffmpeg xvfb libsndfile1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && /opt/python/bin/python -m venv /opt/ale-ardour/venv \
+    && /opt/ale-ardour/venv/bin/pip install --no-cache-dir \
+       cffi==2.1.1 mido==1.3.3 numpy==2.2.6 packaging==26.3 pycparser==3.0 \
+       scipy==1.15.3 soundfile==0.14.0 typing_extensions==4.16.0
+COPY --from=native-build /compiled/ /opt/ale-ardour/
+RUN ln -s /opt/ale-ardour/bin/with-env /usr/local/bin/ale-migration-env \
+    && printf '#!/bin/sh\nexec /opt/ale-ardour/bin/with-env /usr/bin/ardour "$@"\n' > /usr/local/bin/ardour \
+    && printf '#!/bin/sh\nexec /opt/ale-ardour/bin/with-env /usr/bin/ardour6-export "$@"\n' > /usr/local/bin/ardour6-export \
+    && printf '#!/bin/sh\nexec /opt/ale-ardour/bin/with-env /usr/lib/ardour6/luasession "$@"\n' > /usr/local/bin/luasession \
+    && chmod +x /usr/local/bin/ardour /usr/local/bin/ardour6-export /usr/local/bin/luasession
+COPY --chown=user:user assets/input/ /home/user/project_migration/celeste_symphonic_suite/input/
+COPY --chown=user:user assets/software/ /home/user/project_migration/celeste_symphonic_suite/software/
+RUN python3 /home/user/project_migration/celeste_symphonic_suite/software/rebind.py /home/user/project_migration/celeste_symphonic_suite/input/project/project.ardour \
+    && mkdir -p /home/user/project_migration/celeste_symphonic_suite/output \
+    && chown user:user /home/user/project_migration/celeste_symphonic_suite/output

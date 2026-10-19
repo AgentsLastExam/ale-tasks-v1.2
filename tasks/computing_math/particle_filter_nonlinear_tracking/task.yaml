@@ -1,0 +1,17 @@
+spec_type: core/v1
+name: particle-filter-nonlinear-tracking
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/particle_filter_nonlinear_tracking/base
+artifact_include_files:
+  - output/pf_solver.py
+  - output/tier1_results.npz
+  - output/tier2_results.npz
+  - output/tier3_results.npz
+  - output/results.json
+metadata:
+  tags: [v1.1, computing-math]
+  network_justification: Preserve the original Linux VM's network access for the solver.

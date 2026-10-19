@@ -1,0 +1,621 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-control_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-control_2.12/1.9.9/util-control_2.12-1.9.9.jar",
+      "size": 19232,
+      "sha256": "448cae7c28956b913a1821670b758febade551612a3e611832d9a73379a54046",
+      "sha1": "f87116d29398a360f80499ef52cb7a5f6a9d7c99"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/shaded-scalajson_2.12-1.0.0-M4.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/shaded-scalajson_2.12/1.0.0-M4/shaded-scalajson_2.12-1.0.0-M4.jar",
+      "size": 66051,
+      "sha256": "264051c330fca00fe57d4b4cb767c1f6b359a5603f79f63562832125c7055a40",
+      "sha1": "10f27db4bc3b0c0c1a5c9a28a67f84995a2c3013"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/launcher-interface-1.4.2.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/launcher-interface/1.4.2/launcher-interface-1.4.2.jar",
+      "size": 10711,
+      "sha256": "f107c9a8ad70cef20232ef1651d564755c086f59e7bdb805307f5709d5bb22a7",
+      "sha1": "ff1db3d3ff7e4222625e63d6c2bbb69e76432a64"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/main-settings_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/main-settings_2.12/1.9.9/main-settings_2.12-1.9.9.jar",
+      "size": 658927,
+      "sha256": "0972dbab4670f1df5d7c0f6a753c97c9d0f53306c745ad25a74004ad3c3d69d5",
+      "sha1": "75f06e2c64815e74dd65d3975332362d41f30081"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-compile-core_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-compile-core_2.12/1.9.6/zinc-compile-core_2.12-1.9.6.jar",
+      "size": 251769,
+      "sha256": "88f08cb5e1a62f7bf42cb8bf1741a63e1a6d1b24b6d813897703ab9acce1084f",
+      "sha1": "f2429da84cee1b78edb21b4a6227f8ed3369ed60"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-reader-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-reader/3.24.1/jline-reader-3.24.1.jar",
+      "size": 183527,
+      "sha256": "8263bdab9bf5be07e2324e98246c94d34cc7e0d451e527e8b08e410900c3b9db",
+      "sha1": "141aed6d96af9c5acd123a24ea6416e426bdd428"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/log4j-slf4j-impl-2.17.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-slf4j-impl/2.17.1/log4j-slf4j-impl-2.17.1.jar",
+      "size": 24279,
+      "sha256": "e9a03720e5d5076009c2530635da9d08485e28a0b0ec20708dadc51afb78e41e",
+      "sha1": "84692d456bcce689355d33d68167875e486954dd"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/completion_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/completion_2.12/1.9.9/completion_2.12-1.9.9.jar",
+      "size": 287490,
+      "sha256": "58eaf7bee08ce8fa83fc0fb5634fae8318295de1c149e30e926192155dbff8f4",
+      "sha1": "076e10ed6e69e82351229b4a7432625ceb7b1e10"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/testing_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/testing_2.12/1.9.9/testing_2.12-1.9.9.jar",
+      "size": 192799,
+      "sha256": "bde60288ab444c693d0851c3b6431001cdf802cd8d1a74cb5687c1026d88ae5a",
+      "sha1": "bacc1efca35357174c9df0e4317300341d95e98b"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-terminal-jna-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-terminal-jna/3.24.1/jline-terminal-jna-3.24.1.jar",
+      "size": 73643,
+      "sha256": "ec59d38160b0faa720472ff3f168564d22af4d991316ba30bffe2c163ae4040c",
+      "sha1": "45bfdaffac0e6f324f18d9792558cf7e7c3d65a4"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-compile_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-compile_2.12/1.9.6/zinc-compile_2.12-1.9.6.jar",
+      "size": 22268,
+      "sha256": "ae508f172110527a50f9d0e26159db2fc6764efcaf71e214b785c5b24991faa5",
+      "sha1": "11ef4eabea34e112f9de6e8fc2f032d12fd69880"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/log4j-api-2.17.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-api/2.17.1/log4j-api-2.17.1.jar",
+      "size": 301872,
+      "sha256": "b0d8a4c8ab4fb8b1888d0095822703b0e6d4793c419550203da9e69196161de4",
+      "sha1": "d771af8e336e372fb5399c99edabe0919aeaf5b2"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/main_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/main_2.12/1.9.9/main_2.12-1.9.9.jar",
+      "size": 2953048,
+      "sha256": "b962740931ecd21d08b68dac34f27a198276447d1dbd4ed7cec664d77a38b93f",
+      "sha1": "a01b95740d6050c2fd28de1457ddceee2099de39"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-native-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-native/3.24.1/jline-native-3.24.1.jar",
+      "size": 187919,
+      "sha256": "4337237502d3b647b981b007e14e75d79ec51497f52e9871baf6e2c6c9dfbd17",
+      "sha1": "8204b5917245ff57a23f550b859f4f1f9561f8a7"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/ssl-config-core_2.12-0.6.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/ssl-config-core_2.12/0.6.1/ssl-config-core_2.12-0.6.1.jar",
+      "size": 232003,
+      "sha256": "629166482eddd1c6e3d1af4d8cf5463067878426a221383accb4dca1fa33ec2e",
+      "sha1": "ae098ad2155d228e70b002ac3d6099214ad4aa9e"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-relation_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-relation_2.12/1.9.9/util-relation_2.12-1.9.9.jar",
+      "size": 14930,
+      "sha256": "1967a4bbf52ae558f0687309f1998f46d6cf2c071a7b55d0ec77717823e46de5",
+      "sha1": "ffb166e0430b403d1926123b42fd34749814a12b"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/gigahorse-apache-http_2.12-0.7.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/gigahorse-apache-http_2.12/0.7.0/gigahorse-apache-http_2.12-0.7.0.jar",
+      "size": 40058,
+      "sha256": "f301c20b6d3f0e92577fd125ab4920b41fa526ffa692cb19ac0fddcd91a5d689",
+      "sha1": "2e9ceea59a86def0474279f35dbe74e5d9631c50"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/slf4j-api-1.7.36.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+      "size": 41125,
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0",
+      "sha1": "6c62681a2f655b49963a5983b8b0950a6120ae14"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/compiler-bridge_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/compiler-bridge_2.12/1.9.6/compiler-bridge_2.12-1.9.6.jar",
+      "size": 256080,
+      "sha256": "849fddc8d08b3047ac3ece8af1d13eafdd708fd6d2ef7ed142f8d35418712d51",
+      "sha1": "196624030111cc9c78d1f00b8a5b6821e9617fb8"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/librarymanagement-core_2.12-1.9.3.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/librarymanagement-core_2.12/1.9.3/librarymanagement-core_2.12-1.9.3.jar",
+      "size": 841153,
+      "sha256": "b4e985597cc9a9801b73e6f74fae022514194e192a1f7cf3a572870fd5f7806a",
+      "sha1": "8a4b58e87fdeb65c15ae97f078872438c13bfb37"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/log4j-core-2.17.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-core/2.17.1/log4j-core-2.17.1.jar",
+      "size": 1790452,
+      "sha256": "c967f223487980b9364e94a7c7f9a8a01fd3ee7c19bdbf0b0f9f8cb8511f3d41",
+      "sha1": "779f60f3844dadc3ef597976fcb1e5127b1f343d"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/sbinary_2.12-0.5.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/sbinary_2.12/0.5.1/sbinary_2.12-0.5.1.jar",
+      "size": 181947,
+      "sha256": "c630fef2c67e8d3d275df5c808a248708b7c1c67cb0c1d3e61be145ef36c3303",
+      "sha1": "079c623888eae9dc6c7c0aabcd491fb5ff896a49"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zero-allocation-hashing-0.10.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/net/openhft/zero-allocation-hashing/0.10.1/zero-allocation-hashing-0.10.1.jar",
+      "size": 60372,
+      "sha256": "83636838b75e001a061414f6737141e6200d5e21293842a7a08201ada8988d32",
+      "sha1": "76065147c8a8161d82c715b33dcd1bdbd09ed593"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-position_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-position_2.12/1.9.9/util-position_2.12-1.9.9.jar",
+      "size": 27025,
+      "sha256": "136570d0fbd6b87e281f3355b9867a252f35aec7f1af48024cfbfc8e50e12a2a",
+      "sha1": "ab346cdcb6a0dd220dbd69e4ba9135f12b89d747"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-classfile_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-classfile_2.12/1.9.6/zinc-classfile_2.12-1.9.6.jar",
+      "size": 104470,
+      "sha256": "8a190b5306e557d88f9a699eabb06399d89db1aae8de8b0ef4f210449f418a68",
+      "sha1": "aea05e1a1df38e40c69e7531214cda48d00ca252"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jansi-2.4.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/fusesource/jansi/jansi/2.4.1/jansi-2.4.1.jar",
+      "size": 256999,
+      "sha256": "2e5e775a9dc58ffa6bbd6aa6f099d62f8b62dcdeb4c3c3bbbe5cf2301bc2dcc1",
+      "sha1": "d5774f204d990c9f5da2809b88f928515577beb4"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-apiinfo_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-apiinfo_2.12/1.9.6/zinc-apiinfo_2.12-1.9.6.jar",
+      "size": 158352,
+      "sha256": "bffe360567d58a79eef79fc2a137bc76a7ee9ff36f3888770f826e2c14311ce3",
+      "sha1": "0eb01cc45215f62ad481ae8751070f5592d6648c"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jna-5.13.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar",
+      "size": 1879325,
+      "sha256": "66d4f819a062a51a1d5627bffc23fac55d1677f0e0a1feba144aabdd670a64bb",
+      "sha1": "1200e7ebeedbe0d10062093f32925a912020e747"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/config-1.4.2.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/typesafe/config/1.4.2/config-1.4.2.jar",
+      "size": 295444,
+      "sha256": "0076c249b4387d8369146528fd5dacb3efba098dc02ecf9ac81debdfc2e12fd5",
+      "sha1": "4c40a633e7994cfb0354244efb6d03fcb11c3ecf"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/compiler-interface-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/compiler-interface/1.9.6/compiler-interface-1.9.6.jar",
+      "size": 113008,
+      "sha256": "b986ad1cfcef14c8abeaa3e788df28be9150acfbf587b5f7aa92c1b043c4fa8d",
+      "sha1": "3b8871d17259e8c94f3c0e33d033764ecb9344b8"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-terminal-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-terminal/3.24.1/jline-terminal-3.24.1.jar",
+      "size": 259162,
+      "sha256": "d9e32b47e134718eec9adcfaebf838130a163999ced820fc32795d4420f159e2",
+      "sha1": "7db41180044b79fee6d55169a169240522e205a5"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/tasks_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/tasks_2.12/1.9.9/tasks_2.12-1.9.9.jar",
+      "size": 90684,
+      "sha256": "df4b87cd912edb61eabf9f18df32b03dc53db4273eeb0d2df417db41ae3058f8",
+      "sha1": "98a124e089f9746d6ec2c4f36f4f898d3c37e41d"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc_2.12/1.9.6/zinc_2.12-1.9.6.jar",
+      "size": 84590,
+      "sha256": "37e691a685fc36739ee63959385897bcdf02a5994d571b044aba09ec645bba60",
+      "sha1": "10c7af3e41f77072b85d5512cae28104769e294d"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/io_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/io_2.12/1.9.9/io_2.12-1.9.9.jar",
+      "size": 581698,
+      "sha256": "2f8479ec2489d81b5485668a2d7e2e3c13d6ff4e58c9270156ab22fba0c368ed",
+      "sha1": "f64678ef39bd1770bbf2a8c81b61cc51b0bae2fc"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/test-agent-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/test-agent/1.9.9/test-agent-1.9.9.jar",
+      "size": 23691,
+      "sha256": "ff24e9261ae13c99161866e1c541f29fd4ba4e95792d103359009e105521ea22",
+      "sha1": "5bdf0d15543d2501b2b97467b4451c59bb5fedc5"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-persist-core-assembly-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-persist-core-assembly/1.9.6/zinc-persist-core-assembly-1.9.6.jar",
+      "size": 2660767,
+      "sha256": "35851358b3d4f5b757b40e75310723b57bad3be7c67f902791dc73c88b53bcff",
+      "sha1": "796d4c59fa558afa493e0005db2157d213707c9d"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/collections_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/collections_2.12/1.9.9/collections_2.12-1.9.9.jar",
+      "size": 361838,
+      "sha256": "fbc8ed0b6382939c7e465c57030ae4439e936388d923f3e326af39f033642fd6",
+      "sha1": "fe9e8ac12feb36886d965e37e3d187a27c5eedbf"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/disruptor-3.4.2.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/lmax/disruptor/3.4.2/disruptor-3.4.2.jar",
+      "size": 83064,
+      "sha256": "f412ecbb235c2460b45e63584109723dea8d94b819c78c9bfc38f50cba8546c0",
+      "sha1": "e2543a63086b4189fbe418d05d56633bc1a815f7"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-interface-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-interface/1.9.9/util-interface-1.9.9.jar",
+      "size": 4369,
+      "sha256": "aa407f53e09ef38d680d76e7a0517b058ce27f1cc4cf89a77cfc4fd685dcbbbc",
+      "sha1": "26e4a05bff45c12e3ee2acade789dbbfab62654a"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/protocol_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/protocol_2.12/1.9.9/protocol_2.12-1.9.9.jar",
+      "size": 1157785,
+      "sha256": "14ee39da96c55b2c21a325fcb2b07f2039914f3c80865368c48ab1783c1bf722",
+      "sha1": "6b46573b4d82a5eab001a13fbdb22950ab5c6ce2"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/template-resolver-0.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/template-resolver/0.1/template-resolver-0.1.jar",
+      "size": 807,
+      "sha256": "0bb8d56b20e6aef40d3d69c1b1a82a607ffec32e74ff35cb8d92c46388487c56",
+      "sha1": "758dcd28de14b3a6eaa39d314a074d59218f4de3"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scala-collection-compat_2.12-2.10.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/modules/scala-collection-compat_2.12/2.10.0/scala-collection-compat_2.12-2.10.0.jar",
+      "size": 289358,
+      "sha256": "3b928ca476f060efeb04a4a4e55a7f83160956771c9e312c36507c58ffbbdf1e",
+      "sha1": "bf81785e892f4185f470bddd205b011237aab553"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/file-tree-views-2.1.12.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/swoval/file-tree-views/2.1.12/file-tree-views-2.1.12.jar",
+      "size": 226757,
+      "sha256": "fd7373889b7a92cf3e97db36c920ba272aec158a9387b3259fca9f2dfaeda914",
+      "sha1": "fccaaf0c221805c1d828ed62cfc643c09662ddf2"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/test-interface-1.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/test-interface/1.0/test-interface-1.0.jar",
+      "size": 14755,
+      "sha256": "15f70b38bb95f3002fec9aea54030f19bb4ecfbad64c67424b5e5fea09cd749e",
+      "sha1": "0a3f14d010c4cb32071f863d97291df31603b521"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/ivy-2.3.0-sbt-396a783bba347016e7fe30dacc60d355be607fe2.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/ivy/ivy/2.3.0-sbt-396a783bba347016e7fe30dacc60d355be607fe2/ivy-2.3.0-sbt-396a783bba347016e7fe30dacc60d355be607fe2.jar",
+      "size": 1156200,
+      "sha256": "2bee478f066302b126fb25fae928dbca437f7bdb1647e30cf76d9d2201bb0ee1",
+      "sha1": "53a3a03ce27453d59e13ee6b20004b61c0fba6cb"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/sjson-new-scalajson_2.12-0.9.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/sjson-new-scalajson_2.12/0.9.1/sjson-new-scalajson_2.12-0.9.1.jar",
+      "size": 38384,
+      "sha256": "184b94d424c670b6187f2f0e6bfbf246fce85f7e209b112601a7dbbcec84bc24",
+      "sha1": "24625f80b7612bb1c6ed9fc1368d6469c04b4b48"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-terminal-jansi-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-terminal-jansi/3.24.1/jline-terminal-jansi-3.24.1.jar",
+      "size": 48861,
+      "sha256": "1e53923725972413765093aac3cc5eb7d4690eaf758f4067a4972bd59d9e85a5",
+      "sha1": "f0b1df123db8d2d4bbdce2fd6d823412a62ad76e"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/core-macros_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/core-macros_2.12/1.9.9/core-macros_2.12-1.9.9.jar",
+      "size": 84837,
+      "sha256": "b00106624fd3fe14d038fb3fa5c649c7c3ce6a39e358732c8561f6c338e006e2",
+      "sha1": "9206eed648d1347470acdaaa4985b957ce172096"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/librarymanagement-ivy_2.12-1.9.3.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/librarymanagement-ivy_2.12/1.9.3/librarymanagement-ivy_2.12-1.9.3.jar",
+      "size": 612160,
+      "sha256": "21e8c10d56c76308658a8dc8f46b93a6b71401b8767b9abf4637d69e6ac99f06",
+      "sha1": "a221b8359a869b6fa88f0cd15a4721e0c7f61403"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/sbt-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/sbt/1.9.9/sbt-1.9.9.jar",
+      "size": 67417,
+      "sha256": "8ebc05f775cb941291e2a707233d22da6a4dc5746a8b44d0c4bbbf5ca66ea5cb",
+      "sha1": "271532a7205faf9b752c3440dd1b82e0d40a0c2c"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/caffeine-2.8.5.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/github/ben-manes/caffeine/caffeine/2.8.5/caffeine-2.8.5.jar",
+      "size": 881454,
+      "sha256": "814b15a9bf598e0fa854dd70ba9f6e03a413a97979de0c3f49317295e4352bc8",
+      "sha1": "f0eafef6e1529a44e36549cd9d1fc06d3a57f384"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-2.14.7-sbt-9c3b6aca11c57e339441442bbf58e550cdfecb79.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/jline/jline/2.14.7-sbt-9c3b6aca11c57e339441442bbf58e550cdfecb79/jline-2.14.7-sbt-9c3b6aca11c57e339441442bbf58e550cdfecb79.jar",
+      "size": 146231,
+      "sha256": "40b12ae99b7dc5ae9043f5859ba6e8ecb420afdb7d6ae681243d8448ce5f89f1",
+      "sha1": "8ccc053e67249048d0a4ad6ddd10a59dd78f8bbf"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/sjson-new-murmurhash_2.12-0.9.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/sjson-new-murmurhash_2.12/0.9.1/sjson-new-murmurhash_2.12-0.9.1.jar",
+      "size": 5300,
+      "sha256": "d9556d8fd657532c40d6d737b73fb4ded7df5c6522bb8e442fa8f80d09bd8407",
+      "sha1": "3374b77a0c9b35abbe9b5496304c34356f0e691a"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/sjson-new-core_2.12-0.9.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/sjson-new-core_2.12/0.9.1/sjson-new-core_2.12-0.9.1.jar",
+      "size": 818709,
+      "sha256": "01c7e7857b807e1ded4b8c655b34c7a4e10ba90395436c9ce2f62fd239a9935d",
+      "sha1": "ef97651184d64ef0e6177c5fe3bfcd3706cc274b"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-lm-integration_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-lm-integration_2.12/1.9.9/zinc-lm-integration_2.12-1.9.9.jar",
+      "size": 52572,
+      "sha256": "f2341a30d2ac700c6ef34770b224f722ec1034309fb5ed013f528682a7e47e97",
+      "sha1": "11965fdd26b9e4c53db87de0480550eeef8a3b6f"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/run_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/run_2.12/1.9.9/run_2.12-1.9.9.jar",
+      "size": 57534,
+      "sha256": "5f34ef67dc35d4c62c0df2578b44e9923021c1b28b95c2b165509102e3cb5a08",
+      "sha1": "63edd9fb0dd21fac079c21411fc40e6bbfc0ff75"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-classpath_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-classpath_2.12/1.9.6/zinc-classpath_2.12-1.9.6.jar",
+      "size": 87428,
+      "sha256": "df53d8dffb4fca8ce7d1960003745f520b41abf1c398bcf93edfcf57c168b456",
+      "sha1": "68983998993d7b9429a03f4b9420e608699f289b"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/actions_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/actions_2.12/1.9.9/actions_2.12-1.9.9.jar",
+      "size": 223655,
+      "sha256": "84ee7e193c3a3364d60e803fa4aee7063d301e576e262c933f7562c07967b570",
+      "sha1": "113b3de4edc9c8b31aa1608afef0b52b42895010"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/reactive-streams-1.0.3.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/reactivestreams/reactive-streams/1.0.3/reactive-streams-1.0.3.jar",
+      "size": 11369,
+      "sha256": "1dee0481072d19c929b623e155e14d2f6085dc011529a0a0dbefc84cf571d865",
+      "sha1": "d9fb7a7926ffa635b3dcaa5049fb2bfa25b3e7d0"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/task-system_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/task-system_2.12/1.9.9/task-system_2.12-1.9.9.jar",
+      "size": 122008,
+      "sha256": "ba32a2604cb0f490b8745f90d3c849dc5441e015d0ec99bd7eff8fe69dea27c5",
+      "sha1": "e1c04c5eb3463be9e1e90e117637a273a942d136"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scala-xml_2.12-2.2.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/modules/scala-xml_2.12/2.2.0/scala-xml_2.12-2.2.0.jar",
+      "size": 530211,
+      "sha256": "fd92f78b7acfea72999aceba5b377a000f42f9296d3d98224c9b1c471815582f",
+      "sha1": "72d7ce594b7e64cf668fdeaadede389416a90d9a"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scripted-plugin_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/scripted-plugin_2.12/1.9.9/scripted-plugin_2.12-1.9.9.jar",
+      "size": 1283,
+      "sha256": "08c26e7ab068b952667c2f16573848dcb8080b57fe96ccaae0dfdbe430b97340",
+      "sha1": "01ce587fc9d9c0a11d986c3d81808100129850a8"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-tracking_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-tracking_2.12/1.9.9/util-tracking_2.12-1.9.9.jar",
+      "size": 39335,
+      "sha256": "6914b74c7c1c8e993b29ef48e43b5efba8b0d4fca9cead28201d5807315f67b5",
+      "sha1": "d6271b24cd4c675087df17becdf56fec15a14314"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scala-library-2.12.18.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-library/2.12.18/scala-library-2.12.18.jar",
+      "size": 5433857,
+      "sha256": "e51e6636c003359e106bea4ad99def70e613c290190c8c84f10f9560dd5b00ae",
+      "sha1": "fa825f984172f6801e3d8c476071b1823c0a925b"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/gigahorse-core_2.12-0.7.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/gigahorse-core_2.12/0.7.0/gigahorse-core_2.12-0.7.0.jar",
+      "size": 155151,
+      "sha256": "6e12b266a3f5b6c7becc8a37eff85511f2f92a9de9d2d136c25c1fd058ccf706",
+      "sha1": "356b2eeceb921fcd44300fa3e0b4dacde1e412f9"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-builtins-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-builtins/3.24.1/jline-builtins-3.24.1.jar",
+      "size": 271884,
+      "sha256": "a621bc48d38a12aed37b567d13407d389bc5dce935d187a01c19eaec969467d1",
+      "sha1": "43f7c30e47a80e3972043c74d489388f482cdd12"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scala-compiler-2.12.18.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-compiler/2.12.18/scala-compiler-2.12.18.jar",
+      "size": 10983677,
+      "sha256": "5680cee34200e8d8ed7965c71d8b1428d3eeb889eb14fec38d40ffbc3761a0d0",
+      "sha1": "87fa026116e55786ea1a878ea37fb13b6d1365f6"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/checker-qual-3.4.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/checkerframework/checker-qual/3.4.1/checker-qual-3.4.1.jar",
+      "size": 212014,
+      "sha256": "bce5c887460542d69c0ffce05919fef8f56f9964a1505a99f6ae69a58351507e",
+      "sha1": "b3df2bf4d7d258e5aa192c3ac6f7f84688046262"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/ipcsocket-1.6.2.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/ipcsocket/ipcsocket/1.6.2/ipcsocket-1.6.2.jar",
+      "size": 191634,
+      "sha256": "4db4b3eb7036b3e451813f82144f2c6039be9008725d3666782262f99a2274ae",
+      "sha1": "10743943fcdb41a26933c9edb3dcd3744717f791"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-logging_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-logging_2.12/1.9.9/util-logging_2.12-1.9.9.jar",
+      "size": 468209,
+      "sha256": "169fc87901306019611b82006d89d18162b745ad9041c7627f4cba38a46d3dad",
+      "sha1": "c5459152df7cba70de00a37bbce43c9cdbbdc5f5"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/shaded-apache-httpasyncclient-0.7.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/shaded-apache-httpasyncclient/0.7.0/shaded-apache-httpasyncclient-0.7.0.jar",
+      "size": 2083419,
+      "sha256": "98e96c3720741283e5976938a35b0c617a90af653b1956f99368161f5951dc21",
+      "sha1": "32ecbd7d79f81d50c54a14d4f8dad1c8e93a8830"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scala-parser-combinators_2.12-1.1.2.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/modules/scala-parser-combinators_2.12/1.1.2/scala-parser-combinators_2.12-1.1.2.jar",
+      "size": 222980,
+      "sha256": "24985eb43e295a9dd77905ada307a850ca25acf819cdb579c093fc6987b0dbc2",
+      "sha1": "2ad65ccbeed662b51e2b96221cb4e7d7d6b7b87a"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jsch-0.1.54.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/jcraft/jsch/0.1.54/jsch-0.1.54.jar",
+      "size": 280515,
+      "sha256": "92eb273a3316762478fdd4fe03a0ce1842c56f496c9c12fe1235db80450e1fdb",
+      "sha1": "da3584329a263616e277e15462b387addd1b208d"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/shaded-jawn-parser_2.12-0.9.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/eed3si9n/shaded-jawn-parser_2.12/0.9.1/shaded-jawn-parser_2.12-0.9.1.jar",
+      "size": 85102,
+      "sha256": "6cf5b5848a9518c7a96c1ef498bb16c4f69543c2e0a7acfe123c7989f2cf8c57",
+      "sha1": "49efc7e64f1843d776919d3a9cfdd811fb619318"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/util-cache_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/util-cache_2.12/1.9.9/util-cache_2.12-1.9.9.jar",
+      "size": 220746,
+      "sha256": "2a6b68ec99528cd7ee4e46bc03f16885c731ece2e8622ae96c89ab0949f0cd43",
+      "sha1": "5d7c42028c305f41fb9e0db5ebe7999f4effe5f4"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-persist_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-persist_2.12/1.9.6/zinc-persist_2.12-1.9.6.jar",
+      "size": 270130,
+      "sha256": "066207a3cf5909d007d5629d56cf382356ad0088fd34b1cacd906d39f5730a40",
+      "sha1": "53cd48e9d87df51ebdac54449ba413b5ff0dfa99"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/scala-reflect-2.12.18.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-reflect/2.12.18/scala-reflect-2.12.18.jar",
+      "size": 3670535,
+      "sha256": "d6a24e175246541ffcbc965a231aa1d3bb01d61def196f91495690fabf9783bc",
+      "sha1": "7e1a6985bfbe78bdc94f33613301ef385d4629b4"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jline-style-3.24.1.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jline/jline-style/3.24.1/jline-style-3.24.1.jar",
+      "size": 28121,
+      "sha256": "1403880e2fa8426e9395585a4526b67a3f799b949488008fed2ab5063a11d4a1",
+      "sha1": "f34bd2f96da0b0f9e7e6e0022aff81f4cb63265e"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/jna-platform-5.13.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna-platform/5.13.0/jna-platform-5.13.0.jar",
+      "size": 1363209,
+      "sha256": "474d7b88f6e97009b6ec1d98c3024dd95c23187c65dabfbc35331bcac3d173dd",
+      "sha1": "88e9a306715e9379f3122415ef4ae759a352640d"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/zinc-core_2.12-1.9.6.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/zinc-core_2.12/1.9.6/zinc-core_2.12-1.9.6.jar",
+      "size": 484758,
+      "sha256": "51a4a77bb9cf9313a6ccbdaa45c0aa9a9ac101559bf625d88c5421fa32120c3d",
+      "sha1": "0974597c6a127e51fcd88f5b985fd481446f1e2c"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/logic_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/logic_2.12/1.9.9/logic_2.12-1.9.9.jar",
+      "size": 49793,
+      "sha256": "929e2f310d211842bde8eee0439179edbd119213225d0f442f64df9f82f3ab83",
+      "sha1": "5f836db7893fd9f418e455bf321b0f6251a9a3db"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/error_prone_annotations-2.4.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.4.0/error_prone_annotations-2.4.0.jar",
+      "size": 13854,
+      "sha256": "5f2a0648230a662e8be049df308d583d7369f13af683e44ddf5829b6d741a228",
+      "sha1": "32ecccc595e4e4d813a80ee9e3ab5813d65874eb"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/lm-coursier-shaded_2.12-2.1.2.jar",
+      "url": "https://repo.maven.apache.org/maven2/io/get-coursier/lm-coursier-shaded_2.12/2.1.2/lm-coursier-shaded_2.12-2.1.2.jar",
+      "size": 4656820,
+      "sha256": "4c7e6b98efe0975cbce91491fb2098a7325e3702ddf32b34170fff4f7e6031cc",
+      "sha1": "0b2d49deabdae690078e8fead30044d9437ae743"
+    },
+    {
+      "path": "boot/scala-2.12.18/org.scala-sbt/sbt/1.9.9/command_2.12-1.9.9.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-sbt/command_2.12/1.9.9/command_2.12-1.9.9.jar",
+      "size": 473339,
+      "sha256": "0f65f05d1e33ffbe06c9b76997b5609a2b6f0168142308e2b87eb61c99d6611b",
+      "sha1": "5c1fcec091ea851a01699e97b0235e095f224a34"
+    },
+    {
+      "path": "boot/scala-2.12.18/lib/scala-compiler.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-compiler/2.12.18/scala-compiler-2.12.18.jar",
+      "size": 10983677,
+      "sha256": "5680cee34200e8d8ed7965c71d8b1428d3eeb889eb14fec38d40ffbc3761a0d0",
+      "sha1": "87fa026116e55786ea1a878ea37fb13b6d1365f6"
+    },
+    {
+      "path": "boot/scala-2.12.18/lib/scala-reflect.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-reflect/2.12.18/scala-reflect-2.12.18.jar",
+      "size": 3670535,
+      "sha256": "d6a24e175246541ffcbc965a231aa1d3bb01d61def196f91495690fabf9783bc",
+      "sha1": "7e1a6985bfbe78bdc94f33613301ef385d4629b4"
+    },
+    {
+      "path": "boot/scala-2.12.18/lib/scala-library.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/scala-library/2.12.18/scala-library-2.12.18.jar",
+      "size": 5433857,
+      "sha256": "e51e6636c003359e106bea4ad99def70e613c290190c8c84f10f9560dd5b00ae",
+      "sha1": "fa825f984172f6801e3d8c476071b1823c0a925b"
+    },
+    {
+      "path": "boot/scala-2.12.18/lib/scala-xml_2.12-2.1.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/scala-lang/modules/scala-xml_2.12/2.1.0/scala-xml_2.12-2.1.0.jar",
+      "size": 466520,
+      "sha256": "d9a6df43cfac692f05e7166d39aae4476a246dac7740c7794a3072f1a67280ce",
+      "sha1": "16b228fa6f9d5afece0f2d2d6d5b03d5372dbea4"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/ENCFF960SSF.vcf.gz",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tp53_locus_variant_histone_browser_svg/base/input/ENCFF960SSF.vcf.gz",
+      "sha256": "591d50fd6b635355fe94497a0aabab9c14e049415fe7dbef2862a2f14c058f91"
+    },
+    {
+      "destination": "image/assets/input/task_config.json",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tp53_locus_variant_histone_browser_svg/base/input/task_config.json",
+      "sha256": "8b42908551549db00123731b4ef92779db619beae13e613b203f658bb80d665e"
+    },
+    {
+      "destination": "image/assets/input/wgEncodeBroadHistoneK562H3k27acStdSig.bigWig",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tp53_locus_variant_histone_browser_svg/base/input/wgEncodeBroadHistoneK562H3k27acStdSig.bigWig",
+      "sha256": "e2aed09ed416610efdb377bea7e38db4dd2bf419374836b9c3cbba56c2991009"
+    },
+    {
+      "destination": "image/assets/software/open_ucsc_browser.sh",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tp53_locus_variant_histone_browser_svg/base/software/open_ucsc_browser.sh",
+      "sha256": "66b117afa025371f80995e76857d282e796624b0e12a5ae84fed6e397f72544f"
+    },
+    {
+      "destination": "image/assets/uv",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "format": "tar.gz",
+      "member": "uv-x86_64-unknown-linux-gnu/uv",
+      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
+      "executable": true
+    },
+    {
+      "destination": "image/assets/chrome",
+      "source": "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/google-chrome-stable_130.0.6723.58-1_amd64.deb",
+      "sha256": "1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478",
+      "format": "deb-chrome"
+    },
+    {
+      "destination": "verify/assets/expected_view.json",
+      "source": "gs://ale-data-public/v1.1/life_sciences/tp53_locus_variant_histone_browser_svg/base/reference.7z",
+      "sha256": "1346433d2aec3840dfb7a3b41a00da7e61610b0ce6a7dbf398ef0257d5886976",
+      "format": "7z",
+      "member": "expected_view.json",
+      "output_sha256": "8cd8f30c8eee5e0cfc542a853dc9aab81891c6ff89cd011ae7033e72b3c38d51"
+    }
+  ]
+}

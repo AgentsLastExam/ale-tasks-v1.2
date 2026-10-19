@@ -1,0 +1,14 @@
+spec_type: core/v1
+name: mota-exploration-mota-24-ez
+os: windows
+image:
+  kind: vm
+  ref: ghcr.io/agentslastexam/ale-v11-windows-shared:pending
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 300, agent: 7200, verify: 1200}
+artifacts:
+  - C:\Users\User\mota_exploration\mota_24_ez\output
+metadata:
+  tags: [v1.1, other, pending-shared-vm-image]
+  network_justification: Preserve the original Windows VM and the task's Ruffle web fallback.

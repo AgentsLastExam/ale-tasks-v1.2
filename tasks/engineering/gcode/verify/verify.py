@@ -1,0 +1,58 @@
+"""Run the released FreeCAD, LinuxCNC and stock replay scorer."""
+import json
+import math
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from ale_verify import CheckResult, Verification
+
+ROOT = Path('/home/user/gcode/125162_319')
+SCRIPTS = Path(__file__).resolve().parent / 'scripts'
+REFERENCE = Path('assets/reference_sim.stl').resolve()
+
+
+def main():
+    if not REFERENCE.is_file():
+        raise RuntimeError('The native stock reference is missing')
+    work_root = ROOT / '.evaluation'
+    work_root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['chown', 'user:user', str(work_root)], check=True)
+    with tempfile.TemporaryDirectory(prefix='native-cam-', dir=work_root) as tmp:
+        work = Path(tmp)
+        shutil.copytree(SCRIPTS, work / 'scripts')
+        request = {
+            'project': str(ROOT / 'output/machining.FCStd'),
+            'reference': str(REFERENCE),
+            'region': str(ROOT / 'input/geometry/machining-region.json'),
+            'runtime': json.loads((ROOT / 'software/preview.json').read_text()),
+        }
+        reference = work / 'reference_sim.stl'
+        shutil.copyfile(REFERENCE, reference)
+        request['reference'] = str(reference)
+        (work / 'request.json').write_text(json.dumps(request))
+        subprocess.run(['chown', '-R', 'user:user', str(work)], check=True)
+        result = subprocess.run(
+            ['runuser', '-u', 'user', '--', 'env', 'OPENBLAS_NUM_THREADS=1',
+             'OMP_NUM_THREADS=1', '/opt/ale-cam/python/bin/python',
+             str(work / 'scripts/score_native.py'), str(work / 'request.json')],
+            capture_output=True, text=True, timeout=6900,
+        )
+        receipt = work / 'terminal.json'
+        if not receipt.is_file():
+            raise RuntimeError(f'Native CAM evaluator produced no receipt: {result.stderr[-2000:]}')
+        outcome = json.loads(receipt.read_text())
+        if outcome.get('status') != 'completed':
+            raise RuntimeError(f"Native CAM evaluator unavailable: {outcome.get('error', 'unknown error')}")
+        score = float(outcome['score'])
+        if not math.isfinite(score) or not 0 <= score <= 1:
+            raise RuntimeError('Native CAM evaluator returned an invalid score')
+    verification = Verification()
+    verification.check('v1_1_score', CheckResult(score, raw_value=outcome))
+    verification.aggregate('overall', inputs=['v1_1_score'])
+    verification.write()
+
+
+if __name__ == '__main__':
+    main()

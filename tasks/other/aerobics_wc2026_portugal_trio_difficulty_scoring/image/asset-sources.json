@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "destination": "image/assets/input/FIG Aerobic Gymnastics Code of Points (2025-2028).pdf",
+      "source": "gs://ale-data-public/v1.1/other/aerobics_wc2026_portugal_trio_difficulty_scoring/variant_1/input/FIG Aerobic Gymnastics Code of Points (2025-2028).pdf",
+      "sha256": "e689c4e9b2959bb2be6f4ad6d3eda30519f7f93f43b583214bd7ce901df72ae8"
+    },
+    {
+      "destination": "image/assets/input/trio.mov",
+      "source": "gs://ale-data-public/v1.1/other/aerobics_wc2026_portugal_trio_difficulty_scoring/variant_1/input/trio.mov",
+      "sha256": "328b688918fbdf0bc4be2c2f96cc9b087e7033552bd24a84235b33adae0eb71a"
+    },
+    {
+      "destination": "image/assets/software/README.txt",
+      "source": "gs://ale-data-public/v1.1/other/aerobics_wc2026_portugal_trio_difficulty_scoring/variant_1/software/README.txt",
+      "sha256": "4560e3d1acde205fbf088293023d42844392f42123543efd6610c62e5303d9bd"
+    },
+    {
+      "destination": "image/assets/software/README_STAGE1.txt",
+      "source": "gs://ale-data-public/v1.1/other/aerobics_wc2026_portugal_trio_difficulty_scoring/variant_1/software/README_STAGE1.txt",
+      "sha256": "a4cb9a4039ee992e9094784b805bd9e567095f104bf0ae651e37753dceef6805"
+    },
+    {
+      "destination": "verify/assets/difficulty_element_log.xlsx",
+      "source": "gs://ale-data-public/v1.1/other/aerobics_wc2026_portugal_trio_difficulty_scoring/variant_1/reference.7z",
+      "sha256": "3cf099c4917d22ac7f1c7253cc45bee316e362ec66bac00b49b0371728af835a",
+      "format": "7z",
+      "member": "difficulty_element_log.xlsx",
+      "output_sha256": "0cf284207557db940afdf111bf0ec096ca54280452c96ec4012b0e8b3ee8bacb"
+    },
+    {
+      "destination": "oracle/assets/difficulty_element_log.xlsx",
+      "source": "gs://ale-data-public/v1.1/other/aerobics_wc2026_portugal_trio_difficulty_scoring/variant_1/reference.7z",
+      "sha256": "3cf099c4917d22ac7f1c7253cc45bee316e362ec66bac00b49b0371728af835a",
+      "format": "7z",
+      "member": "difficulty_element_log.xlsx",
+      "output_sha256": "0cf284207557db940afdf111bf0ec096ca54280452c96ec4012b0e8b3ee8bacb"
+    }
+  ]
+}

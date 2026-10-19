@@ -1,0 +1,11 @@
+spec_type: core/v1
+name: tp53-locus-variant-histone-browser-svg
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/tp53_locus_variant_histone_browser_svg/base/output
+metadata:
+  tags: [v1.1, life-sciences, base-variant]
+  network_justification: Preserve browser and package access in the original VM.

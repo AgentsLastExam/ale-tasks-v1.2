@@ -1,0 +1,16 @@
+spec_type: core/v1
+name: exact-diag-heisenberg-j1j2
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/exact_diag_heisenberg_j1j2/base
+artifact_include_files:
+  - output/ground_state.npz
+  - output/correlations.npz
+  - output/dynamical_sf.npz
+  - output/results.json
+metadata:
+  tags: [v1.1, physical-sciences]
+  network_justification: Preserve the original Linux VM's network access for the solver.

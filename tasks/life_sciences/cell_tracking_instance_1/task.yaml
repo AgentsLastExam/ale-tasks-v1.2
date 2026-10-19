@@ -1,0 +1,48 @@
+spec_type: core/v1
+name: cell-tracking-instance-1
+image: {kind: container}
+resources: {cpus: 4, memory_mb: 16384, sudo: true}
+network: {mode: open}
+timeouts: {setup: 120, agent: 7200, verify: 300}
+artifacts:
+  - /home/user/cell_tracking_instance_1/base
+artifact_include_files:
+  - input/01/t000.tif
+  - output/res_track.txt
+  - output/mask000.tif
+  - output/mask001.tif
+  - output/mask002.tif
+  - output/mask003.tif
+  - output/mask004.tif
+  - output/mask005.tif
+  - output/mask006.tif
+  - output/mask007.tif
+  - output/mask008.tif
+  - output/mask009.tif
+  - output/mask010.tif
+  - output/mask011.tif
+  - output/mask012.tif
+  - output/mask013.tif
+  - output/mask014.tif
+  - output/mask015.tif
+  - output/mask016.tif
+  - output/mask017.tif
+  - output/mask018.tif
+  - output/mask019.tif
+  - output/mask020.tif
+  - output/mask021.tif
+  - output/mask022.tif
+  - output/mask023.tif
+  - output/mask024.tif
+  - output/mask025.tif
+  - output/mask026.tif
+  - output/mask027.tif
+  - output/mask028.tif
+  - output/mask029.tif
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 2, memory_mb: 4096, storage_mb: null, gpus: 0}
+metadata:
+  tags: [v1.1, life-sciences]
+  network_justification: Preserve the original Linux VM's network access.
