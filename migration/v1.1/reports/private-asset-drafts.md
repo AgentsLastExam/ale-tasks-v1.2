@@ -35,6 +35,10 @@ The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
 the probe regenerated from the pinned reference assets.
 
+The DiT draft was created against the earlier Task snapshot. Its verifier and
+artifact selection were subsequently corrected; the existing asset revision
+must be revalidated with the updated Task before release.
+
 The draft commits are not on the dataset's main branch. A clean checkout must
 select the specific asset revision until publication is complete. These checks
 establish asset integrity and transport; they do not establish current Task

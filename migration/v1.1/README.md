@@ -1030,7 +1030,12 @@ Known migration issues under investigation:
   actual VM input, but the Docker file matches the VM trajectory verbatim.
   A fresh Codex/Astra-high Docker run also scored 1.0, passing all five cases;
   it used a local repair and ran its own guidance and scheduler tests. A private
-  asset draft has been pulled and checked; final publication remains.
+  asset draft has been pulled and checked; final publication remains. The
+  updated wrapper preserves the original's missing-file ordering, UTF-8 errors,
+  and exact input text, and captures only the scored pipeline file. Eleven
+  local wrapper and capture comparisons passed with a scorer spy; they do not
+  run the real PyTorch scorer. The updated wrapper still needs Docker validation;
+  its artifact handling requires ALE PRs #15, #25 and #26.
 
 - `cailian_road_highway_alignment_2` is a Linux VM draft with the original
   eight task inputs and native FreeCAD/Road scoring code. On the local probe

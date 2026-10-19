@@ -5,7 +5,10 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/dit_pipeline_cfg_alignment_fid_256_001/base/output
+  - /home/user/dit_pipeline_cfg_alignment_fid_256_001/base
+artifact_include_files:
+  - output/pipeline_dit.py
+artifact_preserve_file_directories: true
 verify:
   environment_mode: separate
   image: {kind: container}
