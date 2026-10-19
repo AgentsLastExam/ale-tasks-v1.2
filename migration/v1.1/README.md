@@ -2295,6 +2295,15 @@ Known migration issues under investigation:
   were not retained. The copied-reference oracle tests scoring, not independent
   solver feasibility. A private asset draft is available; final publication and
   current-revision validation remain required.
+  Ten local cases compare the original entrypoint, the live shared verifier and
+  a simulated capture/restore, including a partial roster (0.8254), PII, missing,
+  malformed, directory and linked files. Scores agree in these cases. A local
+  non-root-only unreadable-file observation returns zero from both scorers but
+  raises an artifact capture error; ALE Docker capture and verification normally
+  run as the framework's privileged user, so this simulation does not establish
+  their real permission behavior. Container validation is still required.
+  With `ALE_V11_SOURCE_REPO` set to the frozen source and the Task assets pulled,
+  run `migration/v1.1/tests/audience_capture_probe.py` from the ALE environment.
 - `sse_northbound_programmatic_trading_01` reconstructs its document corpus
   and protected evaluator inputs from hash-pinned original bucket objects. A
   clean Task copy derives the oracle from the original answer-key fixtures and
