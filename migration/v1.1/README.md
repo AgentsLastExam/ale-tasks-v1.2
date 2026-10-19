@@ -1953,6 +1953,19 @@ Known migration issues under investigation:
   validation but selected different models. Asset publication and both engine
   changes remain needed. The task readme assumes no internet; whether the original
   VM enforced that is unknown.
+  Nine local comparisons now exercise the actual original entrypoint and ALE
+  separate-verifier artifact capture/restore, including a deleted output root,
+  failed output preparation, generated diagnostic directories, nonzero predictor
+  exit and invalid UTF-8. They match the original scores after preserving missing
+  roots and treating failed preparation or unreadable directories as zero. This
+  uses pinned original hidden-test/gold files and a synthetic oracle scoring
+  fixture; it simulates the privilege drop and is not a container isolation test.
+  The local comparison used NumPy 2.5.4 and pandas 3.0.6; the verifier image pins
+  NumPy 1.26.4 and pandas 2.2.3. Full Docker validation of this revision remains
+  pending, and it requires ALE PRs #14 and #29. To reproduce, point
+  `ALE_V11_SOURCE_REPO` at the frozen source, `ALE_V11_TASK_ASSET_ROOT` at a
+  materialized task, and run `migration/v1.1/tests/ihdp_capture_probe.py` from
+  the ALE engine environment with the scientific dependencies installed.
 - `k8s_payment_api_root_cause_analysis` retains the four incident inputs and the
   original scorer. The separate verifier captures the solver's evidence files,
   as the VM scorer did. Untouched/oracle validation passed 0/1
@@ -1970,8 +1983,13 @@ Known migration issues under investigation:
   a synthetic source-entrypoint comparison covers 10 cases, including a CRLF
   scoring difference. Its source-built image passed separate-verifier
   untouched/oracle validation 0/1 (`validate-25689d78`, task `4b35776`, engine
-  `6a714d3`); the oracle uses the reference report. Asset publication and a new
-  same-agent comparison of this revised verifier remain.
+  `6a714d3`); the oracle uses the reference report. A later same-agent run on
+  the same task files scored 0.697727, equal to the VM baseline; the comparison
+  and its limits are in `reports/initial-codex-astra-high.md`. Its six pinned
+  assets are staged as private HF draft PR
+  [`#1`](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/1)
+  at commit `d5f9140f105d98dbb83babfd76a7b5f22b797483`; a clean checkout pulled
+  and hash-verified them. Final publication and qualification remain.
 - `llm_ecosystem_privacy_audit_realdata_1` retains all four inputs, the original
   Python 3.10 entry point and scorer, and separate evaluator-only references.
   Untouched/oracle validation passed 0/1 (`validate-97fda370`); the oracle uses

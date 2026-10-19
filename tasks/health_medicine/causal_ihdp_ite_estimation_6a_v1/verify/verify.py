@@ -5,8 +5,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ale_verify import CheckResult, Verification
 from score_outputs import HARD_FAIL_SCORE, PASS_THRESHOLD, score_output_bundle
+
+from ale_verify import CheckResult, Verification
 
 ROOT = Path("/home/user/causal_ihdp_ite_estimation_6a_v1/base")
 OUTPUT = ROOT / "output"
@@ -30,10 +31,19 @@ def evaluate() -> float:
             (Path(directory) / name).chmod(0o755)
         for name in files:
             (Path(directory) / name).chmod(0o644)
-    (OUTPUT / "artifacts").mkdir(parents=True, exist_ok=True)
-    for name in ("output.csv", "artifacts/model_selection.csv", "artifacts/overlap_diagnostics.csv",
-                 "artifacts/subgroup_ite.csv", "artifacts/run_notes.txt"):
-        (OUTPUT / name).unlink(missing_ok=True)
+    try:
+        (OUTPUT / "artifacts").mkdir(parents=True, exist_ok=True)
+        for name in (
+            "output.csv",
+            "artifacts/model_selection.csv",
+            "artifacts/overlap_diagnostics.csv",
+            "artifacts/subgroup_ite.csv",
+            "artifacts/run_notes.txt",
+        ):
+            (OUTPUT / name).unlink(missing_ok=True)
+    except OSError:
+        # The original shell preparation gives zero when mkdir or rm fails.
+        return 0.0
 
     uid = int(subprocess.check_output(["id", "-u", "user"], text=True).strip())
     gid = int(subprocess.check_output(["id", "-g", "user"], text=True).strip())
@@ -49,19 +59,28 @@ def evaluate() -> float:
             raise RuntimeError("verification must run as root to drop predictor privileges")
         subprocess.run(
             ["/bin/bash", "output/predict.sh", "reference/hidden_test", "output/output.csv"],
-            cwd=ROOT, user=uid, group=gid, extra_groups=[],
+            cwd=ROOT,
+            user=uid,
+            group=gid,
+            extra_groups=[],
             env={"HOME": "/home/user", "PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=3400,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=3400,
         )
+
         def read(path: Path) -> str | None:
-            return path.read_text(encoding="utf-8") if path.is_file() else None
+            if path.is_file() or path.is_dir():
+                return path.read_bytes().decode("utf-8")
+            return None
 
         candidate = read(OUTPUT / "output.csv")
         if candidate is None:
             return 0.0
         result = score_output_bundle(
             candidate_output_csv=candidate,
-            reference_gold_csv=(ASSETS / "reference/gold_output.csv").read_text(encoding="utf-8"),
+            reference_gold_csv=(ASSETS / "reference/gold_output.csv").read_bytes().decode("utf-8"),
             model_selection_csv=read(OUTPUT / "artifacts/model_selection.csv"),
             overlap_csv=read(OUTPUT / "artifacts/overlap_diagnostics.csv"),
             subgroup_csv=read(OUTPUT / "artifacts/subgroup_ite.csv"),
