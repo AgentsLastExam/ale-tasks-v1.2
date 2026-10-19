@@ -1315,8 +1315,9 @@ Known migration issues under investigation:
   release sources. Its 72-episode ALE replay scored 0.48634211134211125, exactly
   matching the VM; untouched scored 0 (`validate-1d496c70`). ALE correctly
   rejects this partial-credit candidate as a full-score oracle. A valid complete
-  oracle, a new same-agent run, private asset publication, and the unmerged
-  artifact-exclusion feature remain necessary.
+  oracle, a new same-agent run, final asset publication, and the unmerged
+  artifact-exclusion feature remain necessary. The private asset draft has
+  been pulled and checked against the original file hashes.
   The manifest now also opts into ALE PR #29 so missing input or output roots
   can reach the verifier while runtime caches stay excluded. Six local
   comparisons matched the original evaluator for missing submissions and a
@@ -2319,8 +2320,9 @@ Known migration issues under investigation:
   so it tests scoring but not independent solver feasibility. VM and Docker
   Codex/Astra-high trials both scored 0; the historical VM output and detailed
   diagnostics are unavailable, so the failure causes cannot be compared.
-  Authorized Google Cloud access and private ALE asset publication remain
-  necessary.
+  A private asset draft has been pulled and checked, including the log generated
+  by the materializer. Final publication and revalidation of the current artifact
+  selection remain necessary.
 - `legal_ma_consistency_audit_01` reconstructs its documents, software and
   protected structured findings from hash-pinned original bucket objects. A
   clean Task copy derives the diagnostic oracle from the structured findings
@@ -2355,8 +2357,8 @@ Known migration issues under investigation:
   including BOM and embedded newline behavior, and selects the two scored files.
   A synthetic source-entrypoint comparison covers 15 scoring and artifact cases;
   the revision needs container revalidation and requires ALE's selected-file and
-  missing-root support. A fresh same-agent comparison, authorized Google Cloud
-  access, and private ALE asset publication remain necessary.
+  missing-root support. A private asset draft has been pulled and checked; final
+  publication and a fresh same-agent comparison remain necessary.
 - `cfr_game_theory_equilibrium` reconstructs its original inputs, software and
   reference from hash-pinned bucket objects. Its original reference scores
   0.67, so a clean Task copy instead extracts the historical Codex solver's two
@@ -2445,8 +2447,8 @@ Known migration issues under investigation:
   and reference-solution oracle 1 (`validate-6279085f`), with the candidate run
   as the same non-root user as on the VM. Replaying the historical agent's
   script scored 0 as on the VM, though the VM's detailed diagnostics were not
-  retained. A fresh agent comparison, authorized Google Cloud access and
-  private ALE asset publication remain necessary.
+  retained. A private asset draft has been pulled and checked; a fresh agent
+  comparison, current-revision revalidation and final publication remain.
 
 ## Shared VM compatibility probe
 
