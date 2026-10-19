@@ -139,6 +139,9 @@ local reconstruction workflow, not publication; protected verifier and oracle as
 must remain separate from agent-visible image assets. Before release, checkpoint and
 publish the resulting task assets to the private ALE assets dataset, and qualify the
 source commit paired with an immutable asset revision.
+The task-scoped private asset drafts and their immutable revisions are tracked in
+[`reports/private-asset-drafts.md`](reports/private-asset-drafts.md); draft
+publication does not imply Task qualification.
 
 The 2D-building solver and verifier, EnergyPlus MPC, and three QE/BerkeleyGW
 task Dockerfiles now mount their installation archives during the build rather
@@ -2290,8 +2293,8 @@ Known migration issues under investigation:
   Its earlier VM and Docker Codex/Astra-high trials both scored 0.6912, with
   similar observable segmentation decisions; the VM output and scoring details
   were not retained. The copied-reference oracle tests scoring, not independent
-  solver feasibility. Authorized Google Cloud access and private ALE asset
-  publication are still required.
+  solver feasibility. A private asset draft is available; final publication and
+  current-revision validation remain required.
 - `sse_northbound_programmatic_trading_01` reconstructs its document corpus
   and protected evaluator inputs from hash-pinned original bucket objects. A
   clean Task copy derives the oracle from the original answer-key fixtures and
@@ -2331,8 +2334,8 @@ Known migration issues under investigation:
   failure like the original, and the selected results artifact requires ALE's
   selected-file and missing-root support. A synthetic source-entrypoint comparison
   covers scoring, failure and artifact cases, but the revised configuration needs
-  container revalidation. Authorized Google Cloud access and private ALE asset
-  publication remain necessary.
+  container revalidation. A private asset draft is available; final publication
+  remains necessary.
 - `llm_ecosystem_privacy_audit_realdata_1` reconstructs all visible inputs,
   supplied software and separate verifier references from hash-pinned original
   bucket objects. A clean Task copy passed Docker validation with untouched 0
@@ -2363,8 +2366,8 @@ Known migration issues under investigation:
   (`validate-cc31e041`) before the later artifact and verifier changes described
   above. Earlier VM and Docker Codex/Astra-high trials both
   scored 1 and reported close numerical results; the historical output files
-  were not retained. The copied reference only tests scoring. Authorized Google
-  Cloud access and private ALE asset publication remain necessary.
+  were not retained. The copied reference only tests scoring. A private asset
+  draft is available; final publication and current-revision validation remain.
 - `particle_filter_nonlinear_tracking` reconstructs its original inputs,
   supplied software and protected reference outputs from hash-pinned bucket
   objects. A clean Task copy passed Docker validation with untouched 0 and
