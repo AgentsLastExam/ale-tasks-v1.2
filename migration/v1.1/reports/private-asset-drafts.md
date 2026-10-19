@@ -17,6 +17,9 @@ oracle reconstruction.
 | `business_finance/digital_marketing_ab_test_analysis_1` | [#6](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/6) | `d3a82c5e65b62f899382d18cbca73b51a5ba0d7a` |
 | `physical_sciences/exact_diag_heisenberg_j1j2` | [#7](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/7) | `c7fbd7e535fc7ab664398765a4b12fa5202454cc` |
 | `computing_math/particle_filter_nonlinear_tracking` | [#8](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/8) | `262d8089576e211e757c8a802a830d8759d38e09` |
+| `computing_math/cfr_game_theory_equilibrium` | [#9](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/9) | `ab0b372db41591f80bd764fdbcea7900154b70a7` |
+| `business_finance/legal_ma_consistency_audit_01` | [#10](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/10) | `53c101dcaaf2397c3f1b759acdd0872875e0964c` |
+| `physical_sciences/phonon_dispersion_thermodynamics` | [#11](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/11) | `d885cbc42df3dff1a75e278c2289c1b13936b3c7` |
 
 The draft commits are not on the dataset's main branch. A clean checkout must
 select the specific asset revision until publication is complete. These checks
