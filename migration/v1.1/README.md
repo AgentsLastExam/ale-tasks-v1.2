@@ -269,6 +269,10 @@ Known migration issues under investigation:
   restore with a local Sandbox substitute; full container validation of the
   updated Tasks remains pending. File selection requires ALE PR #15 and does
   not retain unselected output. A missing selected root requires PR #25.
+  An additional nine-case Gillespie comparison uses pinned reference hashes
+  and regenerates its synthetic oracle directly from the current materializer.
+  The two unpinned oracle files in the older local staging area differed from
+  that generated probe, so they must not be treated as published source assets.
 
 - Particle filtering, CFR equilibrium and the ETL warehouse task now select
   the files used by the scorer from the task root. Particle filtering lets the
