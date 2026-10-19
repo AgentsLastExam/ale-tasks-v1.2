@@ -212,6 +212,8 @@ Known migration issues under investigation:
   I/O concurrency; that revision also needs a clean rebuild. Run the probe from
   the engine checkout with `ALE_V11_SOURCE_REPO`
   set to the frozen release checkout: `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/agora_capture_probe.py`.
+  The old local oracle file differs from the current scorer-derived probe;
+  reconstruct the probe from the pinned references instead of publishing it.
 
 - Molecular structure scoring now copies the submitted output, reference and
   every solver-side `.xyz` input before calling the original scorer, as the
