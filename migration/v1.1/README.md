@@ -1892,8 +1892,12 @@ Known migration issues under investigation:
   The historical VM submission was not retained. All 12 task inputs and software
   files have now been clean-pulled and checked for hashes and executable bits at
   private [draft #79](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/79),
-  revision `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97`. Full-resource and fresh
-  same-agent qualification of this exact asset revision remain.
+  revision `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97`. On a 2-CPU, 8-GiB
+  hosted runner, untouched/oracle scored 0/1 and the generated 1,264,325 rows
+  and R²/RMSE diagnostics matched the earlier historical replay
+  ([run 39473619882](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39473619882)).
+  Full-resource and fresh same-agent qualification of this exact asset revision
+  remain.
 
 - `ketcher_smiles_reproduction` stages the original RDKit evaluator packages as
   a byte-verified archive to avoid thousands of slow QEMU file transfers.
@@ -2860,12 +2864,16 @@ Known migration issues under investigation:
   because they do not match segmentation annotations. The archived positive fixture
   passes untouched/oracle validation 0/1 (`validate-720143e9`). The VM agent scored
   0.676857; its full multi-stage trajectory has not been replayed. Its task-local
-  materializer reconstructs all 33 solver files, 40 verifier files and 31 archived
-  oracle files from SHA-256-pinned v1.1 and original bucket objects. The three
-  rebuilt asset trees match their prior copies byte for byte; the references and
-  positive masks are kept outside the solver image. Clean untouched/oracle
-  validation passed 0/1 (`validate-3ad6b1b1`). Asset publication and a fresh
-  same-agent comparison remain outstanding.
+  materializer reconstructs 33 solver files, 39 verifier files and 31 archived
+  oracle files from SHA-256-pinned v1.1 and original bucket objects. An obsolete
+  verifier copy of the first frame was omitted after confirming it was identical;
+  the verifier now reads the captured solver input. The references and positive
+  masks are kept outside the solver image. Clean untouched/oracle validation
+  passed 0/1 (`validate-3ad6b1b1`). All 103 assets have been clean-pulled and
+  checked for hashes and executable bits from private
+  [draft #80](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/80),
+  revision `11e59ee19769d9e7e48390ec3a69968991fe0e9b`. Final publication and a
+  fresh same-agent comparison remain outstanding.
 - `cell_translocation_analysis` stages all 26 paired microscopy wells, the original
   frozen Python project and CellProfiler 4.2.8. The historical analysis script
   produces identical per-well logs and score 0 in Docker. Untouched/oracle ALE

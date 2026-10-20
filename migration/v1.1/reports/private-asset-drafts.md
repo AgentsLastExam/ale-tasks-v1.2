@@ -35,6 +35,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `physical_sciences/gillespie_gene_regulatory_network` | [#55](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/55) | `9fa3b74a5dba6a8a228b1146f11031df29af45dc` |
 | `legal/legal_dr_fees_01` | [#78](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/78) | `68d2be336c257f6ac50ed5069418c1e4a2447c48` |
 | `transport_safety/abm_hangzhou_metro` | [#79](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/79) | `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97` |
+| `life_sciences/cell_tracking_instance_1` | [#80](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/80) | `11e59ee19769d9e7e48390ec3a69968991fe0e9b` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#62](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/62) | `e26bb0d7a24c7615b648d7cbfd34183c3c52596f` |
@@ -279,8 +280,20 @@ revision `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97`, pairs with task source
 `74737bf`. All 12 input and software assets were reconstructed from pinned
 release objects, clean-pulled and checked for SHA-256 and executable bits.
 The seeded oracle uses the public evaluator model and checks scoring rather than
-an independent simulation. Full-resource and fresh same-agent qualification of
-this exact asset revision remain.
+an independent simulation. On a 2-CPU, 8-GiB runner, untouched and oracle
+scored 0 and 1; 1,264,325 output rows and the R²/RMSE diagnostics matched the
+previously replayed VM values
+([run 39473619882](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39473619882)).
+Full-resource and fresh same-agent qualification of this exact asset revision
+remain.
+
+Cell tracking [draft #80](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/80),
+revision `11e59ee19769d9e7e48390ec3a69968991fe0e9b`, pairs with task source
+`d224819`. All 103 task, verifier and archived positive-fixture files were
+checked for hash and executable mode after a clean pull. An obsolete verifier
+copy of the first input frame was omitted after confirming it was byte-identical;
+the current verifier reads that frame from the captured solver input. Full-resource
+and fresh same-agent qualification remain.
 
 Drafts #50–#55 were subsequently downloaded and hash-checked with the committed
 shared-uv images. ZDOCK, cost optimization, ETL, NHANES, AGORA and Gillespie
