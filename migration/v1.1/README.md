@@ -366,12 +366,15 @@ an asset source manifest. These include experimental drafts and are not evidence
 that every task can be independently built or that its scoring matches the VM.
 The GLM task names its release inventory `release-file-sha256.json` and pins its
 other sources in the materializer; the remaining tasks use `asset-sources.json`.
-For Chisel, yeast colony detection, cell translocation, the music project and
+For Chisel, cell translocation, the music project and
 mask mandate analysis, the materializer can prepare assets for a draft
 `image/Dockerfile.source`; the existing Dockerfiles still use earlier VM-derived
 assets. Mask source staging uses `--source-runtime`. The music project also has
 a draft source-built verifier image. See each task's `image/README.source.md`
 for limitations and outstanding validation.
+The yeast colony detection default Dockerfile builds CellProfiler from pinned
+public archives and needs only its own release and private verifier assets.
+Full-resource and fresh-agent equivalence checks are still pending.
 MARC and arbitration fees also have draft `Dockerfile.source` recipes that
 compile the official Python 3.12.13 release without the VM-derived runtime
 archive. MARC has both solver and verifier source recipes. Their materializers'
@@ -2529,8 +2532,11 @@ Known migration issues under investigation:
   The VM ref is a local unsanitized probe and must be replaced with a clean,
   reproducibly built shared VM image before release. Asset publication, full
   GUI workflow and fresh same-agent comparison remain.
-- `yeast_colony_detection` retains both source images, the original scorer, and
-  the staged CellProfiler 4.2.8 environment as a local binary asset. The original
+- `yeast_colony_detection` retains both source images and the original scorer.
+  Its default Dockerfile builds CellProfiler 4.2.8 from hash-checked public
+  archives, fetching and removing them during the build; the task-specific draft
+  contains three solver files and two isolated verifier/oracle references. The
+  original
   VM copy lacks execute permission on its task wrapper, although its archived run
   shows that setup made the wrapper executable; the image restores that permission.
   The VM's system Python image-analysis versions are installed alongside its
@@ -2538,14 +2544,13 @@ Known migration issues under investigation:
   offline container. Replaying the historical segmentation produces the same 57
   candidates and sensitivity counts, and the original scorer gives 0 as in the VM.
   The oracle copies evaluator reference measurements, so it tests scoring rather than
-  an independently generated segmentation. Asset publication, reproducible
-  CellProfiler installation and fresh-agent comparison remain. Untouched/oracle
-  validation passed 0/1 (`validate-e2f3c8c3`). An experimental source recipe
-  subsequently built from pinned dependency archives, started CellProfiler and
-  passed 0/1 with the updated verifier on a 2-CPU, 8-GiB hosted runner
-  ([run 39442723876](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39442723876)).
-  The default recipe still uses copied VM binaries; actual image-analysis
-  equivalence and full-resource and fresh-agent checks remain.
+  an independently generated segmentation. Final asset publication, remaining
+  dependency hash locking and fresh-agent comparison remain. Untouched/oracle
+  validation passed 0/1 (`validate-e2f3c8c3`). A direct-fetch source recipe
+  passed the historical replay and untouched/oracle 0/1 on a 2-CPU, 8-GiB
+  hosted runner ([run 39454376948](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454376948)).
+  The promoted recipe adds download retries and still needs its own hosted
+  validation, full-resource testing and fresh-agent comparison.
 - `data_pipeline_etl_instance_1` keeps the original input files, helper, locked
   runtime, and SQLite scorer. Untouched/oracle validation passed 0/1
   (`validate-7977eaf0`), and the helper also resolved its locked Python 3.11.15
