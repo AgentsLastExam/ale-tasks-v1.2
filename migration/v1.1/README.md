@@ -778,8 +778,9 @@ Known migration issues under investigation:
   the relocated database. The historical Codex agent's exported metrics score
   1 on all eleven components, matching its 1.0 VM result; that export is an
   intermediate artifact, not the retained final submission. A dashboard GUI
-  workflow, isolated assets, a published shared image and a fresh same-model
-  comparison remain pending.
+  workflow, published shared image and a fresh same-model comparison remain
+  pending. Its private metrics reference was pulled from a fixed draft and
+  needs validation with the final image.
 
 - `qm9_mmff94_forcefield_survey_1` is a Windows VM draft staging the full QM9
   archive and exact protocol from the release. Its original five-phase scorer
@@ -791,8 +792,9 @@ Known migration issues under investigation:
 - `sa_aki_phenotyping` is a Windows VM draft preserving all 35 synthetic MIMIC
   tables and the byte-identical original exact-set scorer. The release reference
   scores 1, while an extra patient or invalid header scores 0. Full ALE/QEMU
-  untouched/oracle validation passed 0/1 (`validate-1dc4d467`); isolated assets,
-  a published shared image and same-model comparison remain pending.
+  untouched/oracle validation passed 0/1 (`validate-1dc4d467`); its private
+  references were pulled from a fixed draft. A published shared image,
+  revalidation with that revision and a same-model comparison remain pending.
 
 - `yi_manuscript_translation_1` is a Windows VM draft preserving the original
   image, eight bundled texts, offline instruction and byte-identical scorer.
@@ -858,7 +860,8 @@ Known migration issues under investigation:
   Lenacapavir untouched/oracle ALE validation passed 0/1
   (`validate-280ab9c5`) with a QEMU runner built from current source. Fresh
   same-model comparisons are pending, and the Windows image is a local probe
-  rather than a published image.
+  rather than a published image. Equity's private reference assets were pulled
+  from a fixed draft and need validation with the final image.
 
 - `idp_ensemble_scoring` is a Docker draft staging the original 19,000
   conformers, 19-protein experiments and unchanged UCBShift/X-EISD sources and

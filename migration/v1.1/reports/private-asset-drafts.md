@@ -52,6 +52,9 @@ deterministic oracle reconstruction.
 | `health_medicine/ecg_superclass_ptbxl` | [#41](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/41) | `0633382d75556bebfa6353855c618c0aa64033c6` |
 | `health_medicine/ecg_rhythm_conduction_ptbxl` | [#42](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/42) | `51a4013a215ec7e68ec2e6105a39f0a5cdfc7700` |
 | `health_medicine/microdicom_nih_cxr_reader_adjudication` | [#43](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/43) | `fd13a3588f342cfaf85070a123944c6b31560049` |
+| `health_medicine/sa_aki_phenotyping` | [#44](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/44) | `cf7e7f906b283494278cf0adb726aa4c6b743e7f` |
+| `business_finance/metabase_bi_dashboard_01` | [#45](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/45) | `23908ba01bb272655251903c396422ce6d19f318` |
+| `business_finance/equity_research_summary` | [#46](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/46) | `83c343892a41dc5335c0dd9b6cb5649545e461ef` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -179,6 +182,21 @@ The ECG archive's `stage1_manifest.json` is not read by the frozen scorer and
 is omitted. Clean pulls using ALE #31 at `ee3f988` matched all 2 and 6 asset
 hashes and executable bits, and passed lint and asset status. Earlier QEMU 0/1
 checks predate these revisions and the final shared image.
+
+The AKI, Metabase and equity VM drafts #44–#46 also pair with Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match this
+repository. Their scorer and reference-copying oracle assets match the v1.1
+encrypted archives, whose SHA-256 values are
+`dc1ec7a99eb7e9fffc05c777363b7abddf6f0552393fffec71337d0a2662f1c9`,
+`31a5298d8dde67ceed522d7d8e2a6abd5c3bf77c52b5b5cf1bb9c80fb1fe8d6f` and
+`b6048c88d8bdf42a170f0d38adee6495cb538251820155d36024a81c792afdfd`.
+The AKI stage manifest and Metabase archive's extra SQLite file are not used by
+their frozen scorers; the equity archive's raw submissions are not used by its
+scorer or reference-copying oracle. These files are not in the drafts. Metabase
+still relies on a separate software database in the shared VM. Clean pulls using
+ALE #31 at `ee3f988` matched all 2, 2 and 2 asset hashes and executable bits,
+and passed lint and asset status. Earlier QEMU checks predate these revisions and
+the final shared image.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
