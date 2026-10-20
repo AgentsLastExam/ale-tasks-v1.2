@@ -146,7 +146,10 @@ compile the official Python 3.12.13 release without the VM-derived runtime
 archive. MARC has both solver and verifier source recipes. Their materializers'
 `--source-runtime` option stages the other assets. These source builds are not
 yet built or qualified against the VM runtime or their hidden cases. The
-default recipes continue to use the original runtime.
+default recipes continue to use the original runtime. Their experimental source
+recipes now start the final stage directly from the ALE base image and pass
+targeted ALE lint when staged in place of the default recipes. Their build and
+scoring qualification remain pending.
 The reconstruction entry point is:
 
 ```bash

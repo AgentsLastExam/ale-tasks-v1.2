@@ -17,7 +17,8 @@ uv run --no-project --with py7zr==1.0.0 python image/materialize_assets.py --sou
 
 For an isolated qualification copy, replace each stage's `Dockerfile` with its
 corresponding `Dockerfile.source`, then run `ale lint` and `ale validate` on
-that copy. The protected evaluator remains in verifier assets, never the solver
+that copy. A staged copy with both source recipes passed ALE lint; it has not
+yet been built or validated. The protected evaluator remains in verifier assets, never the solver
 image. The historical solution fixture in the oracle exercises both hidden
 cases, but does not replace a fresh agent comparison.
 

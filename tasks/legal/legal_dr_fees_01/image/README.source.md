@@ -17,6 +17,7 @@ uv run --no-project --with py7zr==1.0.0 python image/materialize_assets.py --sou
 
 For an isolated qualification copy, replace `image/Dockerfile` with
 `image/Dockerfile.source`, then run `ale lint` and `ale validate` on that copy.
+The staged source recipe passed ALE lint; it has not yet been built or validated.
 The private answer key remains in verifier assets and the oracle is a scoring
 fixture; it does not solve the legal analysis.
 
