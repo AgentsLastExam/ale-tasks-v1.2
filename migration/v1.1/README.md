@@ -138,6 +138,22 @@ The test checked the generator's separately pinned transformed hash, used the
 same engine snapshot and reduced the test CPU limit to two on an 8-GiB host.
 Full-resource and fresh same-agent comparisons remain.
 
+A TP53 pilot passed real-asset untouched/oracle 0/1 with the exact uv release
+binary in a reusable image layer ([run 39423046216](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39423046216)).
+It used source `d9d1d9b` with that Dockerfile change applied in the test copy,
+100 files from draft #28, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
+two CPUs and an 8-GiB host. Committed Task source `28285c9` and replacement
+asset draft #60 have a separate hosted rerun in progress; full-resource and
+same-agent comparisons remain.
+
+The experimental arbitration source-built Python image passed a real-asset
+untouched/oracle 0/1 check on the same class of runner
+([run 39422249275](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39422249275)).
+The test used Task snapshot `79f9c93`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`
+and 17 files from draft #25, replacing the default Dockerfile only in the test
+copy. Its oracle copies protected answers; the check does not establish Python
+runtime or same-agent equivalence. The default remains the VM-derived runtime.
+
 Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
 `4cfe7d2`, the same engine snapshot and asset drafts #56 and #23 respectively
 ([run 39417485246](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39417485246)).
@@ -2040,7 +2056,8 @@ Known migration issues under investigation:
   by immutable revision and checked against all hashes and executable bits with
   the proposed ALE [#31](https://github.com/AgentsLastExam/ale/pull/31) fix.
   The pull used a temporary manifest without the unmerged artifact-selection
-  field. Revalidation of the current Task and a fresh agent comparison remain.
+  field. The experimental source-built image passed a reduced-resource 0/1
+  scorer check above; runtime parity and a fresh agent comparison remain.
   Both Tasks' runtime comes from a small, reproducible
   archive of the original VM's now-superseded deadsnakes Python 3.12.13; see
   [`runtime/python312`](runtime/python312/README.md).
@@ -2586,7 +2603,7 @@ Known migration issues under investigation:
   the prior image, the unmodified archived agent script built its historical
   Python dependencies, produced its SVG, and scored 1.0, matching the VM's
   recorded score. This is a script replay rather than a fresh agent run; the
-  revised Dockerfile still requires a clean rebuild and ALE validation. A
+  revised Dockerfile later passed reduced-resource hosted validation. A
   task-scoped private asset draft has now been pulled by immutable revision and
   all 101 files and executable bits checked with ALE
   [#31](https://github.com/AgentsLastExam/ale/pull/31). A fresh same-agent
@@ -2600,7 +2617,7 @@ Known migration issues under investigation:
   reference. The Task now uses a separate verifier and the unreadable-file
   opt-in proposed by ALE PR #32; the unreadable path is recorded and scores
   zero. Selection requires ALE PR #15 and a missing task root requires PR #25.
-  Full Docker revalidation is pending. To
+  Full-resource Docker revalidation is pending. To
   repeat the local probe, set `ALE_V11_SOURCE_REPO` to the frozen release
   checkout and `ALE_V11_TP53_REFERENCE` to the pinned `expected_view.json`,
   then run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/tp53_capture_probe.py`

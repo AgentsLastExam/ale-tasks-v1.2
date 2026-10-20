@@ -36,7 +36,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
-| `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
+| `life_sciences/tp53_locus_variant_histone_browser_svg` | [#60](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/60) | `c1b9348dea61b10c2d65c2839b18b4c8796187db` |
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
 | `legal/agora_governance_classify_instance_1` | [#54](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/54) | `94d64486408bbfa0934527251c68709c9ec4d557` |
 | `physical_sciences/molecular_structure_plausibility` | [#59](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/59) | `b2ba671d88bae1767bd6f88f29948cf446d252ae` |
@@ -68,7 +68,7 @@ temporary Task manifest without the artifact-selection field unsupported by ALE
 main. The 53 SUMO files matched the pinned inputs and reference, including the
 two documented path corrections to the oracle generator. The 986
 paper-reproduction files matched the pinned runtime tree, inputs, reference and
-oracle. The 101 TP53 files matched the reconstructed assets, including 94
+oracle. The 101 TP53 files in earlier draft #28 matched the reconstructed assets, including 94
 Chrome files checked against the earlier VM-matched tree; all nine executable
 files retained their Git executable bits. SUMO and paper-reproduction executable
 bits also matched their reconstructed assets.
@@ -102,6 +102,16 @@ replacement then passed real-asset untouched/oracle 0/1 on a hosted 2-CPU,
 8-GiB runner ([run 39420592428](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39420592428));
 assets were downloaded and hash-checked there. Full-resource and same-agent
 validation remain.
+
+Replacement TP53 draft #60 pairs with Task source `28285c9`. It reuses all
+100 non-uv objects and modes from the earlier verified draft #28; only the
+59,258,456-byte uv asset was removed. An independent remote Git-tree fetch
+verified the new commit, objects and modes without downloading the full data.
+The 100 earlier-draft asset bytes were hash-checked and passed untouched/oracle
+0/1 with the same byte-pinned shared uv layer on a 2-CPU, 8-GiB hosted runner
+([run 39423046216](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39423046216)).
+A new hosted run using the committed image and draft #60, full-resource
+validation and fresh same-agent comparison remain.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
