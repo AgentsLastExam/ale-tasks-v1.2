@@ -50,6 +50,13 @@ all 119 selected Tasks with the original index-zero prompt using isolated
 imports and a compatible local ALE engine. It checks documented path, screenshot
 helper and formatting adaptations explicitly. This does not validate Task data,
 scoring, images or agent outcomes; source-only scorer stubs never run scoring.
+On 2026-10-20, ALE's static lint reported no findings for the 119 selected
+Tasks in the asset-free committed snapshot
+`00f9459a95cfbebba8ea092df73309ca987ea352`. The check ran in a temporary
+memory filesystem with the v1.1 Python environment and local combined engine
+snapshot `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`. That snapshot includes
+unmerged engine changes; this result does not establish compatibility with ALE
+main or validate builds, assets, scoring or episodes.
 
 For selected artifacts whose entire root is removed, ALE PR
 [#25](https://github.com/AgentsLastExam/ale/pull/25) proposes recording and
