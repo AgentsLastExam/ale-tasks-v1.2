@@ -15,11 +15,14 @@ def main():
     verification = Verification()
     # v1.1 scores matching filenames only and divides by every file in the
     # reference directory, so a missing floor contributes zero.
-    references = {path.name: path for path in REFERENCES.iterdir()}
-    if not references:
-        raise RuntimeError('The original floor reference frames are missing')
+    try:
+        references = {path.name: path for path in REFERENCES.iterdir()}
+        submissions = {path.name: path for path in OUTPUT.iterdir()} if OUTPUT.is_dir() else {}
+    except OSError:
+        # v1.1 catches directory enumeration errors at the task boundary.
+        references = {}
+        submissions = {}
     score = 0.0
-    submissions = {path.name: path for path in OUTPUT.iterdir()} if OUTPUT.is_dir() else {}
     for name, reference in sorted(references.items()):
         submission = submissions.get(name)
         floor = reference.stem

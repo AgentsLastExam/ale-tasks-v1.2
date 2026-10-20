@@ -148,9 +148,17 @@ For shared-verifier Tasks with large outputs, ALE PR
 `artifacts.collect = "none"`, as `ale run` already does. This avoids copying
 multi-gigabyte annual-report PDFs to the host for score-only validation; the
 shared verifier still reads the guest's outputs. GitHub CI lint and unit tests
-pass; its Docker integration test remains pending. This policy does not retain
-output snapshots for comparison and cannot transfer outputs to a separate
-verifier, so evidence-preserving parity validation remains outstanding.
+pass. Two Docker integration cases also passed on a GitHub-hosted runner
+([run 39408322025](https://github.com/AgentsLastExam/ale/actions/runs/39408322025))
+with both `host` and `none` policies, producing the expected untouched/oracle
+scores and retention behavior. The hosted test commit
+`452c16b3a91a274778ccb975f7beb89c97e9564f` contains the exact PR code at
+`2c85bf02f7ad8ba198081958dee84f73cd2b75e9` with only a temporary hosted CI
+workflow changed. The first hosted run failed before scoring because its network
+helper image was missing; the passing run built that helper. These checks use a
+small synthetic Task, not the finance PDFs. This policy does not retain output
+snapshots for comparison and cannot transfer outputs to a separate verifier, so
+evidence-preserving parity validation remains outstanding.
 
 The VM drafts use explicit unpublished image references:
 `ghcr.io/agentslastexam/ale-v11-windows-shared:pending` and
@@ -660,7 +668,15 @@ Known migration issues under investigation:
   template and the three protected reference frames. It matches submitted
   filenames to references, retains the original per-floor question and divides
   by the number of references; its binary judgments use ALE's structured judge
-  transport. QEMU starts the installed Ruffle 0.2.0 and displays the game's
+  transport. Eleven local comparisons against the original milestone evaluator
+  match synthetic full and partial scores, missing or empty references, missing
+  or directory submissions, and a simulated Judge infrastructure failure. These
+  use a synthetic Judge and local file operations, not QEMU, real frames, ALE
+  artifact transport, or an external vision model. Missing reference directories
+  now return zero as in v1.1; asset integrity still needs separate checks. With
+  `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` set, run
+  `tests/mota_capture_probe.py` to repeat the local comparisons. QEMU starts the
+  installed Ruffle 0.2.0 and displays the game's
   initial screen. The Windows file association prompts for an application. The
   instruction now preserves the original launch guidance; an earlier draft
   additionally gave the direct executable command. The file association and
