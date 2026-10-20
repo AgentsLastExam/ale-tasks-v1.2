@@ -2116,8 +2116,11 @@ Known migration issues under investigation:
   moves single-use raw downloads within staging instead of duplicating them;
   the eight local shards total about 312 MiB. A synthetic reconstruction checks
   unique, shared and encrypted assets. The separate verifier now uses temporary
-  uv caches; its rebuilt image size and scoring still need validation. Authorized
-  Google Cloud access and asset publication remain necessary.
+  uv caches; its rebuilt image size and scoring still need validation. Private
+  asset draft [#90](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/90)
+  was clean-pulled and all 29 asset hashes and executable bits matched. Hosted
+  validation, full-resource checks, a new same-agent comparison and final asset
+  publication remain pending.
 
 - `power_10kv_feeder_reliability_001` retains the v1.1 scientific contract,
   five matching input hashes, reference and unchanged leaf-level scorer. It
