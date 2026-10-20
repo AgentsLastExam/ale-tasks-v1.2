@@ -131,6 +131,13 @@ controller receives partial credit rather than the 1.0 required by ALE's oracle
 check. The test used Task source `96587f7`, the same engine snapshot, two CPUs
 and an 8-GiB host; a fresh same-agent comparison remains.
 
+SUMO passed a real-asset untouched/oracle check of 0/1 using committed Task
+source `79f9c93` and private asset draft #26
+([run 39421945715](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39421945715)).
+The test checked the generator's separately pinned transformed hash, used the
+same engine snapshot and reduced the test CPU limit to two on an 8-GiB host.
+Full-resource and fresh same-agent comparisons remain.
+
 Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
 `4cfe7d2`, the same engine snapshot and asset drafts #56 and #23 respectively
 ([run 39417485246](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39417485246)).
@@ -2057,9 +2064,10 @@ Known migration issues under investigation:
   failure cause there cannot be established. A task-scoped private asset draft
   was pulled by immutable revision and its 53 files were checked against the
   pinned sources, including the generated oracle's path corrections, with ALE
-  [#31](https://github.com/AgentsLastExam/ale/pull/31). Current validation from
-  that asset draft and a fresh agent comparison remain. Runtime snapshots depend
-  on the engine exclusion feature.
+  [#31](https://github.com/AgentsLastExam/ale/pull/31). The current task and
+  that asset draft passed 0/1 on a reduced-resource hosted runner. Full-resource
+  validation and a fresh agent comparison remain; runtime snapshots depend on
+  the engine exclusion feature.
 
 - `particle_filter_nonlinear_tracking` and `american_option_pricing_ls` create
   virtual environments with symlinks in their output. Engine commit `2489a52` on
