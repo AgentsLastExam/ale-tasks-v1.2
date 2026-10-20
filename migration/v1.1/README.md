@@ -123,6 +123,14 @@ result; ALE marked the workflow failed because its oracle check requires 1.0.
 These were 2-CPU checks on an 8-GiB host; repeated time-limited comparisons at
 the declared resources and same-agent comparisons remain.
 
+The historical SimGlucose controller scored 0.48634211134211125 across its
+72-episode hosted Docker replay, exactly matching its recorded VM score
+([run 39419076264](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39419076264)).
+Untouched scored 0. The workflow reports failure because this historical
+controller receives partial credit rather than the 1.0 required by ALE's oracle
+check. The test used Task source `96587f7`, the same engine snapshot, two CPUs
+and an 8-GiB host; a fresh same-agent comparison remains.
+
 Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
 `4cfe7d2`, the same engine snapshot and asset drafts #56 and #23 respectively
 ([run 39417485246](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39417485246)).
@@ -140,7 +148,9 @@ plausibility ([run 39419617975](https://github.com/AgentsLastExam/ale-tasks-152/
 These tests used Task source `96587f7`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
 and 2 CPUs on an 8-GiB host; the uv-layer Dockerfile edits were test-only. The
 three task materializers now omit the duplicate uv asset. Replacement private
-asset drafts, full-resource tests and fresh same-agent comparisons remain.
+asset drafts have matching remote Git objects and modes; their real-asset hosted
+checks are in progress. Full-resource tests and fresh same-agent comparisons
+remain.
 
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
@@ -1640,7 +1650,9 @@ Known migration issues under investigation:
   can reach the verifier while runtime caches stay excluded. Six local
   comparisons matched the original evaluator for missing submissions and a
   complete submission; the hidden simulator was stubbed in the complete case.
-  This revision still needs full Docker validation.
+  This revision also replayed all 72 episodes on the reduced-resource hosted
+  runner with the same 0.48634211134211125 result; full-resource validation
+  remains.
   An initial-state probe using the checksum-pinned SimGlucose 0.2.11 wheel found
   one of 72 hidden episodes starts outside the scored glucose range before the
   controller acts. Given the original time-in-range formula, this bounds a

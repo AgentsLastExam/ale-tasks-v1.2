@@ -3,9 +3,9 @@
 These task-scoped drafts belong to the private `agents-last-exam/ale-tasks-152`
 dataset. Each contains only the owning task's stage assets. Unless noted below,
 the source Task files at `ed89ff6d84cdac7f4708f7d921cde2a6f4d8cc38` match the
-imported source used for their prior tests. Every listed asset revision was pulled
-into a clean worktree and checked against the task's pinned hashes or its
-deterministic oracle reconstruction.
+imported source used for their prior tests. Except for the metadata-only
+replacements noted below, listed asset revisions were pulled into a clean
+worktree and checked against pinned hashes or deterministic oracle reconstruction.
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ deterministic oracle reconstruction.
 | `physical_sciences/hst_acs_wfc_visit_reduction` | [#19](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/19) | `55d4c9aca8e86b931429324fd8f99585b2b396fb` |
 | `computing_math/dit_pipeline_cfg_alignment_fid_256_001` | [#20](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/20) | `7c4787e619cfef96f34f39d182d6d6cc1c610ed9` |
 | `computing_math/cp_test_gen_1` | [#21](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/21) | `34efff6ff2c9fb7ee1921ba6ed44ca3ec92bd822` |
-| `life_sciences/tms_marrow_cell_type_annotation_instance_1` | [#22](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/22) | `406b2e30ca5404f08d4f530b85ac2260ad3bc91b` |
+| `life_sciences/tms_marrow_cell_type_annotation_instance_1` | [#57](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/57) | `ec264cbc3ca462a65a0dd40c0dd597aa2353ebee` |
 | `engineering/mpc_control_building_v1` | [#23](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/23) | `53c0296dd8e2401d321a8afb6ce73597632eaa42` |
 | `physical_sciences/gillespie_gene_regulatory_network` | [#55](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/55) | `9fa3b74a5dba6a8a228b1146f11031df29af45dc` |
 | `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
@@ -39,13 +39,13 @@ deterministic oracle reconstruction.
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
 | `legal/agora_governance_classify_instance_1` | [#54](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/54) | `94d64486408bbfa0934527251c68709c9ec4d557` |
-| `physical_sciences/molecular_structure_plausibility` | [#31](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/31) | `89bf0e7839fe291901512206abeabbdf3858d08b` |
+| `physical_sciences/molecular_structure_plausibility` | [#59](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/59) | `b2ba671d88bae1767bd6f88f29948cf446d252ae` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
-| `computing_math/synthetic_causal_structure_inference` | [#37](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/37) | `503555f0d6e2f012501e8345e6baf1e77b9dcf66` |
+| `computing_math/synthetic_causal_structure_inference` | [#58](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/58) | `d8a0e960589b54b511abb2d151284500c82c00d4` |
 | `computing_math/ghidra_malware_config_extraction_01` | [#38](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/38) | `34724dae78c4e751f6394b380621b0d1d1e4a875` |
 | `computing_math/pcap_enterprise_triage_01` | [#39](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/39) | `44d872234bd1ab18d79c3c25f482b50703e3dd5e` |
 | `business_finance/taxform_4_1` | [#40](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/40) | `92a20edb5034fb37549f82d59adb207f65fdc535` |
@@ -88,9 +88,18 @@ The MPC revision #23 has nine hash-checked files and no executable Git entries.
 Their source Task snapshots are, respectively,
 `3c0bd9eadc6652d09eb38873153a38b5d6c207ea`,
 `3188a63cd548f2a172075b96e5c5a6e3e8626949` and
-`7ec8548fb60d5dc593614da77d26d1015f1a2051`. Gillespie's Task image and
-materializer have since changed as described below. The TMS and Gillespie
+`7ec8548fb60d5dc593614da77d26d1015f1a2051`. The TMS and Gillespie Task images
+and materializers have since changed as described below. The TMS and Gillespie
 oracle files include generated scorer fixtures, not independent agent submissions.
+
+Replacement drafts #57–#59 pair with Task source `c4c1cf0`. They reuse the
+previously verified private-draft Git objects and remove only each Task's uv
+asset; the image now builds the byte-pinned release in a reusable layer. An
+independent remote Git-tree fetch confirmed that the remaining seven, 89 and
+61 file objects and executable bits match the earlier TMS, causal and molecular
+drafts respectively. This check did not re-download the large data files. Hosted
+real-asset checks of the replacement revisions are in progress; full-resource
+and same-agent validation remain.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
