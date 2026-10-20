@@ -1,0 +1,20 @@
+name: v1.1 Ubuntu source connectivity probe
+on:
+  push:
+    branches: [validation/v11-ubuntu-source-network-20261020]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check host network
+        run: python3 .github/v11-fixtures/ubuntu-network-check.py
+      - name: Check container network
+        run: |
+          docker pull ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
+          docker run --rm -i --network bridge --entrypoint /usr/bin/python3 ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0 - < .github/v11-fixtures/ubuntu-network-check.py
