@@ -703,7 +703,9 @@ Known migration issues under investigation:
   Both the primary and alternate release answers score 1, while an extra
   top-level key triggers score 0. Full ALE/QEMU untouched/oracle validation
   passed 0/1 (`validate-27f7d242`);
-  HTTP form workflow, image/asset publication and same-model comparison remain.
+  its private reference assets were pulled from a fixed draft. The HTTP form
+  workflow, shared image publication, revalidation with that asset revision and
+  a same-model comparison remain.
 
 - `butterfly_flap_animation` is a Windows VM draft retaining the release's
   input, task specification and unchanged video-motion scorer. The release
@@ -804,8 +806,8 @@ Known migration issues under investigation:
   reference passes the schema and scores 1; changing the malware-family
   component scores 0.85, and an invalid timestamp fails schema validation.
   Full ALE/QEMU untouched/oracle validation passed 0/1 (`validate-80ae905f`).
-  The shared image and private references still need publication and a
-  same-model comparison.
+  Its private reference assets were pulled from a fixed draft. The shared image,
+  revalidation with that revision and a same-model comparison remain.
 
 - `inner_support_elevation_optimization` is a Linux VM draft preserving the
   original 8-vCPU/30-GiB, 18,000-second solve window and 6,600-second native
@@ -835,8 +837,9 @@ Known migration issues under investigation:
   checks gave 1 for the exact gold tables and 0 for malformed headers. Full
   ALE/QEMU untouched/oracle validations also passed 0/1 for rhythm
   (`validate-3feb0a99`) and superclass (`validate-6af96dbc`). Same-model
-  comparisons and publication of the isolated references and shared Windows
-  image are still pending.
+  comparisons and publication of the shared Windows image and rhythm references
+  are still pending. The superclass references were pulled from a fixed private
+  draft and need revalidation with the final image.
 
 - `gcode` is a Linux VM draft for the release-selected `125162_319` CAM
   project. Its original FreeCAD, LinuxCNC, collision and stock replay runtime

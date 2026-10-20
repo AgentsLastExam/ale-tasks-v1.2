@@ -47,6 +47,9 @@ deterministic oracle reconstruction.
 | `computing_math/data_pipeline_etl_instance_1` | [#36](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/36) | `6a1eae88bf12c1bbe73118bce3df91c44bc52946` |
 | `computing_math/synthetic_causal_structure_inference` | [#37](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/37) | `503555f0d6e2f012501e8345e6baf1e77b9dcf66` |
 | `computing_math/ghidra_malware_config_extraction_01` | [#38](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/38) | `34724dae78c4e751f6394b380621b0d1d1e4a875` |
+| `computing_math/pcap_enterprise_triage_01` | [#39](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/39) | `44d872234bd1ab18d79c3c25f482b50703e3dd5e` |
+| `business_finance/taxform_4_1` | [#40](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/40) | `92a20edb5034fb37549f82d59adb207f65fdc535` |
+| `health_medicine/ecg_superclass_ptbxl` | [#41](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/41) | `0633382d75556bebfa6353855c618c0aa64033c6` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -150,6 +153,19 @@ Both files were pulled at the fixed revision using ALE #31 at `ee3f988`, and
 hash, executable-bit and asset status checks passed; the pulled Task passed
 lint. The release's missing trusted schema remains absent, and the oracle does
 not score 1 under the original evaluator. The shared VM image is unpublished.
+
+The PCAP, taxform variant 1 and ECG superclass VM drafts #39–#41 pair with Task
+source `bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match this
+repository. Their scorer references and reference-copying oracle files matched
+the respective v1.1 encrypted reference archives. The archive SHA-256 values
+are `3497bd5ea6e6fb0d9784e82acff6a9918efbd2e7ba61e6814484a2af2f6f4955`,
+`5456ac1db954ce6f1f0ef289eda74758869e2f38a45705bb3d890798ccf7bf85` and
+`ffe636d2f43032000c3b3963a5a39f75b7bd1950bf9c9613ced67ad0d459f4ce`.
+The ECG archive also has a `stage1_manifest.json`, which the frozen evaluator
+does not read and is not included. Clean pulls using ALE #31 at `ee3f988`
+matched all 2, 3 and 2 asset hashes and executable bits, and passed lint and
+asset status. Earlier QEMU 0/1 checks predate these fixed revisions and the
+final shared VM image; they need revalidation after image publication.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
