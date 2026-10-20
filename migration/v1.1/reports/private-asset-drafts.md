@@ -387,8 +387,12 @@ Atwood [draft #82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-15
 pairs with Task source `39acc7c`. All 18 release inputs and wrappers were
 downloaded from the pinned v1.1 objects, and the three protected reference files
 were checked against the pinned manifest. All 21 files and executable bits were
-verified after a clean pull. The analytical oracle is included in Task source;
-this draft still needs hosted and full-resource validation and a fresh agent run.
+verified after a clean pull. The committed Task and draft passed untouched 0 and
+analytical-oracle 1 on a two-CPU, 8-GiB hosted runner, capturing only the six
+scored output files, totaling 22,934 bytes
+([run 39477509387](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39477509387)).
+The oracle reruns the archived analysis and is not a fresh agent. Full-resource
+validation and a fresh agent run remain.
 
 The ranking draft's asset files are unchanged, but its Task now selects only
 the scored candidate and required inputs. The existing asset revision must be

@@ -2451,15 +2451,19 @@ Known migration issues under investigation:
   [draft #82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/82)
   now contains the 18 pinned release inputs and wrappers and three protected
   reference files; all 21 files and executable bits matched after a clean pull.
-  Validation of that immutable draft and final publication remain. The current
-  manifest selects only the six files read by the scorer; the old 2,252,037,910-byte oracle
-  snapshot contains 22,924 bytes across those six files. Twelve local comparisons
+  The committed Task and that draft passed untouched/analytical-oracle 0/1 on
+  a reduced-resource hosted runner
+  ([run 39477509387](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39477509387)).
+  The oracle reruns the archived analysis; it is not a fresh agent. ALE captured
+  only the six scored output files, totaling 22,934 bytes, instead of the roughly
+  2.25 GB full snapshot. Full-resource and fresh same-agent validation and final
+  publication remain. Twelve local comparisons
   execute the original evaluator and unchanged scorer against those hash-pinned
   oracle files, including valid, missing, malformed, linked and unrelated output;
   all match ALE capture and verifier scores. The wrapper now returns zero if the
   scoring command would fail, as v1.1 does. Selected special files are omitted,
   which can differ from the original. This revision requires ALE PRs #15 and #25;
-  its full Docker validation, including the shared-uv revision, is pending. With
+  its full-resource Docker validation is pending. With
   `ALE_V11_SOURCE_REPO` and `ALE_ATWOOD_VALIDATION_RUN` pointing to the frozen source and the earlier run,
   use that engine checkout to run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/atwood_capture_probe.py`.
 - `causal_ihdp_ite_estimation_6a_v1` restores the original offline wheelhouse,
