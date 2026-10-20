@@ -369,12 +369,10 @@ for limitations and outstanding validation.
 MARC and arbitration fees also have draft `Dockerfile.source` recipes that
 compile the official Python 3.12.13 release without the VM-derived runtime
 archive. MARC has both solver and verifier source recipes. Their materializers'
-`--source-runtime` option stages the other assets. These source builds are not
-yet built or qualified against the VM runtime or their hidden cases. The
-default recipes continue to use the original runtime. Their experimental source
-recipes now start the final stage directly from the ALE base image and pass
-targeted ALE lint when staged in place of the default recipes. Their build and
-scoring qualification remain pending.
+`--source-runtime` option stages the other assets. The arbitration source build
+passed the limited scoring probe but differed from the original Python runtime,
+as described above; the MARC source build remains unqualified. The default
+recipes continue to use the original runtime.
 The reconstruction entry point is:
 
 ```bash
@@ -441,7 +439,13 @@ data in an image layer and make builds substantially slower. Some Tasks also
 create or install files after copying, so this count is an audit lead, not proof
 that a blanket removal is safe. For each candidate, compare the resulting file
 owners, permissions, links and Task behavior before using a more selective
-ownership change. The paper-reproduction draft now changes only the directories
+ownership change. A real-asset WGS comparison matched all 11 task filesystem
+paths and file hashes, but both images occupied exactly 2,914,337,504 bytes on
+the hosted builder; no WGS change was adopted
+([run 39448045002](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39448045002)).
+That probe deliberately failed its size-saving assertion and did not run its
+subsequent scoring step. Results may differ with another builder. The
+paper-reproduction draft now changes only the directories
 created outside `COPY` and checks ownership of the resulting tree. Its previous
 image build timed out under high host I/O load, and the revised recipe still
 needs a clean build and comparison of file metadata and scoring. A synthetic

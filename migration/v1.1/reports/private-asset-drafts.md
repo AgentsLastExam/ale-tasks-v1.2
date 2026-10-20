@@ -131,6 +131,13 @@ started CellProfiler and passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
 The oracle copies reference measurements; full image-analysis and same-agent
 comparisons remain.
 
+Cell translocation [draft #70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70),
+revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, is another incomplete
+source-build probe. Its 57 release files and eight isolated verifier/oracle
+references were checked against pinned hashes after a clean pull. It excludes
+the 66 public runtime archives and is not counted as a complete task asset
+draft. Source image building and runtime validation remain.
+
 Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
 reconstructed from pinned sources and checked after a clean pull; the image
 builds the pinned uv binary in a shared layer. The reference-copying oracle tests
@@ -355,9 +362,10 @@ matched every pinned hash and executable bit. Git does not preserve the other
 recorded permissions; the Dockerfile restores those modes and requires a
 fresh container and scoring validation.
 
-The DiT draft was created against the earlier Task snapshot. Its verifier and
-artifact selection were subsequently corrected; the existing asset revision
-must be revalidated with the updated Task before release.
+The DiT asset draft was created against an earlier Task snapshot. Its updated
+verifier and artifact selection subsequently passed the real-asset hosted
+0/1 check described above; full-resource validation and final publication
+remain.
 
 The draft commits are not on the dataset's main branch. A clean checkout must
 select the specific asset revision until publication is complete. These checks
