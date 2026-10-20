@@ -1,15 +1,15 @@
-"""Rebuild cell translocation inputs, pinned runtime archives and private scorer fixture."""
+"""Rebuild cell translocation inputs and the private scorer fixture from pinned sources."""
 from __future__ import annotations
+
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
 import py7zr
 
 
@@ -28,23 +28,11 @@ def link_or_copy(source: Path, dest: Path) -> None:
         shutil.copyfile(source, dest)
 
 
-def obtain(url: str, expected: str, dest: Path, cached: Path | None = None) -> None:
-    if cached:
-        if not cached.is_file() or digest(cached) != expected:
-            raise ValueError(f'Missing or invalid cached archive: {cached.name}')
-        link_or_copy(cached, dest)
-    else:
-        with dest.open('wb') as stream:
-            if url.startswith('gs://ale-data-public/v1.1/'):
-                subprocess.run(['gcloud', 'storage', 'cat', url], stdout=stream, check=True)
-            elif url.startswith((
-                'https://files.pythonhosted.org/', 'https://extras.wxpython.org/',
-                'https://snapshot.ubuntu.com/ubuntu/',
-            )):
-                with urllib.request.urlopen(url, timeout=120) as response:
-                    shutil.copyfileobj(response, stream)
-            else:
-                raise ValueError(f'Unexpected source: {url}')
+def obtain(url: str, expected: str, dest: Path) -> None:
+    if not url.startswith('gs://ale-data-public/v1.1/'):
+        raise ValueError(f'Unexpected source: {url}')
+    with dest.open('wb') as stream:
+        subprocess.run(['gcloud', 'storage', 'cat', url], stdout=stream, check=True)
     if digest(dest) != expected:
         raise ValueError(f'SHA-256 mismatch for {url}')
 
@@ -61,37 +49,9 @@ def main() -> None:
     password = os.environ.get('ALE_REFERENCE_ARCHIVE_PASSWORD')
     if not password:
         raise ValueError('ALE_REFERENCE_ARCHIVE_PASSWORD is required')
-    lock = json.loads((image / 'cellprofiler.lock.json').read_text())
-    if lock.get('version') != 1:
-        raise ValueError('Unsupported CellProfiler lock')
-    packages = lock['packages']
-    system_lock = json.loads((image / 'system-packages.lock.json').read_text())
-    if system_lock.get('version') != 1:
-        raise ValueError('Unsupported Ubuntu package lock')
-    system_packages = system_lock['packages']
-    cache_setting = os.environ.get('ALE_V11_CELLPROFILER_PACKAGE_DIR')
-    cache = Path(cache_setting).resolve() if cache_setting else None
-    seen = set()
-    for item in packages:
-        name, filename, sha256 = item['name'], item['file'], item['sha256']
-        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', name) or Path(filename).name != filename:
-            raise ValueError('Invalid package identity or filename')
-        if name.lower() in seen or not re.fullmatch(r'[0-9a-f]{64}', sha256):
-            raise ValueError('Duplicate package or invalid hash')
-        seen.add(name.lower())
-    system_seen = set()
-    for item in system_packages:
-        filename, sha256 = item['filename'], item['sha256']
-        if Path(filename).name != filename or filename in system_seen or not re.fullmatch(r'[0-9a-f]{64}', sha256):
-            raise ValueError('Invalid or duplicate Ubuntu package archive')
-        system_seen.add(filename)
-    with tempfile.TemporaryDirectory(prefix='ale-yeast-assets-', dir=task) as directory:
+    with tempfile.TemporaryDirectory(prefix='ale-cell-translocation-assets-', dir=task) as directory:
         staging = Path(directory)
         visible = staging / 'image/assets'
-        wheels = visible / 'packages'
-        wheels.mkdir(parents=True)
-        system_debs = visible / 'system-debs'
-        system_debs.mkdir(parents=True)
         jobs = []
         with ThreadPoolExecutor(max_workers=2) as pool:
             for relative, sha256 in manifest['files'].items():
@@ -104,12 +64,6 @@ def main() -> None:
                 jobs.append(pool.submit(obtain, f"{manifest['release_root']}/{relative}", sha256, dest))
             archive = staging / 'reference.7z'
             jobs.append(pool.submit(obtain, f"{manifest['release_root']}/reference.7z", manifest['reference_archive_sha256'], archive))
-            for item in packages:
-                filename = item['file']
-                jobs.append(pool.submit(obtain, item['url'], item['sha256'], wheels / filename, cache / filename if cache else None))
-            for item in system_packages:
-                filename = item['filename']
-                jobs.append(pool.submit(obtain, item['url'], item['sha256'], system_debs / filename, cache / filename if cache and (cache / filename).is_file() else None))
             for job in jobs:
                 job.result()
         with py7zr.SevenZipFile(archive, mode='r', password=password) as z:

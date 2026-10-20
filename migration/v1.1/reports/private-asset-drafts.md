@@ -50,6 +50,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `other/aerobics_wc2026_portugal_trio_difficulty_scoring` | [#66](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/66) | `e56f0ea2513666ba1ee0863d13c60d3cc589d055` |
 | `life_sciences/WGS_Variant_Calling` | [#69](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/69) | `620131467c2ece67b588ca291a74752b958660ce` |
 | `life_sciences/tcga_brca_deg_analysis` | [#71](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/71) | `e1f68dbc92a6c6ca9ab3a35eb23c2190ab33b3e5` |
+| `life_sciences/cell_translocation_analysis` | [#70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70) | `961b1e9083fe508dd965f23fc7e0fb7082503647` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -145,19 +146,20 @@ transient-download retries; its exact committed recipe is being validated
 Full-resource and fresh same-agent comparisons remain.
 
 Cell translocation [draft #70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70),
-revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, is another incomplete
-source-build probe. Its 57 release files and eight isolated verifier/oracle
-references were checked against pinned hashes after a clean pull. It excludes
-the 66 public runtime archives and is not counted as a complete task asset
-draft. The experimental source image compiled and ran CellProfiler with all
-65 draft files and the 66 hash-checked public archives, and passed untouched/
+revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, was published as an
+incomplete source-build probe. Its 57 release files and eight isolated verifier/
+oracle references were checked against pinned hashes after a clean pull. The
+promoted task recipe fetches its 66 public archives during image build, so this
+draft supplies all task-specific assets for that recipe. The earlier staged
+source image compiled and ran CellProfiler with those assets and passed untouched/
 oracle 0/1 on a 2-CPU, 8-GiB runner
 ([run 39449637787](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39449637787)).
 The oracle copies the reference and checks scoring rather than independently
 performing cell analysis. A separate historical replay reproduced all 26 well
 summaries, the final answer and the VM score 0
 ([run 39454023639](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454023639)).
-An experimental direct-fetch build with the same 65 files is being tested
+The direct-fetch recipe now promoted to the task reproduced all 26 well
+summaries, the final answer and score 0, then passed untouched/oracle 0/1
 ([run 39458163661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39458163661)).
 Full-resource and fresh same-agent comparisons remain.
 
@@ -168,8 +170,17 @@ reference and eight deterministic scorer-fixture files. They were checked after
 a clean pull. The draft excludes 72 public R archives and a public V8 archive
 required by the current recipe and is not counted as a complete task asset
 draft. An experimental multi-stage build downloads and checks these sources
-during the build; its numerical replay and 0/1 validation are in progress
-([run 39459380893](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459380893)).
+during the build. The first attempt rejected Posit's public archive redirect
+([run 39459380893](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459380893));
+a retry allowing the observed redirect host is in progress
+([run 39460159783](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39460159783)).
+Numerical replay and 0/1 validation remain pending.
+
+Ranking draft #13 was revalidated with the current task source and its nine
+hash-checked files on a 2-CPU, 8-GiB hosted runner. Untouched and reference-copying
+oracle submissions scored 0 and 1, respectively
+([run 39459813601](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459813601)).
+The historical agent replay and fresh-agent comparison are separate checks.
 
 BRCA draft #71 pairs with Task source `db5cdcb`. Its 19 non-uv files were
 checked against pinned sources and after a clean pull; uv is rebuilt in a

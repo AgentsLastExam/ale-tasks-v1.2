@@ -366,14 +366,15 @@ an asset source manifest. These include experimental drafts and are not evidence
 that every task can be independently built or that its scoring matches the VM.
 The GLM task names its release inventory `release-file-sha256.json` and pins its
 other sources in the materializer; the remaining tasks use `asset-sources.json`.
-For Chisel, cell translocation, the music project and
-mask mandate analysis, the materializer can prepare assets for a draft
+For Chisel, the music project and mask mandate analysis, the materializer can
+prepare assets for a draft
 `image/Dockerfile.source`; the existing Dockerfiles still use earlier VM-derived
 assets. Mask source staging uses `--source-runtime`. The music project also has
 a draft source-built verifier image. See each task's `image/README.source.md`
 for limitations and outstanding validation.
-The yeast colony detection default Dockerfile builds CellProfiler from pinned
-public archives and needs only its own release and private verifier assets.
+The yeast colony detection and cell translocation default Dockerfiles build
+CellProfiler from pinned public archives and need only their own release and
+private verifier assets.
 Full-resource and fresh-agent equivalence checks are still pending.
 MARC and arbitration fees also have draft `Dockerfile.source` recipes that
 compile the official Python 3.12.13 release without the VM-derived runtime
@@ -1917,8 +1918,11 @@ Known migration issues under investigation:
   preparation side effects. Selected directory trees can still contain links or
   special files that make capture differ from v1.1. The new selection requires
   combined ALE PRs #24, #25, #26, #28, #32 and #33. The existing private asset
-  draft needs revalidation against this manifest, followed by a fresh Codex run
-  and final publication. To repeat the local comparisons with
+  draft passed revalidation against this manifest on a 2-CPU, 8-GiB hosted
+  runner with untouched 0 and oracle 1
+  ([run 39459813601](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459813601)).
+  Full-resource validation, a fresh Codex run and final publication remain. To
+  repeat the local comparisons with
   `ALE_V11_SOURCE_REPO` set, use the combined engine changes and run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/ranking_capture_probe.py`.
 
@@ -2855,8 +2859,13 @@ Known migration issues under investigation:
   match scores or error types for full, partial, missing, invalid, directory and
   linked inputs. Selected special files are omitted rather than reproduced, so
   their behavior can differ from the original. This requires ALE PRs #15, #25 and
-  #26. Source-built Docker validation of this revision, asset publication and a
-  fresh same-agent comparison remain. With `ALE_V11_SOURCE_REPO` pointing to the
+  #26. The direct-fetch recipe now used by the task built from the 65 private
+  release and scorer files and reproduced the historical 26-well summaries,
+  final answer and score 0. It also passed untouched/oracle 0/1 on a 2-CPU,
+  8-GiB hosted runner
+  ([run 39458163661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39458163661)).
+  Full-resource validation, final asset publication and a fresh same-agent
+  comparison remain. With `ALE_V11_SOURCE_REPO` pointing to the
   frozen release, run the local probe from the engine checkout:
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/cell_translocation_capture_probe.py`.
 - `aerobics_wc2026_portugal_trio_difficulty_scoring` uses its original video,
@@ -3099,8 +3108,9 @@ Known migration issues under investigation:
   and reference-solution oracle 1 (`validate-6279085f`), with the candidate run
   as the same non-root user as on the VM. Replaying the historical agent's
   script scored 0 as on the VM, though the VM's detailed diagnostics were not
-  retained. A private asset draft has been pulled and checked; a fresh agent
-  comparison, current-revision revalidation and final publication remain.
+  retained. The private asset draft passed current-revision 0/1 validation on
+  a reduced-resource hosted runner. Full-resource validation, a fresh agent
+  comparison and final publication remain.
 
 ## Shared VM compatibility probe
 
