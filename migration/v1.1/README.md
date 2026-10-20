@@ -2264,7 +2264,10 @@ Known migration issues under investigation:
   documents, pinned uv and encrypted reference mapping from hash-checked release
   sources. A clean copy passed untouched/reference-copying oracle validation 0/1
   (`validate-c2c79d5c`), which checks the scorer rather than independent mapping.
-  A fresh same-agent comparison and asset publication remain.
+  A later verifier change preserves the original read-error handling while
+  allowing scorer errors to propagate. Nine local original-versus-migrated
+  scoring and error cases agree; the revised Task needs fresh container
+  validation. A fresh same-agent comparison and asset publication remain.
 - `agora_governance_classify_instance_1` retains its three staged documents,
   optional Python helper and original scorer. Its image now makes the agent's
   local tool directory writable; after that change untouched/oracle validation
