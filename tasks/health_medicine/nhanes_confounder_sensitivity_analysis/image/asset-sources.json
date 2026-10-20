@@ -47,15 +47,6 @@
       "sha256": "3ed1ca552611b3907606c0819e2496479bee27498ab61292c32ae30136904859"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/hpyl_nsaid_subset.csv",
       "source": "gs://ale-data-public/v1.1/health_medicine/nhanes_confounder_sensitivity_analysis/base/reference.7z",
       "sha256": "5f5923ea02a7ad831773d99e1809e3fde7ba63fe4fda4e4249adc76e5e693159",

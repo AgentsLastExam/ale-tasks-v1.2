@@ -77,15 +77,6 @@
       "sha256": "aca2d55861fc69801b427bb7c537568ca96954f2ba840005a0fd874ddb0aa8c2"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/data_quality_report.json",
       "source": "gs://ale-data-public/v1.1/computing_math/data_pipeline_etl_instance_1/base/reference.7z",
       "sha256": "bb97cc2300501cb3724ca39cbccf5a4368e8d69d8806c0778dd3b753f223b118",

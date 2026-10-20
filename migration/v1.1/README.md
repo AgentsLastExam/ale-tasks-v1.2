@@ -85,6 +85,14 @@ marked failed because its extra result assertion rejected the additional
 failed as described below, and CFR had a real verifier failure. These results do
 not replace validation with the original resource limits or a same-agent run.
 
+A later real-asset hosted pilot tested the hash-checked uv release layer in cost
+optimization, ETL and NHANES ([run 39413698434](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39413698434)).
+All three completed untouched/oracle validation 0/1 using Task snapshot `604a083`
+and engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`. Each test copy replaced
+its uv asset with the exact release binary in a reusable Docker layer, and used
+2 CPUs on an 8 GiB host. This is a scoring smoke test, not a same-agent episode
+or validation at the declared resource limits.
+
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
 The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine
@@ -2351,8 +2359,9 @@ Known migration issues under investigation:
   (`validate-7977eaf0`), and the helper also resolved its locked Python 3.11.15
   and pandas 2.2.3 in an offline container. Replaying the archived agent's ETL
   script against the staged data produced 0.8333333333333334, the historical VM
-  score. Its materializer reconstructs each input, the pinned uv binary and the
-  original encrypted reference files from hash-checked release sources. A clean
+  score. Its materializer reconstructs each input and the original encrypted
+  reference files from hash-checked release sources; the Docker build fetches
+  the pinned uv release and checks both archive and binary hashes. A clean
   reconstruction passed untouched/reference-copying oracle validation 0/1
   (`validate-8c3648a9`); this oracle tests the scorer, not an independent ETL
   implementation. Thirteen local comparisons against the frozen evaluator,
@@ -2361,8 +2370,9 @@ Known migration issues under investigation:
   cases. These use ALE PRs #15 and #25 and a local Sandbox test double, not a
   full container run. With `ALE_V11_SOURCE_REPO` set to the frozen release
   checkout, run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/etl_capture_probe.py`
-  from the engine checkout. Its private asset draft was pulled and checked;
-  revalidation after the later artifact change and a fresh same-agent run remain.
+  from the engine checkout. The hosted pilot above covered the later artifact
+  selection and shared uv layer; full-resource validation and a fresh same-agent
+  run remain.
 - `public_health_mask_mandate_ratio` stages the original R 4.5.3 binaries and
   task packages as assets. Required package versions match the historical run;
   untouched/oracle validation passed 0/1 (`validate-b6673aa6`). Replaying the
@@ -2390,8 +2400,9 @@ Known migration issues under investigation:
   locked Python environment and weighted scorer. Untouched/oracle validation
   passed 0/1 (`validate-c5ae4bc6`). The historical agent's reconstructed analysis
   script ran with the locked Python 3.11.15 environment offline and scored 1.0,
-  matching the VM baseline. Its materializer reconstructs the inputs, pinned uv
-  and encrypted original reference from hash-checked release sources. A clean
+  matching the VM baseline. Its materializer reconstructs the inputs and encrypted
+  original reference from hash-checked release sources; the Docker build checks
+  the archive and binary hashes of the pinned uv release. A clean
   reconstruction passed untouched/reference-copying oracle validation 0/1
   (`validate-f57d45ce`), which tests the scorer rather than independently solving
   the task. Fourteen local comparisons against the frozen evaluator, including
@@ -2401,9 +2412,9 @@ Known migration issues under investigation:
   test double, not a full container run. With `ALE_V11_SOURCE_REPO` set to the
   frozen release checkout, run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/nhanes_capture_probe.py`
-  from the engine checkout. The later artifact selection needs full current-engine
-  validation; a new same-agent run remains. Its private asset draft was pulled
-  and checked, but has not yet been validated in a current container.
+  from the engine checkout. The hosted pilot above covered the later artifact
+  selection and shared uv layer; full-resource validation and a new same-agent
+  run remain.
 - `recsys_cold_start_instance_1` retains the original scoring functions and
   input bytes. Its 18 scoring functions and 12 scoring constants are
   AST-identical to the frozen v1.1 source. Untouched/oracle validation passed
@@ -2428,9 +2439,10 @@ Known migration issues under investigation:
   the Python 3.10.12/pandas 2.3.3 runtime named by its staged helper. The source
   VM disk did not contain that helper's `.runtime` environment. Untouched/oracle
   validation passed 0/1 (`validate-85430450`), and replaying the historical agent
-  script returned 0.855268, the VM baseline. Its materializer reconstructs inputs,
-  pinned uv and encrypted original scoring references from hash-checked release
-  sources. A clean reconstruction passed untouched/reference-copying oracle
+  script returned 0.855268, the VM baseline. Its materializer reconstructs inputs
+  and encrypted original scoring references from hash-checked release sources;
+  the Docker build checks the archive and binary hashes of the pinned uv release.
+  A clean reconstruction passed untouched/reference-copying oracle
   validation 0/1 (`validate-8d444f96`); the oracle tests the scorer, not an
   independently produced cost report. The current wrapper catches artifact-read
   failures as zero but lets unexpected scorer failures propagate, as in v1.1;
@@ -2442,8 +2454,8 @@ Known migration issues under investigation:
   pressure. A clean reconstruction at task commit `deb13ab` and ALE commit
   `6a714d3` passed untouched/reference-copying oracle validation 0/1
   (`validate-4d315e46`). This checks scoring rather than independently producing
-  the cost report. Its private asset draft was pulled and checked; current-engine
-  container validation and a fresh agent comparison remain pending.
+  the cost report. The hosted pilot above covered the shared uv layer;
+  full-resource validation and a fresh agent comparison remain pending.
 - `crf_sdtm_mapping_1` currently covers the release-selected `base` variant;
   the source also defines `vs` and `ds`. Its original inputs, contract and scorer
   are retained. Untouched/oracle validation passed 0/1 (`validate-216794fd`), the
