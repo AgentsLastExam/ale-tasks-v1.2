@@ -129,6 +129,19 @@ Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
 The runner used 2 CPUs and had 8 GiB of RAM. These scorer checks do not establish
 full-resource or same-agent equivalence; the Amber oracle copies reference files.
 
+HST and TMS completed real-asset 0/1 validation after including their generated
+oracle fixtures ([run 39419368405](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39419368405)).
+An earlier hosted batch omitted those fixtures and failed for that test setup
+reason; causal inference and molecular plausibility passed in that batch
+([run 39419076264](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39419076264)).
+The TMS test used the checksum-pinned shared uv release layer; a later pilot
+using the same layer completed 0/1 for causal inference and molecular
+plausibility ([run 39419617975](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39419617975)).
+These tests used Task source `96587f7`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
+and 2 CPUs on an 8-GiB host; the uv-layer Dockerfile edits were test-only. The
+three task materializers now omit the duplicate uv asset. Replacement private
+asset drafts, full-resource tests and fresh same-agent comparisons remain.
+
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
 The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine

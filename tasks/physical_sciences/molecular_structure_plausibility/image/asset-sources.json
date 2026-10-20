@@ -292,15 +292,6 @@
       "sha256": "772eed3b98b9ea3f7995fcd54b4517c8a1dea1dde82b92f229e55d1b3f92b5ca"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/answer_key.txt",
       "source": "gs://ale-data-public/v1.1/physical_sciences/molecular_structure_plausibility/base/reference.7z",
       "sha256": "eb397d769d6d836e74360fe4162126fee2f5cad19fae2ed5a5181f22dfc44f7e",

@@ -27,15 +27,6 @@
       "sha256": "af6e51452d85e63120592c6d3a1d5801caaa8a731defc1c5fc98834aa05d0ed4"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/ground_truth.csv",
       "source": "gs://ale-data-public/v1.1/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/reference.7z",
       "sha256": "4fc2b31fe8f84064c4bb4c4f18b50a5732063b5c359a4a812f3b7b0f3c71cce9",

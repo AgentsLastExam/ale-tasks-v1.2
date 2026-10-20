@@ -437,15 +437,6 @@
       "sha256": "3cb3d02be04e62c7a0024a80f75ba9cdcb88d816fc76f18d2278609fd67503e5"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/gold_standard_submission.json",
       "source": "gs://ale-data-public/v1.1/computing_math/synthetic_causal_structure_inference/base/reference.7z",
       "sha256": "0f76ecf8a0fbee82e2250c39e7b0e10614dc03ceadaba7de47843a745669bbc4",
