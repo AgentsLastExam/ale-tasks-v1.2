@@ -1,13 +1,100 @@
-name: tasks
-
+name: Compare shared Chrome image layer
 on:
   push:
-    branches: [main]
-  pull_request:
-
+    branches: [validation/v11-chrome-layer-507c76d-20261020]
 permissions:
   contents: read
-
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Prepare verified public Chrome assets
+        run: |
+          python3 - <<'PYCODE'
+          import hashlib, json, os, pathlib, shutil, stat, subprocess
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'chrome-test';root.mkdir()
+          deb=root/'chrome.deb'
+          subprocess.run(['curl','-fLsS','--retry','3','--connect-timeout','20','https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/google-chrome-stable_130.0.6723.58-1_amd64.deb','-o',str(deb)],check=True)
+          h=hashlib.sha256()
+          with deb.open('rb') as f:
+           for block in iter(lambda:f.read(4*1024*1024),b''):h.update(block)
+          if h.hexdigest()!='1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478':raise SystemExit('Chrome package hash mismatch')
+          unpack=root/'unpack';subprocess.run(['dpkg-deb','--extract',str(deb),str(unpack)],check=True)
+          context=root/'context';context.mkdir();shutil.move(unpack/'opt/google/chrome',context/'chrome')
+          expected=json.loads('{"CHROME_VERSION_EXTRA":{"bytes":7,"executable":false,"sha256":"2b92ea252be0fbc26f70317cdaa7b6411ea634b50d55338cd8c495e4dbf25d1d"},"MEIPreload/manifest.json":{"bytes":238,"executable":false,"sha256":"44844cf3dde6e80087ae0e6bf0d9326d7ef7d23326d24ac83af0850be26923d2"},"MEIPreload/preloaded_data.pb":{"bytes":8254,"executable":false,"sha256":"c6070a157b4e28d16fbccbd233e93846ddb070c85e1a1bc64469b7a5f1424fad"},"PrivacySandboxAttestationsPreloaded/manifest.json":{"bytes":122,"executable":false,"sha256":"2b64038fd2b04c13f23997e250f131e0f314fde1c906ab8cedcf692ac80d6f67"},"PrivacySandboxAttestationsPreloaded/privacy-sandbox-attestations.dat":{"bytes":7185,"executable":false,"sha256":"66d29ce2059cadcb876aa347bbc9826851dbfe23d0950910636637002406ce10"},"WidevineCdm/LICENSE":{"bytes":473,"executable":false,"sha256":"20de375707692099b3132084695377ce5fec0aec05813dedcce094b8eda44386"},"WidevineCdm/_platform_specific/linux_x64/libwidevinecdm.so":{"bytes":18733688,"executable":false,"sha256":"0834c78d2f4cd3bb2c517949892a1589e7280f4eaccf7e903843d9eda4a82a24"},"WidevineCdm/manifest.json":{"bytes":838,"executable":false,"sha256":"6ddaa9ffc8d02761ec01cc71b858e92618ee63cf63cf76ad0c71ee1e04abde1c"},"chrome":{"bytes":249228504,"executable":true,"sha256":"bc3bf8980d8027b48b2b4eea748b782d3669eff84147d95b6ef3fbca9a49d2a6"},"chrome-management-service":{"bytes":5900288,"executable":true,"sha256":"0cf4ef9c79fa778fffcff382a786e278739bac7a496ddcce65310ae165164581"},"chrome-sandbox":{"bytes":208000,"executable":true,"sha256":"14e8271faa2a5c53ef8d36c455d84ca723a04cfb5e148d540e830e24b4245171"},"chrome_100_percent.pak":{"bytes":824033,"executable":false,"sha256":"eae4fa44c710c39d303c318b20f64a3fa83c6e785b876e02ec300a90eb21b7e9"},"chrome_200_percent.pak":{"bytes":1470792,"executable":false,"sha256":"9a93a31fa0e16b6128e120735a811f2a1d54926991f33503c03bc8e4b7ce9cce"},"chrome_crashpad_handler":{"bytes":2444992,"executable":true,"sha256":"6371e7ece86d1b389f9a528118c76988c966276d3ea723741ee20fe3b4b2d764"},"cron/google-chrome":{"bytes":21737,"executable":true,"sha256":"f41da88f5a4d2eebe83cbc8075fe77e7490a7ef47c6a50a97c937fa65baa75c7"},"default-app-block":{"bytes":482,"executable":false,"sha256":"4980919e3ddd448e5fe1756380b3131dc2bfeb5ebfbad330087e46e70f4b9ca6"},"default_apps/external_extensions.json":{"bytes":291,"executable":false,"sha256":"579032cb7b7bea083e077ba85cb62dc231ba672f93ce1b55a379968fb3c2cee9"},"google-chrome":{"bytes":1585,"executable":true,"sha256":"a75e953fc0fa6108e4fbe67fc9ab8ff8800b851f914b63504a4e26a431b7b22f"},"icudtl.dat":{"bytes":10468208,"executable":false,"sha256":"9ae98c06cbb0ea43c5cd6b5725310c008c65e46072421a1118cb88e1de9a8b92"},"libEGL.so":{"bytes":240384,"executable":false,"sha256":"2aeb3d67124050b06a48a3e7a650bf255e153c03f33c6451e86b2a4a74a951fc"},"libGLESv2.so":{"bytes":6975992,"executable":false,"sha256":"2df1a57fa75f2f5f8f4dda96e1b04ad8ebf2636ccd5040342037222166535285"},"liboptimization_guide_internal.so":{"bytes":7691144,"executable":false,"sha256":"09aa8abc0235856818948c7e7f285a250f2cb8f994926977c7fa2ea91289f645"},"libqt5_shim.so":{"bytes":26688,"executable":false,"sha256":"d3e5c5898cc8854dd0862a12f1501545b13b1556843b8169f1360fe4e5bfe7c1"},"libqt6_shim.so":{"bytes":28960,"executable":false,"sha256":"8073daf50462f3e2d18a3f71bac1e9ec33093f3583ad6cbbee124897517fbc85"},"libvk_swiftshader.so":{"bytes":4683496,"executable":false,"sha256":"2f34a110763e526c7fca34111b419c7cbc19bbcec7ee985b5cf8bb05210d320e"},"libvulkan.so.1":{"bytes":562344,"executable":false,"sha256":"c5e61f46917b241ffada9b066275b4c53694181d3a9613d563c5eda0e95bd6a9"},"locales/af.pak":{"bytes":546845,"executable":false,"sha256":"6ab9b094e3126dd7b839440f1ffa16af5eb851a10c4c9222a4a0d5de74b4c027"},"locales/am.pak":{"bytes":881931,"executable":false,"sha256":"de759160924a9a64ebb9620d4b24c4db9671a1eaf38330f1f217044ecef68210"},"locales/ar.pak":{"bytes":972045,"executable":false,"sha256":"0876cc1cba0cc99a3dfa93c7a330fa8a26e39d8a79631ac65da61262ef08c987"},"locales/bg.pak":{"bytes":1005102,"executable":false,"sha256":"fa33866c1dc32fba354e7a75b453435997170528eb106b276e7fe51620588dfb"},"locales/bn.pak":{"bytes":1293277,"executable":false,"sha256":"364687d006107c43ee8520cb9ea7345011d4d935bfb219fa0feadb595a4656e1"},"locales/ca.pak":{"bytes":622539,"executable":false,"sha256":"be89d765bc05262286f6be91acd21f472cbae77ce4c2290cebfe2a58d7943c2f"},"locales/cs.pak":{"bytes":631713,"executable":false,"sha256":"d82b26b5857d6234d902ceec9bb03421b686c4f201624a8985b41df622985266"},"locales/da.pak":{"bytes":577551,"executable":false,"sha256":"e59c6ddcb34942a5c4d5f8a62ab41afc5fcf1398be4d7623284059c32ae92d7d"},"locales/de.pak":{"bytes":620350,"executable":false,"sha256":"b24d3d5796ab99fd09e4b90cfae5930db22834782857338ea702f8fa3168a5a0"},"locales/el.pak":{"bytes":1098943,"executable":false,"sha256":"39371640caf1e19e67711a901bdac5a9191dd4e1cc2cb34ad6aba8bedd585e88"},"locales/en-GB.pak":{"bytes":499873,"executable":false,"sha256":"39dbfd13e42694b59627d63238c78ec0c32d82af8972b07d4669e14a035e5ba1"},"locales/en-US.pak":{"bytes":505089,"executable":false,"sha256":"a7a43b753b35af92777d239976e426880d2db7dda440cbafb8031e72138767ef"},"locales/es-419.pak":{"bytes":608302,"executable":false,"sha256":"c82e801feea49d4f9e127a3a09ef2b2a45eff3610f22c453fcaeeeb2586f2fcf"},"locales/es.pak":{"bytes":606569,"executable":false,"sha256":"9bb94a2e40073ba093710b729c8d302e4104ece6a3aaecb366a26844cfe96166"},"locales/et.pak":{"bytes":553591,"executable":false,"sha256":"0a3eb33b75a85462dd826f231f6e9163c489af044653c2f4f7151e9e14c9fb43"},"locales/fa.pak":{"bytes":896657,"executable":false,"sha256":"8117d1be0753268ff19e27f63dd9ddd7f3f0d40e8bc9c479c51c23ee265faefc"},"locales/fi.pak":{"bytes":562109,"executable":false,"sha256":"2312c62707bb10bd01b3ed75aba6c5afbb1558b5f929ac6bbd00cb2842068074"},"locales/fil.pak":{"bytes":636516,"executable":false,"sha256":"2ecc7cd81418010527331816c903ca04840edeb294163a2a05aab2003af3ee90"},"locales/fr.pak":{"bytes":657305,"executable":false,"sha256":"2615a196162ad691178e55f4bf3b17a4d458ac22ae6fb8e7ea403889f0b60a9e"},"locales/gu.pak":{"bytes":1278172,"executable":false,"sha256":"03a4dc1c5d1f4b95b240c452c6051e61829b32b8b013012b4a217d19e009c62c"},"locales/he.pak":{"bytes":792505,"executable":false,"sha256":"842437357ea78f08b881c2a5a831a851add775cb42e830565fd481af33f2ebcc"},"locales/hi.pak":{"bytes":1352158,"executable":false,"sha256":"226034a8f776a258f1407b0ab127be97bbfc57200a50190dc12a3036bb46b132"},"locales/hr.pak":{"bytes":611270,"executable":false,"sha256":"7f001a6f152b862f78d077c808a98a435dcdf97bb06a1954f72ef5ca39175805"},"locales/hu.pak":{"bytes":658152,"executable":false,"sha256":"f199e907abb23ef7e2e5faf94c53556693d88b6c9e58d4e081915adc1798d721"},"locales/id.pak":{"bytes":544726,"executable":false,"sha256":"75e14fff14428e29c6eccc27dd00c8cc9328827ab8606eeb21bf5e4b15fe104b"},"locales/it.pak":{"bytes":604059,"executable":false,"sha256":"4b110526886a641cd8baf671dd955e9e72983d0a80e289ce0412e19a4b3cb8b0"},"locales/ja.pak":{"bytes":730465,"executable":false,"sha256":"10242f214502bbd06c9aa4c67fe28e2067b45d3abe10d71f060ca742e10bdf2a"},"locales/kn.pak":{"bytes":1450780,"executable":false,"sha256":"cc81703cae0ebba0e6d425131c505e43bcb4e884b4938237c9ce0d3700205795"},"locales/ko.pak":{"bytes":615704,"executable":false,"sha256":"079b20b82335c1b28ca21c874d54292b092077812572ed00515b39e532f993cf"},"locales/lt.pak":{"bytes":663437,"executable":false,"sha256":"2379c7c6654129ffaafc25a995d966418a40647c22abc359b330fccc5f84b013"},"locales/lv.pak":{"bytes":662317,"executable":false,"sha256":"2422aa8b516cb8bfef6248ddbf24d3cb7aed78367f194a18a9fa95d66aa5a350"},"locales/ml.pak":{"bytes":1507766,"executable":false,"sha256":"2fc868f083a1f6790edcfc0ca8aa74044bbe8822d8cca60864e0100deeb76f95"},"locales/mr.pak":{"bytes":1245977,"executable":false,"sha256":"78d82ccfea934f7a58efd595f4b33dfb135a3f67bd2b63a1ab3c0d52958a4666"},"locales/ms.pak":{"bytes":568969,"executable":false,"sha256":"08c880adc41aee15fd8c16f0c5d536305d27a48f2b0eef67526a656533a54139"},"locales/nb.pak":{"bytes":551995,"executable":false,"sha256":"bc641b50fa7fd5722c1da13ecf5b19a42e0b9730f48fc78a1ecb69bb77c0ac75"},"locales/nl.pak":{"bytes":572004,"executable":false,"sha256":"8b9c6ccbd9d235ef40b20f3cce1018bd59104ecea32dc563498950e133ed97bc"},"locales/pl.pak":{"bytes":637501,"executable":false,"sha256":"27a077691d73a0c05bf77eeedc5be46a4cdfd18dea054a27eea264c2d33aa47f"},"locales/pt-BR.pak":{"bytes":597692,"executable":false,"sha256":"9b7f9c1e44a7e4e2e480365a572cfa0203aad108ca8546ef5f03e09a34121d63"},"locales/pt-PT.pak":{"bytes":602261,"executable":false,"sha256":"5740b09ee7673e0d2895bcc0aa6638c51ff419f17e915a64e08369548f62809e"},"locales/ro.pak":{"bytes":622481,"executable":false,"sha256":"2f5dae447b146803325edd2e095587f7742732c9c076acc318320ad827d6f0f6"},"locales/ru.pak":{"bytes":1021908,"executable":false,"sha256":"b3e4be0d94f62dd901e8c0f82268ef767354275bf6bf2f5b7d9ee41007f35f45"},"locales/sk.pak":{"bytes":640626,"executable":false,"sha256":"5b2cb8d46a0928825c37055b97aea945c026d16177573ae9a09ba2489c08f12c"},"locales/sl.pak":{"bytes":617355,"executable":false,"sha256":"706b46601fbd64f16d2623afae90bce29fef40e08412e2452b385d552695e2d9"},"locales/sr.pak":{"bytes":945690,"executable":false,"sha256":"f954697280afcdf3fe71a751284c74dee1b6dcf70c0e0818e45dead071393877"},"locales/sv.pak":{"bytes":556699,"executable":false,"sha256":"3f1e747879853c0de5a8deabd1fcf76b1be6b1170c3884ea320ca19301a7d7a1"},"locales/sw.pak":{"bytes":586449,"executable":false,"sha256":"82cd99a23c44c42a113b6e32eb4d598df54f447a2efa8bad127f828d9a5c21c3"},"locales/ta.pak":{"bytes":1500719,"executable":false,"sha256":"7baf7eb68e3e27639a33c5a16da9262b5c61493f4c51c871ac0085279021106f"},"locales/te.pak":{"bytes":1385260,"executable":false,"sha256":"31649a195a5741539b1099e547591c14574691d31df5e71e046e77b7cc915299"},"locales/th.pak":{"bytes":1165439,"executable":false,"sha256":"9bd9e17478bec8274a4b5cb43d1c820735580342504f0fba0836975e04939b82"},"locales/tr.pak":{"bytes":597427,"executable":false,"sha256":"cd896c239a48b3c3f2a1e38a25076707b5eec32fa71873a84b9bc5cb9739abbf"},"locales/uk.pak":{"bytes":1020466,"executable":false,"sha256":"54400347d645a95f5521e0f3a202977860efc6b4a63aecb30cfff1cdb9a46f4d"},"locales/ur.pak":{"bytes":887056,"executable":false,"sha256":"e7013c0d294b01a7348a57bb0af3e5a21ec726ebd9717878ad3360a3afc487eb"},"locales/vi.pak":{"bytes":708792,"executable":false,"sha256":"8c665e4baea4cef00e5e8d2b8b282722a53a133f34349ad5af93d3a398ea8371"},"locales/zh-CN.pak":{"bytes":511855,"executable":false,"sha256":"ab12a3f8ea9bc2b883f11ce373776c7fd537b6ebd57bc00b04ea0c71a2f3409c"},"locales/zh-TW.pak":{"bytes":508500,"executable":false,"sha256":"46a88e4eef7f7e836265ab783538cf9485b6e2f4af1d817b6e76db87774c3fcb"},"product_logo_128.png":{"bytes":10577,"executable":false,"sha256":"5cd4e910a9c098f73ca24e662e66eda3222142e9981e63b14f4c5ffb98614de2"},"product_logo_16.png":{"bytes":787,"executable":false,"sha256":"96839afd52d6af5041d1fddb5521f3054e4a0b6932bdf0cb3678c63fbd402b20"},"product_logo_24.png":{"bytes":1281,"executable":false,"sha256":"b1aaaefef4e68d7de0712dfad70ed42688ae5a451659ab05e36fc817ba812991"},"product_logo_256.png":{"bytes":38037,"executable":false,"sha256":"e2e575b9d88afb081caf9276886854adb60b605da713ecef805f621f8b4f0767"},"product_logo_32.png":{"bytes":1810,"executable":false,"sha256":"b24d87caac62cb3be35b9914c8d6c486ca8308fb8bad7a4f6c5ca4ce117603c5"},"product_logo_32.xpm":{"bytes":7611,"executable":false,"sha256":"9aa172cd487d58f75e580c5c2034d273dc82cb3d65f8ffa1f3bdd3c4a27e866a"},"product_logo_48.png":{"bytes":3095,"executable":false,"sha256":"1f71b06b7f158169d097f2f14a2d12680a9d15e98790989089ec33d9e989aa45"},"product_logo_64.png":{"bytes":4557,"executable":false,"sha256":"1e26b872075f1bff5a84dc4d498f4756ec8ac5d7cefa3ebaeea7c75f54cf114c"},"resources.pak":{"bytes":9505207,"executable":false,"sha256":"96c5f7d868e471032314bff40270d480362d5d398b6cf3ef244fde5e054bc529"},"v8_context_snapshot.bin":{"bytes":687473,"executable":false,"sha256":"c1c2202a9ed6310a51bc58d48ce2ec40e22a1a69117d2e4e4a104c3fd78f8995"},"vk_swiftshader_icd.json":{"bytes":107,"executable":false,"sha256":"c9eef28b6b984fec220ef0abfecc40b502d46946706e47bfe97707027cb818bd"},"xdg-mime":{"bytes":37394,"executable":true,"sha256":"ad2d5802bb3604daa849ce5ac86a81acf7548c8ffd10ab4ecae1d56a5f10d63b"},"xdg-settings":{"bytes":33273,"executable":true,"sha256":"442777b1f7d206c5ff661fea00dc1a8319df6256feccc54f186f6edacf235801"}}')
+          actual=set()
+          for path in (context/'chrome').rglob('*'):
+           if path.is_symlink():raise SystemExit('Unexpected symlink')
+           if path.is_dir():path.chmod(0o755);continue
+           if not path.is_file():raise SystemExit('Unexpected special file')
+           name=path.relative_to(context/'chrome').as_posix();actual.add(name)
+           info=expected.get(name)
+           if info is None:raise SystemExit('Unexpected package file: '+name)
+           h=hashlib.sha256()
+           with path.open('rb') as f:
+            for block in iter(lambda:f.read(4*1024*1024),b''):h.update(block)
+           if path.stat().st_size!=info['bytes'] or h.hexdigest()!=info['sha256']:raise SystemExit('Package file mismatch: '+name)
+           path.chmod(0o755 if info['executable'] else 0o644)
+          if actual!=set(expected):raise SystemExit('Package inventory mismatch')
+          (context/'chrome').chmod(0o755)
+          old='FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0\n'+'RUN set -eu; \\\n    curl -fLsS --retry 3 --connect-timeout 20 https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz -o /tmp/uv-release.tar.gz; \\\n    echo "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce  /tmp/uv-release.tar.gz" | sha256sum -c -; \\\n    tar -xzOf /tmp/uv-release.tar.gz uv-x86_64-unknown-linux-gnu/uv > /usr/local/bin/uv; \\\n    echo "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438  /usr/local/bin/uv" | sha256sum -c -; \\\n    chmod 0755 /usr/local/bin/uv; \\\n    rm /tmp/uv-release.tar.gz'+'\nCOPY chrome/ /opt/google/chrome/\n'
+          new='FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0\n'+'RUN set -eu; \\\n    curl -fLsS --retry 3 --connect-timeout 20 https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz -o /tmp/uv-release.tar.gz; \\\n    echo "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce  /tmp/uv-release.tar.gz" | sha256sum -c -; \\\n    tar -xzOf /tmp/uv-release.tar.gz uv-x86_64-unknown-linux-gnu/uv > /usr/local/bin/uv; \\\n    echo "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438  /usr/local/bin/uv" | sha256sum -c -; \\\n    chmod 0755 /usr/local/bin/uv; \\\n    rm /tmp/uv-release.tar.gz'+'\n'+'RUN set -eu; \\\n    curl -fLsS --retry 3 --connect-timeout 20 https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/google-chrome-stable_130.0.6723.58-1_amd64.deb -o /tmp/chrome.deb; \\\n    echo "1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478  /tmp/chrome.deb" | sha256sum -c -; \\\n    dpkg-deb --extract /tmp/chrome.deb /tmp/chrome-root; \\\n    mkdir -p /opt/google; \\\n    mv /tmp/chrome-root/opt/google/chrome /opt/google/chrome; \\\n    chmod 0755 /opt/google/chrome/chrome-sandbox; \\\n    rm -rf /tmp/chrome.deb /tmp/chrome-root'+'\n'
+          (root/'old.Dockerfile').write_text(old);(root/'new.Dockerfile').write_text(new)
+          print('Verified 94 public Chrome package files against the published asset audit')
+          PYCODE
+      - name: Build old and source-installed Chrome images
+        run: |
+          docker build --progress=plain -t ale-chrome-old -f "$RUNNER_TEMP/chrome-test/old.Dockerfile" "$RUNNER_TEMP/chrome-test/context"
+          docker build --progress=plain -t ale-chrome-new -f "$RUNNER_TEMP/chrome-test/new.Dockerfile" "$RUNNER_TEMP/chrome-test/context"
+      - name: Compare Chrome image filesystem metadata
+        run: |
+          cat > "$RUNNER_TEMP/chrome-test/inspect.py" <<'PYCODE'
+          import hashlib,json,os,stat
+          from pathlib import Path
+          base=Path('/opt/google/chrome');items={};inodes={}
+          for root,dirs,files in os.walk(base,followlinks=False):
+           for name in ['.']+sorted(dirs+files):
+            p=Path(root) if name=='.' else Path(root)/name
+            rel=str(p.relative_to(base));s=p.lstat()
+            data={'uid':s.st_uid,'gid':s.st_gid,'mode':stat.S_IMODE(s.st_mode),'type':stat.S_IFMT(s.st_mode),'nlink':s.st_nlink,'mtime_ns':s.st_mtime_ns}
+            data['xattrs']={n:os.getxattr(p,n,follow_symlinks=False).hex() for n in sorted(os.listxattr(p,follow_symlinks=False))}
+            if stat.S_ISLNK(s.st_mode):data['link']=os.readlink(p)
+            elif stat.S_ISREG(s.st_mode):
+             h=hashlib.sha256()
+             with p.open('rb') as f:
+              for block in iter(lambda:f.read(4*1024*1024),b''):h.update(block)
+             data['sha256']=h.hexdigest();inodes.setdefault((s.st_dev,s.st_ino),[]).append(rel)
+            items[rel]=data
+          items['@hardlinks']=sorted(sorted(group) for group in inodes.values() if len(group)>1)
+          print(json.dumps(items,sort_keys=True))
+          PYCODE
+          docker run --rm -i --network none --user 0 --entrypoint python3 ale-chrome-old - < "$RUNNER_TEMP/chrome-test/inspect.py" > "$RUNNER_TEMP/chrome-test/old.json"
+          docker run --rm -i --network none --user 0 --entrypoint python3 ale-chrome-new - < "$RUNNER_TEMP/chrome-test/inspect.py" > "$RUNNER_TEMP/chrome-test/new.json"
+          python3 - <<'PYCODE'
+          import collections,json,os,stat
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'chrome-test';old=json.loads((root/'old.json').read_text());new=json.loads((root/'new.json').read_text())
+          if old.keys()!=new.keys():raise SystemExit('Chrome path inventory differs')
+          ignored=collections.Counter();differ=[]
+          for name in old:
+           a=old[name];b=new[name]
+           if isinstance(a,dict) and isinstance(b,dict):
+            a=dict(a);b=dict(b)
+            if a.get('mtime_ns')!=b.get('mtime_ns'):ignored['mtime']+=1
+            a.pop('mtime_ns',None);b.pop('mtime_ns',None)
+            if stat.S_ISDIR(a.get('type',0)) and stat.S_ISDIR(b.get('type',0)):
+             if a.get('nlink')!=b.get('nlink'):ignored['directory_nlink']+=1
+             a.pop('nlink',None);b.pop('nlink',None)
+           if a!=b:differ.append(name)
+          print('Compared',len(old)-1,'Chrome entries; timestamp and directory-link differences:',dict(ignored))
+          if differ:print('Differing content or other metadata:',differ[:30]);raise SystemExit('Chrome image content or metadata differs')
+          print('Chrome contents, file links, modes, ownership and xattrs match')
+          PYCODE
+      - name: Smoke test both Chrome images without network
+        run: |
+          for image in ale-chrome-old ale-chrome-new; do
+            docker run --rm --network none --user 0 --entrypoint /opt/google/chrome/google-chrome "$image" --version
+            timeout 60 docker run --rm --network none --user 0 --entrypoint /opt/google/chrome/google-chrome "$image" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-crash-reporter --user-data-dir=/tmp/ale-chrome-test --dump-dom 'data:text/html,<title>ALE-Probe</title><p>ready</p>' > "$RUNNER_TEMP/chrome-test/$image.html"
+            grep -F '<p>ready</p>' "$RUNNER_TEMP/chrome-test/$image.html"
+          done
