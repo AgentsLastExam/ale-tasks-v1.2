@@ -2253,8 +2253,11 @@ Known migration issues under investigation:
   reference and reconstructed oracle files matched their hashes and Git
   executable bits. The current source and that revision then passed the hosted
   full-simulation 0/1 check described above. The image now builds the identical
-  hash-pinned uv binary in a shared layer rather than staging it as a task asset;
-  this revision needs a replacement asset draft and a new full-simulation check.
+  hash-pinned uv binary in a shared layer rather than staging it as a task asset.
+  Replacement draft #73 omits the duplicate binary and its 24 files matched the
+  pinned hashes and executable bits after a clean pull. Full-simulation validation
+  of this revision is in progress
+  ([run 39461851400](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39461851400)).
   Because Git-backed asset pulls
   preserve executable bits but not other file
   permissions, the solver Dockerfile now restores the materializer's explicit

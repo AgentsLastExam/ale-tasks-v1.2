@@ -37,7 +37,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#62](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/62) | `e26bb0d7a24c7615b648d7cbfd34183c3c52596f` |
-| `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
+| `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#73](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/73) | `7c439fd23a308f32e7ee1071e3f74f8c65d872d7` |
 | `legal/agora_governance_classify_instance_1` | [#54](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/54) | `94d64486408bbfa0934527251c68709c9ec4d557` |
 | `physical_sciences/molecular_structure_plausibility` | [#59](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/59) | `b2ba671d88bae1767bd6f88f29948cf446d252ae` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
@@ -184,6 +184,15 @@ hash-checked files on a 2-CPU, 8-GiB hosted runner. Untouched and reference-copy
 oracle submissions scored 0 and 1, respectively
 ([run 39459813601](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459813601)).
 The historical agent replay and fresh-agent comparison are separate checks.
+
+Quantum simulation draft #73 pairs with task source `a29b1bb`. Its 24 files
+were copied from the prior draft #29, checked against pinned source hashes,
+then checked again after a clean pull including executable bits. The replacement
+omits the 59,258,456-byte uv executable; the image builds the same pinned binary
+in a shared layer. The revised task's full 300,000-shot hosted validation is in
+progress ([run 39461851400](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39461851400)).
+The earlier draft and task revision passed that simulation; full-resource and
+fresh same-agent comparisons remain.
 
 BRCA draft #71 pairs with Task source `db5cdcb`. Its 19 non-uv files were
 checked against pinned sources and after a clean pull; uv is rebuilt in a
