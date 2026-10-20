@@ -162,6 +162,17 @@ asset draft #60 also passed 0/1 on the same class of runner
 ([run 39424317555](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39424317555)).
 Full-resource and same-agent comparisons remain.
 
+A hosted Chrome-layer probe compared 103 files and directories against the
+previous staged Chrome tree, including contents, modes, ownership, file links,
+xattrs and timestamps; they matched, and both passed an offline headless browser
+smoke test ([run 39430841616](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39430841616)).
+A TP53 test-only image using that Chrome layer and the six non-Chrome files from
+asset draft #60 passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
+([run 39431445423](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39431445423)).
+FF5 and TP53 now build the hash-pinned Chrome package in the same reusable
+layer; each omits 94 Chrome files, totaling 363,160,873 bytes, from task asset
+staging. Fresh final-draft, full-resource and same-agent validation remain.
+
 The experimental arbitration source-built Python image passed a real-asset
 untouched/oracle 0/1 check on the same class of runner
 ([run 39422249275](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39422249275)).
@@ -2560,7 +2571,9 @@ Known migration issues under investigation:
   input and reference bytes. They require ALE's selected-file artifact support.
   Run `tests/recsys_capture_probe.py` with `ALE_V11_SOURCE_REPO` and
   `ALE_V11_ENGINE_REPO` pointing to the frozen source and compatible engine.
-  A fresh same-agent comparison and asset publication remain.
+  The 14 reconstructed non-uv assets were clean-pulled and hash-checked from
+  private draft [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61).
+  A final-image check and fresh same-agent comparison remain.
 - `cost_optimization_1` retains the original inputs and scorer and reconstructs
   the Python 3.10.12/pandas 2.3.3 runtime named by its staged helper. The source
   VM disk did not contain that helper's `.runtime` environment. Untouched/oracle
@@ -2623,7 +2636,8 @@ Known migration issues under investigation:
   reconstructed rather than a complete copy of the VM's hundreds of packages.
   After making the agent's local tool directory writable, untouched/oracle
   validation passed 0/1 (`validate-8d82699d`). A task-local materializer now
-  reconstructs the release inputs, pinned uv and Chrome, and encrypted reference.
+  reconstructs the release inputs and encrypted reference; the image builds the
+  pinned uv and Chrome packages in reusable layers.
   Input checksums match the local release assets, and the extracted Chrome tree
   matches the release VM. The release has no positive SVG in its reference
   archive, so the materializer derives a private scorer fixture from its hidden
@@ -2675,9 +2689,9 @@ Known migration issues under investigation:
   and ALE's selected-file and missing-root support.
   Optional trace paths passed through the original host environment are not
   automatically forwarded to the ALE verifier. Its task-local asset materializer
-  reconstructs the pinned release inputs, Chrome package and protected
-  references with one download worker. The image now builds the exact pinned uv
-  release in a shared layer rather than staging a separate 59,258,456-byte copy.
+  reconstructs the pinned release inputs and protected references with one download
+  worker. The image builds the exact pinned uv release and Chrome package in
+  shared layers rather than staging separate copies.
   Before this change, all 107 reconstructed files and symlinks matched local
   assets. Synthetic materializer checks found the remaining files, permissions
   and symlinks unchanged. Protected files were tightened to owner-only

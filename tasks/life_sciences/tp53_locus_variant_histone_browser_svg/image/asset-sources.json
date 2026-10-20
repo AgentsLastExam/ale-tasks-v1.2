@@ -22,12 +22,6 @@
       "sha256": "66b117afa025371f80995e76857d282e796624b0e12a5ae84fed6e397f72544f"
     },
     {
-      "destination": "image/assets/chrome",
-      "source": "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/google-chrome-stable_130.0.6723.58-1_amd64.deb",
-      "sha256": "1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478",
-      "format": "deb-chrome"
-    },
-    {
       "destination": "verify/assets/expected_view.json",
       "source": "gs://ale-data-public/v1.1/life_sciences/tp53_locus_variant_histone_browser_svg/base/reference.7z",
       "sha256": "1346433d2aec3840dfb7a3b41a00da7e61610b0ce6a7dbf398ef0257d5886976",

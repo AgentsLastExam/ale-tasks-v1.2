@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -29,11 +28,6 @@ def download(source: str, expected: str, output: Path) -> None:
     with output.open("wb") as destination:
         if source.startswith("gs://"):
             subprocess.run(["gcloud", "storage", "cat", source], check=True, stdout=destination)
-        elif source.startswith((
-            "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/",
-        )):
-            with urllib.request.urlopen(source, timeout=120) as response:
-                shutil.copyfileobj(response, destination)
         else:
             raise ValueError(f"Unsupported asset source: {source}")
     if digest(output) != expected:
@@ -52,8 +46,7 @@ def make_oracle(reference_path: Path, output: Path) -> None:
     if low == high:
         raise ValueError("Reference signal has no variation")
     points = " ".join(
-        f"{100 + 800 * i / (len(signal) - 1):.6f},"
-        f"{180 - 100 * (value - low) / (high - low):.6f}"
+        f"{100 + 800 * i / (len(signal) - 1):.6f},{180 - 100 * (value - low) / (high - low):.6f}"
         for i, value in enumerate(signal)
     )
     start, end = int(reference["start"]), int(reference["end"])
@@ -115,8 +108,11 @@ def main() -> None:
         downloads = staging / "downloads"
         downloads.mkdir()
         files = {source: downloads / str(i) for i, source in enumerate(sorted(sources))}
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            futures = [pool.submit(download, source, expected, files[source]) for source, expected in sources.items()]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            futures = [
+                pool.submit(download, source, expected, files[source])
+                for source, expected in sources.items()
+            ]
             for future in futures:
                 future.result()
 
@@ -138,16 +134,6 @@ def main() -> None:
                         archive.extract(path=reference, targets=[member])
                 shutil.copyfile(extracted, output)
                 output.chmod(0o600)
-            elif asset_format == "deb-chrome":
-                extracted = staging / "chrome-deb"
-                subprocess.run(["dpkg-deb", "--extract", str(source), str(extracted)], check=True)
-                chrome = extracted / "opt/google/chrome"
-                if chrome.is_symlink() or not chrome.is_dir() or not (chrome / "chrome-sandbox").is_file():
-                    raise ValueError("Unexpected Chrome package layout")
-                if (chrome / "chrome-sandbox").is_symlink():
-                    raise ValueError("Unexpected Chrome sandbox symlink")
-                (chrome / "chrome-sandbox").chmod(0o755)
-                os.replace(chrome, output)
             elif asset_format is None:
                 # Both paths are in the same staging filesystem. Linking the
                 # verified download avoids another full copy of the BigWig.

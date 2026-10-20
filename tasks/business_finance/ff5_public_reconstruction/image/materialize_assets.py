@@ -8,7 +8,6 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,11 +26,6 @@ def download(source: str, expected: str, output: Path) -> None:
     with output.open("wb") as destination:
         if source.startswith("gs://"):
             subprocess.run(["gcloud", "storage", "cat", source], check=True, stdout=destination)
-        elif source.startswith((
-            "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/",
-        )):
-            with urllib.request.urlopen(source, timeout=120) as response:
-                shutil.copyfileobj(response, destination)
         else:
             raise ValueError(f"Unsupported asset source: {source}")
     if digest(output) != expected:
@@ -101,20 +95,6 @@ def main() -> None:
                         archive.extract(path=reference, targets=[member])
                 shutil.copyfile(extracted, output)
                 output.chmod(0o600)
-            elif asset_format == "deb-chrome":
-                extracted = staging / "chrome-deb"
-                subprocess.run(["dpkg-deb", "--extract", str(source), str(extracted)], check=True)
-                chrome = extracted / "opt/google/chrome"
-                if (
-                    chrome.is_symlink()
-                    or not chrome.is_dir()
-                    or not (chrome / "chrome-sandbox").is_file()
-                ):
-                    raise ValueError("Unexpected Chrome package layout")
-                if (chrome / "chrome-sandbox").is_symlink():
-                    raise ValueError("Unexpected Chrome sandbox symlink")
-                (chrome / "chrome-sandbox").chmod(0o755)
-                os.replace(chrome, output)
             elif asset_format is None:
                 shutil.copyfile(source, output)
                 output.chmod(0o644)

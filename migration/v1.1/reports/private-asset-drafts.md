@@ -42,6 +42,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `physical_sciences/molecular_structure_plausibility` | [#59](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/59) | `b2ba671d88bae1767bd6f88f29948cf446d252ae` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
+| `computing_math/recsys_cold_start_instance_1` | [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61) | `d7055ce07ccf182e712c6d592304aba65c8971de` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -58,6 +59,12 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
+reconstructed from pinned sources and checked after a clean pull; the image
+builds the pinned uv binary in a shared layer. The reference-copying oracle tests
+scoring, not independent solver feasibility. Final-image and fresh same-agent
+validation remain.
 
 Drafts #50–#55 were subsequently downloaded and hash-checked with the committed
 shared-uv images. ZDOCK, cost optimization, ETL, NHANES, AGORA and Gillespie

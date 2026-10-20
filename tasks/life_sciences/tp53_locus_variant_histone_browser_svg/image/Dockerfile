@@ -7,6 +7,15 @@ RUN set -eu; \
     chmod 0755 /usr/local/bin/uv; \
     rm /tmp/uv-release.tar.gz
 
+RUN set -eu; \
+    curl -fLsS --retry 3 --connect-timeout 20 https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/google-chrome-stable_130.0.6723.58-1_amd64.deb -o /tmp/chrome.deb; \
+    echo "1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478  /tmp/chrome.deb" | sha256sum -c -; \
+    dpkg-deb --extract /tmp/chrome.deb /tmp/chrome-root; \
+    mkdir -p /opt/google; \
+    mv /tmp/chrome-root/opt/google/chrome /opt/google/chrome; \
+    chmod 0755 /opt/google/chrome/chrome-sandbox; \
+    rm -rf /tmp/chrome.deb /tmp/chrome-root
+
 # The historical agent built pyBigWig during the run. Match the VM's zlib and
 # curl development headers so that source installation and remote BigWig work.
 RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|g' \
@@ -16,7 +25,6 @@ RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/u
     && apt-get install -y --no-install-recommends zlib1g-dev libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY assets/chrome/ /opt/google/chrome/
 COPY --chown=user:user assets/input/ /home/user/tp53_locus_variant_histone_browser_svg/base/input/
 COPY --chown=user:user assets/software/ /home/user/tp53_locus_variant_histone_browser_svg/base/software/
 ENV PATH="/opt/cua-server/.venv/bin:/home/user/.local/bin:${PATH}"
