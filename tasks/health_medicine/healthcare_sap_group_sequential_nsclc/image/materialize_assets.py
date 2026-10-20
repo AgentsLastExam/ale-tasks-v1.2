@@ -1,4 +1,4 @@
-"""Rebuild this v1.1 task's inputs, R source closure, and private scorer fixture."""
+"""Rebuild the v1.1 task inputs and isolated private scorer fixture."""
 
 from __future__ import annotations
 
@@ -6,12 +6,9 @@ import csv
 import hashlib
 import json
 import os
-import re
-import shutil
 import struct
 import subprocess
 import tempfile
-import urllib.request
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -27,26 +24,11 @@ def digest(path: Path) -> str:
     return result.hexdigest()
 
 
-def obtain(source: str, expected: str, output: Path, cached: Path | None = None) -> None:
-    if cached is not None:
-        if not cached.is_file() or digest(cached) != expected:
-            raise ValueError(f"Missing or mismatched cached package: {cached.name}")
-        try:
-            os.link(cached, output)
-        except OSError:
-            shutil.copyfile(cached, output)
-    else:
-        with output.open("wb") as destination:
-            if source.startswith("gs://ale-data-public/v1.1/"):
-                subprocess.run(["gcloud", "storage", "cat", source], check=True, stdout=destination)
-            elif source.startswith((
-                "https://packagemanager.posit.co/cran/",
-                "https://github.com/jeroen/build-v8-static/releases/download/12.4.254.21/",
-            )):
-                with urllib.request.urlopen(source, timeout=120) as response:
-                    shutil.copyfileobj(response, destination)
-            else:
-                raise ValueError(f"Unsupported asset source: {source}")
+def obtain(source: str, expected: str, output: Path) -> None:
+    if not source.startswith("gs://ale-data-public/v1.1/"):
+        raise ValueError(f"Unsupported asset source: {source}")
+    with output.open("wb") as destination:
+        subprocess.run(["gcloud", "storage", "cat", source], check=True, stdout=destination)
     if digest(output) != expected:
         raise ValueError(f"SHA-256 mismatch for {source}")
 
@@ -113,28 +95,10 @@ def main() -> None:
     password = os.environ.get("ALE_REFERENCE_ARCHIVE_PASSWORD")
     if not password:
         raise ValueError("ALE_REFERENCE_ARCHIVE_PASSWORD is required")
-    cache_setting = os.environ.get("ALE_V11_SAP_PACKAGE_DIR")
-    cache = Path(cache_setting).resolve() if cache_setting else None
-    packages = json.loads((image / "r-packages.lock.json").read_text())["packages"]
-    seen = set()
-    for item in packages:
-        name, version = item["name"], item["version"]
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9.]*", name) or not re.fullmatch(r"[0-9][A-Za-z0-9.\-]*", version):
-            raise ValueError("Invalid R package identity")
-        if name in seen or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
-            raise ValueError("Duplicate R package or invalid SHA-256")
-        seen.add(name)
-
     with tempfile.TemporaryDirectory(prefix="ale-sap-assets-", dir=task) as directory:
         staging = Path(directory)
-        inputs, r_src, v8 = (
-            staging / "image/assets/input",
-            staging / "image/assets/r-src",
-            staging / "image/assets/v8",
-        )
+        inputs = staging / "image/assets/input"
         inputs.mkdir(parents=True)
-        r_src.mkdir(parents=True)
-        v8.mkdir(parents=True)
         jobs = []
         with ThreadPoolExecutor(max_workers=4) as pool:
             for filename, sha256 in manifest["inputs"].items():
@@ -143,15 +107,6 @@ def main() -> None:
                 jobs.append(pool.submit(obtain, f"{manifest['release_root']}/input/{filename}", sha256, inputs / filename))
             archive = staging / "reference.7z"
             jobs.append(pool.submit(obtain, f"{manifest['release_root']}/reference.7z", manifest["reference_archive_sha256"], archive))
-            for item in packages:
-                filename = f"{item['name']}_{item['version']}.tar.gz"
-                jobs.append(pool.submit(obtain, item["source"], item["sha256"], r_src / filename, cache / filename if cache else None))
-            static = manifest["v8_static"]
-            filename = static["filename"]
-            if Path(filename).name != filename or not re.fullmatch(r"[0-9a-f]{64}", static["sha256"]):
-                raise ValueError("Invalid V8 archive identity")
-            cached_v8 = cache / filename if cache and (cache / filename).is_file() else None
-            jobs.append(pool.submit(obtain, static["source"], static["sha256"], v8 / filename, cached_v8))
             for job in jobs:
                 job.result()
         reference = staging / "verify/assets/reference_values.json"
