@@ -128,8 +128,12 @@ archives and is not counted as a complete task asset draft. With those archives
 downloaded and hash-checked on the runner, the experimental source image built,
 started CellProfiler and passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
 ([run 39442723876](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39442723876)).
-The oracle copies reference measurements; full image-analysis and same-agent
-comparisons remain.
+The oracle copies reference measurements. A recovered historical analysis
+script then ran twice without network in the source-built image and reproduced
+the VM's 57 colonies, threshold counts and score 0, with deterministic outputs
+([run 39447517807](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39447517807)).
+The same run passed untouched/oracle 0/1 with the original scoring reference.
+Full-resource and fresh same-agent comparisons remain.
 
 Cell translocation [draft #70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70),
 revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, is another incomplete

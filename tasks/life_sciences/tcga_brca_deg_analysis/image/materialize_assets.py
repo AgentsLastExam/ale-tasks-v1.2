@@ -7,9 +7,7 @@ import json
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import py7zr
@@ -31,12 +29,6 @@ def download(source: str, destination: Path, expected: str) -> None:
             subprocess.run(
                 ["gcloud", "storage", "cat", source], stdout=target, check=True
             )
-        elif (
-            source
-            == "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz"
-        ):
-            with urllib.request.urlopen(source, timeout=120) as response:
-                shutil.copyfileobj(response, target, length=1024 * 1024)
         else:
             raise ValueError(f"Unsupported asset source: {source}")
     if digest(destination) != expected:
@@ -85,15 +77,7 @@ def main() -> None:
             source_path = sources[key]
             output = staging / destination
             output.parent.mkdir(parents=True, exist_ok=True)
-            if asset.get("format") == "tar.gz":
-                with tarfile.open(source_path, mode="r:gz") as archive:
-                    member = archive.getmember(asset["member"])
-                    stream = archive.extractfile(member)
-                    if not member.isfile() or stream is None:
-                        raise ValueError("Unexpected uv archive member")
-                    with output.open("wb") as target:
-                        shutil.copyfileobj(stream, target)
-            elif asset.get("format") == "7z":
+            if asset.get("format") == "7z":
                 member = Path(asset["member"])
                 if member.is_absolute() or ".." in member.parts:
                     raise ValueError("Unsafe reference archive member")

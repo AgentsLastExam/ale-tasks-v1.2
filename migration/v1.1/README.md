@@ -2364,11 +2364,15 @@ Known migration issues under investigation:
   gold output. Replaying the recorded analysis and independent validation in Docker
   produced the same 4,231 significant genes, group sizes and benchmark metrics as
   the VM and scored 1.0 with the original evaluator. Its task-local materializer
-  reconstructs the visible inputs, pinned uv and protected gold outputs from
-  hash-checked release sources; a clean reconstruction passed 0/1
-  (`validate-7f551c9b`) on engine `f516c42`. The gold-copying oracle tests the
-  scorer rather than independent analysis. A fresh same-agent comparison and
-  asset publication remain.
+  reconstructs the visible inputs and protected gold outputs from hash-checked
+  release sources; a clean reconstruction with the earlier image passed 0/1
+  (`validate-7f551c9b`) on engine `f516c42`. The image now downloads the
+  byte-pinned uv release into the same reusable layer used by other Tasks,
+  instead of staging a separate 59,258,456-byte uv asset. The 19 remaining
+  source manifest entries are unchanged. This revision needs a clean image and
+  scoring validation. The gold-copying oracle tests the scorer rather than
+  independent analysis. A fresh same-agent comparison and asset publication
+  remain.
 - `zdock_hiv_dimer_interface_scoring_v1` preserves all four input files and the
   original evaluator. The archived solver's source was reconstructed from its
   telemetry and rerun as the oracle: all ten per-pose results and the ordering
