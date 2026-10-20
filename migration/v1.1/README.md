@@ -1526,6 +1526,11 @@ Known migration issues under investigation:
   installed: `python migration/v1.1/tests/celegans_runtime_gap_probe.py`.
   It is not an end-to-end episode. Full parity for modified manifests and
   lockfiles remains to be assessed.
+  An empty annotation submission naturally produces a zero score with an
+  infinite mean-distance diagnostic in the original scorer. The ALE wrapper
+  now retains that score when its bounded JSON diagnostics cannot encode the
+  infinity. A tiny HDF5 probe runs the hash-pinned scorer and real contract,
+  but simulates the uv subprocess; it does not validate the full task image.
   End-to-end revalidation of these changes remains pending.
   Task assets remain unpublished.
 
@@ -1698,7 +1703,12 @@ Known migration issues under investigation:
   recovered; the reference and packages are restricted to verification. Its
   shared Windows image is still an unpublished local probe. Untouched/oracle
   validation scored 0/1 (`validate-b8b20fc6`), with all nine reference rows
-  matching. Comparison with a fresh agent remains outstanding.
+  matching. The adapter now treats an overlong CSV field as the original
+  scorer's zero rather than an infrastructure error; a synthetic probe against
+  the frozen scorer covers that case and preserves unrelated errors. See
+  [`reports/egt710-oversized-field-audit.md`](reports/egt710-oversized-field-audit.md).
+  The verifier archive's provenance and fresh Windows validation remain open.
+  Comparison with a fresh agent remains outstanding.
 
 - `WGS_Variant_Calling` restores all five original inputs and the VM's BWA,
   samtools, bcftools, FastQC and MultiQC package versions; the first three
@@ -1889,7 +1899,9 @@ Known migration issues under investigation:
   matched the original evaluator; full ALE revalidation is still pending. A
   read-only replay of the retained 83-patient risk CSV with the byte-identical
   frozen scorer again returns C-index 0.549760 and score 0, consistent with the
-  historical result. The six wrapper tests pass locally; they do not exercise
+  historical result. The wrapper now preserves the numerical score when an
+  oversized candidate ID makes its diagnostic exceed ALE's raw-value limit.
+  Seven wrapper tests pass locally; they do not exercise
   the scientific runtime, the 13-GiB inputs or a full container.
 
 - `silicon_bse_absorption` and `mose2_bse_absorption_soc` are independent Docker
@@ -2682,7 +2694,12 @@ Known migration issues under investigation:
   filesystems, so staging there cannot hard-link the cache. A filename scan
   found no apparent credential files, but is not a content-level secret audit.
   Staged binary assets must be versioned and published, and a new same-agent
-  comparison remains necessary.
+  comparison remains necessary. The ALE adapter now follows the original
+  outer evaluator's handling of failed subprocesses, unparseable stdout and
+  non-finite diagnostic values. Fourteen local comparisons using the frozen
+  outer evaluator and simulated scorer processes match both scores and errors;
+  they do not execute GLM or the real image. Repeat with
+  `tests/glm_evaluator_probe.py` and `ALE_V11_SOURCE_REPO` set to the v1.1 checkout.
 - `tcga_brca_deg_analysis` retains all ten visible source files and the original
   evaluator. Its preinstalled task-local Python 3.14.3 environment resolves the
   exact seven analysis-library versions recorded in the VM trajectory. Untouched/

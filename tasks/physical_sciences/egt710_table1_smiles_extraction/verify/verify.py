@@ -27,7 +27,11 @@ def main():
             score = result['score']
             if not isinstance(score, (float, int)) or not 0 <= score <= 1:
                 raise ValueError('invalid score')
-            if str(result.get('reason', '')).startswith('unexpected_error:'):
+            reason = str(result.get('reason', ''))
+            # A too-long CSV field is invalid agent output, not an evaluator
+            # outage. The frozen verifier reports it as csv.Error and score 0.
+            oversized_field = reason.startswith('unexpected_error:Error:field larger than field limit (')
+            if reason.startswith('unexpected_error:') and not oversized_field:
                 raise ValueError('unexpected scoring failure')
         except (ValueError, KeyError, TypeError) as error:
             raise RuntimeError('Chemistry verifier did not return a valid score') from error

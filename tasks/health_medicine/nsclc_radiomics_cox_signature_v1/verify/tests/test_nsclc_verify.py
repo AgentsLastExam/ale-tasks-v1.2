@@ -61,3 +61,15 @@ def test_original_score_and_invalid_candidate(files, risks, expected):
     )
     (output / 'risk_scores.csv').write_text(risks)
     assert score(files) == expected
+
+
+def test_oversized_candidate_id_keeps_original_zero_score(files):
+    output, reference, _ = files
+    (reference / 'ground_truth.csv').write_text(
+        'PatientID,survival_time_days,deadstatus.event\na,10,1\n'
+    )
+    (output / 'risk_scores.csv').write_text('PatientID,risk_score\n' + 'x' * 70000 + ',1\n')
+    original = scorer.verify(output, reference)
+    assert original['score'] == 0.0
+    assert len(original['reason']) > 65536
+    assert score(files) == original['score']

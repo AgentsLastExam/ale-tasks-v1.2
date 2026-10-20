@@ -15,8 +15,15 @@ def main() -> None:
         # The original framework treats a failing verifier command, which does
         # not emit the expected JSON, as a zero score.
         result = {'score': 0.0}
+    score = float(result['score'])
+    try:
+        check = CheckResult(score, raw_value=result)
+    except ValueError:
+        # Candidate-controlled patient IDs can make the scorer's reason exceed
+        # ALE's diagnostic size limit. Preserve the original numerical score.
+        check = CheckResult(score)
     verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
+    verification.check('v1_1_score', check)
     verification.aggregate('overall', inputs=['v1_1_score'])
     verification.write()
 

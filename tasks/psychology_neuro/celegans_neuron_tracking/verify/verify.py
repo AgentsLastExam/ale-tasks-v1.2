@@ -61,8 +61,15 @@ def main():
                         score = float(details['final'])
                     except Exception:
                         details = {'error': 'invalid scoring output', 'stdout': evaluated.stdout}
+    # No overlapping predictions produce an infinite mean distance in the
+    # original scorer, while ALE only accepts finite diagnostic JSON. Long
+    # runtime errors can also exceed the diagnostic byte limit.
+    try:
+        check = CheckResult(score, raw_value=details)
+    except ValueError:
+        check = CheckResult(score, diagnostic='Original diagnostic was not valid bounded JSON')
     verification = Verification()
-    verification.check('v1_1_score', CheckResult(score, raw_value=details))
+    verification.check('v1_1_score', check)
     verification.aggregate('overall', inputs=['v1_1_score'])
     verification.write()
 

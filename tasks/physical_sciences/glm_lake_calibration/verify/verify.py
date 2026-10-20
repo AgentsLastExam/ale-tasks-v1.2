@@ -7,10 +7,25 @@ from ale_verify import CheckResult, Verification
 ROOT = Path("/home/user/glm_lake_calibration/base")
 
 
+def parse_json_stdout(raw: str):
+    """Match the original evaluator's tolerance for output preceding JSON."""
+    import json
+
+    text = (raw or "").strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        for line in reversed(text.splitlines()):
+            try:
+                return json.loads(line.strip())
+            except json.JSONDecodeError:
+                continue
+    raise ValueError("verifier returned no parseable JSON")
+
+
 def main() -> None:
     # The original verifier uses the task's staged Python 3.10 packages.  The
     # separate ALE verifier stages that untouched package tree as private assets.
-    import json
     import subprocess
 
     command = [
@@ -23,11 +38,24 @@ def main() -> None:
            "PYTHONPATH": str(Path("assets/python_pkgs").resolve()),
            "LD_LIBRARY_PATH": str(Path("assets/lib").resolve())}
     process = subprocess.run(command, capture_output=True, text=True, timeout=1750, env=env)
+    try:
+        result = parse_json_stdout(process.stdout)
+    except ValueError:
+        result = {"score": 0.0, "error": "verifier returned no parseable JSON"}
+    score = float(result.get("score", 0.0))
     if process.returncode:
-        raise RuntimeError("original GLM evaluator failed: " + process.stderr[-1000:])
-    result = json.loads(process.stdout)
+        result = {"score": 0.0, "error": "verifier exited nonzero",
+                  "stderr": process.stderr[:1000]}
+        score = 0.0
+    # The original scorer may report a non-finite RMSE when observations or
+    # simulated temperatures contain infinity. ALE's diagnostic JSON must be
+    # finite; preserve the score even when the full diagnostic cannot be saved.
+    try:
+        check = CheckResult(score, raw_value=result)
+    except ValueError:
+        check = CheckResult(score, diagnostic="Original diagnostic was not valid bounded JSON")
     verification = Verification()
-    verification.check("v1_1_score", CheckResult(float(result["score"]), raw_value=result))
+    verification.check("v1_1_score", check)
     verification.aggregate("overall", inputs=["v1_1_score"])
     verification.write()
 
