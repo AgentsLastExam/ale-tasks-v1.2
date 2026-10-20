@@ -17,11 +17,14 @@ uv run --no-project --with py7zr==1.0.0 python image/materialize_assets.py --sou
 
 For an isolated qualification copy, replace `image/Dockerfile` with
 `image/Dockerfile.source`, then run `ale lint` and `ale validate` on that copy.
-The staged source recipe passed ALE lint; it has not yet been built or validated.
+The source recipe passed ALE lint and a reduced-resource untouched/oracle scorer
+check ([run 39422249275](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39422249275)).
 The private answer key remains in verifier assets and the oracle is a scoring
 fixture; it does not solve the legal analysis.
 
 The source build is not the original deadsnakes binary. Packaging patches,
 configuration, library versions, paths and installed modules can differ.
-The image build, parity checks against the original runtime and a fresh
-same-agent run remain necessary before switching the default Dockerfile.
+A comparison found interpreter configuration and module differences from the
+original runtime ([run 39423510455](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39423510455)).
+Further parity checks and a fresh same-agent run remain necessary before
+switching the default Dockerfile.
