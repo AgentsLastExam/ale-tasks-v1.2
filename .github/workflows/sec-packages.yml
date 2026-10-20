@@ -1,0 +1,51 @@
+name: v1.1 SEC pinned package comparison
+on:
+  push:
+    branches: [validation/v11-sec-package-compare-dc1cc55-20261020]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Compare pinned packages against an apt install
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sec-packages"
+          cd "$RUNNER_TEMP/sec-packages"
+          cat > Dockerfile.direct <<'DOCKER'
+          FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0@sha256:d088f31d9e8eaecd1e14206e3115aae0eed0d19ede64281b3b9ca421e631309a
+          RUN set -eu; \
+              sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' -e 's|http://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' /etc/apt/sources.list; \
+              mkdir -p /tmp/ale-debs; \
+              download() { \
+                sha="$1"; path="$2"; file="/tmp/ale-debs/${path##*/}"; \
+                for base in https://archive.ubuntu.com/ubuntu https://security.ubuntu.com/ubuntu https://snapshot.ubuntu.com/ubuntu/20261009T000000Z; do \
+                  if curl -fsSL --retry 2 --connect-timeout 15 "$base/$path" -o "$file" && printf '%s  %s\n' "$sha" "$file" | sha256sum -c -; then return 0; fi; \
+                done; return 1; \
+              }; \
+              download 7cb48217cbd05e22248a801021410353b1e50d3cd6f864f907273c915ed78d2c pool/main/p/poppler/libpoppler118_22.02.0-2ubuntu0.14_amd64.deb; \
+              download c7779f260e267b0008d5d8aecbf34b9a7a459203211b1da40c8cd3bd719876ca pool/main/p/poppler/libpoppler-glib8_22.02.0-2ubuntu0.14_amd64.deb; \
+              download 5e2579fac5478529967f7955283676906f2692419117c5a49d2439ec5bea2498 pool/main/p/poppler/poppler-utils_22.02.0-2ubuntu0.14_amd64.deb; \
+              download cd857d6b567e53cd929d2cab8fc99239e5807d37672ddc86e9a30a81d47ec1f3 pool/universe/r/rust-ripgrep/ripgrep_13.0.0-2ubuntu0.1_amd64.deb; \
+              dpkg -i /tmp/ale-debs/libpoppler118*.deb /tmp/ale-debs/libpoppler-glib8*.deb /tmp/ale-debs/poppler-utils*.deb /tmp/ale-debs/ripgrep*.deb; \
+              rm -rf /tmp/ale-debs
+          DOCKER
+          cat > Dockerfile.control <<'DOCKER'
+          FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0@sha256:d088f31d9e8eaecd1e14206e3115aae0eed0d19ede64281b3b9ca421e631309a
+          RUN sed -i 's|http://|https://|g' /etc/apt/sources.list \
+              && apt-get update -o APT::Update::Error-Mode=any \
+              && apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 \
+              && sed -i -e 's|https://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' -e 's|https://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' /etc/apt/sources.list \
+              && rm -rf /var/lib/apt/lists/*
+          DOCKER
+          docker build --progress=plain -t sec-direct -f Dockerfile.direct .
+          docker build --progress=plain -t sec-control -f Dockerfile.control .
+          for image in sec-direct sec-control; do
+            docker run --rm --entrypoint /bin/sh "$image" -c 'dpkg-query -W -f="\${Package} \${Version} \${db:Status-Abbrev}\n" | sort; printf "\\nAUTO\\n"; apt-mark showauto | sort; printf "\\nMANUAL\\n"; apt-mark showmanual | sort' > "$image.packages"
+            docker run --rm --entrypoint /bin/sh "$image" -c 'dpkg -L libpoppler118 libpoppler-glib8 poppler-utils ripgrep | sort -u | while IFS= read -r file; do if [ -L "$file" ]; then printf "%s -> %s\n" "$file" "$(readlink "$file")"; elif [ -f "$file" ]; then sha256sum "$file"; fi; done' > "$image.files"
+          done
+          diff -u sec-control.packages sec-direct.packages
+          diff -u sec-control.files sec-direct.files
+          echo 'Pinned direct package installation matches the apt package set, auto/manual state, files and symlinks.'
