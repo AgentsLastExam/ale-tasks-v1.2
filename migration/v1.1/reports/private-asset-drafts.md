@@ -70,7 +70,9 @@ scorer fixture, not the real image datasets.
 
 The TP53 draft pairs with Task source
 `b91b4a2191814ff818d9cf5f0727f9b38aa2ef05` in this repository. Its positive
-fixture is derived from the protected signal for scorer testing.
+fixture is derived from the protected signal for scorer testing. Artifact
+selection changed after that snapshot; the unchanged asset revision must be
+validated with the updated Task.
 
 The DiT draft was created against the earlier Task snapshot. Its verifier and
 artifact selection were subsequently corrected; the existing asset revision

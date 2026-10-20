@@ -2211,6 +2211,18 @@ Known migration issues under investigation:
   all 101 files and executable bits checked with ALE
   [#31](https://github.com/AgentsLastExam/ale/pull/31). A fresh same-agent
   comparison and desktop/browser parity checks remain outstanding.
+  The Task now selects `output/output.svg` relative to its task root, so missing
+  output paths reach the scorer and unrelated output is not captured. Twelve
+  local comparisons against the frozen v1.1 evaluator matched for positive,
+  missing, malformed, linked and directory outputs, unselected special files,
+  and missing or invalid references; they exercised the live shared verifier
+  and a simulated capture/restore. An unreadable selected SVG still fails ALE
+  capture while v1.1 scores zero. The selection requires ALE PR #15 and a
+  missing task root requires PR #25. Full Docker revalidation is pending. To
+  repeat the local probe, set `ALE_V11_SOURCE_REPO` to the frozen release
+  checkout and `ALE_V11_TP53_REFERENCE` to the pinned `expected_view.json`,
+  then run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/tp53_capture_probe.py`
+  from the engine checkout.
 - `ff5_public_reconstruction` passed untouched/oracle validation before the
   latest image change. Its diagnostic Codex run and historical run both scored 0
   after SSRN blocked the required paper; that matching zero does not establish
