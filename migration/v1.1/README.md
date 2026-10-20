@@ -114,6 +114,14 @@ The test used source `ee8ec8f` and engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8
 with the same reduced CPU and host memory limitations. Their reference-copying
 oracles test the scorers; full-resource and same-agent validation remain.
 
+The committed shared-uv images and replacement asset drafts #50–#55 for ZDOCK,
+cost optimization, ETL, NHANES, AGORA and Gillespie each completed real-asset
+untouched/oracle validation 0/1
+([run 39428338211](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39428338211)).
+The checks used Task source `22616a4`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
+two CPUs and an 8 GiB host. Full-resource and fresh same-agent comparisons
+remain; some oracles use reference-derived outputs and test scoring only.
+
 A further hosted run completed real-asset 0/1 validation for privacy audit,
 DiT, Kubernetes incident analysis, CT geometry, FluSight and phonon dispersion
 ([run 39416057992](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39416057992)).
@@ -2663,11 +2671,14 @@ Known migration issues under investigation:
   and ALE's selected-file and missing-root support.
   Optional trace paths passed through the original host environment are not
   automatically forwarded to the ALE verifier. Its task-local asset materializer
-  reconstructs the pinned release inputs, uv, Chrome package and protected
-  references with one download worker; all 107 reconstructed files and symlinks
-  matched the local asset contents before this concurrency change. Protected
-  files were tightened to owner-only permissions. Assets
-  have not yet been published.
+  reconstructs the pinned release inputs, Chrome package and protected
+  references with one download worker. The image now builds the exact pinned uv
+  release in a shared layer rather than staging a separate 59,258,456-byte copy.
+  Before this change, all 107 reconstructed files and symlinks matched local
+  assets. Synthetic materializer checks found the remaining files, permissions
+  and symlinks unchanged. Protected files were tightened to owner-only
+  permissions. The revised image still needs a real-asset build; assets have not
+  yet been published.
 - `sec_10k_financial_parsing` has the original 100-filing corpus, locked task
   environment, and unchanged evaluator. Untouched/oracle validation passed with
   scores 0 and 1 (`validate-7e7752f3`). A same-model diagnostic using an earlier

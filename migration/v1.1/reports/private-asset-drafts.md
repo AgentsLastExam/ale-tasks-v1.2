@@ -59,6 +59,12 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
+Drafts #50–#55 were subsequently downloaded and hash-checked with the committed
+shared-uv images. ZDOCK, cost optimization, ETL, NHANES, AGORA and Gillespie
+each passed untouched/oracle 0/1 on a 2-CPU, 8-GiB hosted runner
+([run 39428338211](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39428338211)).
+Full-resource checks and new same-agent comparisons remain.
+
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
 [ALE #31](https://github.com/AgentsLastExam/ale/pull/31).

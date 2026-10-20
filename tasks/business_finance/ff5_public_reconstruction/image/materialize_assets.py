@@ -7,7 +7,6 @@ import json
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -29,7 +28,6 @@ def download(source: str, expected: str, output: Path) -> None:
         if source.startswith("gs://"):
             subprocess.run(["gcloud", "storage", "cat", source], check=True, stdout=destination)
         elif source.startswith((
-            "https://github.com/astral-sh/uv/releases/download/",
             "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/",
         )):
             with urllib.request.urlopen(source, timeout=120) as response:
@@ -78,7 +76,10 @@ def main() -> None:
         downloads.mkdir()
         files = {source: downloads / str(i) for i, source in enumerate(sorted(sources))}
         with ThreadPoolExecutor(max_workers=1) as pool:
-            futures = [pool.submit(download, source, expected, files[source]) for source, expected in sources.items()]
+            futures = [
+                pool.submit(download, source, expected, files[source])
+                for source, expected in sources.items()
+            ]
             for future in futures:
                 future.result()
 
@@ -88,14 +89,7 @@ def main() -> None:
             output.parent.mkdir(parents=True, exist_ok=True)
             source = files[asset["source"]]
             asset_format = asset.get("format")
-            if asset_format == "tar.gz":
-                with tarfile.open(source, mode="r:gz") as archive:
-                    member = archive.getmember(asset["member"])
-                    if not member.isfile() or (stream := archive.extractfile(member)) is None:
-                        raise ValueError("Unexpected uv archive member")
-                    with stream, output.open("wb") as target:
-                        shutil.copyfileobj(stream, target)
-            elif asset_format == "7z":
+            if asset_format == "7z":
                 member = asset["member"]
                 if Path(member).name != member or member in {".", ".."}:
                     raise ValueError("Unexpected reference archive member")
@@ -111,7 +105,11 @@ def main() -> None:
                 extracted = staging / "chrome-deb"
                 subprocess.run(["dpkg-deb", "--extract", str(source), str(extracted)], check=True)
                 chrome = extracted / "opt/google/chrome"
-                if chrome.is_symlink() or not chrome.is_dir() or not (chrome / "chrome-sandbox").is_file():
+                if (
+                    chrome.is_symlink()
+                    or not chrome.is_dir()
+                    or not (chrome / "chrome-sandbox").is_file()
+                ):
                     raise ValueError("Unexpected Chrome package layout")
                 if (chrome / "chrome-sandbox").is_symlink():
                     raise ValueError("Unexpected Chrome sandbox symlink")
