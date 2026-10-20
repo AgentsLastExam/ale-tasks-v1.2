@@ -1582,11 +1582,12 @@ Known migration issues under investigation:
   (`validate-fa700a50`). The recorded Codex script reproduces the historical three
   file sizes, reported cohort metrics and score 0.844908. The wrapper downloads
   its locked packages online as in that VM run; a network-isolated invocation fails.
-  Artifact exclusions require the unmerged capture change. Its materializer
+  Artifact selection requires the unmerged capture change. Its materializer
   reconstructs the inputs and encrypted reference bundle from hash-checked release
   sources. A clean copy passed untouched/reference-copying oracle validation 0/1
   (`validate-f80d5817`); this checks scoring rather than independently producing
-  predictions. A fresh same-agent run and asset publication remain.
+  predictions. Its private asset draft was pulled and checked; the pulled assets
+  need current-engine container validation and a fresh same-agent run.
 
 - `healthcare_sap_group_sequential_nsclc` stages the original R 4.5.3 runtime,
   task inputs and required R library closure with the unchanged scorer. A replay
@@ -1861,7 +1862,8 @@ Known migration issues under investigation:
   untouched/reference-copying oracle validation passed 0/1 (`validate-7774c615`);
   the oracle tests the scorer, not independent solver feasibility. A fresh
   Codex/Astra-high ALE run scored 0.983310354535889 against 0.994977847097146
-  on the VM; see the comparison report. Published assets remain pending.
+  on the VM; see the comparison report. Its private asset draft was pulled and
+  checked; the pulled assets need current-engine container validation.
 - `clustered_cyclic_code_circuit_level_simulation` retains the original scorer,
   statistical checks, and 60 circuit signatures. Its task-local materializer
   reconstructs the original visible inputs, pinned uv binary and encrypted
@@ -2150,8 +2152,8 @@ Known migration issues under investigation:
   cases. These use ALE PRs #15 and #25 and a local Sandbox test double, not a
   full container run. With `ALE_V11_SOURCE_REPO` set to the frozen release
   checkout, run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/etl_capture_probe.py`
-  from the engine checkout. Revalidation after the later artifact change, a
-  fresh same-agent run and asset publication remain pending.
+  from the engine checkout. Its private asset draft was pulled and checked;
+  revalidation after the later artifact change and a fresh same-agent run remain.
 - `public_health_mask_mandate_ratio` stages the original R 4.5.3 binaries and
   task packages as assets. Required package versions match the historical run;
   untouched/oracle validation passed 0/1 (`validate-b6673aa6`). Replaying the
@@ -2191,7 +2193,8 @@ Known migration issues under investigation:
   frozen release checkout, run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/nhanes_capture_probe.py`
   from the engine checkout. The later artifact selection needs full current-engine
-  validation; a new same-agent run and asset publication remain.
+  validation; a new same-agent run remains. Its private asset draft was pulled
+  and checked, but has not yet been validated in a current container.
 - `recsys_cold_start_instance_1` retains the original scoring functions and
   input bytes. Its 18 scoring functions and 12 scoring constants are
   AST-identical to the frozen v1.1 source. Untouched/oracle validation passed
@@ -2223,7 +2226,8 @@ Known migration issues under investigation:
   pressure. A clean reconstruction at task commit `deb13ab` and ALE commit
   `6a714d3` passed untouched/reference-copying oracle validation 0/1
   (`validate-4d315e46`). This checks scoring rather than independently producing
-  the cost report. A fresh agent comparison and asset publication remain pending.
+  the cost report. Its private asset draft was pulled and checked; current-engine
+  container validation and a fresh agent comparison remain pending.
 - `crf_sdtm_mapping_1` currently covers the release-selected `base` variant;
   the source also defines `vs` and `ds`. Its original inputs, contract and scorer
   are retained. Untouched/oracle validation passed 0/1 (`validate-216794fd`), the

@@ -41,6 +41,11 @@ deterministic oracle reconstruction.
 | `legal/agora_governance_classify_instance_1` | [#30](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/30) | `b4ed78916871a1d37d13b84678122f0b349a03db` |
 | `physical_sciences/molecular_structure_plausibility` | [#31](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/31) | `89bf0e7839fe291901512206abeabbdf3858d08b` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#32](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/32) | `2975d87c3e48001f4f56e46c2cf94261edeb7a7b` |
+| `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
+| `computing_math/cost_optimization_1` | [#34](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/34) | `25061e195c907452ae0c7a9ce13d4f9b4762cd1f` |
+| `health_medicine/nhanes_confounder_sensitivity_analysis` | [#35](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/35) | `1082406b2a1109ea07b532e1496d0fc2d46ae4ab` |
+| `computing_math/data_pipeline_etl_instance_1` | [#36](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/36) | `6a1eae88bf12c1bbe73118bce3df91c44bc52946` |
+| `computing_math/synthetic_causal_structure_inference` | [#37](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/37) | `503555f0d6e2f012501e8345e6baf1e77b9dcf66` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -112,6 +117,18 @@ hashes and executable bits. ZDOCK's four solver inputs were mode 0600 in the
 prior local staging and 0644 after the Git pull; Git preserves only executable
 bits. Earlier Docker and agent checks used local assets, so these pulled
 revisions require container validation.
+
+The five drafts #33–#37 pair with Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match the current
+repository. Clean pulls matched all 10, 13, 14, 23 and 90 pinned assets,
+respectively, including their executable bits; each pulled Task passed lint and
+asset status checks. The local staging filesystem's inherited default ACL caused
+the pulled files to be group and world writable, unlike the earlier staging
+files. [ALE #31](https://github.com/AgentsLastExam/ale/pull/31) now proposes
+removing those extra write permissions on pull. Git does not preserve arbitrary
+file modes: for example, some earlier ETL reference files were 0600. A pull
+with the updated engine and fresh container validation remain necessary, and
+per-Task modes that affect behavior need to be restored explicitly.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
