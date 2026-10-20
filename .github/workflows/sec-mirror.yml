@@ -1,0 +1,49 @@
+name: v1.1 SEC signed snapshot mirror probe
+on:
+  push:
+    branches: [validation/v11-sec-snapshot-mirror-dc1cc55-20261020]
+permissions:
+  contents: read
+jobs:
+  apt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build with snapshot-signed indexes and the Ubuntu package mirror
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          task = Path('tasks/business_finance/sec_10k_financial_parsing/image')
+          dockerfile = (task/'Dockerfile').read_text().split('# Create the parent')[0]
+          before = '''&& apt-get update -o Acquire::Check-Valid-Until=false \\
+              && apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 \\
+              && rm -rf /var/lib/apt/lists/*'''
+          after = '''&& for attempt in 1 2 3 4 5; do \\
+                if apt-get update -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any; then break; fi; \\
+                if [ "$attempt" -eq 5 ]; then exit 1; fi; sleep "$((attempt * 10))"; \\
+              done \\
+              && sed -i 's|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|https://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list \\
+              && for f in /var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20261009T000000Z_*; do \\
+                   test -f "$f" || continue; name=${f##*/}; mv "$f" "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_${name#snapshot.ubuntu.com_ubuntu_20261009T000000Z_}"; \\
+                 done \\
+              && ( apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 \\
+                   || ( sed -i 's|https://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' /etc/apt/sources.list \\
+                        && for f in /var/lib/apt/lists/archive.ubuntu.com_ubuntu_*; do \\
+                             test -f "$f" || continue; name=${f##*/}; mv "$f" "/var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20261009T000000Z_${name#archive.ubuntu.com_ubuntu_}"; \\
+                           done \\
+                        && apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 ) ) \\
+              && sed -i 's|https://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' /etc/apt/sources.list \\
+              && rm -rf /var/lib/apt/lists/*'''
+          # YAML indentation is removed from continuation lines in the source file.
+          before = before.replace('\n              ', '\n    ')
+          after = after.replace('\n              ', '\n    ')
+          if dockerfile.count(before) != 1: raise SystemExit('Unexpected source Dockerfile')
+          Path(os.environ['RUNNER_TEMP'],'Dockerfile').write_text(dockerfile.replace(before, after))
+          PY
+          docker build --progress=plain -t sec-snapshot-mirror-probe -f "$RUNNER_TEMP/Dockerfile" tasks/business_finance/sec_10k_financial_parsing/image
+          docker run --rm sec-snapshot-mirror-probe sh -c 'dpkg-query -W -f="${Package} ${Version}\n" poppler-utils ripgrep; ! grep -q archive.ubuntu.com /etc/apt/sources.list; grep -q snapshot.ubuntu.com/ubuntu/20261009T000000Z /etc/apt/sources.list'
