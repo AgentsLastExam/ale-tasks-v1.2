@@ -36,6 +36,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `legal/legal_dr_fees_01` | [#78](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/78) | `68d2be336c257f6ac50ed5069418c1e4a2447c48` |
 | `transport_safety/abm_hangzhou_metro` | [#79](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/79) | `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97` |
 | `life_sciences/cell_tracking_instance_1` | [#80](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/80) | `11e59ee19769d9e7e48390ec3a69968991fe0e9b` |
+| `social_sciences/atwood_2022_measles_vaccine_reproduction` | [#82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/82) | `821ef6401a36c62788cd2436e226eeb5c12373b4` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#62](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/62) | `e26bb0d7a24c7615b648d7cbfd34183c3c52596f` |
@@ -381,6 +382,13 @@ The TP53 draft pairs with Task source
 fixture is derived from the protected signal for scorer testing. Artifact
 selection changed after that snapshot; the unchanged asset revision must be
 validated with the updated Task.
+
+Atwood [draft #82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/82)
+pairs with Task source `39acc7c`. All 18 release inputs and wrappers were
+downloaded from the pinned v1.1 objects, and the three protected reference files
+were checked against the pinned manifest. All 21 files and executable bits were
+verified after a clean pull. The analytical oracle is included in Task source;
+this draft still needs hosted and full-resource validation and a fresh agent run.
 
 The ranking draft's asset files are unchanged, but its Task now selects only
 the scored candidate and required inputs. The existing asset revision must be

@@ -2447,8 +2447,12 @@ Known migration issues under investigation:
   built in the same hash-verified reusable image layer as BRCA. The reconstructed
   analytical oracle scripts are kept with the task source, and clean ALE validation again scored
   untouched 0 and oracle 1 (`validate-272bba91`, engine `de1f1f4`). Asset
-  publication and a fresh same-agent run remain. The current manifest selects
-  only the six files read by the scorer; the old 2,252,037,910-byte oracle
+  publication and a fresh same-agent run remain. Private
+  [draft #82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/82)
+  now contains the 18 pinned release inputs and wrappers and three protected
+  reference files; all 21 files and executable bits matched after a clean pull.
+  Validation of that immutable draft and final publication remain. The current
+  manifest selects only the six files read by the scorer; the old 2,252,037,910-byte oracle
   snapshot contains 22,924 bytes across those six files. Twelve local comparisons
   execute the original evaluator and unchanged scorer against those hash-pinned
   oracle files, including valid, missing, malformed, linked and unrelated output;
