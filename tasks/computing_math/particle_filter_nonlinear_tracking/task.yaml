@@ -12,6 +12,7 @@ artifact_include_files:
   - output/tier2_results.npz
   - output/tier3_results.npz
   - output/results.json
+artifact_preserve_file_directories: true
 metadata:
   tags: [v1.1, computing-math]
   network_justification: Preserve the original Linux VM's network access for the solver.

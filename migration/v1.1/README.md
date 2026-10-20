@@ -157,7 +157,7 @@ path relocation; Obermeyer also omits one trailing blank line. The synthetic
 check stubbed the unavailable v1.1 harness and scorer imports to load its prompt.
 These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
-For the 48 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
+For 48 earlier Task checks, the rendered
 ALE instructions match the original index-zero prompts after task-root
 relocation and the following documented adjustments. Amber and power-feeder
 differ in trailing newlines; Amber's ALE template parameters are rendered for
@@ -2672,8 +2672,17 @@ Known migration issues under investigation:
   exclusions feature, before the later artifact and verifier changes. The
   historical VM and three Docker Codex/Astra-high
   trials scored 0, but their available per-tier failure details differ and
-  the historical scored outputs were not retained. Revalidation, authorized
-  Google Cloud access and private ALE asset publication remain necessary.
+  the historical scored outputs were not retained. Thirteen local comparisons
+  using the original evaluator, the ALE verifier and selected-artifact capture
+  match for full and partial credit, missing or invalid files, directory
+  substitutions, read order and a linked file. The directory cases require ALE
+  PR #26; missing-root capture also requires PR #25. The test uses pinned release
+  references as scoring fixtures and a local Sandbox substitute, not Docker or
+  an independent solver. With `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO`
+  pointing to the frozen source and combined engine, respectively, run
+  `python migration/v1.1/tests/particle_filter_capture_probe.py` with the staged
+  assets. Revalidation, authorized Google Cloud access and private ALE asset
+  publication remain necessary.
 - `phonon_dispersion_thermodynamics` reconstructs its problem specification,
   optional runtime and protected numerical references from hash-pinned original
   bucket objects. A clean Task copy passed Docker validation with untouched 0

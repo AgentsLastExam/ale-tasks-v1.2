@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from ale_verify import CheckResult, Verification
 from score_particle_filter_outputs import (
     OPTIONAL_OUTPUT_FILES,
     REQUIRED_OUTPUT_FILES,
@@ -9,23 +10,31 @@ from score_particle_filter_outputs import (
     score_submission,
 )
 
-from ale_verify import CheckResult, Verification
-
 OUTPUT = Path("/home/user/particle_filter_nonlinear_tracking/base/output")
 REFERENCE = Path("assets")
 
 
 def read_files(directory: Path, names: tuple[str, ...]) -> dict[str, bytes]:
-    return {name: (directory / name).read_bytes() for name in names if (directory / name).exists()}
+    return {
+        name: (directory / name).read_bytes()
+        for name in names
+        if (directory / name).exists()
+    }
 
 
 def main() -> None:
-    outputs = read_files(OUTPUT, REQUIRED_OUTPUT_FILES + OPTIONAL_OUTPUT_FILES)
+    # v1.1 reads the optional tier before results.json, including on read errors.
+    output_names = (
+        *REQUIRED_OUTPUT_FILES[:-1],
+        *OPTIONAL_OUTPUT_FILES,
+        REQUIRED_OUTPUT_FILES[-1],
+    )
+    outputs = read_files(OUTPUT, output_names)
     references = read_files(REFERENCE, REQUIRED_REFERENCE_FILES)
     verification = Verification()
     try:
         report = score_submission(outputs, references)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         # The original evaluator returns zero when the scorer raises.
         verification.check("v1_1_score", CheckResult(0.0, diagnostic=str(exc)[:1000]))
     else:
