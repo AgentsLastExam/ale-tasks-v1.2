@@ -13,7 +13,6 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
-import py7zr
 
 RELEASE = 'gs://ale-data-public/v1.1/engineering/chisel_verilog_alignment_seq_1/base/'
 MAVEN = 'https://repo.maven.apache.org/maven2/'
@@ -110,6 +109,59 @@ def release_file(source: str, destination: Path, expected: str) -> None:
         raise ValueError('Release asset SHA-256 mismatch')
 
 
+def materialize_public_runtime(image: Path, image_assets: Path, cache: Path, workers: int) -> None:
+    """Download the locked public toolchain and Maven closure into an image build."""
+    manifest = json.loads((image / 'asset-sources.json').read_text())
+    boot = json.loads((image / 'sbt-boot.lock.json').read_text())
+    coursier = json.loads((image / 'coursier-inventory.json').read_text())
+    if manifest.get('version') != 1 or manifest.get('release') != RELEASE:
+        raise ValueError('Unexpected task release')
+    if boot.get('version') != 1 or len(boot['files']) != 88 or len(coursier) != 168:
+        raise ValueError('Unexpected offline Maven dependency lock')
+    if not 1 <= workers <= 8:
+        raise ValueError('Workers must be between 1 and 8')
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+    cache = cache.resolve(strict=True)
+    tasks = []
+    for item in manifest['runtime']:
+        name = relative(item['file'])
+        if len(name.parts) != 1:
+            raise ValueError('Unexpected runtime archive path')
+        tasks.append((item['url'], item['sha256'], item['size'], image_assets / 'runtime' / str(name)))
+    for item in boot['files']:
+        name = relative(item['path'])
+        if name.parts[0] != 'boot' or not item['url'].startswith(MAVEN):
+            raise ValueError('Unexpected sbt boot package')
+        tasks.append((item['url'], item['sha256'], item['size'], image_assets / 'sbt' / str(name)))
+    coursier_root = image_assets / 'coursier/coursier/v1/https/repo1.maven.org/maven2'
+    for item in coursier:
+        name = relative(item['path'])
+        tasks.append((MAVEN + str(name), item['sha256'], item['size'], coursier_root / str(name)))
+    if len({str(task[3]) for task in tasks}) != len(tasks):
+        raise ValueError('Duplicate output runtime file')
+    def fetch(item):
+        url, expected, size, destination = item
+        place(public_cache(url, expected, size, cache), destination, expected)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for offset in range(0, len(tasks), 64):
+            batch = tasks[offset:offset + 64]
+            for _ in pool.map(fetch, batch):
+                pass
+            print(f'Verified runtime packages: {offset + len(batch)}/{len(tasks)}', flush=True)
+    for item in coursier:
+        target = coursier_root.joinpath(*relative(item['path']).parts)
+        if not re.fullmatch(r'[0-9a-f]{32}', item['md5']) or not re.fullmatch(r'[0-9a-f]{40}', item['sha1']):
+            raise ValueError('Invalid Coursier marker hash')
+        markers = {'.'+target.name+'.checked': b'',
+                   '.'+target.name+'__md5': item['md5'].encode(),
+                   '.'+target.name+'__sha1': item['sha1'].encode(),
+                   '.'+target.name+'__sha1.computed': bytes.fromhex(item['sha1'])}
+        for name, content in markers.items():
+            marker = target.parent / name
+            marker.write_bytes(content)
+            marker.chmod(0o644)
+
+
 def main() -> None:
     image = Path(__file__).resolve().parent
     task = image.parent
@@ -147,6 +199,7 @@ def main() -> None:
         release_file(RELEASE + 'reference.7z', archive, manifest['reference_archive_sha256'])
         reference = staging / 'verify/assets'
         reference.mkdir(parents=True, mode=0o700)
+        import py7zr
         with py7zr.SevenZipFile(archive, mode='r', password=password) as z:
             if sorted(z.getnames()) != sorted(manifest['reference_members']):
                 raise ValueError('Unexpected reference archive contents')
@@ -161,47 +214,19 @@ def main() -> None:
         shutil.copyfile(reference / 'answer.json', oracle / 'answer.json')
         (oracle / 'answer.json').chmod(0o600)
 
-        tasks = []
-        for item in manifest['runtime']:
-            name = relative(item['file'])
-            if len(name.parts) != 1:
-                raise ValueError('Unexpected runtime archive path')
-            tasks.append((item['url'], item['sha256'], item['size'], image_assets / 'runtime' / str(name)))
-        for item in boot['files']:
-            name = relative(item['path'])
-            if name.parts[0] != 'boot' or not item['url'].startswith(MAVEN):
-                raise ValueError('Unexpected sbt boot package')
-            tasks.append((item['url'], item['sha256'], item['size'], image_assets / 'sbt' / str(name)))
-        coursier_root = image_assets / 'coursier/coursier/v1/https/repo1.maven.org/maven2'
-        for item in coursier:
-            name = relative(item['path'])
-            tasks.append((MAVEN + str(name), item['sha256'], item['size'], coursier_root / str(name)))
-        if len({str(task[3]) for task in tasks}) != len(tasks):
-            raise ValueError('Duplicate output runtime file')
-        def fetch(item):
-            url, expected, size, destination = item
-            place(public_cache(url, expected, size, cache), destination, expected)
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for offset in range(0, len(tasks), 64):
-                batch = tasks[offset:offset + 64]
-                for _ in pool.map(fetch, batch):
-                    pass
-                print(f'Verified runtime packages: {offset + len(batch)}/{len(tasks)}', flush=True)
-        for item in coursier:
-            target = coursier_root.joinpath(*relative(item['path']).parts)
-            if not re.fullmatch(r'[0-9a-f]{32}', item['md5']) or not re.fullmatch(r'[0-9a-f]{40}', item['sha1']):
-                raise ValueError('Invalid Coursier marker hash')
-            markers = {'.'+target.name+'.checked': b'',
-                       '.'+target.name+'__md5': item['md5'].encode(),
-                       '.'+target.name+'__sha1': item['sha1'].encode(),
-                       '.'+target.name+'__sha1.computed': bytes.fromhex(item['sha1'])}
-            for name, content in markers.items():
-                marker = target.parent / name
-                marker.write_bytes(content)
-                marker.chmod(0o644)
+        materialize_public_runtime(image, image_assets, cache, workers)
         for root in roots:
             os.replace(staging / root.relative_to(task), root)
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    if len(sys.argv) == 1:
+        main()
+    elif len(sys.argv) == 4 and sys.argv[1] == '--runtime-only':
+        destination, cache = Path(sys.argv[2]), Path(sys.argv[3])
+        destination.mkdir(parents=True, exist_ok=False)
+        materialize_public_runtime(Path(__file__).resolve().parent, destination, cache,
+                                   int(os.environ.get('ALE_V11_CHISEL_WORKERS', '2')))
+    else:
+        raise SystemExit('Usage: materialize_assets.py [--runtime-only DESTINATION CACHE]')
