@@ -194,6 +194,37 @@ The task-scoped private asset drafts and their immutable revisions are tracked i
 [`reports/private-asset-drafts.md`](reports/private-asset-drafts.md); draft
 publication does not imply Task qualification.
 
+For large Tasks, put the source staging tree, temporary files, caches and run
+records on a filesystem with enough space. Setting `TMPDIR` alone is insufficient:
+some materializers create their temporary directories beside the Task. For example,
+from a clean committed checkout, set `MIGRATION_DISK` to an existing private working
+directory on that filesystem and `TASK_ID` to a migrated Task path, then run:
+
+```bash
+set -euo pipefail
+umask 077
+TASK_SCRATCH=$(mktemp -d "$MIGRATION_DISK/ale-task.XXXXXXXX")
+SOURCE_COMMIT=$(git rev-parse HEAD)
+mkdir -p "$TASK_SCRATCH"/{src,tmp,runs,cache/uv,cache/pip,cache/hf,cache/ale}
+printf '%s\n' "$SOURCE_COMMIT" > "$TASK_SCRATCH/source-commit"
+git archive "$SOURCE_COMMIT" | tar -x -C "$TASK_SCRATCH/src"
+export TMPDIR="$TASK_SCRATCH/tmp"
+export UV_CACHE_DIR="$TASK_SCRATCH/cache/uv" PIP_CACHE_DIR="$TASK_SCRATCH/cache/pip"
+export HF_HUB_CACHE="$TASK_SCRATCH/cache/hf" ALE_CACHE_DIR="$TASK_SCRATCH/cache/ale"
+cd "$TASK_SCRATCH/src"
+uv run --no-project --with py7zr==1.0.0 python \
+  "tasks/$TASK_ID/image/materialize_assets.py"
+```
+
+This stages tracked files from the recorded commit, not uncommitted edits or
+previously materialized assets. Pass `--runs-dir "$TASK_SCRATCH/runs"` to ALE
+validation and check `docker info --format '{{.DockerRootDir}}'` separately:
+Docker image layers and build cache use the daemon's storage, not `TMPDIR`.
+The cache may be shared only where appropriate, and Task-specific options and
+credentials still apply. Keep protected references private, retain evidence
+needed for qualification, and clean up only Task-owned staging and cache after
+they are no longer needed.
+
 The 2D-building solver and verifier, EnergyPlus MPC, and three QE/BerkeleyGW
 task Dockerfiles now mount their installation archives during the build rather
 than retaining an archive layer in each image. The 2D-building materializer also
