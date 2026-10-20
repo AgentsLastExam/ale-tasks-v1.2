@@ -101,7 +101,7 @@ jobs:
                   seen.add(name); jobs.append((url, target / name, digest))
           def fetch(job):
               url, path, expected = job
-              for attempt in range(4):
+              for attempt in range(8):
                   h = hashlib.sha256()
                   try:
                       with urllib.request.urlopen(url, timeout=180) as response, path.open('xb') as output:
@@ -111,8 +111,8 @@ jobs:
                   except (urllib.error.URLError, TimeoutError) as error:
                       path.unlink(missing_ok=True)
                       if isinstance(error, urllib.error.HTTPError) and error.code not in (429, 500, 502, 503, 504): raise
-                      if attempt == 3: raise
-                      time.sleep(2 ** attempt)
+                      if attempt == 7: raise RuntimeError('Public runtime archive unavailable: ' + path.name) from error
+                      time.sleep(min(2 ** attempt, 30))
           with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
               list(pool.map(fetch, jobs))
           print('Hash-checked', len(jobs), 'public runtime archives')
