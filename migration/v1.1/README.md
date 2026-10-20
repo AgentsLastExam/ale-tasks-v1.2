@@ -2354,14 +2354,15 @@ Known migration issues under investigation:
   namelist reproduces the agent's recorded RMSE 1.4852168282217872 exactly; the
   original evaluator's different metric gives 1.480126042214093 and score 1.0.
   Its materializer reconstructs the 5,327 release inputs and software files,
-  original libgfortran from the matching Ubuntu package, uv, protected metrics and
-  oracle from pinned sources. All 10,648 stage files match the previous assets
-  byte for byte, and clean ALE validation scored untouched 0 and oracle 1
-  (`validate-16c5308a`, engine `de1f1f4`).
+  original libgfortran from the matching Ubuntu package, protected metrics and
+  oracle from pinned sources. The earlier 10,648 stage files matched the previous
+  assets byte for byte, and clean ALE validation scored untouched 0 and oracle 1
+  (`validate-16c5308a`, engine `de1f1f4`). The task no longer stages a duplicate
+  uv binary: it builds the same hash-verified version in a reusable image layer.
   The materializer now hard-links the shared software dependencies between
   image and verifier staging where possible, falling back to copies; treat
   these staged files as immutable. Clean reconstruction and validation of this
-  revision remain pending.
+  revision, including the shared-uv change, remain pending.
   Staged binary assets must be versioned and published, and a new same-agent
   comparison remains necessary.
 - `tcga_brca_deg_analysis` retains all ten visible source files and the original

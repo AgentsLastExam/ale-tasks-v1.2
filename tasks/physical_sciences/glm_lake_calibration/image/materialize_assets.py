@@ -7,7 +7,6 @@ import json
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -15,13 +14,10 @@ from pathlib import Path
 import py7zr
 
 RELEASE = "gs://ale-data-public/v1.1/physical_sciences/glm_lake_calibration/base/"
-UV_URL = "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz"
 GFORTRAN_URL = (
     "https://launchpad.net/ubuntu/+archive/primary/+files/"
     "libgfortran5_12.3.0-1ubuntu1~22.04_amd64.deb"
 )
-UV_ARCHIVE_SHA256 = "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce"
-UV_SHA256 = "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438"
 GFORTRAN_PACKAGE_SHA256 = (
     "50324667be9bbb34b193c4dd26c1f28b31c3aa70bb2b499b9a3e6fd379a11aeb"
 )
@@ -130,19 +126,7 @@ def main() -> None:
                 copy_function=link_or_copy,
             )
 
-        print("Downloading uv and original libgfortran", flush=True)
-        uv_archive = staging / "uv.tar.gz"
-        download(UV_URL, uv_archive, UV_ARCHIVE_SHA256)
-        with tarfile.open(uv_archive, "r:gz") as archive:
-            member = archive.getmember("uv-x86_64-unknown-linux-gnu/uv")
-            stream = archive.extractfile(member) if member.isfile() else None
-            if stream is None:
-                raise ValueError("Missing uv binary")
-            with stream, (image_assets / "uv").open("wb") as output:
-                shutil.copyfileobj(stream, output, length=1024 * 1024)
-        if digest(image_assets / "uv") != UV_SHA256:
-            raise ValueError("uv binary SHA-256 mismatch")
-        (image_assets / "uv").chmod(0o755)
+        print("Downloading original libgfortran", flush=True)
         package = staging / "libgfortran.deb"
         download(GFORTRAN_URL, package, GFORTRAN_PACKAGE_SHA256)
         package_dir = staging / "libgfortran"
