@@ -1751,8 +1751,12 @@ Known migration issues under investigation:
   original evaluator scores the regenerated submission 0.0, matching the VM;
   11 of 12 gates pass and the holdout flow RMSE exceeds its threshold. The VM
   did not retain its output or gate breakdown, so exact artifact identity and
-  failure cause there cannot be established. A fresh agent comparison and asset
-  publication remain. Runtime snapshots depend on the engine exclusion feature.
+  failure cause there cannot be established. A task-scoped private asset draft
+  was pulled by immutable revision and its 53 files were checked against the
+  pinned sources, including the generated oracle's path corrections, with ALE
+  [#31](https://github.com/AgentsLastExam/ale/pull/31). Current validation from
+  that asset draft and a fresh agent comparison remain. Runtime snapshots depend
+  on the engine exclusion feature.
 
 - `particle_filter_nonlinear_tracking` and `american_option_pricing_ls` create
   virtual environments with symlinks in their output. Engine commit `2489a52` on
