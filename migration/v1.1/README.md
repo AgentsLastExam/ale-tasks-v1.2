@@ -1681,13 +1681,19 @@ Known migration issues under investigation:
   private reference assets. The private oracle uses the release output examples
   and a marked, non-runnable scaffold to exercise scorer gates; it is not an
   independent scientific analysis. This reconstructed fixture scores 1 locally.
-  The revised source-built image, ALE validation and a new same-agent comparison
-  have not yet been completed; the earlier score does not qualify this revision.
+  The earlier agent score does not qualify the revised image; a new same-agent
+  comparison remains necessary.
   A hosted build of the committed recipe failed when the pinned Ubuntu snapshot
   returned repeated 502/503 responses. A diagnostic first-layer build using the
   signed snapshot indexes, the Ubuntu archive and snapshot fallback for missing
   older packages succeeded ([run 39487205332](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39487205332));
-  it does not validate the complete image or change the committed recipe.
+  A full test-only image using that fallback subsequently passed ALE
+  untouched/oracle 0/1 with 2 CPUs, a 6-GiB solver and a 2-GiB verifier on an
+  8-GiB hosted runner ([run 39488036669](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39488036669)).
+  The oracle is the scaffold-based scoring fixture described above. The task's
+  Dockerfile now uses the same signed-index approach and restores the snapshot
+  source after package installation; a clean build of the committed recipe and
+  full-resource validation are still required.
   Private [draft #84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84)
   now contains the 164 task assets, including all 152 locked R sources. The
   inputs, isolated references and scaffold-based oracle were clean-pulled and
@@ -1696,7 +1702,8 @@ Known migration issues under investigation:
   capture/restore comparisons with ALE PR #26 matched the original evaluator:
   a positive fixture scored 0.9975, a missing output scored 0, and directory
   replacements in the first or last required output raised `IsADirectoryError`.
-  These used a local Sandbox substitute; full container validation is pending.
+  These used a local Sandbox substitute; the hosted validation above exercised
+  the complete container with the test-only fallback.
   Set `ALE_V11_TCGA_PACKAGE_DIR` to an optional directory of source tarballs to
   reuse local, hash-checked packages; absent entries are downloaded from their
   pinned sources and a present but mismatched cache entry remains an error.
