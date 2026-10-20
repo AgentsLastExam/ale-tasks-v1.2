@@ -84,7 +84,42 @@ cases = (
     ("physical_sciences/phonon_dispersion_thermodynamics", "linux", False),
     ("business_finance/digital_marketing_ab_test_analysis_1", "linux", False),
     ("business_finance/internal_employee_agent_instance_1", "linux", False),
+    ("business_finance/ff5_public_reconstruction", "linux", False),
+    ("business_finance/sec_10k_financial_parsing", "linux", False),
+    ("computing_math/cost_optimization_1", "linux", False),
+    ("computing_math/data_pipeline_etl_instance_1", "linux", False),
+    ("computing_math/go_game_reconstruction_1", "linux", False),
+    ("health_medicine/healthcare_sap_group_sequential_nsclc", "linux", False),
+    ("health_medicine/healthcare_tcga_luad_survival_kras", "linux", False),
+    ("health_medicine/ltmle_targeted_bootstrap_simulation_study", "linux", False),
+    ("health_medicine/nhanes_confounder_sensitivity_analysis", "linux", False),
+    ("life_sciences/cell_translocation_analysis", "linux", False),
+    ("life_sciences/yeast_colony_detection", "linux", False),
+    ("other/aerobics_wc2026_portugal_trio_difficulty_scoring", "linux", False),
+    ("health_medicine/causal_ihdp_ite_estimation_6a_v1", "linux", False),
+    (
+        "life_sciences/spatial_transcriptomics_spatial_domain_identification",
+        "linux",
+        True,
+    ),
+    ("transport_safety/fds_single_compartment_detector_reconstruction", "linux", False),
+    ("life_sciences/idp_ensemble_scoring", "linux", False),
+    ("life_sciences/WGS_Variant_Calling", "linux", False),
 )
+
+# Some original tasks use the same unqualified scorer module names. Isolate
+# each import so a previously loaded task cannot supply another task's scorer.
+if len(sys.argv) == 1:
+    for index in range(len(cases)):
+        subprocess.run([sys.executable, __file__, "--case", str(index)], check=True)
+    raise SystemExit(0)
+if len(sys.argv) != 3 or sys.argv[1] != "--case":
+    raise ValueError("Expected no arguments or --case INDEX")
+index = int(sys.argv[2])
+if index < 0 or index >= len(cases):
+    raise ValueError("Case index out of range")
+cases = (cases[index],)
+
 for task_id, operating_system, ignore_trailing_newlines in cases:
     domain, name = task_id.split("/")
     if task_id == "engineering/aerospace_low_thrust_trajectory":
@@ -108,6 +143,38 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         scorer_stub.score_submission_text = scoring_unavailable
         sys.modules[scorer_name] = scorer_stub
     temporary_modules = {}
+    # These imports are only used by the scorers, never by prompt generation.
+    # Any accidental scoring call in this probe must fail explicitly.
+    stubs = {
+        "computing_math/go_game_reconstruction_1": (
+            (
+                "sgfmill",
+                {
+                    "boards": types.SimpleNamespace(Board=scoring_unavailable),
+                    "sgf": types.SimpleNamespace(Sgf_game=scoring_unavailable),
+                },
+            ),
+        ),
+        "other/aerobics_wc2026_portugal_trio_difficulty_scoring": (
+            ("openpyxl", {"load_workbook": scoring_unavailable}),
+        ),
+        "health_medicine/ltmle_targeted_bootstrap_simulation_study": (("fitz", {}),),
+        "life_sciences/spatial_transcriptomics_spatial_domain_identification": (
+            ("sklearn", {}),
+            (
+                "sklearn.metrics",
+                {
+                    "adjusted_rand_score": scoring_unavailable,
+                    "normalized_mutual_info_score": scoring_unavailable,
+                },
+            ),
+        ),
+    }
+    for module_name, attributes in stubs.get(task_id, ()):
+        temporary_modules[module_name] = sys.modules.get(module_name)
+        stub = types.ModuleType(module_name)
+        stub.__dict__.update(attributes)
+        sys.modules[module_name] = stub
     if task_id == "health_medicine/ct_geometry_calibration_catphan":
         # The SSIM scorer is not involved in prompt generation.
         for module_name, attributes in (
@@ -147,6 +214,8 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         "health_medicine/ct_geometry_calibration_catphan": "instance_1",
         "computing_math/cp_test_gen_1": "default",
         "psychology_neuro/celegans_neuron_tracking": "137",
+        "life_sciences/idp_ensemble_scoring": "default",
+        "other/aerobics_wc2026_portugal_trio_difficulty_scoring": "variant_1",
     }.get(task_id, "base")
     assert original.metadata["variant_name"] == expected_variant, task_id
     task = load_tasks(repo / "tasks" / task_id)[0]
