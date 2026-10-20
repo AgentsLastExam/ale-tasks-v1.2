@@ -1,13 +1,129 @@
-name: tasks
+name: v1.1 QEC full simulation exact task image
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [validation/v11-qec-exact-351143b-20261020]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: computing_math/clustered_cyclic_code_circuit_level_simulation
+            secret: ALE_V11_SCOPE_QECEXACT_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets) != 25: raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel); host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=90) as response: data=response.read()
+              except Exception as exc: raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if hashlib.sha256(data).hexdigest()!=item['sha256']: raise SystemExit('Asset hash mismatch: '+str(rel))
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              dest.write_bytes(data); dest.chmod(0o755 if item['executable'] else 0o644)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet 6e6382c94bafb0cd43e7a8fe1823c061df9a602f HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PYCODE'
+          import os
+          from pathlib import Path
+          p=Path('tasks')/os.environ['TASK_PATH']/'task.yaml'
+          source=p.read_text()
+          if source.count('cpus: 4') != 2: raise SystemExit('Unexpected task CPU settings')
+          p.write_text(source.replace('cpus: 4','cpus: 2'))
+          print('Test-only solver and verifier CPU limits set to 2; host memory is 8 GiB')
+          PYCODE
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate full 300,000-shot simulation
+        id: validation
+        working-directory: engine
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          uv run --no-sync python - <<'PYCODE'
+          import json, os, pathlib, subprocess, sys, time
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          runs=root/'pilot-runs'; log=root/'validation.log'
+          task=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo/tasks'/os.environ['TASK_PATH']
+          command=['timeout','--signal=TERM','--kill-after=30s','225m','uv','run','--no-sync','ale','validate',str(task),'--runs-dir',str(runs)]
+          started=time.monotonic()
+          with log.open('w') as output:
+              process=subprocess.Popen(command,stdout=output,stderr=subprocess.STDOUT)
+              while True:
+                  try:
+                      code=process.wait(timeout=180)
+                      break
+                  except subprocess.TimeoutExpired:
+                      print('Validation elapsed seconds:',round(time.monotonic()-started),flush=True)
+                      for result in runs.glob('validate-*/*/result.json'):
+                          try:
+                              r=json.loads(result.read_text())
+                              print('Episode',result.parent.name,'status',r.get('status'),'rewards',r.get('rewards'),flush=True)
+                          except (OSError,ValueError): pass
+                      subprocess.run(['timeout','10s','docker','stats','--no-stream','--format','{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}'],check=False)
+          print('Validation exited',code,'after',round(time.monotonic()-started),'seconds',flush=True)
+          print('--- validation output (last 120 lines) ---',flush=True)
+          print('\n'.join(log.read_text(errors='replace').splitlines()[-120:]),flush=True)
+          sys.exit(code)
+          PYCODE
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
