@@ -56,7 +56,22 @@ Tasks in the asset-free committed snapshot
 memory filesystem with the v1.1 Python environment and local combined engine
 snapshot `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`. That snapshot includes
 unmerged engine changes; this result does not establish compatibility with ALE
-main or validate builds, assets, scoring or episodes.
+main or validate builds, assets, scoring or episodes. A GitHub-hosted rerun
+([run 39409607675](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39409607675))
+found no static lint findings for all 119 selected Tasks at source commit
+`e5b3f6f3a77f7c5dbb14a06cc785734c3a6730c4` with that same engine snapshot. Its
+validation branch changes only CI. The run also repeated the 119 prompt
+comparisons and source-scorer audit against release
+`c53bb8d57a8cb456db207377a9901bcefb364ec1`. The original framework's lockfile
+is not committed, so its hosted prompt environment resolved dependencies from
+its project specification rather than a frozen lockfile. Scorer stubs and the
+prompt normalization limitations described above still apply.
+
+Twenty-two synthetic reconstruction, cache and migration-helper tests passed
+in a separate hosted run
+([run 39409920194](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39409920194))
+against the same Task and engine commits. They do not download actual release
+assets or establish that the real per-Task images build or run.
 
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
@@ -288,8 +303,13 @@ needs a clean build and comparison of file metadata and scoring. A synthetic
 Docker comparison found that recursive ownership changes broke hard links and
 changed directory link counts under the local overlay filesystem. The pulled
 paper image assets contain no internal hard-link groups, but the actual images
-and scorer still require comparison. No cross-Task ownership change has yet
-been validated.
+and scorer still require comparison. A second synthetic comparison on a
+GitHub-hosted Docker runner
+([job 118583827154](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39409607675/job/118583827154))
+reported the same 111,981,300-byte image size for both variants while the
+recursive change split a two-link file into separate links and changed a directory
+link count. The sample does not establish the space effect on any real Task.
+No cross-Task ownership change has yet been validated.
 
 The MERFISH and FDS drafts now mount their pinned CPython archives during the
 build, and the prostate IMRT draft mounts its checksum-pinned matRad download
