@@ -1699,43 +1699,31 @@ Known migration issues under investigation:
   fails, such as with a missing or malformed reference. Six synthetic cases
   matched the original evaluator; full ALE revalidation is still pending.
 
-- `silicon_bse_absorption` and `mose2_bse_absorption_soc` are in-progress Docker
-  drafts. Their rendered instructions match the VM prompts after relocating the
-  task root, and each task's input hashes match the original VM. Both use the
-  original QE/BerkeleyGW runtime and task-local wrapper installers; MoSe2 also
-  stages the original serial spinor converter and its README. The converter,
-  `pw.x`, and `kernel.cplx.x` hashes match the VM; the historical Python 3.10
-  NumPy, SciPy, Matplotlib and h5py versions were restored and smoke-tested. Final
-  solver images passed untouched/oracle validation 0/1 for silicon
-  (`validate-443ec861`) and MoSe2 (`validate-e1470aa3`). The reconstructed
-  silicon historical workflow produced score 0.982574, matching the VM, using an
-  earlier image augmented with the same VM Python libraries. The MoSe2 historical
-  replay completed all 36 dielectric q-points, then was paused during the second
-  of 36 GW k-points to reduce host load. Its approximately 13 GiB working directory
-  and completed stage checkpoints are retained; later GW/BSE replay and fresh
-  agent comparisons remain open. The inputs, references, binaries,
-  and Python dependencies are local assets and are not yet published. Both need
-  the engine's unmerged selected-file artifact capture change ([PR #15](https://github.com/AgentsLastExam/ale/pull/15)).
+- `silicon_bse_absorption` and `mose2_bse_absorption_soc` are independent Docker
+  drafts. Their instructions and input hashes match the VM after relocating the
+  task root, and their task-local wrappers retain the original QE/BerkeleyGW
+  tools; MoSe2 also retains the original serial spinor converter. The silicon
+  historical workflow scored 0.982574, matching the VM, on an earlier image
+  with the same VM Python libraries. The MoSe2 historical replay completed all
+  36 dielectric q-points and was paused during GW to reduce host load; its
+  retained working directory is approximately 13 GiB.
 
-  Each task now has an independent materializer for its release inputs, protected
-  reference and pinned QE/BerkeleyGW archive. It reconstructs Python 3.10 from
-  pinned Python wheels and Ubuntu packages; 3,607 non-generated Python files match
-  the original VM hashes. Generated caches and installation metadata are not
-  identical. Both rebuilt images import the scientific dependencies and pass
-  untouched/oracle validation 0/1 (silicon `validate-6fb4358a`, MoSe2
-  `validate-c104b088`) using the local selected-file engine patch. The oracles
-  copy reference results and exercise scoring rather than solve the physics.
-
-  Both materializers now share a SHA-256-verified cache for the public QE/BGW
-  archive, Python wheels and Debian packages. `ALE_V11_BSE_CACHE_DIR` overrides
-  its location; otherwise it uses `v11-bse` under `ALE_CACHE_DIR` or
-  `~/.cache/ale`. Materialize both Task copies on the cache filesystem to share
-  the QE/BGW archive through hard links. Treat cached and staged public files as
-  immutable. Cross-filesystem staging falls back to a checked copy. Protected
-  references stay outside the public cache and solver image. Synthetic
-  reconstruction of both Tasks, cache concurrency, corruption rejection and
-  cross-filesystem fallback passed; real source reconstruction, image rebuild
-  and validation of this revision remain pending.
+  Each Dockerfile now reconstructs the hash-pinned public QE/BerkeleyGW runtime
+  and the same 3,607 pinned VM Python files during image build. The identical
+  runtime layers can be shared; the 1.08 GB QE archive and expanded Python tree
+  are no longer staged separately as task assets. The materializers reconstruct
+  only task inputs, software and isolated references. Private drafts
+  [#85](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/85)
+  and [#86](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/86)
+  were clean-pulled and checked against all 22 and 16 pinned asset hashes and
+  executable bits. On hosted runners, the old and new silicon and MoSe2 images
+  matched across 56,778 and 56,784 runtime, Python and task paths, respectively,
+  including bytes, modes, ownership and links. Each passed untouched/oracle 0/1
+  with test-only limits of 2 CPUs and an 8-GiB host
+  ([run 39482998846](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39482998846)).
+  The oracles copy reference outputs to check scoring; they do not solve the
+  physics. Full-resource validation, MoSe2 replay and fresh same-agent comparisons
+  remain. The tasks require ALE's selected-file capture changes.
 
 - `simglucose_safe_basal_control_instance_1` is an in-progress Docker draft. Its
   original hidden simulator, lockfile and scoring function run in a separate
