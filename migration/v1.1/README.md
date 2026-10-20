@@ -58,10 +58,21 @@ snapshot `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`. That snapshot includes
 unmerged engine changes; this result does not establish compatibility with ALE
 main or validate builds, assets, scoring or episodes.
 
+On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
+GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
+The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine
+snapshot `4f646e21a0f71caa35ee4bc0db8faa4b990f8897` with only its CI workflow
+changed to use a hosted runner. The cases exercise selected files and directory
+trees, links, unreadable files, missing roots, and separate verification using
+synthetic scaffolded Tasks. This tests the combined unmerged engine changes, not
+the individual PR branches, original Task images, or full Task episodes. No
+private Task assets or credentials were used by the hosted workflow.
+
 For selected artifacts whose entire root is removed, ALE PR
 [#25](https://github.com/AgentsLastExam/ale/pull/25) proposes recording and
-restoring the missing root so grading can proceed. Its unit tests pass, but
-its Docker integration tests are pending. Local Sandbox capture and restore
+restoring the missing root so grading can proceed. Its unit tests and the
+combined-snapshot hosted Docker cases pass; branch-specific Docker checks remain
+pending. Local Sandbox capture and restore
 comparisons with PR #25 matched the v1.1 zero score after deleting the root of
 the causal, Gillespie, Heisenberg, limited-angle CT and power-feeder tasks;
 the restore also removed a simulated stale verifier directory. The remaining
@@ -70,9 +81,10 @@ local task validations described below use earlier engine revisions.
 For the six drafts using exclusions, ALE PR
 [#27](https://github.com/AgentsLastExam/ale/pull/27) extends missing-root
 capture to excluded artifacts, preserving the missing path for the scorer
-instead of failing during collection. Its unit tests pass; its shared and
-separate Docker integration tests are queued and have not run. This change
-alone does not establish any Task's scorer or full runtime parity.
+instead of failing during collection. Its unit tests and the combined-snapshot
+hosted shared and separate Docker cases pass; branch-specific integration is
+pending. This change alone does not establish any Task's scorer or full runtime
+parity.
 
 The Linux VM `bpmn_supply_disruption_l3` draft opts into missing-root capture:
 its original evaluator returns zero when the output directory is absent.
@@ -101,7 +113,8 @@ proposed engine change and fresh QEMU validation.
 The power-feeder, TCGA-LUAD, yeast and SSE drafts also require ALE PR
 [#26](https://github.com/AgentsLastExam/ale/pull/26), which can preserve a
 selected file path's directory type without copying that directory's contents.
-Its unit tests pass, but its separate-verifier Docker integration is pending.
+Its unit tests and the combined-snapshot hosted separate-verifier case pass;
+branch-specific Docker integration remains pending.
 
 The published Windows v1.1 qcow2 contains two NTFS data partitions on the
 same disk: a 165 GiB system partition and a 12 GiB `E:` partition containing
