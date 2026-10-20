@@ -17,15 +17,6 @@
       "sha256": "7755b1109d65b4ec859ebc128bd4de04adc2bba01ee4e1eb41538e0f9f70e79f"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/tier1_results.json",
       "source": "gs://ale-data-public/v1.1/physical_sciences/gillespie_gene_regulatory_network/base/reference.7z",
       "sha256": "eea347511a9a66f1c82f08e3eeb899794c259ba427fb042da333dcf44ab9e903",

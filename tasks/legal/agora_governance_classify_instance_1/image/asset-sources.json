@@ -47,15 +47,6 @@
       "sha256": "7eb483a0cbe768a3ea4005ec24251aaae5b5abf1c940050a9e4a3179702baf78"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/document_texts.json",
       "source": "gs://ale-data-public/v1.1/legal/agora_governance_classify_instance_1/base/reference.7z",
       "sha256": "b23032b280a9da152f15a63f169d36f080300ea289400ecc6c92d74ef299098c",

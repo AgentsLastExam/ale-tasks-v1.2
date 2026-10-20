@@ -93,6 +93,20 @@ its uv asset with the exact release binary in a reusable Docker layer, and used
 2 CPUs on an 8 GiB host. This is a scoring smoke test, not a same-agent episode
 or validation at the declared resource limits.
 
+A subsequent hosted uv-layer pilot completed 0/1 validation for Gillespie and
+AGORA ([run 39415062042](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39415062042));
+the clustered cyclic-code simulation remains pending. It used Task snapshot
+`ee8ec8f`, the same engine snapshot, and immutable private-draft assets with the
+exact uv release built in the image. The test copy reduced CPU limits to two on
+an 8 GiB host. Full-resource validation and new same-agent comparisons remain.
+
+Marketing segmentation, power-feeder reliability and Heisenberg also completed
+real-asset Docker 0/1 validation on the hosted runner
+([run 39415250261](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39415250261)).
+The test used source `ee8ec8f` and engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
+with the same reduced CPU and host memory limitations. Their reference-copying
+oracles test the scorers; full-resource and same-agent validation remain.
+
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
 The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine
@@ -2030,15 +2044,17 @@ Known migration issues under investigation:
   score. The corrected clean Docker run scored 0.65, matching the historical
   VM; both ran 195 million-event trajectories. See the comparison report for
   limitations and Docker scoring failures.
-  Its task-local materializer reconstructs the inputs, uv binary and protected
-  Tier 1/2 references from hash-pinned sources. A synthetic scoring probe generated
+  Its task-local materializer reconstructs the inputs and protected Tier 1/2
+  references from hash-pinned sources; the Docker build checks the uv release
+  archive and binary hashes. A synthetic scoring probe generated
   from these references exercises the Tier 3 gates without a network simulation;
   clean reconstruction passed 0/1 (`validate-bf81cde8`) on engine `f516c42`.
   A subsequent reconstruction at task commit `900ecf1` also passed 0/1
   (`validate-6ebe71e5`) on engine `f9911a4`, using image
   `sha256:449bebfda26b6f6eee87d84827cf089173504824987e020e4810fde520e1c2ac`.
-  That oracle is a synthetic scoring probe; a fresh-agent run on this rebuilt
-  image, validation on the newer engine, and asset publication remain pending.
+  That oracle is a synthetic scoring probe; the hosted test above covers the
+  newer engine with reduced resources. A fresh-agent run on the rebuilt image
+  and final asset publication remain pending.
 - `molecular_structure_plausibility` preserves the original scorer, inputs, and
   locked Python dependencies. Untouched/oracle validation passed 0/1
   (`validate-698fc1fd`); its original positive fixture scores 1.0. uv selects
@@ -2475,8 +2491,9 @@ Known migration issues under investigation:
   passed 0/1 (`validate-1819e81e`). The oracle is evaluator-derived and tests
   scoring, not an agent solution. The archived agent's output scores
   0.33111111111111113 against the baked reference, matching the VM. Its task-local
-  materializer reconstructs the input, uv and encrypted scoring reference from
-  hash-pinned v1.1 sources. A clean reconstruction reproduced 10 image files and
+  materializer reconstructs the input and encrypted scoring reference from
+  hash-pinned v1.1 sources; the Docker build checks the uv archive and binary
+  hashes. A clean reconstruction reproduced 10 image files and
   two verifier files byte for byte and passed untouched/scoring-probe validation
   0/1 (`validate-123d180c`), and current ALE main `aa6c51d` also passed 0/1
   (`validate-e1882cb4`). The synthetic gap in the generated probe exercises
@@ -2484,8 +2501,9 @@ Known migration issues under investigation:
   Docker run scored 0.33111111111111113, matching the VM; see the comparison
   report for trajectory and scoring details. A private asset draft has now been
   pulled at its immutable revision; all 13 files matched the pinned inputs and
-  generated oracle hashes and executable bits. The pulled assets still require
-  a fresh container validation.
+  generated oracle hashes and executable bits. The hosted pilot above validated
+  the pulled asset contents and shared uv layer with reduced resources; the
+  replacement draft and full-resource validation remain.
 - `tp53_locus_variant_histone_browser_svg` covers the release-selected `base`
   variant.
   The original input bytes and scorer are preserved; positive/negative fixtures
@@ -2678,18 +2696,19 @@ Known migration issues under investigation:
   logic. A clean Task copy reconstructed its image inputs, verifier references,
   and oracle outputs from individually hash-pinned original bucket objects, and
   Docker validation passed with untouched 0 and oracle 1 (`validate-e96e3c96`)
-  before the later artifact change, which needs revalidation.
+  before the later artifact change; the hosted run above also covered that change
+  with reduced resources.
   Its earlier VM and Docker Codex/Astra-high trials both scored 0.6912, with
   similar observable segmentation decisions; the VM output and scoring details
   were not retained. The copied-reference oracle tests scoring, not independent
   solver feasibility. A private asset draft is available; final publication and
-  current-revision validation remain required.
+  full-resource validation remain required.
   Thirteen local cases compare the original entrypoint, the verifier and a
   simulated capture/restore, including a partial roster (0.8254), PII, missing,
   malformed, directory, linked and unreadable files. Scores agree in these cases.
   The Task now uses separate verification and ALE PR #32's opt-in to omit an
   unreadable selected file, preserving the original zero score. This uses a local
-  Sandbox substitute; Docker validation is still required. With
+  Sandbox substitute; the hosted 0/1 check is not a fresh agent run. With
   `ALE_V11_SOURCE_REPO` set to the frozen source and the pinned Task assets
   pulled, run `migration/v1.1/tests/audience_capture_probe.py` from the ALE
   environment. `ALE_V11_AUDIENCE_ASSETS` can point to a separate asset directory.
@@ -2783,8 +2802,9 @@ Known migration issues under investigation:
   draft is available. Eleven local source-entrypoint, live-verifier and captured
   evidence comparisons matched, including the partial score 2/3, missing inputs,
   malformed outputs and a linked output. They used host NumPy 2.5.4 rather than
-  the Docker image's NumPy 2.2.6. Final publication and current-revision container
-  validation remain.
+  the Docker image's NumPy 2.2.6. The hosted run above covered the later Task
+  revision with reduced resources; final publication and full-resource validation
+  remain.
 - `particle_filter_nonlinear_tracking` reconstructs its original inputs,
   supplied software and protected reference outputs from hash-pinned bucket
   objects. A clean Task copy passed Docker validation with untouched 0 and
@@ -2824,7 +2844,8 @@ Known migration issues under investigation:
   differs and is not a valid substitute. The reference-copying oracle only tests
   scoring; no historical Codex/Astra-high VM baseline was found. The materializer
   requires Google Cloud access and the archive password. A private asset draft has
-  been pulled and checked; final publication and current-revision revalidation remain.
+  been pulled and checked; the hosted run above covered the later Task revision
+  with reduced resources. Final publication and full-resource validation remain.
   Eleven local original-entrypoint and ALE capture comparisons now match for
   full, partial and gated scores; missing, invalid, directory and linked outputs;
   changed or missing inputs; and missing or invalid references. Input integrity
