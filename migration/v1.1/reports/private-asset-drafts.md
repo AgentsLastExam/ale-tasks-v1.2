@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `visual_media/butterfly_flap_animation` | [#108](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/108) | `ac1c832c621392ca6817391793abbc0e733dead5` |
 | `visual_media/video_storyboard_001` | [#107](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/107) | `72e83517d3761a73b2e97826bcb73bc82b50916d` |
 | `engineering/pcb_layout_kicad_1` | [#106](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/106) | `3c97d3210a2198c98c126749e66e9ba20652b85b` |
 | `business_finance/bpmn_supply_disruption_l3` | [#104](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/104) | `2168b533b23f12907c0cc19821ec590c1297cd80` |

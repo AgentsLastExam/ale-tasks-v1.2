@@ -1033,16 +1033,17 @@ Known migration issues under investigation:
   joints while following a curved path; it also achieves all five scoring
   components locally. That articulated fixture passed end-to-end QEMU
   untouched/oracle validation at 0/0.9999999999999999 with the engine fix
-  (`validate-1158d25d`). Image/asset publication and a same-model comparison
-  remain pending. The 801,982-byte reference-derived oracle video is staged
-  separately in private [draft #105](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/105),
-  revision `98d91e2f7596fef15df1629a28daf92e14277a7c`. A clean pull of that
-  exact revision reproduced SHA-256
-  `7c19f2399a518e67b0a8b7af48237de6daa9e8a67be39ba6d78b8173dd5279d8`
-  and the non-executable file mode. This is an oracle-only draft: the two
-  verifier runtime archives are not included, and the task cannot be fully
-  validated using this draft alone. The oracle is a scorer fixture, not proof
-  that the animation task has been solved.
+  (`validate-1158d25d`). The oracle-only private draft #105 is superseded by
+  [draft #108](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/108),
+  revision `ac1c832c621392ca6817391793abbc0e733dead5`. The latter includes the
+  same 801,982-byte reference-derived scorer fixture and two verifier runtime
+  archives rebuilt from hash-checked public Windows packages. A clean pull of
+  all three files matched their SHA-256 values. The packaging recipe, upstream
+  sources and prior candidate audit are in
+  [`reports/butterfly-runtime-assets-audit.md`](reports/butterfly-runtime-assets-audit.md).
+  The rebuilt runtime has not been run in Windows; image publication, QEMU
+  revalidation and same-model comparison remain pending. The fixture tests the
+  scorer rather than demonstrating that the animation task was solved.
 
 - `microdicom_nih_cxr_reader_adjudication` is a Windows VM draft with the
   original nine DICOM studies, clinical notes, reader annotations and
@@ -1611,6 +1612,9 @@ Known migration issues under investigation:
   materializer also reconstructed and checked the same 27 files. The solver
   and verifier now
   fetch the pinned Blender archive during build and share that image layer.
+  If an HTTP response is truncated, both downloaders now remove the partial
+  archive and try the next mirror; two small interruption tests pass. This
+  has not been tested against a real interrupted download or a new image build.
   A hosted comparison matched the old and new Blender runtime file contents,
   types, modes and ownership, the solver package versions and apt auto/manual
   state, and the solver/verifier shared layers
@@ -2508,7 +2512,12 @@ Known migration issues under investigation:
   the oracle tests the scorer, not independent solver feasibility. A fresh
   Codex/Astra-high ALE run scored 0.983310354535889 against 0.994977847097146
   on the VM; see the comparison report. Its private asset draft was pulled and
-  checked; the pulled assets need current-engine container validation.
+  checked; the pulled assets need current-engine container validation. The
+  verifier now bounds diagnostic output when a malformed submission produces
+  an oversized schema-error list, while retaining the original score. Five
+  local original-versus-ALE cases, including long errors, agree; rerun with
+  `tests/synthetic_causal_score_probe.py` and `ALE_V11_SOURCE_REPO` set to the
+  frozen v1.1 checkout. These do not exercise the Docker image.
 - `clustered_cyclic_code_circuit_level_simulation` retains the original scorer,
   statistical checks, and 60 circuit signatures. Its task-local materializer
   reconstructs the original visible inputs and encrypted
@@ -2865,6 +2874,11 @@ Known migration issues under investigation:
   when rerunning over the old hard link; it does not exercise QEMU or Slicer.
   Filesystems without reflink support will require space for a full image copy,
   and setup time and disk capacity still need measurement on the final VM.
+  A separate integration-image inspection and small launcher probes found that
+  its relative launcher uses the episode bundle; the frozen generator instead
+  refers to a historical absolute path. The final slim candidate must be checked
+  independently; see
+  [`reports/scene2-linux-slim-launcher-audit.md`](reports/scene2-linux-slim-launcher-audit.md).
 - `yeast_colony_detection` retains both source images and the original scorer.
   Its default Dockerfile builds CellProfiler 4.2.8 from hash-checked public
   archives, fetching and removing them during the build; the task-specific draft

@@ -1,6 +1,7 @@
 """Download the locked Blender archive from the release mirrors."""
 from __future__ import annotations
 import hashlib
+import http.client
 import os
 import urllib.error
 import urllib.request
@@ -30,7 +31,7 @@ def download(destination: Path) -> None:
                 raise ValueError('Blender archive checksum mismatch')
             os.replace(temporary, destination)
             return
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             temporary.unlink(missing_ok=True)
             print('Blender mirror failed:', type(error).__name__, flush=True)
     raise RuntimeError('Unable to retrieve the pinned Blender archive')

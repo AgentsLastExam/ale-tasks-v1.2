@@ -22,7 +22,20 @@ def main() -> None:
         aggregate = evaluate_submission_json(output, reference)["aggregate"]
         score = float(aggregate["overall_score"])
     verification = Verification()
-    verification.check("v1_1_score", CheckResult(score, raw_value=aggregate))
+    try:
+        check = CheckResult(score, raw_value=aggregate)
+    except ValueError:
+        # Invalid submitted dataset IDs can make the original schema-error
+        # report larger than ALE's raw JSON limit while the score remains 0.
+        errors = aggregate.get("schema_errors", [])
+        summary = {
+            "overall_score": score,
+            "schema_error_count": len(errors),
+            "schema_error_sample": [error[:1024] for error in errors[:3]],
+            "diagnostics_truncated": True,
+        }
+        check = CheckResult(score, raw_value=summary)
+    verification.check("v1_1_score", check)
     verification.aggregate("overall", inputs=["v1_1_score"])
     verification.write()
 
