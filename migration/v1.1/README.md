@@ -993,6 +993,10 @@ Known migration issues under investigation:
   itself is not a full-score oracle, because it misses a text item and a KPI
   label required by the release scorer. Real judge equivalence, a full-score
   oracle, QEMU validation, shared image and asset publication remain pending.
+  The original nine reference files and the partial reference-copying fixture
+  have been hash-checked; the verifier dependencies were rebuilt from pinned
+  public wheels. The rebuilt runtime has not been run in Windows. See
+  [`reports/saas-onepager-asset-audit.md`](reports/saas-onepager-asset-audit.md).
 
 - `pcb_layout_kicad_1` is a Windows VM draft using the release's schematic,
   launcher, KiCad 10 CLI DRC and unchanged structural scorer. The release
@@ -1226,7 +1230,12 @@ Known migration issues under investigation:
   (`validate-280ab9c5`) with a QEMU runner built from current source. Fresh
   same-model comparisons are pending, and the Windows image is a local probe
   rather than a published image. Equity's private reference assets were pulled
-  from a fixed draft and need validation with the final image.
+  from a fixed draft and need validation with the final image. Lenacapavir's
+  authenticated reference and reconstructed verifier runtime were clean-pulled
+  from private draft #111 at `88963038dac023cbd19b3eda79607880129ea0b5`. All
+  2,003 runtime files match the original protected archive; the rebuilt ZIP
+  and final shared image have not yet been tested in QEMU. See
+  [`reports/lenacapavir-runtime-audit.md`](reports/lenacapavir-runtime-audit.md).
 
 - `idp_ensemble_scoring` is a Docker draft staging the original 19,000
   conformers, 19-protein experiments and unchanged UCBShift/X-EISD sources and
@@ -1833,7 +1842,11 @@ Known migration issues under investigation:
   runtime reached the candidate-failure gate. This task has no Codex/Astra-high VM
   baseline in the manifest, and its original passing scripts are absent from the
   v1.1 image and source checkout: a valid oracle, full ALE validation, fresh model
-  evaluation and publication of assets remain.
+  evaluation remain. Private [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
+  contains the solver and verifier assets at revision
+  `85b57898a80df18ed96b97a1593973322ddd88d7`. A clean pull matched all 275
+  pinned files and executable bits. It has no oracle assets and is incomplete;
+  see [`reports/ltmle-partial-asset-draft.md`](reports/ltmle-partial-asset-draft.md).
 
 - `healthcare_tcga_luad_survival_kras` has a Docker image with the original
   R 4.5.3 and task-specific library closure, the unchanged scorer and a separate

@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `physical_sciences/lenacapavir_sar_table2_extraction` | [#111](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/111) | `88963038dac023cbd19b3eda79607880129ea0b5` |
 | `other/mota_exploration` | [#109](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/109) | `5f02bd0cac5f51adffd42edeb6917e0ec941a4e2` |
 | `visual_media/butterfly_flap_animation` | [#108](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/108) | `ac1c832c621392ca6817391793abbc0e733dead5` |
 | `visual_media/video_storyboard_001` | [#107](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/107) | `72e83517d3761a73b2e97826bcb73bc82b50916d` |
@@ -100,6 +101,13 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
+Lenacapavir draft #111 contains the original reference as verifier data and
+oracle submission, plus a deterministic verifier runtime reconstructed from
+the protected release archive. All 2,003 package members match the archive.
+A clean pull matched all three assets and execution modes; see
+[the Lenacapavir audit](lenacapavir-runtime-audit.md). The rebuilt runtime
+has not been tested in Windows.
+
 Mota draft #109 contains the three reference images in both verifier and oracle
 stages. All six files and execution modes matched after a clean pull, and the
 three images were independently checked against the full protected release
@@ -145,6 +153,13 @@ toolchain and Maven closure during build, so it does not require the VM-derived
 toolchain archive. The hosted source-recipe pilot and committed default recipe
 using this draft passed 0/1; full-resource validation and a fresh same-agent
 comparison remain pending.
+
+LTMLE [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
+at `85b57898a80df18ed96b97a1593973322ddd88d7` is a partial asset draft and is
+not counted in the table: all 275 solver and verifier files matched the pinned
+inputs, package sources, reference hashes and executable bits after a clean
+pull. It contains no full-score oracle; neither image has been built and
+validated. See [the LTMLE audit](ltmle-partial-asset-draft.md).
 
 Building-model [draft #96](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/96)
 contains eleven inputs, fifteen isolated references and the historical
