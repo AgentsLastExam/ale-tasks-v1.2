@@ -1556,19 +1556,22 @@ Known migration issues under investigation:
   (`validate-75455264`). The archived agent's reconstructed candidate frees the same 314,572,800 bytes in
   two files as its recorded first run; on verifier replay its second run fails
   and the original scorer returns 0, matching the recorded VM score. The precise
-  historical verifier diagnostics were not retained. The verifier receives the
-  solver's input directory, including a workspace archive replaced by a directory,
-  and matches the original JSON parsing in four synthetic comparisons. Its scoring
-  command retains the original 480-second timeout, with additional time for ALE
-  staging. Seven local original-entrypoint and capture comparisons score 1.0 on a
-  synthetic complete workspace and 0.0 for six missing or invalid cases; id/uv,
-  candidate execution and tests are stubbed. A candidate directory scores zero
-  without reproducing the original verifier's workspace-preparation side effects.
-  Collecting the whole input can also transfer unrelated large files and fail on
-  dangling links, cycles or special files. This revision requires ALE PRs #15,
-  #24 and #25. Full ALE revalidation, a fresh Codex run and publication of task
-  assets remain. To repeat the local comparisons with `ALE_V11_SOURCE_REPO` set,
-  use that engine checkout and run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/ranking_capture_probe.py`.
+  historical verifier diagnostics were not retained. The verifier matches the
+  original JSON parsing in four synthetic comparisons and retains the original
+  480-second scoring timeout, with additional time for ALE staging. Capture now
+  selects the candidate, instruction, runtime environment and workspace seed;
+  unrelated top-level input files are not transferred. Thirteen local comparisons
+  match the original entrypoint for a synthetic complete workspace, seed archives
+  and directories including links, unrelated broken links and FIFOs, and missing
+  or invalid inputs. These stub id/uv, candidate execution and tests. A candidate
+  directory scores zero without reproducing the original verifier's workspace
+  preparation side effects. Selected directory trees can still contain links or
+  special files that make capture differ from v1.1. The new selection requires
+  combined ALE PRs #24, #25, #26, #28, #32 and #33. The existing private asset
+  draft needs revalidation against this manifest, followed by a fresh Codex run
+  and final publication. To repeat the local comparisons with
+  `ALE_V11_SOURCE_REPO` set, use the combined engine changes and run
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/ranking_capture_probe.py`.
 
 - The v1.1 published task data and VM contain the selected `base` variant for
   `mp_checkpoint_consolidation_v2` and `obermeyer_bias_reproduction`. Other

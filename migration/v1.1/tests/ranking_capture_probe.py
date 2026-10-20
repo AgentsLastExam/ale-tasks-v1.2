@@ -15,6 +15,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import traceback
 from pathlib import Path
@@ -23,6 +24,7 @@ from types import SimpleNamespace
 import yaml
 
 from ale.core.sandbox import OperatingSystem
+from ale.core.taskspec import ArtifactRegularFiles
 from ale.run.episode import _Artifacts
 
 repo = Path(__file__).resolve().parents[3]
@@ -102,10 +104,12 @@ class Sandbox:
         )
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
         if staging and process.returncode == 0:
-            actual = json.loads(stdout)
+            payload = json.loads(stdout)
+            actual = payload["stage"]
             guest = "/tmp/" + Path(actual).name
             self.stages[guest] = actual
-            stdout = json.dumps(guest).encode()
+            payload["stage"] = guest
+            stdout = json.dumps(payload).encode()
         return SimpleNamespace(
             ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
         )
@@ -133,6 +137,9 @@ def run_original_scorer(paths, workspace, protected):
         if command == ["id", "-gn"]:
             return subprocess.CompletedProcess(command, 0, stdout="user\n", stderr="")
         if command[:2] == ["uv", "sync"]:
+            project = Path(command[command.index("--project") + 1])
+            if not project.is_dir():
+                raise subprocess.CalledProcessError(2, command)
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
         if command == ["python3", str(workspace / "safe_recover.py")]:
             assert (workspace / "safe_recover.py").read_text() == "# synthetic full-score fixture\n"
@@ -234,11 +241,18 @@ async def check_case(name, mutate, expected_score):
             "base",
             includes=tuple(manifest["artifact_include_files"]),
             include_directories=tuple(manifest["artifact_include_directories"]),
+            regular_files=tuple(
+                ArtifactRegularFiles(**x) for x in manifest["artifact_include_regular_files"]
+            ),
+            preserve_file_directories=True,
+            omit_unreadable_files=True,
         )
         shutil.rmtree(base, ignore_errors=True)
         (base / "stale").mkdir(parents=True)
         await sink.restore(sandbox)
         assert not (base / "stale").exists()
+        if name.startswith("positive with unrelated"):
+            assert not (input_dir / "unrelated").exists()
         if name in {"workspace directory", "positive workspace directory"}:
             assert (
                 input_dir / "workspace_seed.tar.gz/nested/marker.txt"
@@ -291,12 +305,64 @@ def positive_workspace(_base, input_dir, output):
     (output / "safe_recover.py").write_text("# synthetic full-score fixture\n")
 
 
+def positive_archive(base, input_dir, output):
+    positive_workspace(base, input_dir, output)
+    path = input_dir / "workspace_seed.tar.gz"
+    tree = input_dir.parent / "saved-workspace"
+    path.rename(tree)
+    with tarfile.open(path, "w:gz") as archive:
+        for child in sorted(tree.iterdir()):
+            archive.add(child, arcname=child.name)
+    shutil.rmtree(tree)
+
+
+def positive_linked_archive_directory(base, input_dir, output):
+    positive_workspace(base, input_dir, output)
+    path = input_dir / "workspace_seed.tar.gz"
+    tree = base / "saved-workspace"
+    path.rename(tree)
+    path.symlink_to(tree, target_is_directory=True)
+
+
+def positive_linked_archive_file(base, input_dir, output):
+    positive_archive(base, input_dir, output)
+    path = input_dir / "workspace_seed.tar.gz"
+    file = base / "saved-workspace.tar.gz"
+    path.rename(file)
+    path.symlink_to(file)
+
+
 async def main():
     manifest = yaml.safe_load((task / "task.yaml").read_text())
-    assert manifest["artifact_include_files"] == ["output/safe_recover.py"]
-    assert manifest["artifact_include_directories"] == ["input"]
+    assert manifest["artifact_include_files"] == ["output/safe_recover.py", "input/instruction.md"]
+    assert manifest["artifact_include_directories"] == [
+        "input/runtime_env",
+        "input/workspace_seed.tar.gz",
+    ]
     cases = [
         ("positive workspace directory", positive_workspace, 1.0),
+        ("positive archive file", positive_archive, 1.0),
+        ("positive linked archive file", positive_linked_archive_file, 1.0),
+        ("positive linked workspace directory", positive_linked_archive_directory, 1.0),
+        (
+            "runtime project is a file",
+            lambda b, i, o: (
+                positive_workspace(b, i, o),
+                shutil.rmtree(i / "runtime_env"),
+                (i / "runtime_env").write_text("not a project directory"),
+            ),
+            0.0,
+        ),
+        (
+            "positive with unrelated broken link",
+            lambda b, i, o: (positive_workspace(b, i, o), (i / "unrelated").symlink_to("missing")),
+            1.0,
+        ),
+        (
+            "positive with unrelated fifo",
+            lambda b, i, o: (positive_workspace(b, i, o), os.mkfifo(i / "unrelated")),
+            1.0,
+        ),
         ("workspace directory", lambda b, i, o: None, 0.0),
         ("candidate missing", lambda b, i, o: (o / "safe_recover.py").unlink(), 0.0),
         (

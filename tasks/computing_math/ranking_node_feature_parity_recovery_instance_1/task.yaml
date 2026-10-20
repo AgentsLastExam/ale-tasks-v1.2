@@ -8,8 +8,14 @@ artifacts:
   - /home/user/ranking_node_feature_parity_recovery_instance_1/base
 artifact_include_files:
   - output/safe_recover.py
+  - input/instruction.md
+artifact_preserve_file_directories: true
+artifact_omit_unreadable_files: true
 artifact_include_directories:
-  - input
+  - input/runtime_env
+  - input/workspace_seed.tar.gz
+artifact_include_regular_files:
+  - {path: input, pattern: workspace_seed.tar.gz, follow_symlinks: true, unreadable: empty}
 verify:
   environment_mode: separate
   image: {kind: container}

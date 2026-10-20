@@ -90,6 +90,10 @@ fixture is derived from the protected signal for scorer testing. Artifact
 selection changed after that snapshot; the unchanged asset revision must be
 validated with the updated Task.
 
+The ranking draft's asset files are unchanged, but its Task now selects only
+the scored candidate and required inputs. The existing asset revision must be
+validated again with that updated Task and its required ALE engine changes.
+
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
 reconstructed historical agent sources used to execute the simulation oracle.
