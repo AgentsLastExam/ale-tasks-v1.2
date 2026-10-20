@@ -1318,9 +1318,13 @@ Known migration issues under investigation:
   publication remain open. The archived Astra-high VM episode scored 1.0 after
   recording all eight cases, including the full 8,400-frame get-up case.
   A task-local materializer reconstructs the seven input files and protected
-  verdicts byte-for-byte from pinned v1.1 objects. The clean rebuilt image scored
-  0 for an empty ALE submission (`humanoid-reconstructed-untouched`). No
-  positive fixture is generated: the eight real rollout videos remain required.
+  verdicts byte-for-byte from pinned v1.1 objects. Those eight files were
+  clean-pulled and hash-checked in incomplete private
+  [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88).
+  The clean rebuilt image scored 0 for an empty ALE submission
+  (`humanoid-reconstructed-untouched`). No complete positive fixture is
+  generated: six of the eight real rollout videos still need to be recovered
+  or generated.
 
 - `prostate_imrt_matrad_reproduction` is a Docker draft with all 105 staged
   input files verified against the release manifest, the original matRad commit,

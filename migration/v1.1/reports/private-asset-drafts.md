@@ -82,6 +82,12 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
+Humanoid [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88)
+is incomplete and is not counted in the table above. Its seven visible inputs
+and isolated verdict reference were reconstructed from pinned release objects
+and clean-pulled with hashes and executable bits checked. Six of the eight real
+rollout videos are still unavailable, so there is no complete oracle asset set.
+
 BSE drafts #85–#86 pair with Task source `04f3262`. All 22 silicon and 16
 MoSe2 task input, isolated reference and oracle files matched the pinned hashes
 and executable bits after a clean pull. Hosted old/new image comparisons matched
