@@ -1,0 +1,124 @@
+name: v1.1 building Blender runtime comparison
+
+on:
+  push:
+    branches: [validation/v11-building-direct-20261020]
+
+permissions:
+  contents: read
+
+jobs:
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - task: engineering/2d_drawings_to_3d_building_model
+            secret: ALE_V11_BUILDING_IMAGE_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 1d37717cef8bea3409b78607ca4b9892a6e9a5b5
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets)!=11 or record['revision']!='43d1b32ab049f600a29c30f816c6de8db6415eb3': raise SystemExit('Unexpected asset count or revision')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] != 'image'
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel)
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              if item.get('empty') is True:
+                  if item['sha256'] != hashlib.sha256(b'').hexdigest(): raise SystemExit('Invalid empty asset')
+                  dest.write_bytes(b''); dest.chmod(0o755 if item['executable'] else 0o644)
+                  continue
+              host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              temporary=dest.with_name(dest.name+'.download-part')
+              digest=hashlib.sha256()
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=180) as response, temporary.open('xb') as out:
+                      while chunk := response.read(1024*1024):
+                          digest.update(chunk); out.write(chunk)
+              except Exception as exc:
+                  temporary.unlink(missing_ok=True)
+                  raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if digest.hexdigest()!=item['sha256']:
+                  temporary.unlink(); raise SystemExit('Asset hash mismatch: '+str(rel))
+              temporary.chmod(0o755 if item['executable'] else 0o644); temporary.rename(dest)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Build original and source-fetch images
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          git diff --quiet c63feda4363a5ff31ca2846335a61111be0fced5 HEAD -- "tasks/$TASK_PATH"
+          python3 migration/v1.1/tests/building_blender_fetch_probe.py
+          task="tasks/$TASK_PATH"
+          git show "36cebc7:$task/image/Dockerfile" > "$RUNNER_TEMP/old.Dockerfile"
+          python3 "$task/image/download_blender.py"
+          mv /tmp/blender.tar.xz "$task/image/assets/blender-4.5.1-linux-x64.tar.xz"
+          docker build -f "$RUNNER_TEMP/old.Dockerfile" -t ale-building-old "$task/image"
+          python3 -c 'from pathlib import Path; import sys; Path(sys.argv[1]).unlink()' "$task/image/assets/blender-4.5.1-linux-x64.tar.xz"
+          docker build -t ale-building-new "$task/image"
+          docker build -t ale-building-verify "$task/verify"
+      - name: Compare Blender runtime, packages and shared layers
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          for variant in old new verify; do
+            docker run --rm -i --entrypoint python3 "ale-building-$variant" - < .github/scripts/blender-runtime-digest.py > "$RUNNER_TEMP/$variant.blender.json"
+            docker run --rm --entrypoint /opt/blender-4.5.1/blender "ale-building-$variant" --version | sed -n '1p' > "$RUNNER_TEMP/$variant.version"
+          done
+          cmp "$RUNNER_TEMP/old.blender.json" "$RUNNER_TEMP/new.blender.json"
+          cmp "$RUNNER_TEMP/old.blender.json" "$RUNNER_TEMP/verify.blender.json"
+          cmp "$RUNNER_TEMP/old.version" "$RUNNER_TEMP/new.version"
+          cmp "$RUNNER_TEMP/old.version" "$RUNNER_TEMP/verify.version"
+          for variant in old new; do
+            docker run --rm --entrypoint dpkg-query "ale-building-$variant" -W -f='${binary:Package}\t${Version}\t${Status}\n' | sort > "$RUNNER_TEMP/$variant.packages"
+            docker run --rm --entrypoint apt-mark "ale-building-$variant" showauto | sort > "$RUNNER_TEMP/$variant.auto"
+            docker run --rm --entrypoint apt-mark "ale-building-$variant" showmanual | sort > "$RUNNER_TEMP/$variant.manual"
+          done
+          cmp "$RUNNER_TEMP/old.packages" "$RUNNER_TEMP/new.packages"
+          cmp "$RUNNER_TEMP/old.auto" "$RUNNER_TEMP/new.auto"
+          cmp "$RUNNER_TEMP/old.manual" "$RUNNER_TEMP/new.manual"
+          docker image inspect ale-building-new > "$RUNNER_TEMP/new.image.json"
+          docker image inspect ale-building-verify > "$RUNNER_TEMP/verify.image.json"
+          python3 - <<'PY2'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])
+          solver=json.loads((p/'new.image.json').read_text())[0]['RootFS']['Layers']
+          verifier=json.loads((p/'verify.image.json').read_text())[0]['RootFS']['Layers']
+          if solver[:len(verifier)] != verifier: raise SystemExit('Blender layers are not shared')
+          print('Shared verifier layers:', len(verifier))
+          print('Runtime fingerprint:', (p/'old.blender.json').read_text().strip())
+          PY2
