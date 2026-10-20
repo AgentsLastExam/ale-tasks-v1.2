@@ -864,7 +864,9 @@ Known migration issues under investigation:
   or directory submissions, and a simulated Judge infrastructure failure. These
   use a synthetic Judge and local file operations, not QEMU, real frames, ALE
   artifact transport, or an external vision model. Missing reference directories
-  now return zero as in v1.1; asset integrity still needs separate checks. With
+  now return zero as in v1.1. The protected original reference archive was
+  decrypted and all three frames matched the historical oracle output and both
+  staged copies; see [`reports/mota-reference-asset-audit.md`](reports/mota-reference-asset-audit.md). With
   `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` set, run
   `tests/mota_capture_probe.py` to repeat the local comparisons. QEMU starts the
   installed Ruffle 0.2.0 and displays the game's
@@ -883,7 +885,9 @@ Known migration issues under investigation:
   and causes a correct capture to fail; it is retained for v1.1 scoring
   fidelity. See `reports/initial-codex-astra-high.md` for timing, provenance
   and validation limitations. The later change to a pending image declaration
-  requires a fresh validation. Published assets and shared image remain pending.
+  requires a fresh validation. Six verifier and oracle assets were clean-pulled
+  from private draft #109 at `5f02bd0cac5f51adffd42edeb6917e0ec941a4e2`; the
+  final shared image and validation with this revision remain pending.
 
 - `human_mesh_animation_reproduction` is a Windows VM draft staging the
   original mesh, material and video, plus the release's protected 60-frame

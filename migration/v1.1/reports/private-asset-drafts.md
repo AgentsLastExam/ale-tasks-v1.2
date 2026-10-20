@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `other/mota_exploration` | [#109](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/109) | `5f02bd0cac5f51adffd42edeb6917e0ec941a4e2` |
 | `visual_media/butterfly_flap_animation` | [#108](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/108) | `ac1c832c621392ca6817391793abbc0e733dead5` |
 | `visual_media/video_storyboard_001` | [#107](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/107) | `72e83517d3761a73b2e97826bcb73bc82b50916d` |
 | `engineering/pcb_layout_kicad_1` | [#106](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/106) | `3c97d3210a2198c98c126749e66e9ba20652b85b` |
@@ -98,6 +99,12 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Mota draft #109 contains the three reference images in both verifier and oracle
+stages. All six files and execution modes matched after a clean pull, and the
+three images were independently checked against the full protected release
+archive. See [the Mota audit](mota-reference-asset-audit.md). The scorer fixture
+and earlier QEMU run do not validate the final shared image or this revision.
 
 Humanoid draft #94 pairs with task source `8af0b19`. It contains seven release
 inputs, the isolated verdict reference, and a candidate oracle assembled from
