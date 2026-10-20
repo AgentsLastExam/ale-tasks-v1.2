@@ -42,9 +42,9 @@ deterministic oracle reconstruction.
 | `physical_sciences/molecular_structure_plausibility` | [#31](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/31) | `89bf0e7839fe291901512206abeabbdf3858d08b` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
-| `computing_math/cost_optimization_1` | [#34](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/34) | `25061e195c907452ae0c7a9ce13d4f9b4762cd1f` |
-| `health_medicine/nhanes_confounder_sensitivity_analysis` | [#35](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/35) | `1082406b2a1109ea07b532e1496d0fc2d46ae4ab` |
-| `computing_math/data_pipeline_etl_instance_1` | [#36](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/36) | `6a1eae88bf12c1bbe73118bce3df91c44bc52946` |
+| `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
+| `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
+| `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
 | `computing_math/synthetic_causal_structure_inference` | [#37](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/37) | `503555f0d6e2f012501e8345e6baf1e77b9dcf66` |
 | `computing_math/ghidra_malware_config_extraction_01` | [#38](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/38) | `34724dae78c4e751f6394b380621b0d1d1e4a875` |
 | `computing_math/pcap_enterprise_triage_01` | [#39](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/39) | `44d872234bd1ab18d79c3c25f482b50703e3dd5e` |
@@ -134,18 +134,23 @@ available for traceability. The hosted pilot checked the same five files and
 scored 0/1 with reduced CPU limits; full-resource validation and a new agent run
 remain.
 
-The five drafts #33–#37 pair with Task source
-`bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match the current
-repository. Clean pulls matched all 10, 13, 14, 23 and 90 pinned assets,
-respectively, including their executable bits; each pulled Task passed lint and
-asset status checks. The local staging filesystem's inherited default ACL caused
-the pulled files to be group and world writable, unlike the earlier staging
-files. [ALE #31](https://github.com/AgentsLastExam/ale/pull/31) now proposes
-removing those extra write permissions on pull. Git does not preserve arbitrary
-file modes: for example, some earlier ETL reference files were 0600. The other
-four drafts still need a pull with the updated engine. All five need fresh
-container validation, and per-Task modes that affect behavior need to be
-restored explicitly.
+The original five drafts #33–#37 pair with Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`. Clean pulls matched all 10, 13, 14,
+23 and 90 pinned assets, respectively, including their executable bits; each
+pulled Task passed lint and asset status checks. The local staging filesystem's
+inherited default ACL caused the pulled files to be group and world writable,
+unlike the earlier staging files. [ALE #31](https://github.com/AgentsLastExam/ale/pull/31)
+now proposes removing those extra write permissions on pull. Git does not preserve
+arbitrary file modes: for example, some earlier ETL reference files were 0600.
+Per-Task modes that affect behavior need to be restored explicitly.
+
+The cost, ETL and NHANES drafts #51–#53 pair with Task source `2d10ad1` and
+replace drafts #34–#36 without removing them. A clean pull at each listed
+revision matched all 12, 22 and 13 remaining pinned file hashes and executable
+bits, with no uv asset. A hosted pilot using the same inputs and references from
+the old drafts scored untouched/oracle 0/1 after building the exact hash-checked
+uv release during image construction. That pilot used reduced CPU limits and an
+8 GiB host; full-resource validation and new same-agent comparisons remain.
 
 The Obermeyer revision #33 was subsequently pulled with ALE #31 at `ee3f988`
 into an isolated checkout whose test-only Task manifest omitted the artifact
