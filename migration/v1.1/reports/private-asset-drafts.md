@@ -37,6 +37,7 @@ deterministic oracle reconstruction.
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
+| `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -88,6 +89,14 @@ The TP53 draft pairs with Task source
 fixture is derived from the protected signal for scorer testing. Artifact
 selection changed after that snapshot; the unchanged asset revision must be
 validated with the updated Task.
+
+The quantum circuit draft pairs with Task source
+`6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
+reconstructed historical agent sources used to execute the simulation oracle.
+The runtime task description uses its separate manifest hash. A clean pull
+matched every pinned hash and executable bit. Git does not preserve the other
+recorded permissions; the Dockerfile restores those modes and requires a
+fresh container and scoring validation.
 
 The DiT draft was created against the earlier Task snapshot. Its verifier and
 artifact selection were subsequently corrected; the existing asset revision

@@ -188,8 +188,12 @@ owners, permissions, links and Task behavior before using a more selective
 ownership change. The paper-reproduction draft now changes only the directories
 created outside `COPY` and checks ownership of the resulting tree. Its previous
 image build timed out under high host I/O load, and the revised recipe still
-needs a clean build and comparison of file metadata and scoring. No cross-Task
-ownership change has yet been validated.
+needs a clean build and comparison of file metadata and scoring. A synthetic
+Docker comparison found that recursive ownership changes broke hard links and
+changed directory link counts under the local overlay filesystem. The pulled
+paper image assets contain no internal hard-link groups, but the actual images
+and scorer still require comparison. No cross-Task ownership change has yet
+been validated.
 
 The MERFISH and FDS drafts now mount their pinned CPython archives during the
 build, and the prostate IMRT draft mounts its checksum-pinned matRad download
@@ -1868,8 +1872,12 @@ Known migration issues under investigation:
   1.0 against the baked reference, matching the recorded VM score. The oracle runs
   the historical agent's reconstructed simulation source for 300,000 fresh shots;
   untouched/oracle validation passed 0/1 (`validate-8c3e2308`). Sampling, runtime
-  variability, asset publication and a fresh same-agent comparison remain.
-  Because Git-backed asset pulls preserve executable bits but not other file
+  variability and a fresh same-agent comparison remain. A private task-scoped
+  asset draft has since been pulled at its immutable revision; all 25 input,
+  reference and reconstructed oracle files matched their hashes and Git
+  executable bits. The current source and that revision still need a new
+  container build and complete simulation. Because Git-backed asset pulls
+  preserve executable bits but not other file
   permissions, the solver Dockerfile now restores the materializer's explicit
   modes for its 11 listed image files. The revised image still needs a clean
   build, mode comparison and scoring validation from a pulled asset revision.
