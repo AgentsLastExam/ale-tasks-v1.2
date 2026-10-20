@@ -364,18 +364,22 @@ Known migration issues under investigation:
   `ALE_V11_SOURCE_REPO` and run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/ab_test_capture_probe.py`
   from the engine checkout.
 
-- Arbitration fees and MARC now collect output relative to the task root, so
-  a missing output directory reaches grading. MARC checks for a missing
-  submission before checking its evaluator, matching the v1.1 entrypoint.
-  Local comparisons against the original entrypoints and ALE capture matched
-  5 legal cases and 8 MARC cases, including positive, partial, missing-output,
-  missing-evaluator and malformed cases. The MARC checks used a local
-  Sandbox substitute and Python 3.12.15 rather than a VM. Previous full-image
-  validations predate this change; fresh validation remains needed. Legal
-  selects its output file and requires ALE PR #15; MARC collects the output
-  directory and requires PR #24. A missing selected root requires PR #25.
-  Directory capture follows symlinks and may fail on special files, so some
-  output trees can differ from the original VM's grading behavior.
+- Arbitration fees and MARC collect output relative to the task root, so a
+  missing output directory reaches grading. MARC checks for a missing submission
+  before checking its evaluator, matching the v1.1 entrypoint. Legal selects its
+  output file and requires ALE PR #15; five local comparisons matched its
+  original evaluator. MARC now selects only `output/submission`,
+  whether it is a directory or a regular file, and requires ALE PRs #24, #25,
+  #28 and #33. Twelve local comparisons against the original MARC entrypoint
+  matched scores or evaluator errors, including 1.0 and 0.9 results, unrelated
+  broken links and FIFOs, a linked submission directory, a file submission and
+  a missing evaluator. The probe checks 43 pinned asset hashes and used a local
+  Sandbox substitute and Python 3.12.15 rather than a VM. It does not retain
+  unrelated output. Links or special files inside the submitted directory can
+  still fail capture; a clean Docker validation and same-agent comparison of
+  this revision remain pending. With `ALE_V11_SOURCE_REPO` and
+  `ALE_MARC_ASSET_TASK` set, run `migration/v1.1/tests/marc_capture_probe.py`
+  from the engine checkout.
 
 - Mask mandate analysis now selects the result relative to the task root and
   restores the documented `software/Rscript` link in the default Dockerfile.
