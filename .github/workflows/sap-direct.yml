@@ -1,0 +1,199 @@
+name: v1.1 SAP direct source-build replay
+
+on:
+  push:
+    branches: [validation/v11-sap-direct-70dd547-20261020]
+
+permissions:
+  contents: read
+
+jobs:
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - task: health_medicine/healthcare_sap_group_sequential_nsclc
+            secret: ALE_V11_SCOPE_SAPDIRECT_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets) not in (12,): raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel)
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              if item.get('empty') is True:
+                  if item['sha256'] != hashlib.sha256(b'').hexdigest(): raise SystemExit('Invalid empty asset')
+                  dest.write_bytes(b''); dest.chmod(0o755 if item['executable'] else 0o644)
+                  continue
+              host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              temporary=dest.with_name(dest.name+'.download-part')
+              digest=hashlib.sha256()
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=180) as response, temporary.open('xb') as out:
+                      while chunk := response.read(1024*1024):
+                          digest.update(chunk); out.write(chunk)
+              except Exception as exc:
+                  temporary.unlink(missing_ok=True)
+                  raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if digest.hexdigest()!=item['sha256']:
+                  temporary.unlink(); raise SystemExit('Asset hash mismatch: '+str(rel))
+              temporary.chmod(0o755 if item['executable'] else 0o644); temporary.rename(dest)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet 70dd547 HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text(); count=src.count('cpus: 4')
+          if count not in (1,2): raise SystemExit('Unexpected CPU settings')
+          if src.count('memory_mb: 16384') != 1: raise SystemExit('Unexpected solver memory')
+          p.write_text(src.replace('cpus: 4','cpus: 2').replace('memory_mb: 16384','memory_mb: 6144'))
+          print('Test-only solver CPU limit set to 2; host memory is 8 GiB')
+          PY
+      - name: Install test-only direct-build recipe
+        working-directory: tasks-repo
+        run: |
+          cp .github/v11-fixtures/sap-direct/Dockerfile.source "tasks/$TASK_PATH/image/Dockerfile"
+          cp .github/v11-fixtures/sap-direct/fetch-r-sources.py "tasks/$TASK_PATH/image/fetch-r-sources.py"
+          test ! -e "tasks/$TASK_PATH/image/assets/r-src"
+          test ! -e "tasks/$TASK_PATH/image/assets/v8"
+      - name: Build source recipe and check R runtime
+        working-directory: tasks-repo
+        run: |
+          docker build --tag ale-sap-direct-probe "tasks/$TASK_PATH/image"
+          docker run --rm --network none --entrypoint /bin/sh ale-sap-direct-probe -c 'Rscript --version && test ! -e /tmp/r-deps && test ! -e /tmp/r-src && test ! -e /tmp/v8-source'
+      - name: Replay recorded statistical analysis without network
+        env:
+          REPLAY_DATA: ${{ secrets.ALE_V11_SAP_REPLAY_20261020 }}
+        run: |
+          python3 - <<'PYCODE'
+          import base64, hashlib, json, os, pathlib, zlib
+          record=json.loads(zlib.decompress(base64.b64decode(os.environ.pop('REPLAY_DATA'))))
+          program=zlib.decompress(base64.b64decode(record['program']))
+          if hashlib.sha256(program).hexdigest() != '55536a85b1b360bf9a0ef3e40d2653338a4c3d678d04ce6330c0e4972f120ab1': raise SystemExit('Historical program hash mismatch')
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          (root/'sap-replay.R').write_bytes(program)
+          (root/'sap-replay.R').chmod(0o644)
+          expected_sha={'sample_size.json': '169855cde384b09d07fe80e3ca25ef4b43c71ceda6ce6fde407aedf28acf381c', 'multiple_testing.json': '0f40d36454670afaec9614702d1bdffea870ceae179bfcf1ed34be168e625e56', 'boundaries.csv': 'c253fca4a8de5066e9c84a87a2cf4133a4c7b1dccb348fc737f263c4292bae78', 'power_curve.csv': '6b9bd6f222f757af9beaf0965b76fe6747a26254bbbc3c241517925d14cc92a0'}
+          if set(record['expected']) != set(expected_sha): raise SystemExit('Unexpected historical numerical files')
+          expected=root/'sap-expected'; expected.mkdir(mode=0o700)
+          for name, value in record['expected'].items():
+              data=zlib.decompress(base64.b64decode(value))
+              if hashlib.sha256(data).hexdigest() != expected_sha[name]: raise SystemExit('Historical output hash mismatch: '+name)
+              (expected/name).write_bytes(data)
+          PYCODE
+          mkdir "$RUNNER_TEMP/sap-output"
+          chmod 0777 "$RUNNER_TEMP/sap-output"
+          docker run --rm --network none --user user --env HOME=/home/user \
+            --mount "type=bind,src=$RUNNER_TEMP/sap-output,dst=/home/user/healthcare_sap_group_sequential_nsclc/base/output" \
+            --mount "type=bind,src=$RUNNER_TEMP/sap-replay.R,dst=/tmp/sap-replay.R,readonly" \
+            --entrypoint /bin/bash ale-sap-direct-probe -c \
+            'cp /tmp/sap-replay.R /home/user/healthcare_sap_group_sequential_nsclc/base/output/analysis.R && Rscript --vanilla /home/user/healthcare_sap_group_sequential_nsclc/base/output/analysis.R /home/user/healthcare_sap_group_sequential_nsclc/base/input/protocol.json /home/user/healthcare_sap_group_sequential_nsclc/base/output'
+          python3 - <<'PYCODE'
+          import csv, json, math, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP']); expected=root/'sap-expected'; observed=root/'sap-output'
+          def compare(a,b,where):
+              if isinstance(a, bool) or isinstance(b, bool):
+                  if a is not b: raise SystemExit('Boolean differs: '+where)
+              elif isinstance(a,(int,float)) and isinstance(b,(int,float)):
+                  if not math.isclose(a,b,rel_tol=1e-8,abs_tol=1e-10): raise SystemExit('Number differs: '+where)
+              elif isinstance(a,dict) and isinstance(b,dict):
+                  if a.keys()!=b.keys(): raise SystemExit('Keys differ: '+where)
+                  for key in a: compare(a[key],b[key],where+'/'+key)
+              elif isinstance(a,list) and isinstance(b,list):
+                  if len(a)!=len(b): raise SystemExit('List length differs: '+where)
+                  for i,(x,y) in enumerate(zip(a,b)): compare(x,y,where+'/'+str(i))
+              elif a!=b: raise SystemExit('Value differs: '+where)
+          for name in ('sample_size.json','multiple_testing.json'):
+              compare(json.loads((expected/name).read_text()),json.loads((observed/name).read_text()),name)
+          for name in ('boundaries.csv','power_curve.csv'):
+              with (expected/name).open(newline='') as f: old=list(csv.DictReader(f))
+              with (observed/name).open(newline='') as f: new=list(csv.DictReader(f))
+              if len(old)!=len(new): raise SystemExit('CSV row count differs: '+name)
+              for i,(a,b) in enumerate(zip(old,new)):
+                  if a.keys()!=b.keys(): raise SystemExit('CSV columns differ: '+name)
+                  for key in a:
+                      try: x,y=float(a[key]),float(b[key])
+                      except (TypeError,ValueError): x,y=a[key],b[key]
+                      compare(x,y,name+'/'+str(i)+'/'+key)
+          print('Recorded numerical JSON and CSV results match with tolerance 1e-8')
+          PYCODE
+      - name: Score replayed output outside the solver
+        working-directory: engine
+        run: |
+          uv run python - <<'PYCODE'
+          import os, sys
+          from pathlib import Path
+          root=Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'/'tasks'/os.environ['TASK_PATH']/'verify'
+          sys.path.insert(0,str(root))
+          from score_outputs import REQUIRED_FILES, evaluate_output_bundle
+          output=Path(os.environ['RUNNER_TEMP'])/'sap-output'
+          result=evaluate_output_bundle(output_files={name:(output/name).read_bytes() for name in REQUIRED_FILES}, reference_values_bytes=(root/'assets/reference_values.json').read_bytes())
+          expected={'sample_size':0.0,'boundaries':0.0,'multiple_testing':0.0,'power_curve':1.0,'plots':1.0,'documents':1.0}
+          print('Historical replay score:',result['score'],'components:',result['component_scores'])
+          if result['score'] != 0.35 or result['component_scores'] != expected: raise SystemExit('Scoring differs from recorded VM outcome')
+          PYCODE
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
