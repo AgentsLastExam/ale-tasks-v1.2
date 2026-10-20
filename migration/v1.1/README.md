@@ -2667,6 +2667,14 @@ Known migration issues under investigation:
   the offline runtime and current scoring are pending. Authorized
   Google Cloud access is needed for reconstruction. Its private asset draft
   was pulled and checked; current-revision Docker validation remains necessary.
+  Fifteen local comparisons of the original evaluator and ALE capture match
+  full, partial and gated scores, invalid JSON and encoding, missing or linked
+  files and a missing root. They use the pinned historical solver reproduction
+  and original reference as scoring fixtures, host NumPy 2.5.4 and a local
+  Sandbox substitute, not Docker; the image uses NumPy 1.26.4. Selected-file and
+  missing-root capture require ALE PRs #15 and #25. With `ALE_V11_SOURCE_REPO`
+  and `ALE_V11_ENGINE_REPO` pointing to the frozen source and combined engine,
+  run `python migration/v1.1/tests/cfr_capture_probe.py` with staged assets.
 - `exact_diag_heisenberg_j1j2` reconstructs its specification and protected
   reference datasets from hash-pinned original bucket objects. A clean Task copy
   passed Docker validation with untouched 0 and reference-copying oracle 1
