@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 repo = Path(__file__).resolve().parents[3]
@@ -34,9 +35,27 @@ cases = (
     ("engineering/kicad_navswitch_library_integration_release_002", "windows", False),
     ("health_medicine/crf_sdtm_mapping_1", "linux", False),
     ("life_sciences/amber_three_stage_mmgbsa_workflow_instance_1", "linux", True),
+    ("computing_math/cfr_game_theory_equilibrium", "linux", False),
+    ("business_finance/american_option_pricing_ls", "linux", False),
+    ("physical_sciences/gillespie_gene_regulatory_network", "linux", False),
+    ("engineering/aerospace_low_thrust_trajectory", "linux", False),
 )
 for task_id, operating_system, ignore_trailing_newlines in cases:
     domain, name = task_id.split("/")
+    if task_id == "engineering/aerospace_low_thrust_trajectory":
+        # Loading this prompt does not call the scorer; SciPy is not installed
+        # in the original framework environment used by this probe.
+        scorer_name = f"tasks.{domain}.{name}.scripts.score_outputs"
+        scorer_stub = types.ModuleType(scorer_name)
+        scorer_stub.EvaluatorReferenceError = RuntimeError
+        scorer_stub.ScoreReport = object
+
+        def unavailable(*_args, **_kwargs):
+            raise RuntimeError("Scoring is outside this prompt comparison")
+
+        scorer_stub.score_submission = unavailable
+        scorer_stub.validate_reference = unavailable
+        sys.modules[scorer_name] = scorer_stub
     original = importlib.import_module(f"tasks.{domain}.{name}.main").load()[0]
     assert original.metadata["variant_name"] == "base", task_id
     task = load_tasks(repo / "tasks" / task_id)[0]
