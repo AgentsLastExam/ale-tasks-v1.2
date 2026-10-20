@@ -137,7 +137,7 @@ jobs:
           print(json.dumps({'runtime':entries,'binary':[hashlib.sha256(binary.read_bytes()).hexdigest(),stat.S_IMODE(binary.stat().st_mode)],'version':sys.version,'path':sys.path,'prefix':sys.prefix,'config':{k:sysconfig.get_config_var(k) for k in ('CONFIG_ARGS','Py_ENABLE_SHARED','SOABI','MULTIARCH')}},sort_keys=True))
           PYCODE
           for variant in old-solver old-verifier new-solver new-verifier; do
-            docker run --rm --network none --mount "type=bind,src=$RUNNER_TEMP/inspect-runtime.py,dst=/tmp/inspect.py,readonly" --entrypoint /usr/bin/python3.12 "ale-marc-$variant" -I /tmp/inspect.py > "$RUNNER_TEMP/marc-$variant.json"
+            docker run --rm --network none --mount "type=bind,src=$RUNNER_TEMP/inspect-runtime.py,dst=/tmp/inspect.py,readonly" --entrypoint /usr/bin/python3.12 "ale-marc-$variant" -I -B /tmp/inspect.py > "$RUNNER_TEMP/marc-$variant.json"
           done
           python3 - <<'PYCODE'
           import json,os
