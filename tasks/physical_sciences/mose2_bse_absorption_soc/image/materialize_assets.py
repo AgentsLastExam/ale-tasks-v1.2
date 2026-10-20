@@ -1,25 +1,17 @@
-"""Rebuild the BSE task inputs, toolchain, Python runtime and reference."""
+"""Rebuild the BSE task inputs, software and protected reference."""
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
-import urllib.request
-import zipfile
 from pathlib import Path
 
 import py7zr
 
-QE_URL = (
-    "https://github.com/rdi-berkeley/agents-last-exam/releases/download/"
-    "runtime-qe-bgw-6.7.0-4.0/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst"
-)
 TASKS = {"mose2_bse_absorption_soc", "silicon_bse_absorption"}
 
 
@@ -38,54 +30,6 @@ def safe_relative(value: str) -> Path:
     return path
 
 
-def download(url: str, target: Path, expected: str) -> None:
-    with (
-        urllib.request.urlopen(url, timeout=180) as response,
-        target.open("wb") as output,
-    ):
-        shutil.copyfileobj(response, output, length=1024 * 1024)
-    if digest(target) != expected:
-        raise ValueError(f"SHA-256 mismatch: {url}")
-
-
-def public_cache(url: str, expected: str, cache: Path) -> Path:
-    """Reuse public runtime downloads only after checking their pinned hash."""
-    if not re.fullmatch(r"[0-9a-f]{64}", expected):
-        raise ValueError("Invalid SHA-256")
-    final = cache / expected
-    lock_path = cache / (expected + ".lock")
-    if lock_path.is_symlink():
-        raise ValueError("Refusing a symlink in the runtime cache")
-    with lock_path.open("a+b") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        if final.is_symlink():
-            raise ValueError("Refusing a symlink in the runtime cache")
-        if final.exists():
-            if not final.is_file() or digest(final) != expected:
-                raise ValueError("Corrupt existing runtime cache entry")
-            return final
-        descriptor, filename = tempfile.mkstemp(prefix=".bse-download-", dir=cache)
-        os.close(descriptor)
-        temporary = Path(filename)
-        try:
-            download(url, temporary, expected)
-            temporary.chmod(0o644)
-            os.replace(temporary, final)
-        finally:
-            temporary.unlink(missing_ok=True)
-        return final
-
-
-def place_cached(source: Path, destination: Path, expected: str) -> None:
-    """Link on one filesystem; retain a verified copy across filesystems."""
-    try:
-        os.link(source, destination)
-    except OSError:
-        shutil.copyfile(source, destination)
-        if digest(destination) != expected:
-            raise ValueError("Copied runtime asset SHA-256 mismatch")
-
-
 def main() -> None:
     image = Path(__file__).resolve().parent
     task = image.parent
@@ -101,11 +45,6 @@ def main() -> None:
     if task.name != manifest["task"]:
         raise ValueError("Task and asset manifest do not match")
     release = f"gs://ale-data-public/v1.1/physical_sciences/{task.name}/base/"
-    cache_base = Path(os.environ.get("ALE_CACHE_DIR", str(Path.home() / ".cache/ale")))
-    cache = Path(os.environ.get("ALE_V11_BSE_CACHE_DIR", str(cache_base / "v11-bse")))
-    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
-    cache = cache.resolve(strict=True)
-
     with tempfile.TemporaryDirectory(prefix=".bse-assets-", dir=task) as directory:
         staging = Path(directory)
         image_assets = staging / "image/assets"
@@ -139,55 +78,6 @@ def main() -> None:
         spinor = image_assets / "software/libexec/pw2bgw-spinor.x"
         if spinor.exists():
             spinor.chmod(0o755)
-
-        print("Preparing QE/BerkeleyGW runtime", flush=True)
-        place_cached(
-            public_cache(QE_URL, manifest["qe_bgw_sha256"], cache),
-            image_assets / "qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst",
-            manifest["qe_bgw_sha256"],
-        )
-
-        python_tree = image_assets / "vm-python310"
-        python_tree.mkdir()
-        for item in manifest["wheels"]:
-            filename = safe_relative(item["filename"])
-            if len(filename.parts) != 1 or not item["url"].startswith(
-                "https://files.pythonhosted.org/packages/"
-            ):
-                raise ValueError("Unexpected wheel source")
-            print(f"Preparing {filename}", flush=True)
-            archive_path = public_cache(item["url"], item["sha256"], cache)
-            with zipfile.ZipFile(archive_path) as archive:
-                for member in archive.infolist():
-                    relative = safe_relative(member.filename.rstrip("/"))
-                    if member.is_dir() or ".data" in relative.parts[0]:
-                        continue
-                    target = python_tree / relative
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with archive.open(member) as source, target.open("wb") as output:
-                        shutil.copyfileobj(source, output, length=1024 * 1024)
-
-        deb_root = staging / "debs"
-        deb_root.mkdir()
-        for item in manifest["debs"]:
-            filename = safe_relative(item["filename"])
-            if len(filename.parts) != 1 or item["url"] != (
-                "https://launchpad.net/ubuntu/+archive/primary/+files/" + filename.name
-            ):
-                raise ValueError("Unexpected Debian package source")
-            print(f"Preparing {filename}", flush=True)
-            package = public_cache(item["url"], item["sha256"], cache)
-            subprocess.run(
-                ["dpkg-deb", "--extract", str(package), str(deb_root / "unpacked")],
-                check=True,
-            )
-        distribution = deb_root / "unpacked/usr/lib/python3/dist-packages"
-        shutil.copytree(distribution, python_tree, dirs_exist_ok=True)
-        for name, sha256 in manifest["python_files"].items():
-            relative = safe_relative(name)
-            target = python_tree / relative
-            if not target.is_file() or digest(target) != sha256:
-                raise ValueError(f"Historical Python file mismatch: {name}")
 
         reference = staging / "reference.7z"
         print("Downloading protected reference", flush=True)
