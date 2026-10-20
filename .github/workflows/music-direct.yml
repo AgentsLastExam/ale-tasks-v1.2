@@ -1,0 +1,84 @@
+name: v1.1 music direct MuseScore runtime comparison
+on:
+  push:
+    branches: [validation/v11-music-direct-9371023-20261020]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build original verifier
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          task=tasks/visual_media/music_transcription
+          git diff --quiet 9371023 HEAD -- "$task"
+          mkdir -p "$task/verify/assets"
+          curl -fLsS --retry 3 --connect-timeout 20 https://github.com/musescore/MuseScore/releases/download/v4.7.5/MuseScore-Studio-4.7.5.260831071-x86_64.AppImage -o "$task/verify/assets/MuseScore.AppImage"
+          echo "a31b2da2dbcc2191bcc98beb7be5c15f2f517bedb3444def96fe3088b74d3a1e  $task/verify/assets/MuseScore.AppImage" | sha256sum -c -
+          docker build --tag ale-music-old "$task/verify"
+      - name: Build direct-fetch verifier
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          task=tasks/visual_media/music_transcription
+          rm "$task/verify/assets/MuseScore.AppImage"
+          cp .github/v11-fixtures/music-direct/Dockerfile.verifier "$task/verify/Dockerfile"
+          docker build --tag ale-music-new "$task/verify"
+          docker image inspect --format '{{.Size}}' ale-music-old ale-music-new
+      - name: Compare extracted runtime contents and modes
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/inspect-music.py" <<'PY'
+          import hashlib,json,os,stat
+          from pathlib import Path
+          root=Path('/opt/musescore4'); records={}
+          for path in sorted(root.rglob('*')):
+              name=path.relative_to(root).as_posix(); info=path.lstat()
+              meta=[stat.S_IMODE(info.st_mode),info.st_uid,info.st_gid]
+              if path.is_symlink(): records[name]=['link',os.readlink(path),meta]
+              elif path.is_file():
+                  h=hashlib.sha256()
+                  with path.open('rb') as f:
+                      for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+                  records[name]=['file',h.hexdigest(),meta]
+              elif path.is_dir(): records[name]=['directory',meta]
+              else: raise SystemExit('Unexpected runtime file type')
+          wrapper=Path('/usr/local/bin/musescore4')
+          print(json.dumps({'runtime':records,'wrapper':[hashlib.sha256(wrapper.read_bytes()).hexdigest(),stat.S_IMODE(wrapper.stat().st_mode)]},sort_keys=True))
+          PY
+          for variant in old new; do
+            docker run --rm --network none --mount "type=bind,src=$RUNNER_TEMP/inspect-music.py,dst=/tmp/inspect.py,readonly" --entrypoint /opt/python/bin/python "ale-music-$variant" /tmp/inspect.py > "$RUNNER_TEMP/music-$variant.json"
+          done
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP']); a=json.loads((root/'music-old.json').read_text()); b=json.loads((root/'music-new.json').read_text())
+          if a!=b:
+              print('Differing runtime paths:',[k for k in a['runtime'].keys()|b['runtime'].keys() if a['runtime'].get(k)!=b['runtime'].get(k)][:20])
+              raise SystemExit('Extracted runtimes differ')
+          print('Extracted runtime paths, contents, modes, ownership and wrapper matched:',len(a['runtime']))
+          PY
+      - name: Compare offline native MIDI export
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          gzip -dc tasks/visual_media/music_transcription/oracle/fixture.musicxml.gz > "$RUNNER_TEMP/music-fixture.musicxml"
+          for variant in old new; do
+            docker run --rm --network none -e HOME=/tmp -e QT_QPA_PLATFORM=offscreen -e QTWEBENGINE_DISABLE_SANDBOX=1 \
+              --mount "type=bind,src=$RUNNER_TEMP/music-fixture.musicxml,dst=/tmp/input.musicxml,readonly" \
+              --entrypoint /bin/bash "ale-music-$variant" -c '
+                set -euo pipefail
+                timeout 180 musescore4 -o /tmp/output.mid /tmp/input.musicxml > /tmp/export.log 2>&1 || { tail -30 /tmp/export.log >&2; exit 1; }
+                sha256sum /tmp/output.mid | cut -d" " -f1
+              ' > "$RUNNER_TEMP/music-midi-$variant.sha"
+          done
+          diff -u "$RUNNER_TEMP/music-midi-old.sha" "$RUNNER_TEMP/music-midi-new.sha"
+          echo "Offline native MIDI export hashes match: $(cat "$RUNNER_TEMP/music-midi-old.sha")"
