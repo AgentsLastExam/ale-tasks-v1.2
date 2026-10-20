@@ -1309,8 +1309,13 @@ Known migration issues under investigation:
   replay of the complete historical submission. The historical Judge settings
   and original submitted video bytes were not retained. Two temporary recordings
   remain in the VM logs: their frame counts, dimensions and frame rates match
-  cases 7 and 8, including the 8,400-frame case. The other six videos still
-  need to be reconstructed and all eight must pass the actual video gate.
+  cases 7 and 8, including the 8,400-frame case. Six more recordings were
+  generated with the task's actual policy commands on a reduced-resource
+  hosted runner ([run 39487418809](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39487418809)).
+  All eight pass the original OpenCV video gate, but the new case 5 recording
+  shows a fall while the archived report describes a successful rollout. The
+  mixed recordings therefore cannot substantiate that report as an oracle;
+  see [the rollout notes](reports/humanoid-rollout-20261020.md).
   An empty ALE episode scored 0 with all 24 vote diagnostics present. A scorer-only fixture with synthetic videos
   scored 1 with mocked YES votes; one wrong verdict scored 0.9125 and a duplicate
   video scored 0. This is a test fixture, not a valid motion-demo oracle. Real
@@ -1323,8 +1328,8 @@ Known migration issues under investigation:
   [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88).
   The clean rebuilt image scored 0 for an empty ALE submission
   (`humanoid-reconstructed-untouched`). No complete positive fixture is
-  generated: six of the eight real rollout videos still need to be recovered
-  or generated.
+  generated: the new recordings and the historical report need a consistency
+  assessment and full ALE validation.
 
 - `prostate_imrt_matrad_reproduction` is a Docker draft with all 105 staged
   input files verified against the release manifest, the original matRad commit,
@@ -1348,8 +1353,12 @@ Known migration issues under investigation:
   dose replay and a 25.2% gamma pass rate, which did not meet the gamma gate.
   The agent ran 1,623 seconds and verification took 904 seconds. No comparable
   Codex/Astra-high VM baseline is listed for this task, so this is an end-to-end
-  execution check, not a parity comparison. Asset publication and ALE PR #15
-  remain outstanding.
+  execution check, not a parity comparison. Private asset
+  [draft #93](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/93)
+  was clean-pulled with all 120 files checked against the pinned hashes and
+  executable bits. It includes a reference-packaging scoring fixture, not a
+  freshly solved plan. Validation with this asset revision, final publication,
+  a comparable VM baseline and ALE PR #15 remain outstanding.
 
 - `amber_three_stage_mmgbsa_workflow_instance_1` is a Docker draft using
   the release input, AmberTools 23 conda-forge packages, original wrapper and
@@ -2868,7 +2877,14 @@ Known migration issues under investigation:
   [#92](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/92)
   contains 527 task-scoped files; a clean pull matched the pinned input,
   verifier and oracle hashes and executable bits. The reference-derived oracle
-  checks scoring rather than independently parsing filings. Hosted validation,
+  checks scoring rather than independently parsing filings. A hosted build of
+  the committed recipe failed in the Ubuntu snapshot package step
+  ([run 39490093473](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39490093473)).
+  A test-only fallback using the snapshot-signed package indexes and an Ubuntu
+  package mirror installed the same pinned package versions
+  ([run 39490970691](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39490970691));
+  the complete image and scoring test of that fallback is still running and it
+  is not yet part of the committed Dockerfile. Hosted validation,
   full-resource checks, a fresh same-agent comparison and final publication
   remain pending.
 - `k8s_migration_1` is a VM draft using the original live-cluster scorer. Its
