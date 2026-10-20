@@ -980,7 +980,10 @@ Known migration issues under investigation:
   10.00766 A, passing all three original gates. Setup corrects the copied
   shortcut's nonexistent D: target to the installed application. The
   historical Codex/Astra-high score was 0.9; a fresh
-  same-model comparison, published assets and shared image remain pending.
+  same-model comparison and shared image remain pending. Four assets in private
+  draft #112 at `44ef54cdbd0177e75dc04d260093353a8ee4172e` were checked after
+  a clean pull; the rebuilt verifier runtime has not been run in Windows. See
+  [`reports/analog-active-asset-audit.md`](reports/analog-active-asset-audit.md).
   The release image only stages this first variant; variants 2–5 do not have
   staged inputs in that image.
 

@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `engineering/Analog_Active` | [#112](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/112) | `44ef54cdbd0177e75dc04d260093353a8ee4172e` |
 | `physical_sciences/lenacapavir_sar_table2_extraction` | [#111](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/111) | `88963038dac023cbd19b3eda79607880129ea0b5` |
 | `other/mota_exploration` | [#109](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/109) | `5f02bd0cac5f51adffd42edeb6917e0ec941a4e2` |
 | `visual_media/butterfly_flap_animation` | [#108](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/108) | `ac1c832c621392ca6817391793abbc0e733dead5` |
@@ -100,6 +101,11 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Analog draft #112 contains the original three-file positive fixture and a
+verifier runtime rebuilt from hash-pinned PyPI releases. All four assets and
+execution modes matched after a clean pull; see [the Analog audit](analog-active-asset-audit.md).
+The rebuilt runtime has not been tested in Windows.
 
 Lenacapavir draft #111 contains the original reference as verifier data and
 oracle submission, plus a deterministic verifier runtime reconstructed from
