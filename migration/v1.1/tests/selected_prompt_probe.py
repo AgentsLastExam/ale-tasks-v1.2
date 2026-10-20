@@ -61,6 +61,9 @@ cases = (
     ("health_medicine/microdicom_nih_cxr_reader_adjudication", "windows", False),
     ("health_medicine/sa_aki_phenotyping", "windows", False),
     ("business_finance/metabase_bi_dashboard_01", "windows", False),
+    ("health_medicine/ct_geometry_calibration_catphan", "linux", False),
+    ("computing_math/cp_test_gen_1", "linux", False),
+    ("psychology_neuro/celegans_neuron_tracking", "linux", False),
     ("education_info/yi_manuscript_translation_1", "windows", False),
     ("engineering/kicad_navswitch_library_integration_release_002", "windows", False),
     ("health_medicine/crf_sdtm_mapping_1", "linux", False),
@@ -105,6 +108,16 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         scorer_stub.score_submission_text = scoring_unavailable
         sys.modules[scorer_name] = scorer_stub
     temporary_modules = {}
+    if task_id == "health_medicine/ct_geometry_calibration_catphan":
+        # The SSIM scorer is not involved in prompt generation.
+        for module_name, attributes in (
+            ("skimage", {}),
+            ("skimage.metrics", {"structural_similarity": scoring_unavailable}),
+        ):
+            temporary_modules[module_name] = sys.modules.get(module_name)
+            stub = types.ModuleType(module_name)
+            stub.__dict__.update(attributes)
+            sys.modules[module_name] = stub
     if task_id == "computing_math/clustered_cyclic_code_circuit_level_simulation":
         # Its scorer and circuit check import SciPy and stim, neither of which
         # is needed to construct this task's prompt.
@@ -130,12 +143,17 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
                 sys.modules.pop(module_name, None)
             else:
                 sys.modules[module_name] = saved
-    assert original.metadata["variant_name"] == "base", task_id
+    expected_variant = {
+        "health_medicine/ct_geometry_calibration_catphan": "instance_1",
+        "computing_math/cp_test_gen_1": "default",
+        "psychology_neuro/celegans_neuron_tracking": "137",
+    }.get(task_id, "base")
+    assert original.metadata["variant_name"] == expected_variant, task_id
     task = load_tasks(repo / "tasks" / task_id)[0]
     target_root = (
-        rf"C:\Users\User\{name}\base"
+        rf"C:\Users\User\{name}\{expected_variant}"
         if operating_system == "windows"
-        else f"/home/user/{name}/base"
+        else f"/home/user/{name}/{expected_variant}"
     )
     expected_prompt = original.description.replace(
         original.metadata["task_dir"], target_root
@@ -150,6 +168,18 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         )
         assert expected_prompt.count(original_command) == 1
         expected_prompt = expected_prompt.replace(original_command, relocated_command)
+    if task_id == "health_medicine/ct_geometry_calibration_catphan":
+        replacements = {
+            "Use `software/python` (the canonical entry point": (
+                f"Use `{target_root}/software/python` (the canonical entry point"
+            ),
+            "`software/python input/reconstruct.py input/sinogram.npy`": (
+                f"`cd {target_root} && software/python input/reconstruct.py input/sinogram.npy`"
+            ),
+        }
+        for original_text, relocated_text in replacements.items():
+            assert expected_prompt.count(original_text) == 1
+            expected_prompt = expected_prompt.replace(original_text, relocated_text)
     if ignore_trailing_newlines:
         expected_prompt = expected_prompt.rstrip("\n")
         actual_prompt = actual_prompt.rstrip("\n")

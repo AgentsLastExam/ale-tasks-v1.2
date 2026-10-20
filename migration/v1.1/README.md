@@ -145,17 +145,19 @@ path relocation; Obermeyer also omits one trailing blank line. The synthetic
 check stubbed the unavailable v1.1 harness and scorer imports to load its prompt.
 These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
-For the 45 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
+For the 48 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
 ALE instructions match the original index-zero prompts after task-root
 relocation and the following documented adjustments. Amber and power-feeder
 differ in trailing newlines; Amber's ALE template parameters are rendered for
 comparison. The clustered-cyclic task replaces its relative runtime command with
 an absolute task path because ALE's Codex harness starts in the home directory;
 this changes the command's behavior when run outside the task root. Its rebuilt
-`task_description.txt` also uses the relocated instruction, so same-agent parity
-still needs assessment. The aerospace, DiT and clustered-cyclic prompts load
-with scorer or circuit stubs for missing SciPy, PyTorch or stim dependencies;
-the stubs are not used for scoring. This does not check image contents or agent
+`task_description.txt` also uses the relocated instruction. The CT geometry prompt
+similarly uses an absolute Python path and explicitly changes to the task root
+in its example command. Same-agent parity for these changes still needs assessment.
+The aerospace, DiT, CT geometry and clustered-cyclic prompts load with scorer or
+circuit stubs for missing SciPy, PyTorch, scikit-image or stim dependencies; the
+stubs are not used for scoring. This does not check image contents or agent
 behavior. The probe runs in the v1.1 Python environment with
 `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` pointing to the frozen source
 and compatible engine.
