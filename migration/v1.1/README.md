@@ -1726,8 +1726,12 @@ Known migration issues under investigation:
   reconstructed files match the previous staging; untouched/oracle validation
   passed 0/1 (`validate-8a9c1962`). The oracle copies reference answers to test
   scoring; it does not solve the legal analysis. That validation predates the
-  later artifact change. Revalidation, a same-agent comparison and task asset
-  publication remain. Both Tasks' runtime comes from a small, reproducible
+  later artifact change. A task-scoped private asset draft has now been pulled
+  by immutable revision and checked against all hashes and executable bits with
+  the proposed ALE [#31](https://github.com/AgentsLastExam/ale/pull/31) fix.
+  The pull used a temporary manifest without the unmerged artifact-selection
+  field. Revalidation of the current Task and a fresh agent comparison remain.
+  Both Tasks' runtime comes from a small, reproducible
   archive of the original VM's now-superseded deadsnakes Python 3.12.13; see
   [`runtime/python312`](runtime/python312/README.md).
 

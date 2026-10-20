@@ -30,6 +30,16 @@ deterministic oracle reconstruction.
 | `physical_sciences/hst_acs_wfc_visit_reduction` | [#19](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/19) | `55d4c9aca8e86b931429324fd8f99585b2b396fb` |
 | `computing_math/dit_pipeline_cfg_alignment_fid_256_001` | [#20](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/20) | `7c4787e619cfef96f34f39d182d6d6cc1c610ed9` |
 | `computing_math/cp_test_gen_1` | [#21](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/21) | `34efff6ff2c9fb7ee1921ba6ed44ca3ec92bd822` |
+| `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
+
+The arbitration-fee revision was pulled into an isolated checkout with the
+engine fix proposed in [ALE #31](https://github.com/AgentsLastExam/ale/pull/31).
+All 679 files matched the pinned release, reference and runtime hashes, and the
+runtime executable bits were restored. The check used a temporary Task manifest
+without the artifact-selection field unsupported by ALE main. Older pull checks
+did not verify executable bits: ALE main's snapshot download can lose them even
+when it reports the asset tree as clean. Those Tasks need their executable bits
+checked after pulling with the proposed fix.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
