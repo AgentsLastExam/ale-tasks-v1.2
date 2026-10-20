@@ -1,13 +1,164 @@
-name: tasks
+name: v1.1 CFR diagnostic and uv release task pilot
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [validation/v11-cfr-uv-pilot-39ae81a-20261020]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: cfr
+            task: computing_math/cfr_game_theory_equilibrium
+            secret: ALE_V11_SCOPE_CFRDIAG_20261020
+          - kind: zdock
+            task: life_sciences/zdock_hiv_dimer_interface_scoring_v1
+            secret: ALE_V11_SCOPE_ZDOCK_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+      PILOT_KIND: ${{ matrix.kind }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(base64.b64decode(encoded)); assets=record['assets']
+          if len(assets) not in (5,7): raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel); host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=90) as response: data=response.read()
+              except Exception as exc: raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if hashlib.sha256(data).hexdigest()!=item['sha256']: raise SystemExit('Asset hash mismatch: '+str(rel))
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              dest.write_bytes(data); dest.chmod(0o755 if item['executable'] else 0o644)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits and install the pinned uv release for the ZDOCK pilot
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet 39ae81a HEAD -- tasks migration
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text(); count=src.count('cpus: 4')
+          if count!=1: raise SystemExit('Unexpected CPU settings')
+          p.write_text(src.replace('cpus: 4','cpus: 2'))
+          print('Test-only solver CPU limit set to 2; host memory is 8 GiB')
+          if os.environ['PILOT_KIND']=='zdock':
+              dockerfile=root/'image/Dockerfile'; source=dockerfile.read_text()
+              old='COPY assets/uv /usr/local/bin/uv'
+              if source.count(old)!=1: raise SystemExit('Unexpected Dockerfile')
+              new=('RUN set -eu; \\\n'
+                   '    curl -fLsS --retry 3 --connect-timeout 20 https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz -o /tmp/uv-release.tar.gz; \\\n'
+                   '    echo "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce  /tmp/uv-release.tar.gz" | sha256sum -c -; \\\n'
+                   '    tar -xzOf /tmp/uv-release.tar.gz uv-x86_64-unknown-linux-gnu/uv > /usr/local/bin/uv; \\\n'
+                   '    echo "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438  /usr/local/bin/uv" | sha256sum -c -; \\\n'
+                   '    chmod 0755 /usr/local/bin/uv; \\\n'
+                   '    rm /tmp/uv-release.tar.gz')
+              dockerfile.write_text(source.replace(old,new))
+              print('Test-only ZDOCK image uses hash-checked uv release instead of a task asset')
+          PY
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Reproduce CFR verification failure
+        id: reproduce
+        if: matrix.kind == 'cfr'
+        continue-on-error: true
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/cfr-original-runs"
+      - name: Diagnose original CFR verifier stderr
+        if: matrix.kind == 'cfr'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'cfr-original-runs'
+          matched=[]
+          for trace in root.glob('validate-*/**/trace.execution.jsonl'):
+              for line in trace.read_text().splitlines():
+                  e=json.loads(line)
+                  if e.get('phase')=='verify' and e.get('kind')=='command_finished' and e.get('component')=='task-stage' and e.get('outcome')=='failed':
+                      ref=e.get('stderr',{}); message=ref.get('inline','')
+                      if 'blob' in ref:
+                          p=Path(ref['blob']['path'])
+                          if p.is_absolute() or '..' in p.parts: raise SystemExit('Unsafe diagnostic blob path')
+                          message=(trace.parent/p).read_text(errors='replace')
+                      matched.append(message)
+          if not any("No module named 'numpy'" in s for s in matched):
+              print('Could not confirm the expected NumPy import failure; verifier stderr follows:')
+              for msg in matched: print(msg[-2000:])
+              raise SystemExit(1)
+          print('Confirmed original verifier: ModuleNotFoundError: No module named numpy')
+          PY
+      - name: Add a test-only separate CFR verifier with pinned NumPy
+        if: matrix.kind == 'cfr'
+        working-directory: tasks-repo
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']; p=root/'task.yaml'; source=p.read_text()
+          if '\nverify:\n' in source: raise SystemExit('Unexpected existing verifier configuration')
+          p.write_text(source+'\nverify:\n  environment_mode: separate\n  image: {kind: container}\n  resources: {cpus: 2, memory_mb: 2048, storage_mb: null, gpus: 0}\n')
+          dockerfile=root/'verify/Dockerfile'
+          if dockerfile.exists(): raise SystemExit('Unexpected existing verifier Dockerfile')
+          dockerfile.write_text('FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0\nRUN python3 -m pip install --no-cache-dir numpy==1.26.4\n')
+          PY
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
