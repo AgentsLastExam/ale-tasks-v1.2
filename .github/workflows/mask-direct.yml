@@ -2,7 +2,7 @@ name: v1.1 mask direct source-build replay
 
 on:
   push:
-    branches: [validation/v11-mask-direct-6f43ec6-20261020]
+    branches: [validation/v11-mask-direct-6f43ec6-retry-20261020]
 
 permissions:
   contents: read
@@ -95,6 +95,7 @@ jobs:
         run: |
           cp .github/v11-fixtures/mask-direct/Dockerfile.source "tasks/$TASK_PATH/image/Dockerfile"
           cp .github/v11-fixtures/mask-direct/fetch-r-sources.py "tasks/$TASK_PATH/image/fetch-r-sources.py"
+          cp .github/v11-fixtures/mask-direct/install-source-r-packages.py "tasks/$TASK_PATH/image/install-source-r-packages.py"
           test ! -e "tasks/$TASK_PATH/image/assets/r-src"
           test ! -e "tasks/$TASK_PATH/image/assets/r"
       - name: Build source recipe and check R runtime
