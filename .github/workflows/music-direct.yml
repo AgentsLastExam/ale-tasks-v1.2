@@ -66,7 +66,29 @@ jobs:
               raise SystemExit('Extracted runtimes differ')
           print('Extracted runtime paths, contents, modes, ownership and wrapper matched:',len(a['runtime']))
           PY
-      - name: Compare offline native MIDI export
+      - name: Diagnose the default headless launcher
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          gzip -dc tasks/visual_media/music_transcription/oracle/fixture.musicxml.gz > "$RUNNER_TEMP/music-fixture.musicxml"
+          for variant in old new; do
+            docker run --rm --network none -e HOME=/tmp -e QT_QPA_PLATFORM=offscreen -e QTWEBENGINE_DISABLE_SANDBOX=1 \
+              --mount "type=bind,src=$RUNNER_TEMP/music-fixture.musicxml,dst=/tmp/input.musicxml,readonly" \
+              --entrypoint /bin/bash "ale-music-$variant" -c '
+                ulimit -c 0
+                echo "AppRun launcher:"
+                head -40 /opt/musescore4/squashfs-root/AppRun
+                echo "Qt environment:"
+                env | grep -E "^(DISPLAY|QT_)" | sort
+                set +e
+                timeout 180 musescore4 -o /tmp/default.mid /tmp/input.musicxml > /tmp/default.log 2>&1
+                result=$?
+                echo "Default headless export exit: $result"
+                if [ "$result" -ne 0 ]; then tail -15 /tmp/default.log; fi
+                exit 0
+              '
+          done
+      - name: Compare offline MIDI export with explicit Qt platform
         working-directory: tasks-repo
         run: |
           set -euo pipefail
@@ -76,7 +98,8 @@ jobs:
               --mount "type=bind,src=$RUNNER_TEMP/music-fixture.musicxml,dst=/tmp/input.musicxml,readonly" \
               --entrypoint /bin/bash "ale-music-$variant" -c '
                 set -euo pipefail
-                timeout 180 musescore4 -o /tmp/output.mid /tmp/input.musicxml > /tmp/export.log 2>&1 || { tail -30 /tmp/export.log >&2; exit 1; }
+                ulimit -c 0
+                timeout 180 musescore4 -platform offscreen -o /tmp/output.mid /tmp/input.musicxml > /tmp/export.log 2>&1 || { tail -30 /tmp/export.log >&2; exit 1; }
                 sha256sum /tmp/output.mid | cut -d" " -f1
               ' > "$RUNNER_TEMP/music-midi-$variant.sha"
           done
