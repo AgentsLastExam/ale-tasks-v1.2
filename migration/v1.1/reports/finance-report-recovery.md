@@ -19,16 +19,20 @@ manifest keys exactly.
 `../runtime/recover_finance_reports.py` accepts those two pinned local inputs,
 an output directory and an optional single filename. It searches East Money's
 security announcements, or its title search for the four unlisted prospectuses
-without a stock code. It keeps a candidate only if its PDF signature, exact size
-and MD5 match the hidden manifest. A nonmatching existing file is never replaced.
+without a stock code. For two versions missing from that search, it first tries
+the checked [Shanghai Stock Exchange prospectus](https://static.sse.com.cn/stock/disclosure/announcement/c/202507/001360_20250704_P1AZ.pdf)
+and the [Sina prospectus](https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESH_STOCK/2020/2020-8/2020-08-25/6542352.PDF).
+It keeps a candidate only if its PDF signature, exact size and MD5 match the
+hidden manifest. A nonmatching existing file is never replaced.
 Requests and download bytes are bounded, and it waits while Linux I/O full
 pressure is at least 18%. Run large batches through the local shared-workload
 limiter as well. `--only` allows individual resumption without rehashing an
 ever-growing prefix of previously recovered files. Both reference inputs and
 recovered outputs must remain outside source control and the agent image.
 
-An in-memory bounded smoke test recovered and checked the 2019 annual reports
-for 688005 and 688001, the 688005 prospectus and the unlisted 凯普林 prospectus.
-These four files were discarded after verification. The tool does not yet prove
-that the remaining 1,796 PDFs are available, and neither Task has a full-score
+In-memory bounded smoke tests recovered and checked the 2019 annual reports
+for 688005 and 688001, the 688005 prospectus, and the unlisted 凯普林、西安新通、
+禾元生物 and 蚂蚁科技 prospectuses. The last two required the alternate sources
+above. These seven files were discarded after verification. The tool does not yet
+prove that the remaining 1,793 PDFs are available, and neither Task has a full-score
 oracle or completed ALE/QEMU validation.

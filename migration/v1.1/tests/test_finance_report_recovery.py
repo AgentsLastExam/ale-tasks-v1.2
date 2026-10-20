@@ -100,6 +100,117 @@ class RecoveryTests(unittest.TestCase):
             recovery.download("AN202004291378937964", target, self.entry, self.budget)
         self.assertFalse(target.exists())
 
+    def test_alternative_sources_verify_bytes_and_restrict_redirects(self):
+        target = self.root / self.name
+        url = recovery.ALTERNATES["a0630前未上市_禾元生物_招股说明书.pdf"]
+        with (
+            patch.object(self.budget, "open", return_value=Response(self.body)),
+            self.assertRaises(ValueError),
+        ):
+            recovery.download_url(url, target, self.entry, self.budget)
+        with (
+            patch.object(
+                self.budget,
+                "open",
+                return_value=Response(b"%PDF-1.7\nwrong!!", "static.sse.com.cn"),
+            ),
+        ):
+            self.assertFalse(
+                recovery.download_url(url, target, self.entry, self.budget)
+            )
+        self.assertFalse(target.exists())
+        with patch.object(
+            self.budget, "open", return_value=Response(self.body, "static.sse.com.cn")
+        ):
+            self.assertTrue(recovery.download_url(url, target, self.entry, self.budget))
+        self.assertTrue(recovery.existing_matches(target, self.entry, self.budget))
+        with self.assertRaises(ValueError):
+            recovery.download_url(
+                "http://static.sse.com.cn/report.pdf", target, self.entry, self.budget
+            )
+        with self.assertRaises(ValueError):
+            recovery.download_url(
+                "https://example.com/report.pdf", target, self.entry, self.budget
+            )
+
+    def test_known_alternative_is_used_before_catalog_search(self):
+        name = "a0630前未上市_蚂蚁科技_招股说明书.pdf"
+        arguments = [
+            "recover_finance_reports.py",
+            "--file-list",
+            "list",
+            "--file-list-sha256",
+            "ignored",
+            "--manifest",
+            "manifest",
+            "--manifest-sha256",
+            "ignored",
+            "--output",
+            str(self.root),
+            "--only",
+            name,
+            "--max-files",
+            "1",
+            "--memory-smoke",
+            "--delay-seconds",
+            "0",
+        ]
+        with (
+            patch("sys.argv", arguments),
+            patch.object(
+                recovery, "read_inventory", return_value=([name], {name: self.entry})
+            ),
+            patch.object(
+                recovery.Budget,
+                "open",
+                return_value=Response(self.body, "file.finance.sina.com.cn"),
+            ),
+            patch.object(recovery, "candidates") as search,
+        ):
+            self.assertEqual(recovery.main(), 0)
+        search.assert_not_called()
+        self.assertEqual((self.root / name).read_bytes(), self.body)
+
+    def test_nonmatching_alternative_falls_back_to_catalog(self):
+        name = "a0630前未上市_禾元生物_招股说明书.pdf"
+        arguments = [
+            "recover_finance_reports.py",
+            "--file-list",
+            "list",
+            "--file-list-sha256",
+            "ignored",
+            "--manifest",
+            "manifest",
+            "--manifest-sha256",
+            "ignored",
+            "--output",
+            str(self.root),
+            "--only",
+            name,
+            "--max-files",
+            "1",
+            "--memory-smoke",
+            "--delay-seconds",
+            "0",
+        ]
+        replies = [
+            Response(b"%PDF-1.7\nwrong!!", "static.sse.com.cn"),
+            Response(self.body),
+        ]
+        with (
+            patch("sys.argv", arguments),
+            patch.object(
+                recovery, "read_inventory", return_value=([name], {name: self.entry})
+            ),
+            patch.object(recovery.Budget, "open", side_effect=replies),
+            patch.object(
+                recovery, "candidates", return_value=["AN202004291378937964"]
+            ) as search,
+        ):
+            self.assertEqual(recovery.main(), 0)
+        search.assert_called_once()
+        self.assertEqual((self.root / name).read_bytes(), self.body)
+
     def test_candidate_filter_restricts_report_and_article(self):
         rows = [
             {"title": "2019年年度报告摘要", "art_code": "AN202004291378937963"},

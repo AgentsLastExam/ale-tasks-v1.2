@@ -20,6 +20,22 @@ from pathlib import Path
 CATALOG = "https://np-anotice-stock.eastmoney.com/api/security/ann"
 SEARCH = "https://search-api-web.eastmoney.com/search/jsonp"
 PDF_URL = "https://pdf.dfcfw.com/pdf/H2_{}_1.pdf"
+# The title index does not return these archived versions. The bytes from these
+# public sources were checked against the frozen task manifests; the downloader
+# still verifies the size and MD5 on every run.
+ALTERNATES = {
+    "a0630前未上市_禾元生物_招股说明书.pdf": (
+        "https://static.sse.com.cn/stock/disclosure/announcement/c/202507/"
+        "001360_20250704_P1AZ.pdf"
+    ),
+    "a0630前未上市_蚂蚁科技_招股说明书.pdf": (
+        "https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/"
+        "CNSESH_STOCK/2020/2020-8/2020-08-25/6542352.PDF"
+    ),
+}
+PDF_HOSTS = frozenset(
+    {"pdf.dfcfw.com", "static.sse.com.cn", "file.finance.sina.com.cn"}
+)
 FILENAME = re.compile(
     r"^(?:(?:a|a0630前未上市)_)?(\d{6})_[^_/\\]+_(?:(\d{4})年年报|招股说明书)\.pdf$"
 )
@@ -228,15 +244,28 @@ def existing_matches(path: Path, entry: dict, budget: Budget) -> bool:
 
 
 def download(article: str, destination: Path, entry: dict, budget: Budget) -> bool:
-    """Stream one candidate; never overwrite an existing file."""
     if not ARTICLE.fullmatch(article):
         raise ValueError("Invalid article identifier")
+    return download_url(PDF_URL.format(article), destination, entry, budget)
+
+
+def download_url(url: str, destination: Path, entry: dict, budget: Budget) -> bool:
+    """Stream one candidate from an allowed host; never overwrite a file."""
+    source = urllib.parse.urlsplit(url)
+    if (
+        source.scheme != "https"
+        or source.hostname not in PDF_HOSTS
+        or source.username is not None
+        or source.password is not None
+    ):
+        raise ValueError("Unsupported PDF source")
     if budget.bytes < entry["size"]:
         raise RuntimeError("Download budget exhausted")
     temporary = None
     try:
-        with budget.open(PDF_URL.format(article)) as response:
-            if urllib.parse.urlsplit(response.geturl()).hostname != "pdf.dfcfw.com":
+        with budget.open(url) as response:
+            target = urllib.parse.urlsplit(response.geturl())
+            if target.scheme != "https" or target.hostname != source.hostname:
                 raise ValueError("Unexpected PDF redirect")
             length = response.headers.get("Content-Length")
             if length is not None and int(length) != entry["size"]:
@@ -338,11 +367,20 @@ def main():
             break
         attempted += 1
         found = False
-        for article in candidates(name, budget, args.max_pages_per_year):
-            if download(article, destination, entry, budget):
-                found = True
-                print(f"Matched {name} ({entry['size']} bytes)", flush=True)
-                break
+        if alternate := ALTERNATES.get(name):
+            try:
+                found = download_url(alternate, destination, entry, budget)
+            except OSError as error:
+                print(
+                    f"Alternate source unavailable: {type(error).__name__}", flush=True
+                )
+        if not found:
+            for article in candidates(name, budget, args.max_pages_per_year):
+                if download(article, destination, entry, budget):
+                    found = True
+                    break
+        if found:
+            print(f"Matched {name} ({entry['size']} bytes)", flush=True)
         if not found:
             print(f"Unresolved: {name}", flush=True)
     remaining = sum(not (args.output / name).exists() for name in names)
