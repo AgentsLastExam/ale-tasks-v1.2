@@ -1322,7 +1322,7 @@ Known migration issues under investigation:
   An empty ALE episode scored 0 with all 24 vote diagnostics present. A scorer-only fixture with synthetic videos
   scored 1 with mocked YES votes; one wrong verdict scored 0.9125 and a duplicate
   video scored 0. This is a test fixture, not a valid motion-demo oracle. Real
-  complete videos, a full ALE oracle validation, same-model comparison and asset
+  complete ALE oracle validation, same-model comparison and final asset
   publication remain open. The archived Astra-high VM episode scored 1.0 after
   recording all eight cases, including the full 8,400-frame get-up case.
   A task-local materializer reconstructs the seven input files and protected
@@ -1330,9 +1330,14 @@ Known migration issues under investigation:
   clean-pulled and hash-checked in incomplete private
   [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88).
   The clean rebuilt image scored 0 for an empty ALE submission
-  (`humanoid-reconstructed-untouched`). No complete positive fixture is
-  generated: the new recordings and the historical report need a consistency
-  assessment and full ALE validation.
+  (`humanoid-reconstructed-untouched`). A candidate positive fixture selects
+  an upright repeat of case 5 and corrects the case 3 observation to describe
+  sampled frames; all other report fields remain historical. The original and
+  ALE Judge protocols accepted the corrected text in three votes each. Its
+  17 task, reference and candidate-oracle files were clean-pulled and checked
+  from private [draft #94](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/94).
+  This mixed fixture is not the historical submission. Video review is sampled,
+  and complete ALE oracle validation and same-agent comparison remain pending.
 
 - `prostate_imrt_matrad_reproduction` is a Docker draft with all 105 staged
   input files verified against the release manifest, the original matRad commit,

@@ -40,6 +40,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `visual_media/music_transcription` | [#81](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/81) | `c1b8b3b07c8ed011787a86d6c9868808c221f5ab` |
 | `physical_sciences/computational_materials_science` | [#83](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/83) | `c4c291fa7fa052d1e28bb721ef798d633b018649` |
 | `health_medicine/healthcare_tcga_luad_survival_kras` | [#84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84) | `391cbc35d34d094907bfb62312021f6ba5705fdf` |
+| `engineering/humanoid_wbc_policy_evaluation` | [#94](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/94) | `15d3d42861b01c5781a8c1a05bfa4f06e68ae86d` |
 | `health_medicine/prostate_imrt_matrad_reproduction` | [#93](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/93) | `10c53ff1814f067e16cafc27ab39d1c49e685644` |
 | `business_finance/sec_10k_financial_parsing` | [#92](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/92) | `7ca76f3a2d2612f1a942310f9a66a80956ba5775` |
 | `health_medicine/limited_angle_ct_dps_reconstruction` | [#91](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/91) | `31a53587ece9d30d6d9f474b279b9f23ce1afe74` |
@@ -87,11 +88,16 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
-Humanoid [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88)
-is incomplete and is not counted in the table above. Its seven visible inputs
-and isolated verdict reference were reconstructed from pinned release objects
-and clean-pulled with hashes and executable bits checked. Six of the eight real
-rollout videos are still unavailable, so there is no complete oracle asset set.
+Humanoid draft #94 pairs with task source `8af0b19`. It contains seven release
+inputs, the isolated verdict reference, and a candidate oracle assembled from
+eight genuine recordings and a report with one observation corrected after
+reviewing sampled frames. All 17 assets and their executable bits were checked
+after a clean pull. The original and ALE Judge protocols agreed on the corrected
+observation; see [the rollout notes](humanoid-rollout-20261020.md). This is not
+the historical complete submission, exhaustive video review, full ALE oracle
+validation, or evidence of VM/Docker equivalence. The earlier incomplete
+[draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88)
+is retained for traceability.
 
 BSE drafts #85–#86 pair with Task source `04f3262`. All 22 silicon and 16
 MoSe2 task input, isolated reference and oracle files matched the pinned hashes

@@ -38,12 +38,21 @@ have SHA-256 values `ac4c275369b03fc22cb9002458b7aa6f2955ee12a3bb2c400a7c4be2a77
 
 Additional sampled frames show that the newly generated case 3 also differs
 in timing from the historical report: the robot falls off the chair and lies
-on the floor around 3.8 seconds. A positive fixture needs observations grounded
-in its selected recordings and must be checked through the actual Judge.
+on the floor around 3.8 seconds. A candidate fixture uses the first upright
+case 5 repeat and corrects the case 3 observation to describe its sampled video;
+its other report fields are unchanged. Three votes from each of the original
+chat-completions Judge and ALE's structured Judge accepted the corrected case 3
+observation using the same GPT-6 Astra medium gateway. All 24 votes in each
+protocol had previously accepted the eight historical observations. The Judge
+tests evaluate text, not the video, and the frame review was sampled, not
+exhaustive. The candidate report has SHA-256
+`de7781acd218024bc1458c2cc3b2c11ff594e84889aebe2e80d3ab7273101ee8`.
+The candidate assets were clean-pulled and hash-checked from private
+[draft #94](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/94).
+An actual complete ALE oracle run and VM/Docker comparison remain pending.
 
-The video hashes below identify the actual inputs to the gate check; the six
-hosted recordings were saved as a temporary Actions artifact, not published
-as task assets.
+The video hashes below identify the actual inputs to the original gate check.
+The candidate fixture instead uses case 5 repeat 1, whose hash is listed above.
 
 | Case | Frames | SHA-256 |
 | --- | ---: | --- |
