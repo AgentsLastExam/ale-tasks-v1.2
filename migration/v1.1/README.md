@@ -2553,8 +2553,10 @@ Known migration issues under investigation:
   validation passed 0/1 (`validate-e2f3c8c3`). A direct-fetch source recipe
   passed the historical replay and untouched/oracle 0/1 on a 2-CPU, 8-GiB
   hosted runner ([run 39454376948](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454376948)).
-  The promoted recipe adds download retries and still needs its own hosted
-  validation, full-resource testing and fresh-agent comparison.
+  The promoted recipe adds download retries and likewise reproduced the
+  historical segmentation and score, then passed untouched/oracle 0/1
+  ([run 39457982752](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39457982752)).
+  Full-resource testing and fresh-agent comparison remain.
 - `data_pipeline_etl_instance_1` keeps the original input files, helper, locked
   runtime, and SQLite scorer. Untouched/oracle validation passed 0/1
   (`validate-7977eaf0`), and the helper also resolved its locked Python 3.11.15

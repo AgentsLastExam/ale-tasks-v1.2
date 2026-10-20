@@ -51,6 +51,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `life_sciences/WGS_Variant_Calling` | [#69](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/69) | `620131467c2ece67b588ca291a74752b958660ce` |
 | `life_sciences/tcga_brca_deg_analysis` | [#71](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/71) | `e1f68dbc92a6c6ca9ab3a35eb23c2190ab33b3e5` |
 | `life_sciences/cell_translocation_analysis` | [#70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70) | `961b1e9083fe508dd965f23fc7e0fb7082503647` |
+| `life_sciences/yeast_colony_detection` | [#67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67) | `c11a55683e766babe4bd2c6f1b38c7a250cdd34a` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -125,8 +126,9 @@ rather than independent variant calling. Full-resource validation remains.
 
 Yeast [draft #67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67)
 was published as an incomplete experimental source-build probe containing only
-five small release and reference files. It deliberately excludes the pinned public
-runtime archives and is not yet counted as a qualified task asset draft. With those archives
+five small release and reference files. Task source `70dd547` fetches its pinned
+public runtime archives during image build, so the draft supplies all task-specific
+assets for that recipe. The five files were checked after a clean pull. With the archives
 downloaded and hash-checked on the runner, the experimental source image built,
 started CellProfiler and passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
 ([run 39442723876](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39442723876)).
@@ -141,7 +143,8 @@ draft assets and without staged public archives, it reproduced the historical
 57-colony analysis and score and passed untouched/oracle 0/1
 ([run 39454376948](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454376948)).
 Task source `70dd547` promotes this direct-fetch approach with additional
-transient-download retries; its exact committed recipe is being validated
+transient-download retries. Its exact committed recipe reproduced the historical
+segmentation and score, and passed untouched/oracle 0/1
 ([run 39457982752](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39457982752)).
 Full-resource and fresh same-agent comparisons remain.
 
@@ -149,7 +152,7 @@ Cell translocation [draft #70](https://huggingface.co/datasets/agents-last-exam/
 revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, was published as an
 incomplete source-build probe. Its 57 release files and eight isolated verifier/
 oracle references were checked against pinned hashes after a clean pull. The
-promoted task recipe fetches its 66 public archives during image build, so this
+task recipe from source `a9894d5` fetches its 66 public archives during image build, so this
 draft supplies all task-specific assets for that recipe. The earlier staged
 source image compiled and ran CellProfiler with those assets and passed untouched/
 oracle 0/1 on a 2-CPU, 8-GiB runner
