@@ -1,13 +1,89 @@
-name: tasks
-
+name: Compare arbitration Python runtimes
 on:
   push:
-    branches: [main]
-  pull_request:
-
+    branches: [validation/v11-arbitration-runtime-compare-d9d1d9b-20261020]
 permissions:
   contents: read
-
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Materialize and check pinned original VM runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v11-python312-runtime-jammy-amd64 --repo AgentsLastExam/ale-tasks-152 --pattern python312-v1.1-jammy-amd64.tar.gz --dir "$RUNNER_TEMP"
+          echo "0e4951a877a3a94a76f641c8b2541481c40e3d6bbe4e1a97ebc568481c4cfdd3  $RUNNER_TEMP/python312-v1.1-jammy-amd64.tar.gz" | sha256sum -c -
+          python3 - <<'PY'
+          import os,pathlib,shutil,tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP']); context=root/'original'; assets=context/'assets'
+          (assets/'input').mkdir(parents=True);(assets/'software').mkdir(parents=True)
+          (assets/'input/fixture').write_text('runtime probe\n'); (assets/'software/python3.12').write_text('#!/bin/sh\nexec /usr/bin/python3.12 "$@"\n')
+          source=root/'python312-v1.1-jammy-amd64.tar.gz'; seen=set()
+          with tarfile.open(source,'r:gz') as archive:
+              for item in archive:
+                  name=pathlib.PurePosixPath(item.name)
+                  if name.is_absolute() or '..' in name.parts or not item.isfile() or item.name in seen:
+                      raise SystemExit('Unexpected runtime archive entry')
+                  seen.add(item.name)
+                  if item.name=='COPYRIGHT':continue
+                  if item.name=='python3.12-vm': rel=pathlib.Path('software/python3.12-vm')
+                  elif name.parts[0]=='python3.12-stdlib': rel=pathlib.Path(*name.parts)
+                  else: raise SystemExit('Unexpected runtime archive path')
+                  dest=assets/rel;dest.parent.mkdir(parents=True,exist_ok=True)
+                  with archive.extractfile(item) as src,dest.open('xb') as out: shutil.copyfileobj(src,out)
+                  dest.chmod(item.mode & 0o755)
+          if 'python3.12-vm' not in seen or 'python3.12-stdlib/os.py' not in seen:raise SystemExit('Incomplete runtime archive')
+          src=pathlib.Path('tasks/legal/legal_dr_fees_01/image')
+          shutil.copyfile(src/'Dockerfile',context/'Dockerfile')
+          source_context=root/'source'; (source_context/'assets').mkdir(parents=True)
+          shutil.copytree(assets/'input',source_context/'assets/input');shutil.copytree(assets/'software',source_context/'assets/software',ignore=shutil.ignore_patterns('python3.12-vm'))
+          shutil.copyfile(src/'Dockerfile.source',source_context/'Dockerfile')
+          print('Pinned original runtime archive checked and unpacked;',len(seen),'archive entries')
+          PY
+      - name: Build both original and source-derived images
+        run: |
+          set -euo pipefail
+          docker build -q -t ale-arbitration-original "$RUNNER_TEMP/original"
+          docker build -q -t ale-arbitration-source "$RUNNER_TEMP/source"
+      - name: Compare Python behavior and environment
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/python-probe.py" <<'PY'
+          import importlib, json, locale, os, platform, ssl, sys, sysconfig
+          names=['bz2','ctypes','curses','dbm','decimal','gzip','hashlib','json','lzma','multiprocessing','readline','sqlite3','ssl','tkinter','uuid','xml.etree.ElementTree','zlib','pymupdf','pip','venv','ensurepip']
+          modules={}
+          for name in names:
+              try:
+                  m=importlib.import_module(name); modules[name]={'available':True, 'version':str(getattr(m,'__version__',''))}
+              except Exception as e: modules[name]={'available':False,'error':type(e).__name__}
+          config={k:sysconfig.get_config_var(k) for k in ('ABIFLAGS','SOABI','MULTIARCH','Py_ENABLE_SHARED','CONFIG_ARGS','CC','LDSHARED','LIBDIR')}
+          out={'version':list(sys.version_info[:3]),'executable':sys.executable,'prefix':sys.prefix,'base_prefix':sys.base_prefix,'path':sys.path,'platform':sys.platform,'machine':platform.machine(),'openssl':ssl.OPENSSL_VERSION,'default_encoding':sys.getdefaultencoding(),'filesystem_encoding':sys.getfilesystemencoding(),'locale':locale.setlocale(locale.LC_CTYPE),'modules':modules,'config':config}
+          print(json.dumps(out,sort_keys=True))
+          PY
+          for kind in original source; do
+            docker run --rm --entrypoint /usr/bin/python3.12 -v "$RUNNER_TEMP/python-probe.py:/tmp/python-probe.py:ro" "ale-arbitration-$kind" -I /tmp/python-probe.py > "$RUNNER_TEMP/$kind.json"
+          done
+          python3 - <<'PY'
+          import json,os,pathlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP']); a=json.loads((root/'original.json').read_text());b=json.loads((root/'source.json').read_text())
+          print('Original and source Python versions:',a['version'],b['version'])
+          for key in a:
+              if a[key]!=b[key]:
+                  if key=='modules':
+                      diffs={name:{'original':a[key][name],'source':b[key][name]} for name in a[key] if a[key][name]!=b[key][name]}
+                      print('Module differences:',json.dumps(diffs,sort_keys=True))
+                  elif key=='config':
+                      diffs={name:{'original':a[key][name],'source':b[key][name]} for name in a[key] if a[key][name]!=b[key][name]}
+                      print('Build config differences:',json.dumps(diffs,sort_keys=True))
+                  else: print(key,'original:',a[key],'source:',b[key])
+          required=('version','platform','machine','default_encoding','filesystem_encoding','modules')
+          mismatches=[key for key in required if a[key]!=b[key]]
+          print('Required behavior mismatches:',mismatches)
+          if mismatches:raise SystemExit('Runtime parity probe differs')
+          PY
