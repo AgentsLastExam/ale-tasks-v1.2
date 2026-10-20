@@ -6,8 +6,12 @@ network: {mode: block}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
   - /home/user/go_game_reconstruction_1/base
-artifact_include_directories:
-  - output
+artifact_include_files:
+  - output/reconstructed_game.sgf
+artifact_preserve_file_directories: true
+artifact_omit_unreadable_files: true
+artifact_include_regular_files:
+  - {path: output, pattern: "*.sgf", follow_symlinks: true, unreadable: empty}
 verify:
   environment_mode: separate
   image: {kind: container}

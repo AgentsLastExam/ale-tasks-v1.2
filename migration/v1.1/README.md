@@ -1922,22 +1922,24 @@ Known migration issues under investigation:
   Both trajectories describe entering and exporting 168 moves in Sabaki; see the
   comparison report for limitations. This oracle tests scoring, not board
   reconstruction. The earlier clean Task also passed 0/1 on ALE main `aa6c51d`
-  (`validate-e8cd3472`). It now selects the output directory relative to the
-  task root, so missing output or task directories reach the scorer. Twelve
-  local comparisons against the frozen v1.1 evaluator and ALE's separate-verifier
-  capture matched on full and partial games, arbitrary filenames, ambiguous and
-  fallback candidates, links, and missing or invalid output. This revision
-  requires ALE PRs #24 and #25; source downloads are now serial to reduce I/O
-  pressure. A new clean build, full container revalidation and asset publication
-  remain outstanding. Directory capture follows every link and can fail on an
-  unrelated broken link or special file that v1.1 would not read; those cases
-  are not yet equivalent. Two local diagnostic cases reproduce this difference:
-  with a valid preferred SGF, the original scorer returns 1 while ALE capture
-  fails on an unrelated broken link or FIFO. To reproduce the twelve matching
-  cases and these two known differences, set `ALE_V11_SOURCE_REPO` to the frozen
-  source and `ALE_GO_ASSET_TASK` to a materialized copy, then run
-  `migration/v1.1/tests/go_capture_probe.py` from an engine checkout with
-  `sgfmill` installed. The probe checks the two protected SGF hashes. It uses a
+  (`validate-e8cd3472`). The current draft selects the preferred SGF and other
+  top-level SGF candidates rather than copying the whole output directory.
+  Twenty-seven local comparisons against the frozen v1.1 evaluator and ALE's
+  separate-verifier capture matched on full and partial games, arbitrary names,
+  ambiguous and fallback candidates, links, missing or invalid output, and
+  unrelated broken links and special files. This revision needs the combined
+  engine behavior proposed in ALE PRs #24, #25, #26, #28, #32 and #33; asset
+  pulls additionally need #31. Source downloads are serial to reduce I/O.
+  A clean build, full container revalidation and asset publication are pending.
+  Capture still enumerates and copies every matching SGF, even when the original
+  evaluator would select only one. In two local cases an SGF link into an
+  inaccessible directory makes ALE capture fail: v1.1 scores 1 with a valid
+  preferred file, and 0 when enumeration is required. Those cases are not yet
+  equivalent. Other outputs, including screenshots, are not retained. To run
+  the 27 comparisons and two diagnostics, set `ALE_V11_SOURCE_REPO` to the
+  frozen source and `ALE_GO_ASSET_TASK` to a materialized copy, then run
+  `migration/v1.1/tests/go_capture_probe.py` with `sgfmill` and the combined
+  engine changes. The probe checks the two protected SGF hashes and uses a
   local Sandbox substitute, not Docker.
   The original task also documents that the
   supplied final board need not determine a unique historical move sequence.

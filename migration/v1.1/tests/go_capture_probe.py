@@ -15,8 +15,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import yaml
+
 from ale.core.errors import ArtifactTransferError
 from ale.core.sandbox import OperatingSystem
+from ale.core.taskspec import ArtifactRegularFiles
 from ale.run.episode import _Artifacts
 
 repo = Path(__file__).resolve().parents[3]
@@ -79,7 +81,7 @@ namespace = {
     "tempfile": tempfile,
     "VERIFY_MODULE": scorer,
 }
-exec(compile(module, str(source / "main.py"), "exec"), namespace)  # noqa: S102
+exec(compile(module, str(source / "main.py"), "exec"), namespace)
 
 
 class Sandbox:
@@ -154,7 +156,19 @@ async def check_case(name, mutate, expected_score):
         sandbox = Sandbox(bin_dir)
         original = (await namespace["evaluate"](cfg, sandbox))[0]
         sink = _Artifacts(temp / "run")
-        await sink.collect(sandbox, str(base), "base", include_directories=("output",))
+        await sink.collect(
+            sandbox,
+            str(base),
+            "base",
+            includes=("output/reconstructed_game.sgf",),
+            preserve_file_directories=True,
+            omit_unreadable_files=True,
+            regular_files=(
+                ArtifactRegularFiles(
+                    path="output", pattern="*.sgf", follow_symlinks=True, unreadable="empty"
+                ),
+            ),
+        )
         shutil.rmtree(base, ignore_errors=True)
         (base / "output").mkdir(parents=True)
         (base / "output/stale.txt").write_text("must disappear")
@@ -214,12 +228,101 @@ def linked_candidate(base, output, _reference):
     path.symlink_to(target)
 
 
+def linked_fallback(base, output, _reference):
+    original = output / "reconstructed_game.sgf"
+    target = base / "saved-game.sgf"
+    original.rename(target)
+    (output / "alternative.sgf").symlink_to(target)
+
+
+def linked_output_directory(base, output, _reference):
+    target = base / "saved-output"
+    output.rename(target)
+    output.symlink_to(target, target_is_directory=True)
+
+
+def unrelated_special(_base, output, _reference):
+    os.mkfifo(output / "unrelated.sgf")
+
+
+def unrelated_broken_sgf(_base, output, _reference):
+    (output / "unrelated.sgf").symlink_to("missing")
+
+
+def linked_to_inaccessible_directory(_base, output, reference):
+    private = reference.parent / "private"
+    private.mkdir()
+    (private / "file.sgf").write_text("private")
+    (output / "unrelated.sgf").symlink_to(private / "file.sgf")
+    private.chmod(0)
+
+
+def inaccessible_with_only_fallback(base, output, reference):
+    (output / "reconstructed_game.sgf").rename(output / "ground-truth.sgf")
+    linked_to_inaccessible_directory(base, output, reference)
+
+
+def two_fallbacks_with_priority(_base, output, reference):
+    (output / "reconstructed_game.sgf").rename(output / "blank_19x19.sgf")
+    size, moves = scorer.parse_moves(reference)
+    game = scorer.sgf.Sgf_game(size=size)
+    for color, point in moves[:10]:
+        game.extend_main_sequence().set_move(color, point)
+    (output / "ground-truth.sgf").write_bytes(game.serialise())
+
+
+def fallback_with_unreadable_other(_base, output, reference):
+    (output / "reconstructed_game.sgf").rename(output / "ground-truth.sgf")
+    shutil.copyfile(reference, output / "other.sgf")
+    (output / "other.sgf").chmod(0)
+
+
+def dot_filename(_base, output, _reference):
+    (output / "reconstructed_game.sgf").rename(output / ".candidate.sgf")
+
+
+def directory_not_candidate(_base, output, _reference):
+    (output / "reconstructed_game.sgf").rename(output / "candidate.sgf")
+    (output / "directory.sgf").mkdir()
+
+
+def fifo_preferred_with_fallback(_base, output, _reference):
+    (output / "reconstructed_game.sgf").rename(output / "ground-truth.sgf")
+    os.mkfifo(output / "reconstructed_game.sgf")
+
+
+def unreadable_preferred(_base, output, _reference):
+    (output / "reconstructed_game.sgf").chmod(0)
+
+
+def unreadable_preferred_with_fallback(base, output, reference):
+    unreadable_preferred(base, output, reference)
+    shutil.copyfile(reference, output / "alternative.sgf")
+
+
+def unreadable_fallback(_base, output, _reference):
+    preferred = output / "reconstructed_game.sgf"
+    preferred.rename(output / "alternative.sgf")
+    (output / "alternative.sgf").chmod(0)
+
+
+def unreadable_unselected(_base, output, _reference):
+    alternative = output / "alternative.sgf"
+    shutil.copyfile(output / "reconstructed_game.sgf", alternative)
+    alternative.chmod(0)
+
+
+def unreadable_ambiguous(base, output, reference):
+    unreadable_fallback(base, output, reference)
+    shutil.copyfile(reference, output / "second.sgf")
+
+
 def output_is_file(_base, output, _reference):
     shutil.rmtree(output)
     output.write_text("not a directory")
 
 
-async def observe_unrelated_capture_error(kind):
+async def observe_inaccessible_link(with_preferred):
     """Record a known capture difference; this does not certify the task."""
     with tempfile.TemporaryDirectory(prefix="go-capture-edge-") as directory:
         temp = Path(directory)
@@ -234,12 +337,9 @@ async def observe_unrelated_capture_error(kind):
         shutil.copyfile(
             asset_task / "oracle/assets/reconstructed_game.sgf", output / "reconstructed_game.sgf"
         )
-        if kind == "broken link":
-            (output / "unrelated").symlink_to("missing")
-        elif kind == "FIFO":
-            os.mkfifo(output / "unrelated")
-        else:
-            raise ValueError(kind)
+        if not with_preferred:
+            (output / "reconstructed_game.sgf").rename(output / "ground-truth.sgf")
+        linked_to_inaccessible_directory(base, output, reference)
         cfg = SimpleNamespace(
             metadata={
                 "preferred_output_path": str(output / "reconstructed_game.sgf"),
@@ -249,28 +349,67 @@ async def observe_unrelated_capture_error(kind):
         )
         sandbox = Sandbox(bin_dir)
         original = (await namespace["evaluate"](cfg, sandbox))[0]
-        assert original == 1.0, (kind, original)
+        assert original == (1.0 if with_preferred else 0.0)
         sink = _Artifacts(temp / "run")
         try:
-            await sink.collect(sandbox, str(base), "base", include_directories=("output",))
+            await sink.collect(
+                sandbox,
+                str(base),
+                "base",
+                includes=("output/reconstructed_game.sgf",),
+                preserve_file_directories=True,
+                omit_unreadable_files=True,
+                regular_files=(
+                    ArtifactRegularFiles(
+                        path="output", pattern="*.sgf", follow_symlinks=True, unreadable="empty"
+                    ),
+                ),
+            )
         except ArtifactTransferError:
-            print(f"{kind}: original scores 1.0; ALE capture fails (known difference)")
+            print(
+                f"inaccessible SGF link: original scores {original}; "
+                "ALE capture fails (known difference)"
+            )
         else:
-            raise AssertionError(f"{kind}: capture no longer fails; update this diagnostic")
+            raise AssertionError("capture no longer fails; update this diagnostic")
 
 
 async def main():
     manifest = yaml.safe_load((task / "task.yaml").read_text())
     assert manifest["artifacts"] == ["/home/user/go_game_reconstruction_1/base"]
-    assert manifest["artifact_include_directories"] == ["output"]
+    assert manifest["artifact_include_files"] == ["output/reconstructed_game.sgf"]
+    assert manifest["artifact_preserve_file_directories"] is True
+    assert manifest["artifact_omit_unreadable_files"] is True
+    assert manifest["artifact_include_regular_files"] == [
+        {"path": "output", "pattern": "*.sgf", "follow_symlinks": True, "unreadable": "empty"}
+    ]
     cases = [
         ("preferred candidate", lambda b, o, r: None, 1.0),
+        (
+            "unrelated broken link",
+            lambda b, o, r: (o / "unrelated").symlink_to("missing"),
+            1.0,
+        ),
         ("partial game", partial_game, 0.125),
         ("arbitrary single filename", rename_preferred, 1.0),
         ("ambiguous alternatives", ambiguous, 0.0),
         ("fallback name", fallback, 1.0),
+        ("two fallbacks use priority", two_fallbacks_with_priority, 0.125),
+        ("fallback with unreadable other", fallback_with_unreadable_other, 1.0),
+        ("hidden filename", dot_filename, 1.0),
+        ("directory is not a candidate", directory_not_candidate, 1.0),
+        ("FIFO preferred with fallback", fifo_preferred_with_fallback, 1.0),
         ("preferred candidate is a directory", preferred_is_directory, 0.0),
         ("linked candidate", linked_candidate, 1.0),
+        ("linked fallback", linked_fallback, 1.0),
+        ("linked output directory", linked_output_directory, 1.0),
+        ("unrelated special file", unrelated_special, 1.0),
+        ("unrelated broken SGF", unrelated_broken_sgf, 1.0),
+        ("unreadable preferred", unreadable_preferred, 0.0),
+        ("unreadable preferred with fallback", unreadable_preferred_with_fallback, 0.0),
+        ("unreadable fallback", unreadable_fallback, 0.0),
+        ("unreadable unselected", unreadable_unselected, 1.0),
+        ("unreadable ambiguous", unreadable_ambiguous, 0.0),
         ("output is a file", output_is_file, 0.0),
         ("missing output directory", lambda b, o, r: shutil.rmtree(o), 0.0),
         ("missing task root", lambda b, o, r: shutil.rmtree(b), 0.0),
@@ -283,8 +422,8 @@ async def main():
     ]
     for case in cases:
         await check_case(*case)
-    for kind in ("broken link", "FIFO"):
-        await observe_unrelated_capture_error(kind)
+    for with_preferred in (True, False):
+        await observe_inaccessible_link(with_preferred)
 
 
 asyncio.run(main())
