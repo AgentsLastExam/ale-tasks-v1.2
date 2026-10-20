@@ -1622,8 +1622,13 @@ Known migration issues under investigation:
   matching the recorded VM versions. A fresh Codex/Astra-high Docker run and the
   historical VM both scored 0.825; each completed the requested pipeline and
   reported 28 nuclei, but their transcript counts differed and the original VM
-  submission and component scores were not retained. Authorized Google Cloud
-  access, engine changes, asset publication and release qualification remain.
+  submission and component scores were not retained. Private asset draft
+  [#89](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/89)
+  contains 36 task-scoped files, including the separately held scorer reference
+  and four synthetic oracle files. A clean pull matched all recorded hashes and
+  executable bits. Full-resource validation of this source and asset revision,
+  a new same-agent comparison, required engine changes and final publication
+  remain pending.
 
 - `ltmle_targeted_bootstrap_simulation_study` is a Docker draft. A task-local
   materializer restores the 92 release inputs, 41 hash-locked R package sources,
@@ -1657,8 +1662,8 @@ Known migration issues under investigation:
   validation passed 0/1 (`validate-271bbde1`). The full-score oracle combines
   archived reference outputs with the agent's recovered analysis script; it is
   a scorer fixture, not a new GDC download. A fresh Codex/Astra high run using
-  separate verification scored 0.84, matching the VM; protected assets remain
-  unpublished. The earlier image omitted five R packages present in the VM
+  separate verification scored 0.84, matching the VM; final asset publication
+  remains pending. The earlier image omitted five R packages present in the VM
   (`MASS`, `boot`, `mgcv`, `nlme`, `nnet`). The revised draft pins all 152 R
   package sources, including these five, and reconstructs release inputs and
   private reference assets. The private oracle uses the release output examples
@@ -1666,6 +1671,11 @@ Known migration issues under investigation:
   independent scientific analysis. This reconstructed fixture scores 1 locally.
   The revised source-built image, ALE validation and a new same-agent comparison
   have not yet been completed; the earlier score does not qualify this revision.
+  A hosted build of the committed recipe failed when the pinned Ubuntu snapshot
+  returned repeated 502/503 responses. A diagnostic first-layer build using the
+  signed snapshot indexes, the Ubuntu archive and snapshot fallback for missing
+  older packages succeeded ([run 39487205332](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39487205332));
+  it does not validate the complete image or change the committed recipe.
   Private [draft #84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84)
   now contains the 164 task assets, including all 152 locked R sources. The
   inputs, isolated references and scaffold-based oracle were clean-pulled and

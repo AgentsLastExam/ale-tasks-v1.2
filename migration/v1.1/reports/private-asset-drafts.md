@@ -40,6 +40,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `visual_media/music_transcription` | [#81](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/81) | `c1b8b3b07c8ed011787a86d6c9868808c221f5ab` |
 | `physical_sciences/computational_materials_science` | [#83](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/83) | `c4c291fa7fa052d1e28bb721ef798d633b018649` |
 | `health_medicine/healthcare_tcga_luad_survival_kras` | [#84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84) | `391cbc35d34d094907bfb62312021f6ba5705fdf` |
+| `life_sciences/merfish_image_decoding_segmentation_1` | [#89](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/89) | `b7f88e26035bd64d6fb5654d12b9f19a97fb60c9` |
 | `engineering/aerospace_low_thrust_trajectory` | [#87](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/87) | `596dd005342858b07580645c077e2b276db329a4` |
 | `physical_sciences/silicon_bse_absorption` | [#85](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/85) | `9e234fce90171a2a90d35d2a507efd811f2e4a77` |
 | `physical_sciences/mose2_bse_absorption_soc` | [#86](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/86) | `ef381fb94787c75fb6e0918fa3395f1e0801e090` |
