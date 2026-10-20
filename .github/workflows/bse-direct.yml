@@ -1,0 +1,194 @@
+name: v1.1 BSE source runtime validation
+
+on:
+  push:
+    branches: [validation/v11-bse-direct-dc1cc55-20261020]
+
+permissions:
+  contents: read
+
+jobs:
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - task: physical_sciences/silicon_bse_absorption
+            secret: ALE_V11_BSE_SILICON_20261020
+            count: 22
+            revision: 9e234fce90171a2a90d35d2a507efd811f2e4a77
+          - task: physical_sciences/mose2_bse_absorption_soc
+            secret: ALE_V11_BSE_MOSE2_20261020
+            count: 16
+            revision: ef381fb94787c75fb6e0918fa3395f1e0801e090
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+      ASSET_COUNT: ${{ matrix.count }}
+      ASSET_REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 1d37717cef8bea3409b78607ca4b9892a6e9a5b5
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets)!=int(os.environ['ASSET_COUNT']) or record['revision']!=os.environ['ASSET_REVISION']: raise SystemExit('Unexpected asset count or revision')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel)
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              if item.get('empty') is True:
+                  if item['sha256'] != hashlib.sha256(b'').hexdigest(): raise SystemExit('Invalid empty asset')
+                  dest.write_bytes(b''); dest.chmod(0o755 if item['executable'] else 0o644)
+                  continue
+              host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              temporary=dest.with_name(dest.name+'.download-part')
+              digest=hashlib.sha256()
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=180) as response, temporary.open('xb') as out:
+                      while chunk := response.read(1024*1024):
+                          digest.update(chunk); out.write(chunk)
+              except Exception as exc:
+                  temporary.unlink(missing_ok=True)
+                  raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if digest.hexdigest()!=item['sha256']:
+                  temporary.unlink(); raise SystemExit('Asset hash mismatch: '+str(rel))
+              temporary.chmod(0o755 if item['executable'] else 0o644); temporary.rename(dest)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust resources for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet f6a7102 HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text()
+          if os.environ['TASK_PATH'].endswith('silicon_bse_absorption'):
+              changes={'cpus: 4':'cpus: 2','memory_mb: 16384':'memory_mb: 6144','memory_mb: 8192':'memory_mb: 2048'}
+          else:
+              changes={'cpus: 16':'cpus: 2','cpus: 4':'cpus: 2','memory_mb: 65536':'memory_mb: 6144','memory_mb: 8192':'memory_mb: 2048'}
+          if any(key not in src for key in changes): raise SystemExit('Unexpected resources')
+          for old,new in changes.items(): src=src.replace(old,new)
+          p.write_text(src)
+          print('Test-only solver limits: 2 CPUs, 6 GiB; verifier 2 GiB')
+          PY
+      - name: Compare original and direct-fetch runtime builds
+        working-directory: tasks-repo
+        run: |
+          set -euo pipefail
+          task="tasks/$TASK_PATH"
+          archive="$task/image/assets/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst"
+          cp "$task/image/Dockerfile" "$RUNNER_TEMP/bse-direct-Dockerfile"
+          git show "dc1cc55:$task/image/Dockerfile" > "$task/image/Dockerfile"
+          python3 - <<'PY'
+          import json, os, subprocess, textwrap
+          from pathlib import Path
+          task='tasks/'+os.environ['TASK_PATH']; image_assets=Path(task)/'image/assets'
+          source=subprocess.check_output(['git','show','dc1cc55:'+task+'/image/materialize_assets.py'],text=True)
+          source=source.replace('import py7zr\n','')
+          scope={'__name__':'legacy_bse_materializer'}
+          exec(compile(source,'legacy_bse_materializer','exec'),scope)
+          manifest=json.loads(subprocess.check_output(['git','show','dc1cc55:'+task+'/image/asset-sources.json'],text=True))
+          cache=Path(os.environ['RUNNER_TEMP'])/'bse-legacy-public-cache'; cache.mkdir()
+          scope.update(image_assets=image_assets,manifest=manifest,cache=cache)
+          start=source.index('        python_tree = image_assets / "vm-python310"')
+          end=source.index('        reference = staging / "reference.7z"',start)
+          exec(compile(textwrap.dedent(source[start:end]),'legacy_bse_python','exec'),scope)
+          print('Rebuilt historical Python tree and checked',len(manifest['python_files']),'pinned files')
+          PY
+          df -h /
+          curl -fLsS --retry 5 --retry-all-errors --connect-timeout 30 https://github.com/rdi-berkeley/agents-last-exam/releases/download/runtime-qe-bgw-6.7.0-4.0/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst -o "$archive"
+          echo "d23a8b230214346b039ba9a12090136384c0c72d3fb459f505557ea82bfc0ea3  $archive" | sha256sum -c -
+          docker build -t ale-bse-old "$task/image"
+          cat > "$RUNNER_TEMP/inspect-bse.py" <<'PY'
+          import hashlib,json,os,stat
+          from pathlib import Path
+          task=os.environ['TASK_BASENAME']
+          roots=(Path('/opt/qe-bgw-6.7.0-4.0'),Path('/home/user/.local/lib/python3.10/site-packages'),Path('/home/user')/task/'base')
+          records={}
+          for root in roots:
+              if not root.is_dir(): raise SystemExit('Missing runtime or task tree: '+str(root))
+              for path in sorted(root.rglob('*')):
+                  name=str(path); info=path.lstat(); meta=[stat.S_IMODE(info.st_mode),info.st_uid,info.st_gid]
+                  if path.is_symlink(): records[name]=['link',os.readlink(path),meta]
+                  elif path.is_file():
+                      h=hashlib.sha256()
+                      with path.open('rb') as f:
+                          for chunk in iter(lambda:f.read(1024*1024),b''): h.update(chunk)
+                      records[name]=['file',h.hexdigest(),meta]
+                  elif path.is_dir(): records[name]=['directory',meta]
+                  else: raise SystemExit('Unexpected file type: '+name)
+          print(json.dumps(records,sort_keys=True))
+          PY
+          docker run --rm --network none -e "TASK_BASENAME=${TASK_PATH##*/}" --mount "type=bind,src=$RUNNER_TEMP/inspect-bse.py,dst=/tmp/inspect.py,readonly" --entrypoint /opt/python/bin/python ale-bse-old /tmp/inspect.py > "$RUNNER_TEMP/bse-old.json"
+          rm "$archive"
+          rm -r "$task/image/assets/vm-python310" "$RUNNER_TEMP/bse-legacy-public-cache"
+          docker image rm ale-bse-old
+          docker builder prune -af
+          cp "$RUNNER_TEMP/bse-direct-Dockerfile" "$task/image/Dockerfile"
+          docker build -t ale-bse-direct "$task/image"
+          docker run --rm --network none -e "TASK_BASENAME=${TASK_PATH##*/}" --mount "type=bind,src=$RUNNER_TEMP/inspect-bse.py,dst=/tmp/inspect.py,readonly" --entrypoint /opt/python/bin/python ale-bse-direct /tmp/inspect.py > "$RUNNER_TEMP/bse-direct.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          old=json.loads((root/'bse-old.json').read_text()); new=json.loads((root/'bse-direct.json').read_text())
+          if old!=new:
+              print('Differing paths:',[x for x in old.keys()|new.keys() if old.get(x)!=new.get(x)][:25])
+              raise SystemExit('Runtime or task tree changed')
+          print('Runtime, Python and task paths, bytes, modes, ownership and symlinks matched:',len(old))
+          PY
+          df -h /
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or not isinstance(rewards.get('overall'), (int,float)) or abs(rewards['overall']-expected)>1e-12:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
