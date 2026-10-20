@@ -2006,10 +2006,12 @@ Known migration issues under investigation:
   payload on its final use and makes independent copies for earlier uses. A
   synthetic encrypted-archive test checked shared bytes, independent inodes,
   permissions and cleanup. For the four shared reference files this is expected
-  to reduce peak staging by about 181 MiB; actual peak and complete reconstruction
-  are not yet measured. This revision requires ALE PRs #15 and #25 and needs a
-  clean build and full validation. A fresh agent comparison and asset publication
-  remain.
+  to reduce peak staging by about 181 MiB; actual peak has not been measured.
+  All 17 files were reconstructed and clean-pulled from private draft
+  [#87](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/87),
+  with pinned hashes and executable bits checked. This revision requires ALE
+  PRs #15 and #25 and needs a clean build, full validation and a fresh agent
+  comparison; the asset draft is not published to the dataset's main branch.
 
 - `chisel_verilog_alignment_seq_1` stages the original inputs, scoring logic,
   wrappers and VM toolchain. Untouched/oracle validation passed 0/1

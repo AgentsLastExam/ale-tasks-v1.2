@@ -40,6 +40,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `visual_media/music_transcription` | [#81](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/81) | `c1b8b3b07c8ed011787a86d6c9868808c221f5ab` |
 | `physical_sciences/computational_materials_science` | [#83](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/83) | `c4c291fa7fa052d1e28bb721ef798d633b018649` |
 | `health_medicine/healthcare_tcga_luad_survival_kras` | [#84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84) | `391cbc35d34d094907bfb62312021f6ba5705fdf` |
+| `engineering/aerospace_low_thrust_trajectory` | [#87](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/87) | `596dd005342858b07580645c077e2b276db329a4` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#62](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/62) | `e26bb0d7a24c7615b648d7cbfd34183c3c52596f` |
@@ -78,6 +79,13 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Aerospace draft #87 pairs with Task source `dc1cc55`. All 17 task, isolated
+verifier and reference-derived oracle files were reconstructed from the pinned
+release objects and verified after a clean pull, including executable bits. The
+oracle exercises the scorer; it does not independently solve the trajectory.
+The current image, full-resource validation and fresh same-agent comparison
+still require validation.
 
 TP53 draft #62 pairs with Task source `f320568`. Its Git tree retains the six
 non-Chrome objects and modes from the earlier verified draft #60 and removes the
