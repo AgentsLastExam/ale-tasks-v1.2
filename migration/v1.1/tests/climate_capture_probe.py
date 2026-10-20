@@ -82,10 +82,15 @@ class Sandbox:
         )
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=120)
         if staging and process.returncode == 0:
-            actual = json.loads(stdout)
+            payload = json.loads(stdout)
+            actual = payload["stage"] if isinstance(payload, dict) else payload
             guest = "/tmp/" + Path(actual).name
             self.stages[guest] = actual
-            stdout = json.dumps(guest).encode()
+            if isinstance(payload, dict):
+                payload["stage"] = guest
+            else:
+                payload = guest
+            stdout = json.dumps(payload).encode()
         return SimpleNamespace(
             ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
         )
@@ -209,22 +214,18 @@ async def check_case(name, mutate, expected_score, csv, includes):
             timeout=120,
             check=True,
         )
-        verdict = temp / "climate-verdict.json"
-        verdict.write_text(result.stdout)
-        old_path = verify.Path
+        old_run = verify.subprocess.run
         old_env = {
             key: os.environ.get(key) for key in ("ALE_VERIFICATION_PATH", "ALE_VERDICT_PATH")
         }
         try:
-            verify.Path = lambda path: (
-                verdict if path == "/tmp/climate-verdict.json" else Path(path)
-            )
+            verify.subprocess.run = lambda *args, **kwargs: result
             os.environ["ALE_VERIFICATION_PATH"] = str(temp / "verification.json")
             os.environ["ALE_VERDICT_PATH"] = str(temp / "rewards.json")
             verify.main()
             migrated = json.loads((temp / "rewards.json").read_text())["rewards"]["overall"]
         finally:
-            verify.Path = old_path
+            verify.subprocess.run = old_run
             for key, value in old_env.items():
                 if value is None:
                     os.environ.pop(key, None)
@@ -237,6 +238,12 @@ async def check_case(name, mutate, expected_score, csv, includes):
 def partial(_temp, _base, output, _reference):
     np.save(
         output / "processed/test_predictions.npy", np.full((120, 2, 48, 72), 0.5, dtype=np.float32)
+    )
+
+
+def nan_prediction(_temp, _base, output, _reference):
+    np.save(
+        output / "processed/test_predictions.npy", np.full((120, 2, 48, 72), np.nan, dtype=np.float32)
     )
 
 
@@ -279,6 +286,7 @@ async def main():
         cases = [
             ("perfect prediction", lambda t, b, o, r: None, 1.0),
             ("partial prediction", partial, 0.325),
+            ("non-finite prediction metrics", nan_prediction, 0.60),
             ("metadata is directory", directory_metadata, 1.0),
             ("submission is directory", directory_csv, 0.95),
             ("linked prediction and unrelated link", linked_output, 1.0),

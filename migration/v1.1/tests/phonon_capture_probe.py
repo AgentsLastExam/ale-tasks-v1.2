@@ -108,18 +108,19 @@ class Sandbox:
             argv[2] = argv[2].replace("dir='/tmp'", "dir='/dev/shm'")
         elif argv[0] == "rm" and argv[-1] in self.stages:
             argv = [*argv[:-1], self.stages.pop(argv[-1])]
-        process = await asyncio.create_subprocess_exec(
-            *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+        process = subprocess.run(argv, capture_output=True, text=True, timeout=30)
+        stdout = process.stdout
         if staging and process.returncode == 0:
-            actual = json.loads(stdout)
+            payload = json.loads(stdout)
+            actual = payload["stage"] if isinstance(payload, dict) else payload
             guest = "/tmp/" + Path(actual).name
             self.stages[guest] = actual
-            stdout = json.dumps(guest).encode()
-        return SimpleNamespace(
-            ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
-        )
+            if isinstance(payload, dict):
+                payload["stage"] = guest
+            else:
+                payload = guest
+            stdout = json.dumps(payload)
+        return SimpleNamespace(ok=process.returncode == 0, stdout=stdout, stderr=process.stderr)
 
     async def download_dir(self, source_path, target):
         shutil.copytree(self.stages.get(source_path, source_path), target, dirs_exist_ok=True)
@@ -160,7 +161,8 @@ async def check_case(name, mutate, expected_score):
         manifest = yaml.safe_load((task / "task.yaml").read_text())
         sink = _Artifacts(temp / "run")
         await sink.collect(
-            sandbox, str(base), "base", includes=tuple(manifest["artifact_include_files"])
+            sandbox, str(base), "base", includes=tuple(manifest["artifact_include_files"]),
+            omit_unreadable_files=manifest.get("artifact_omit_unreadable_files", False),
         )
         shutil.rmtree(base, ignore_errors=True)
         await sink.restore(sandbox)
@@ -189,6 +191,13 @@ def linked_output(temp, _base, output, _reference):
     (output / "dos.npz").symlink_to(target)
 
 
+def long_result(_temp, _base, output, _reference):
+    path = output / "results.json"
+    payload = json.loads(path.read_text())
+    payload["tier1"]["num_q_points"] = "x" * 70000
+    path.write_text(json.dumps(payload))
+
+
 async def main():
     cases = [
         ("reference", lambda *_: None, 1.0),
@@ -198,6 +207,8 @@ async def main():
         ("directory output", lambda _t, _b, o, _r: as_directory(o / "results.json"), 0.0),
         ("invalid JSON", lambda _t, _b, o, _r: (o / "results.json").write_text("bad"), 0.0),
         ("invalid NPZ", lambda _t, _b, o, _r: (o / "dos.npz").write_bytes(b"bad"), 0.0),
+        ("unreadable output", lambda _t, _b, o, _r: (o / "results.json").chmod(0), 0.0),
+        ("long invalid value", long_result, 0.0),
         ("missing reference", lambda _t, _b, _o, r: (r / "results.json").unlink(), 0.0),
         ("linked output", linked_output, 1.0),
     ]

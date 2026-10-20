@@ -11,8 +11,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import py7zr
-
 RELEASE = (
     "gs://ale-data-public/v1.1/life_sciences/"
     "spatial_transcriptomics_spatial_domain_identification/base/"
@@ -32,6 +30,31 @@ def safe_relative(value: str) -> Path:
     if path.is_absolute() or not path.parts or ".." in path.parts:
         raise ValueError(f"Unsafe asset path: {value}")
     return path
+
+
+def reuse_assets(source: Path, destination: Path, expected: dict[str, str]) -> None:
+    """Verify and hard-link an existing immutable asset tree on the same filesystem."""
+    source = source.resolve(strict=True)
+    expected_paths = {safe_relative(name).as_posix() for name in expected}
+    actual_paths = set()
+    for path in source.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Source asset tree contains a symlink: {path}")
+        if path.is_file():
+            actual_paths.add(path.relative_to(source).as_posix())
+        elif not path.is_dir():
+            raise ValueError(f"Source asset tree contains a special file: {path}")
+    if actual_paths != expected_paths:
+        raise ValueError("Existing asset tree contains missing or unexpected files")
+    for name, sha256 in expected.items():
+        path = source / safe_relative(name)
+        if digest(path) != sha256:
+            raise ValueError(f"SHA-256 mismatch for {name}")
+        target = destination / safe_relative(name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Hard links avoid a second large copy. They also mean that both trees
+        # must remain immutable after verification.
+        os.link(path, target, follow_symlinks=False)
 
 
 def make_oracle(task: Path, image: Path, reference: Path, oracle: Path) -> None:
@@ -89,8 +112,9 @@ def main() -> None:
     roots = [task / stage / "assets" for stage in ("image", "verify", "oracle")]
     if any(root.exists() for root in roots):
         raise FileExistsError("Refusing to overwrite existing task assets")
+    local_source = os.environ.get("ALE_V11_SPATIAL_ASSET_SOURCE")
     password = os.environ.get("ALE_REFERENCE_ARCHIVE_PASSWORD")
-    if not password:
+    if not local_source and not password:
         raise ValueError("ALE_REFERENCE_ARCHIVE_PASSWORD is required")
     manifest = json.loads((image / "asset-sources.json").read_text())
     if manifest.get("version") != 1 or manifest.get("task") != task.name:
@@ -107,6 +131,27 @@ def main() -> None:
         oracle_assets = staging / "oracle/assets"
         for root in (image_assets, verify_assets, oracle_assets):
             root.mkdir(parents=True)
+        if local_source:
+            source_task = Path(local_source).resolve(strict=True)
+            if os.stat(source_task).st_dev != os.stat(staging).st_dev:
+                raise ValueError("Local source and staging must be on the same filesystem for hard links")
+            references = {
+                safe_relative(name).as_posix(): sha256
+                for name, sha256 in manifest["reference_files"].items()
+            }
+            if len(references) != 12 or any(
+                Path(name).parts[0] != "manual_annotations" for name in references
+            ):
+                raise ValueError("Unexpected reference paths")
+            reuse_assets(source_task / "image/assets", image_assets, expected)
+            reuse_assets(source_task / "verify/assets", verify_assets, references)
+            for name in ("uv", "python3.12"):
+                if (image_assets / "software" / name).stat().st_mode & 0o777 != 0o755:
+                    raise ValueError(f"Source software wrapper does not have mode 755: {name}")
+            make_oracle(task, image_assets, verify_assets, oracle_assets)
+            for root in roots:
+                os.replace(staging / root.relative_to(task), root)
+            return
         for name in ("input", "software"):
             print(f"Downloading release {name} tree", flush=True)
             subprocess.run(
@@ -154,6 +199,8 @@ def main() -> None:
             Path(name).parts[0] != "manual_annotations" for name in references
         ):
             raise ValueError("Unexpected reference paths")
+        import py7zr
+
         with py7zr.SevenZipFile(archive_path, password=password) as archive:
             files = [
                 entry.filename for entry in archive.list() if not entry.is_directory

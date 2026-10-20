@@ -76,6 +76,7 @@ def main():
         env = dict(os.environ, UV_OFFLINE="1", UV_PYTHON_DOWNLOADS="never", UV_CACHE_DIR=str(tmp / "uv-cache"), UV_PROJECT_ENVIRONMENT=str(tmp / "venv"), UV_PYTHON=sys.executable)
         subprocess.run(["uv", "lock", "--project", str(runtime)], env=env, check=True, capture_output=True, timeout=30)
         good_lock = (runtime / "uv.lock").read_bytes()
+        good_project = (runtime / "pyproject.toml").read_bytes()
 
         shapes = {"train_inputs": [2, 2], "train_outputs": [2, 2, 48, 72], "test_inputs": [2, 2]}
         (base / "input/metadata.json").write_text(json.dumps({"shapes": shapes}))
@@ -105,10 +106,26 @@ def main():
             ("score-printing wrapper", lambda: wrapper.write_text("#!/bin/sh\nprintf '{\"score\":1.0}\\n'\n"), 1.0),
             ("missing lock", lambda: (runtime / "uv.lock").unlink(), 0.0),
             ("invalid lock", lambda: (runtime / "uv.lock").write_text("not a lock\n"), 0.0),
+            (
+                "changed project, frozen lock",
+                lambda: (runtime / "pyproject.toml").write_text(
+                    good_project.decode().replace('dependencies = []', 'dependencies = ["nonexistent-climate-probe-package"]')
+                ),
+                separate,
+            ),
+            (
+                "custom wrapper ignores missing lock",
+                lambda: (
+                    (runtime / "uv.lock").unlink(),
+                    wrapper.write_text("#!/bin/sh\nprintf '{\"score\":1.0}\\n'\n"),
+                ),
+                1.0,
+            ),
         ):
             wrapper.write_bytes(wrapper_bytes)
             bootstrap.write_bytes(bootstrap_bytes)
             (runtime / "uv.lock").write_bytes(good_lock)
+            (runtime / "pyproject.toml").write_bytes(good_project)
             change()
             actual = asyncio.run(namespace["evaluate"](cfg, Session(env)))[0]
             assert actual == wanted, (name, actual, wanted)

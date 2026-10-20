@@ -12,6 +12,7 @@ artifact_include_files:
   - output/dos.npz
   - output/thermodynamics.npz
   - output/results.json
+artifact_omit_unreadable_files: true
 verify:
   environment_mode: separate
   image: {kind: container}

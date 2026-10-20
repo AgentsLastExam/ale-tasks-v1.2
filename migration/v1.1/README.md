@@ -906,9 +906,12 @@ Known migration issues under investigation:
   evaluator and ALE gave the protected reference document 1.0 with identical
   answers to all ten questions. Full ALE/QEMU untouched/reference-oracle
   validation scored 0/1 (`validate-6d592409`); the test used a local image
-  overlay and temporary provider workarounds. Published assets and the shared
-  image remain pending. Unlike v1.1, an unavailable or malformed Judge is an
-  infrastructure failure rather than an automatic zero score.
+  overlay and temporary provider workarounds. The oracle document was later
+  clean-pulled and hash-checked from private draft #107; see
+  [`reports/video-storyboard-asset-draft.md`](reports/video-storyboard-asset-draft.md).
+  Revalidation with this revision and the shared image remains pending. Unlike
+  v1.1, an unavailable or malformed Judge is an infrastructure failure rather
+  than an automatic zero score.
 
 - `robotics_blender_tabletop_reconstruction` retains the released scene-metrics
   extractor, deterministic scoring functions and visual-judge weighting. On the
@@ -991,8 +994,11 @@ Known migration issues under investigation:
   launcher, KiCad 10 CLI DRC and unchanged structural scorer. The release
   reference passes every structural check; a real KiCad 10 DRC in the local
   Windows probe found no violations or unconnected items. Full untouched/oracle
-  ALE validation passed 0/1 (`validate-1bbda150`); published assets, the shared image and a fresh
-  same-model comparison remain pending.
+  ALE validation passed 0/1 (`validate-1bbda150`). The oracle asset was later
+  clean-pulled and hash-checked from private draft #106; see
+  [`reports/pcb-layout-kicad-asset-draft.md`](reports/pcb-layout-kicad-asset-draft.md).
+  Validation with that revision, the final shared image and a fresh same-model
+  comparison remain pending.
 
 - `taxform_4_1` is a Windows VM draft for the selected release variant 1,
   with the original HTML/PDF form environment and unchanged field scorer.
@@ -1235,12 +1241,14 @@ Known migration issues under investigation:
   passed. A local reconstruction of all 41,773 input files has completed;
   the staged inputs share hard links with the migration cache and must be treated
   as immutable. Independent destination checksum and source metadata audits are
-  queued. Fourteen local comparisons using the frozen evaluator and ALE's
+  queued. Fifteen local comparisons using the frozen evaluator and ALE's
   separate-verifier capture and restore matched full, partial, missing, invalid,
-  linked and directory submissions, and missing or invalid reference errors.
-  These synthetic CSV cases use a local Sandbox test double and ALE PRs #15 and
-  #25, not a full container run. The probe reads both original scorer and
-  evaluator directly from the inventory's locked Git commit; all 14 synthetic
+  linked, unreadable and directory submissions, and missing or invalid reference
+  errors. The manifest opts into ALE PR #32 so an unreadable selected output
+  reaches the scorer as a zero, as in v1.1, instead of failing artifact capture.
+  These synthetic CSV cases use a local Sandbox test double and ALE PRs #15,
+  #25 and #32, not a full container run. The probe reads both original scorer and
+  evaluator directly from the inventory's locked Git commit; all 15 synthetic
   comparisons matched again using a local combined artifact engine. With
   `ALE_V11_SOURCE_REPO` pointing to a repository containing that commit, run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/idp_capture_probe.py`
@@ -1351,6 +1359,15 @@ Known migration issues under investigation:
   visual adapter and local artifact-selection engine patch. The revised adapter
   needs a new validation. The fixture does not establish scientific or
   judge-protocol equivalence.
+
+  `ALE_V11_SPATIAL_ASSET_SOURCE` can point to an already materialized Task on
+  the same filesystem. The materializer verifies the complete input and private
+  reference path sets and SHA-256 values, hard-links them into a clean Task, and
+  regenerates its oracle locally. Both trees share inodes and must remain
+  immutable; software wrappers must already have mode 755. Synthetic reuse,
+  corruption, unexpected-file, symlink and mode checks pass; a full local-source
+  reconstruction and Docker validation of this path remain pending. This avoids
+  another large data copy, but still reads every source file for its checksum.
 
 - `humanoid_wbc_policy_evaluation` is a Docker draft with the original eight
   case records, mjlab source and frozen CPU runtime, motion archives and policy
@@ -1633,6 +1650,11 @@ Known migration issues under investigation:
   a repository containing that commit, then run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/wsi_center_capture_probe.py`
   from the engine checkout.
+  The materializer can also reuse a local input tree, with explicit same-filesystem
+  hard-link opt-in to avoid copying the 3.04 GiB slide; see `image/README.source.md`.
+  Synthetic transport and cache-corruption checks passed, and all six earlier
+  staged files were rechecked against their pinned hashes. This does not validate
+  a new image build or asset publication.
 
 - `tms_marrow_cell_type_annotation_instance_1` is a Docker draft with the
   original 14,517-cell input, frozen runtime manifest, ontology, and unchanged
@@ -1976,7 +1998,7 @@ Known migration issues under investigation:
 
   The current draft captures only the input metadata and the six output paths
   read by the original scorer, preserving directory types and following selected
-  file links. Eleven local comparisons using the v1.1 entrypoint, its unchanged
+  file links. Twelve local comparisons using the v1.1 entrypoint, its unchanged
   NumPy 1.26.4 / pandas 2.3.3 scorer, and ALE's separate-verifier capture match
   scores for full, partial, missing, invalid, directory and linked inputs. This
   avoids copying unrelated task files and runtime caches during verification.
@@ -1995,6 +2017,13 @@ Known migration issues under investigation:
   the original ignores its return code. This is a known behavior difference,
   not a Docker validation. Running solver-controlled code alongside private
   reference assets would expose those assets, so no such change is made here.
+  With a valid locked wrapper, changing the project specification alone does
+  not change the frozen-lock score; a custom wrapper can also return a score
+  without a lock. Those cases rule out treating lock checks as a complete fix.
+  The ALE verifier now follows the original entrypoint when its scorer fails
+  or emits an invalid last line, and keeps a finite score when metrics contain
+  NaN, omitting only the non-JSON report. The new cases passed locally, not in
+  a complete Docker run.
   The frozen v1.1 scorer also awards 0.55 skill credit to an all-NaN
   prediction: Python's min/max clamp maps the NaN skill to 1. With an accepted
   CSV the result is 0.60. `migration/v1.1/tests/climate_nan_score_probe.py`
@@ -2063,6 +2092,21 @@ Known migration issues under investigation:
   behavior, but the scorer rejected the numerical arrays. The exact DOS-bin
   failure differs in the fresh run, so matching scores are not proof of full
   equivalence. Asset publication remains necessary.
+
+  The selected-file manifest now opts into ALE PR #32 to omit unreadable
+  outputs: the original evaluator catches a failed read and scores zero,
+  whereas artifact capture previously failed before verification. A malformed
+  scalar may also produce more than ALE's 64 KiB diagnostic limit; the wrapper
+  retains the original score and records a bounded failure sample in that case.
+  Eleven local comparisons of the pinned entrypoint, live verifier and restored artifacts
+  matched, including unreadable, missing, invalid, linked and numerical
+  mismatch cases. This uses a local Sandbox substitute and NumPy 2.5.4; the
+  verifier image uses 2.4.4. Selection and missing-root capture require ALE
+  PRs #15 and #25. Full container validation of the new manifest and a fresh
+  same-agent comparison remain pending. Run
+  `migration/v1.1/tests/phonon_capture_probe.py` from an ALE engine containing
+  PR #32 with `ALE_V11_SOURCE_REPO` set to the frozen source and
+  `ALE_V11_SCIENTIFIC_SITE_PACKAGES` to a NumPy installation.
 
 - `abm_hangzhou_metro` carries the original AFC, GIS and network inputs and
   public-model scorer. The task-local materializer reconstructs all 12 visible
@@ -2800,6 +2844,10 @@ Known migration issues under investigation:
   explicitly prohibits network access, which the Docker policy enforces; the
   original VM's enforcement is unverified. Asset publication and a fresh
   same-agent comparison remain.
+  Fifteen synthetic local source, verifier and artifact-capture comparisons
+  matched for full and partial credit, missing, malformed and linked inputs.
+  `tests/privacy_capture_probe.py` reads the evaluator and scorer directly from
+  the frozen source commit; it does not exercise the actual container.
 - `scene2_resample` is a Linux VM draft that retains the original scorer,
   staged inputs and Slicer 5.0.3 container. A local QEMU probe starts the Slicer
   window with the three expected volumes; it logs the same MONAILabel extension

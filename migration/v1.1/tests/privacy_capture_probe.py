@@ -28,10 +28,17 @@ actual = subprocess.check_output(
 ).strip()
 if actual != expected:
     raise ValueError("Source checkout does not match the frozen v1.1 commit")
-source = source_repo / "tasks/business_finance/llm_ecosystem_privacy_audit_realdata_1"
-original_scorer = source / "scripts/score_outputs.py"
+source_prefix = "tasks/business_finance/llm_ecosystem_privacy_audit_realdata_1"
+
+
+def source_file(name):
+    return subprocess.check_output(
+        ["git", "-C", str(source_repo), "show", f"{expected}:{source_prefix}/{name}"]
+    )
+
+
 migrated_scorer = task / "verify/score_outputs.py"
-if original_scorer.read_bytes() != migrated_scorer.read_bytes():
+if source_file("scripts/score_outputs.py") != migrated_scorer.read_bytes():
     raise ValueError("Privacy scorer differs from the frozen release")
 
 spec = importlib.util.spec_from_file_location("score_outputs", migrated_scorer)
@@ -44,7 +51,7 @@ spec = importlib.util.spec_from_file_location(
 verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
-tree = ast.parse((source / "main.py").read_text())
+tree = ast.parse(source_file("main.py"))
 names = {"_decode", "evaluate"}
 functions = [
     node
@@ -72,7 +79,7 @@ namespace = {
     "score_submission": scorer.score_submission,
     "zero_report": scorer.zero_report,
 }
-exec(compile(module, str(source / "main.py"), "exec"), namespace)  # noqa: S102
+exec(compile(module, "frozen-v1.1-main.py", "exec"), namespace)  # noqa: S102
 
 
 class Sandbox:

@@ -77,23 +77,17 @@ class Sandbox:
         self.interface = self
 
     async def exec(self, argv, **_kwargs):
-        process = await asyncio.create_subprocess_exec(
-            *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+        process = subprocess.run(argv, capture_output=True, text=True, timeout=30)
         return SimpleNamespace(
-            ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
+            ok=process.returncode == 0, stdout=process.stdout, stderr=process.stderr
         )
 
     async def run_command(self, command, **_kwargs):
-        process = await asyncio.create_subprocess_shell(
-            command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+        process = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30)
         return {
             "return_code": process.returncode,
-            "stdout": stdout.decode(),
-            "stderr": stderr.decode(),
+            "stdout": process.stdout,
+            "stderr": process.stderr,
         }
 
     async def download_dir(self, source, target):
@@ -174,7 +168,11 @@ async def check_case(name, mutate, expected_outcome):
         except Exception as exc:
             original = ("error", type(exc).__name__)
         sink = _Artifacts(temp / "run")
-        await sink.collect(sandbox, str(base), "base", includes=("output/Final_Output.csv",))
+        manifest = yaml.safe_load((task / "task.yaml").read_text())
+        await sink.collect(
+            sandbox, str(base), "base", includes=tuple(manifest["artifact_include_files"]),
+            omit_unreadable_files=manifest.get("artifact_omit_unreadable_files", False),
+        )
         shutil.rmtree(base, ignore_errors=True)
         (base / "output").mkdir(parents=True)
         (base / "stale.txt").write_text("must disappear")
@@ -260,6 +258,7 @@ async def main():
             ("score", 1.0),
         ),
         ("selected output is a directory", directory_output, ("score", 0.0)),
+        ("unreadable output", lambda b, o, r: (o / "Final_Output.csv").chmod(0), ("score", 0.0)),
         ("linked output", linked_output, ("score", 1.0)),
     ]
     for case in cases:

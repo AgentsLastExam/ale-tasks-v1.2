@@ -10,6 +10,20 @@ Ardour disabled, on a small linked-media fixture. A valid positive fixture,
 full ALE validation, other symlink cases and same-model parity are still
 outstanding.
 
+The retained v1.1 variant-0 Codex/atlas-alpha runs scored 0.5002573211114025
+on QEMU (`20261017_060125`) and 0.5086389440712239 on GCloud
+(`20261018_013940`), against release task revision
+`sha256:6021a19e9fa20026561237dd275af5ac1d0a0d6a9356fd07b0b4f79690caff4e`.
+Their `eval_result.json` files record successful evaluation, but their event
+logs say `output_gather_skipped` because `output_path_unconfigured`; the local
+`output/` directories are empty. The QEMU trajectory calls its repair partial;
+the GCloud trajectory describes a General MIDI replacement, 21 rendered stems,
+and a mix. These trajectories include build/export commands, but the actual
+evaluated projects, stems, and mix were not retained and have not been replayed.
+Neither score is full credit, and neither log by itself supplies an oracle.
+The evaluator also checks the native reopened project and independently rendered
+stems, so the private reference WAVs alone are not a complete valid fixture.
+
 To repeat the small capture/restore comparison, run the following from an ALE
 checkout with the directory-selection and missing-root changes, pointing to
 this task repository and the frozen v1.1 source checkout:

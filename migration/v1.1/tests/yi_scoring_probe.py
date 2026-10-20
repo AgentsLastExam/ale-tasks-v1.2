@@ -5,10 +5,12 @@ This checks scoring and read failures, not Windows artifact capture or VM setup.
 
 import ast
 import asyncio
+import hashlib
 import importlib.util
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,8 +28,16 @@ actual = subprocess.check_output(
 ).strip()
 if actual != expected:
     raise ValueError("Source checkout does not match the frozen v1.1 commit")
-source = source_repo / "tasks/education_info/yi_manuscript_translation_1"
-if (source / "scripts/score_outputs.py").read_bytes() != (
+source = "tasks/education_info/yi_manuscript_translation_1"
+
+
+def source_file(name):
+    return subprocess.check_output(
+        ["git", "-C", str(source_repo), "show", f"{expected}:{source}/{name}"]
+    )
+
+
+if source_file("scripts/score_outputs.py") != (
     task / "verify/score_outputs.py"
 ).read_bytes():
     raise ValueError("Yi scorer differs from the frozen release")
@@ -42,7 +52,7 @@ spec = importlib.util.spec_from_file_location("yi_verify", task / "verify/verify
 verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
-tree = ast.parse((source / "main.py").read_text())
+tree = ast.parse(source_file("main.py"))
 evaluate = next(
     n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "evaluate"
 )
@@ -64,7 +74,7 @@ namespace = {
     "json": json,
     "evaluate_submission": scorer.evaluate_submission,
 }
-exec(compile(module, str(source / "main.py"), "exec"), namespace)  # noqa: S102
+exec(compile(module, "frozen-v1.1-yi-main.py", "exec"), namespace)  # noqa: S102
 
 
 class Session:
@@ -72,7 +82,7 @@ class Session:
         return Path(path).read_bytes()
 
 
-async def run_case(name, mutate, expected_result):
+async def run_case(name, mutate, expected_result, asset_task=None):
     with tempfile.TemporaryDirectory(
         prefix="yi-score-probe-", dir="/dev/shm"
     ) as directory:
@@ -81,21 +91,25 @@ async def run_case(name, mutate, expected_result):
         reference = temp / "reference"
         output.mkdir(parents=True)
         reference.mkdir()
-        bbox = '{"x1": 1, "y1": 1, "x2": 3, "y2": 3}'
-        (output / "bounding_box.json").write_text(bbox)
-        (output / "report.txt").write_text(
-            "EXAMINATION\nlogosyllabic\nSOURCE IMAGE\nimage\nTECHNIQUE\n"
-            "inspection\nIDENTIFICATION OF TARGET CHARACTER POSITION\nfirst third\n"
-            "REFERENCE MATERIALS CONSULTED\n01_source\nTRANSLATION\nwater\n"
-            "IMPRESSION\nnoi33\n"
-        )
-        (reference / "reference_bbox.json").write_text(bbox)
-        (reference / "ground_truth.json").write_text(
-            '{"accepted_translation_terms": ["water"], "supported_material_terms": ["water"]}'
-        )
-        (reference / "reference_materials_snapshot.json").write_text(
-            '{"text": "water"}'
-        )
+        if asset_task is not None:
+            for filename in ("bounding_box.json", "report.txt"):
+                shutil.copyfile(asset_task / "oracle/assets" / filename, output / filename)
+            for filename in ("reference_bbox.json", "ground_truth.json", "reference_materials_snapshot.json"):
+                shutil.copyfile(asset_task / "verify/assets" / filename, reference / filename)
+        else:
+            bbox = '{"x1": 1, "y1": 1, "x2": 3, "y2": 3}'
+            (output / "bounding_box.json").write_text(bbox)
+            (output / "report.txt").write_text(
+                "EXAMINATION\nlogosyllabic\nSOURCE IMAGE\nimage\nTECHNIQUE\n"
+                "inspection\nIDENTIFICATION OF TARGET CHARACTER POSITION\nfirst third\n"
+                "REFERENCE MATERIALS CONSULTED\n01_source\nTRANSLATION\nwater\n"
+                "IMPRESSION\nnoi33\n"
+            )
+            (reference / "reference_bbox.json").write_text(bbox)
+            (reference / "ground_truth.json").write_text(
+                '{"accepted_translation_terms": ["water"], "supported_material_terms": ["water"]}'
+            )
+            (reference / "reference_materials_snapshot.json").write_text('{"text": "water"}')
         mutate(output, reference)
         cfg = SimpleNamespace(
             metadata={
@@ -191,6 +205,28 @@ async def main():
     ]
     for case in cases:
         await run_case(*case)
+    if asset_path := os.environ.get("ALE_V11_YI_ASSET_TASK"):
+        assets = Path(asset_path).resolve(strict=True)
+        hashes = {
+            "verify/assets/ground_truth.json": "b1722836bf613fe2f3ab1f03d2f2d3e7b98d600c859741d8c794772e85e4b06f",
+            "verify/assets/reference_bbox.json": "60af73c738508d2750fd0586d6ec4dc69c195af0cc8d41e65b22cfb1c0101616",
+            "verify/assets/reference_materials_snapshot.json": "7157dab771e8d4b7ae7178586370238fa9aba120df4f7309ec303e09112739b8",
+            "oracle/assets/bounding_box.json": "60af73c738508d2750fd0586d6ec4dc69c195af0cc8d41e65b22cfb1c0101616",
+            "oracle/assets/report.txt": "80a129266f69d39c00395a986599952a344101534c7b2b77876cab6e19f538ac",
+        }
+        for name, digest in hashes.items():
+            path = assets / name
+            if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Yi asset hash mismatch: {name}")
+            if path.stat().st_mode & 0o111:
+                raise ValueError(f"Unexpected executable Yi asset: {name}")
+        await run_case("draft #47 oracle", lambda o, r: None, ("score", 1.0), assets)
+        await run_case("draft #47 missing report", lambda o, r: (o / "report.txt").unlink(), ("score", 0.0), assets)
+        await run_case(
+            "draft #47 wrong bbox",
+            lambda o, r: (o / "bounding_box.json").write_text('{"x1":9999,"y1":9999,"x2":10000,"y2":10000}'),
+            ("score", 0.5), assets,
+        )
 
 
 asyncio.run(main())

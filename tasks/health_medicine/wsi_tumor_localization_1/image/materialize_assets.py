@@ -28,6 +28,23 @@ def digest(path: Path) -> str:
     return value.hexdigest()
 
 
+def stage_local_input(source_root: Path, relative: str, target: Path, *, link: bool) -> None:
+    """Reuse a local release input; hard links are an explicit space-saving opt-in."""
+    source = source_root / relative
+    for path in (source, *source.relative_to(source_root).parents):
+        candidate = path if path.is_absolute() else source_root / path
+        if candidate.is_symlink():
+            raise ValueError(f"Unexpected symlink in local input: {relative}")
+    if not source.is_file():
+        raise ValueError(f"Missing or non-regular local input: {relative}")
+    if link:
+        # The cache and the staged input now share an inode. Neither may be
+        # modified until the image is built; do not chmod or rewrite it here.
+        os.link(source, target, follow_symlinks=False)
+    else:
+        subprocess.run(["cp", "--reflink=auto", "--", str(source), str(target)], check=True)
+
+
 def main() -> None:
     image = Path(__file__).resolve().parent
     task = image.parent
@@ -47,6 +64,13 @@ def main() -> None:
     }
     if set(manifest["inputs"]) != expected_inputs:
         raise ValueError("Unexpected input list")
+    local_input = os.environ.get("ALE_V11_WSI_INPUT_DIR")
+    link_setting = os.environ.get("ALE_V11_WSI_LINK_INPUTS", "0")
+    if link_setting not in {"0", "1"} or (link_setting == "1" and not local_input):
+        raise ValueError("ALE_V11_WSI_LINK_INPUTS=1 requires ALE_V11_WSI_INPUT_DIR")
+    input_root = Path(local_input).resolve(strict=True) if local_input else None
+    if input_root is not None and not input_root.is_dir():
+        raise ValueError("ALE_V11_WSI_INPUT_DIR must be a directory")
 
     with tempfile.TemporaryDirectory(prefix=".wsi-assets-", dir=task) as directory:
         staging = Path(directory)
@@ -58,13 +82,17 @@ def main() -> None:
         for relative, expected in manifest["inputs"].items():
             target = image_assets / "input" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            print(f"Downloading input/{relative}", flush=True)
-            with target.open("wb") as output:
-                subprocess.run(
-                    ["gcloud", "storage", "cat", RELEASE + "input/" + relative],
-                    stdout=output,
-                    check=True,
-                )
+            if input_root is not None:
+                print(f"Staging local input/{relative}", flush=True)
+                stage_local_input(input_root, relative, target, link=link_setting == "1")
+            else:
+                print(f"Downloading input/{relative}", flush=True)
+                with target.open("wb") as output:
+                    subprocess.run(
+                        ["gcloud", "storage", "cat", RELEASE + "input/" + relative],
+                        stdout=output,
+                        check=True,
+                    )
             if digest(target) != expected:
                 raise ValueError(f"SHA-256 mismatch for input/{relative}")
 
