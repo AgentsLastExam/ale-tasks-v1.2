@@ -137,12 +137,13 @@ check stubbed the unavailable v1.1 harness and scorer imports to load its prompt
 These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
 For Yi manuscript, KiCad navswitch, CRF mapping, Amber, CFR, American option
-pricing, Gillespie, aerospace, molecular structure, ZDOCK, AGORA and Heisenberg,
-the rendered ALE instructions also match the original index-zero prompts after
-task-root relocation. Amber differs only in trailing newlines; the comparison
-renders its ALE template parameters before comparing. The aerospace prompt loads
-with a scorer stub because SciPy is absent from the source framework environment.
-This does not check image contents or agent behavior. `tests/selected_prompt_probe.py`
+pricing, Gillespie, aerospace, molecular structure, ZDOCK, AGORA, Heisenberg,
+recommender, cell tracking, Atwood and arbitration fees, the rendered ALE
+instructions also match the original index-zero prompts after task-root
+relocation. Amber differs only in trailing newlines; the comparison renders its
+ALE template parameters before comparing. The aerospace prompt loads with a
+scorer stub because SciPy is absent from the source framework environment. This
+does not check image contents or agent behavior. `tests/selected_prompt_probe.py`
 repeats these checks in the v1.1 Python environment with `ALE_V11_SOURCE_REPO`
 and `ALE_V11_ENGINE_REPO` pointing to the frozen source and compatible engine.
 
