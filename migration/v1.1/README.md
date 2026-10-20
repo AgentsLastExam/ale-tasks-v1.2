@@ -2109,7 +2109,11 @@ Known migration issues under investigation:
   the release data and a hash-pinned, reproducible [R runtime archive](runtime/r453-mask/README.md).
   The rebuilt runtime matches the qualified files except for the R licence text,
   which now comes from the source VM. Clean-image validation, private task-asset
-  publication and a fresh same-agent comparison remain required.
+  publication and a fresh same-agent comparison remain required. The experimental
+  source-built R recipe previously failed ALE lint because its final stage inherited
+  an intermediate stage. Its final stage now starts from ALE's base image and uses
+  the same pinned R installer as the build stage; a staged source recipe passes
+  lint. This change has not yet been built or validated.
 - `nhanes_confounder_sensitivity_analysis` retains the original input bytes,
   locked Python environment and weighted scorer. Untouched/oracle validation
   passed 0/1 (`validate-c5ae4bc6`). The historical agent's reconstructed analysis

@@ -19,6 +19,8 @@ docker build -f image/Dockerfile.source image
 archives. Present archives are hash checked and hard linked where possible;
 missing archives are downloaded, and corrupt cached archives fail the build.
 Input, verifier and oracle assets remain separated. The multi-stage recipe
-keeps the compiler and source archives out of the final image. Its complete
+keeps the compiler and source archives out of the final image. Both runtime
+stages install the same pinned R base with `install-source-r-runtime.sh`; the
+final stage starts directly from ALE's base image. Its complete
 image build, original analysis replay, ALE validation and fresh same-agent
 comparison are still required before replacing `Dockerfile`.
