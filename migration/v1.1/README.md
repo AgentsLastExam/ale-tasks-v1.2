@@ -153,7 +153,13 @@ untouched/oracle 0/1 check on the same class of runner
 The test used Task snapshot `79f9c93`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`
 and 17 files from draft #25, replacing the default Dockerfile only in the test
 copy. Its oracle copies protected answers; the check does not establish Python
-runtime or same-agent equivalence. The default remains the VM-derived runtime.
+runtime or same-agent equivalence. A follow-up built both the default and
+source-derived images and compared interpreter behavior
+([run 39423510455](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39423510455)).
+Both report Python 3.12.13, but the source build exposes `tkinter` where the VM
+runtime does not, changes the Python prefix and search paths, and differs in
+build options including shared-library support. That parity probe failed; the
+default remains the VM-derived runtime and a fresh same-agent comparison remains.
 
 Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
 `4cfe7d2`, the same engine snapshot and asset drafts #56 and #23 respectively
