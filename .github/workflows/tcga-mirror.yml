@@ -1,0 +1,29 @@
+name: v1.1 TCGA signed snapshot mirror probe
+on:
+  push:
+    branches: [validation/v11-tcga-mirror-dc1cc55-20261020]
+permissions:
+  contents: read
+jobs:
+  apt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build using snapshot-signed indexes and the Ubuntu package mirror
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          task = Path('tasks/health_medicine/healthcare_tcga_luad_survival_kras/image')
+          dockerfile = (task/'Dockerfile').read_text().split('COPY r-packages.lock.json')[0]
+          before = '&& apt-get update -o Acquire::Check-Valid-Until=false \\\n    && apt-get install -y --no-install-recommends curl ca-certificates'
+          after = '''&& for attempt in 1 2 3 4 5; do \\\n         if apt-get update -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any; then break; fi; \\\n         if [ "$attempt" -eq 5 ]; then exit 1; fi; sleep "$((attempt * 10))"; \\\n       done \\\n    && sed -i 's|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|https://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list \\\n    && for f in /var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20260918T000000Z_*; do \\\n         test -f "$f" || continue; name=${f##*/}; mv "$f" "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_${name#snapshot.ubuntu.com_ubuntu_20260918T000000Z_}"; \\\n       done \\\n    && apt-cache policy libnlopt0 libtiff5-dev \\\n    && apt-get install -y --no-install-recommends curl ca-certificates'''
+          if dockerfile.count(before) != 1: raise SystemExit('Unexpected source Dockerfile')
+          dockerfile = dockerfile.replace(before, after)
+          Path(os.environ['RUNNER_TEMP'],'Dockerfile').write_text(dockerfile)
+          PY
+          docker build --progress=plain -t tcga-snapshot-mirror-probe -f "$RUNNER_TEMP/Dockerfile" tasks/health_medicine/healthcare_tcga_luad_survival_kras/image
