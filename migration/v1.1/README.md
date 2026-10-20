@@ -115,6 +115,20 @@ and immutable task-scoped asset drafts. Test-only CPU limits were reduced from
 four to two on an 8 GiB host. These checks do not establish full-resource
 behavior or replace fresh same-agent comparisons.
 
+A hosted run with Task source `4e13b57` and the same engine snapshot completed
+real-asset 0/1 checks for Basel, employee agent, legal M&A and SSE trading
+([run 39416869717](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39416869717)).
+The historical `cp_test_gen_1` generator scored 0.7, matching its earlier VM
+result; ALE marked the workflow failed because its oracle check requires 1.0.
+These were 2-CPU checks on an 8-GiB host; repeated time-limited comparisons at
+the declared resources and same-agent comparisons remain.
+
+Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
+`4cfe7d2`, the same engine snapshot and asset drafts #56 and #23 respectively
+([run 39417485246](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39417485246)).
+The runner used 2 CPUs and had 8 GiB of RAM. These scorer checks do not establish
+full-resource or same-agent equivalence; the Amber oracle copies reference files.
+
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
 The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine
@@ -1244,10 +1258,10 @@ Known migration issues under investigation:
   does not independently run the workflow. The numerical probe predates the
   clean rebuild. The verifier now also follows the original missing-reference
   and file-listing semantics; eleven local original-versus-migrated scoring
-  cases match. The private asset draft was pulled and hash checked, but its
-  pull inherited extra write permissions; it needs an ALE #31 pull and Docker
-  validation with the current verifier. No comparable v1.1 Astra-high baseline
-  is listed; a fresh same-model execution remains open.
+  cases match. A replacement private asset draft was pulled with all hashes and
+  manifest executable bits checked; the current verifier passed 0/1 with that
+  draft on a reduced-resource hosted runner. No comparable v1.1 Astra-high
+  baseline is listed; full-resource and fresh same-model execution remain open.
 
 - `celegans_neuron_tracking` is a Docker draft for the release-selected 137
   recording. The 1.6 GB HDF5 input, frozen POINTS sources, runtime lock and
@@ -2185,7 +2199,8 @@ Known migration issues under investigation:
   migrated verdict aggregation agree across 1,000 generated cases. A clean Task
   copy reconstructs both visible inputs and the encrypted original judge, and
   extracts the exact historical generator from hash-pinned VM telemetry. Running
-  all 50 seeds in ALE produced 0.7, matching the VM (`validate-6e3128ff`). An
+  all 50 seeds in ALE produced 0.7, matching the VM (`validate-6e3128ff`) and a
+  subsequent reduced-resource hosted check with the private draft. An
   earlier local oracle file contained two additional targeted test cases; it has
   been replaced with the exact historical source, and is not used as baseline
   evidence. The historical solution is partial-credit, so ALE correctly fails the
