@@ -179,6 +179,14 @@ otherwise unchanged, but clean rebuilds and task-level parity checks of this
 revision remain pending; earlier validation results refer to the previous
 Dockerfiles. Existing images and build caches do not shrink automatically.
 
+All 78 v1.1 Dockerfiles use `COPY --chown=user:user`; 76 also run a recursive
+`chown -R user:user`. The recursive operation can duplicate copied filesystem
+data in an image layer and make builds substantially slower. Some Tasks also
+create or install files after copying, so this count is an audit lead, not proof
+that a blanket removal is safe. For each candidate, compare the resulting file
+owners, permissions, links and Task behavior before using a more selective
+ownership change. No cross-Task ownership change has yet been validated.
+
 The MERFISH and FDS drafts now mount their pinned CPython archives during the
 build, and the prostate IMRT draft mounts its checksum-pinned matRad download
 from a separate build stage. This avoids copying the installer archives into the
