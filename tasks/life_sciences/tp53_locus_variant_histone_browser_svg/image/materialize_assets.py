@@ -9,7 +9,6 @@ import math
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +30,6 @@ def download(source: str, expected: str, output: Path) -> None:
         if source.startswith("gs://"):
             subprocess.run(["gcloud", "storage", "cat", source], check=True, stdout=destination)
         elif source.startswith((
-            "https://github.com/astral-sh/uv/releases/download/",
             "https://mirror.cs.uchicago.edu/google-chrome/pool/main/g/google-chrome-stable/",
         )):
             with urllib.request.urlopen(source, timeout=120) as response:
@@ -128,14 +126,7 @@ def main() -> None:
             output.parent.mkdir(parents=True, exist_ok=True)
             source = files[asset["source"]]
             asset_format = asset.get("format")
-            if asset_format == "tar.gz":
-                with tarfile.open(source, mode="r:gz") as archive:
-                    member = archive.getmember(asset["member"])
-                    if not member.isfile() or (stream := archive.extractfile(member)) is None:
-                        raise ValueError("Unexpected uv archive member")
-                    with stream, output.open("wb") as target:
-                        shutil.copyfileobj(stream, target)
-            elif asset_format == "7z":
+            if asset_format == "7z":
                 member = asset["member"]
                 if Path(member).name != member or member in {".", ".."}:
                     raise ValueError("Unexpected reference archive member")
