@@ -1482,8 +1482,17 @@ Known migration issues under investigation:
   returned untouched 0 and replay 0.625 (`validate-a32b89a9`, engine `f9911a4`
   plus the local validation patch), with identical per-question results to the
   earlier ALE trial. This remains a partial-credit replay, so validation fails
-  its full-score oracle requirement.
-  Task assets are unpublished.
+  its full-score oracle requirement. Private
+  [draft #96](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/96)
+  contains the 11 inputs, 15 protected references and partial-credit replay;
+  all 27 files were clean-pulled and hash-checked. The solver and verifier now
+  fetch the pinned Blender archive during build and share that image layer.
+  A hosted comparison matched the old and new Blender runtime file contents,
+  types, modes and ownership, the solver package versions and apt auto/manual
+  state, and the solver/verifier shared layers
+  ([run 39499415075](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39499415075)).
+  This is an image comparison, not a full Judge or same-agent validation.
+  The full-score oracle and final asset publication remain open.
 
 - `wsi_tumor_localization_1` is a Docker draft for the release-selected
   `center_point` variant. Its 3.04 GiB slide and navigation helper match the

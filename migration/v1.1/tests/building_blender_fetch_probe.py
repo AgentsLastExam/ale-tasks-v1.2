@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import io
+import json
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +14,7 @@ if source.read_bytes() != (root / 'verify/download_blender.py').read_bytes():
 spec = importlib.util.spec_from_file_location('blender_download', source)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+assert module.SHA256 == json.loads((root / 'image/asset-sources.json').read_text())['blender_sha256']
 valid = b'fixture Blender archive'
 urls = []
 

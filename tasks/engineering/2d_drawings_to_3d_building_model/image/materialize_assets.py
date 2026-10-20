@@ -1,15 +1,12 @@
-"""Rebuild the drawing task's inputs, runtime, reference and replay fixture."""
+"""Rebuild the drawing task's inputs, reference and partial replay fixture."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 import py7zr
@@ -20,18 +17,6 @@ HISTORICAL = (
     "engineering__2d_drawings_to_3d_building_model/v0/20261013_064128/"
     "origin_log/codex/work/build_model.py"
 )
-BLENDER_MIRRORS = (
-    (
-        "https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5/"
-        "blender-4.5.1-linux-x64.tar.xz"
-    ),
-    (
-        "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/"
-        "blender-4.5.1-linux-x64.tar.xz"
-    ),
-)
-
-
 def digest(path: Path) -> str:
     value = hashlib.sha256()
     with path.open("rb") as stream:
@@ -90,27 +75,6 @@ def main() -> None:
                 )
             if digest(target) != item["sha256"]:
                 raise ValueError(f"SHA-256 mismatch for input/{relative}")
-
-        blender = image_assets / "blender-4.5.1-linux-x64.tar.xz"
-        for url in BLENDER_MIRRORS:
-            print(f"Downloading Blender from {url}", flush=True)
-            try:
-                with (
-                    urllib.request.urlopen(url, timeout=120) as response,
-                    blender.open("wb") as output,
-                ):
-                    shutil.copyfileobj(response, output, length=1024 * 1024)
-                if digest(blender) != manifest["blender_sha256"]:
-                    raise ValueError("Blender archive SHA-256 mismatch")
-                break
-            except (OSError, urllib.error.URLError):
-                blender.unlink(missing_ok=True)
-        else:
-            raise RuntimeError("Unable to download the Blender archive")
-        try:
-            os.link(blender, verify_assets / blender.name)
-        except OSError:
-            shutil.copyfile(blender, verify_assets / blender.name)
 
         reference = staging / "reference.7z"
         print("Downloading protected reference", flush=True)
