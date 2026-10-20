@@ -1708,7 +1708,15 @@ Known migration issues under investigation:
   sources. A clean copy passed untouched/reference-copying oracle validation 0/1
   (`validate-f80d5817`); this checks scoring rather than independently producing
   predictions. Its private asset draft was pulled and checked; the pulled assets
-  need current-engine container validation and a fresh same-agent run.
+  need current-engine container validation and a fresh same-agent run. Fifteen
+  local original-evaluator, verifier and capture comparisons match for positive
+  and partial scores, missing or invalid files, directory substitutions, check
+  order and a linked prediction. Scored cases also match the original diagnostic
+  payload. These use pinned release fixtures and a local Sandbox substitute, not
+  Docker or an independent solver; they require ALE PRs #15, #25 and #26. With
+  `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` pointing to the frozen source
+  and combined engine, run `python migration/v1.1/tests/obermeyer_capture_probe.py`
+  with the staged assets.
 
 - `healthcare_sap_group_sequential_nsclc` stages the original R 4.5.3 runtime,
   task inputs and required R library closure with the unchanged scorer. A replay
