@@ -22,15 +22,6 @@
       "sha256": "341bc1bec8d5f80c370f2f6468de82e9298ec9305c932f668c0e3b370b6fa0d9"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/zdock_v4_reference_output.csv",
       "source": "gs://ale-data-public/v1.1/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/reference.7z",
       "sha256": "e6c488f93523d362306a64c56537ef61c03d3688471a0046c2103437df26bf0e",

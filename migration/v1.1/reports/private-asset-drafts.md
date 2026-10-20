@@ -122,13 +122,15 @@ is a scorer-derived fixture, not an independent analysis. Earlier Docker and
 agent checks used locally staged assets; this pulled revision still needs
 container validation.
 
-The molecular-structure and ZDOCK drafts pair with Task source
-`fc32ec49eb39b51f42b385dd20f0c8afb0cb7b92`, whose Task files match the current
-repository. Clean pulls matched all 62 molecular and six ZDOCK pinned asset
-hashes and executable bits. ZDOCK's four solver inputs were mode 0600 in the
-prior local staging and 0644 after the Git pull; Git preserves only executable
-bits. Earlier Docker and agent checks used local assets, so these pulled
-revisions require container validation.
+The molecular-structure and ZDOCK drafts pair with the earlier Task source
+`fc32ec49eb39b51f42b385dd20f0c8afb0cb7b92`. Clean pulls matched all 62 molecular
+and six ZDOCK pinned asset hashes and executable bits. ZDOCK's four solver
+inputs were mode 0600 in the prior local staging and 0644 after the Git pull;
+Git preserves only executable bits. The current ZDOCK Dockerfile obtains the
+same uv executable from a hash-checked release during build; draft #32 still
+contains the obsolete uv asset and must be replaced by a new draft with the
+five remaining files. Its hosted pilot checked those five files and scored 0/1
+with reduced CPU limits; full-resource validation and a new agent run remain.
 
 The five drafts #33–#37 pair with Task source
 `bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match the current

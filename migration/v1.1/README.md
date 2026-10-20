@@ -73,6 +73,18 @@ in a separate hosted run
 against the same Task and engine commits. They do not download actual release
 assets or establish that the real per-Task images build or run.
 
+Five real Docker Tasks also completed untouched/oracle validation 0/1 on hosted
+runners: American option pricing, A/B analysis, particle filtering, ranking and
+Obermeyer ([run 39411675956](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39411675956)).
+The run used Task snapshot `39ae81a6370fcc40684bc1a458e4c26bb818eed5`, engine
+`4f646e21a0f71caa35ee4bc0db8faa4b990f8897`, and hash-checked files from the
+individual private asset drafts. Each test copy reduced its declared CPU limit
+from four to two to fit the runner; the host had 8 GiB of RAM. The workflow was
+marked failed because its extra result assertion rejected the additional
+`v1_1_score` key even though ALE reported 0/1; a separate uv binary probe also
+failed as described below, and CFR had a real verifier failure. These results do
+not replace validation with the original resource limits or a same-agent run.
+
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
 The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine
@@ -2194,6 +2206,17 @@ Known migration issues under investigation:
   (`validate-cecb1f90`). A clean Task copy reconstructed the input files, the
   byte-identical uv executable and the encrypted reference from hash-pinned
   upstream archives; its validation also passed 0/1 (`validate-201f70ea`).
+  Its Dockerfile now rebuilds that same uv binary from the official release,
+  checking both archive and executable hashes, rather than staging it as a
+  57 MiB Task asset. A hosted synthetic experiment reused this layer between
+  two images ([run 39411877428](https://github.com/AgentsLastExam/ale/actions/runs/39411877428));
+  the official uv container's binary at the same version has a different hash
+  and is not substituted. A real ZDOCK pilot with the new install step and the
+  other five assets from draft #32 passed untouched/oracle 0/1
+  ([run 39412340298](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39412340298)).
+  The pilot used two CPUs and an 8 GiB host rather than the declared four CPUs
+  and 16 GiB; validation at the original limits and a new asset draft without
+  the unused uv file remain necessary.
   The historical solver is retained as the oracle. A fresh Codex/Astra-high
   Docker run scored 1.0, matching the VM, and matched the reconstructed historical
   per-pose values and ranks; see `reports/initial-codex-astra-high.md`. This local
@@ -2719,15 +2742,20 @@ Known migration issues under investigation:
   needed. The archived and fresh Docker Codex trials both
   scored 1, but bootstrapped their Python runtimes differently. The current
   Dockerfile removes the Python 3.12 NumPy copy absent from the historical VM
-  import, while retaining the Python 3.10 installation. Rebuilding and checking
-  the offline runtime and current scoring are pending. Authorized
+  import, while retaining the Python 3.10 installation. Its shared verifier
+  consequently failed to import NumPy in a hosted test. The separate verifier
+  now installs NumPy 1.26.4 without changing the solver environment; a hosted
+  pilot reproduced the import failure and then passed untouched/oracle 0/1 with
+  that verifier ([run 39412340298](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39412340298)).
+  The pilot reduced solver CPUs to two and ran on an 8 GiB host. Validation at
+  the declared resources and checking the offline runtime remain pending. Authorized
   Google Cloud access is needed for reconstruction. Its private asset draft
   was pulled and checked; current-revision Docker validation remains necessary.
   Fifteen local comparisons of the original evaluator and ALE capture match
   full, partial and gated scores, invalid JSON and encoding, missing or linked
   files and a missing root. They use the pinned historical solver reproduction
-  and original reference as scoring fixtures, host NumPy 2.5.4 and a local
-  Sandbox substitute, not Docker; the image uses NumPy 1.26.4. Selected-file and
+  and original reference as scoring fixtures, NumPy 1.26.4 and a local Sandbox
+  substitute, not Docker. Selected-file and
   missing-root capture require ALE PRs #15 and #25. With `ALE_V11_SOURCE_REPO`
   and `ALE_V11_ENGINE_REPO` pointing to the frozen source and combined engine,
   run `python migration/v1.1/tests/cfr_capture_probe.py` with staged assets.
