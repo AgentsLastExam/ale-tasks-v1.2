@@ -2713,8 +2713,14 @@ Known migration issues under investigation:
   report for trajectory and scoring details. A private asset draft has now been
   pulled at its immutable revision; all 13 files matched the pinned inputs and
   generated oracle hashes and executable bits. The hosted pilot above validated
-  the pulled asset contents and shared uv layer with reduced resources; the
-  replacement draft and full-resource validation remain.
+  the pulled asset contents and shared uv layer with reduced resources. With the
+  replacement draft #54, a hosted ALE run captured the historical report
+  reconstructed from agent telemetry and scored it 0.33111111111111113, matching
+  the VM; its scorer diagnostics matched an independent replay of the original
+  scorer on that reconstructed report
+  ([run 39475929024](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39475929024)).
+  This partial-credit report is not an oracle solution. Full-resource validation
+  and a fresh agent comparison using the released assets remain.
 - `tp53_locus_variant_histone_browser_svg` covers the release-selected `base`
   variant.
   The original input bytes and scorer are preserved; positive/negative fixtures

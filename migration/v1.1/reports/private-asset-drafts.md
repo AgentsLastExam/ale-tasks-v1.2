@@ -397,7 +397,14 @@ executable bits, including their generated scorer fixtures, and omitted uv. A
 hosted pilot used the same files from drafts #30 and #24 and scored 0/1 after
 building the hash-checked uv release into each image. The pilot reduced CPU limits
 and used an 8 GiB host; full-resource validation and new same-agent comparisons
-remain. The earlier drafts remain available for traceability.
+remain. For AGORA, a separate hosted ALE run pulled the replacement assets and
+replayed the historical agent report reconstructed from its recorded patch:
+the captured report's score was 0.33111111111111113, matching the VM record,
+and its scorer diagnostics matched a separate run of the original scorer on the
+same reconstructed report
+([run 39475929024](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39475929024)).
+This partial-credit replay is not a fresh agent run. The earlier drafts remain
+available for traceability.
 
 The molecular-structure and earlier ZDOCK drafts pair with Task source
 `fc32ec49eb39b51f42b385dd20f0c8afb0cb7b92`. Clean pulls matched all 62 molecular

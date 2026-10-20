@@ -180,6 +180,16 @@ byte for byte. Its untouched/scoring-probe validation scored 0/1
 text is not an independent solution. The run used unsynchronized local assets
 and is not reportable.
 
+The historical report was also reconstructed from the recorded patch and
+submitted through ALE with replacement private asset draft #54 and task source
+`2da95bf` on a reduced-resource hosted runner. Its captured hash matched the
+reconstructed file, the untouched score was 0, and the report scored
+0.33111111111111113, matching the VM. The original scorer's aggregate and
+per-document diagnostics matched a separate original-scorer replay of that same
+report ([run 39475929024](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39475929024)).
+ALE's usual oracle expects 1, so this partial-credit replay is asserted
+separately. It does not replace a fresh run using the released assets.
+
 ## Go game reconstruction: Docker
 
 The archived Codex/GPT-6 Astra high VM run and a fresh ALE Docker run both
