@@ -769,6 +769,19 @@ Known migration issues under investigation:
   on each original hidden-sample evaluator. A full-score oracle requires the
   original PDFs (about 1.6 and 7.3 GiB) to pass the original MD5 checks;
   until those files are obtained and verified, the oracle deliberately fails.
+  Both lists exactly match their manifest entries, and the staged file manifests
+  and sample references match the v1.1 encrypted archives byte for byte. The
+  local reconstruction aid `runtime/recover_finance_reports.py` queries East
+  Money and installs only PDF bytes matching the original file size and MD5;
+  it supports release names with prefixes and prospectuses without stock codes.
+  A bounded in-memory smoke recovered two annual reports and two prospectuses,
+  including one without a stock code. This is not evidence that the remaining
+  reports can be recovered. `--help` documents the pinned inputs and request,
+  byte and I/O limits; use `--only` for individually resumable runs. Keep the
+  protected manifests and recovered oracle files out of the agent image and
+  source control. Offline recovery tests are in
+  `tests/test_finance_report_recovery.py`; pinned input hashes and limitations
+  are in [`reports/finance-report-recovery.md`](reports/finance-report-recovery.md).
   Empty QEMU runs scored 0 for both (`ar300-empty-1`, `ar1500-empty-1`);
   complete positive fixtures, shared-image publication and same-model
   comparisons remain pending.
