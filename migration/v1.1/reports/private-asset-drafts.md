@@ -110,8 +110,10 @@ verified the new commit, objects and modes without downloading the full data.
 The 100 earlier-draft asset bytes were hash-checked and passed untouched/oracle
 0/1 with the same byte-pinned shared uv layer on a 2-CPU, 8-GiB hosted runner
 ([run 39423046216](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39423046216)).
-A new hosted run using the committed image and draft #60, full-resource
-validation and fresh same-agent comparison remain.
+A separate hosted run then hash-checked all 100 files from draft #60 and
+passed 0/1 with the committed image
+([run 39424317555](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39424317555)).
+Full-resource validation and a fresh same-agent comparison remain.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches

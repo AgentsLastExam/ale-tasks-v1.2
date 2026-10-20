@@ -143,8 +143,9 @@ binary in a reusable image layer ([run 39423046216](https://github.com/AgentsLas
 It used source `d9d1d9b` with that Dockerfile change applied in the test copy,
 100 files from draft #28, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
 two CPUs and an 8-GiB host. Committed Task source `28285c9` and replacement
-asset draft #60 have a separate hosted rerun in progress; full-resource and
-same-agent comparisons remain.
+asset draft #60 also passed 0/1 on the same class of runner
+([run 39424317555](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39424317555)).
+Full-resource and same-agent comparisons remain.
 
 The experimental arbitration source-built Python image passed a real-asset
 untouched/oracle 0/1 check on the same class of runner
