@@ -1,0 +1,92 @@
+name: v1.1 humanoid real rollout probe
+on:
+  push:
+    branches: [validation/v11-humanoid-rollout-dc1cc55-20261020]
+permissions:
+  contents: read
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pull only task-visible, hash-pinned inputs
+        env:
+          ASSET_LINKS_B64: ${{ secrets.ALE_V11_HUMANOID_INPUT_20261020 }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.parse,urllib.request,zlib
+          encoded=os.environ.pop('ASSET_LINKS_B64','')
+          if not encoded: raise SystemExit('Missing scoped input links')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded)))
+          if record['revision']!='0399dbc9820e9500be2e9d296e5c3d9cf768f3f8' or len(record['assets'])!=7:
+              raise SystemExit('Unexpected input revision or count')
+          prefix='tasks/engineering/humanoid_wbc_policy_evaluation/image/assets/input/'
+          seen=set()
+          for item in record['assets']:
+              rel=pathlib.PurePosixPath(item['path'])
+              if rel.is_absolute() or '..' in rel.parts or not item['path'].startswith(prefix) or rel in seen:
+                  raise SystemExit('Unexpected input path')
+              seen.add(rel); host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname or not host.hostname.endswith('.hf.co'):
+                  raise SystemExit('Unexpected asset host')
+              dest=pathlib.Path(*rel.parts);dest.parent.mkdir(parents=True,exist_ok=True)
+              h=hashlib.sha256()
+              with urllib.request.urlopen(item['url'],timeout=180) as response,dest.open('xb') as out:
+                  while chunk:=response.read(1024*1024):h.update(chunk);out.write(chunk)
+              if h.hexdigest()!=item['sha256']:raise SystemExit('Input SHA-256 mismatch')
+              dest.chmod(0o755 if item['executable'] else 0o644)
+          print('Verified seven task-visible input files')
+          PY
+      - name: Build the task's independent image
+        run: |
+          set -euo pipefail
+          git diff --quiet dc1cc55 HEAD -- tasks/engineering/humanoid_wbc_policy_evaluation
+          docker build --progress=plain -t ale-humanoid-rollout-probe tasks/engineering/humanoid_wbc_policy_evaluation/image
+          df -h /
+      - name: Run case 1 with the genuine policy and motion
+        run: |
+          set -euo pipefail
+          cleanup() { docker rm -f ale-humanoid-rollout-probe >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          docker run -d --name ale-humanoid-rollout-probe --cpus 2 --memory 6g \
+            -e MUJOCO_GL=egl -e PYOPENGL_PLATFORM=egl --entrypoint sleep ale-humanoid-rollout-probe infinity >/dev/null
+          cat > "$RUNNER_TEMP/humanoid-rollout.py" <<'PY'
+          import json,os,pathlib,shlex,subprocess,zipfile
+          root=pathlib.Path('/home/user/humanoid_wbc_policy_evaluation/base/input')
+          work=pathlib.Path('/home/user/humanoid-probe');work.mkdir()
+          for filename in ('mjlab.zip','motions-1.zip','policies.zip'):
+              archive=root/'runtime_env'/filename
+              with zipfile.ZipFile(archive) as z:
+                  for info in z.infolist():
+                      path=pathlib.PurePosixPath(info.filename)
+                      if path.is_absolute() or '..' in path.parts:raise RuntimeError('Unsafe archive path')
+                  z.extractall(work if filename=='mjlab.zip' else work/'mjlab (Copy)')
+          project=work/'mjlab (Copy)'
+          case=json.loads((root/'policy_cases.json').read_text())['cases'][0]
+          if case['case_id']!='case_01_veo_walk_flat_kwxg9y8l':raise RuntimeError('Unexpected selected case')
+          command=shlex.split(case['video_command'])
+          if command[:4]!=['uv','run','--extra','cpu'] or '--video' not in command or '--device' not in command:
+              raise RuntimeError('Unexpected policy command')
+          env=dict(os.environ,UV_CACHE_DIR='/tmp/humanoid-uv-cache')
+          subprocess.run(['uv','sync','--python','3.11','--extra','cpu','--no-dev','--locked'],cwd=project,env=env,check=True,timeout=2400)
+          subprocess.run(command,cwd=project,env=env,check=True,timeout=2400)
+          video=project/'policies/videos/play/rl-video-step-0.mp4'
+          if not video.is_file() or video.stat().st_size==0:raise RuntimeError('Real rollout video was not produced')
+          print('Real policy rollout completed; bytes:',video.stat().st_size)
+          PY
+          docker cp "$RUNNER_TEMP/humanoid-rollout.py" ale-humanoid-rollout-probe:/tmp/humanoid-rollout.py
+          timeout 5400 docker exec --user user ale-humanoid-rollout-probe python3 /tmp/humanoid-rollout.py
+          mkdir -p "$RUNNER_TEMP/humanoid-output"
+          docker cp 'ale-humanoid-rollout-probe:/home/user/humanoid-probe/mjlab (Copy)/policies/videos/play/rl-video-step-0.mp4' "$RUNNER_TEMP/humanoid-output/case_01_veo_walk_flat_kwxg9y8l.mp4"
+          ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,avg_frame_rate -of json "$RUNNER_TEMP/humanoid-output/case_01_veo_walk_flat_kwxg9y8l.mp4"
+      - name: Save the genuine rollout for inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: humanoid-real-case-01
+          path: ${{ runner.temp }}/humanoid-output/case_01_veo_walk_flat_kwxg9y8l.mp4
+          if-no-files-found: error
+          retention-days: 3
