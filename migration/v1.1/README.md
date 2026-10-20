@@ -2517,7 +2517,12 @@ Known migration issues under investigation:
   The oracle copies evaluator reference measurements, so it tests scoring rather than
   an independently generated segmentation. Asset publication, reproducible
   CellProfiler installation and fresh-agent comparison remain. Untouched/oracle
-  validation passed 0/1 (`validate-e2f3c8c3`).
+  validation passed 0/1 (`validate-e2f3c8c3`). An experimental source recipe
+  subsequently built from pinned dependency archives, started CellProfiler and
+  passed 0/1 with the updated verifier on a 2-CPU, 8-GiB hosted runner
+  ([run 39442723876](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39442723876)).
+  The default recipe still uses copied VM binaries; actual image-analysis
+  equivalence and full-resource and fresh-agent checks remain.
 - `data_pipeline_etl_instance_1` keeps the original input files, helper, locked
   runtime, and SQLite scorer. Untouched/oracle validation passed 0/1
   (`validate-7977eaf0`), and the helper also resolved its locked Python 3.11.15

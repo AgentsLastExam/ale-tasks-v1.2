@@ -121,7 +121,12 @@ QC reports, so it tests scoring rather than independent variant calling.
 Yeast [draft #67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67)
 is an incomplete experimental source-build probe containing only five small
 release and reference files. It deliberately excludes the pinned public runtime
-archives and is not counted as a complete task asset draft.
+archives and is not counted as a complete task asset draft. With those archives
+downloaded and hash-checked on the runner, the experimental source image built,
+started CellProfiler and passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
+([run 39442723876](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39442723876)).
+The oracle copies reference measurements; full image-analysis and same-agent
+comparisons remain.
 
 Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
 reconstructed from pinned sources and checked after a clean pull; the image
