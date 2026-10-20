@@ -1,0 +1,123 @@
+name: v1.1 TCGA committed image validation
+
+on:
+  push:
+    branches: [validation/v11-tcga-committed-f1ef31d-20261020]
+
+permissions:
+  contents: read
+
+jobs:
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - task: health_medicine/healthcare_tcga_luad_survival_kras
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 1d37717cef8bea3409b78607ca4b9892a6e9a5b5
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_1: ${{ secrets.ALE_V11_TCGA_SCOPE_20261020_1 }}
+          ASSET_LINKS_2: ${{ secrets.ALE_V11_TCGA_SCOPE_20261020_2 }}
+          ASSET_LINKS_3: ${{ secrets.ALE_V11_TCGA_SCOPE_20261020_3 }}
+          ASSET_LINKS_4: ${{ secrets.ALE_V11_TCGA_SCOPE_20261020_4 }}
+          ASSET_LINKS_5: ${{ secrets.ALE_V11_TCGA_SCOPE_20261020_5 }}
+          ASSET_LINKS_6: ${{ secrets.ALE_V11_TCGA_SCOPE_20261020_6 }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; assets=[]
+          for i in range(1,7):
+              encoded=os.environ.pop('ASSET_LINKS_'+str(i), '')
+              if not encoded: raise SystemExit('Missing scoped asset links')
+              record=json.loads(zlib.decompress(base64.b64decode(encoded)))
+              if record['revision']!='391cbc35d34d094907bfb62312021f6ba5705fdf': raise SystemExit('Unexpected asset revision')
+              assets.extend(record['assets'])
+          if len(assets)!=164: raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel)
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              if item.get('empty') is True:
+                  if item['sha256'] != hashlib.sha256(b'').hexdigest(): raise SystemExit('Invalid empty asset')
+                  dest.write_bytes(b''); dest.chmod(0o755 if item['executable'] else 0o644)
+                  continue
+              host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              temporary=dest.with_name(dest.name+'.download-part')
+              digest=hashlib.sha256()
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=180) as response, temporary.open('xb') as out:
+                      while chunk := response.read(1024*1024):
+                          digest.update(chunk); out.write(chunk)
+              except Exception as exc:
+                  temporary.unlink(missing_ok=True)
+                  raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if digest.hexdigest()!=item['sha256']:
+                  temporary.unlink(); raise SystemExit('Asset hash mismatch: '+str(rel))
+              temporary.chmod(0o755 if item['executable'] else 0o644); temporary.rename(dest)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet f1ef31d HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text(); count=src.count('cpus: 4')
+          if count not in (1,2): raise SystemExit('Unexpected CPU settings')
+          if src.count('memory_mb: 16384')!=1 or src.count('memory_mb: 4096')!=1: raise SystemExit('Unexpected memory settings')
+          p.write_text(src.replace('cpus: 4','cpus: 2').replace('memory_mb: 16384','memory_mb: 6144').replace('memory_mb: 4096','memory_mb: 2048'))
+          print('Test-only solver limits: 2 CPUs, 6 GiB; verifier 2 GiB')
+          PY
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or not isinstance(rewards.get('overall'), (int,float)) or abs(rewards['overall']-expected)>1e-12:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
