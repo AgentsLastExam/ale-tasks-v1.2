@@ -1212,8 +1212,10 @@ Known migration issues under investigation:
   downloaded datasets; the published VM score was 0.785. This is one trial,
   and the actual VM output was not retained. That comparison preceded this
   reconstruction and used a different local image identity; requalification
-  remains necessary. Authorized Google Cloud access, publication of inputs
-  and hidden references, and ALE PRs #14 and #15 remain outstanding.
+  remains necessary. A task-scoped private asset draft has now been pulled by
+  immutable revision and all 986 files checked against the pinned runtime tree,
+  inputs, references and oracle, using ALE [#31](https://github.com/AgentsLastExam/ale/pull/31).
+  Current runtime validation and ALE PRs #14 and #15 remain outstanding.
 
 - `merfish_image_decoding_segmentation_1` reconstructs the original 17 TIFFs,
   runtime lock and script from SHA-256-pinned v1.1 objects. The official uv
