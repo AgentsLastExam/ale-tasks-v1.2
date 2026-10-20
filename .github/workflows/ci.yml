@@ -17,13 +17,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: tasks-repo
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: AgentsLastExam/ale
           ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
           path: engine
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: rdi-berkeley/agents-last-exam
+          ref: c53bb8d57a8cb456db207377a9901bcefb364ec1
+          path: source
           persist-credentials: false
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       - run: uv sync --frozen --all-groups
@@ -41,7 +47,7 @@ jobs:
           workspace = Path(os.environ['GITHUB_WORKSPACE'])
           repo = workspace / 'tasks-repo'
           engine = workspace / 'engine'
-          task_commit = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD^'], text=True).strip()
+          task_commit = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD^^'], text=True).strip()
           engine_commit = subprocess.check_output(['git', '-C', str(engine), 'rev-parse', 'HEAD'], text=True).strip()
           assert task_commit == 'e5b3f6f3a77f7c5dbb14a06cc785734c3a6730c4', task_commit
           assert engine_commit == '4f646e21a0f71caa35ee4bc0db8faa4b990f8897', engine_commit
@@ -62,3 +68,14 @@ jobs:
           if failures:
               raise SystemExit(1)
           PY
+      - name: Audit copied scorer source against frozen v1.1
+        working-directory: engine
+        run: uv run python ../tasks-repo/migration/v1.1/audit_copied_scorers.py --source-repo ../source
+      - name: Compare synthetic recommender and Mota scoring
+        working-directory: engine
+        env:
+          ALE_V11_SOURCE_REPO: ${{ github.workspace }}/source
+          ALE_V11_ENGINE_REPO: ${{ github.workspace }}/engine
+        run: |
+          uv run python ../tasks-repo/migration/v1.1/tests/recsys_capture_probe.py
+          uv run python ../tasks-repo/migration/v1.1/tests/mota_capture_probe.py
