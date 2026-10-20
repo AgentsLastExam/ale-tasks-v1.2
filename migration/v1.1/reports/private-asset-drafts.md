@@ -126,9 +126,18 @@ asset status checks. The local staging filesystem's inherited default ACL caused
 the pulled files to be group and world writable, unlike the earlier staging
 files. [ALE #31](https://github.com/AgentsLastExam/ale/pull/31) now proposes
 removing those extra write permissions on pull. Git does not preserve arbitrary
-file modes: for example, some earlier ETL reference files were 0600. A pull
-with the updated engine and fresh container validation remain necessary, and
-per-Task modes that affect behavior need to be restored explicitly.
+file modes: for example, some earlier ETL reference files were 0600. The other
+four drafts still need a pull with the updated engine. All five need fresh
+container validation, and per-Task modes that affect behavior need to be
+restored explicitly.
+
+The Obermeyer revision #33 was subsequently pulled with ALE #31 at `ee3f988`
+into an isolated checkout whose test-only Task manifest omitted the artifact
+selection field unsupported by that engine branch. All ten pinned hashes matched
+and no files had group or other write permissions. Its six solver image assets
+had the same 0644 modes as the earlier staging; its four verifier and oracle
+files changed from 0600 to 0644. The isolated checkout's root is private, but
+this does not establish runtime or original VM permission parity.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
