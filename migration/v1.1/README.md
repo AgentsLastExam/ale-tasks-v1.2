@@ -1341,9 +1341,14 @@ Known migration issues under investigation:
   from SHA-256-pinned v1.1 objects, with byte-identical results. A clean
   reconstruction passed untouched/oracle validation (`validate-5f255572`), with
   unchanged scores 0 and 0.9999999999999999; the positive fixture tests scoring
-  rather than executing the sequencing workflow. The local selection-plus-tolerance
-  engine includes unmerged ALE PRs #14, #15 and #18. Task assets and those engine
-  changes remain unpublished.
+  rather than executing the sequencing workflow. The materializer now moves each
+  staged payload on its final use instead of making another copy; shared outputs
+  remain independent files. A synthetic encrypted-archive test checks bytes,
+  permissions, independent inodes and cleanup after a bad hash. The known unique
+  inputs and reference files total about 213 MiB; the full reconstruction's actual
+  peak storage and Docker validation have not yet been measured for this revision.
+  The local selection-plus-tolerance engine includes unmerged ALE PRs #14, #15
+  and #18. Task assets and those engine changes remain unpublished.
 
 - `paper_reproduction_instance_1` restores the original paper, code archive and
   Python 3.10 environment, and retains the original scorer and live dataset

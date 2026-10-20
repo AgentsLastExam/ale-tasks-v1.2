@@ -6,8 +6,10 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import py7zr
@@ -84,14 +86,26 @@ def main() -> None:
             if not members.issubset(set(archive.getnames())):
                 raise ValueError("Missing reference archive member")
             archive.extract(path=staging / "reference", targets=sorted(members))
+
+        def staged_source(asset: dict) -> Path:
+            if asset.get("format") == "7z":
+                return staging / "reference" / asset["member"]
+            return sources[(asset["source"], asset["sha256"])]
+
+        remaining = Counter(staged_source(asset) for asset in manifest["assets"])
         for asset in manifest["assets"]:
             output = staging / asset["destination"]
             output.parent.mkdir(parents=True, exist_ok=True)
-            if asset.get("format") == "7z":
-                source = staging / "reference" / asset["member"]
+            source = staged_source(asset)
+            if remaining[source] == 1 and source.is_file() and not source.is_symlink():
+                # Keep copyfile's destination mode without duplicating the payload.
+                output.touch(exist_ok=False)
+                mode = stat.S_IMODE(output.stat().st_mode)
+                os.replace(source, output)
+                output.chmod(mode)
             else:
-                source = sources[(asset["source"], asset["sha256"])]
-            shutil.copyfile(source, output)
+                shutil.copyfile(source, output)
+            remaining[source] -= 1
             if "output_sha256" in asset and digest(output) != asset["output_sha256"]:
                 raise ValueError(f"SHA-256 mismatch for extracted asset: {output}")
             if asset.get("executable"):
