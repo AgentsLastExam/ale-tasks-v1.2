@@ -2879,7 +2879,7 @@ Known migration issues under investigation:
   scores for full, partial, missing, invalid, directory and linked inputs. This
   Task uses shared verification; snapshot collection still rejects dangling
   links, cycles or special files within selected directories. The new manifest
-  requires ALE PRs #15, #24 and #25. Docker validation of this manifest revision,
+  requires ALE PRs #15, #24 and #25. Full-resource validation, final asset
   publication and a fresh agent comparison remain open. With `ALE_V11_SOURCE_REPO`
   pointing to the frozen release, run the local probe from the engine checkout:
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/sec_capture_probe.py`.
@@ -2887,8 +2887,7 @@ Known migration issues under investigation:
   corpus, avoiding a recursive ownership change over approximately 1 GB of
   already owned files. The staged image assets have no symlinks, hard-link groups
   or special permission bits. Earlier Docker validations used the previous
-  recipe; a clean rebuild, image metadata comparison and scoring validation of
-  this change are pending. Private asset draft
+  recipe; a complete old/new image metadata comparison remains pending. Private asset draft
   [#92](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/92)
   contains 527 task-scoped files; a clean pull matched the pinned input,
   verifier and oracle hashes and executable bits. The reference-derived oracle
@@ -2905,10 +2904,12 @@ Known migration issues under investigation:
   matched the complete installed package/version list, apt auto/manual state,
   and package files and symlinks against apt
   ([run 39493861660](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39493861660));
-  [provenance](reports/sec-ubuntu-packages-20261020.md) and full-image limits
-  are recorded separately. Hosted validation,
-  full-resource checks, a fresh same-agent comparison and final publication
-  remain pending.
+  [provenance](reports/sec-ubuntu-packages-20261020.md) is recorded separately.
+  The committed recipe at `8af0b19` then built with all 527 hash-checked assets
+  and passed untouched/oracle 0/1 on a two-CPU, 6-GiB hosted test
+  ([run 39494761518](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39494761518)).
+  The oracle is reference-derived, and full-resource checks, a fresh same-agent
+  comparison and final publication remain pending.
 - `k8s_migration_1` is a VM draft using the original live-cluster scorer. Its
   local VM probe also carries the v1.1 evaluator PyYAML 6.0.3 package. Task
   wrappers retain the installed tools but point their working state at the

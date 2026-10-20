@@ -13,6 +13,8 @@ The exact Ubuntu 22 base digest and the four pinned packages in the recipe
 were tested against an apt installation of the same versions on a hosted
 runner ([run 39493861660](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39493861660)).
 The installed package/version/status list, apt auto/manual state, and package
-files and symlinks matched. This was a dependency-layer comparison, not a full
-Task build or scoring validation. The full image still needs revalidation with
-the task assets and a same-agent comparison with the VM baseline.
+files and symlinks matched. The full committed task image and all 527 pinned
+assets subsequently passed ALE untouched/oracle 0/1 on a reduced-resource hosted
+runner ([run 39494761518](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39494761518)).
+Its oracle copies references, so full-resource validation and a fresh same-agent
+comparison with the VM baseline remain necessary.
