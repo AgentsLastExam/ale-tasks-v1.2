@@ -188,3 +188,36 @@ jobs:
               if attempt['status']!='completed' or rewards.get('overall')!=expected:
                   raise SystemExit('Unexpected '+kind+' result')
           PY
+      - name: Stage reconstructed historical agent submission
+        working-directory: tasks-repo
+        env:
+          HISTORICAL_B64: ${{ secrets.ALE_V11_LEGAL_HISTORY_20261020 }}
+        run: |
+          python3 - <<'PYCODE'
+          import base64,hashlib,os,zlib
+          from pathlib import Path
+          data=zlib.decompress(base64.b64decode(os.environ.pop('HISTORICAL_B64')))
+          if hashlib.sha256(data).hexdigest()!='e01c8c54825d7b6c8ff84a35480f2f1dd02465b4ffaf3ff410cda92f97062e5d': raise SystemExit('Historical submission hash mismatch')
+          path=Path('tasks')/os.environ['TASK_PATH']/'oracle/assets/arbitration_fee_results.json'
+          path.write_bytes(data)
+          print('Staged the agent submission reconstructed from its recorded patch')
+          PYCODE
+      - name: Validate reconstructed historical submission through ALE
+        id: historical
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/historical-runs"
+      - name: Require the original historical score
+        if: always() && steps.historical.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PYCODE'
+          import json,os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'historical-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique historical validation')
+          task,=json.loads(records[0].read_text())['tasks']
+          for name,expected in (('untouched',0.0),('oracle',1.0)):
+              result=task[name]; score=(result['rewards'] or {}).get('overall')
+              print(name,'status:',result['status'],'score:',score)
+              if result['status']!='completed' or score!=expected: raise SystemExit('Historical replay score mismatch')
+          PYCODE
