@@ -1,0 +1,5 @@
+{
+  "numpy-2.2.6-cp312-cp312-win_amd64.whl": ["c1f9540be57940698ed329904db803cf7a402f3fc200bfe599334c9bd84a40b2", "https://files.pythonhosted.org/packages/36/fa/8c9210162ca1b88529ab76b41ba02d433fd54fecaf6feb70ef9f124683f1/numpy-2.2.6-cp312-cp312-win_amd64.whl"],
+  "pillow-13.0.0-cp312-cp312-win_amd64.whl": ["ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b", "https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl"],
+  "rdkit-2026.3.1-cp312-cp312-win_amd64.whl": ["8be158d43c7f5a31822a8195e6f036e4227a085d3029636a815a00f6ec3dfa5e", "https://files.pythonhosted.org/packages/e2/bf/6441076139ce0dbcb063f2fe1d89a5a3a2179215c459932865c088bb4668/rdkit-2026.3.1-cp312-cp312-win_amd64.whl"]
+}

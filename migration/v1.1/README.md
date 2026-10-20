@@ -1137,7 +1137,13 @@ Known migration issues under investigation:
   and RDKit 2026.03.1 are staged for verification; the frozen reference passes
   every phase and scores 1 in a local scorer run. Full ALE/QEMU untouched/oracle
   validation passed 0/1 (`validate-9d5ef3a6`); solver dependencies, shared image
-  publication and same-model comparison still require verification.
+  publication and same-model comparison still require verification. Its wrapper
+  now reads the last valid JSON line and defaults a missing score to zero, like
+  the frozen evaluator. A small local probe compares that extraction, diagnostic
+  lines, missing score and missing output against the original entrypoint:
+  `ALE_V11_SOURCE_REPO=/path/to/v1.1 python migration/v1.1/tests/qm9_payload_probe.py`.
+  It does not exercise RDKit, Windows, the shared image or artifact transport;
+  the earlier QEMU run used the previous wrapper and local unsynchronized assets.
 
 - `sa_aki_phenotyping` is a Windows VM draft preserving all 35 synthetic MIMIC
   tables and the byte-identical original exact-set scorer. The release reference

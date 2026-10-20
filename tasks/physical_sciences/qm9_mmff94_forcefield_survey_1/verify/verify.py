@@ -11,11 +11,22 @@ OUTPUT = Path(r'C:\Users\User\qm9_mmff94_forcefield_survey_1\base\output')
 REFERENCE = Path('assets')
 
 
+def extract_json_payload(stdout: str):
+    """Use the last valid JSON line, as the original evaluator does."""
+    for line in reversed([line.strip() for line in stdout.splitlines() if line.strip()]):
+        try:
+            return json.loads(line)
+        except json.JSONDecodeError:
+            continue
+    raise ValueError('No JSON payload found in verifier stdout')
+
+
 def main() -> None:
     if not REFERENCE.is_dir():
         raise RuntimeError('Missing evaluator reference')
     if not OUTPUT.is_dir():
         result = {'score': 0.0, 'reason': 'missing output directory'}
+        score = 0.0
     else:
         process = subprocess.run(
             [sys.executable, 'score_native.py', '--agent', str(OUTPUT), '--reference', str(REFERENCE)],
@@ -24,14 +35,14 @@ def main() -> None:
         if process.returncode:
             raise RuntimeError(f'QM9 verifier failed: {process.stderr[-2000:]}')
         try:
-            result = json.loads(process.stdout)
+            result = extract_json_payload(process.stdout)
             score = float(result.get('score', 0.0))
             if result.get('error') or not 0 <= score <= 1:
                 raise ValueError('invalid score or verifier error')
         except (ValueError, TypeError) as error:
             raise RuntimeError('QM9 verifier returned an invalid result') from error
     verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
+    verification.check('v1_1_score', CheckResult(score, raw_value=result))
     verification.aggregate('overall', inputs=['v1_1_score'])
     verification.write()
 
