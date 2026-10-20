@@ -2,7 +2,7 @@ name: v1.1 SAP direct source-build replay
 
 on:
   push:
-    branches: [validation/v11-sap-direct-70dd547-20261020]
+    branches: [validation/v11-sap-direct-70dd547-20261020-retry]
 
 permissions:
   contents: read

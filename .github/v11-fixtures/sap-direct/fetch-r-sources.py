@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 INITIAL_HOSTS = {'packagemanager.posit.co', 'github.com'}
-REDIRECT_HOSTS = INITIAL_HOSTS | {'release-assets.githubusercontent.com'}
+REDIRECT_HOSTS = INITIAL_HOSTS | {'release-assets.githubusercontent.com', 'rspm-sync.rstudio.com'}
 MAX_BYTES = 512 * 1024 * 1024
 
 
