@@ -1869,6 +1869,10 @@ Known migration issues under investigation:
   the historical agent's reconstructed simulation source for 300,000 fresh shots;
   untouched/oracle validation passed 0/1 (`validate-8c3e2308`). Sampling, runtime
   variability, asset publication and a fresh same-agent comparison remain.
+  Because Git-backed asset pulls preserve executable bits but not other file
+  permissions, the solver Dockerfile now restores the materializer's explicit
+  modes for its 11 listed image files. The revised image still needs a clean
+  build, mode comparison and scoring validation from a pulled asset revision.
   The current manifest selects the scored CSV, simulation manifest, source file
   and 60 circuit paths. Eighteen local comparisons use the original entrypoint,
   the unchanged Stim/SciPy scorer, synthetic circuit signatures and ALE's
