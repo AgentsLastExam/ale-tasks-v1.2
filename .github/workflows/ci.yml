@@ -1,13 +1,64 @@
-name: tasks
+name: v1.1 hosted Task lint
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [validation/v11-hosted-lint-e5b3f6f-20261020]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  task-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UV_FROZEN: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Lint 119 selected Tasks using the combined engine snapshot
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+          from ale.run.lint import lint_repository
+
+          workspace = Path(os.environ['GITHUB_WORKSPACE'])
+          repo = workspace / 'tasks-repo'
+          engine = workspace / 'engine'
+          task_commit = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD^'], text=True).strip()
+          engine_commit = subprocess.check_output(['git', '-C', str(engine), 'rev-parse', 'HEAD'], text=True).strip()
+          assert task_commit == 'e5b3f6f3a77f7c5dbb14a06cc785734c3a6730c4', task_commit
+          assert engine_commit == '4f646e21a0f71caa35ee4bc0db8faa4b990f8897', engine_commit
+          inventory = json.loads((repo / 'migration/v1.1/inventory.json').read_text())['tasks']
+          selected = [row['task_id'] for row in inventory if row['status'] == 'in_progress']
+          deferred = {row['task_id'] for row in inventory if row['status'] == 'deferred'}
+          assert len(inventory) == 122 and len(selected) == len(set(selected)) == 119
+          assert deferred == {'engineering/humanoid_velocity_tracking_policy', 'visual_media/chroma_key_from_reference', 'visual_media/compress_3dgs_scene_ply'}
+          failures = {}
+          for task in selected:
+              try:
+                  findings = lint_repository(repo / 'tasks' / task)
+                  if findings:
+                      failures[task] = [str(finding) for finding in findings]
+              except Exception as exc:
+                  failures[task] = [f'{type(exc).__name__}: {exc}']
+          print(json.dumps({'task_commit': task_commit, 'engine_commit': engine_commit, 'checked': len(selected), 'deferred': sorted(deferred), 'findings': failures}, indent=2))
+          if failures:
+              raise SystemExit(1)
+          PY
