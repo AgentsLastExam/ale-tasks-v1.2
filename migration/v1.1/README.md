@@ -1700,12 +1700,15 @@ Known migration issues under investigation:
   8-GiB hosted runner ([run 39488036669](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39488036669)).
   The oracle is the scaffold-based scoring fixture described above. The task's
   Dockerfile now uses the same signed-index approach and restores the snapshot
-  source after package installation; a clean build of the committed recipe and
-  full-resource validation are still required.
+  source after package installation. The committed recipe at `f1ef31d` and its
+  164 hash-checked assets passed the same hosted untouched/oracle check
+  ([run 39493169043](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39493169043));
+  full-resource validation and a fresh same-agent comparison remain necessary.
   Private [draft #84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84)
   now contains the 164 task assets, including all 152 locked R sources. The
   inputs, isolated references and scaffold-based oracle were clean-pulled and
-  hash-checked; this does not validate the image or scientific workflow.
+  hash-checked; the scaffold oracle does not independently validate the
+  scientific workflow.
   The wrapper now reads required outputs in the original order. Four local
   capture/restore comparisons with ALE PR #26 matched the original evaluator:
   a positive fixture scored 0.9975, a missing output scored 0, and directory
@@ -2065,8 +2068,10 @@ Known migration issues under investigation:
   [draft #95](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/95)
   passed hosted untouched/oracle 0/1 with test-only two-CPU, 6-GiB solver limits
   ([run 39496569497](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39496569497)).
-  The oracle copies the reference answer. Full-resource validation, a fresh
-  same-agent comparison and final asset publication remain pending.
+  The default materializer also reconstructed and hash-checked all 13 files
+  without staging public runtime archives. The oracle copies the reference
+  answer. Full-resource validation, a fresh same-agent comparison and final
+  asset publication remain pending.
 - `newyear_keygen2` is a Windows draft based on the original crackme and its
   evaluation-time half-hour-slot algorithm. Its shared VM image is an
   unpublished local integration probe; untouched/oracle validation passed
