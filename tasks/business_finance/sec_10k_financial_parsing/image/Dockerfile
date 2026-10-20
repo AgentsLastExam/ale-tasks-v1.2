@@ -8,13 +8,21 @@ RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/u
     && apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 \
     && rm -rf /var/lib/apt/lists/*
 
+# Create the parent directories with their final owner before copying the corpus.
+# Recursively chowning the copied files would duplicate the large corpus layer.
+RUN mkdir -p /home/user/sec_10k_financial_parsing/base/input \
+             /home/user/sec_10k_financial_parsing/base/software \
+             /home/user/sec_10k_financial_parsing/base/output \
+    && chown user:user /home/user/sec_10k_financial_parsing/base \
+                       /home/user/sec_10k_financial_parsing/base/input \
+                       /home/user/sec_10k_financial_parsing/base/software \
+                       /home/user/sec_10k_financial_parsing/base/output
+
 COPY assets/uv /usr/local/bin/uv
 COPY --chown=user:user assets/input/ /home/user/sec_10k_financial_parsing/base/input/
 COPY --chown=user:user assets/software/ /home/user/sec_10k_financial_parsing/base/software/
 RUN chmod 0755 /usr/local/bin/uv /home/user/sec_10k_financial_parsing/base/software/python_with_task_deps.sh \
-    && ln -s /usr/bin/python3.10 /usr/bin/python \
-    && mkdir -p /home/user/sec_10k_financial_parsing/base/output \
-    && chown -R user:user /home/user/sec_10k_financial_parsing/base
+    && ln -s /usr/bin/python3.10 /usr/bin/python
 
 USER user
 RUN UV_PROJECT_ENVIRONMENT=/tmp/sec-10k-build-env \

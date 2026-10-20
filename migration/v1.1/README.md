@@ -2331,6 +2331,12 @@ Known migration issues under investigation:
   publication and a fresh agent comparison remain open. With `ALE_V11_SOURCE_REPO`
   pointing to the frozen release, run the local probe from the engine checkout:
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/sec_capture_probe.py`.
+  Its Dockerfile now creates and owns the task directories before copying the
+  corpus, avoiding a recursive ownership change over approximately 1 GB of
+  already owned files. The staged image assets have no symlinks, hard-link groups
+  or special permission bits. Earlier Docker validations used the previous
+  recipe; a clean rebuild, image metadata comparison and scoring validation of
+  this change are pending.
 - `k8s_migration_1` is a VM draft using the original live-cluster scorer. Its
   local VM probe also carries the v1.1 evaluator PyYAML 6.0.3 package. Task
   wrappers retain the installed tools but point their working state at the
