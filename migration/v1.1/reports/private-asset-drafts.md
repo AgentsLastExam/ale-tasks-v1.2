@@ -45,6 +45,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `business_finance/ff5_public_reconstruction` | [#63](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/63) | `625185a6f4edd878b04e6f3e65aef11a54a89ee4` |
 | `computing_math/recsys_cold_start_instance_1` | [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61) | `d7055ce07ccf182e712c6d592304aba65c8971de` |
 | `health_medicine/crf_sdtm_mapping_1` | [#64](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/64) | `fb1d76f2f1dbdafed77434c5bd6be5fd37456bc8` |
+| `health_medicine/causal_ihdp_ite_estimation_6a_v1` | [#68](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/68) | `dddbf30b8a29c396c46309568fbf9f6073ed84de` |
 | `computing_math/go_game_reconstruction_1` | [#65](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/65) | `6c70ace4bd5cd5f71f2a7df31fbca2ac6218f784` |
 | `other/aerobics_wc2026_portugal_trio_difficulty_scoring` | [#66](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/66) | `e56f0ea2513666ba1ee0863d13c60d3cc589d055` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
@@ -84,6 +85,11 @@ reconstructed from pinned inputs and verified after a clean pull. The committed
 image passed untouched/oracle 0/1 on a 2-CPU, 8-GiB hosted runner
 ([run 39435060508](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39435060508)).
 Full-resource and fresh same-agent comparisons remain.
+
+IHDP draft #68 pairs with Task source `355d387`. All 51 non-uv files were
+reconstructed from pinned inputs and checked after a clean pull. The oracle is
+a synthetic scorer fixture, not a causal estimator. This shared-uv revision
+still needs Docker validation and a fresh same-agent comparison.
 
 Go draft #65 pairs with Task source `d168781`. All four non-uv files were
 reconstructed from pinned sources and verified after a clean pull. The committed
