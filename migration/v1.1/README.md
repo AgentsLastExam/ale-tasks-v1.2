@@ -2341,8 +2341,15 @@ Known migration issues under investigation:
   the original evaluator did. Its materializer reconstructs the inputs, pinned uv
   and encrypted reference outputs from hash-checked v1.1 sources. A clean copy
   passed untouched/reference-copying oracle validation 0/1 (`validate-a4b986c1`);
-  the oracle tests the scorer, not an independently trained recommender. A fresh
-  same-agent comparison and asset publication remain.
+  the oracle tests the scorer, not an independently trained recommender. Thirteen
+  local comparisons against the original evaluator and ALE capture cover synthetic
+  full and partial scores, missing and malformed files, directory paths and links;
+  the scorer functions and constants are checked against the frozen source. These
+  use synthetic data and a local Sandbox substitute, not a Docker run or the real
+  input and reference bytes. They require ALE's selected-file artifact support.
+  Run `tests/recsys_capture_probe.py` with `ALE_V11_SOURCE_REPO` and
+  `ALE_V11_ENGINE_REPO` pointing to the frozen source and compatible engine.
+  A fresh same-agent comparison and asset publication remain.
 - `cost_optimization_1` retains the original inputs and scorer and reconstructs
   the Python 3.10.12/pandas 2.3.3 runtime named by its staged helper. The source
   VM disk did not contain that helper's `.runtime` environment. Untouched/oracle
