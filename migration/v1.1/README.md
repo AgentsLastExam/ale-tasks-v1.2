@@ -2864,7 +2864,13 @@ Known migration issues under investigation:
   already owned files. The staged image assets have no symlinks, hard-link groups
   or special permission bits. Earlier Docker validations used the previous
   recipe; a clean rebuild, image metadata comparison and scoring validation of
-  this change are pending.
+  this change are pending. Private asset draft
+  [#92](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/92)
+  contains 527 task-scoped files; a clean pull matched the pinned input,
+  verifier and oracle hashes and executable bits. The reference-derived oracle
+  checks scoring rather than independently parsing filings. Hosted validation,
+  full-resource checks, a fresh same-agent comparison and final publication
+  remain pending.
 - `k8s_migration_1` is a VM draft using the original live-cluster scorer. Its
   local VM probe also carries the v1.1 evaluator PyYAML 6.0.3 package. Task
   wrappers retain the installed tools but point their working state at the
