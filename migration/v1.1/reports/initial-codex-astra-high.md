@@ -385,12 +385,21 @@ parity. The image and task assets remain local and unpublished.
 A fresh Codex/Astra-high run scored 0.6811495 in Docker versus the archived
 VM score of 0.9685965. Both solved all 12 slices, using expression and spatial
 neighborhood features, PCA, exact-count Leiden clustering, and local spatial
-refinement. They independently implemented different BANKSY-style pipelines;
+refinement. The archived telemetry retains the five agent file-change patches,
+even though the trajectory itself lists only filenames. Applying those patches
+reconstructed the scripts used for the full analysis and the subsequent single-
+slice correction. Their final Python source files pass syntax parsing; the
+recovered program has not yet been run in the migrated image. The Docker and VM
+agents independently implemented different BANKSY-style pipelines;
 the Docker run first tested a Gaussian mixture and selected Leiden after pilot
 comparisons. Its median ARI was 0.280252 and median NMI 0.425806 against the
 original references; coverage was complete for all 47,681 spots and the visual
 contract passed. The VM outputs were not retained, so per-slice parity and a
-replay of the historical pipeline are not yet established. The substantial
+replay of the historical pipeline are not yet established. The recovered full-
+analysis script has SHA-256 `5683d8f217afc930fa29391d3efcb45009458263d307dbb6ae60c18905bfd210`;
+the final single-slice script has SHA-256
+`28fc1d4a15ffa62995239f88d1028df1810e0ba679e7f6f0d0818155fa1006d2`.
+The substantial
 score gap may reflect different agent decisions, but a container regression is
 not excluded. The VM ran 1254.6 s with 110 recorded steps; the Docker agent
 phase ran 1009.6 s with 59 recorded steps. The archived Codex fork and current

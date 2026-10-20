@@ -932,7 +932,10 @@ Known migration issues under investigation:
   the historical VM agent used Scanpy/BANKSY. A blank-image submission scored
   0 (`spatial-blank-visual-2`). A fresh Codex/Astra-high run scored 0.681150
   versus the VM's 0.968597; differing pipelines and harnesses leave the cause
-  unresolved. Published assets and artifact-selection support remain open.
+  unresolved. The historical agent's full-analysis and final slice-correction
+  scripts have now been reconstructed from its recorded telemetry patches;
+  replay in the Docker image remains pending. Published assets and artifact-
+  selection support remain open.
 
   Its task-local materializer reconstructs all 68 visible files and 12 protected
   annotations from pinned release objects. It recreates the prior scorer fixture
