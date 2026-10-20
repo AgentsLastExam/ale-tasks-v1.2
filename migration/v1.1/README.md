@@ -1889,8 +1889,11 @@ Known migration issues under investigation:
   the original scorer returns 1.0, matching the VM. A fresh Codex/Astra-high
   Docker run also scored 1.0; its 1,264,325 parsed passenger records match the
   historical script replay row for row, with only CSV newline bytes differing.
-  The historical VM submission was not retained. Asset publication remains
-  necessary.
+  The historical VM submission was not retained. All 12 task inputs and software
+  files have now been clean-pulled and checked for hashes and executable bits at
+  private [draft #79](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/79),
+  revision `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97`. Full-resource and fresh
+  same-agent qualification of this exact asset revision remain.
 
 - `ketcher_smiles_reproduction` stages the original RDKit evaluator packages as
   a byte-verified archive to avoid thousands of slow QEMU file transfers.
@@ -2516,7 +2519,15 @@ Known migration issues under investigation:
   assets are staged as private HF draft PR
   [`#1`](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/1)
   at commit `d5f9140f105d98dbb83babfd76a7b5f22b797483`; a clean checkout pulled
-  and hash-verified them. Final publication and qualification remain.
+  and hash-verified them. A hosted replay with current task source `74737bf`,
+  engine `1d37717` and the same five visible asset files captured the report
+  reconstructed from the historical agent's patch. It scored 0.697727 with all
+  seven scorer components matching the VM record
+  ([run 39472965141](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39472965141)).
+  Untouched scored 0. Because the historical report is a partial-credit result,
+  the hosted check explicitly expects that score instead of ALE's usual 1.0
+  oracle requirement. This is a reduced-resource replay, not a fresh agent run;
+  final publication and full-resource qualification remain.
 - `llm_ecosystem_privacy_audit_realdata_1` retains all four inputs, the original
   Python 3.10 entry point and scorer, and separate evaluator-only references.
   Untouched/oracle validation passed 0/1 (`validate-97fda370`); the oracle uses
