@@ -49,6 +49,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `computing_math/go_game_reconstruction_1` | [#65](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/65) | `6c70ace4bd5cd5f71f2a7df31fbca2ac6218f784` |
 | `other/aerobics_wc2026_portugal_trio_difficulty_scoring` | [#66](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/66) | `e56f0ea2513666ba1ee0863d13c60d3cc589d055` |
 | `life_sciences/WGS_Variant_Calling` | [#69](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/69) | `620131467c2ece67b588ca291a74752b958660ce` |
+| `life_sciences/tcga_brca_deg_analysis` | [#71](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/71) | `e1f68dbc92a6c6ca9ab3a35eb23c2190ab33b3e5` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -141,6 +142,14 @@ source-build probe. Its 57 release files and eight isolated verifier/oracle
 references were checked against pinned hashes after a clean pull. It excludes
 the 66 public runtime archives and is not counted as a complete task asset
 draft. Source image building and runtime validation remain.
+
+BRCA draft #71 pairs with Task source `db5cdcb`. Its 19 non-uv files were
+checked against pinned sources and after a clean pull; uv is rebuilt in a
+shared hash-checked layer. The committed image passed untouched/reference-copying
+oracle 0/1 with real assets on a 2-CPU, 8-GiB hosted runner
+([run 39451232368](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39451232368)).
+The oracle tests scoring rather than independent analysis. Full-resource and
+fresh same-agent comparisons remain.
 
 Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
 reconstructed from pinned sources and checked after a clean pull; the image

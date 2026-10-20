@@ -2369,9 +2369,12 @@ Known migration issues under investigation:
   (`validate-7f551c9b`) on engine `f516c42`. The image now downloads the
   byte-pinned uv release into the same reusable layer used by other Tasks,
   instead of staging a separate 59,258,456-byte uv asset. The 19 remaining
-  source manifest entries are unchanged. This revision needs a clean image and
-  scoring validation. The gold-copying oracle tests the scorer rather than
-  independent analysis. A fresh same-agent comparison and asset publication
+  source manifest entries are unchanged. All 19 files were clean-pulled from
+  private draft [#71](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/71);
+  this image passed untouched/oracle 0/1 with those assets on a 2-CPU, 8-GiB
+  hosted runner ([run 39451232368](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39451232368)).
+  The gold-copying oracle tests the scorer rather than independent analysis.
+  Full-resource validation, a fresh same-agent comparison and final publication
   remain.
 - `zdock_hiv_dimer_interface_scoring_v1` preserves all four input files and the
   original evaluator. The archived solver's source was reconstructed from its
