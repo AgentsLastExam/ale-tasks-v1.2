@@ -52,6 +52,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `life_sciences/tcga_brca_deg_analysis` | [#71](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/71) | `e1f68dbc92a6c6ca9ab3a35eb23c2190ab33b3e5` |
 | `life_sciences/cell_translocation_analysis` | [#70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70) | `961b1e9083fe508dd965f23fc7e0fb7082503647` |
 | `life_sciences/yeast_colony_detection` | [#67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67) | `c11a55683e766babe4bd2c6f1b38c7a250cdd34a` |
+| `health_medicine/healthcare_sap_group_sequential_nsclc` | [#72](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/72) | `872ce3ea72d397e194e9c1b5701fca3f18b7066a` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -167,17 +168,27 @@ summaries, the final answer and score 0, then passed untouched/oracle 0/1
 Full-resource and fresh same-agent comparisons remain.
 
 SAP [draft #72](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/72),
-revision `872ce3ea72d397e194e9c1b5701fca3f18b7066a`, is an incomplete
-experimental source-build probe with three release inputs, one isolated verifier
-reference and eight deterministic scorer-fixture files. They were checked after
-a clean pull. The draft excludes 72 public R archives and a public V8 archive
-required by the current recipe and is not counted as a complete task asset
-draft. An experimental multi-stage build downloads and checks these sources
-during the build. The first attempt rejected Posit's public archive redirect
+revision `872ce3ea72d397e194e9c1b5701fca3f18b7066a`, was initially an incomplete
+source-build probe containing three release inputs, one isolated reference and
+eight deterministic scorer-fixture files. All 12 files were checked after a
+clean pull. Task source `72f6dd1` fetches the 72 public R sources and V8 bundle
+during the build, so the draft supplies its task-specific assets. An earlier
+build rejected Posit's archive redirect
 ([run 39459380893](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459380893));
-a retry allowing the observed redirect host is in progress
+the exact promoted recipe, with the observed redirect host allowed, built and
+reproduced the historical numerical results and score 0.35, then passed
+untouched/oracle 0/1 on a 2-CPU, 8-GiB runner
 ([run 39460159783](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39460159783)).
-Numerical replay and 0/1 validation remain pending.
+The reference-derived oracle checks scoring. Full-resource and fresh same-agent
+validation remain.
+
+Mask mandate [draft #74](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/74),
+revision `37781c955831d163ee09dc8073967e98eac2d591`, is an incomplete
+experimental source-build probe. Its five release files, isolated verifier
+reference and matching oracle fixture were verified after a clean pull. It does
+not contain the VM-derived R runtime required by the current default Dockerfile
+and is not counted as a complete task asset draft. The source-built runtime and
+historical analysis replay still require validation.
 
 Ranking draft #13 was revalidated with the current task source and its nine
 hash-checked files on a 2-CPU, 8-GiB hosted runner. Untouched and reference-copying

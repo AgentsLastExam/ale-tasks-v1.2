@@ -1950,28 +1950,17 @@ Known migration issues under investigation:
   and combined engine, run `python migration/v1.1/tests/obermeyer_capture_probe.py`
   with the staged assets.
 
-- `healthcare_sap_group_sequential_nsclc` stages the original R 4.5.3 runtime,
-  task inputs and required R library closure with the unchanged scorer. A replay
-  of the archived Codex script reproduces its reported numerical results and
-  score 0.35; the historical final artifacts were not retained. Untouched/oracle
-  validation passed 0/1 (`validate-61943e3f`). The revised draft replaces the
-  copied VM libraries with 72 checksum-pinned source packages. Its release inputs
-  and private reference have been reconstructed and byte-compared; a marked
-  synthetic scorer fixture scores 1 and an empty submission scores 0 locally.
-  The first source build reached `Matrix` but failed to link because BLAS and
-  LAPACK development files were missing. The draft now adds those files and
-  installs packages in cached groups. A subsequent build installed all packages
-  but the version check rejected R's normalized spelling of hyphenated versions;
-  the check now reads the original package metadata. V8's static library is
-  separately pinned and verified instead of letting its configure script fetch
-  an unchecked bundle. The source-built image now builds successfully and its
-  network-disabled replay of the reconstructed archived analysis reproduces the
-  same numerical results and evaluator score 0.35. ALE validation of this rebuilt
-  image is still pending; the older validation does not qualify it. Asset
-  publication and a fresh same-agent run are still required. Set
-  `ALE_V11_SAP_PACKAGE_DIR` to an optional directory
-  of the pinned source tarballs to reuse a local, hash-checked cache; it may also
-  contain the pinned V8 bundle.
+- `healthcare_sap_group_sequential_nsclc` uses R 4.5.3, the original task inputs
+  and unchanged scorer. Its Dockerfile at `72f6dd1` downloads and verifies 72
+  pinned public R sources and a V8 archive during the build; the task-local
+  materializer stages only the release inputs and isolated evaluator and oracle
+  fixtures. All 12 task files from private draft #72 were verified after a clean
+  pull. A hosted 2-CPU, 8-GiB run built the exact Dockerfile, replayed the
+  recovered historical analysis without network and matched its JSON/CSV numeric
+  results to 1e-8 and VM score 0.35; untouched/reference-fixture oracle validation
+  scored 0/1 ([run 39460159783](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39460159783)).
+  The reference-derived oracle checks scoring rather than independent statistical
+  analysis. Full-resource validation and a fresh same-agent comparison remain.
 
 - `aerospace_low_thrust_trajectory` is a Docker draft with the staged input,
   the v1.1 numerical verifier and the archived reference trajectory. Untouched and
