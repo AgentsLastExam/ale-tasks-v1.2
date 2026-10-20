@@ -1,0 +1,20 @@
+name: v1.1 TCGA apt diagnostic
+on:
+  push:
+    branches: [validation/v11-tcga-apt-dc1cc55-20261020]
+permissions:
+  contents: read
+jobs:
+  apt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reproduce first Docker build layer with complete logs
+        run: |
+          set -euo pipefail
+          task=tasks/health_medicine/healthcare_tcga_luad_survival_kras/image
+          awk '/^COPY r-packages.lock.json/{exit} {print}' "$task/Dockerfile" > "$RUNNER_TEMP/Dockerfile"
+          docker build --progress=plain -t tcga-apt-diagnostic -f "$RUNNER_TEMP/Dockerfile" "$task"
