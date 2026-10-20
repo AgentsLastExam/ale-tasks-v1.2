@@ -2116,12 +2116,14 @@ Known migration issues under investigation:
   source-built R recipe previously failed ALE lint because its final stage inherited
   an intermediate stage. Its final stage now starts from ALE's base image and uses
   the same pinned R installer as the build stage; a staged source recipe passes
-  lint. This change has not yet been built or validated. Fifteen local cases
+  lint. This change has not yet been built or validated. Sixteen local cases
   compare the frozen v1.1 evaluator with the current verifier and ALE selected
   capture/restore using synthetic reference values; full, partial, missing,
-  invalid and linked outputs agree. This uses a local Sandbox substitute, not a
-  container. An unreadable selected output still fails ALE capture while v1.1
-  scores zero. Selection needs ALE PR #15 and a missing root needs PR #25. To
+  invalid, linked and unreadable outputs agree. This uses a local Sandbox
+  substitute, not a container. The unreadable-output case uses separate
+  verification and the opt-in proposed by ALE PR #32, recording the omitted
+  path and returning the original zero score. Selection needs ALE PR #15 and a
+  missing root needs PR #25. Docker validation of this combination is pending. To
   repeat, set `ALE_V11_SOURCE_REPO` to the frozen release checkout and run
   `migration/v1.1/tests/mask_capture_probe.py` from the ALE engine environment.
 - `nhanes_confounder_sensitivity_analysis` retains the original input bytes,
@@ -2226,13 +2228,15 @@ Known migration issues under investigation:
   [#31](https://github.com/AgentsLastExam/ale/pull/31). A fresh same-agent
   comparison and desktop/browser parity checks remain outstanding.
   The Task now selects `output/output.svg` relative to its task root, so missing
-  output paths reach the scorer and unrelated output is not captured. Twelve
+  output paths reach the scorer and unrelated output is not captured. Thirteen
   local comparisons against the frozen v1.1 evaluator matched for positive,
   missing, malformed, linked and directory outputs, unselected special files,
-  and missing or invalid references; they exercised the live shared verifier
-  and a simulated capture/restore. An unreadable selected SVG still fails ALE
-  capture while v1.1 scores zero. The selection requires ALE PR #15 and a
-  missing task root requires PR #25. Full Docker revalidation is pending. To
+  missing or invalid references, and an unreadable selected SVG. They exercised
+  the verifier directly and a simulated capture/restore, using the pinned
+  reference. The Task now uses a separate verifier and the unreadable-file
+  opt-in proposed by ALE PR #32; the unreadable path is recorded and scores
+  zero. Selection requires ALE PR #15 and a missing task root requires PR #25.
+  Full Docker revalidation is pending. To
   repeat the local probe, set `ALE_V11_SOURCE_REPO` to the frozen release
   checkout and `ALE_V11_TP53_REFERENCE` to the pinned `expected_view.json`,
   then run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/tp53_capture_probe.py`

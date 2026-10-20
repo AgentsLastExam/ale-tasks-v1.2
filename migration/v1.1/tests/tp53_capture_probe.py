@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import yaml
 
 from ale.core.sandbox import OperatingSystem
-from ale.run.episode import ArtifactTransferError, _Artifacts
+from ale.run.episode import _Artifacts
 
 repo = Path(__file__).resolve().parents[3]
 task = repo / "tasks/life_sciences/tp53_locus_variant_histone_browser_svg"
@@ -174,7 +174,13 @@ async def check_case(name, mutate, expected_outcome):
         except Exception as exc:
             original = ("error", type(exc).__name__)
         sink = _Artifacts(temp / "run")
-        await sink.collect(sandbox, str(base), "base", includes=("output/output.svg",))
+        await sink.collect(
+            sandbox,
+            str(base),
+            "base",
+            includes=("output/output.svg",),
+            omit_unreadable_files=True,
+        )
         assert not (sink.root / "base/output/dangling").exists()
         assert not (sink.root / "base/output/fifo").exists()
         assert not (sink.root / "base/output/unselected.bin").exists()
@@ -197,6 +203,9 @@ async def check_unreadable_output():
         output = base / "output/output.svg"
         output.parent.mkdir(parents=True)
         fixture_namespace["make_oracle"](reference_source, output)
+        reference = temp / "assets/expected_view.json"
+        reference.parent.mkdir()
+        shutil.copyfile(reference_source, reference)
         output.chmod(0)
         try:
             try:
@@ -215,22 +224,30 @@ async def check_unreadable_output():
             )
             sandbox = Sandbox()
             assert (await namespace["evaluate"](cfg, sandbox))[0] == 0.0
-            try:
-                await _Artifacts(temp / "run").collect(
-                    sandbox, str(base), "base", includes=("output/output.svg",)
-                )
-            except ArtifactTransferError:
-                print("unreadable output: v1.1 scores 0; ALE capture still fails")
-            else:
-                raise AssertionError("Expected the known unreadable-artifact capture failure")
+            sink = _Artifacts(temp / "run")
+            await sink.collect(
+                sandbox,
+                str(base),
+                "base",
+                includes=("output/output.svg",),
+                omit_unreadable_files=True,
+            )
+            assert sink.entries[0]["unreadable_files"] == ["output/output.svg"]
+            await sink.restore(sandbox)
+            assert not output.exists()
+            assert run_verifier(base, temp) == ("score", 0.0)
+            print("unreadable output: original and restored verifier both score 0")
         finally:
-            output.chmod(0o600)
+            if output.exists():
+                output.chmod(0o600)
 
 
 async def main():
     manifest = yaml.safe_load((task / "task.yaml").read_text())
     assert manifest["artifacts"] == ["/home/user/tp53_locus_variant_histone_browser_svg/base"]
     assert manifest["artifact_include_files"] == ["output/output.svg"]
+    assert manifest["artifact_omit_unreadable_files"] is True
+    assert manifest["verify"]["environment_mode"] == "separate"
     cases = [
         ("valid", lambda b, o, r: None, ("score", 1.0)),
         ("missing output file", lambda b, o, r: (o / "output.svg").unlink(), ("score", 0.0)),

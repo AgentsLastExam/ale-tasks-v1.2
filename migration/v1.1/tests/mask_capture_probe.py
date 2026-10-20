@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import yaml
 
 from ale.core.sandbox import OperatingSystem
-from ale.run.episode import ArtifactTransferError, _Artifacts
+from ale.run.episode import _Artifacts
 
 repo = Path(__file__).resolve().parents[3]
 task = repo / "tasks/health_medicine/public_health_mask_mandate_ratio"
@@ -174,7 +174,13 @@ async def check_case(name, mutate, expected_outcome):
         except Exception as exc:
             original = ("error", type(exc).__name__)
         sink = _Artifacts(temp / "run")
-        await sink.collect(sandbox, str(base), "base", includes=("output/results.json",))
+        await sink.collect(
+            sandbox,
+            str(base),
+            "base",
+            includes=("output/results.json",),
+            omit_unreadable_files=True,
+        )
         for unselected in ("dangling", "fifo", "unselected.bin"):
             assert not (sink.root / "base/output" / unselected).exists()
         shared = run_verifier(base, temp)
@@ -196,7 +202,8 @@ async def check_unreadable_output():
         output = base / "output/results.json"
         output.parent.mkdir(parents=True)
         write_json(output, REFERENCE)
-        reference = temp / "reference.json"
+        reference = temp / "assets/reference_output.json"
+        reference.parent.mkdir()
         write_json(reference, REFERENCE)
         output.chmod(0)
         try:
@@ -212,22 +219,30 @@ async def check_unreadable_output():
             )
             sandbox = Sandbox()
             assert (await namespace["evaluate"](cfg, sandbox))[0] == 0.0
-            try:
-                await _Artifacts(temp / "run").collect(
-                    sandbox, str(base), "base", includes=("output/results.json",)
-                )
-            except ArtifactTransferError:
-                print("unreadable output: v1.1 scores 0; ALE capture still fails")
-            else:
-                raise AssertionError("Expected the known unreadable-artifact capture failure")
+            sink = _Artifacts(temp / "run")
+            await sink.collect(
+                sandbox,
+                str(base),
+                "base",
+                includes=("output/results.json",),
+                omit_unreadable_files=True,
+            )
+            assert sink.entries[0]["unreadable_files"] == ["output/results.json"]
+            await sink.restore(sandbox)
+            assert not output.exists()
+            assert run_verifier(base, temp) == ("score", 0.0)
+            print("unreadable output: original and restored verifier both score 0")
         finally:
-            output.chmod(0o600)
+            if output.exists():
+                output.chmod(0o600)
 
 
 async def main():
     manifest = yaml.safe_load((task / "task.yaml").read_text())
     assert manifest["artifacts"] == ["/home/user/public_health_mask_mandate_ratio/base"]
     assert manifest["artifact_include_files"] == ["output/results.json"]
+    assert manifest["artifact_omit_unreadable_files"] is True
+    assert manifest["verify"]["environment_mode"] == "separate"
     cases = [
         ("valid", lambda b, o, r: None, ("score", 1.0)),
         (
