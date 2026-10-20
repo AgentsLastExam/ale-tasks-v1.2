@@ -123,9 +123,9 @@ The oracle uses a reference VCF and synthetic QC reports, so it tests scoring
 rather than independent variant calling. Full-resource validation remains.
 
 Yeast [draft #67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67)
-is an incomplete experimental source-build probe containing only five small
-release and reference files. It deliberately excludes the pinned public runtime
-archives and is not counted as a complete task asset draft. With those archives
+was published as an incomplete experimental source-build probe containing only
+five small release and reference files. It deliberately excludes the pinned public
+runtime archives and is not yet counted as a qualified task asset draft. With those archives
 downloaded and hash-checked on the runner, the experimental source image built,
 started CellProfiler and passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
 ([run 39442723876](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39442723876)).
@@ -136,10 +136,13 @@ the VM's 57 colonies, threshold counts and score 0, with deterministic outputs
 The same run passed untouched/oracle 0/1 with the original scoring reference.
 A separate experimental recipe fetched the public archives during the build,
 verified their hashes and removed them in the same image layer. With the five
-draft assets and without staged public archives, it passed untouched/oracle 0/1
-([run 39449858133](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39449858133)).
-That direct-fetch recipe is not yet the committed task recipe. Full-resource
-and fresh same-agent comparisons remain.
+draft assets and without staged public archives, it reproduced the historical
+57-colony analysis and score and passed untouched/oracle 0/1
+([run 39454376948](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454376948)).
+Task source `70dd547` promotes this direct-fetch approach with additional
+transient-download retries; its exact committed recipe is being validated
+([run 39457982752](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39457982752)).
+Full-resource and fresh same-agent comparisons remain.
 
 Cell translocation [draft #70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70),
 revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, is another incomplete
@@ -151,8 +154,22 @@ draft. The experimental source image compiled and ran CellProfiler with all
 oracle 0/1 on a 2-CPU, 8-GiB runner
 ([run 39449637787](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39449637787)).
 The oracle copies the reference and checks scoring rather than independently
-performing cell analysis. Historical analysis replay, full-resource and fresh
-same-agent comparisons remain.
+performing cell analysis. A separate historical replay reproduced all 26 well
+summaries, the final answer and the VM score 0
+([run 39454023639](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454023639)).
+An experimental direct-fetch build with the same 65 files is being tested
+([run 39458163661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39458163661)).
+Full-resource and fresh same-agent comparisons remain.
+
+SAP [draft #72](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/72),
+revision `872ce3ea72d397e194e9c1b5701fca3f18b7066a`, is an incomplete
+experimental source-build probe with three release inputs, one isolated verifier
+reference and eight deterministic scorer-fixture files. They were checked after
+a clean pull. The draft excludes 72 public R archives and a public V8 archive
+required by the current recipe and is not counted as a complete task asset
+draft. An experimental multi-stage build downloads and checks these sources
+during the build; its numerical replay and 0/1 validation are in progress
+([run 39459380893](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459380893)).
 
 BRCA draft #71 pairs with Task source `db5cdcb`. Its 19 non-uv files were
 checked against pinned sources and after a clean pull; uv is rebuilt in a
