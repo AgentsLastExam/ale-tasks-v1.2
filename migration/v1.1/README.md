@@ -95,10 +95,17 @@ or validation at the declared resource limits.
 
 A subsequent hosted uv-layer pilot completed 0/1 validation for Gillespie and
 AGORA ([run 39415062042](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39415062042));
-the clustered cyclic-code simulation remains pending. It used Task snapshot
+the clustered cyclic-code simulation was cancelled at the 90-minute job limit
+without a validation report. It used Task snapshot
 `ee8ec8f`, the same engine snapshot, and immutable private-draft assets with the
 exact uv release built in the image. The test copy reduced CPU limits to two on
-an 8 GiB host. Full-resource validation and new same-agent comparisons remain.
+an 8 GiB host. A previous local, four-CPU simulation had spent approximately
+80 minutes in the oracle phase, so the cancellation does not establish a task
+failure. A longer hosted run of the current task image and all 25 files in asset
+draft #29 is in progress
+([run 39427098661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39427098661));
+it again uses two CPUs and an 8 GiB host. Full-resource validation and new
+same-agent comparisons remain.
 
 Marketing segmentation, power-feeder reliability and Heisenberg also completed
 real-asset Docker 0/1 validation on the hosted runner
