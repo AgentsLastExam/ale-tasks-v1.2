@@ -52,6 +52,8 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `life_sciences/tcga_brca_deg_analysis` | [#71](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/71) | `e1f68dbc92a6c6ca9ab3a35eb23c2190ab33b3e5` |
 | `life_sciences/cell_translocation_analysis` | [#70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70) | `961b1e9083fe508dd965f23fc7e0fb7082503647` |
 | `life_sciences/yeast_colony_detection` | [#67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67) | `c11a55683e766babe4bd2c6f1b38c7a250cdd34a` |
+| `transport_safety/fds_single_compartment_detector_reconstruction` | [#75](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/75) | `985979a7b8392e7ca24e0317504a03041ce29fe1` |
+| `health_medicine/public_health_mask_mandate_ratio` | [#74](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/74) | `37781c955831d163ee09dc8073967e98eac2d591` |
 | `health_medicine/healthcare_sap_group_sequential_nsclc` | [#72](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/72) | `872ce3ea72d397e194e9c1b5701fca3f18b7066a` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
@@ -183,12 +185,29 @@ The reference-derived oracle checks scoring. Full-resource and fresh same-agent
 validation remain.
 
 Mask mandate [draft #74](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/74),
-revision `37781c955831d163ee09dc8073967e98eac2d591`, is an incomplete
-experimental source-build probe. Its five release files, isolated verifier
-reference and matching oracle fixture were verified after a clean pull. It does
-not contain the VM-derived R runtime required by the current default Dockerfile
-and is not counted as a complete task asset draft. The source-built runtime and
-historical analysis replay still require validation.
+revision `37781c955831d163ee09dc8073967e98eac2d591`, pairs with task source
+`c3637f0`. Its five release files, isolated verifier reference and matching
+positive fixture passed a clean pull with hash and mode checks. The default
+image fetches 31 public R source archives and a pinned R base package during
+build. The exact promoted recipe reproduced six recorded VM numerical outputs
+within 1e-8 and the original 1/3 score, then passed untouched/oracle 0/1 on a
+2-CPU, 8-GiB runner
+([run 39465411699](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39465411699)).
+The fixture checks the scorer; full-resource and fresh same-agent validation remain.
+
+FDS [draft #75](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/75),
+revision `985979a7b8392e7ca24e0317504a03041ce29fe1`, pairs with task source
+`bd8ce4e`. Its 58 task input, protected evaluator and fixture files were
+hash- and mode-checked after a clean pull. The task builds from the verified
+public FDS distribution and Python archive, so these files supply its remaining
+assets. On a 2-CPU, 8-GiB hosted runner, the exact committed recipe checked the
+1,231-file FDS tree, replayed a program reconstructed from historical agent
+patches with seven outputs matching the same program on hash-checked v1.1 inputs,
+and reproduced the VM's 0.78457 score. Untouched and the independently constructed
+scorer fixture scored 0 and 1
+([run 39467084670](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39467084670)).
+The fixture does not perform CFD. Full-resource and fresh same-agent comparisons
+remain.
 
 Ranking draft #13 was revalidated with the current task source and its nine
 hash-checked files on a 2-CPU, 8-GiB hosted runner. Untouched and reference-copying

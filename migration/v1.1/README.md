@@ -366,12 +366,12 @@ an asset source manifest. These include experimental drafts and are not evidence
 that every task can be independently built or that its scoring matches the VM.
 The GLM task names its release inventory `release-file-sha256.json` and pins its
 other sources in the materializer; the remaining tasks use `asset-sources.json`.
-For Chisel, the music project and mask mandate analysis, the materializer can
-prepare assets for a draft
-`image/Dockerfile.source`; the existing Dockerfiles still use earlier VM-derived
-assets. Mask source staging uses `--source-runtime`. The music project also has
-a draft source-built verifier image. See each task's `image/README.source.md`
-for limitations and outstanding validation.
+For Chisel and the music project, the materializer can prepare assets for a
+draft `image/Dockerfile.source`; their existing Dockerfiles still use earlier
+VM-derived assets. The music project also has a draft source-built verifier
+image. See each task's `image/README.source.md` for limitations and outstanding
+validation. The mask mandate default image builds its pinned R dependencies from
+public sources and stages only task-specific input, verifier and fixture assets.
 The yeast colony detection and cell translocation default Dockerfiles build
 CellProfiler from pinned public archives and need only their own release and
 private verifier assets.
@@ -470,14 +470,12 @@ recursive change split a two-link file into separate links and changed a directo
 link count. The sample does not establish the space effect on any real Task.
 No cross-Task ownership change has yet been validated.
 
-The MERFISH and FDS drafts now mount their pinned CPython archives during the
-build, and the prostate IMRT draft mounts its checksum-pinned matRad download
-from a separate build stage. This avoids copying the installer archives into the
-final image layers. The MERFISH and FDS materializers move uniquely used raw
-downloads into the staging tree instead of copying their bytes a second time;
-sources used more than once are still copied. Clean reconstruction, builds and
-Task validation are still pending; the earlier MERFISH and FDS results below
-apply to their previous materializers and Dockerfiles.
+The MERFISH and FDS images mount pinned CPython archives during the build,
+and the prostate IMRT draft mounts its checksum-pinned matRad download from a
+separate build stage. This avoids copying installer archives into final image
+layers. MERFISH still requires clean reconstruction and validation of its current
+recipe. FDS now fetches its verified public distribution in an intermediate
+stage; its current recipe and private task assets passed the hosted checks below.
 
 Known migration issues under investigation:
 
@@ -2571,27 +2569,25 @@ Known migration issues under investigation:
   from the engine checkout. The hosted pilot above covered the later artifact
   selection and shared uv layer; full-resource validation and a fresh same-agent
   run remain.
-- `public_health_mask_mandate_ratio` stages the original R 4.5.3 binaries and
-  task packages as assets. Required package versions match the historical run;
-  untouched/oracle validation passed 0/1 (`validate-b6673aa6`). Replaying the
-  archived model fit in Docker produced the same 1/3 score as the VM; the four
-  calculated ratios differ from the VM by at most 1.5e-9. This is a replay, not
-  a new same-agent episode. Its materializer now rebuilds the task assets from
-  the release data and a hash-pinned, reproducible [R runtime archive](runtime/r453-mask/README.md).
-  The rebuilt runtime matches the qualified files except for the R licence text,
-  which now comes from the source VM. Clean-image validation, private task-asset
-  publication and a fresh same-agent comparison remain required. The experimental
-  source-built R recipe previously failed ALE lint because its final stage inherited
-  an intermediate stage. Its final stage now starts from ALE's base image and uses
-  the same pinned R installer as the build stage; a staged source recipe passes
-  lint. This change has not yet been built or validated. Sixteen local cases
+- `public_health_mask_mandate_ratio` builds R 4.5.3 and its 31 locked packages
+  from checksum-verified public sources; its task assets contain only five release
+  files, the isolated verifier reference and the reference-derived positive fixture.
+  The pinned `spatial` 7.3-15 source needs its original legacy C typedefs supplied
+  during compilation with the R 4.5 headers. The exact promoted source recipe on a
+  2-CPU, 8-GiB hosted runner replayed six VM numerical outputs within 1e-8 and
+  matched the recorded score of 1/3, then passed untouched/oracle 0/1
+  ([run 39465411699](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39465411699)).
+  Task assets were verified after a clean pull from private draft #74. The fixture
+  checks scoring; a full-resource run and fresh same-agent comparison remain.
+  Sixteen local cases
   compare the frozen v1.1 evaluator with the current verifier and ALE selected
   capture/restore using synthetic reference values; full, partial, missing,
   invalid, linked and unreadable outputs agree. This uses a local Sandbox
   substitute, not a container. The unreadable-output case uses separate
   verification and the opt-in proposed by ALE PR #32, recording the omitted
   path and returning the original zero score. Selection needs ALE PR #15 and a
-  missing root needs PR #25. Docker validation of this combination is pending. To
+  missing root needs PR #25. The hosted validation above uses the combined engine
+  snapshot; those engine changes are not yet on ALE main. To
   repeat, set `ALE_V11_SOURCE_REPO` to the frozen release checkout and run
   `migration/v1.1/tests/mask_capture_probe.py` from the ALE engine environment.
 - `nhanes_confounder_sensitivity_analysis` retains the original input bytes,
@@ -2820,7 +2816,7 @@ Known migration issues under investigation:
   installation and the unchanged safe evaluator. A positive reconstruction script
   scores 1, and the historical agent's reconstructed script scores 0.78457, matching
   the VM. After adding a missing OpenGL library, FDS and Smokeview both report 6.10.1.
-  The task-local materializer extracts the SHA-256-pinned official FDS/Smokeview
+  The task's image build extracts the SHA-256-pinned official FDS/Smokeview
   release and restores the five original installation-generated metadata files.
   All 1,231 distribution files match the VM installation, as do all 15 task inputs
   and 43 protected verifier files. A generated bytecode cache was excluded. Python
@@ -2834,7 +2830,13 @@ Known migration issues under investigation:
   grid-sensitivity errors. The historical script replays at the exact VM score,
   while the new script also has different detector-quantity and boolean formatting
   errors. This is one stochastic comparison, not proof of parity. The fresh run
-  uses unsynchronized local assets and is not reportable; asset publication remains.
+  used unsynchronized local assets and is not reportable. Private draft #75 contains
+  58 task assets verified in a clean pull. The current committed recipe built from
+  these assets on a 2-CPU, 8-GiB hosted runner, then matched all seven outputs from
+  the historical reconstructed program on hash-checked visible inputs, reproduced
+  score 0.78457, and passed untouched/oracle 0/1
+  ([run 39467084670](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39467084670)).
+  Full-resource and fresh same-agent validation against the published draft remain.
 - `cell_tracking_instance_1` stages the original 30 microscopy frames, dependency
   lock and unchanged SEG/TRA scorer. Tracking-only reference masks yield 0.51316
   because they do not match segmentation annotations. The archived positive fixture
