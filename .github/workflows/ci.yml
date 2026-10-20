@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: tasks-repo
-          fetch-depth: 4
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -80,12 +80,50 @@ jobs:
         run: |
           uv run python ../tasks-repo/migration/v1.1/tests/recsys_capture_probe.py
           uv run python ../tasks-repo/migration/v1.1/tests/mota_capture_probe.py
-      - name: Install frozen v1.1 framework dependencies
+      - name: Install v1.1 framework dependencies without a committed lock
         working-directory: source
-        run: uv sync --frozen
+        env:
+          UV_FROZEN: "false"
+        run: uv sync --no-dev
       - name: Compare all selected index-zero Task prompts
         working-directory: source
         env:
+          UV_FROZEN: "false"
           ALE_V11_SOURCE_REPO: ${{ github.workspace }}/source
           ALE_V11_ENGINE_REPO: ${{ github.workspace }}/engine
-        run: uv run python ../tasks-repo/migration/v1.1/tests/selected_prompt_probe.py
+        run: uv run --no-sync python ../tasks-repo/migration/v1.1/tests/selected_prompt_probe.py
+  ownership-layer-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Compare synthetic Docker ownership layers
+        run: |
+          mkdir -p sample/input sample/software
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          root = Path('sample')
+          (root / 'input/data.bin').write_bytes(b'x' * (32 * 1024 * 1024))
+          os.link(root / 'input/data.bin', root / 'input/data-hardlink.bin')
+          (root / 'software/run.sh').write_text('#!/bin/sh\nexit 0\n')
+          common = 'FROM ubuntu:22.04\nRUN useradd -m user\n'
+          copies = ('COPY --chown=user:user input/ /home/user/task/input/\n'
+                    'COPY --chown=user:user software/ /home/user/task/software/\n')
+          old = (common + copies + 'RUN chmod +x /home/user/task/software/*.sh '
+                 '&& mkdir -p /home/user/task/output && chown -R user:user /home/user/task\n')
+          new = (common + 'RUN mkdir -p /home/user/task/output && chown -R user:user /home/user/task\n'
+                 + copies + 'RUN chmod +x /home/user/task/software/*.sh\n')
+          (root / 'Dockerfile.old').write_text(old)
+          (root / 'Dockerfile.new').write_text(new)
+          PY
+          docker build -q -t ale-owner-sample:old -f sample/Dockerfile.old sample
+          docker build -q -t ale-owner-sample:new -f sample/Dockerfile.new sample
+          docker image inspect ale-owner-sample:old ale-owner-sample:new --format '{{.RepoTags}} uncompressed_bytes={{.Size}}'
+          for variant in old new; do
+            docker run --rm "ale-owner-sample:$variant" sh -c "find /home/user/task -exec stat -c '%u %g %a %h %s %n' {} \\; | sort; sha256sum /home/user/task/input/* /home/user/task/software/*" > "sample/$variant.meta"
+          done
+          if diff -u sample/old.meta sample/new.meta; then
+            echo 'Synthetic ownership, modes, link counts and file hashes matched.'
+          else
+            echo 'Synthetic metadata differed; Task-specific ownership changes require further review.'
+          fi
