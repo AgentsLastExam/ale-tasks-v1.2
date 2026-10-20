@@ -110,6 +110,9 @@ the probe regenerated from the pinned reference assets.
 The SUMO draft pairs with Task source
 `b9d33f7f30f01877d1e5af1e34c40210aaa2aaa5` in this repository. Its oracle
 contains the reference generator, rather than an earlier static submission.
+The materializer verifies the archived generator's hash, corrects two paths
+for its isolated reference tree, and verifies the transformed hash recorded in
+the manifest. The draft's generator was checked against both hashes.
 
 The paper-reproduction draft pairs with Task source
 `7a67f43b08398b3c6a0480810c934922a07a7252` in this repository. Its oracle is a

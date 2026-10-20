@@ -216,7 +216,8 @@
       "sha256": "720adffb9edea65337cd51aa9753f8dab044de952f59d22032c708422e93f855",
       "format": "7z",
       "member": "evaluator_only/make_baselines.py",
-      "output_sha256": "26d4212ca7c96627016f79e41be136feec623977d7857f8a275c4b62caf9e440"
+      "output_sha256": "26d4212ca7c96627016f79e41be136feec623977d7857f8a275c4b62caf9e440",
+      "transformed_sha256": "c84616b99fbaa8f69e5fa6cddc328c55c5af6bff7ab1f85bb6e83391f3184445"
     },
     {
       "destination": "oracle/assets/generator/evaluate.py",

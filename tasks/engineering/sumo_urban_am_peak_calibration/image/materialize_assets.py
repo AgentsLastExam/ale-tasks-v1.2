@@ -21,6 +21,17 @@ def digest(path: Path) -> str:
     return result.hexdigest()
 
 
+def fix_generator_paths(generator: Path, expected_sha256: str) -> None:
+    script = generator.read_text()
+    old = 'HERE / "evaluator_only"'
+    if script.count(old) != 2:
+        raise ValueError("Unexpected original gold-generator layout")
+    updated = script.replace(old, 'HERE / "ground_truth"')
+    if hashlib.sha256(updated.encode("utf-8")).hexdigest() != expected_sha256:
+        raise ValueError("SHA-256 mismatch for transformed gold generator")
+    generator.write_text(updated)
+
+
 def main() -> None:
     image = Path(__file__).resolve().parent
     task = image.parent
@@ -113,11 +124,11 @@ def main() -> None:
         # its two paths still point to a nested evaluator_only directory. Fix
         # those paths for the oracle's isolated reference tree after hash check.
         generator = staging / "oracle/assets/generator/make_baselines.py"
-        script = generator.read_text()
-        old = 'HERE / "evaluator_only"'
-        if script.count(old) != 2:
-            raise ValueError("Unexpected original gold-generator layout")
-        generator.write_text(script.replace(old, 'HERE / "ground_truth"'))
+        generator_asset = next(
+            asset for asset in manifest["assets"]
+            if asset["destination"] == "oracle/assets/generator/make_baselines.py"
+        )
+        fix_generator_paths(generator, generator_asset["transformed_sha256"])
         for root in roots:
             os.replace(staging / root.relative_to(task), root)
 
