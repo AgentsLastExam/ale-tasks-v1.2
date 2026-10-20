@@ -120,7 +120,8 @@ jobs:
           exec(compile(source,'legacy_bse_materializer','exec'),scope)
           manifest=json.loads(subprocess.check_output(['git','show','dc1cc55:'+task+'/image/asset-sources.json'],text=True))
           cache=Path(os.environ['RUNNER_TEMP'])/'bse-legacy-public-cache'; cache.mkdir()
-          scope.update(image_assets=image_assets,manifest=manifest,cache=cache)
+          staging=Path(os.environ['RUNNER_TEMP'])/'bse-legacy-staging'; staging.mkdir()
+          scope.update(image_assets=image_assets,manifest=manifest,cache=cache,staging=staging)
           start=source.index('        python_tree = image_assets / "vm-python310"')
           end=source.index('        reference = staging / "reference.7z"',start)
           exec(compile(textwrap.dedent(source[start:end]),'legacy_bse_python','exec'),scope)
@@ -152,7 +153,7 @@ jobs:
           PY
           docker run --rm --network none -e "TASK_BASENAME=${TASK_PATH##*/}" --mount "type=bind,src=$RUNNER_TEMP/inspect-bse.py,dst=/tmp/inspect.py,readonly" --entrypoint /opt/python/bin/python ale-bse-old /tmp/inspect.py > "$RUNNER_TEMP/bse-old.json"
           rm "$archive"
-          rm -r "$task/image/assets/vm-python310" "$RUNNER_TEMP/bse-legacy-public-cache"
+          rm -r "$task/image/assets/vm-python310" "$RUNNER_TEMP/bse-legacy-public-cache" "$RUNNER_TEMP/bse-legacy-staging"
           docker image rm ale-bse-old
           docker builder prune -af
           cp "$RUNNER_TEMP/bse-direct-Dockerfile" "$task/image/Dockerfile"
