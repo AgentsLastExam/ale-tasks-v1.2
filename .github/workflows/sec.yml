@@ -1,8 +1,8 @@
-name: v1.1 SEC clean assets validation
+name: v1.1 SEC full snapshot mirror validation
 
 on:
   push:
-    branches: [validation/v11-sec-dc1cc55-20261020]
+    branches: [validation/v11-sec-full-mirror-dc1cc55-20261020]
 
 permissions:
   contents: read
@@ -110,6 +110,39 @@ jobs:
           if src.count('memory_mb: 16384')!=1: raise SystemExit('Unexpected memory settings')
           p.write_text(src.replace('cpus: 4','cpus: 2').replace('memory_mb: 16384','memory_mb: 6144'))
           print('Test-only task limit: 2 CPUs, 6 GiB')
+          PY
+      - name: Apply the tested snapshot mirror fallback to the test copy
+        working-directory: tasks-repo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          task = Path('tasks/business_finance/sec_10k_financial_parsing/image')
+          dockerfile = (task/'Dockerfile').read_text()
+          before = '''&& apt-get update -o Acquire::Check-Valid-Until=false \\
+              && apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 \\
+              && rm -rf /var/lib/apt/lists/*'''
+          after = '''&& for attempt in 1 2 3 4 5; do \\
+                if apt-get update -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any; then break; fi; \\
+                if [ "$attempt" -eq 5 ]; then exit 1; fi; sleep "$((attempt * 10))"; \\
+              done \\
+              && sed -i 's|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|https://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list \\
+              && for f in /var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20261009T000000Z_*; do \\
+                   test -f "$f" || continue; name=${f##*/}; mv "$f" "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_${name#snapshot.ubuntu.com_ubuntu_20261009T000000Z_}"; \\
+                 done \\
+              && ( apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 \\
+                   || ( sed -i 's|https://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' /etc/apt/sources.list \\
+                        && for f in /var/lib/apt/lists/archive.ubuntu.com_ubuntu_*; do \\
+                             test -f "$f" || continue; name=${f##*/}; mv "$f" "/var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20261009T000000Z_${name#archive.ubuntu.com_ubuntu_}"; \\
+                           done \\
+                        && apt-get install -y --no-install-recommends poppler-utils=22.02.0-2ubuntu0.14 ripgrep=13.0.0-2ubuntu0.1 ) ) \\
+              && sed -i 's|https://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20261009T000000Z/|g' /etc/apt/sources.list \\
+              && rm -rf /var/lib/apt/lists/*'''
+          # YAML indentation is removed from continuation lines in the source file.
+          before = before.replace('\n              ', '\n    ')
+          after = after.replace('\n              ', '\n    ')
+          if dockerfile.count(before) != 1: raise SystemExit('Unexpected source Dockerfile')
+          (task/'Dockerfile').write_text(dockerfile.replace(before, after))
           PY
       - name: Build network-isolation helper
         working-directory: engine
