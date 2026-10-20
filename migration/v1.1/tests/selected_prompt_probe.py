@@ -47,6 +47,10 @@ cases = (
     ("life_sciences/cell_tracking_instance_1", "linux", False),
     ("social_sciences/atwood_2022_measles_vaccine_reproduction", "linux", False),
     ("legal/legal_dr_fees_01", "linux", False),
+    ("computing_math/particle_filter_nonlinear_tracking", "linux", False),
+    ("physical_sciences/phonon_dispersion_thermodynamics", "linux", False),
+    ("business_finance/digital_marketing_ab_test_analysis_1", "linux", False),
+    ("business_finance/internal_employee_agent_instance_1", "linux", False),
 )
 for task_id, operating_system, ignore_trailing_newlines in cases:
     domain, name = task_id.split("/")
