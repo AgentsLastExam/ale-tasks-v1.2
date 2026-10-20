@@ -1626,9 +1626,12 @@ Known migration issues under investigation:
   [#89](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/89)
   contains 36 task-scoped files, including the separately held scorer reference
   and four synthetic oracle files. A clean pull matched all recorded hashes and
-  executable bits. Full-resource validation of this source and asset revision,
-  a new same-agent comparison, required engine changes and final publication
-  remain pending.
+  executable bits. Its committed image and clean-pulled draft passed hosted
+  untouched/oracle 0/1 ([run 39487494915](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39487494915))
+  using source `dc1cc55`, engine `1d37717`, a 2-CPU/6-GiB solver and a
+  2-CPU/4-GiB verifier on an 8-GiB host. The oracle is a scorer probe.
+  Full-resource validation of this source and asset revision, a new same-agent
+  comparison, required engine changes and final publication remain pending.
 
 - `ltmle_targeted_bootstrap_simulation_study` is a Docker draft. A task-local
   materializer restores the 92 release inputs, 41 hash-locked R package sources,
