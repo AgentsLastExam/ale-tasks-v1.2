@@ -824,7 +824,7 @@ Known migration issues under investigation:
   Money, with two checked alternate sources, and installs only PDF bytes matching
   the original file size and MD5; it supports release names with prefixes and
   prospectuses without stock codes. Bounded in-memory smoke tests recovered two
-  annual reports and five prospectuses, four without stock codes. This is not
+  annual reports and six prospectuses, four without stock codes. This is not
   evidence that the remaining
   reports can be recovered. `--help` documents the pinned inputs and request,
   byte and I/O limits; use `--only` for individually resumable runs. Keep the

@@ -31,8 +31,8 @@ ever-growing prefix of previously recovered files. Both reference inputs and
 recovered outputs must remain outside source control and the agent image.
 
 In-memory bounded smoke tests recovered and checked the 2019 annual reports
-for 688005 and 688001, the 688005 prospectus, and the unlisted 凯普林、西安新通、
-禾元生物 and 蚂蚁科技 prospectuses. The last two required the alternate sources
-above. These seven files were discarded after verification. The tool does not yet
-prove that the remaining 1,793 PDFs are available, and neither Task has a full-score
-oracle or completed ALE/QEMU validation.
+for 688005 and 688001, the 688005 and 688729 prospectuses, and the unlisted
+凯普林、西安新通、禾元生物 and 蚂蚁科技 prospectuses. The last two required the
+alternate sources above. These eight files were discarded after verification. The
+tool does not yet prove that the remaining 1,792 PDFs are available, and neither
+Task has a full-score oracle or completed ALE/QEMU validation.
