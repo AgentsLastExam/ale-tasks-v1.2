@@ -145,14 +145,20 @@ path relocation; Obermeyer also omits one trailing blank line. The synthetic
 check stubbed the unavailable v1.1 harness and scorer imports to load its prompt.
 These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
-For the 22 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
-ALE instructions also match the original index-zero prompts after task-root
-relocation. Amber differs only in trailing newlines; the comparison renders its
-ALE template parameters before comparing. The aerospace prompt loads with a
-scorer stub because SciPy is absent from the source framework environment. This
-does not check image contents or agent behavior. The probe runs in the v1.1 Python
-environment with `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` pointing to the
-frozen source and compatible engine.
+For the 36 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
+ALE instructions match the original index-zero prompts after task-root
+relocation and the following documented adjustments. Amber and power-feeder
+differ in trailing newlines; Amber's ALE template parameters are rendered for
+comparison. The clustered-cyclic task replaces its relative runtime command with
+an absolute task path because ALE's Codex harness starts in the home directory;
+this changes the command's behavior when run outside the task root. Its rebuilt
+`task_description.txt` also uses the relocated instruction, so same-agent parity
+still needs assessment. The aerospace, DiT and clustered-cyclic prompts load
+with scorer or circuit stubs for missing SciPy, PyTorch or stim dependencies;
+the stubs are not used for scoring. This does not check image contents or agent
+behavior. The probe runs in the v1.1 Python environment with
+`ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` pointing to the frozen source
+and compatible engine.
 
 All 78 Docker candidates now have a task-local `image/materialize_assets.py` and
 an asset source manifest. These include experimental drafts and are not evidence

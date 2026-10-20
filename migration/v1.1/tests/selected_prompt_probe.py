@@ -30,9 +30,28 @@ for package in ("ale-core", "ale-run", "ale-verify"):
 sys.path.insert(0, str(source))
 from ale.run.tasksets.manifest import load_tasks
 
+
+def scoring_unavailable(*_args, **_kwargs):
+    raise RuntimeError("Scoring is outside this prompt comparison")
+
+
 cases = (
     ("business_finance/ar_full_300", "windows", False),
     ("business_finance/ar_full_1500", "windows", False),
+    ("business_finance/digital_marketing_audience_segmentation_1", "linux", False),
+    ("business_finance/basel_operational_risk_bia_cn", "linux", False),
+    ("business_finance/sse_northbound_programmatic_trading_01", "linux", False),
+    ("business_finance/legal_ma_consistency_audit_01", "linux", False),
+    ("business_finance/llm_ecosystem_privacy_audit_realdata_1", "linux", False),
+    ("computing_math/k8s_payment_api_root_cause_analysis", "linux", False),
+    ("computing_math/ranking_node_feature_parity_recovery_instance_1", "linux", False),
+    ("health_medicine/simglucose_safe_basal_control_instance_1", "linux", False),
+    ("engineering/power_10kv_feeder_reliability_001", "linux", True),
+    ("health_medicine/flusight_offline_hosp_forecast_2024_12_14", "linux", False),
+    ("physical_sciences/hst_acs_wfc_visit_reduction", "linux", False),
+    ("computing_math/dit_pipeline_cfg_alignment_fid_256_001", "linux", False),
+    ("life_sciences/tp53_locus_variant_histone_browser_svg", "linux", False),
+    ("computing_math/clustered_cyclic_code_circuit_level_simulation", "linux", False),
     ("education_info/yi_manuscript_translation_1", "windows", False),
     ("engineering/kicad_navswitch_library_integration_release_002", "windows", False),
     ("health_medicine/crf_sdtm_mapping_1", "linux", False),
@@ -64,13 +83,44 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         scorer_stub.EvaluatorReferenceError = RuntimeError
         scorer_stub.ScoreReport = object
 
-        def unavailable(*_args, **_kwargs):
-            raise RuntimeError("Scoring is outside this prompt comparison")
-
-        scorer_stub.score_submission = unavailable
-        scorer_stub.validate_reference = unavailable
+        scorer_stub.score_submission = scoring_unavailable
+        scorer_stub.validate_reference = scoring_unavailable
         sys.modules[scorer_name] = scorer_stub
-    original = importlib.import_module(f"tasks.{domain}.{name}.main").load()[0]
+    if task_id == "computing_math/dit_pipeline_cfg_alignment_fid_256_001":
+        # Loading the prompt does not use the scorer; PyTorch is absent from
+        # the frozen framework environment used by this comparison.
+        scorer_name = f"tasks.{domain}.{name}.scripts.score_outputs"
+        scorer_stub = types.ModuleType(scorer_name)
+        scorer_stub.ScoreResult = object
+
+        scorer_stub.score_submission_text = scoring_unavailable
+        sys.modules[scorer_name] = scorer_stub
+    temporary_modules = {}
+    if task_id == "computing_math/clustered_cyclic_code_circuit_level_simulation":
+        # Its scorer and circuit check import SciPy and stim, neither of which
+        # is needed to construct this task's prompt.
+        for module_name, attributes in (
+            (
+                "score_logical_error_rates",
+                {
+                    "LogicalErrorRateScoreResult": object,
+                    "score_logical_error_rates_bytes": scoring_unavailable,
+                },
+            ),
+            ("circuit_contract", {"circuit_signature": scoring_unavailable}),
+        ):
+            temporary_modules[module_name] = sys.modules.get(module_name)
+            stub = types.ModuleType(module_name)
+            stub.__dict__.update(attributes)
+            sys.modules[module_name] = stub
+    try:
+        original = importlib.import_module(f"tasks.{domain}.{name}.main").load()[0]
+    finally:
+        for module_name, saved in temporary_modules.items():
+            if saved is None:
+                sys.modules.pop(module_name, None)
+            else:
+                sys.modules[module_name] = saved
     assert original.metadata["variant_name"] == "base", task_id
     task = load_tasks(repo / "tasks" / task_id)[0]
     target_root = (
@@ -82,8 +132,17 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         original.metadata["task_dir"], target_root
     )
     actual_prompt = task.spec.instruction
+    if task_id == "computing_math/clustered_cyclic_code_circuit_level_simulation":
+        # ALE's Codex harness starts in the home directory. The migrated
+        # prompt makes this one task-relative command independent of cwd.
+        original_command = "`uv sync --project input/runtime_env --locked`"
+        relocated_command = (
+            f"`uv sync --project {target_root}/input/runtime_env --locked`"
+        )
+        assert expected_prompt.count(original_command) == 1
+        expected_prompt = expected_prompt.replace(original_command, relocated_command)
     if ignore_trailing_newlines:
         expected_prompt = expected_prompt.rstrip("\n")
         actual_prompt = actual_prompt.rstrip("\n")
     assert expected_prompt == actual_prompt, task_id
-    print(f"{task_id}: rendered prompt matches after task-root relocation")
+    print(f"{task_id}: rendered prompt matches after documented normalization")
