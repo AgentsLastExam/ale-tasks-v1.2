@@ -1,13 +1,103 @@
-name: tasks
+name: v1.1 hosted real-task Docker validation
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [validation/v11-real-tasks-39ae81a-20261020]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  real-tasks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      UV_FROZEN: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download hash-checked, task-scoped private assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets.ALE_V11_SCOPED_ASSETS_20261020_1049 }}
+        run: |
+          uv run python - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.parse
+          import urllib.request
+
+          task_repo = pathlib.Path(os.environ['GITHUB_WORKSPACE']) / 'tasks-repo'
+          encoded = os.environ.pop('ASSET_LINKS_B64')
+          if not encoded:
+              raise SystemExit('No scoped asset links were supplied')
+          assets = json.loads(base64.b64decode(encoded))['assets']
+          if len(assets) != 19:
+              raise SystemExit('Unexpected asset count')
+          prefixes = (
+              'tasks/business_finance/american_option_pricing_ls/',
+              'tasks/computing_math/cfr_game_theory_equilibrium/',
+          )
+          for item in assets:
+              rel = pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith(prefixes)
+                  or rel.parts[3] not in ('image', 'verify', 'oracle') or rel.parts[4] != 'assets'):
+                  raise SystemExit('Unexpected asset path')
+              parsed = urllib.parse.urlsplit(item['url'])
+              if parsed.scheme != 'https' or not parsed.hostname.endswith('.hf.co'):
+                  raise SystemExit('Unexpected asset download host')
+              try:
+                  with urllib.request.urlopen(item['url'], timeout=60) as response:
+                      data = response.read()
+              except Exception as exc:
+                  raise SystemExit('Asset download failed: ' + str(rel) + ' (' + type(exc).__name__ + ')') from None
+              if hashlib.sha256(data).hexdigest() != item['sha256']:
+                  raise SystemExit('Asset hash mismatch: ' + str(rel))
+              dest = task_repo.joinpath(*rel.parts)
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_bytes(data)
+              dest.chmod(0o644)
+          print('Downloaded and verified', len(assets), 'published task assets')
+          PY
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Build and validate American option pricing
+        working-directory: engine
+        run: uv run ale validate ../tasks-repo/tasks/business_finance/american_option_pricing_ls --runs-dir "$RUNNER_TEMP/option-runs"
+      - name: Build and validate CFR game theory
+        working-directory: engine
+        run: uv run ale validate ../tasks-repo/tasks/computing_math/cfr_game_theory_equilibrium --runs-dir "$RUNNER_TEMP/cfr-runs"
+      - name: Require both tasks to score 0 untouched and 1 with their oracle
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          for directory in ('option-runs', 'cfr-runs'):
+              records = list((Path(os.environ['RUNNER_TEMP']) / directory).glob('validate-*/validation.json'))
+              if len(records) != 1:
+                  raise SystemExit('Expected one validation report for ' + directory)
+              task, = json.loads(records[0].read_text())['tasks']
+              for kind, expected in (('untouched', 0.0), ('oracle', 1.0)):
+                  attempt = task[kind]
+                  if attempt['status'] != 'completed' or attempt['rewards'] != {'overall': expected}:
+                      raise SystemExit('Unexpected ' + kind + ' result in ' + directory)
+              print(task['name'], 'untouched=0.0 oracle=1.0')
+          PY
