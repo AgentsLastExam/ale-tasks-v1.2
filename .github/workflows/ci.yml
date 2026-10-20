@@ -1,13 +1,23 @@
-name: tasks
-
+name: v1.1 TP53 apt build diagnostic
 on:
   push:
-    branches: [main]
-  pull_request:
-
+    branches: [validation/v11-tp53-apt-79f9c93-20261020]
 permissions:
   contents: read
-
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Reproduce the Dockerfile apt step with full build output
+        run: |
+          cat > Dockerfile <<'EOF'
+          FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
+          RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|g' \
+                     -e 's|http://security.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|g' \
+                     /etc/apt/sources.list \
+              && apt-get update -o Acquire::Check-Valid-Until=false \
+              && apt-get install -y --no-install-recommends zlib1g-dev libcurl4-openssl-dev \
+              && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker build --no-cache --progress=plain .
