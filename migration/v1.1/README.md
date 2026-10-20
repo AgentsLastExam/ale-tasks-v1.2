@@ -2278,24 +2278,25 @@ Known migration issues under investigation:
   reconstruction. The earlier clean Task also passed 0/1 on ALE main `aa6c51d`
   (`validate-e8cd3472`). The current draft selects the preferred SGF and other
   top-level SGF candidates rather than copying the whole output directory.
-  Twenty-seven local comparisons against the frozen v1.1 evaluator and ALE's
+  Twenty-nine local comparisons against the frozen v1.1 evaluator and ALE's
   separate-verifier capture matched on full and partial games, arbitrary names,
   ambiguous and fallback candidates, links, missing or invalid output, and
   unrelated broken links and special files. This revision needs the combined
-  engine behavior proposed in ALE PRs #24, #25, #26, #28, #32 and #33; asset
+  engine behavior proposed in ALE PRs #24, #25, #26, #28, #32, #33 and #35; asset
   pulls additionally need #31. Source downloads are serial to reduce I/O.
   The committed shared-uv image and private draft #65 passed untouched/
   reference-copying oracle 0/1 on a 2-CPU, 8-GiB
   hosted runner ([run 39437059288](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39437059288)).
-  The 27 local scorer comparisons were repeated with the pulled assets; the two
-  inaccessible-link diagnostics still differ. Full-resource validation, a fresh
-  same-agent comparison and final asset publication remain.
+  That hosted run predates the verifier's snapshot-metadata change. Full-resource
+  validation, a fresh same-agent comparison and final asset publication remain.
   Capture still enumerates and copies every matching SGF, even when the original
-  evaluator would select only one. In two local cases an SGF link into an
-  inaccessible directory makes ALE capture fail: v1.1 scores 1 with a valid
-  preferred file, and 0 when enumeration is required. Those cases are not yet
-  equivalent. Other outputs, including screenshots, are not retained. To run
-  the 27 comparisons and two diagnostics, set `ALE_V11_SOURCE_REPO` to the
+  evaluator would select only one. Two cases involving a link into an inaccessible
+  directory previously made capture fail. With the combined engine and #35, the
+  verifier uses the recorded unresolved-link metadata: the local comparisons now
+  match v1.1's scores of 1 with a valid preferred file and 0 when enumeration is
+  required. This change still needs combined Docker validation. Other outputs,
+  including screenshots, are not retained. To run the 29 comparisons and
+  snapshot contract checks, set `ALE_V11_SOURCE_REPO` to the
   frozen source and `ALE_GO_ASSET_TASK` to a materialized copy, then run
   `migration/v1.1/tests/go_capture_probe.py` with `sgfmill` and the combined
   engine changes. The probe checks the two protected SGF hashes and uses a

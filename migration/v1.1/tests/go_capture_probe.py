@@ -16,7 +16,6 @@ from types import SimpleNamespace
 
 import yaml
 
-from ale.core.errors import ArtifactTransferError
 from ale.core.sandbox import OperatingSystem
 from ale.core.taskspec import ArtifactRegularFiles
 from ale.run.episode import _Artifacts
@@ -169,17 +168,22 @@ async def check_case(name, mutate, expected_score):
                 ),
             ),
         )
+        private = base / "private"
+        if private.is_dir():
+            private.chmod(0o700)
         shutil.rmtree(base, ignore_errors=True)
         (base / "output").mkdir(parents=True)
         (base / "output/stale.txt").write_text("must disappear")
         await sink.restore(sandbox)
         assert not (base / "output/stale.txt").exists()
         old_env = {
-            key: os.environ.get(key) for key in ("ALE_VERIFICATION_PATH", "ALE_VERDICT_PATH")
+            key: os.environ.get(key)
+            for key in ("ALE_VERIFICATION_PATH", "ALE_VERDICT_PATH", "ALE_ARTIFACT_SNAPSHOT_PATH")
         }
         try:
             os.environ["ALE_VERIFICATION_PATH"] = str(temp / "verification.json")
             os.environ["ALE_VERDICT_PATH"] = str(temp / "rewards.json")
+            os.environ["ALE_ARTIFACT_SNAPSHOT_PATH"] = str(sink.root / "snapshot.json")
             verify.OUTPUT = output
             verify.REFERENCE = reference
             verify.main()
@@ -322,58 +326,6 @@ def output_is_file(_base, output, _reference):
     output.write_text("not a directory")
 
 
-async def observe_inaccessible_link(with_preferred):
-    """Record a known capture difference; this does not certify the task."""
-    with tempfile.TemporaryDirectory(prefix="go-capture-edge-") as directory:
-        temp = Path(directory)
-        bin_dir = temp / "bin"
-        bin_dir.mkdir()
-        (bin_dir / "python").symlink_to(sys.executable)
-        base = temp / "base"
-        output = base / "output"
-        output.mkdir(parents=True)
-        reference = temp / "reference.sgf"
-        shutil.copyfile(asset_task / "verify/assets/ground-truth.sgf", reference)
-        shutil.copyfile(
-            asset_task / "oracle/assets/reconstructed_game.sgf", output / "reconstructed_game.sgf"
-        )
-        if not with_preferred:
-            (output / "reconstructed_game.sgf").rename(output / "ground-truth.sgf")
-        linked_to_inaccessible_directory(base, output, reference)
-        cfg = SimpleNamespace(
-            metadata={
-                "preferred_output_path": str(output / "reconstructed_game.sgf"),
-                "remote_output_dir": str(output),
-                "reference_sgf": str(reference),
-            }
-        )
-        sandbox = Sandbox(bin_dir)
-        original = (await namespace["evaluate"](cfg, sandbox))[0]
-        assert original == (1.0 if with_preferred else 0.0)
-        sink = _Artifacts(temp / "run")
-        try:
-            await sink.collect(
-                sandbox,
-                str(base),
-                "base",
-                includes=("output/reconstructed_game.sgf",),
-                preserve_file_directories=True,
-                omit_unreadable_files=True,
-                regular_files=(
-                    ArtifactRegularFiles(
-                        path="output", pattern="*.sgf", follow_symlinks=True, unreadable="empty"
-                    ),
-                ),
-            )
-        except ArtifactTransferError:
-            print(
-                f"inaccessible SGF link: original scores {original}; "
-                "ALE capture fails (known difference)"
-            )
-        else:
-            raise AssertionError("capture no longer fails; update this diagnostic")
-
-
 async def main():
     manifest = yaml.safe_load((task / "task.yaml").read_text())
     assert manifest["artifacts"] == ["/home/user/go_game_reconstruction_1/base"]
@@ -410,6 +362,8 @@ async def main():
         ("unreadable fallback", unreadable_fallback, 0.0),
         ("unreadable unselected", unreadable_unselected, 1.0),
         ("unreadable ambiguous", unreadable_ambiguous, 0.0),
+        ("unresolved link with preferred candidate", linked_to_inaccessible_directory, 1.0),
+        ("unresolved link with fallback candidate", inaccessible_with_only_fallback, 0.0),
         ("output is a file", output_is_file, 0.0),
         ("missing output directory", lambda b, o, r: shutil.rmtree(o), 0.0),
         ("missing task root", lambda b, o, r: shutil.rmtree(b), 0.0),
@@ -422,8 +376,82 @@ async def main():
     ]
     for case in cases:
         await check_case(*case)
-    for with_preferred in (True, False):
-        await observe_inaccessible_link(with_preferred)
+    check_snapshot_contract()
+
+
+def check_snapshot_contract():
+    with tempfile.TemporaryDirectory(prefix="go-snapshot-contract-") as directory:
+        temp = Path(directory)
+        output = temp / "base/output"
+        output.mkdir(parents=True)
+        snapshot_path = temp / "snapshot.json"
+        entry = {
+            "source": str(output.parent),
+            "kind": "directory",
+            "include_files": ["output/reconstructed_game.sgf"],
+            "preserve_file_directories": True,
+            "omit_unreadable_files": True,
+            "regular_files": [
+                {
+                    "path": "output",
+                    "recursive": False,
+                    "pattern": "*.sgf",
+                    "follow_symlinks": True,
+                    "unreadable": "empty",
+                }
+            ],
+            "unresolved_symlink_targets": ["output/unrelated.sgf"],
+        }
+        old_output = verify.OUTPUT
+        old_path = os.environ.get("ALE_ARTIFACT_SNAPSHOT_PATH")
+        try:
+            verify.OUTPUT = output
+            os.environ.pop("ALE_ARTIFACT_SNAPSHOT_PATH", None)
+            try:
+                verify.unresolved_sgf_links()
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("missing snapshot was accepted")
+
+            os.environ["ALE_ARTIFACT_SNAPSHOT_PATH"] = str(snapshot_path)
+            valid = {"schema_version": 1, "entries": [entry]}
+            snapshot_path.write_text(json.dumps(valid))
+            assert verify.unresolved_sgf_links() is True
+            (output / "ground-truth.sgf").write_text("fallback")
+            assert verify.candidate_path(True) is None
+            (output / "reconstructed_game.sgf").write_text("preferred")
+            assert verify.candidate_path(True) == output / "reconstructed_game.sgf"
+
+            invalid = []
+            for change in ("schema", "source", "selection", "link", "duplicate"):
+                record = json.loads(json.dumps(valid))
+                if change == "schema":
+                    record["schema_version"] = 2
+                elif change == "source":
+                    record["entries"][0]["source"] = "/other"
+                elif change == "selection":
+                    record["entries"][0]["regular_files"][0]["follow_symlinks"] = False
+                elif change == "link":
+                    record["entries"][0]["unresolved_symlink_targets"] = ["output/../bad.sgf"]
+                else:
+                    record["entries"][0]["unresolved_symlink_targets"] *= 2
+                invalid.append(record)
+            for record in invalid:
+                snapshot_path.write_text(json.dumps(record))
+                try:
+                    verify.unresolved_sgf_links()
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("invalid snapshot was accepted")
+        finally:
+            verify.OUTPUT = old_output
+            if old_path is None:
+                os.environ.pop("ALE_ARTIFACT_SNAPSHOT_PATH", None)
+            else:
+                os.environ["ALE_ARTIFACT_SNAPSHOT_PATH"] = old_path
+        print("missing and malformed artifact snapshots are rejected")
 
 
 asyncio.run(main())

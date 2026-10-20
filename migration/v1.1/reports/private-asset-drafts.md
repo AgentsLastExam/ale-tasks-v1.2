@@ -90,7 +90,8 @@ image passed untouched/reference-copying oracle 0/1 on a 2-CPU, 8-GiB hosted
 runner ([run 39437059288](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39437059288)).
 The oracle checks scoring; it does not independently reconstruct the board.
 Full-resource and fresh same-agent comparisons remain. Two inaccessible-link
-capture cases remain different from v1.1, as documented in the migration README.
+capture cases now match v1.1 locally with the combined engine and ALE #35; the
+updated verifier still requires Docker validation, as documented in the migration README.
 
 Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
 reconstructed from pinned sources and checked after a clean pull; the image
