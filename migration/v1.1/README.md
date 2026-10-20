@@ -1057,8 +1057,12 @@ Known migration issues under investigation:
   untouched/oracle validation 0/1 (`validate-faf2ce5c`) using local engine
   commit `de1f1f4`. The oracle copies release fixtures to test the parser; it
   does not independently run the workflow. The numerical probe predates the
-  clean rebuild. No comparable v1.1 Astra-high baseline is listed; a fresh
-  same-model execution remains open, and assets are unpublished.
+  clean rebuild. The verifier now also follows the original missing-reference
+  and file-listing semantics; eleven local original-versus-migrated scoring
+  cases match. The private asset draft was pulled and hash checked, but its
+  pull inherited extra write permissions; it needs an ALE #31 pull and Docker
+  validation with the current verifier. No comparable v1.1 Astra-high baseline
+  is listed; a fresh same-model execution remains open.
 
 - `celegans_neuron_tracking` is a Docker draft for the release-selected 137
   recording. The 1.6 GB HDF5 input, frozen POINTS sources, runtime lock and

@@ -57,6 +57,7 @@ deterministic oracle reconstruction.
 | `business_finance/equity_research_summary` | [#46](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/46) | `83c343892a41dc5335c0dd9b6cb5649545e461ef` |
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
+| `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#49](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/49) | `b069a08547d9001c44ea849f723a104f641bf055` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -211,6 +212,16 @@ and executable bits, and passed lint and asset status. Yi's verifier was then
 updated to preserve the original zero score for missing reference files; its
 new code needs fresh VM validation with this asset revision. The prior QEMU
 results for both tasks predate these revisions and the final shared image.
+
+The Amber Docker draft #49 was staged from Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`. Its twelve pinned source and
+reference-derived oracle files passed hash and executable-bit checks after a
+clean pull, and the pulled Task passed lint and asset status. That pull used
+the earlier asset-mode engine and inherited 0666/0777 permissions; it requires
+another pull with ALE #31. The staged wrapper's source mode is 0644 even though
+the materializer creates it executable; the Dockerfile explicitly makes it
+executable. Its verifier has since changed, so the asset revision and current
+verifier require fresh Docker validation.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
