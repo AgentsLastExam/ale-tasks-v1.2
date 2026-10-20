@@ -366,11 +366,10 @@ an asset source manifest. These include experimental drafts and are not evidence
 that every task can be independently built or that its scoring matches the VM.
 The GLM task names its release inventory `release-file-sha256.json` and pins its
 other sources in the materializer; the remaining tasks use `asset-sources.json`.
-For Chisel and the music project, the materializer can prepare assets for a
-draft `image/Dockerfile.source`; their existing Dockerfiles still use earlier
-VM-derived assets. The music project also has a draft source-built verifier
-image. See each task's `image/README.source.md` for limitations and outstanding
-validation. The mask mandate default image builds its pinned R dependencies from
+The Chisel default Dockerfile reconstructs its pinned public toolchain at build
+time. The music project has a draft source-built image and verifier; its default
+images still use earlier VM-derived assets. See each task's
+`image/README.source.md` for limitations and outstanding validation. The mask mandate default image builds its pinned R dependencies from
 public sources and stages only task-specific input, verifier and fixture assets.
 The yeast colony detection and cell translocation default Dockerfiles build
 CellProfiler from pinned public archives and need only their own release and
@@ -1485,7 +1484,9 @@ Known migration issues under investigation:
   its full-score oracle requirement. Private
   [draft #96](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/96)
   contains the 11 inputs, 15 protected references and partial-credit replay;
-  all 27 files were clean-pulled and hash-checked. The solver and verifier now
+  all 27 files were clean-pulled and hash-checked. The committed default
+  materializer also reconstructed and checked the same 27 files. The solver
+  and verifier now
   fetch the pinned Blender archive during build and share that image layer.
   A hosted comparison matched the old and new Blender runtime file contents,
   types, modes and ownership, the solver package versions and apt auto/manual
@@ -2076,7 +2077,8 @@ Known migration issues under investigation:
   clean-pulled files from private
   [draft #95](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/95)
   passed hosted untouched/oracle 0/1 with test-only two-CPU, 6-GiB solver limits
-  ([run 39496569497](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39496569497)).
+  ([pilot run 39496569497](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39496569497)
+  and [committed-recipe run 39499149650](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39499149650)).
   The default materializer also reconstructed and hash-checked all 13 files
   without staging public runtime archives. The oracle copies the reference
   answer. Full-resource validation, a fresh same-agent comparison and final

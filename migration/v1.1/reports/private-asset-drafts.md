@@ -104,14 +104,16 @@ Chisel draft #95 contains eleven release inputs and wrappers, an isolated
 reference, and a reference-copying oracle. All 13 files and executable bits
 matched after a clean pull. The default image reconstructs its pinned public
 toolchain and Maven closure during build, so it does not require the VM-derived
-toolchain archive. A hosted source-recipe pilot using this draft passed 0/1;
-full-resource validation and a fresh same-agent comparison remain pending.
+toolchain archive. The hosted source-recipe pilot and committed default recipe
+using this draft passed 0/1; full-resource validation and a fresh same-agent
+comparison remain pending.
 
 Building-model [draft #96](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/96)
 contains eleven inputs, fifteen isolated references and the historical
 partial-credit replay. All 27 files and executable bits matched after a clean
-pull at `43d1b32ab049f600a29c30f816c6de8db6415eb3`. The revised image and
-verifier fetch their pinned public Blender archive during build. This draft is
+pull at `43d1b32ab049f600a29c30f816c6de8db6415eb3`. The committed default
+materializer independently reconstructed and checked the same 27 files. The
+revised image and verifier fetch their pinned public Blender archive during build. This draft is
 not counted as a complete 0/1 validation fixture: the replay scores 0.625 and
 a full-score oracle and full ALE validation are still needed.
 
