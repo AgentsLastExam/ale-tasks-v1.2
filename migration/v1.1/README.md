@@ -79,8 +79,12 @@ also uses this opt-in and checks references before returning zero for a missing
 output, matching v1.1. Eight local source, verifier and capture comparisons
 cover missing and partial output and reference errors, including their check
 order; these use subprocess and Sandbox substitutes and do not run QEMU, the
-OpenROAD flow, reseed scoring or a positive solution. All three VM Tasks require
-the proposed engine change and fresh QEMU validation.
+OpenROAD flow, reseed scoring or a positive solution. The Linux VM Kubernetes
+migration draft also opts in: six local comparisons of the pinned original
+entrypoint and scorer match the verifier and captured evidence for missing or
+invalid output and hard-gate reasons. Those comparisons do not run QEMU, Helm,
+Terraform, a live cluster or a positive solution. All four VM Tasks require the
+proposed engine change and fresh QEMU validation.
 
 The power-feeder, TCGA-LUAD, yeast and SSE drafts also require ALE PR
 [#26](https://github.com/AgentsLastExam/ale/pull/26), which can preserve a

@@ -8,6 +8,7 @@ network: {mode: open}
 timeouts: {setup: 180, agent: 7200, verify: 750}
 artifacts:
   - /home/user/k8s_migration_1/base/output
+artifact_allow_missing: true
 metadata:
   tags: [v1.1, computing-math, pending-shared-vm-image]
   network_justification: The original task installs and exercises a local Kubernetes stack.
