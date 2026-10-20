@@ -1536,8 +1536,16 @@ Known migration issues under investigation:
   immutable revision and all 986 files checked against the pinned runtime tree,
   inputs, references and oracle, using ALE [#31](https://github.com/AgentsLastExam/ale/pull/31).
   The immutable-asset rebuild timed out during image preparation under high
-  host I/O load; its selective ownership recipe has not yet been built or
-  compared against the previous recipe. Current runtime validation and ALE PRs
+  host I/O load. A subsequent hosted run downloaded and hash-checked all 986
+  files from draft #27, built both ownership recipes and compared 1,147
+  task-visible entries ([run 39427918704](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39427918704)).
+  Contents, file hardlinks, ownership and modes matched; 151 directories had
+  different link counts, whose impact has not been established. Both hosted
+  images reported the same size, 2,078,191,797 bytes. The current recipe also
+  passed untouched/oracle validation 0/1 with the synthetic dataset fixture.
+  This used Task source `22616a4`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
+  two CPUs and an 8 GiB host; the earlier model comparison used a different
+  image. Full-resource validation, a fresh same-agent comparison and ALE PRs
   #14 and #15 remain outstanding.
 
 - `merfish_image_decoding_segmentation_1` reconstructs the original 17 TIFFs,
