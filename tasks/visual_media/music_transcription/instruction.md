@@ -34,7 +34,7 @@ Steps:
 10. Take ONE final screenshot showing the notation software with the score visible (showing some instrument staves):
     Save a screenshot of the notation editor to `/home/user/music_transcription/dorico_prelude/output/overview.png`.
 
-Output files (all saved to output):
+Output files (all saved to /home/user/music_transcription/dorico_prelude/output):
 - transcription.pdf: Exported PDF of the complete score with all parts.
 - transcription.mid: Exported MIDI file. Each track must have correct MIDI Program Change messages matching the GM program numbers in task_brief.json.
 - transcription.mscz or transcription.mscx, or transcription.musicxml: The same complete editable score.

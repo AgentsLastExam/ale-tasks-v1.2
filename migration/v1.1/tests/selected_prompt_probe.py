@@ -15,9 +15,8 @@ from pathlib import Path
 repo = Path(__file__).resolve().parents[3]
 source = Path(os.environ["ALE_V11_SOURCE_REPO"]).resolve(strict=True)
 engine = Path(os.environ["ALE_V11_ENGINE_REPO"]).resolve(strict=True)
-expected = json.loads((repo / "migration/v1.1/inventory.json").read_text())[
-    "source_commit"
-]
+inventory = json.loads((repo / "migration/v1.1/inventory.json").read_text())
+expected = inventory["source_commit"]
 actual = subprocess.check_output(
     ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
 ).strip()
@@ -133,11 +132,49 @@ cases = (
     ("visual_media/skeletal_animation_reproduction", "windows", False),
     ("visual_media/uv_reproduction", "windows", False),
     ("visual_media/video_storyboard_001", "windows", False),
+    ("business_finance/bpmn_category_governance_restructuring_l3", "linux", False),
+    ("business_finance/bpmn_supply_disruption_l3", "linux", False),
+    ("computing_math/k8s_migration_1", "linux", False),
+    ("computing_math/mp_checkpoint_consolidation_v2", "linux", False),
+    ("computing_math/synthetic_causal_structure_inference", "linux", False),
+    ("education_info/marc_remediation_folio_overlay", "linux", False),
+    ("engineering/2d_drawings_to_3d_building_model", "linux", False),
+    ("engineering/cailian_road_highway_alignment_2", "linux", False),
+    ("engineering/chisel_verilog_alignment_seq_1", "linux", False),
+    ("engineering/gcode", "linux", False),
+    ("engineering/humanoid_wbc_policy_evaluation", "linux", False),
+    ("engineering/inner_support_elevation_optimization", "linux", False),
+    ("engineering/openroad_sky130_ibex_pnr_signoff", "linux", False),
+    ("health_medicine/limited_angle_ct_dps_reconstruction", "linux", True),
+    ("health_medicine/nsclc_radiomics_cox_signature_v1", "linux", False),
+    ("health_medicine/obermeyer_bias_reproduction", "linux", True),
+    ("health_medicine/prostate_imrt_matrad_reproduction", "linux", False),
+    ("health_medicine/public_health_mask_mandate_ratio", "linux", False),
+    ("health_medicine/wsi_tumor_localization_1", "linux", False),
+    ("life_sciences/merfish_image_decoding_segmentation_1", "linux", False),
+    ("life_sciences/tcga_brca_deg_analysis", "linux", False),
+    ("physical_sciences/climate_prediction", "linux", False),
+    ("physical_sciences/computational_materials_science", "linux", False),
+    ("physical_sciences/glm_lake_calibration", "linux", False),
+    ("physical_sciences/mose2_bse_absorption_soc", "linux", False),
+    ("physical_sciences/silicon_bse_absorption", "linux", False),
+    ("psychology_neuro/scene2_resample", "linux", False),
+    ("transport_safety/abm_hangzhou_metro", "linux", False),
+    ("visual_media/music_transcription", "linux", False),
+    ("visual_media/project_migration", "linux", False),
 )
 
 # Some original tasks use the same unqualified scorer module names. Isolate
 # each import so a previously loaded task cannot supply another task's scorer.
 if len(sys.argv) == 1:
+    case_ids = [case[0] for case in cases]
+    selected = {
+        item["task_id"] for item in inventory["tasks"] if item["status"] != "deferred"
+    }
+    if len(case_ids) != len(set(case_ids)) or set(case_ids) != selected:
+        raise ValueError(
+            "Prompt cases do not cover the selected task inventory exactly"
+        )
     for index in range(len(cases)):
         subprocess.run([sys.executable, __file__, "--case", str(index)], check=True)
     raise SystemExit(0)
@@ -199,6 +236,24 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
             ("skimage.metrics", {"structural_similarity": scoring_unavailable}),
         ),
         "visual_media/butterfly_flap_animation": (("cv2", {}),),
+        "computing_math/mp_checkpoint_consolidation_v2": (
+            ("score_outputs", {"score_submission": scoring_unavailable}),
+        ),
+        "health_medicine/limited_angle_ct_dps_reconstruction": (
+            ("score_outputs", {"score_reconstruction_bytes": scoring_unavailable}),
+        ),
+        "life_sciences/merfish_image_decoding_segmentation_1": (
+            ("score_merfish", {"ScoreResult": object, "score": scoring_unavailable}),
+        ),
+        "transport_safety/abm_hangzhou_metro": (("networkx", {}),),
+        "visual_media/music_transcription": (
+            ("mido", {}),
+            ("pretty_midi", {"Note": object, "ControlChange": object}),
+            (
+                "tasks.visual_media.music_transcription.verification",
+                {"evaluate_delivery": scoring_unavailable},
+            ),
+        ),
         "health_medicine/ltmle_targeted_bootstrap_simulation_study": (("fitz", {}),),
         "life_sciences/spatial_transcriptomics_spatial_domain_identification": (
             ("sklearn", {}),
@@ -271,6 +326,10 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
             "skeletal_animation_reproduction_singing_anime_character"
         ),
         "visual_media/uv_reproduction": "uv_reproduction_anime_singing_girl",
+        "engineering/gcode": "125162_319",
+        "health_medicine/wsi_tumor_localization_1": "center_point",
+        "visual_media/music_transcription": "dorico_prelude",
+        "visual_media/project_migration": "celeste_symphonic_suite",
     }.get(task_id, "base")
     assert original.metadata["variant_name"] == expected_variant, task_id
     task = load_tasks(repo / "tasks" / task_id)[0]
@@ -310,6 +369,28 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         assert expected_prompt.count(original_sidecar) == 1
         expected_prompt = expected_prompt.replace(
             original_sidecar, "Optional input material sidecar: None"
+        )
+    if task_id == "psychology_neuro/scene2_resample":
+        # The migrated workspace no longer uses the release's desktop symlink.
+        original_location = (
+            "The Desktop task folder is a symlink into "
+            "`/media/user/data/agenthle/...`, so write all outputs under the "
+            "staged task directory only."
+        )
+        assert expected_prompt.count(original_location) == 1
+        expected_prompt = expected_prompt.replace(
+            original_location, "Write all outputs under the staged task directory only."
+        )
+    if task_id == "visual_media/music_transcription":
+        # Preserve the screenshot target without requiring the old helper.
+        original_screenshot = (
+            f'save_milestone_screenshot(path="{target_root}/output/overview.png", '
+            'description="Overview of the transcribed score")'
+        )
+        assert expected_prompt.count(original_screenshot) == 1
+        expected_prompt = expected_prompt.replace(
+            original_screenshot,
+            f"Save a screenshot of the notation editor to `{target_root}/output/overview.png`.",
         )
     if task_id == "computing_math/clustered_cyclic_code_circuit_level_simulation":
         # ALE's Codex harness starts in the home directory. The migrated

@@ -45,6 +45,11 @@ The scope is the first (index 0) variant that ALE executes for each task; other
 source-declared variants are out of scope. See
 [`reports/variant-coverage.md`](reports/variant-coverage.md) for the release
 variants found and the audit needed to confirm each selected variant.
+The optional `tests/selected_prompt_probe.py` compares the rendered prompt for
+all 119 selected Tasks with the original index-zero prompt using isolated
+imports and a compatible local ALE engine. It checks documented path, screenshot
+helper and formatting adaptations explicitly. This does not validate Task data,
+scoring, images or agent outcomes; source-only scorer stubs never run scoring.
 
 For selected artifacts whose entire root is removed, ALE PR
 [#25](https://github.com/AgentsLastExam/ale/pull/25) proposes recording and
@@ -1023,7 +1028,9 @@ Known migration issues under investigation:
   selection patch. This validates scoring, not independent transcription. The
   verifier Dockerfile now mounts the 194,411,000-byte AppImage during extraction
   instead of retaining it in an image layer. A clean rebuild and scoring
-  validation of this Dockerfile revision are still pending.
+  validation of this Dockerfile revision are still pending. The current prompt
+  restores the absolute output path in its output-file summary; it and the
+  screenshot-helper adaptation still need a fresh agent comparison.
 
 - `spatial_transcriptomics_spatial_domain_identification` is a Docker draft
   with all 12 original Visium inputs and the release's frozen Python runtime.
