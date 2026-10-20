@@ -1,13 +1,224 @@
-name: tasks
+name: v1.1 paper task real asset and image ownership comparison
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [validation/v11-paper-ownership-22616a4-20261020]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: computing_math/paper_reproduction_instance_1
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_PART_00: ${{ secrets.ALE_V11_PAPER_OWN_00 }}
+          ASSET_PART_01: ${{ secrets.ALE_V11_PAPER_OWN_01 }}
+          ASSET_PART_02: ${{ secrets.ALE_V11_PAPER_OWN_02 }}
+          ASSET_PART_03: ${{ secrets.ALE_V11_PAPER_OWN_03 }}
+          ASSET_PART_04: ${{ secrets.ALE_V11_PAPER_OWN_04 }}
+          ASSET_PART_05: ${{ secrets.ALE_V11_PAPER_OWN_05 }}
+          ASSET_PART_06: ${{ secrets.ALE_V11_PAPER_OWN_06 }}
+          ASSET_PART_07: ${{ secrets.ALE_V11_PAPER_OWN_07 }}
+        run: |
+          uv run --no-sync python - <<'PYCODE'
+          import base64, concurrent.futures, hashlib, json, os, pathlib, re, shutil, urllib.parse, urllib.request, zlib
+          root=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; objects=[]
+          for i in range(8):
+              value=os.environ.pop(f'ASSET_PART_{i:02d}','')
+              if not value: raise SystemExit('Missing scoped asset part')
+              chunk=json.loads(zlib.decompress(base64.b64decode(value)))
+              if chunk['revision']!='9459793bfa0f4c9d0c73fd6bce306c287dc69605': raise SystemExit('Unexpected revision')
+              objects.extend(chunk['objects'])
+          if len(objects)!=830 or len({o['sha256'] for o in objects})!=830: raise SystemExit('Unexpected object inventory')
+          seen=set(); count=0; total=0
+          for obj in objects:
+              if not re.fullmatch(r'[0-9a-f]{64}',obj['sha256']) or type(obj['bytes']) is not int or obj['bytes']<0: raise SystemExit('Invalid digest or size')
+              for entry in obj['paths']:
+                  rel=pathlib.PurePosixPath(entry['path'])
+                  if (rel.is_absolute() or '..' in rel.parts or not entry['path'].startswith('tasks/'+task+'/')
+                          or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle') or rel.parts[4]!='assets'
+                          or rel in seen or type(entry['executable']) is not bool): raise SystemExit('Unsafe or repeated path')
+                  seen.add(rel); count+=1; total+=obj['bytes']
+          if count!=986 or total!=87988845: raise SystemExit('Unexpected file inventory')
+
+          def fetch(obj):
+              paths=[root.joinpath(*pathlib.PurePosixPath(entry['path']).parts) for entry in obj['paths']]
+              for p in paths:
+                  p.parent.mkdir(parents=True,exist_ok=True)
+                  if not p.parent.resolve().is_relative_to(root.resolve()) or p.exists() or p.is_symlink(): raise RuntimeError('Unsafe existing destination')
+              first=paths[0]
+              digest=hashlib.sha256(); size=0
+              with first.open('xb') as output:
+                  if obj['bytes']:
+                      host=urllib.parse.urlsplit(obj.get('url',''))
+                      if host.scheme!='https' or not host.hostname or not host.hostname.endswith('.hf.co'): raise RuntimeError('Unexpected CDN host')
+                      try:
+                          with urllib.request.urlopen(obj['url'],timeout=120) as response:
+                              while block:=response.read(1024*1024):
+                                  output.write(block); digest.update(block); size+=len(block)
+                      except Exception as exc: raise RuntimeError('Asset download failed ('+type(exc).__name__+')') from None
+              if size!=obj['bytes'] or digest.hexdigest()!=obj['sha256']: raise RuntimeError('Asset size or digest mismatch')
+              first.chmod(0o755 if obj['paths'][0]['executable'] else 0o644)
+              for entry,path in zip(obj['paths'][1:],paths[1:]):
+                  shutil.copyfile(first,path); path.chmod(0o755 if entry['executable'] else 0o644)
+                  if path.stat().st_ino==first.stat().st_ino: raise RuntimeError('Unexpected shared inode')
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              list(pool.map(fetch,objects))
+          print('Verified',count,'files from',len(objects),'byte objects; asset revision 9459793bfa0f4c9d0c73fd6bce306c287dc69605')
+          PYCODE
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet e99b6ccc1c156098273736b770d15ef6236c2bad HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PYCODE'
+          import os
+          from pathlib import Path
+          p=Path('tasks')/os.environ['TASK_PATH']/'task.yaml'
+          source=p.read_text()
+          if source.count('cpus: 4') != 1: raise SystemExit('Unexpected task CPU settings')
+          p.write_text(source.replace('cpus: 4','cpus: 2'))
+          print('Test-only CPU limit set to 2; host memory is 8 GiB')
+          PYCODE
+      - name: Build the old and current paper images
+        working-directory: tasks-repo
+        run: |
+          git show 7a67f43b08398b3c6a0480810c934922a07a7252:tasks/computing_math/paper_reproduction_instance_1/image/Dockerfile > "$RUNNER_TEMP/paper-old.Dockerfile"
+          docker build --progress=plain -t ale-paper-old -f "$RUNNER_TEMP/paper-old.Dockerfile" "tasks/$TASK_PATH/image"
+          docker build --progress=plain -t ale-paper-current "tasks/$TASK_PATH/image"
+          docker image inspect ale-paper-old ale-paper-current --format '{{.RepoTags}} {{.Size}} bytes'
+      - name: Compare old and current task-visible files
+        id: comparison
+        continue-on-error: true
+        run: |
+          cat > "$RUNNER_TEMP/paper-inspect.py" <<'PYCODE'
+          import hashlib,json,os,stat
+          from pathlib import Path
+          base=Path('/home/user/paper_reproduction_instance_1')
+          result={}
+          inodes={}
+          for root,dirs,files in os.walk(base,followlinks=False):
+           for name in ['.']+sorted(dirs+files):
+            p=Path(root) if name=='.' else Path(root)/name
+            rel=str(p.relative_to(base)); info=p.lstat()
+            item={'uid':info.st_uid,'gid':info.st_gid,'mode':stat.S_IMODE(info.st_mode),
+                  'type':stat.S_IFMT(info.st_mode),'nlink':info.st_nlink}
+            if stat.S_ISLNK(info.st_mode): item['link']=os.readlink(p)
+            elif stat.S_ISREG(info.st_mode):
+             h=hashlib.sha256()
+             with p.open('rb') as f:
+              for chunk in iter(lambda:f.read(4194304),b''):h.update(chunk)
+             item['sha256']=h.hexdigest(); inodes.setdefault((info.st_dev,info.st_ino),[]).append(rel)
+            result[rel]=item
+          alias=Path('/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base')
+          a=alias.lstat()
+          result['@alias']={'uid':a.st_uid,'gid':a.st_gid,'mode':stat.S_IMODE(a.st_mode),
+                            'type':stat.S_IFMT(a.st_mode),'link':os.readlink(alias)}
+          result['@hardlinks']=sorted(sorted(paths) for paths in inodes.values() if len(paths)>1)
+          print(json.dumps(result,sort_keys=True,separators=(',',':')))
+          PYCODE
+          docker run --rm -i --network none --user 0 --entrypoint python3 ale-paper-old - < "$RUNNER_TEMP/paper-inspect.py" > "$RUNNER_TEMP/paper-old.json"
+          docker run --rm -i --network none --user 0 --entrypoint python3 ale-paper-current - < "$RUNNER_TEMP/paper-inspect.py" > "$RUNNER_TEMP/paper-new.json"
+          python3 - <<'PYCODE'
+          import json, os, stat
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          old=json.loads((root/'paper-old.json').read_text()); new=json.loads((root/'paper-new.json').read_text())
+          if set(old)!=set(new): raise SystemExit('Task-visible path sets differ')
+          directory_nlink=[]; differences=[]
+          for name in old:
+              a=old[name]; b=new[name]
+              if isinstance(a,dict) and isinstance(b,dict):
+                  a=dict(a); b=dict(b)
+                  if stat.S_ISDIR(a.get('type',0)) and stat.S_ISDIR(b.get('type',0)):
+                      if a.get('nlink')!=b.get('nlink'): directory_nlink.append(name)
+                      a.pop('nlink',None); b.pop('nlink',None)
+              if a!=b: differences.append(name)
+          print('Compared',len(old),'task-visible entries; directory link count differences:',len(directory_nlink))
+          if differences:
+              print('Mismatched metadata or content paths:',differences[:30])
+              raise SystemExit('Image contents or metadata differ beyond directory link counts')
+          print('Contents, ownership, modes and file hardlinks match')
+          PYCODE
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate the current paper task image
+        id: validation
+        working-directory: engine
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          uv run --no-sync python - <<'PYCODE'
+          import json, os, pathlib, subprocess, sys, time
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          runs=root/'pilot-runs'; log=root/'validation.log'
+          task=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo/tasks'/os.environ['TASK_PATH']
+          command=['timeout','--signal=TERM','--kill-after=30s','100m','uv','run','--no-sync','ale','validate',str(task),'--runs-dir',str(runs)]
+          started=time.monotonic()
+          with log.open('w') as output:
+              process=subprocess.Popen(command,stdout=output,stderr=subprocess.STDOUT)
+              while True:
+                  try:
+                      code=process.wait(timeout=180)
+                      break
+                  except subprocess.TimeoutExpired:
+                      print('Validation elapsed seconds:',round(time.monotonic()-started),flush=True)
+                      for result in runs.glob('validate-*/*/result.json'):
+                          try:
+                              r=json.loads(result.read_text())
+                              print('Episode',result.parent.name,'status',r.get('status'),'rewards',r.get('rewards'),flush=True)
+                          except (OSError,ValueError): pass
+                      subprocess.run(['timeout','10s','docker','stats','--no-stream','--format','{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}'],check=False)
+          print('Validation exited',code,'after',round(time.monotonic()-started),'seconds',flush=True)
+          print('--- validation output (last 120 lines) ---',flush=True)
+          print('\n'.join(log.read_text(errors='replace').splitlines()[-120:]),flush=True)
+          sys.exit(code)
+          PYCODE
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
+      - name: Require image comparison to pass
+        if: always() && steps.comparison.outcome != 'skipped'
+        env:
+          COMPARISON_OUTCOME: ${{ steps.comparison.outcome }}
+        run: test "$COMPARISON_OUTCOME" = success
