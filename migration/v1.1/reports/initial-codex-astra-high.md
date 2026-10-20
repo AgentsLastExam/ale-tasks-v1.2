@@ -313,8 +313,10 @@ qualification of the final shared image or proof of equivalence across episodes.
 
 ## Magic Tower: Windows VM
 
-The fresh Codex/Astra-high episode scored 0.6666667, matching the archived v1.1
-score. Both trajectories describe opening the Flash game in desktop Ruffle,
+The exploratory Codex/Astra-high episode scored 0.6666667, matching the archived
+v1.1 score. That episode used an earlier instruction with an extra direct Ruffle
+launch command; the current instruction restores the original guidance and has
+not been rerun. Both trajectories describe opening the Flash game in desktop Ruffle,
 encountering a stalled introduction, switching to Ruffle's web demo, playing
 normally and saving three 1280×800 floor screenshots. The ALE verifier judged
 the captures 1, 0, 1. Rechecking the same captured screenshots with the

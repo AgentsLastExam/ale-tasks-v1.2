@@ -105,6 +105,34 @@ cases = (
     ("transport_safety/fds_single_compartment_detector_reconstruction", "linux", False),
     ("life_sciences/idp_ensemble_scoring", "linux", False),
     ("life_sciences/WGS_Variant_Calling", "linux", False),
+    ("business_finance/equity_research_summary", "windows", False),
+    ("business_finance/odoo", "windows", False),
+    ("business_finance/saas_onepager_brand_refresh_instance_1", "windows", False),
+    ("business_finance/taxform_4_1", "windows", False),
+    ("computing_math/newyear_keygen2", "windows", False),
+    ("computing_math/tris_crackme", "windows", False),
+    ("engineering/Analog_Active", "windows", False),
+    ("engineering/pcb_layout_kicad_1", "windows", False),
+    ("engineering/robotics_blender_tabletop_reconstruction", "windows", False),
+    ("health_medicine/ecg_rhythm_conduction_ptbxl", "windows", False),
+    ("health_medicine/ecg_superclass_ptbxl", "windows", False),
+    ("other/mota_exploration", "windows", False),
+    ("physical_sciences/egt710_table1_smiles_extraction", "windows", False),
+    ("physical_sciences/ketcher_smiles_reproduction", "windows", False),
+    ("physical_sciences/lenacapavir_sar_table2_extraction", "windows", False),
+    ("physical_sciences/qm9_mmff94_forcefield_survey_1", "windows", False),
+    ("psychology_neuro/reddit_ai_post_codebook_boolean_coding", "windows", False),
+    ("visual_media/atlas_outpost_graybox_navigation", "windows", False),
+    (
+        "visual_media/blender_character_reconstruction_from_multiview_01",
+        "windows",
+        False,
+    ),
+    ("visual_media/butterfly_flap_animation", "windows", False),
+    ("visual_media/human_mesh_animation_reproduction", "windows", False),
+    ("visual_media/skeletal_animation_reproduction", "windows", False),
+    ("visual_media/uv_reproduction", "windows", False),
+    ("visual_media/video_storyboard_001", "windows", False),
 )
 
 # Some original tasks use the same unqualified scorer module names. Isolate
@@ -158,6 +186,19 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         "other/aerobics_wc2026_portugal_trio_difficulty_scoring": (
             ("openpyxl", {"load_workbook": scoring_unavailable}),
         ),
+        "business_finance/equity_research_summary": (
+            ("openpyxl", {"load_workbook": scoring_unavailable}),
+        ),
+        "psychology_neuro/reddit_ai_post_codebook_boolean_coding": (
+            ("openpyxl", {"load_workbook": scoring_unavailable}),
+        ),
+        "visual_media/blender_character_reconstruction_from_multiview_01": (
+            ("scipy", {}),
+            ("scipy.spatial", {"cKDTree": scoring_unavailable}),
+            ("skimage", {}),
+            ("skimage.metrics", {"structural_similarity": scoring_unavailable}),
+        ),
+        "visual_media/butterfly_flap_animation": (("cv2", {}),),
         "health_medicine/ltmle_targeted_bootstrap_simulation_study": (("fitz", {}),),
         "life_sciences/spatial_transcriptomics_spatial_domain_identification": (
             ("sklearn", {}),
@@ -216,6 +257,20 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         "psychology_neuro/celegans_neuron_tracking": "137",
         "life_sciences/idp_ensemble_scoring": "default",
         "other/aerobics_wc2026_portugal_trio_difficulty_scoring": "variant_1",
+        "business_finance/equity_research_summary": "tsla_fy2023",
+        "business_finance/odoo": "odoo_compact",
+        "business_finance/taxform_4_1": "variant_1",
+        "engineering/Analog_Active": "Analog_Active_v1",
+        "health_medicine/ecg_rhythm_conduction_ptbxl": "ptbxl_2263",
+        "health_medicine/ecg_superclass_ptbxl": "ptbxl_1386",
+        "other/mota_exploration": "mota_24_ez",
+        "physical_sciences/egt710_table1_smiles_extraction": "table1",
+        "physical_sciences/ketcher_smiles_reproduction": "7yy",
+        "physical_sciences/lenacapavir_sar_table2_extraction": "table2",
+        "visual_media/skeletal_animation_reproduction": (
+            "skeletal_animation_reproduction_singing_anime_character"
+        ),
+        "visual_media/uv_reproduction": "uv_reproduction_anime_singing_girl",
     }.get(task_id, "base")
     assert original.metadata["variant_name"] == expected_variant, task_id
     task = load_tasks(repo / "tasks" / task_id)[0]
@@ -228,6 +283,34 @@ for task_id, operating_system, ignore_trailing_newlines in cases:
         original.metadata["task_dir"], target_root
     )
     actual_prompt = task.spec.instruction
+    if task_id == "engineering/Analog_Active":
+        # ALE does not expose the original screenshot helper; preserve the
+        # requested screenshot and path without introducing an extra score hint.
+        original_screenshot = (
+            f'using save_milestone_screenshot(path="{target_root}'
+            '\\output\\schematic_screenshot.png")'
+        )
+        replacement = f'to "{target_root}\\output\\schematic_screenshot.png"'
+        assert expected_prompt.count(original_screenshot) == 1
+        expected_prompt = expected_prompt.replace(original_screenshot, replacement)
+        expected_prompt = expected_prompt.rstrip()
+        actual_prompt = actual_prompt.rstrip()
+    if task_id in {"computing_math/newyear_keygen2", "computing_math/tris_crackme"}:
+        # The migrated files omit one leading blank line.
+        assert expected_prompt.startswith("\n")
+        expected_prompt = expected_prompt.removeprefix("\n")
+    if task_id == "visual_media/skeletal_animation_reproduction":
+        original_break = "these exact names.\nNotes:"
+        assert expected_prompt.count(original_break) == 1
+        expected_prompt = expected_prompt.replace(
+            original_break, "these exact names.\n\nNotes:"
+        )
+    if task_id == "visual_media/uv_reproduction":
+        original_sidecar = "Optional input material sidecar: `None`"
+        assert expected_prompt.count(original_sidecar) == 1
+        expected_prompt = expected_prompt.replace(
+            original_sidecar, "Optional input material sidecar: None"
+        )
     if task_id == "computing_math/clustered_cyclic_code_circuit_level_simulation":
         # ALE's Codex harness starts in the home directory. The migrated
         # prompt makes this one task-relative command independent of cwd.

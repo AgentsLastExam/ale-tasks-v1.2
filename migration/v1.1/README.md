@@ -636,14 +636,17 @@ Known migration issues under investigation:
   filenames to references, retains the original per-floor question and divides
   by the number of references; its binary judgments use ALE's structured judge
   transport. QEMU starts the installed Ruffle 0.2.0 and displays the game's
-  initial screen. The Windows file association prompts for an application, so
-  the relocated instructions additionally give the direct executable command.
+  initial screen. The Windows file association prompts for an application. The
+  instruction now preserves the original launch guidance; an earlier draft
+  additionally gave the direct executable command. The file association and
+  current instruction still need validation on the shared image.
   With an earlier local image declaration, ALE/QEMU validation passed: an untouched episode scored 0 and an oracle
   submitting the three original reference frames scored 1 with three passing
   judgments (`validate-40ef7072`). On identical images and
   GPT-6 Astra medium, the original and ALE judge protocols both scored the
   same-floor example 1 and the wrong-floor example 0. A Codex/Astra-high QEMU
-  trial matched the historical score of 0.6667. Its individual captures also
+  trial using the earlier instruction matched the historical score of 0.6667.
+  Its individual captures also
   scored 1, 0, 1 under both judge protocols. A released reference is mislabeled
   and causes a correct capture to fail; it is retained for v1.1 scoring
   fidelity. See `reports/initial-codex-astra-high.md` for timing, provenance
@@ -725,10 +728,13 @@ Known migration issues under investigation:
 
 - `Analog_Active` is a Windows VM draft for the selected variant 1. Its
   copied v1.1 helper is byte-identical, and the scorer retains the original
-  checkpoint weights and voltage gate. The release's staged positive and
+  checkpoint weights and voltage gate. The prompt retains the original score
+  hints; its screenshot instruction names the destination without relying on
+  the original helper, which ALE does not expose. The release's staged positive and
   negative examples score 1.0 and 0.3, respectively; missing the positive
   example's raw simulation scores 0.4, and no submission scores 0. Full
-  ALE/QEMU untouched/oracle validation passed 0/1 (`validate-320d0878`).
+  ALE/QEMU untouched/oracle validation passed 0/1 (`validate-320d0878`) with
+  an earlier instruction. The current instruction needs fresh validation.
   A QEMU smoke test opened the starter through Windows file association and
   simulated the positive fixture with the installed LTspice 26.0.2 and LTM4648
   model. The unchanged analyzer measured 1.50115 V, 10.96189 mV ripple and
