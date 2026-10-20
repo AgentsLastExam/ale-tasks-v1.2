@@ -1779,11 +1779,17 @@ Known migration issues under investigation:
   fresh comparison using the production separate verifier and asset publication
   remain open.
 
-  The task-local materializer reconstructs the original release inputs, launcher,
-  checksum-pinned runtime and protected references. All 15 staged image, verifier
-  and oracle files match the earlier copy byte-for-byte; the rebuilt task passes
-  untouched/oracle validation 0/1 (`validate-5d81053d`) with the local
-  selected-file engine patch. The reference-copy oracle checks scoring only.
+  The task-local materializer reconstructs the original release inputs, launcher
+  and protected references. The earlier 15 staged files matched the prior copy;
+  the rebuilt task passed untouched/oracle validation 0/1 (`validate-5d81053d`)
+  with the local selected-file engine patch. The image now fetches and verifies
+  the public 1,077,852,979-byte runtime archive at build time, before copying
+  task-specific inputs, so that layer is reusable and the archive need not be
+  staged as an asset. A hosted comparison matched 52,852 runtime and task paths,
+  contents, permissions, ownership and symlinks and passed untouched/oracle 0/1
+  ([run 39478321832](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39478321832)).
+  This used reduced resources; the reference-copy oracle checks scoring only.
+  Full-resource and fresh same-agent validation remain.
 
 - `climate_prediction` stages the masked Zarr input and original locked Python
   runtime, with its unchanged scorer running under the VM's Python 3.11.15,

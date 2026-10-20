@@ -3,15 +3,14 @@ FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
 
 COPY --from=uv /uv /usr/local/bin/uv
 COPY install-qe-bgw.sh /tmp/install-qe-bgw.sh
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client zstd \
+    && bash /tmp/install-qe-bgw.sh \
+    && rm /tmp/install-qe-bgw.sh
 COPY --chown=user:user assets/input/ /home/user/computational_materials_science/base/input/
 COPY --chown=user:user assets/software/ /home/user/computational_materials_science/base/software/
 ENV PATH="/opt/cua-server/.venv/bin:/home/user/.local/bin:${PATH}"
-RUN --mount=type=bind,source=assets/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst,target=/tmp/qe-bgw.tar.zst,readonly \
-    apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client zstd \
-    && QE_BGW_ARCHIVE=/tmp/qe-bgw.tar.zst bash /tmp/install-qe-bgw.sh \
-    && rm /tmp/install-qe-bgw.sh \
-    && mkdir -p /home/user/computational_materials_science/base/output \
+RUN mkdir -p /home/user/computational_materials_science/base/output \
        /media/user/data/agenthle/physical_sciences/computational_materials_science \
     && chmod +x /home/user/computational_materials_science/base/software/*.sh \
     && ln -s /home/user/computational_materials_science/base /media/user/data/agenthle/physical_sciences/computational_materials_science/base \

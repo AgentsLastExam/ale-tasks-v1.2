@@ -1,4 +1,4 @@
-"""Rebuild computational materials inputs, runtime and protected references."""
+"""Rebuild computational materials inputs and protected references."""
 
 from __future__ import annotations
 
@@ -8,17 +8,12 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import py7zr
 
 RELEASE = (
     "gs://ale-data-public/v1.1/physical_sciences/computational_materials_science/base/"
-)
-QE_URL = (
-    "https://github.com/rdi-berkeley/agents-last-exam/releases/download/"
-    "runtime-qe-bgw-6.7.0-4.0/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst"
 )
 
 
@@ -75,16 +70,6 @@ def main() -> None:
             if digest(target) != expected:
                 raise ValueError(f"SHA-256 mismatch for {name}")
         (image_assets / "software/launch_qe_bgw.sh").chmod(0o755)
-
-        print("Downloading QE/BerkeleyGW runtime", flush=True)
-        runtime = image_assets / "qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst"
-        with (
-            urllib.request.urlopen(QE_URL, timeout=180) as response,
-            runtime.open("wb") as output,
-        ):
-            shutil.copyfileobj(response, output, length=1024 * 1024)
-        if digest(runtime) != manifest["qe_bgw_sha256"]:
-            raise ValueError("QE/BerkeleyGW archive SHA-256 mismatch")
 
         print("Downloading protected reference", flush=True)
         reference = staging / "reference.7z"
