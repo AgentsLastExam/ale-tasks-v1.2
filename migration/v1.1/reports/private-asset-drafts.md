@@ -48,6 +48,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `health_medicine/causal_ihdp_ite_estimation_6a_v1` | [#68](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/68) | `dddbf30b8a29c396c46309568fbf9f6073ed84de` |
 | `computing_math/go_game_reconstruction_1` | [#65](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/65) | `6c70ace4bd5cd5f71f2a7df31fbca2ac6218f784` |
 | `other/aerobics_wc2026_portugal_trio_difficulty_scoring` | [#66](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/66) | `e56f0ea2513666ba1ee0863d13c60d3cc589d055` |
+| `life_sciences/WGS_Variant_Calling` | [#69](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/69) | `620131467c2ece67b588ca291a74752b958660ce` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -111,6 +112,11 @@ verifier and real workbook passed untouched/reference-copying oracle 0/1 on a
 The reference-copying oracle checks scoring, not independent video analysis.
 Full-resource validation and a fresh same-agent comparison remain. The source's
 `variant_1` name denotes its sole entry, at list index 0.
+
+WGS draft #69 pairs with Task source `90cc147`. All 11 files were reconstructed
+from pinned inputs and checked after a clean pull. This manifest revision still
+needs real-asset Docker validation; the oracle uses a reference VCF and synthetic
+QC reports, so it tests scoring rather than independent variant calling.
 
 Yeast [draft #67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67)
 is an incomplete experimental source-build probe containing only five small

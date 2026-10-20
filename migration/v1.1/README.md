@@ -1542,9 +1542,10 @@ Known migration issues under investigation:
   permissions, timestamps, independent inodes and cleanup after a bad hash. The
   known unique inputs and reference files total about 213 MiB; the full
   reconstruction's actual peak storage and Docker validation have not yet been
-  measured for this revision.
+  measured for this revision. All 11 files were reconstructed and clean-pulled
+  from private draft #69; Docker validation of that revision remains.
   The local selection-plus-tolerance engine includes unmerged ALE PRs #14, #15
-  and #18. Task assets and those engine changes remain unpublished.
+  and #18. Final task assets and those engine changes remain unpublished.
 
 - `paper_reproduction_instance_1` restores the original paper, code archive and
   Python 3.10 environment, and retains the original scorer and live dataset
