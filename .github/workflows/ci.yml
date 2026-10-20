@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: tasks-repo
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -47,7 +47,8 @@ jobs:
           workspace = Path(os.environ['GITHUB_WORKSPACE'])
           repo = workspace / 'tasks-repo'
           engine = workspace / 'engine'
-          task_commit = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD^^'], text=True).strip()
+          task_commit = 'e5b3f6f3a77f7c5dbb14a06cc785734c3a6730c4'
+          subprocess.run(['git', '-C', str(repo), 'diff', '--quiet', task_commit, 'HEAD', '--', 'tasks', 'migration'], check=True)
           engine_commit = subprocess.check_output(['git', '-C', str(engine), 'rev-parse', 'HEAD'], text=True).strip()
           assert task_commit == 'e5b3f6f3a77f7c5dbb14a06cc785734c3a6730c4', task_commit
           assert engine_commit == '4f646e21a0f71caa35ee4bc0db8faa4b990f8897', engine_commit
@@ -79,3 +80,12 @@ jobs:
         run: |
           uv run python ../tasks-repo/migration/v1.1/tests/recsys_capture_probe.py
           uv run python ../tasks-repo/migration/v1.1/tests/mota_capture_probe.py
+      - name: Install frozen v1.1 framework dependencies
+        working-directory: source
+        run: uv sync --frozen
+      - name: Compare all selected index-zero Task prompts
+        working-directory: source
+        env:
+          ALE_V11_SOURCE_REPO: ${{ github.workspace }}/source
+          ALE_V11_ENGINE_REPO: ${{ github.workspace }}/engine
+        run: uv run python ../tasks-repo/migration/v1.1/tests/selected_prompt_probe.py
