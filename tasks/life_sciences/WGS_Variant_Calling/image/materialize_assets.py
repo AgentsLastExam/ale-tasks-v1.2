@@ -98,11 +98,12 @@ def main() -> None:
             output.parent.mkdir(parents=True, exist_ok=True)
             source = staged_source(asset)
             if remaining[source] == 1 and source.is_file() and not source.is_symlink():
-                # Keep copyfile's destination mode without duplicating the payload.
+                # Keep copyfile's destination mode and timestamps without duplicating data.
                 output.touch(exist_ok=False)
-                mode = stat.S_IMODE(output.stat().st_mode)
+                metadata = output.stat()
                 os.replace(source, output)
-                output.chmod(mode)
+                output.chmod(stat.S_IMODE(metadata.st_mode))
+                os.utime(output, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
             else:
                 shutil.copyfile(source, output)
             remaining[source] -= 1

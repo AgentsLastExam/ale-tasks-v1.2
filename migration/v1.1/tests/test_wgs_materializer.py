@@ -33,8 +33,11 @@ def prepare(tmp_path, monkeypatch, *, corrupt_reference=False):
     monkeypatch.setenv("ALE_REFERENCE_ARCHIVE_PASSWORD", "synthetic-password")
 
     archive = tmp_path / "reference.7z"
+    old_reference = tmp_path / "old-reference.bin"
+    old_reference.write_bytes(b"private single")
+    os.utime(old_reference, ns=(1_000_000_000, 1_000_000_000))
     with py7zr.SevenZipFile(archive, "w", password="synthetic-password") as writer:
-        writer.writestr(b"private single", "single.bin")
+        writer.write(old_reference, "single.bin")
         writer.writestr(b"private shared", "shared.bin")
     remote = {
         module.RELEASE + "single": b"one public payload",
@@ -89,6 +92,9 @@ def prepare(tmp_path, monkeypatch, *, corrupt_reference=False):
     def fake_gcloud(argv, *, stdout, check):
         assert argv[:3] == ["gcloud", "storage", "cat"] and check
         stdout.write(remote[argv[3]])
+        stdout.flush()
+        # A moved source must not leak its old timestamp into the new output.
+        os.utime(stdout.fileno(), ns=(1_000_000_000, 1_000_000_000))
 
     monkeypatch.setattr(module.subprocess, "run", fake_gcloud)
     return module, image.parent
@@ -120,9 +126,12 @@ def test_single_and_shared_assets_move_on_last_use(tmp_path, monkeypatch):
     private_b = root / "oracle/assets/shared.bin"
     assert single.read_bytes() == b"one public payload"
     assert single.stat().st_mode & 0o777 == 0o755
+    assert single.stat().st_mtime_ns > 1_000_000_000
     assert public_a.read_bytes() == public_b.read_bytes() == b"shared public payload"
     assert public_a.stat().st_ino != public_b.stat().st_ino
+    assert public_b.stat().st_mtime_ns > 1_000_000_000
     assert private.read_bytes() == b"private single"
+    assert private.stat().st_mtime_ns > 1_000_000_000
     assert private_a.read_bytes() == private_b.read_bytes() == b"private shared"
     assert private_a.stat().st_ino != private_b.stat().st_ino
     for path in (public_a, public_b, private, private_a, private_b):

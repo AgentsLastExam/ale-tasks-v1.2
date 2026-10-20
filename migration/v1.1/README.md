@@ -1344,9 +1344,10 @@ Known migration issues under investigation:
   rather than executing the sequencing workflow. The materializer now moves each
   staged payload on its final use instead of making another copy; shared outputs
   remain independent files. A synthetic encrypted-archive test checks bytes,
-  permissions, independent inodes and cleanup after a bad hash. The known unique
-  inputs and reference files total about 213 MiB; the full reconstruction's actual
-  peak storage and Docker validation have not yet been measured for this revision.
+  permissions, timestamps, independent inodes and cleanup after a bad hash. The
+  known unique inputs and reference files total about 213 MiB; the full
+  reconstruction's actual peak storage and Docker validation have not yet been
+  measured for this revision.
   The local selection-plus-tolerance engine includes unmerged ALE PRs #14, #15
   and #18. Task assets and those engine changes remain unpublished.
 
