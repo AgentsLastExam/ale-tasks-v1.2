@@ -292,8 +292,12 @@ revision `11e59ee19769d9e7e48390ec3a69968991fe0e9b`, pairs with task source
 `d224819`. All 103 task, verifier and archived positive-fixture files were
 checked for hash and executable mode after a clean pull. An obsolete verifier
 copy of the first input frame was omitted after confirming it was byte-identical;
-the current verifier reads that frame from the captured solver input. Full-resource
-and fresh same-agent qualification remain.
+the current verifier reads that frame from the captured solver input. The exact
+source and assets scored untouched/oracle 0/1 on a 2-CPU, 8-GiB hosted runner;
+the captured first input frame and all 30 positive fixture masks were checked
+([run 39474410486](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39474410486)).
+The fixture tests scoring, not a fresh tracking analysis. Full-resource and fresh
+same-agent qualification remain.
 
 Drafts #50–#55 were subsequently downloaded and hash-checked with the committed
 shared-uv images. ZDOCK, cost optimization, ETL, NHANES, AGORA and Gillespie

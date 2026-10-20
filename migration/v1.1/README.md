@@ -2872,8 +2872,12 @@ Known migration issues under investigation:
   passed 0/1 (`validate-3ad6b1b1`). All 103 assets have been clean-pulled and
   checked for hashes and executable bits from private
   [draft #80](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/80),
-  revision `11e59ee19769d9e7e48390ec3a69968991fe0e9b`. Final publication and a
-  fresh same-agent comparison remain outstanding.
+  revision `11e59ee19769d9e7e48390ec3a69968991fe0e9b`. The current source and
+  draft scored untouched/oracle 0/1 on a 2-CPU, 8-GiB hosted runner, capturing
+  the original first input frame and all 30 positive fixture masks
+  ([run 39474410486](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39474410486)).
+  The archived fixture tests scoring, not a fresh tracking analysis. Full-resource
+  validation, final publication and a fresh same-agent comparison remain.
 - `cell_translocation_analysis` stages all 26 paired microscopy wells, the original
   frozen Python project and CellProfiler 4.2.8. The historical analysis script
   produces identical per-well logs and score 0 in Docker. Untouched/oracle ALE
