@@ -13,8 +13,11 @@ BLENDER = '/opt/blender-4.5.1/blender'
 
 
 def zero(verification, reason):
-    verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': reason}))
-    verification.aggregate('overall', inputs=['v1_1_score'])
+    # Keep the reward schema identical to the judged path: ALE validation
+    # compares reward names for untouched and oracle submissions.
+    for index in range(1, len(CRITERION_VIEWS) + 1):
+        verification.check(f'criterion_{index}', CheckResult(0.0, raw_value={'reason': reason}))
+    verification.aggregate('overall')
     verification.write()
 
 

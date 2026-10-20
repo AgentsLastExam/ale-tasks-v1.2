@@ -23,20 +23,20 @@ repo = Path(__file__).resolve().parents[3]
 task = repo / "tasks/health_medicine/wsi_tumor_localization_1"
 source_repo = Path(os.environ["ALE_V11_SOURCE_REPO"]).resolve(strict=True)
 expected = json.loads((repo / "migration/v1.1/inventory.json").read_text())["source_commit"]
-actual = subprocess.check_output(
-    ["git", "-C", str(source_repo), "rev-parse", "HEAD"], text=True
-).strip()
-assert actual == expected
-source = source_repo / "tasks/health_medicine/wsi_tumor_localization_1"
+source_file = "tasks/health_medicine/wsi_tumor_localization_1/main.py"
+source_text = subprocess.check_output(
+    ["git", "-C", str(source_repo), "show", f"{expected}:{source_file}"], text=True
+)
 manifest = json.loads((task / "image/asset-sources.json").read_text())
+asset_task = Path(os.environ.get("ALE_V11_WSI_ASSET_TASK", task)).resolve(strict=True)
 for name, digest in manifest["reference_files"].items():
-    assert hashlib.sha256((task / "verify/assets" / name).read_bytes()).hexdigest() == digest
+    assert hashlib.sha256((asset_task / "verify/assets" / name).read_bytes()).hexdigest() == digest
 assert (
-    hashlib.sha256((task / "oracle/assets/prediction.json").read_bytes()).hexdigest()
+    hashlib.sha256((asset_task / "oracle/assets/prediction.json").read_bytes()).hexdigest()
     == manifest["oracle_sha256"]
 )
 
-source_tree = ast.parse((source / "main.py").read_text())
+source_tree = ast.parse(source_text)
 score_tree = ast.parse((task / "verify/score.py").read_text())
 names = {
     "_number",
@@ -73,7 +73,7 @@ module = ast.Module(
     type_ignores=[],
 )
 original = {"json": json, "math": math, "ElementTree": ElementTree}
-exec(compile(ast.fix_missing_locations(module), str(source / "main.py"), "exec"), original)  # noqa: S102
+exec(compile(ast.fix_missing_locations(module), f"{expected}:{source_file}", "exec"), original)  # noqa: S102
 spec = importlib.util.spec_from_file_location("score", task / "verify/score.py")
 scorer = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = scorer
@@ -111,10 +111,15 @@ class Sandbox:
         )
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
         if staging and process.returncode == 0:
-            actual_path = json.loads(stdout)
+            payload = json.loads(stdout)
+            actual_path = payload["stage"] if isinstance(payload, dict) else payload
             guest_path = "/tmp/" + Path(actual_path).name
             self.stages[guest_path] = actual_path
-            stdout = json.dumps(guest_path).encode()
+            if isinstance(payload, dict):
+                payload["stage"] = guest_path
+                stdout = json.dumps(payload).encode()
+            else:
+                stdout = json.dumps(guest_path).encode()
         return SimpleNamespace(
             ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
         )
@@ -130,8 +135,8 @@ async def check_case(name, mutate, expected_score):
     with tempfile.TemporaryDirectory(prefix="wsi-center-capture-", dir="/dev/shm") as directory:
         temp = Path(directory)
         base, output, reference = temp / "base", temp / "base/output", temp / "reference"
-        shutil.copytree(task / "oracle/assets", output)
-        shutil.copytree(task / "verify/assets", reference)
+        shutil.copytree(asset_task / "oracle/assets", output)
+        shutil.copytree(asset_task / "verify/assets", reference)
         prediction = output / "prediction.json"
         mutate(temp, base, output, reference, prediction)
         metadata = {

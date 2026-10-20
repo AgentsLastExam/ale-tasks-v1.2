@@ -14,11 +14,12 @@ def main():
         reference = json.loads((REFERENCE / 'form1040_gt.json').read_text(encoding='utf-8'))
         output = json.loads(OUTPUT.read_text(encoding='utf-8'))
         alternate_path = REFERENCE / 'form1040_gt_alt.json'
-        alternate = json.loads(alternate_path.read_text(encoding='utf-8')) if alternate_path.is_file() else None
-        result = score_variant_outputs({'form1040': reference}, {'form1040': output},
-                                       {'form1040': alternate} if alternate is not None else None)
+        alternate = json.loads(alternate_path.read_text(encoding='utf-8')) if alternate_path.exists() else None
     except Exception as error:
         result = {'score': 0.0, 'reason': f'missing or invalid form: {error}'}
+    else:
+        result = score_variant_outputs({'form1040': reference}, {'form1040': output},
+                                       {'form1040': alternate} if alternate is not None else None)
     verification = Verification()
     verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
     verification.aggregate('overall', inputs=['v1_1_score'])

@@ -84,3 +84,31 @@ def test_original_json_extraction_and_score_errors(files, monkeypatch, scoring, 
     results = iter([result('contract log\n{"ok": true}\n'), scoring])
     monkeypatch.setattr(verify.subprocess, 'run', lambda *args, **kwargs: next(results))
     assert score(files) == expected
+
+
+def test_uv_uses_restored_project_and_shared_scratch(files, monkeypatch):
+    files[0].touch()
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append((command, kwargs))
+        return result('{"ok": true}' if len(calls) == 1 else '{"final": 0.72}')
+
+    monkeypatch.setattr(verify.subprocess, 'run', run)
+    assert score(files) == 0.72
+    assert len(calls) == 2
+    for command, kwargs in calls:
+        assert command[:5] == ['uv', 'run', '--frozen', '--project', str(verify.RUNTIME_PROJECT.parent)]
+        assert kwargs['timeout'] == 1800
+    assert calls[0][1]['env']['UV_PROJECT_ENVIRONMENT'] == calls[1][1]['env']['UV_PROJECT_ENVIRONMENT']
+    assert calls[0][1]['env']['UV_CACHE_DIR'] == calls[1][1]['env']['UV_CACHE_DIR']
+
+
+def test_runtime_timeout_scores_zero(files, monkeypatch):
+    files[0].touch()
+
+    def run(*args, **kwargs):
+        raise verify.subprocess.TimeoutExpired('uv', 1800)
+
+    monkeypatch.setattr(verify.subprocess, 'run', run)
+    assert score(files) == 0.0

@@ -259,8 +259,16 @@ extends that opt-in to Linux VMs. Nine local comparisons using the original
 entrypoint and scorer matched the live ALE verifier and captured evidence,
 including missing outputs, a linked scored file and malformed outputs. The
 local Sandbox substitute approximates QEMU's file enumeration; it does not
-exercise the real QEMU provider. QEMU integration and a full Task run are
-pending. VM path filtering is not enabled by this change.
+exercise the real QEMU provider. Private asset
+[draft #104](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/104)
+contains the four oracle files, whose hashes match the output retained by the
+earlier QEMU 0/1 validation `validate-773dd06b`. An isolated clean pull of
+revision `2168b533b23f12907c0cc19821ec590c1297cd80` matched all hashes and
+non-executable bits; its test-only manifest omitted `artifact_allow_missing`
+because the asset tool's engine did not support that field for VMs. This is an
+asset transport check, not validation of the current VM, engine or manifest.
+QEMU integration of the current changes and a fresh agent run remain pending.
+VM path filtering is not enabled by this change.
 The Linux VM `bpmn_category_governance_restructuring_l3` draft uses the same
 opt-in. Four local source, verifier and capture comparisons cover missing and
 partial output and the missing-scenario error, including their check order;
@@ -839,8 +847,12 @@ Known migration issues under investigation:
   the draft report. A modified workflow passed all 25 checks (1.0) on the
   standalone image using normal Odoo operations (`odoo-full-standalone-4`).
   The staged oracle passed end-to-end `ale validate` with untouched/oracle 0/1
-  (`validate-133dd144`). A fresh agent comparison, asset publication and the
-  shared image remain pending.
+  (`validate-133dd144`). Its eight referenced scripts are staged in private
+  [draft #98](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/98)
+  at `d67b49dd6a1f25e2ff417be46f288285ff9cefb7`; all eight contents and
+  executable-bit metadata match the earlier local assets after a clean pull.
+  Solver input and Odoo software remain on the shared VM. A fresh agent
+  comparison and the final shared image remain pending.
   See `reports/initial-codex-astra-high.md` for the comparison and limitations.
 
 - `mota_exploration` is a Windows VM draft preserving the SWF, original
@@ -989,7 +1001,13 @@ Known migration issues under investigation:
   passed 0/1 (`validate-27f7d242`);
   its private reference assets were pulled from a fixed draft. The HTTP form
   workflow, shared image publication, revalidation with that asset revision and
-  a same-model comparison remain.
+  a same-model comparison remain. The wrapper now preserves v1.1 scorer
+  exceptions and treats an alternate-reference directory as an unreadable
+  reference. Seven synthetic comparisons using the evaluator and scorer read
+  from the frozen commit match for successful, missing, malformed and
+  non-object payloads. Repeat with `tests/taxform_scoring_probe.py` and
+  `ALE_V11_SOURCE_REPO` / `ALE_V11_ENGINE_REPO` set; this does not exercise
+  Windows, the HTTP form or artifact transport.
 
 - `butterfly_flap_animation` is a Windows VM draft retaining the release's
   input, task specification and unchanged video-motion scorer. The release
@@ -1010,7 +1028,15 @@ Known migration issues under investigation:
   components locally. That articulated fixture passed end-to-end QEMU
   untouched/oracle validation at 0/0.9999999999999999 with the engine fix
   (`validate-1158d25d`). Image/asset publication and a same-model comparison
-  remain pending.
+  remain pending. The 801,982-byte reference-derived oracle video is staged
+  separately in private [draft #105](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/105),
+  revision `98d91e2f7596fef15df1629a28daf92e14277a7c`. A clean pull of that
+  exact revision reproduced SHA-256
+  `7c19f2399a518e67b0a8b7af48237de6daa9e8a67be39ba6d78b8173dd5279d8`
+  and the non-executable file mode. This is an oracle-only draft: the two
+  verifier runtime archives are not included, and the task cannot be fully
+  validated using this draft alone. The oracle is a scorer fixture, not proof
+  that the animation task has been solved.
 
 - `microdicom_nih_cxr_reader_adjudication` is a Windows VM draft with the
   original nine DICOM studies, clinical notes, reader annotations and
@@ -1081,7 +1107,12 @@ Known migration issues under investigation:
   intermediate artifact, not the retained final submission. A dashboard GUI
   workflow, published shared image and a fresh same-model comparison remain
   pending. Its private metrics reference was pulled from a fixed draft and
-  needs validation with the final image.
+  needs validation with the final image. The verifier now returns zero on
+  invalid UTF-8 as the release evaluator does. Nine synthetic local comparisons
+  with the frozen evaluator cover 1, 0.9091, missing files, invalid UTF-8 and
+  invalid JSON; run `tests/metabase_scoring_probe.py` with
+  `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` set. This uses a local
+  session substitute and does not validate Windows or artifact transport.
 
 - `qm9_mmff94_forcefield_survey_1` is a Windows VM draft staging the full QM9
   archive and exact protocol from the release. Its original five-phase scorer
@@ -1096,6 +1127,12 @@ Known migration issues under investigation:
   untouched/oracle validation passed 0/1 (`validate-1dc4d467`); its private
   references were pulled from a fixed draft. A published shared image,
   revalidation with that revision and a same-model comparison remain pending.
+  The verifier now returns zero when the reference is missing or unreadable, as
+  in v1.1. Eight synthetic local comparisons match the frozen evaluator for an
+  exact set, extra subject, invalid header, missing files, invalid UTF-8 and a
+  malformed reference. Run `tests/sa_aki_scoring_probe.py` with
+  `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` set; this uses a local
+  session substitute and does not validate Windows or artifact transport.
 
 - `yi_manuscript_translation_1` is a Windows VM draft preserving the original
   image, eight bundled texts, offline instruction and byte-identical scorer.
@@ -1113,8 +1150,15 @@ Known migration issues under investigation:
   reference passes the schema and scores 1; changing the malware-family
   component scores 0.85, and an invalid timestamp fails schema validation.
   Full ALE/QEMU untouched/oracle validation passed 0/1 (`validate-80ae905f`).
-  Its private reference assets were pulled from a fixed draft. The shared image,
-  revalidation with that revision and a same-model comparison remain.
+  Its private reference assets were pulled from a fixed draft. The verifier now
+  returns zero for missing or malformed references, as the release evaluator
+  does, and retains its read/parse order. Eleven synthetic local comparisons
+  against the frozen evaluator match, including valid 1, partial 0.85, missing
+  or malformed inputs, schema rejection and a UTF-8 BOM. Repeat with
+  `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` set by running
+  `tests/pcap_scoring_probe.py`; these use a local session substitute and do
+  not test Windows or artifact transport. The shared image, revalidation with
+  that revision and the updated verifier, and a same-model comparison remain.
 
 - `inner_support_elevation_optimization` is a Linux VM draft preserving the
   original 8-vCPU/30-GiB, 18,000-second solve window and 6,600-second native
@@ -1146,7 +1190,13 @@ Known migration issues under investigation:
   (`validate-3feb0a99`) and superclass (`validate-6af96dbc`). Both tasks'
   private references were pulled from fixed drafts; same-model comparisons,
   publication of the shared Windows image and revalidation with the final
-  image and assets are still pending.
+  image and assets are still pending. Both verifiers now return zero
+  for missing or unreadable reference and output files, matching the release;
+  seven synthetic comparisons with the frozen evaluator cover 1 and zero cases
+  including bad headers, missing files and invalid UTF-8. Repeat using
+  `tests/ecg_superclass_scoring_probe.py` with `ALE_V11_SOURCE_REPO` and
+  `ALE_V11_ENGINE_REPO` set; set `ALE_ECG_TASK=ecg_rhythm_conduction_ptbxl`
+  for rhythm. It uses a local session rather than Windows or artifact transport.
 
 - `gcode` is a Linux VM draft for the release-selected `125162_319` CAM
   project. Its original FreeCAD, LinuxCNC, collision and stock replay runtime
@@ -1189,8 +1239,11 @@ Known migration issues under investigation:
   separate-verifier capture and restore matched full, partial, missing, invalid,
   linked and directory submissions, and missing or invalid reference errors.
   These synthetic CSV cases use a local Sandbox test double and ALE PRs #15 and
-  #25, not a full container run. With `ALE_V11_SOURCE_REPO` set to the frozen
-  release checkout, run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/idp_capture_probe.py`
+  #25, not a full container run. The probe reads both original scorer and
+  evaluator directly from the inventory's locked Git commit; all 14 synthetic
+  comparisons matched again using a local combined artifact engine. With
+  `ALE_V11_SOURCE_REPO` pointing to a repository containing that commit, run
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/idp_capture_probe.py`
   from the engine checkout. Full Docker validation of this revision, image
   publication, and a same-model comparison remain outstanding.
 
@@ -1262,7 +1315,21 @@ Known migration issues under investigation:
   SDK's 2,000-character reasoning limit. A synthetic repeated-image transport
   probe with GPT-6 Astra medium returned seven label checks and a negative
   decision accepted by the original validator; this is not a semantic or task
-  parity test. Earlier untouched/oracle validation passed 0/1
+  parity test. Seven distinct 301-character labels are accepted by the frozen
+  scorer, but repeating them in its JSON response exceeds the SDK's 2,000-character
+  sanitized reasoning limit. The adapter now sends the original label identities
+  to the judge unchanged and requests their boolean decisions in order; it then
+  reconstructs the original label-to-boolean map for the release validator. A
+  synthetic test passed that compact response through the real SDK judge parser
+  and sanitizer, with a mocked endpoint, then through the original validator.
+  Four tests and six subtests passed. In an additional live GPT-6 Astra medium
+  probe, three synthetic white images and seven 301-character labels produced
+  seven negative label checks and four negative visual checks; the actual ALE
+  adapter and original response validator accepted the response. This tests a
+  negative transport case, not semantic judgment of real task plots. The reusable
+  probe is `tests/spatial_compact_live_probe.py` and requires a configured ALE
+  Judge. Full task
+  validation with this adapter remains untested. Earlier untouched/oracle validation passed 0/1
   (`validate-c0b619ef`) before this adapter revision; the oracle uses reference
   labels and a synthetic plot, so it verifies scoring, not a scientific pipeline.
   The original frozen lock installs Scanpy, but Squidpy import fails because
@@ -1421,8 +1488,26 @@ Known migration issues under investigation:
   recording and runtime manifest as artifacts, as well as its output, so it
   checks the input actually present after the agent run. Missing evaluator inputs
   score zero as in v1.1; a small synthetic test exercised ALE artifact capture
-  and restore. Changes to the runtime manifest beyond missing files still need
-  parity assessment.
+  and restore. A further local probe demonstrates a runtime parity gap: with an
+  invalid `uv.lock`, the original evaluator's `uv run --frozen` fails and returns
+  0, while the migrated verifier ignores the lock contents and can score a valid
+  output. The initial experiment used uv 0.13.1 and substituted successful
+  HDF5/scorer subprocess results in the migrated verifier. The verifier now
+  executes both scripts with `uv run --frozen --project`, using a fresh shared
+  scratch environment, and its image installs uv 0.11.3 and Python 3.11.15. The
+  uv image tag matches the version pinned by the task materializer; binary identity
+  with its hashed release download and the original VM's uv version are unverified.
+  The combined ALE engine requests open networking for separate verifiers, and its
+  Docker provider uses the default bridge for this mode. Actual registry access,
+  the rebuilt image and installation of the full frozen dependency set have not
+  been tested.
+  A small offline probe using uv 0.13.1 returned 0 for the original and migrated
+  invalid-lock cases and 0.72 from a valid empty-dependency project using stub
+  contract and scorer scripts. Run it with `ALE_V11_SOURCE_REPO` pointing to a
+  repository containing the frozen commit and the ALE verification package
+  installed: `python migration/v1.1/tests/celegans_runtime_gap_probe.py`.
+  It is not an end-to-end episode. Full parity for modified manifests and
+  lockfiles remains to be assessed.
   End-to-end revalidation of these changes remains pending.
   Task assets remain unpublished.
 
@@ -1480,8 +1565,29 @@ Known migration issues under investigation:
   the same 5,650 files as the VM installation. Rebuilt Docker images again
   returned untouched 0 and replay 0.625 (`validate-a32b89a9`, engine `f9911a4`
   plus the local validation patch), with identical per-question results to the
-  earlier ALE trial. This remains a partial-credit replay, so validation fails
-  its full-score oracle requirement. Private
+  earlier ALE trial. That run also exposed inconsistent reward names for the
+  early-zero and judged paths. The early-zero path now emits the same eight
+  criterion names and overall as the judged path; a local protocol probe checked
+  missing files, forbidden DWG and a simulated judged submission. This fix has
+  not yet been checked in a full ALE run. The replay remains partial credit, so
+  validation still requires a full-score oracle. In the recorded judge trial,
+  criteria 1, 7 and 8 failed: the hall massing and elevation silhouettes
+  differ, and the workshop-module positions and orientations differ. The
+  original Linux task card describes `reference/reference_obj/3D Model.obj` as
+  the source of the reference renders, and the original task card describes a
+  reference-OBJ positive test; the current protected archive contains only the
+  config and 14 images, not that OBJ. If the original model can be obtained,
+  importing it into Blender and saving a matching native file is a potential
+  reference-derived oracle, subject to native, rendering and judge validation;
+  it would not be a historical agent submission. The locked Linux task evaluator
+  reads only the config and reference PNGs and supplies no retrieval code for
+  the archival OBJ. The recorded agent trajectory contains its own partial
+  output and a footprint-only anchor, not the archival geometry. A read-only
+  listing of `gs://ale-data-public/v1.1/engineering/2d_drawings_to_3d_building_model/base/`
+  found the 11 inputs and `reference.7z` only; the corresponding guessed
+  `gs://agenthle/engineering/2d_drawings_to_3d_building_model/base/` prefix had
+  no objects. The original VM or another archival source may still contain the
+  model; no source has been confirmed. Private
   [draft #96](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/96)
   contains the 11 inputs, 15 protected references and partial-credit replay;
   all 27 files were clean-pulled and hash-checked. The committed default
@@ -1520,8 +1626,11 @@ Known migration issues under investigation:
   inputs and a linked prediction. The local checks use a Sandbox substitute and
   do not load the slide; selected artifacts require PR #15 and missing roots
   require PR #25. Full ALE validation of this revision and publication of assets
-  remain pending. With materialized small oracle and verifier assets and
-  `ALE_V11_SOURCE_REPO` set to the frozen release checkout, run
+  remain pending. The probe now reads the original code directly from the
+  inventory's locked Git commit, and all 14 cases matched again using a local
+  combined artifact engine. Set `ALE_V11_WSI_ASSET_TASK` to a task directory
+  containing the small oracle and verifier assets, and `ALE_V11_SOURCE_REPO` to
+  a repository containing that commit, then run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/wsi_center_capture_probe.py`
   from the engine checkout.
 
@@ -1751,7 +1860,11 @@ Known migration issues under investigation:
   a clean image build and ALE validation remain pending. The migrated wrapper
   also follows the original evaluator's zero score when the scorer command
   fails, such as with a missing or malformed reference. Six synthetic cases
-  matched the original evaluator; full ALE revalidation is still pending.
+  matched the original evaluator; full ALE revalidation is still pending. A
+  read-only replay of the retained 83-patient risk CSV with the byte-identical
+  frozen scorer again returns C-index 0.549760 and score 0, consistent with the
+  historical result. The six wrapper tests pass locally; they do not exercise
+  the scientific runtime, the 13-GiB inputs or a full container.
 
 - `silicon_bse_absorption` and `mose2_bse_absorption_soc` are independent Docker
   drafts. Their instructions and input hashes match the VM after relocating the
@@ -1872,6 +1985,22 @@ Known migration issues under investigation:
   previous artifact manifest. Run the probe from that engine checkout with
   `ALE_V11_SOURCE_REPO` pointing to the frozen release:
   `uv run --with numpy==1.26.4 --with pandas==2.3.3 python /path/to/ale-tasks-152/migration/v1.1/tests/climate_capture_probe.py`.
+  The separate verifier does not reproduce solver-side runtime changes: the
+  original executes the solver's wrapper using `uv run --frozen`, whereas this
+  draft scores in a separate environment. The offline synthetic
+  `climate_runtime_gap_probe.py` uses the fixed source entrypoint and scorer:
+  a missing or failing wrapper or missing or invalid lock yields 0 in v1.1 and
+  0.95 with the independent scorer; a wrapper printing a score yields that
+  score in v1.1. A missing bootstrap alone does not change the score because
+  the original ignores its return code. This is a known behavior difference,
+  not a Docker validation. Running solver-controlled code alongside private
+  reference assets would expose those assets, so no such change is made here.
+  The frozen v1.1 scorer also awards 0.55 skill credit to an all-NaN
+  prediction: Python's min/max clamp maps the NaN skill to 1. With an accepted
+  CSV the result is 0.60. `migration/v1.1/tests/climate_nan_score_probe.py`
+  reproduces this with synthetic arrays and a stubbed valid-CSV branch; the
+  migrated scorer deliberately retains the source behavior, so the issue is
+  unresolved rather than a claimed scoring fix.
 
 - `mpc_control_building_v1` rebuilds EnergyPlus 22.1.0 from a checksum-pinned
   upstream release and restores three VM inputs absent from the older GCS copy:
@@ -1961,9 +2090,13 @@ Known migration issues under investigation:
   a byte-verified archive to avoid thousands of slow QEMU file transfers.
   Untouched/oracle validation passed 0/1 (`validate-0d311b81`), and replaying
   the archived agent's SMILES with the original verifier scores 1.0, matching
-  the VM. A new same-agent run, protected asset publication and a sanitized,
-  portable shared Windows image remain necessary; the current local image is a
-  probe only.
+  the VM. The two verifier assets and reference-copying oracle are staged in
+  private [draft #97](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/97)
+  at `831c77d35ab25ceaab6521bc75ac0bcd37a80945`; all three files and their
+  executable-bit metadata match the earlier validated local assets after a
+  clean pull. The input and Ketcher shortcut remain in the shared Windows VM.
+  A new same-agent run and a sanitized, portable shared Windows image remain
+  necessary; the current local image is a probe only.
 
 - `ranking_node_feature_parity_recovery_instance_1` rebuilds the original seeded
   `/workspace`, including its protected sentinel and frozen pytest runtime, and
@@ -2086,14 +2219,23 @@ Known migration issues under investigation:
 - `newyear_keygen2` is a Windows draft based on the original crackme and its
   evaluation-time half-hour-slot algorithm. Its shared VM image is an
   unpublished local integration probe; untouched/oracle validation passed
-  0/1 (`validate-b2b31676`). A fresh agent comparison and sanitized, portable
-  shared image remain necessary.
+  0/1 (`validate-b2b31676`). The tested oracle's single `solve.py` is now in
+  private asset [draft #101](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/101)
+  at immutable commit `e19cb7c9cb761e6e475cfc7616aa16b26c6067cc`; a clean
+  pull matched its SHA-256 and non-executable mode. The earlier QEMU run predates
+  that revision. A fresh agent comparison and sanitized, portable shared image
+  remain necessary.
 
 - `tris_crackme` preserves the v1.1 Windows per-user registry gate. The shared
   Windows image is an unpublished local integration probe. Untouched and oracle
   validation passed 0/1 (`validate-4ad40b68`); the historical Codex run scored
   0.0 even though it reported registration in the 32-bit machine registry. A fresh
   agent comparison and a sanitized, portable shared image remain necessary.
+  Private draft [#102](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/102)
+  contains the same oracle `solve.py` used in that QEMU validation; a clean
+  checkout of commit `752a62b3d5b6fb1d48c165dfa39212d2bf8a0153` matched
+  SHA-256 `aa3bcc24332990efefcfecc823aec34c1064da72ca598f086b26d765683810cf`
+  and Git mode `100644`. Final publication remains pending.
 
 - `ct_geometry_calibration_catphan` stages the original three input files, the
   VM-matched LEAP 1.26 CPU binary and Python dependencies. The nominal
@@ -2263,6 +2405,12 @@ Known migration issues under investigation:
   the original solution. Full `ale validate` passed with untouched 0.0 and oracle
   1.0 (`validate-7936c037`), including the 60-scenario Flowable suite. The probe
   still needs a reproducible image build, sanitization, and parity assessment.
+  Private [draft #103](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/103)
+  contains exactly the five oracle outputs used by the task; all five match the
+  original reference hashes and non-executable modes after a clean pull of
+  `44fb17d83665e6b4066250e5a86f7df1269c7046`. The scenario file is supplied
+  by the VM input, so the unused duplicate verifier asset was not included.
+  The draft still needs fresh QEMU validation with the current capture revision.
 - `gillespie_gene_regulatory_network` now passes untouched/oracle validation
   with the original scorer and fixtures. Its diagnostic Codex run scored 0.89
   against a 0.65 VM baseline. The image selected Python 3.12 for `uv sync`;
@@ -2465,6 +2613,21 @@ Known migration issues under investigation:
   image and verifier staging where possible, falling back to copies; treat
   these staged files as immutable. Clean reconstruction and validation of this
   revision, including the shared-uv change, remain pending.
+  A read-only audit of the earlier reconstructed cache checked all 5,327
+  release files against the current SHA-256 manifest with no missing, extra or
+  mismatched files. Verifier library and Python-package copies matched the
+  solver copies, four runtime entry points were executable, and both libgfortran
+  copies, protected metrics and oracle namelist matched their pinned hashes.
+  This cache predates hard-link staging and does not validate the new materializer
+  or shared-uv image. A small temporary-file probe did exercise both hard-link
+  creation and the cross-device copy fallback. The original and migrated evaluator scripts are byte-identical;
+  `validate-16c5308a` records all integrity checks passing and oracle RMSE
+  1.4112804217745158.
+  The earlier cache occupies about 634 MiB across 10,648 files and includes an
+  obsolete 59 MiB staged uv binary. A publication attempt was deferred while
+  host I/O pressure was high: `/mnt/data` and this cache are on different
+  filesystems, so staging there cannot hard-link the cache. A filename scan
+  found no apparent credential files, but is not a content-level secret audit.
   Staged binary assets must be versioned and published, and a new same-agent
   comparison remains necessary.
 - `tcga_brca_deg_analysis` retains all ten visible source files and the original
@@ -2646,7 +2809,14 @@ Known migration issues under investigation:
   6,906 voxels and max match the historical agent; its mean differs by 2.3e-8.
   The VM ref is a local unsanitized probe and must be replaced with a clean,
   reproducibly built shared VM image before release. Asset publication, full
-  GUI workflow and fresh same-agent comparison remain.
+  GUI workflow and fresh same-agent comparison remain. Setup now copies the
+  Slicer image as an independent regular file (using a reflink where supported)
+  instead of hard-linking it: the old recursive ownership change also made the
+  shared source inode writable by the solver. The small-file
+  `tests/scene2_setup_isolation_probe.py` checks source bytes and metadata even
+  when rerunning over the old hard link; it does not exercise QEMU or Slicer.
+  Filesystems without reflink support will require space for a full image copy,
+  and setup time and disk capacity still need measurement on the final VM.
 - `yeast_colony_detection` retains both source images and the original scorer.
   Its default Dockerfile builds CellProfiler 4.2.8 from hash-checked public
   archives, fetching and removing them during the build; the task-specific draft
@@ -2950,7 +3120,11 @@ Known migration issues under investigation:
   After adding an oracle-only DNS alias, untouched/oracle validation passed 0/1
   (`validate-426c2b58`), including all original live-cluster checks. The VM is
   still a local, unsanitized probe; a reproducible shared VM image and same-agent
-  comparison are required before accepting the task.
+  comparison are required before accepting the task. Private asset draft
+  [#100](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/100)
+  contains the 19 oracle files used by that probe; their contents and executable
+  bits matched after a clean pull at its fixed revision. The final VM, including
+  its selected evaluator Python environment, has not yet been validated.
 - The original `cfr_game_theory_equilibrium` reference result scores 0.67 with its
   current evaluator. The local oracle is a separately regenerated full-credit solution
   from the historical agent's recorded patches, checked with the unchanged scorer.
@@ -3314,3 +3488,8 @@ image reference set to the appropriate local probe. The Python 3.12 probe
 passed full ALE validation with untouched 0.0 and oracle 1.0 (`validate-773dd06b`);
 that validated the original `bpmn_supply_disruption_l3` static scorer, but was
 not an actual-agent parity run.
+
+The [shared VM publication audit](reports/shared-vm-publication-audit.md) records
+the task-specific data and service inventory, remaining image-cleanup work, and
+an untested same-image separate-verifier pilot. No current VM draft has been
+qualified by that pilot.

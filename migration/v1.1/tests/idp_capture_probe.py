@@ -23,22 +23,25 @@ repo = Path(__file__).resolve().parents[3]
 task = repo / "tasks/life_sciences/idp_ensemble_scoring"
 source_repo = Path(os.environ["ALE_V11_SOURCE_REPO"]).resolve(strict=True)
 expected = json.loads((repo / "migration/v1.1/inventory.json").read_text())["source_commit"]
-actual = subprocess.check_output(
-    ["git", "-C", str(source_repo), "rev-parse", "HEAD"], text=True
-).strip()
-if actual != expected:
-    raise ValueError("Source checkout does not match the frozen v1.1 commit")
-source = source_repo / "tasks/life_sciences/idp_ensemble_scoring"
-original_scorer = source / "scripts/verify_output.py"
+source_prefix = "tasks/life_sciences/idp_ensemble_scoring"
+
+
+def source_file(name):
+    return subprocess.check_output(
+        ["git", "-C", str(source_repo), "show", f"{expected}:{source_prefix}/{name}"]
+    )
+
+
+original_scorer = source_file("scripts/verify_output.py")
 migrated_scorer = task / "verify/score_output.py"
-if original_scorer.read_bytes() != migrated_scorer.read_bytes():
+if original_scorer != migrated_scorer.read_bytes():
     raise ValueError("IDP scorer differs from the frozen release")
 
 spec = importlib.util.spec_from_file_location("idp_verify", task / "verify/verify.py")
 verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
-tree = ast.parse((source / "main.py").read_text())
+tree = ast.parse(source_file("main.py"))
 definitions = [
     node
     for node in tree.body
@@ -62,9 +65,9 @@ namespace = {
     "logger": logger,
     "json": json,
     "math": math,
-    "_read_script": lambda name: (source / "scripts" / name).read_text(encoding="utf-8"),
+    "_read_script": lambda name: source_file(f"scripts/{name}").decode("utf-8"),
 }
-exec(compile(module, str(source / "main.py"), "exec"), namespace)
+exec(compile(module, f"{expected}:{source_prefix}/main.py", "exec"), namespace)
 
 
 class Sandbox:

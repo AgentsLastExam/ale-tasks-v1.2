@@ -9,6 +9,11 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `business_finance/bpmn_supply_disruption_l3` | [#104](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/104) | `2168b533b23f12907c0cc19821ec590c1297cd80` |
+| `business_finance/bpmn_category_governance_restructuring_l3` | [#103](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/103) | `44fb17d83665e6b4066250e5a86f7df1269c7046` |
+| `computing_math/k8s_migration_1` | [#100](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/100) | `f68eb4bc3af5e20570d8c4f4c3c09480f90038e5` |
+| `computing_math/tris_crackme` | [#102](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/102) | `752a62b3d5b6fb1d48c165dfa39212d2bf8a0153` |
+| `computing_math/newyear_keygen2` | [#101](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/101) | `e19cb7c9cb761e6e475cfc7616aa16b26c6067cc` |
 | `computing_math/k8s_payment_api_root_cause_analysis` | [#1](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/1) | `d5f9140f105d98dbb83babfd76a7b5f22b797483` |
 | `business_finance/digital_marketing_audience_segmentation_1` | [#2](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/2) | `d1f2666a4110851a10ec3fd23ed0410b6b1d34be` |
 | `business_finance/sse_northbound_programmatic_trading_01` | [#3](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/3) | `10a2b150a9fc01dcc341b272f89bfdc665265766` |
@@ -56,6 +61,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#73](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/73) | `7c439fd23a308f32e7ee1071e3f74f8c65d872d7` |
 | `legal/agora_governance_classify_instance_1` | [#54](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/54) | `94d64486408bbfa0934527251c68709c9ec4d557` |
 | `physical_sciences/molecular_structure_plausibility` | [#59](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/59) | `b2ba671d88bae1767bd6f88f29948cf446d252ae` |
+| `physical_sciences/ketcher_smiles_reproduction` | [#97](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/97) | `831c77d35ab25ceaab6521bc75ac0bcd37a80945` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
 | `business_finance/ff5_public_reconstruction` | [#63](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/63) | `625185a6f4edd878b04e6f3e65aef11a54a89ee4` |
@@ -84,6 +90,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `health_medicine/microdicom_nih_cxr_reader_adjudication` | [#43](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/43) | `fd13a3588f342cfaf85070a123944c6b31560049` |
 | `health_medicine/sa_aki_phenotyping` | [#44](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/44) | `cf7e7f906b283494278cf0adb726aa4c6b743e7f` |
 | `business_finance/metabase_bi_dashboard_01` | [#45](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/45) | `23908ba01bb272655251903c396422ce6d19f318` |
+| `business_finance/odoo` | [#98](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/98) | `d67b49dd6a1f25e2ff417be46f288285ff9cefb7` |
 | `business_finance/equity_research_summary` | [#46](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/46) | `83c343892a41dc5335c0dd9b6cb5649545e461ef` |
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
@@ -99,6 +106,27 @@ the historical complete submission, exhaustive video review, full ALE oracle
 validation, or evidence of VM/Docker equivalence. The earlier incomplete
 [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88)
 is retained for traceability.
+
+Ketcher draft #97 pairs with task source `d79eb0a`. It contains the verifier's
+reference and Windows Python package archive, plus a reference-copying oracle.
+All three files, including executable-bit metadata, matched the assets used in
+the earlier local validation after a clean pull at the immutable revision. The
+original verifier script remains byte-identical. Solver input and software are
+still supplied by the unpublished shared Windows VM; its final image and a fresh
+same-agent comparison remain pending.
+
+Odoo draft #98 pairs with task source `d79eb0a`. Its eight oracle scripts match
+the earlier local files used by the full workflow; all eight file contents and
+executable-bit metadata matched after a clean pull. The oracle performs normal
+Odoo operations and is not a fresh agent run. Solver inputs and Odoo software
+remain on the unpublished shared Windows VM. Final image validation and a fresh
+same-agent comparison remain pending.
+
+Kubernetes migration draft #100 contains the 19 oracle files used by the
+previous successful local VM probe. A clean pull with the development ALE
+asset tool matched their contents and executable-bit metadata. Task input and
+installed tools remain on the shared Linux VM; the final image, evaluator
+Python selection and fresh same-agent comparison remain pending.
 
 Chisel draft #95 contains eleven release inputs and wrappers, an isolated
 reference, and a reference-copying oracle. All 13 files and executable bits
@@ -626,6 +654,26 @@ The DiT asset draft was created against an earlier Task snapshot. Its updated
 verifier and artifact selection subsequently passed the real-asset hosted
 0/1 check described above; full-resource validation and final publication
 remain.
+
+BPMN supply-disruption draft #104 contains the four `oracle/assets` files
+copied by the Task oracle. Their SHA-256 values match the retained outputs of
+QEMU validation `validate-773dd06b`: business rules
+`7372f5a1fd92d7c638f4994c07e6b9bbe9d65dc7308600b61cc104cbe3cce227`, BPMN
+`584ee7d3b96f65ca94e000e0a5c67b615d3212bd57053018148662d7975d5a2a`, structural
+changes `a75d94188088b11d3d02ea4103152af3eb09bb10410dfdb7182953956005d103`,
+and test results `4e16f08dfd03408eea0f92a597ee40402150eb9c6e7dadd2de7d59a362a4b158`.
+All four have Git mode `100644` and matched after a clean pull. The isolated
+pull copy omitted the unsupported VM `artifact_allow_missing` field; the actual
+Task manifest was unchanged. Current-image and current-engine QEMU validation
+remain outstanding.
+
+Newyear Keygen draft #101 contains only
+`tasks/computing_math/newyear_keygen2/oracle/assets/solve.py`, copied from the
+prior `v11-tasks` QEMU oracle. Its SHA-256 is
+`67220bf10bed4426ceb01ab132bc00595e314bd5291a6bcbc97b3d57bfb87a79` and its
+Git mode is `100644`. A separate empty Task directory pulled at the immutable
+revision matched the path, digest and non-executable bit, and `ale assets status`
+reported clean. These checks do not revalidate the shared VM or the oracle.
 
 The draft commits are not on the dataset's main branch. A clean checkout must
 select the specific asset revision until publication is complete. These checks

@@ -11,14 +11,15 @@ THRESHOLD = 0.7
 
 
 def main():
-    if not REFERENCE.is_file():
-        raise RuntimeError('The evaluator reference is missing')
-    if not OUTPUT.is_file():
-        result = {'score': 0.0, 'reason': 'missing output'}
+    try:
+        output = OUTPUT.read_text(encoding='utf-8')
+        reference = REFERENCE.read_text(encoding='utf-8')
+    except (OSError, UnicodeError):
+        result = {'score': 0.0, 'reason': 'missing or unreadable output or reference'}
     else:
         result = score_prediction_tables(
-            agent_csv=OUTPUT.read_text(encoding='utf-8'),
-            reference_csv=REFERENCE.read_text(encoding='utf-8'),
+            agent_csv=output,
+            reference_csv=reference,
             expected_labels=LABELS,
             threshold=THRESHOLD,
         ).to_dict()

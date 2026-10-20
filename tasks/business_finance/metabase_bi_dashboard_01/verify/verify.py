@@ -13,7 +13,7 @@ def main() -> None:
     try:
         agent = OUTPUT.read_text(encoding='utf-8')
         reference = REFERENCE.read_text(encoding='utf-8')
-    except OSError:
+    except (OSError, UnicodeError):
         result = {'score': 0.0, 'details': {'error': 'missing or unreadable output or reference'}}
     else:
         result = score_metrics(agent, reference)

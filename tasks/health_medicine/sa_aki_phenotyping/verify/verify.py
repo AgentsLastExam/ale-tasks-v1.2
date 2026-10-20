@@ -11,13 +11,11 @@ REFERENCE = Path('assets/gold_labels.csv')
 
 
 def main() -> None:
-    if not REFERENCE.is_file():
-        raise RuntimeError('The evaluator reference is missing')
-    reference = REFERENCE.read_text(encoding='utf-8')
     try:
         candidate = OUTPUT.read_text(encoding='utf-8')
+        reference = REFERENCE.read_text(encoding='utf-8')
     except (OSError, UnicodeError):
-        result = {'score': 0.0, 'reason': 'missing or unreadable output'}
+        result = {'score': 0.0, 'reason': 'missing or unreadable output or reference'}
     else:
         result = score_csv_texts(candidate_csv_text=candidate, reference_csv_text=reference).to_dict()
     verification = Verification()

@@ -1,7 +1,8 @@
 """Apply the original HDF5 contract check and trajectory scoring script."""
 import json
+import os
 import subprocess
-import sys
+import tempfile
 from pathlib import Path
 
 from ale_verify import CheckResult, Verification
@@ -13,6 +14,19 @@ RUNTIME_PROJECT = ROOT / 'input/runtime_env/pyproject.toml'
 RUNTIME_LOCK = ROOT / 'input/runtime_env/uv.lock'
 GT = Path('assets/137_gt.h5')
 SCORER = Path('assets/evaluate.py')
+CONTRACT = Path(__file__).with_name('contract_check.py')
+
+
+def _run_in_runtime(args, scratch):
+    env = os.environ.copy()
+    env.update(UV_CACHE_DIR=str(scratch / '.uv-cache'), UV_PROJECT_ENVIRONMENT=str(scratch / '.venv'))
+    try:
+        return subprocess.run(
+            ['uv', 'run', '--frozen', '--project', str(RUNTIME_PROJECT.parent), '--', 'python', *map(str, args)],
+            capture_output=True, text=True, check=False, env=env, timeout=1800,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return subprocess.CompletedProcess([], 1, stdout='', stderr=str(exc))
 
 
 def _extract_json_payload(stdout: str) -> dict:
@@ -28,29 +42,25 @@ def main():
     score = 0.0
     details = {'error': 'missing output'}
     if all(path.exists() for path in (OUTPUT, INPUT, RUNTIME_PROJECT, RUNTIME_LOCK, GT, SCORER)):
-        contract = subprocess.run(
-            [sys.executable, 'contract_check.py', str(OUTPUT), str(INPUT)],
-            capture_output=True, text=True, check=False,
-        )
-        try:
-            contract_ok = bool(_extract_json_payload(contract.stdout).get('ok', False))
-        except Exception:
-            contract_ok = False
-        if contract.returncode or not contract_ok:
-            details = {'error': 'contract check failed', 'stdout': contract.stdout, 'stderr': contract.stderr}
-        else:
-            evaluated = subprocess.run(
-                [sys.executable, str(SCORER), '--pred', str(OUTPUT), '--gt', str(GT)],
-                capture_output=True, text=True, check=False,
-            )
-            if evaluated.returncode:
-                details = {'error': 'scoring failed', 'stdout': evaluated.stdout, 'stderr': evaluated.stderr}
+        with tempfile.TemporaryDirectory(prefix='celegans-eval-') as directory:
+            scratch = Path(directory)
+            contract = _run_in_runtime([CONTRACT, OUTPUT, INPUT], scratch)
+            try:
+                contract_ok = bool(_extract_json_payload(contract.stdout).get('ok', False))
+            except Exception:
+                contract_ok = False
+            if contract.returncode or not contract_ok:
+                details = {'error': 'contract check failed', 'stdout': contract.stdout, 'stderr': contract.stderr}
             else:
-                try:
-                    details = _extract_json_payload(evaluated.stdout)
-                    score = float(details['final'])
-                except Exception:
-                    details = {'error': 'invalid scoring output', 'stdout': evaluated.stdout}
+                evaluated = _run_in_runtime([SCORER, '--pred', OUTPUT, '--gt', GT], scratch)
+                if evaluated.returncode:
+                    details = {'error': 'scoring failed', 'stdout': evaluated.stdout, 'stderr': evaluated.stderr}
+                else:
+                    try:
+                        details = _extract_json_payload(evaluated.stdout)
+                        score = float(details['final'])
+                    except Exception:
+                        details = {'error': 'invalid scoring output', 'stdout': evaluated.stdout}
     verification = Verification()
     verification.check('v1_1_score', CheckResult(score, raw_value=details))
     verification.aggregate('overall', inputs=['v1_1_score'])

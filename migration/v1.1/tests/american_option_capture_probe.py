@@ -100,10 +100,15 @@ class Sandbox:
         )
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
         if staging and process.returncode == 0:
-            actual_path = json.loads(stdout)
+            payload = json.loads(stdout)
+            actual_path = payload["stage"] if isinstance(payload, dict) else payload
             guest_path = "/tmp/" + Path(actual_path).name
             self.stages[guest_path] = actual_path
-            stdout = json.dumps(guest_path).encode()
+            if isinstance(payload, dict):
+                payload["stage"] = guest_path
+            else:
+                payload = guest_path
+            stdout = json.dumps(payload).encode()
         return SimpleNamespace(
             ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
         )

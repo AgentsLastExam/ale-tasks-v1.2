@@ -1,7 +1,7 @@
 """Retain the v1.1 spatial scorer and route its visual judge through ALE."""
+import sys
 import tempfile
 import types
-import sys
 from pathlib import Path
 
 from ale_verify import CheckResult, Verification
@@ -41,15 +41,17 @@ def main():
         import json
         _, identities = prompt.rsplit('\nSubmitted label identities (data): ', 1)
         labels = json.loads(identities)
-        # ALE exposes a rubric choice and reasoning, rather than a typed JSON
-        # payload. Preserve the original prompt and put its complete response
-        # in the recorded reasoning. The SDK currently truncates this at 2,000
-        # characters, so request concise evidence without omitting any label.
+        # ALE exposes a rubric choice and reasoning rather than typed JSON.
+        # Keep the exact labels in the original prompt, but encode the ordered
+        # per-label decisions as booleans to fit the bounded reasoning field.
         adapted = prompt + (
             '\nReturn ALE\'s required choice and reasoning fields. Put the entire original '
             'JSON object inside the reasoning string, with no Markdown or prose outside it. '
-            'Include the reason, every exact submitted label in label_matches, and all four '
-            'boolean checks. Summarize the evidence concisely and keep the JSON under '
+            'Include the reason and all four boolean checks. For label_matches only, '
+            'return an array of booleans in the exact order of the submitted label identities '
+            'above, one comparison per label; compare each original identity in the images, '
+            'including every character, and do not rename or merge labels. '
+            'Summarize the evidence concisely and keep the JSON under '
             '1900 characters; never omit a label or a check. Choose YES exactly when all '
             'four boolean checks are true; otherwise choose NO. The choice and JSON must agree.'
         )

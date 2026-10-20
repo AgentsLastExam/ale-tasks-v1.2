@@ -14,9 +14,13 @@ def decode_visual_judgment(score, reasoning, labels, checks):
     if not isinstance(answer.get('reason'), str) or not answer['reason'].strip():
         raise RuntimeError('Visual judge did not return an evidence reason')
     matches = answer.get('label_matches')
-    if (not isinstance(matches, dict) or set(matches) != set(labels)
-            or any(type(value) is not bool for value in matches.values())):
+    # The original label strings remain in the prompt and image comparisons;
+    # transmit only their ordered judgments so long labels cannot truncate the
+    # SDK's recorded reasoning. Reconstruct the release's exact response shape.
+    if (not isinstance(matches, list) or len(matches) != len(labels)
+            or any(type(value) is not bool for value in matches)):
         raise RuntimeError('Visual judge did not compare each submitted label')
+    answer['label_matches'] = matches = dict(zip(labels, matches, strict=True))
     if any(type(answer.get(key)) is not bool for key in checks):
         raise RuntimeError('Visual judge did not return the required boolean checks')
     if answer['label_associations'] != all(matches.values()):
