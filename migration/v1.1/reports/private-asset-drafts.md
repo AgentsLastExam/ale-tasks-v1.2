@@ -55,6 +55,8 @@ deterministic oracle reconstruction.
 | `health_medicine/sa_aki_phenotyping` | [#44](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/44) | `cf7e7f906b283494278cf0adb726aa4c6b743e7f` |
 | `business_finance/metabase_bi_dashboard_01` | [#45](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/45) | `23908ba01bb272655251903c396422ce6d19f318` |
 | `business_finance/equity_research_summary` | [#46](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/46) | `83c343892a41dc5335c0dd9b6cb5649545e461ef` |
+| `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
+| `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -197,6 +199,18 @@ still relies on a separate software database in the shared VM. Clean pulls using
 ALE #31 at `ee3f988` matched all 2, 2 and 2 asset hashes and executable bits,
 and passed lint and asset status. Earlier QEMU checks predate these revisions and
 the final shared image.
+
+The Yi and KiCad VM drafts #47–#48 were staged from Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`. Yi's three verifier references and
+both oracle files match the v1.1 reference archive (SHA-256
+`368c4fcfdd9169bc2e5840fdc551179b7928758ed0498777f3914b9d2c8912ab`).
+KiCad's verifier and oracle zips contain all 36 files from its reference archive
+(SHA-256 `4d9d8df1f565ea5a1db06ab96f823c5be999530e99f3473528a32058d49b2717`).
+Clean pulls using ALE #31 at `ee3f988` matched all five and two asset hashes
+and executable bits, and passed lint and asset status. Yi's verifier was then
+updated to preserve the original zero score for missing reference files; its
+new code needs fresh VM validation with this asset revision. The prior QEMU
+results for both tasks predate these revisions and the final shared image.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six

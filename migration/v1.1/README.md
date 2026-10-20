@@ -662,8 +662,9 @@ Known migration issues under investigation:
   result was 0.65. Full ALE/QEMU untouched/oracle validation passed 0/1
   (`validate-40f55541`). A fresh Codex/Astra-high run also scored 0.65;
   its checked deliverables and the limitations of the historical comparison
-  are detailed in `reports/initial-codex-astra-high.md`. Published assets and
-  the shared image remain pending.
+  are detailed in `reports/initial-codex-astra-high.md`. Its private reference
+  assets were pulled from a fixed draft. Revalidation with that revision and a
+  published shared image remain pending.
 
 - `Analog_Active` is a Windows VM draft for the selected variant 1. Its
   copied v1.1 helper is byte-identical, and the scorer retains the original
@@ -800,8 +801,11 @@ Known migration issues under investigation:
   image, eight bundled texts, offline instruction and byte-identical scorer.
   Its private reference bounding box and report score 1 with the original
   evaluator. Full ALE/QEMU untouched/oracle validation passed 0/1
-  (`validate-d0023432`); the Windows image, isolated references and same-model
-  comparison remain outstanding.
+  (`validate-d0023432`) before its private assets were pulled from a fixed
+  draft. A later verifier change restores the original zero score when a
+  reference file is missing; ten local original-versus-migrated scoring and
+  error cases agree. The published Windows image, revalidation with the fixed
+  revision and current verifier, and same-model comparison remain outstanding.
 
 - `pcap_enterprise_triage_01` is a Windows VM draft staging the original
   52 MB capture and visible schema. Its exact original schema-validation and
