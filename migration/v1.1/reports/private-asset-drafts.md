@@ -94,8 +94,10 @@ Aerospace draft #87 pairs with Task source `dc1cc55`. All 17 task, isolated
 verifier and reference-derived oracle files were reconstructed from the pinned
 release objects and verified after a clean pull, including executable bits. The
 oracle exercises the scorer; it does not independently solve the trajectory.
-The current image, full-resource validation and fresh same-agent comparison
-still require validation.
+The current image and pinned assets passed untouched/oracle 0/1 with test-only
+2-CPU, 6-GiB limits on an 8-GiB hosted runner
+([run 39483894914](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39483894914)).
+Full-resource validation and a fresh same-agent comparison remain.
 
 TP53 draft #62 pairs with Task source `f320568`. Its Git tree retains the six
 non-Chrome objects and modes from the earlier verified draft #60 and removes the

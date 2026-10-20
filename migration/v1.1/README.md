@@ -1997,9 +1997,11 @@ Known migration issues under investigation:
   to reduce peak staging by about 181 MiB; actual peak has not been measured.
   All 17 files were reconstructed and clean-pulled from private draft
   [#87](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/87),
-  with pinned hashes and executable bits checked. This revision requires ALE
-  PRs #15 and #25 and needs a clean build, full validation and a fresh agent
-  comparison; the asset draft is not published to the dataset's main branch.
+  with pinned hashes and executable bits checked. The current image and assets
+  passed untouched/oracle 0/1 on a hosted runner with test-only 2-CPU, 6-GiB
+  limits ([run 39483894914](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39483894914)).
+  This revision requires ALE PRs #15 and #25; full-resource validation and a
+  fresh agent comparison remain, and the asset draft is not on dataset main.
 
 - `chisel_verilog_alignment_seq_1` stages the original inputs, scoring logic,
   wrappers and VM toolchain. Untouched/oracle validation passed 0/1
