@@ -2116,7 +2116,14 @@ Known migration issues under investigation:
   source-built R recipe previously failed ALE lint because its final stage inherited
   an intermediate stage. Its final stage now starts from ALE's base image and uses
   the same pinned R installer as the build stage; a staged source recipe passes
-  lint. This change has not yet been built or validated.
+  lint. This change has not yet been built or validated. Fifteen local cases
+  compare the frozen v1.1 evaluator with the current verifier and ALE selected
+  capture/restore using synthetic reference values; full, partial, missing,
+  invalid and linked outputs agree. This uses a local Sandbox substitute, not a
+  container. An unreadable selected output still fails ALE capture while v1.1
+  scores zero. Selection needs ALE PR #15 and a missing root needs PR #25. To
+  repeat, set `ALE_V11_SOURCE_REPO` to the frozen release checkout and run
+  `migration/v1.1/tests/mask_capture_probe.py` from the ALE engine environment.
 - `nhanes_confounder_sensitivity_analysis` retains the original input bytes,
   locked Python environment and weighted scorer. Untouched/oracle validation
   passed 0/1 (`validate-c5ae4bc6`). The historical agent's reconstructed analysis
