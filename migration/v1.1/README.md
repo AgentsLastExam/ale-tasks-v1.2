@@ -2696,6 +2696,12 @@ Known migration issues under investigation:
   scoring; no historical Codex/Astra-high VM baseline was found. The materializer
   requires Google Cloud access and the archive password. A private asset draft has
   been pulled and checked; final publication and current-revision revalidation remain.
+  Eleven local original-entrypoint and ALE capture comparisons now match for
+  full, partial and gated scores; missing, invalid, directory and linked outputs;
+  changed or missing inputs; and missing or invalid references. Input integrity
+  failures remain diagnostic only, matching v1.1. The test uses the pinned release
+  reference as a scoring fixture and a local Sandbox substitute on the combined
+  engine; it does not run Docker or an independent agent submission.
 - `dit_pipeline_cfg_alignment_fid_256_001` reconstructs its four inputs and
   software note from hash-pinned v1.1 bucket objects. It reconstructs the
   verifier reference by applying the repair recorded in the v1.1 reference
