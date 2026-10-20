@@ -179,13 +179,17 @@ otherwise unchanged, but clean rebuilds and task-level parity checks of this
 revision remain pending; earlier validation results refer to the previous
 Dockerfiles. Existing images and build caches do not shrink automatically.
 
-All 78 v1.1 Dockerfiles use `COPY --chown=user:user`; 76 also run a recursive
+All 78 v1.1 Dockerfiles use `COPY --chown=user:user`; 75 also run a recursive
 `chown -R user:user`. The recursive operation can duplicate copied filesystem
 data in an image layer and make builds substantially slower. Some Tasks also
 create or install files after copying, so this count is an audit lead, not proof
 that a blanket removal is safe. For each candidate, compare the resulting file
 owners, permissions, links and Task behavior before using a more selective
-ownership change. No cross-Task ownership change has yet been validated.
+ownership change. The paper-reproduction draft now changes only the directories
+created outside `COPY` and checks ownership of the resulting tree. Its previous
+image build timed out under high host I/O load, and the revised recipe still
+needs a clean build and comparison of file metadata and scoring. No cross-Task
+ownership change has yet been validated.
 
 The MERFISH and FDS drafts now mount their pinned CPython archives during the
 build, and the prostate IMRT draft mounts its checksum-pinned matRad download
@@ -1226,7 +1230,10 @@ Known migration issues under investigation:
   remains necessary. A task-scoped private asset draft has now been pulled by
   immutable revision and all 986 files checked against the pinned runtime tree,
   inputs, references and oracle, using ALE [#31](https://github.com/AgentsLastExam/ale/pull/31).
-  Current runtime validation and ALE PRs #14 and #15 remain outstanding.
+  The immutable-asset rebuild timed out during image preparation under high
+  host I/O load; its selective ownership recipe has not yet been built or
+  compared against the previous recipe. Current runtime validation and ALE PRs
+  #14 and #15 remain outstanding.
 
 - `merfish_image_decoding_segmentation_1` reconstructs the original 17 TIFFs,
   runtime lock and script from SHA-256-pinned v1.1 objects. The official uv

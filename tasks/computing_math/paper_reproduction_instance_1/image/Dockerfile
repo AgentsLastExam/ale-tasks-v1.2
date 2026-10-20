@@ -8,7 +8,13 @@ RUN mkdir -p /home/user/paper_reproduction_instance_1/base/output \
       /media/user/data/agenthle/computing_math/paper_reproduction_instance_1 \
     && ln -s /home/user/paper_reproduction_instance_1/base \
       /media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base \
-    && chown -R user:user /home/user/paper_reproduction_instance_1 \
+    && chown user:user /home/user/paper_reproduction_instance_1 \
+      /home/user/paper_reproduction_instance_1/base \
+      /home/user/paper_reproduction_instance_1/base/output \
+    && find /home/user/paper_reproduction_instance_1 \
+      \( ! -user user -o ! -group user \) -print -quit > /tmp/paper-wrong-owner \
+    && test ! -s /tmp/paper-wrong-owner \
+    && rm /tmp/paper-wrong-owner \
     && chmod +x /home/user/paper_reproduction_instance_1/base/software/python \
       /home/user/paper_reproduction_instance_1/base/software/.venv/bin/python* \
       /home/user/paper_reproduction_instance_1/base/software/.venv/bin/pip* \
