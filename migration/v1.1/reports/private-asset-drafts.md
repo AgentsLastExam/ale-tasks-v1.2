@@ -89,7 +89,10 @@ Full-resource and fresh same-agent comparisons remain.
 IHDP draft #68 pairs with Task source `355d387`. All 51 non-uv files were
 reconstructed from pinned inputs and checked after a clean pull. The oracle is
 a synthetic scorer fixture, not a causal estimator. This shared-uv revision
-still needs Docker validation and a fresh same-agent comparison.
+passed untouched/reference-based oracle validation within 1e-12 of 0/1 on a
+2-CPU, 8-GiB hosted runner with the combined tolerance fix
+([run 39444417744](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39444417744)).
+Full-resource validation and a fresh same-agent comparison remain.
 
 Go draft #65 pairs with Task source `d168781`. All four non-uv files were
 reconstructed from pinned sources and verified after a clean pull. The committed

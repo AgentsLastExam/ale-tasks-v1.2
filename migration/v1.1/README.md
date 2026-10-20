@@ -2434,8 +2434,11 @@ Known migration issues under investigation:
   same hash-checked uv binary in a shared image layer instead of staging two
   59,258,456-byte copies. Six synthetic materializer tests cover shared references,
   executable modes and malformed sources. The 51 remaining assets were
-  reconstructed from pinned inputs and clean-pulled from private draft #68;
-  Docker validation of the later image revision remains. A new oracle-only
+  reconstructed from pinned inputs and clean-pulled from private draft #68.
+  The later image passed untouched/oracle validation within 1e-12 of 0/1 on a
+  2-CPU, 8-GiB hosted runner with the combined tolerance fix
+  ([run 39444417744](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39444417744));
+  full-resource validation and a fresh same-agent comparison remain. An oracle-only
   scoring probe uses the gold outcomes and synthetic diagnostics; it does not
   train a causal estimator.
   The clean run `validate-d51e623b` scored 0/0.9999999999999999 but the exact
