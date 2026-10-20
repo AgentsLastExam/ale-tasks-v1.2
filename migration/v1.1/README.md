@@ -2085,8 +2085,11 @@ Known migration issues under investigation:
   published. Private asset draft
   [#91](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/91)
   was clean-pulled and all 16 hashes and executable bits matched; final
-  publication remains pending. The revised separate verifier uses a temporary
-  uv cache; its rebuilt size and scoring have not yet been validated.
+  publication remains pending. The committed image and draft passed hosted
+  untouched/oracle 0/1 ([run 39489170063](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39489170063))
+  using source `dc1cc55`, engine `1d37717`, test-only solver and verifier limits
+  of 2 CPUs and 6 GiB, and an 8-GiB host. The oracle copies the reference;
+  full-resource behavior and a new same-agent comparison remain pending.
 
 - `flusight_offline_hosp_forecast_2024_12_14` stages the original historical
   snapshot, runtime manifest and wrappers, with the original hidden forecast scorer.
@@ -2290,9 +2293,11 @@ Known migration issues under investigation:
   full-simulation 0/1 check described above. The image now builds the identical
   hash-pinned uv binary in a shared layer rather than staging it as a task asset.
   Replacement draft #73 omits the duplicate binary and its 24 files matched the
-  pinned hashes and executable bits after a clean pull. Full-simulation validation
-  of this revision is in progress
-  ([run 39461851400](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39461851400)).
+  pinned hashes and executable bits after a clean pull. The current image and
+  draft passed untouched/oracle 0/1 with the full 300,000-shot simulation
+  ([run 39461851400](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39461851400)),
+  using source `a29b1bb`, engine `4f646e21`, and test-only 2-CPU limits on an
+  8-GiB host.
   Because Git-backed asset pulls
   preserve executable bits but not other file
   permissions, the solver Dockerfile now restores the materializer's explicit
