@@ -1662,6 +1662,10 @@ Known migration issues under investigation:
   independent scientific analysis. This reconstructed fixture scores 1 locally.
   The revised source-built image, ALE validation and a new same-agent comparison
   have not yet been completed; the earlier score does not qualify this revision.
+  Private [draft #84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84)
+  now contains the 164 task assets, including all 152 locked R sources. The
+  inputs, isolated references and scaffold-based oracle were clean-pulled and
+  hash-checked; this does not validate the image or scientific workflow.
   The wrapper now reads required outputs in the original order. Four local
   capture/restore comparisons with ALE PR #26 matched the original evaluator:
   a positive fixture scored 0.9975, a missing output scored 0, and directory

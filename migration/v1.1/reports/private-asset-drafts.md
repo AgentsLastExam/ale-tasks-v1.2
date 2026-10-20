@@ -37,6 +37,9 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `transport_safety/abm_hangzhou_metro` | [#79](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/79) | `1a8dbea12b2a65ef7189824bfbbeacc0b7098e97` |
 | `life_sciences/cell_tracking_instance_1` | [#80](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/80) | `11e59ee19769d9e7e48390ec3a69968991fe0e9b` |
 | `social_sciences/atwood_2022_measles_vaccine_reproduction` | [#82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/82) | `821ef6401a36c62788cd2436e226eeb5c12373b4` |
+| `visual_media/music_transcription` | [#81](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/81) | `c1b8b3b07c8ed011787a86d6c9868808c221f5ab` |
+| `physical_sciences/computational_materials_science` | [#83](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/83) | `c4c291fa7fa052d1e28bb721ef798d633b018649` |
+| `health_medicine/healthcare_tcga_luad_survival_kras` | [#84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84) | `391cbc35d34d094907bfb62312021f6ba5705fdf` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#62](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/62) | `e26bb0d7a24c7615b648d7cbfd34183c3c52596f` |
@@ -382,6 +385,32 @@ The TP53 draft pairs with Task source
 fixture is derived from the protected signal for scorer testing. Artifact
 selection changed after that snapshot; the unchanged asset revision must be
 validated with the updated Task.
+
+TCGA [draft #84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84)
+pairs with Task source `a2cf74e`. All 164 files, including 152 hash-locked R
+source packages, isolated references and the scorer fixture, were clean-pulled
+and checked. The oracle is a scaffold-based scoring fixture, not an independent
+scientific analysis. The source-built image, full-resource validation and a fresh
+same-agent comparison remain unverified.
+
+Music [draft #81](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/81)
+pairs with Task source `fb91da0`. Its 11 inputs, protected references and
+reference-derived oracle files were clean-pulled and hash-checked. The promoted
+verifier fetches the hash-pinned MuseScore release during build, so the draft
+does not contain the 194 MB AppImage. A hosted comparison matched the 3,321
+extracted runtime paths and offline native MusicXML and MIDI exports, and both
+PDFs had ten pages
+([run 39478559453](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39478559453)).
+Visual-judge scoring, full-resource validation and a fresh agent run remain.
+
+Computational materials [draft #83](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/83)
+pairs with Task source `5e86cec`. Its 14 inputs, protected references and
+reference-copy oracle files were clean-pulled and hash-checked. The promoted
+image fetches its hash-pinned public runtime during build, so the draft does not
+contain the 1.08 GB archive. A hosted comparison matched 52,852 runtime and task
+paths and passed untouched/oracle 0/1
+([run 39478321832](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39478321832)).
+The oracle checks scoring; full-resource validation and a fresh agent run remain.
 
 Atwood [draft #82](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/82)
 pairs with Task source `39acc7c`. All 18 release inputs and wrappers were
