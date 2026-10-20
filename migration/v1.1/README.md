@@ -3279,7 +3279,14 @@ already-installed Python 3.12 passed the same untouched and nested-Docker oracle
 verifiers with 0.0 and 1.0. A standalone version of the same probe then passed the
 full `ale validate` flow with host artifact collection: untouched 0.0, nested-Docker
 oracle 1.0 (`validate-a61d6421`). It changes the solver-visible `python3` command and
-needs parity assessment against actual v1.1 VM Tasks.
+needs parity assessment against actual v1.1 VM Tasks. A later engine change in
+[ALE PR #36](https://github.com/AgentsLastExam/ale/pull/36) selects the installed
+Python 3.12 for verification without changing the solver default. The eight
+Linux VM verifier entries now use its `ALE_VERIFY_PYTHON` value; their shell
+entries passed the local interpreter-selection probe and development-engine lint.
+The new engine change and current entries have not yet been validated together
+on the actual VM. They require PR #36 and the applicable artifact-handling
+changes; current ALE main cannot lint every Linux VM task manifest.
 
 The published runner 0.1.0 also lacks a network masquerade rule present in current
 source, breaking connections to this VM with its nested Docker network. The standalone
