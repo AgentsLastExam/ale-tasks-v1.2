@@ -2056,8 +2056,17 @@ Known migration issues under investigation:
   task root. Fourteen local comparisons against the frozen evaluator and ALE's
   separate capture and restore matched on full and partial credit, missing paths,
   JSON errors, BOMs, scorer errors and links. The extracted scorer has an identical
-  syntax tree to the release. This requires ALE PRs #15 and #25. Full source-built
-  image validation, a fresh agent comparison and asset publication remain pending.
+  syntax tree to the release. This requires ALE PRs #15 and #25. The default
+  image now reconstructs the 260 pinned public toolchain and Maven dependencies
+  during build instead of staging the 3.15 GB VM-derived toolchain archive.
+  It checks the release's firtool, Yosys and sbt binary hashes and compiles the
+  supplied Chisel source with networking disabled. The source recipe and 13
+  clean-pulled files from private
+  [draft #95](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/95)
+  passed hosted untouched/oracle 0/1 with test-only two-CPU, 6-GiB solver limits
+  ([run 39496569497](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39496569497)).
+  The oracle copies the reference answer. Full-resource validation, a fresh
+  same-agent comparison and final asset publication remain pending.
 - `newyear_keygen2` is a Windows draft based on the original crackme and its
   evaluation-time half-hour-slot algorithm. Its shared VM image is an
   unpublished local integration probe; untouched/oracle validation passed

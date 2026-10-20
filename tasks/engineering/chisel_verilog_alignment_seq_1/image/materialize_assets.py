@@ -174,19 +174,6 @@ def main() -> None:
     password = os.environ.get('ALE_REFERENCE_ARCHIVE_PASSWORD')
     if not password:
         raise ValueError('ALE_REFERENCE_ARCHIVE_PASSWORD is required')
-    workers = int(os.environ.get('ALE_V11_CHISEL_WORKERS', '2'))
-    if not 1 <= workers <= 8:
-        raise ValueError('ALE_V11_CHISEL_WORKERS must be between 1 and 8')
-    cache_setting = os.environ.get('ALE_V11_CHISEL_CACHE_DIR')
-    cache_base = Path(os.environ.get('ALE_CACHE_DIR', str(Path.home() / '.cache' / 'ale')))
-    cache = (Path(cache_setting) if cache_setting else cache_base / 'v11-chisel-packages')
-    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
-    cache = cache.resolve(strict=True)
-    boot = json.loads((image / 'sbt-boot.lock.json').read_text())
-    coursier = json.loads((image / 'coursier-inventory.json').read_text())
-    if boot.get('version') != 1 or len(boot['files']) != 88 or len(coursier) != 168:
-        raise ValueError('Unexpected offline Maven dependency lock')
-
     with tempfile.TemporaryDirectory(prefix='ale-chisel-assets-', dir=task) as directory:
         staging = Path(directory)
         image_assets = staging / 'image/assets'
@@ -214,7 +201,6 @@ def main() -> None:
         shutil.copyfile(reference / 'answer.json', oracle / 'answer.json')
         (oracle / 'answer.json').chmod(0o600)
 
-        materialize_public_runtime(image, image_assets, cache, workers)
         for root in roots:
             os.replace(staging / root.relative_to(task), root)
 

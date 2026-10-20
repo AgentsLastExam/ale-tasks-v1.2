@@ -41,6 +41,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `physical_sciences/computational_materials_science` | [#83](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/83) | `c4c291fa7fa052d1e28bb721ef798d633b018649` |
 | `health_medicine/healthcare_tcga_luad_survival_kras` | [#84](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/84) | `391cbc35d34d094907bfb62312021f6ba5705fdf` |
 | `engineering/humanoid_wbc_policy_evaluation` | [#94](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/94) | `15d3d42861b01c5781a8c1a05bfa4f06e68ae86d` |
+| `engineering/chisel_verilog_alignment_seq_1` | [#95](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/95) | `1f2d525636a947038819690e17730c5a5d9bdfc6` |
 | `health_medicine/prostate_imrt_matrad_reproduction` | [#93](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/93) | `10c53ff1814f067e16cafc27ab39d1c49e685644` |
 | `business_finance/sec_10k_financial_parsing` | [#92](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/92) | `7ca76f3a2d2612f1a942310f9a66a80956ba5775` |
 | `health_medicine/limited_angle_ct_dps_reconstruction` | [#91](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/91) | `31a53587ece9d30d6d9f474b279b9f23ce1afe74` |
@@ -98,6 +99,13 @@ the historical complete submission, exhaustive video review, full ALE oracle
 validation, or evidence of VM/Docker equivalence. The earlier incomplete
 [draft #88](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/88)
 is retained for traceability.
+
+Chisel draft #95 contains eleven release inputs and wrappers, an isolated
+reference, and a reference-copying oracle. All 13 files and executable bits
+matched after a clean pull. The default image reconstructs its pinned public
+toolchain and Maven closure during build, so it does not require the VM-derived
+toolchain archive. A hosted source-recipe pilot using this draft passed 0/1;
+full-resource validation and a fresh same-agent comparison remain pending.
 
 BSE drafts #85–#86 pair with Task source `04f3262`. All 22 silicon and 16
 MoSe2 task input, isolated reference and oracle files matched the pinned hashes
