@@ -8,7 +8,6 @@ import json
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
@@ -47,31 +46,6 @@ def get_runtime(staging: Path, expected: str) -> Path:
     if digest(path) != expected:
         raise ValueError("Original VM Python runtime archive SHA-256 mismatch")
     return path
-
-
-def unpack_runtime(path: Path, destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
-    seen = set()
-    with tarfile.open(path, "r:gz") as archive:
-        for item in archive:
-            name = relative(item.name)
-            if item.name in seen or not item.isfile():
-                raise ValueError(f"Unexpected runtime archive entry: {item.name}")
-            seen.add(item.name)
-            if item.name == "COPYRIGHT":
-                continue
-            if item.name != "python3.12-vm" and name.parts[0] != "python3.12-stdlib":
-                raise ValueError(f"Unexpected runtime archive path: {item.name}")
-            source = archive.extractfile(item)
-            if source is None:
-                raise ValueError(f"Missing runtime data: {item.name}")
-            target = destination / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with source, target.open("xb") as output:
-                shutil.copyfileobj(source, output)
-            target.chmod(item.mode & 0o755)
-    if "python3.12-vm" not in seen or "python3.12-stdlib/os.py" not in seen:
-        raise ValueError("Incomplete runtime archive")
 
 
 def link_or_copy(source: str | Path, destination: str | Path) -> str | Path:
@@ -126,13 +100,14 @@ def main() -> None:
 
         if not args.source_runtime:
             runtime = get_runtime(staging, manifest["python_runtime_sha256"])
-            unpack_runtime(runtime, image_assets)
-            link_or_copy(image_assets / "python3.12-vm", verify_assets / "python3.12-vm")
-            shutil.copytree(
-                image_assets / "python3.12-stdlib",
-                verify_assets / "python3.12-stdlib",
-                copy_function=link_or_copy,
-            )
+            staged_runtime = image_assets / "python312-vm.tar.gz"
+            if os.environ.get("ALE_V11_PYTHON_RUNTIME_ARCHIVE"):
+                shutil.copyfile(runtime, staged_runtime)
+            else:
+                os.replace(runtime, staged_runtime)
+            if digest(staged_runtime) != manifest["python_runtime_sha256"]:
+                raise ValueError("Staged Python runtime archive SHA-256 mismatch")
+            link_or_copy(staged_runtime, verify_assets / "python312-vm.tar.gz")
 
         reference = staging / "reference.7z"
         with reference.open("wb") as output:
