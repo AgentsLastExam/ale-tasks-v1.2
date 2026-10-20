@@ -2082,9 +2082,11 @@ Known migration issues under investigation:
   first DPS residual exactly; by DPS step 5 it differs slightly and runs much
   slower. The full replay and fresh agent comparison remain outstanding.
   The updated artifact selection needs the engine change, and its assets must be
-  published.
-  The revised separate verifier uses a temporary uv cache; its rebuilt size and
-  scoring have not yet been validated.
+  published. Private asset draft
+  [#91](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/91)
+  was clean-pulled and all 16 hashes and executable bits matched; final
+  publication remains pending. The revised separate verifier uses a temporary
+  uv cache; its rebuilt size and scoring have not yet been validated.
 
 - `flusight_offline_hosp_forecast_2024_12_14` stages the original historical
   snapshot, runtime manifest and wrappers, with the original hidden forecast scorer.
@@ -2118,9 +2120,13 @@ Known migration issues under investigation:
   unique, shared and encrypted assets. The separate verifier now uses temporary
   uv caches; its rebuilt image size and scoring still need validation. Private
   asset draft [#90](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/90)
-  was clean-pulled and all 29 asset hashes and executable bits matched. Hosted
-  validation, full-resource checks, a new same-agent comparison and final asset
-  publication remain pending.
+  was clean-pulled and all 29 asset hashes and executable bits matched. The
+  committed image and clean-pulled assets passed hosted untouched/oracle 0/1
+  ([run 39488679795](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39488679795))
+  using source `dc1cc55`, engine `1d37717`, and test-only solver and verifier
+  limits of 2 CPUs and 6 GiB on an 8-GiB host. The oracle copies a reference.
+  Full-resource checks, a new same-agent comparison and final asset publication
+  remain pending.
 
 - `power_10kv_feeder_reliability_001` retains the v1.1 scientific contract,
   five matching input hashes, reference and unchanged leaf-level scorer. It
