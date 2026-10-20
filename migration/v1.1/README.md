@@ -148,9 +148,10 @@ plausibility ([run 39419617975](https://github.com/AgentsLastExam/ale-tasks-152/
 These tests used Task source `96587f7`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
 and 2 CPUs on an 8-GiB host; the uv-layer Dockerfile edits were test-only. The
 three task materializers now omit the duplicate uv asset. Replacement private
-asset drafts have matching remote Git objects and modes; their real-asset hosted
-checks are in progress. Full-resource tests and fresh same-agent comparisons
-remain.
+asset drafts have matching remote Git objects and modes, and each passed 0/1
+on the same class of hosted runner using committed Task source `c4c1cf0`
+([run 39420592428](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39420592428)).
+Full-resource tests and fresh same-agent comparisons remain.
 
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).

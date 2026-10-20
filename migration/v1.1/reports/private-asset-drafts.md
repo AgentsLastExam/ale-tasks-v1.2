@@ -97,9 +97,11 @@ previously verified private-draft Git objects and remove only each Task's uv
 asset; the image now builds the byte-pinned release in a reusable layer. An
 independent remote Git-tree fetch confirmed that the remaining seven, 89 and
 61 file objects and executable bits match the earlier TMS, causal and molecular
-drafts respectively. This check did not re-download the large data files. Hosted
-real-asset checks of the replacement revisions are in progress; full-resource
-and same-agent validation remain.
+drafts respectively. This check did not re-download the large data files. Each
+replacement then passed real-asset untouched/oracle 0/1 on a hosted 2-CPU,
+8-GiB runner ([run 39420592428](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39420592428));
+assets were downloaded and hash-checked there. Full-resource and same-agent
+validation remain.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
