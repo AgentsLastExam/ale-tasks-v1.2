@@ -1,0 +1,27 @@
+name: v1.1 artifact metadata Docker integration
+on:
+  push:
+    branches: [validation/v11-engine-metadata-09bcdb1-20261020]
+permissions:
+  contents: read
+jobs:
+  docker-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: AgentsLastExam/ale
+          ref: 09bcdb1ce0ad91fa7fc50ebd27bddfbf0b58c379
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+      - name: Install locked engine dependencies
+        working-directory: engine
+        run: uv sync --frozen --all-groups
+      - name: Build network isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Exercise artifact metadata in Docker
+        working-directory: engine
+        run: uv run pytest -v tests/integration/test_task_local_verification.py -k 'separate_verifier_receives_unresolved_link_metadata or no_artifact_snapshot_clears_image_environment'
