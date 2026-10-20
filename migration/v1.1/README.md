@@ -145,7 +145,7 @@ path relocation; Obermeyer also omits one trailing blank line. The synthetic
 check stubbed the unavailable v1.1 harness and scorer imports to load its prompt.
 These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
-For the 36 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
+For the 45 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
 ALE instructions match the original index-zero prompts after task-root
 relocation and the following documented adjustments. Amber and power-feeder
 differ in trailing newlines; Amber's ALE template parameters are rendered for
@@ -811,8 +811,11 @@ Known migration issues under investigation:
 
 - `ar_full_300` and `ar_full_1500` are Windows VM drafts retaining their
   respective 300- and 1,500-report lists, frozen manifests and unchanged
-  finance evaluation functions. Reference-derived spreadsheets score 50/50
-  on each original hidden-sample evaluator. A full-score oracle requires the
+  finance evaluation functions. Fourteen synthetic comparisons with the frozen
+  entrypoints matched their score composition, check order and exception outcomes;
+  they substitute the component scorers and do not exercise PowerShell or QEMU.
+  Reference-derived spreadsheets score 50/50 on each original hidden-sample
+  evaluator. A full-score oracle requires the
   original PDFs (about 1.6 and 7.3 GiB) to pass the original MD5 checks;
   until those files are obtained and verified, the oracle deliberately fails.
   Both lists exactly match their manifest entries, and the staged file manifests
