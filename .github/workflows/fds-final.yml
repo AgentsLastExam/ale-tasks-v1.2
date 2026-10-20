@@ -1,0 +1,177 @@
+name: v1.1 FDS final source and historical replay probe
+
+on:
+  push:
+    branches: [validation/v11-fds-final-bd8ce4e-20261020]
+
+permissions:
+  contents: read
+
+jobs:
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - task: transport_safety/fds_single_compartment_detector_reconstruction
+            secret: ALE_V11_SCOPE_FDSFINAL_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 1d37717cef8bea3409b78607ca4b9892a6e9a5b5
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets) not in (58,): raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel)
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              if item.get('empty') is True:
+                  if item['sha256'] != hashlib.sha256(b'').hexdigest(): raise SystemExit('Invalid empty asset')
+                  dest.write_bytes(b''); dest.chmod(0o755 if item['executable'] else 0o644)
+                  continue
+              host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              temporary=dest.with_name(dest.name+'.download-part')
+              digest=hashlib.sha256()
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=180) as response, temporary.open('xb') as out:
+                      while chunk := response.read(1024*1024):
+                          digest.update(chunk); out.write(chunk)
+              except Exception as exc:
+                  temporary.unlink(missing_ok=True)
+                  raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if digest.hexdigest()!=item['sha256']:
+                  temporary.unlink(); raise SystemExit('Asset hash mismatch: '+str(rel))
+              temporary.chmod(0o755 if item['executable'] else 0o644); temporary.rename(dest)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet bd8ce4e HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text(); count=src.count('cpus: 4')
+          if count not in (1,2): raise SystemExit('Unexpected CPU settings')
+          if src.count('memory_mb: 16384') != 1: raise SystemExit('Unexpected solver memory')
+          p.write_text(src.replace('cpus: 4','cpus: 2').replace('memory_mb: 16384','memory_mb: 6144'))
+          print('Test-only solver CPU limit set to 2; host memory is 8 GiB')
+          PY
+      - name: Build and check the FDS runtime without network
+        working-directory: tasks-repo
+        run: |
+          docker build --tag ale-fds-direct-probe "tasks/$TASK_PATH/image"
+          docker run --rm --network none --entrypoint /bin/bash ale-fds-direct-probe -c '
+            set -e
+            base=/home/user/fds_single_compartment_detector_reconstruction/base
+            "$base/software/fds" -v > /tmp/fds-version 2>&1 || true
+            "$base/software/smokeview" -version > /tmp/smv-version 2>&1 || true
+            grep -F 6.10.1 /tmp/fds-version
+            grep -F 6.10.1 /tmp/smv-version
+            /opt/cua-server/.venv/bin/python --version
+            test ! -e /tmp/ale-python314.tar.gz
+          '
+      - name: Replay historical agent program in solver without network
+        env:
+          REPLAY_B64: ${{ secrets.ALE_V11_FDS_REPLAY_20261020 }}
+        run: |
+          python3 - <<'PYCODE'
+          import base64, hashlib, os, pathlib, zlib
+          script=zlib.decompress(base64.b64decode(os.environ.pop('REPLAY_B64')))
+          if hashlib.sha256(script).hexdigest()!='d79507c245fed58bebb3f8c8ea817f2df793da536022aaa5d879272a1f3a7ae9': raise SystemExit('Historical program mismatch')
+          root=pathlib.Path(os.environ['RUNNER_TEMP']); replay=root/'fds-replay'; replay.mkdir()
+          (replay/'reconstruct_fire_case.py').write_bytes(script)
+          (root/'fds-output').mkdir(mode=0o777)
+          (root/'fds-output').chmod(0o777)
+          PYCODE
+          docker run --rm --network none --user user \
+            --mount "type=bind,source=$RUNNER_TEMP/fds-replay,target=/replay,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/fds-output,target=/replay-output" \
+            --entrypoint /opt/cua-server/.venv/bin/python ale-fds-direct-probe \
+            /replay/reconstruct_fire_case.py \
+            --input-dir /home/user/fds_single_compartment_detector_reconstruction/base/input/project/input/visible \
+            --output-dir /replay-output
+          python3 - <<'PYCODE'
+          import hashlib, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'fds-output'
+          expected={'completed_case.fds':'aa240ca3f05c1ef781ea326de8dd3ee5f34509f461240903fa15fdb0e20dc629','detector_activation.csv':'9aa4154c1a2c9158fef3fc26ab12b41697424e5d61bd1ce96f475662907a980a','device_manifest.json':'6ec1759eea952424c07cfd9bc96aa7d602ab8a1c3c7584cc695ed5c5f174bc60','engineering_memo.md':'5d31c37895c87bb8c3c186ba61a80f967c911af35fc5291b1c2ec3a21d21bf62','grid_sensitivity.csv':'41d62107fced5665b4e74e822fa444ac139303f859086aed9c7d3a413d4f70f0','hrr_reconstruction.csv':'c69762f90e93ab4b50fa30ff471385fd2da419afcd836f7e819477875942abf4','tenability_summary.csv':'5f324540033154d8b2c90ff793fe138392596a94a0fcc7f11330b2493ee024fb'}
+          actual={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          if actual!=expected: raise SystemExit('Historical replay artifacts differ: '+str(sorted(set(actual)^set(expected)))+' '+str([x for x in actual.keys() & expected.keys() if actual[x]!=expected[x]]))
+          print('All seven output hashes match replay over hash-checked v1.1 visible inputs')
+          PYCODE
+      - name: Score historical program in isolated verifier
+        run: |
+          set +e
+          docker run --rm --network none \
+            --mount "type=bind,source=$RUNNER_TEMP/fds-replay,target=/replay,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH/verify/assets/evaluator_reference,target=/reference,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH/verify/evaluate_submission_safe.py,target=/evaluate.py,readonly" \
+            --entrypoint /opt/cua-server/.venv/bin/python ale-fds-direct-probe \
+            /evaluate.py --submission-dir /replay --reference-dir /reference > "$RUNNER_TEMP/fds-score.json"
+          score_rc=$?
+          set -e
+          test "$score_rc" = 1
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          report=json.loads((Path(os.environ['RUNNER_TEMP'])/'fds-score.json').read_text())
+          print('Historical agent score:',report['score']/100)
+          if report['score']!=78.457 or report['pass'] is not False: raise SystemExit('Historical score does not match VM baseline')
+          PYCODE
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
