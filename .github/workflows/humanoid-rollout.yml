@@ -1,7 +1,7 @@
-name: v1.1 humanoid real rollout probe
+name: v1.1 humanoid case 5 repeated rollout probe
 on:
   push:
-    branches: [validation/v11-humanoid-rollout-dc1cc55-20261020]
+    branches: [validation/v11-humanoid-repeat-dc1cc55-20261020]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           git diff --quiet dc1cc55 HEAD -- tasks/engineering/humanoid_wbc_policy_evaluation
           docker build --progress=plain -t ale-humanoid-rollout-probe tasks/engineering/humanoid_wbc_policy_evaluation/image
           df -h /
-      - name: Run six genuine policies and motions
+      - name: Repeat case 5 with its actual policy and motion
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/humanoid-output"
@@ -76,9 +76,9 @@ jobs:
           subprocess.run(['uv','sync','--python','3.11','--extra','cpu','--no-dev','--locked'],cwd=project,env=env,check=True,timeout=2400)
           output=work/'outputs';output.mkdir()
           video=project/'policies/videos/play/rl-video-step-0.mp4'
-          for index,case in enumerate(cases[:6],1):
+          for index,case in enumerate([cases[4]] * 3,1):
               name=case['case_id']
-              if not name.startswith('case_'+str(index).zfill(2)+'_') or case['expected_demo_path']!='visual_demos/'+name+'.mp4':
+              if not name.startswith('case_05_') or case['expected_demo_path']!='visual_demos/'+name+'.mp4':
                   raise RuntimeError('Unexpected selected case')
               command=shlex.split(case['video_command'])
               if command[:4]!=['uv','run','--extra','cpu'] or '--video' not in command or '--device' not in command:
@@ -88,8 +88,8 @@ jobs:
               if not video.is_file() or video.stat().st_size==0:raise RuntimeError('Real rollout video was not produced')
               probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=width,height,nb_read_frames,avg_frame_rate','-of','json',str(video)],text=True))['streams'][0]
               if int(probe['width'])<640 or int(probe['height'])<360 or int(probe['nb_read_frames'])<100:raise RuntimeError('Rollout video has insufficient frames or resolution')
-              shutil.copyfile(video,output/(name+'.mp4'))
-              print('Real policy rollout completed:',name,'bytes:',video.stat().st_size,'frames:',probe['nb_read_frames'],flush=True)
+              shutil.copyfile(video,output/(name+'-repeat-'+str(index).zfill(2)+'.mp4'))
+              print('Real policy rollout completed:',name,'repeat:',index,'bytes:',video.stat().st_size,'frames:',probe['nb_read_frames'],flush=True)
           PY
           docker cp "$RUNNER_TEMP/humanoid-rollout.py" ale-humanoid-rollout-probe:/tmp/humanoid-rollout.py
           timeout 5400 docker exec --user user ale-humanoid-rollout-probe python3 /tmp/humanoid-rollout.py
@@ -99,7 +99,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: humanoid-real-cases-01-06
+          name: humanoid-real-case-05-repeats
           path: ${{ runner.temp }}/humanoid-output/*.mp4
           if-no-files-found: error
           retention-days: 3
