@@ -2287,14 +2287,17 @@ Known migration issues under investigation:
   The committed shared-uv image and private draft #65 passed untouched/
   reference-copying oracle 0/1 on a 2-CPU, 8-GiB
   hosted runner ([run 39437059288](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39437059288)).
-  That hosted run predates the verifier's snapshot-metadata change. Full-resource
-  validation, a fresh same-agent comparison and final asset publication remain.
+  The snapshot-aware verifier then passed 0/1 with the combined engine on the
+  same class of runner ([run 39440085847](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39440085847)).
+  Full-resource validation, a fresh same-agent comparison and final asset
+  publication remain.
   Capture still enumerates and copies every matching SGF, even when the original
   evaluator would select only one. Two cases involving a link into an inaccessible
   directory previously made capture fail. With the combined engine and #35, the
   verifier uses the recorded unresolved-link metadata: the local comparisons now
   match v1.1's scores of 1 with a valid preferred file and 0 when enumeration is
-  required. This change still needs combined Docker validation. Other outputs,
+  required. Both cases also produced those scores and recorded the unresolved
+  link in the hosted Docker run above. Other outputs,
   including screenshots, are not retained. To run the 29 comparisons and
   snapshot contract checks, set `ALE_V11_SOURCE_REPO` to the
   frozen source and `ALE_GO_ASSET_TASK` to a materialized copy, then run
@@ -2825,11 +2828,12 @@ Known migration issues under investigation:
   both agents inspected the video and rulebook and produced eight credited rows,
   but chose different elements and values. The Docker scorer rejected its third
   row. Poppler is 22.02.0-2ubuntu0.12 in Docker versus 22.02.0-2ubuntu0.14 on
-  the original VM; asset publication and broader parity checks remain. The
+  the original VM; final asset publication and broader parity checks remain. The
   source's only task is named `variant_1` even though it is list index 0.
   Its updated verifier preserves the missing-reference error and selects the
   scored workbook. Nine local wrapper/capture comparisons passed with a scorer
-  spy; the updated Task still needs real workbook and Docker validation. Its
+  spy. The six hash-checked assets have been clean-pulled from private draft #66;
+  the updated Task still needs real workbook and Docker validation. Its
   artifact handling requires ALE PRs #15, #25 and #26.
 - Asset publication requires authorized access to the private `agents-last-exam`
   Hugging Face asset dataset and Git LFS. Local materialized assets are not committed.

@@ -46,6 +46,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `computing_math/recsys_cold_start_instance_1` | [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61) | `d7055ce07ccf182e712c6d592304aba65c8971de` |
 | `health_medicine/crf_sdtm_mapping_1` | [#64](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/64) | `fb1d76f2f1dbdafed77434c5bd6be5fd37456bc8` |
 | `computing_math/go_game_reconstruction_1` | [#65](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/65) | `6c70ace4bd5cd5f71f2a7df31fbca2ac6218f784` |
+| `other/aerobics_wc2026_portugal_trio_difficulty_scoring` | [#66](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/66) | `e56f0ea2513666ba1ee0863d13c60d3cc589d055` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
 | `computing_math/data_pipeline_etl_instance_1` | [#52](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/52) | `cc04018418e9acac788a4be90bad5f9c08e32f91` |
@@ -90,8 +91,14 @@ image passed untouched/reference-copying oracle 0/1 on a 2-CPU, 8-GiB hosted
 runner ([run 39437059288](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39437059288)).
 The oracle checks scoring; it does not independently reconstruct the board.
 Full-resource and fresh same-agent comparisons remain. Two inaccessible-link
-capture cases now match v1.1 locally with the combined engine and ALE #35; the
-updated verifier still requires Docker validation, as documented in the migration README.
+capture cases now match v1.1 locally and in Docker with the combined engine and
+ALE #35 ([run 39440085847](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39440085847)).
+
+Aerobics draft #66 pairs with Task source `40df919`. All six files were
+reconstructed from pinned inputs and checked after a clean pull. The updated
+verifier still requires real-workbook Docker validation, full-resource
+validation and a fresh same-agent comparison. The source's `variant_1` name
+denotes its sole entry, at list index 0.
 
 Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
 reconstructed from pinned sources and checked after a clean pull; the image
