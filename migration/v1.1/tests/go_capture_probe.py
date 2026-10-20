@@ -2,6 +2,7 @@
 
 import ast
 import asyncio
+import hashlib
 import importlib.util
 import json
 import logging
@@ -14,15 +15,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import yaml
+from ale.core.errors import ArtifactTransferError
 from ale.core.sandbox import OperatingSystem
 from ale.run.episode import _Artifacts
 
 repo = Path(__file__).resolve().parents[3]
 task = repo / "tasks/computing_math/go_game_reconstruction_1"
+asset_task = Path(os.environ.get("ALE_GO_ASSET_TASK", task)).resolve(strict=True)
 source_repo = Path(os.environ["ALE_V11_SOURCE_REPO"]).resolve(strict=True)
-expected = json.loads((repo / "migration/v1.1/inventory.json").read_text())[
-    "source_commit"
-]
+expected = json.loads((repo / "migration/v1.1/inventory.json").read_text())["source_commit"]
 actual = subprocess.check_output(
     ["git", "-C", str(source_repo), "rev-parse", "HEAD"], text=True
 ).strip()
@@ -32,6 +33,16 @@ source = source_repo / "tasks/computing_math/go_game_reconstruction_1"
 scorer_path = task / "verify/verify_sgf.py"
 if (source / "scripts/verify_sgf.py").read_bytes() != scorer_path.read_bytes():
     raise ValueError("Go scorer differs from the frozen release")
+asset_entries = json.loads((task / "image/asset-sources.json").read_text())["assets"]
+for relative in ("verify/assets/ground-truth.sgf", "oracle/assets/reconstructed_game.sgf"):
+    matches = [entry for entry in asset_entries if entry["destination"] == relative]
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one pinned Go asset: " + relative)
+    if (
+        hashlib.sha256((asset_task / relative).read_bytes()).hexdigest()
+        != matches[0]["output_sha256"]
+    ):
+        raise ValueError("Go asset differs from the pinned release: " + relative)
 
 spec = importlib.util.spec_from_file_location("verify_sgf", scorer_path)
 scorer = importlib.util.module_from_spec(spec)
@@ -53,9 +64,7 @@ for node in functions:
     node.decorator_list = []
 module = ast.Module(
     body=[
-        ast.ImportFrom(
-            module="__future__", names=[ast.alias(name="annotations")], level=0
-        ),
+        ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0),
         *functions,
     ],
     type_ignores=[],
@@ -129,9 +138,9 @@ async def check_case(name, mutate, expected_score):
         output = base / "output"
         output.mkdir(parents=True)
         reference = temp / "reference.sgf"
-        shutil.copyfile(task / "verify/assets/ground-truth.sgf", reference)
+        shutil.copyfile(asset_task / "verify/assets/ground-truth.sgf", reference)
         shutil.copyfile(
-            task / "oracle/assets/reconstructed_game.sgf",
+            asset_task / "oracle/assets/reconstructed_game.sgf",
             output / "reconstructed_game.sgf",
         )
         mutate(base, output, reference)
@@ -152,8 +161,7 @@ async def check_case(name, mutate, expected_score):
         await sink.restore(sandbox)
         assert not (base / "output/stale.txt").exists()
         old_env = {
-            key: os.environ.get(key)
-            for key in ("ALE_VERIFICATION_PATH", "ALE_VERDICT_PATH")
+            key: os.environ.get(key) for key in ("ALE_VERIFICATION_PATH", "ALE_VERDICT_PATH")
         }
         try:
             os.environ["ALE_VERIFICATION_PATH"] = str(temp / "verification.json")
@@ -161,9 +169,7 @@ async def check_case(name, mutate, expected_score):
             verify.OUTPUT = output
             verify.REFERENCE = reference
             verify.main()
-            migrated = json.loads((temp / "rewards.json").read_text())["rewards"][
-                "overall"
-            ]
+            migrated = json.loads((temp / "rewards.json").read_text())["rewards"]["overall"]
         finally:
             for key, value in old_env.items():
                 if value is None:
@@ -213,6 +219,46 @@ def output_is_file(_base, output, _reference):
     output.write_text("not a directory")
 
 
+async def observe_unrelated_capture_error(kind):
+    """Record a known capture difference; this does not certify the task."""
+    with tempfile.TemporaryDirectory(prefix="go-capture-edge-") as directory:
+        temp = Path(directory)
+        bin_dir = temp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "python").symlink_to(sys.executable)
+        base = temp / "base"
+        output = base / "output"
+        output.mkdir(parents=True)
+        reference = temp / "reference.sgf"
+        shutil.copyfile(asset_task / "verify/assets/ground-truth.sgf", reference)
+        shutil.copyfile(
+            asset_task / "oracle/assets/reconstructed_game.sgf", output / "reconstructed_game.sgf"
+        )
+        if kind == "broken link":
+            (output / "unrelated").symlink_to("missing")
+        elif kind == "FIFO":
+            os.mkfifo(output / "unrelated")
+        else:
+            raise ValueError(kind)
+        cfg = SimpleNamespace(
+            metadata={
+                "preferred_output_path": str(output / "reconstructed_game.sgf"),
+                "remote_output_dir": str(output),
+                "reference_sgf": str(reference),
+            }
+        )
+        sandbox = Sandbox(bin_dir)
+        original = (await namespace["evaluate"](cfg, sandbox))[0]
+        assert original == 1.0, (kind, original)
+        sink = _Artifacts(temp / "run")
+        try:
+            await sink.collect(sandbox, str(base), "base", include_directories=("output",))
+        except ArtifactTransferError:
+            print(f"{kind}: original scores 1.0; ALE capture fails (known difference)")
+        else:
+            raise AssertionError(f"{kind}: capture no longer fails; update this diagnostic")
+
+
 async def main():
     manifest = yaml.safe_load((task / "task.yaml").read_text())
     assert manifest["artifacts"] == ["/home/user/go_game_reconstruction_1/base"]
@@ -237,6 +283,8 @@ async def main():
     ]
     for case in cases:
         await check_case(*case)
+    for kind in ("broken link", "FIFO"):
+        await observe_unrelated_capture_error(kind)
 
 
 asyncio.run(main())

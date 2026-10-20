@@ -1931,7 +1931,14 @@ Known migration issues under investigation:
   pressure. A new clean build, full container revalidation and asset publication
   remain outstanding. Directory capture follows every link and can fail on an
   unrelated broken link or special file that v1.1 would not read; those cases
-  are not yet equivalent.
+  are not yet equivalent. Two local diagnostic cases reproduce this difference:
+  with a valid preferred SGF, the original scorer returns 1 while ALE capture
+  fails on an unrelated broken link or FIFO. To reproduce the twelve matching
+  cases and these two known differences, set `ALE_V11_SOURCE_REPO` to the frozen
+  source and `ALE_GO_ASSET_TASK` to a materialized copy, then run
+  `migration/v1.1/tests/go_capture_probe.py` from an engine checkout with
+  `sgfmill` installed. The probe checks the two protected SGF hashes. It uses a
+  local Sandbox substitute, not Docker.
   The original task also documents that the
   supplied final board need not determine a unique historical move sequence.
 - `cp_test_gen_1` retains the original hidden submissions and judge wrapper in a
