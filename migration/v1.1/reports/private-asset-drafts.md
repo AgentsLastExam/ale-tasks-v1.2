@@ -39,6 +39,8 @@ deterministic oracle reconstruction.
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
 | `legal/agora_governance_classify_instance_1` | [#30](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/30) | `b4ed78916871a1d37d13b84678122f0b349a03db` |
+| `physical_sciences/molecular_structure_plausibility` | [#31](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/31) | `89bf0e7839fe291901512206abeabbdf3858d08b` |
+| `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#32](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/32) | `2975d87c3e48001f4f56e46c2cf94261edeb7a7b` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -102,6 +104,14 @@ deterministically generated oracle file, including executable bits. The oracle
 is a scorer-derived fixture, not an independent analysis. Earlier Docker and
 agent checks used locally staged assets; this pulled revision still needs
 container validation.
+
+The molecular-structure and ZDOCK drafts pair with Task source
+`fc32ec49eb39b51f42b385dd20f0c8afb0cb7b92`, whose Task files match the current
+repository. Clean pulls matched all 62 molecular and six ZDOCK pinned asset
+hashes and executable bits. ZDOCK's four solver inputs were mode 0600 in the
+prior local staging and 0644 after the Git pull; Git preserves only executable
+bits. Earlier Docker and agent checks used local assets, so these pulled
+revisions require container validation.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six

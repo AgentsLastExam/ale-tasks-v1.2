@@ -1847,8 +1847,9 @@ Known migration issues under investigation:
   Docker run scored 1.0, matching the VM; both independently reviewed the 54
   structures and reported six problematic files. See the comparison report.
   This local run uses unsynchronized assets and is not reportable.
-  Authorized Google Cloud access, the reference archive password and private
-  asset publication remain necessary.
+  A private asset draft has been pulled at its immutable revision; all 62 files
+  match the pinned hashes and executable bits. The pulled assets need fresh
+  container validation.
 - `synthetic_causal_structure_inference` preserves all 85 original input files,
   the task's uv lock and its original scorer. Positive/negative fixtures score
   1.0/0.14004140380458857, and untouched/oracle validation passed 0/1
@@ -2016,9 +2017,11 @@ Known migration issues under investigation:
   for the pinned real oracle CSV, malformed or missing inputs, links, and other
   cases; one simulated scorer exception is included. Selected special files are
   omitted and can differ from the original. The revised manifest requires ALE
-  PRs #15 and #25 and needs full Docker revalidation. Authorized Google Cloud
-  access, the reference archive password and private asset publication remain
-  necessary. With `ALE_V11_SOURCE_REPO` and `ALE_ZDOCK_VALIDATION_RUN` pointing to
+  PRs #15 and #25 and needs full Docker revalidation. A private draft containing
+  six pinned assets was pulled and checked for hashes and executable bits. Its
+  four solver inputs are 0644 after Git pull versus 0600 in the prior local
+  staging; Git does not preserve those non-executable permission bits. With
+  `ALE_V11_SOURCE_REPO` and `ALE_ZDOCK_VALIDATION_RUN` pointing to
   the frozen source and prior run, use the engine checkout to run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/zdock_capture_probe.py`.
 - `atwood_2022_measles_vaccine_reproduction` retains the original inputs,
