@@ -1,0 +1,213 @@
+name: v1.1 yeast direct source-build probe
+
+on:
+  push:
+    branches: [validation/v11-yeast-direct-replay-d5f96c3-20261020]
+
+permissions:
+  contents: read
+
+jobs:
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - task: life_sciences/yeast_colony_detection
+            secret: ALE_V11_SCOPE_YEASTDIRECT_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets) not in (5,): raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel)
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              if item.get('empty') is True:
+                  if item['sha256'] != hashlib.sha256(b'').hexdigest(): raise SystemExit('Invalid empty asset')
+                  dest.write_bytes(b''); dest.chmod(0o755 if item['executable'] else 0o644)
+                  continue
+              host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              temporary=dest.with_name(dest.name+'.download-part')
+              digest=hashlib.sha256()
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=180) as response, temporary.open('xb') as out:
+                      while chunk := response.read(1024*1024):
+                          digest.update(chunk); out.write(chunk)
+              except Exception as exc:
+                  temporary.unlink(missing_ok=True)
+                  raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if digest.hexdigest()!=item['sha256']:
+                  temporary.unlink(); raise SystemExit('Asset hash mismatch: '+str(rel))
+              temporary.chmod(0o755 if item['executable'] else 0o644); temporary.rename(dest)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet d5f96c3 HEAD -- "tasks/$TASK_PATH"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text(); count=src.count('cpus: 4')
+          if count not in (1,2): raise SystemExit('Unexpected CPU settings')
+          p.write_text(src.replace('cpus: 4','cpus: 2'))
+          (root/'image'/'Dockerfile').write_bytes((root/'image'/'Dockerfile.source').read_bytes())
+          print('Test-only solver CPU limit set to 2; host memory is 8 GiB')
+          PY
+      - name: Use the direct-build experimental recipe
+        working-directory: tasks-repo
+        run: |
+          cp .github/v11-fixtures/yeast-direct/Dockerfile.source "tasks/$TASK_PATH/image/Dockerfile"
+          cp .github/v11-fixtures/yeast-direct/fetch-runtime-assets.py "tasks/$TASK_PATH/image/fetch-runtime-assets.py"
+          test ! -e "tasks/$TASK_PATH/image/assets/packages"
+          test ! -e "tasks/$TASK_PATH/image/assets/system-debs"
+      - name: Build source recipe and check CellProfiler version
+        working-directory: tasks-repo
+        run: |
+          docker build --tag ale-yeast-source-probe "tasks/$TASK_PATH/image"
+          docker run --rm --entrypoint /bin/bash ale-yeast-source-probe -lc '/opt/cellprofiler-4.2.8/bin/cellprofiler --version'
+          docker run --rm --network none --entrypoint /bin/sh ale-yeast-source-probe -c 'test ! -e /tmp/packages && test ! -e /tmp/system-debs'
+      - name: Replay recorded image segmentation with no network access
+        env:
+          REPLAY_CODE: ${{ secrets.ALE_V11_YEASTREPLAY_CODE_20261020 }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, os, pathlib, zlib
+          program = zlib.decompress(base64.b64decode(os.environ.pop('REPLAY_CODE')))
+          if hashlib.sha256(program).hexdigest() != 'c5910d96d48c2faecba29b6bc999ebef163a261d2ccc3d4a277f6085b78c561e':
+              raise SystemExit('Historical script hash mismatch')
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'yeast-replay.py'
+          path.write_bytes(program); path.chmod(0o644)
+          PY
+          cat > "$RUNNER_TEMP/yeast-check.py" <<'PY'
+          import csv
+          import hashlib
+          import json
+          import subprocess
+          from pathlib import Path
+
+          import numpy as np
+          from PIL import Image
+
+          root = Path('/home/user/yeast_colony_detection/base')
+          out = root / 'output'
+          program = out / 'detect_red_colonies.py'
+          expected = {'colony_count': 57, 'sensitivity': {'16': 60, '18': 57, '20': 57, '22': 55, '24': 53}}
+          paths = [out / 'answer.json', out / 'measurements/RedColonies.csv', out / 'RedColonies_labels.tiff']
+          fingerprints = []
+          for run in range(2):
+              result = subprocess.run(['/usr/bin/python3', str(program)], text=True, capture_output=True, timeout=300, check=True)
+              if json.loads(result.stdout.strip().splitlines()[-1]) != expected:
+                  raise SystemExit('Segmentation result differs from recorded VM trajectory')
+              fingerprints.append([hashlib.sha256(p.read_bytes()).hexdigest() for p in paths])
+          if fingerprints[0] != fingerprints[1]:
+              raise SystemExit('Repeated segmentation outputs differ')
+          if json.loads(paths[0].read_text()) != {'colony_count': 57}:
+              raise SystemExit('Unexpected answer schema')
+          with paths[1].open(newline='') as stream:
+              rows = list(csv.DictReader(stream))
+          if [int(row['ObjectNumber']) for row in rows] != list(range(1, 58)):
+              raise SystemExit('Unexpected measurement objects')
+          labels = np.asarray(Image.open(paths[2]))
+          mask = np.asarray(Image.open(root / 'input/PlateTemplate.png').convert('L')) > 127
+          if labels.shape != mask.shape or set(np.unique(labels)) != set(range(58)) or np.any(labels[~mask]):
+              raise SystemExit('Unexpected label image or mask containment')
+          metadata = json.loads((out / 'workflow_metadata.json').read_text())
+          for rel, digest in (
+              ('6-1.jpg', '17f6ba003f87bb20e51a661c5c1fdb8d908a1dee802e0c19b0ea2e6e9fc8b2d8'),
+              ('PlateTemplate.png', '3d7285797dc6d1c0b7ddd56f26eb34e69b74b2120e5371e7925aa531ab8ad40f'),
+          ):
+              path = root / 'input' / rel
+              if hashlib.sha256(path.read_bytes()).hexdigest() != digest or metadata['inputs'].get(str(path)) != digest:
+                  raise SystemExit('Input fingerprint differs from original')
+          print('Segmentation matches recorded VM counts; 57 objects, valid labels and deterministic output hashes')
+          print('Runtime versions:', json.dumps(metadata['versions'], sort_keys=True))
+          print('Output SHA-256:', json.dumps(fingerprints[0]))
+          PY
+          chmod 0644 "$RUNNER_TEMP/yeast-check.py"
+          mkdir "$RUNNER_TEMP/yeast-output"
+          chmod 0777 "$RUNNER_TEMP/yeast-output"
+          docker run --rm --network none --user user --env HOME=/home/user \
+            --mount "type=bind,src=$RUNNER_TEMP/yeast-output,dst=/home/user/yeast_colony_detection/base/output" \
+            --mount "type=bind,src=$RUNNER_TEMP/yeast-replay.py,dst=/tmp/yeast-replay.py,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/yeast-check.py,dst=/tmp/yeast-check.py,readonly" \
+            --entrypoint /bin/bash ale-yeast-source-probe -c \
+            'cp /tmp/yeast-replay.py /home/user/yeast_colony_detection/base/output/detect_red_colonies.py && /usr/bin/python3 /tmp/yeast-check.py'
+      - name: Score replayed output outside the solver
+        working-directory: engine
+        run: |
+          uv run --with numpy==2.4.4 python - <<'PY'
+          import os, sys
+          from pathlib import Path
+          root = Path(os.environ['GITHUB_WORKSPACE']) / 'tasks-repo' / 'tasks' / os.environ['TASK_PATH'] / 'verify'
+          sys.path.insert(0, str(root))
+          from score_colonies import score_colony_outputs
+          output = Path(os.environ['RUNNER_TEMP']) / 'yeast-output'
+          result = score_colony_outputs(
+              (output / 'answer.json').read_text(),
+              (output / 'measurements' / 'RedColonies.csv').read_text(),
+              (root / 'assets' / 'RedColonies.csv').read_text(),
+          )
+          print('Historical replay score:', result.score, 'predicted rows:', result.predicted_rows)
+          if result.score != 0.0 or result.predicted_rows != 57 or result.reported_count != 57:
+              raise SystemExit('Replay scoring differs from recorded VM outcome')
+          PY
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
