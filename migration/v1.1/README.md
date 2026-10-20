@@ -118,6 +118,15 @@ other application configuration has not been fully reviewed. These are targeted
 checks, not complete confidentiality audits. Immutable publication and full
 per-Task qualification remain pending.
 
+For shared-verifier Tasks with large outputs, ALE PR
+[#34](https://github.com/AgentsLastExam/ale/pull/34) lets `ale validate` honor
+`artifacts.collect = "none"`, as `ale run` already does. This avoids copying
+multi-gigabyte annual-report PDFs to the host for score-only validation; the
+shared verifier still reads the guest's outputs. GitHub CI lint and unit tests
+pass; its Docker integration test remains pending. This policy does not retain
+output snapshots for comparison and cannot transfer outputs to a separate
+verifier, so evidence-preserving parity validation remains outstanding.
+
 The VM drafts use explicit unpublished image references:
 `ghcr.io/agentslastexam/ale-v11-windows-shared:pending` and
 `ghcr.io/agentslastexam/ale-v11-linux-shared:pending`. Local qualification uses
