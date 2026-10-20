@@ -733,7 +733,8 @@ Known migration issues under investigation:
   three equally weighted adjudication checks. The reference scores 1 and
   removing one output at a time produces 2/3, 1/3 and 0. Full ALE/QEMU
   untouched/oracle validation passed 0/1 (`validate-a97238f6`), including the
-  installed MicroDicom viewer check; image/asset publication and same-model
+  installed MicroDicom viewer check. Its private references were pulled from a
+  fixed draft; the shared image, validation with that revision and same-model
   comparison remain pending.
 
 - `ghidra_malware_config_extraction_01` preserves the release's schema gate
@@ -836,10 +837,10 @@ Known migration issues under investigation:
   template ordering match the private release references. Direct scoring
   checks gave 1 for the exact gold tables and 0 for malformed headers. Full
   ALE/QEMU untouched/oracle validations also passed 0/1 for rhythm
-  (`validate-3feb0a99`) and superclass (`validate-6af96dbc`). Same-model
-  comparisons and publication of the shared Windows image and rhythm references
-  are still pending. The superclass references were pulled from a fixed private
-  draft and need revalidation with the final image.
+  (`validate-3feb0a99`) and superclass (`validate-6af96dbc`). Both tasks'
+  private references were pulled from fixed drafts; same-model comparisons,
+  publication of the shared Windows image and revalidation with the final
+  image and assets are still pending.
 
 - `gcode` is a Linux VM draft for the release-selected `125162_319` CAM
   project. Its original FreeCAD, LinuxCNC, collision and stock replay runtime

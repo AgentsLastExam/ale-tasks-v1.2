@@ -50,6 +50,8 @@ deterministic oracle reconstruction.
 | `computing_math/pcap_enterprise_triage_01` | [#39](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/39) | `44d872234bd1ab18d79c3c25f482b50703e3dd5e` |
 | `business_finance/taxform_4_1` | [#40](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/40) | `92a20edb5034fb37549f82d59adb207f65fdc535` |
 | `health_medicine/ecg_superclass_ptbxl` | [#41](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/41) | `0633382d75556bebfa6353855c618c0aa64033c6` |
+| `health_medicine/ecg_rhythm_conduction_ptbxl` | [#42](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/42) | `51a4013a215ec7e68ec2e6105a39f0a5cdfc7700` |
+| `health_medicine/microdicom_nih_cxr_reader_adjudication` | [#43](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/43) | `fd13a3588f342cfaf85070a123944c6b31560049` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -166,6 +168,17 @@ does not read and is not included. Clean pulls using ALE #31 at `ee3f988`
 matched all 2, 3 and 2 asset hashes and executable bits, and passed lint and
 asset status. Earlier QEMU 0/1 checks predate these fixed revisions and the
 final shared VM image; they need revalidation after image publication.
+
+The ECG rhythm and MicroDicom VM drafts #42–#43 also pair with Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match this
+repository. Their scorer references and reference-copying oracle files matched
+the v1.1 encrypted reference archives, with archive SHA-256 values
+`89459282c53fdae15f9c43f44360795ab92e892853522d6732fca87974556428` and
+`87ac013a4985e715b67c5a9daa85ba7f6590d61095766fb4c312da36b8761b5b`.
+The ECG archive's `stage1_manifest.json` is not read by the frozen scorer and
+is omitted. Clean pulls using ALE #31 at `ee3f988` matched all 2 and 6 asset
+hashes and executable bits, and passed lint and asset status. Earlier QEMU 0/1
+checks predate these revisions and the final shared image.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six
