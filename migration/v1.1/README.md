@@ -172,10 +172,15 @@ asset draft #60 passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
 FF5 and TP53 now build the hash-pinned Chrome package in the same reusable
 layer; each omits 94 Chrome files, totaling 363,160,873 bytes, from task asset
 staging. The committed FF5 image and private draft #63 passed 0/1 on the same
-class of runner. The committed TP53 image and private draft #62 failed to build
-at the Ubuntu snapshot dependency-installation step in that run
-([run 39433545139](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39433545139));
-the cause is under investigation. Full-resource and same-agent validation remain.
+class of runner. The committed TP53 image and private draft #62 initially failed
+at Ubuntu snapshot dependency installation, then passed 0/1 when the failed job
+was retried ([run 39433545139](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39433545139));
+the initial failure's cause is unknown. Full-resource and same-agent validation remain.
+
+The committed CRF/SDTM image and private draft #64 passed real-asset 0/1 on a
+2-CPU, 8-GiB hosted runner ([run 39435060508](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39435060508)).
+All 11 assets were reconstructed from pinned sources and verified after a clean
+pull. This is a scorer check; full-resource and same-agent validation remain.
 
 The experimental arbitration source-built Python image passed a real-asset
 untouched/oracle 0/1 check on the same class of runner
