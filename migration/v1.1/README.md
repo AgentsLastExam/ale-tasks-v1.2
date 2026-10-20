@@ -107,6 +107,14 @@ The test used source `ee8ec8f` and engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8
 with the same reduced CPU and host memory limitations. Their reference-copying
 oracles test the scorers; full-resource and same-agent validation remain.
 
+A further hosted run completed real-asset 0/1 validation for privacy audit,
+DiT, Kubernetes incident analysis, CT geometry, FluSight and phonon dispersion
+([run 39416057992](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39416057992)).
+It used Task source `4e13b57`, engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`,
+and immutable task-scoped asset drafts. Test-only CPU limits were reduced from
+four to two on an 8 GiB host. These checks do not establish full-resource
+behavior or replace fresh same-agent comparisons.
+
 On 2026-10-20, 16 artifact-selection Docker integration cases passed on a
 GitHub-hosted runner ([run 39406511975](https://github.com/AgentsLastExam/ale/actions/runs/39406511975)).
 The test commit `7d9881a660a885ab1fc129c3946b33908fcef382` contains engine
@@ -1288,8 +1296,9 @@ Known migration issues under investigation:
   updated wrapper preserves the original's missing-file ordering, UTF-8 errors,
   and exact input text, and captures only the scored pipeline file. Eleven
   local wrapper and capture comparisons passed with a scorer spy; they do not
-  run the real PyTorch scorer. The updated wrapper still needs Docker validation;
-  its artifact handling requires ALE PRs #15, #25 and #26.
+  run the real PyTorch scorer. The hosted run above exercised the updated wrapper
+  and real scorer with reduced resources; full-resource validation remains. Its
+  artifact handling requires ALE PRs #15, #25 and #26.
 
 - `cailian_road_highway_alignment_2` is a Linux VM draft with the original
   eight task inputs and native FreeCAD/Road scoring code. On the local probe
@@ -1889,17 +1898,18 @@ Known migration issues under investigation:
   files were not retained. The ALE wrapper was subsequently corrected to score
   empty image bytes as 0 and check missing outputs before missing references, as
   v1.1 does. A direct comparison with the original scorer agrees on missing,
-  empty, identical, near-reference, and poor reconstructions; full ALE validation
-  of this wrapper revision, a fresh agent comparison and asset publication remain.
-  The revised separate verifier uses a temporary uv cache; its rebuilt size and
-  scoring have not yet been validated. The Task now selects both scored paths
+  empty, identical, near-reference, and poor reconstructions; the hosted run above
+  validated this wrapper revision with reduced resources. A fresh agent comparison
+  and asset publication remain. The revised separate verifier uses a temporary uv
+  cache; its full-resource behavior and rebuilt size remain to be qualified. The Task now selects both scored paths
   relative to the instance root and preserves a selected path's directory type.
   Fifteen local comparisons against the frozen v1.1 evaluator and ALE's separate
   capture and restore matched for synthetic SSIM/MSE cases, missing or empty
   files, invalid data, selected directories, and links. They used the verifier's
   pinned NumPy, SciPy and scikit-image versions, with dependencies staged in
-  temporary memory. This revision requires ALE PRs #15, #25 and #26 and still
-  needs a clean build and full container validation.
+  temporary memory. This revision requires ALE PRs #15, #25 and #26; a hosted
+  clean build passed 0/1 with reduced resources, while full-resource validation
+  remains.
 
 - `limited_angle_ct_dps_reconstruction` stages the original sinogram, model
   checkpoint, runtime wrappers and VM-matched LEAP CPU library. The verifier uses
@@ -2763,8 +2773,8 @@ Known migration issues under investigation:
   The revised separate verifier preserves the original byte-to-UTF-8 decoding,
   including BOM and embedded newline behavior, and selects the two scored files.
   A synthetic source-entrypoint comparison covers 15 scoring and artifact cases;
-  the revision needs container revalidation and requires ALE's selected-file and
-  missing-root support. A private asset draft has been pulled and checked; final
+  the hosted run above revalidated this revision with reduced resources. It requires
+  ALE's selected-file and missing-root support. A private asset draft has been pulled and checked; final
   publication and a fresh same-agent comparison remain necessary.
 - `cfr_game_theory_equilibrium` reconstructs its original inputs, software and
   reference from hash-pinned bucket objects. Its original reference scores
@@ -2833,8 +2843,9 @@ Known migration issues under investigation:
   original-entrypoint, verifier and captured-evidence comparisons matched,
   including numerical mismatches, invalid files and linked output. They used
   host NumPy 2.5.4 instead of the verifier image's 2.4.4. A private asset draft
-  has been pulled and checked; final publication and current container
-  validation remain necessary.
+  has been pulled and checked; the hosted run above validated the current
+  container with reduced resources. Final publication and full-resource validation
+  remain necessary.
 - `power_10kv_feeder_reliability_001` reconstructs its inputs and software from
   hash-pinned v1.1 bucket objects and decrypts its hash-pinned v1.1 reference
   archive. A clean Task copy passed Docker validation with untouched 0 and
@@ -2860,7 +2871,8 @@ Known migration issues under investigation:
   validation with untouched 0 and reference-copying oracle 1 (`validate-836cc19f`)
   using separate solver and verifier images. The historical VM and fresh Docker
   Codex/Astra-high trials both scored 1. A private asset draft has been pulled
-  and checked; final publication and current-revision revalidation remain.
+  and checked; the hosted run above covered the current revision with reduced
+  resources. Final publication and full-resource validation remain.
 - `flusight_offline_hosp_forecast_2024_12_14` reconstructs the historical
   snapshot, runtime manifests, wrappers and protected forecast scorer from
   hash-pinned original bucket objects. A clean Task copy passed Docker
@@ -2873,7 +2885,8 @@ Known migration issues under investigation:
   result, the historical partial forecast and invalid, missing or linked files;
   the original and migrated scores match, including the exact historical partial
   score. Selected special files are omitted and can differ from the original.
-  This revision requires ALE PRs #15 and #25; Docker validation remains pending.
+  This revision requires ALE PRs #15 and #25; the hosted run above validated it
+  with reduced resources. Full-resource validation remains pending.
   With `ALE_V11_SOURCE_REPO`, `ALE_FLUSIGHT_VALIDATION_RUN` and
   `ALE_FLUSIGHT_HISTORICAL_OUTPUT` pointing to the frozen source and prior
   fixtures, use the engine checkout to run
@@ -2887,7 +2900,7 @@ Known migration issues under investigation:
   the historical trajectory. A clean Task copy passed Docker validation with
   untouched 0 and reconstructed-geometry oracle 1 (`validate-de3af8dc`); the
   historical VM also scored 1. A private asset draft has been pulled and checked;
-  final publication, current-revision revalidation and a fresh agent comparison
+  final publication, full-resource revalidation and a fresh agent comparison
   remain necessary.
 - `ranking_node_feature_parity_recovery_instance_1` reconstructs its seeded
   workspace, runtime manifest and original reference solution from hash-pinned
