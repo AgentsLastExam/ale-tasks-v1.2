@@ -7,9 +7,7 @@ import json
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import py7zr
@@ -17,9 +15,6 @@ import py7zr
 SOURCE_PREFIX = (
     "gs://ale-data-public/v1.1/health_medicine/causal_ihdp_ite_estimation_6a_v1/base/"
 )
-UV_SOURCE = "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz"
-
-
 def digest(path: Path) -> str:
     result = hashlib.sha256()
     with path.open("rb") as stream:
@@ -72,9 +67,6 @@ def main() -> None:
                             stdout=output,
                             check=True,
                         )
-                    elif source == UV_SOURCE:
-                        with urllib.request.urlopen(source, timeout=120) as response:
-                            shutil.copyfileobj(response, output, length=1024 * 1024)
                     else:
                         raise ValueError(f"Unsupported asset source: {source}")
                 if digest(target) != asset["sha256"]:
@@ -88,7 +80,7 @@ def main() -> None:
                     raise ValueError("Unexpected second reference archive")
                 archive_key = key
                 members.add(member.as_posix())
-            elif asset.get("format") not in (None, "tar.gz"):
+            elif asset.get("format") is not None:
                 raise ValueError("Unsupported asset format")
 
         if archive_key is None:
@@ -104,14 +96,6 @@ def main() -> None:
             source = sources[(asset["source"], asset["sha256"])]
             if asset.get("format") == "7z":
                 shutil.copyfile(staging / "reference" / asset["member"], output)
-            elif asset.get("format") == "tar.gz":
-                with tarfile.open(source, mode="r:gz") as archive:
-                    member = archive.getmember(asset["member"])
-                    stream = archive.extractfile(member)
-                    if not member.isfile() or stream is None:
-                        raise ValueError("Unexpected uv archive member")
-                    with output.open("wb") as target:
-                        shutil.copyfileobj(stream, target)
             else:
                 shutil.copyfile(source, output)
             if "output_sha256" in asset and digest(output) != asset["output_sha256"]:

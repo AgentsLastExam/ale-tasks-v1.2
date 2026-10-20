@@ -98,15 +98,6 @@
       "executable": true
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/input/dummy_test/test.csv",
       "source": "gs://ale-data-public/v1.1/health_medicine/causal_ihdp_ite_estimation_6a_v1/base/input/dummy_test/test.csv",
       "sha256": "4a8459c9b9c81a63b74588948e838569c39afaedc69f68ad3890fdf701aec314"
@@ -200,15 +191,6 @@
       "destination": "verify/assets/software/python_with_task_deps.sh",
       "source": "gs://ale-data-public/v1.1/health_medicine/causal_ihdp_ite_estimation_6a_v1/base/software/python_with_task_deps.sh",
       "sha256": "ec67c6cba9b396f9043a513cc4a1e3efe231750d7fa5cd18561d3b5c8fc09525",
-      "executable": true
-    },
-    {
-      "destination": "verify/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
       "executable": true
     },
     {

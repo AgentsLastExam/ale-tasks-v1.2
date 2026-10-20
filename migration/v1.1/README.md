@@ -2428,9 +2428,13 @@ Known migration issues under investigation:
   failure (`validate-d08015a5`) because the replay is partial credit, not a 1.0
   oracle. After tightening verifier permissions, the retained output was rescored
   in an offline container with the same result. Its task-local materializer now
-  reconstructs the visible data, offline wheelhouse, pinned uv and protected
+  reconstructed the visible data, offline wheelhouse, pinned uv and protected
   references from SHA-256-checked sources; the rebuilt solver and verifier assets
-  match the prior files byte for byte. A new oracle-only scoring probe uses the
+  matched the prior files byte for byte. The solver and verifier now build the
+  same hash-checked uv binary in a shared image layer instead of staging two
+  59,258,456-byte copies. Six synthetic materializer tests cover shared references,
+  executable modes and malformed sources. This later image and manifest revision
+  still needs clean reconstruction and Docker validation. A new oracle-only scoring probe uses the
   gold outcomes and synthetic diagnostics; it does not train a causal estimator.
   The clean run `validate-d51e623b` scored 0/0.9999999999999999 but the exact
   validation gate rejected the oracle. With unmerged engine PRs #14 and #18
