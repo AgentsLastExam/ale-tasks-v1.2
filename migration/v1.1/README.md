@@ -126,9 +126,15 @@ replaced by published immutable images before Tasks can run from a clean checkou
 
 The original Linux path `/media/user/data/agenthle/...` is rejected by current ALE
 instruction validation. The migrated Docker tasks use literal paths in `/home/user/`;
-their prompts otherwise match the archived instructions. Their Task-local image,
+their instructions are intended to preserve the archived prompts. Their Task-local image,
 verifier and oracle assets are separately managed by the ALE asset contract. A clean
 source checkout alone is not runnable until those assets are published and pulled.
+
+For the Obermeyer, cost-optimization, NHANES, ETL and synthetic-causal Tasks,
+the index-zero v1.1 `load()` descriptions match their migrated instructions after
+path relocation; Obermeyer also omits one trailing blank line. The synthetic
+check stubbed the unavailable v1.1 harness and scorer imports to load its prompt.
+These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
 All 78 Docker candidates now have a task-local `image/materialize_assets.py` and
 an asset source manifest. These include experimental drafts and are not evidence
