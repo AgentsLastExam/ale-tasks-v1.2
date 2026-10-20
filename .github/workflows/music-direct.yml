@@ -117,7 +117,7 @@ jobs:
                 run_export -o /tmp/playback.mid /tmp/native.mscz
                 test -s /tmp/native.pdf
                 sha256sum /tmp/expanded.musicxml /tmp/playback.mid
-                pdfinfo /tmp/native.pdf | grep "^Pages:"
+                /opt/python/bin/python -c "import fitz; document=fitz.open(\"/tmp/native.pdf\"); print(\"Pages:\",len(document)); assert len(document)>0"
               ' > "$RUNNER_TEMP/music-export-$variant.txt"
           done
           diff -u "$RUNNER_TEMP/music-export-old.txt" "$RUNNER_TEMP/music-export-new.txt"
