@@ -1,11 +1,12 @@
 # Experimental CellProfiler source reconstruction
 
 This recipe is a draft replacement for the copied v1.1 VM environment, not a
-qualified image. The complete image build, compilation of four source-only
-packages, CellProfiler execution, ALE validation, and same-model comparison
-remain outstanding. The existing Dockerfile remains the current candidate until
-those checks pass. Some CUA and system-Python transitive downloads are not yet
-fully hash locked.
+qualified image. A source build compiled the four source-only packages, ran
+CellProfiler and passed ALE untouched/oracle validation on a 2-CPU, 8-GiB
+runner. A recovered historical script reproduced the VM's 57 colonies and
+score in that image without network access. Full-resource and fresh same-model
+comparisons remain. The existing Dockerfile remains the current candidate.
+Some CUA and system-Python transitive downloads are not yet fully hash locked.
 
 From a clean task copy, run `materialize_assets.py` with `py7zr==1.0.0`,
 `gcloud` authenticated for the v1.1 release bucket, and the release password in
@@ -18,6 +19,7 @@ not perform colony detection independently.
 
 `ALE_V11_CELLPROFILER_PACKAGE_DIR` can point to a directory containing the
 pinned package archives to avoid downloading them again. Materialize the task
-on the same filesystem as that cache to allow hard links. A complete asset
-materialization passed against the pinned archives and release inputs, but the
-resulting source build has not yet been tested.
+on the same filesystem as that cache to allow hard links. A separate experimental
+recipe fetched the public, hash-checked archives during the image build and
+passed 0/1 validation without retaining the downloads in the final image; that
+recipe is not yet the committed task recipe.

@@ -1,11 +1,12 @@
 # Experimental CellProfiler source reconstruction
 
 This recipe is a draft replacement for the copied v1.1 VM environment, not a
-qualified image. A complete image build, compilation of four source-only
-packages, CellProfiler execution, ALE validation, and same-model comparison
-remain outstanding. The existing Dockerfile remains the current candidate
-until those checks pass. Some CUA transitive downloads are not yet fully hash
-locked.
+qualified image. A source build compiled the four source-only packages, ran
+CellProfiler and passed ALE untouched/oracle validation with the real task and
+reference files on a 2-CPU, 8-GiB runner. Historical analysis replay,
+full-resource validation and a fresh same-model comparison remain outstanding.
+The existing Dockerfile remains the current candidate. Some CUA transitive
+downloads are not yet fully hash locked.
 
 From a clean task copy, run `materialize_assets.py` with `py7zr==1.0.0`,
 `gcloud` authenticated for the v1.1 release bucket, and the release password in
@@ -22,5 +23,7 @@ on the same filesystem as that cache to allow hard links. The release's 57
 input and software files have been checked against the GCS object metadata;
 the four reference files match the existing verifier assets by SHA-256. A
 small reconstruction exercised real nested release inputs, real private
-references, cached packages and refusal to overwrite. A complete materialized
-source build has not yet been tested.
+references, cached packages and refusal to overwrite. The hosted build staged
+all 57 release files, eight verifier/oracle files and the 66 hash-checked
+public archives; the asset draft omits those public archives and is incomplete
+for this recipe.

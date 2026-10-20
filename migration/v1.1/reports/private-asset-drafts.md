@@ -134,14 +134,25 @@ script then ran twice without network in the source-built image and reproduced
 the VM's 57 colonies, threshold counts and score 0, with deterministic outputs
 ([run 39447517807](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39447517807)).
 The same run passed untouched/oracle 0/1 with the original scoring reference.
-Full-resource and fresh same-agent comparisons remain.
+A separate experimental recipe fetched the public archives during the build,
+verified their hashes and removed them in the same image layer. With the five
+draft assets and without staged public archives, it passed untouched/oracle 0/1
+([run 39449858133](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39449858133)).
+That direct-fetch recipe is not yet the committed task recipe. Full-resource
+and fresh same-agent comparisons remain.
 
 Cell translocation [draft #70](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/70),
 revision `961b1e9083fe508dd965f23fc7e0fb7082503647`, is another incomplete
 source-build probe. Its 57 release files and eight isolated verifier/oracle
 references were checked against pinned hashes after a clean pull. It excludes
 the 66 public runtime archives and is not counted as a complete task asset
-draft. Source image building and runtime validation remain.
+draft. The experimental source image compiled and ran CellProfiler with all
+65 draft files and the 66 hash-checked public archives, and passed untouched/
+oracle 0/1 on a 2-CPU, 8-GiB runner
+([run 39449637787](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39449637787)).
+The oracle copies the reference and checks scoring rather than independently
+performing cell analysis. Historical analysis replay, full-resource and fresh
+same-agent comparisons remain.
 
 BRCA draft #71 pairs with Task source `db5cdcb`. Its 19 non-uv files were
 checked against pinned sources and after a clean pull; uv is rebuilt in a
