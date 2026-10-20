@@ -60,14 +60,9 @@ class BseReconstructionTest(unittest.TestCase):
             ) as archive:
                 archive.write(reference_file, "ref.bin")
 
-            qe_url = (
-                "https://github.com/rdi-berkeley/agents-last-exam/releases/download/"
-                "runtime-qe-bgw-6.7.0-4.0/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst"
-            )
             wheel_url = "https://files.pythonhosted.org/packages/sample.whl"
             deb_url = "https://launchpad.net/ubuntu/+archive/primary/+files/sample.deb"
             downloads = {
-                qe_url: b"public runtime",
                 wheel_url: wheel.read_bytes(),
                 deb_url: deb.read_bytes(),
             }
@@ -113,7 +108,11 @@ class BseReconstructionTest(unittest.TestCase):
                         for name, data in release_files.items()
                         if name.startswith("software/")
                     },
-                    "qe_bgw_sha256": sha(downloads[qe_url]),
+                    "reference_archive_sha256": sha(release_files["reference.7z"]),
+                    "reference_files": {"ref.bin": sha(b"private reference")},
+                }
+                runtime_manifest = {
+                    "version": 1,
                     "wheels": [
                         {
                             "filename": "sample.whl",
@@ -132,14 +131,23 @@ class BseReconstructionTest(unittest.TestCase):
                         "sample/__init__.py": sha(b"value = 1\n"),
                         "deb_sample.py": sha(b"value = 2\n"),
                     },
-                    "reference_archive_sha256": sha(release_files["reference.7z"]),
-                    "reference_files": {"ref.bin": sha(b"private reference")},
                 }
                 (image / "asset-sources.json").write_text(json.dumps(manifest))
+                runtime_sources = image / "vm-python310-sources.json"
+                runtime_sources.write_text(json.dumps(runtime_manifest))
                 spec = importlib.util.spec_from_file_location(task, script)
                 assert spec and spec.loader
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
+                runtime_script = (
+                    ROOT / "tasks/physical_sciences" / task / "image/install-vm-python310.py"
+                )
+                runtime_spec = importlib.util.spec_from_file_location(
+                    task + "_runtime", runtime_script
+                )
+                assert runtime_spec and runtime_spec.loader
+                runtime = importlib.util.module_from_spec(runtime_spec)
+                runtime_spec.loader.exec_module(runtime)
                 with (
                     mock.patch.dict(
                         os.environ,
@@ -151,9 +159,24 @@ class BseReconstructionTest(unittest.TestCase):
                     mock.patch("urllib.request.urlopen", side_effect=open_url),
                     mock.patch("subprocess.run", side_effect=run),
                 ):
+                    previous_calls = len(calls)
                     module.main()
+                    self.assertEqual(len(calls), previous_calls)
                     with self.assertRaisesRegex(FileExistsError, "overwrite"):
                         module.main()
+                    destination = root / task / "runtime"
+                    runtime.install(runtime_sources, destination)
+                    self.assertEqual(
+                        (destination / "sample/__init__.py").read_text(), "value = 1\n"
+                    )
+                    self.assertEqual(
+                        (destination / "deb_sample.py").read_text(), "value = 2\n"
+                    )
+                    self.assertCountEqual(calls[previous_calls:], downloads)
+                    runtime_manifest["python_files"]["sample/__init__.py"] = sha(b"wrong")
+                    runtime_sources.write_text(json.dumps(runtime_manifest))
+                    with self.assertRaisesRegex(ValueError, "Historical Python file mismatch"):
+                        runtime.install(runtime_sources, root / task / "bad-runtime")
                 task_root = root / task
                 self.assertEqual(
                     (task_root / "verify/assets/reference/ref.bin").read_bytes(),
@@ -164,18 +187,15 @@ class BseReconstructionTest(unittest.TestCase):
                     b"private reference",
                 )
                 self.assertFalse((image / "assets/reference").exists())
-                self.assertEqual(
-                    (image / "assets/vm-python310/deb_sample.py").read_text(),
-                    "value = 2\n",
+                self.assertFalse((image / "assets/vm-python310").exists())
+                self.assertFalse(
+                    (image / "assets/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst").exists()
                 )
-            self.assertCountEqual(calls, downloads)
-            runtime_paths = [
-                root / task / "image/assets/qe-bgw-6.7.0-4.0-linux-x86_64.tar.zst"
-                for task in TASKS
-            ]
-            self.assertEqual(
-                runtime_paths[0].stat().st_ino, runtime_paths[1].stat().st_ino
-            )
+
+    def test_tasks_pin_the_same_python_runtime(self):
+        images = [ROOT / "tasks/physical_sciences" / task / "image" for task in TASKS]
+        for filename in ("vm-python310-sources.json", "install-vm-python310.py"):
+            self.assertEqual((images[0] / filename).read_bytes(), (images[1] / filename).read_bytes())
 
 
 if __name__ == "__main__":
