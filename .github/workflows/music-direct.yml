@@ -88,20 +88,38 @@ jobs:
                 exit 0
               '
           done
-      - name: Compare offline MIDI export with explicit Qt platform
+      - name: Compare native export in the normal desktop container
         working-directory: tasks-repo
         run: |
           set -euo pipefail
           gzip -dc tasks/visual_media/music_transcription/oracle/fixture.musicxml.gz > "$RUNNER_TEMP/music-fixture.musicxml"
+          ids=()
+          cleanup() { for id in "${ids[@]}"; do docker rm -f "$id" >/dev/null || true; done; }
+          trap cleanup EXIT
           for variant in old new; do
-            docker run --rm --network none -e HOME=/tmp -e QT_QPA_PLATFORM=offscreen -e QTWEBENGINE_DISABLE_SANDBOX=1 \
+            id=$(docker run -d --network none --shm-size=1g \
               --mount "type=bind,src=$RUNNER_TEMP/music-fixture.musicxml,dst=/tmp/input.musicxml,readonly" \
-              --entrypoint /bin/bash "ale-music-$variant" -c '
+              "ale-music-$variant")
+            ids+=("$id")
+            ready=false
+            for attempt in $(seq 1 120); do
+              if docker exec "$id" test -f /tmp/gnome-ready; then ready=true; break; fi
+              sleep 1
+            done
+            if [ "$ready" != true ]; then docker logs --tail 80 "$id"; exit 1; fi
+            docker exec -u user -e HOME=/home/user -e QT_QPA_PLATFORM=offscreen -e QTWEBENGINE_DISABLE_SANDBOX=1 "$id" /bin/bash -c '
                 set -euo pipefail
                 ulimit -c 0
-                timeout 180 musescore4 -platform offscreen -o /tmp/output.mid /tmp/input.musicxml > /tmp/export.log 2>&1 || { tail -30 /tmp/export.log >&2; exit 1; }
-                sha256sum /tmp/output.mid | cut -d" " -f1
-              ' > "$RUNNER_TEMP/music-midi-$variant.sha"
+                run_export() { timeout 180 musescore4 "$@" >> /tmp/export.log 2>&1 || { tail -50 /tmp/export.log >&2; exit 1; }; }
+                run_export -o /tmp/native.mscz /tmp/input.musicxml
+                run_export --unroll-repeats -o /tmp/expanded.musicxml /tmp/native.mscz
+                run_export -o /tmp/native.pdf /tmp/native.mscz
+                run_export -o /tmp/playback.mid /tmp/native.mscz
+                test -s /tmp/native.pdf
+                sha256sum /tmp/expanded.musicxml /tmp/playback.mid
+                pdfinfo /tmp/native.pdf | grep "^Pages:"
+              ' > "$RUNNER_TEMP/music-export-$variant.txt"
           done
-          diff -u "$RUNNER_TEMP/music-midi-old.sha" "$RUNNER_TEMP/music-midi-new.sha"
-          echo "Offline native MIDI export hashes match: $(cat "$RUNNER_TEMP/music-midi-old.sha")"
+          diff -u "$RUNNER_TEMP/music-export-old.txt" "$RUNNER_TEMP/music-export-new.txt"
+          cat "$RUNNER_TEMP/music-export-old.txt"
+          echo "Offline native notation and MIDI exports and PDF page counts match"
