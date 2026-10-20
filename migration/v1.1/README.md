@@ -2264,8 +2264,11 @@ Known migration issues under investigation:
   historical trajectory, and the same 1920x1080 desktop resolution.
   Replaying the SGF in the archived VM trajectory with the original scorer yields
   0.125, matching its recorded score. Its materializer reconstructs the board
-  image, original Sabaki AppImage, pinned uv and encrypted SGF from hash-checked
-  v1.1 sources; a clean copy passed untouched/reference-copying oracle validation
+  image, original Sabaki AppImage and encrypted SGF from hash-checked v1.1
+  sources. The Dockerfile builds the pinned uv binary in the same reusable layer
+  used by other Tasks, avoiding a separate 59,258,456-byte staged asset. Synthetic
+  old/new materializer checks matched the remaining asset bytes and modes. A
+  prior clean copy passed untouched/reference-copying oracle validation
   0/1 (`validate-d4169eca`). The initial Codex run failed during harness install
   because the image's `/home/user/.local/bin` was root-owned; after correcting
   ownership, untouched/oracle validation passed again (`validate-fcfea80c`) and
@@ -2281,7 +2284,8 @@ Known migration issues under investigation:
   unrelated broken links and special files. This revision needs the combined
   engine behavior proposed in ALE PRs #24, #25, #26, #28, #32 and #33; asset
   pulls additionally need #31. Source downloads are serial to reduce I/O.
-  A clean build, full container revalidation and asset publication are pending.
+  A clean build with the shared uv layer, full container revalidation and asset
+  publication are pending.
   Capture still enumerates and copies every matching SGF, even when the original
   evaluator would select only one. In two local cases an SGF link into an
   inaccessible directory makes ALE capture fail: v1.1 scores 1 with a valid
