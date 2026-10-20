@@ -1,160 +1,159 @@
-"""Exercise the independent R source materialization and its cache contract."""
+"""Exercise isolated task assets and the pinned public R source build."""
 
 import hashlib
 import importlib.util
 import io
 import json
-import sys
-import types
+import os
+import shutil
+import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import pytest
-
+import py7zr
 
 IMAGE = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('mask_materializer', IMAGE / 'materialize_assets.py')
-materializer = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {'py7zr': types.ModuleType('py7zr')}):
-    spec.loader.exec_module(materializer)
-installer_spec = importlib.util.spec_from_file_location('mask_r_installer', IMAGE / 'install-source-r-packages.py')
-installer = importlib.util.module_from_spec(installer_spec)
-installer_spec.loader.exec_module(installer)
-
-DATA = b'locked R package archive'
-DIGEST = hashlib.sha256(DATA).hexdigest()
 
 
-@pytest.fixture
-def source_cache(tmp_path, monkeypatch):
-    cache = tmp_path / 'cache'
-    cache.mkdir()
-    packages = []
-    for index in range(31):
-        name = f'Package{index}'
-        (cache / f'{name}_1.0.tar.gz').write_bytes(DATA)
-        packages.append({'name': name, 'version': '1.0',
-                         'library': 'recommended' if index < 15 else 'site',
-                         'dependencies': [f'Package{index - 1}'] if index else [],
-                         'source': f'https://packagemanager.posit.co/cran/{name}.tar.gz',
-                         'sha256': DIGEST})
-    lock = tmp_path / 'lock.json'
-    lock.write_text(json.dumps({'version': 1, 'r_base_core_version': '4.5.3-1.2204.0',
-                                'packages': packages}))
-    monkeypatch.setenv('ALE_V11_MASK_PACKAGE_DIR', str(cache))
-    return cache, lock, packages
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, IMAGE / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def test_partial_cache_reuses_verified_packages_and_downloads_missing(source_cache, tmp_path, monkeypatch):
-    cache, lock, _ = source_cache
-    (cache / 'Package3_1.0.tar.gz').unlink()
-    requested = []
-
-    def download(url, timeout):
-        requested.append(url)
-        return io.BytesIO(DATA)
-
-    monkeypatch.setattr(materializer.urllib.request, 'urlopen', download)
-    destination = tmp_path / 'r-src'
-    materializer.stage_source_packages(lock, destination)
-    assert requested == ['https://packagemanager.posit.co/cran/Package3.tar.gz']
-    assert len(list(destination.iterdir())) == 31
-    assert (destination / 'Package0_1.0.tar.gz').stat().st_ino == (cache / 'Package0_1.0.tar.gz').stat().st_ino
-    assert (destination / 'Package3_1.0.tar.gz').read_bytes() == DATA
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
 
 
-def test_corrupt_cached_source_fails(source_cache, tmp_path, monkeypatch):
-    cache, lock, _ = source_cache
-    (cache / 'Package0_1.0.tar.gz').write_bytes(b'corrupt')
-    monkeypatch.setattr(materializer.urllib.request, 'urlopen', lambda *args, **kwargs: pytest.fail('unexpected network download'))
-    with pytest.raises(ValueError, match='Cached package SHA-256 mismatch'):
-        materializer.stage_source_packages(lock, tmp_path / 'r-src')
+installer = load('mask_r_installer', 'install-source-r-packages.py')
+fetcher = load('mask_r_fetcher', 'fetch-r-sources.py')
 
 
-def test_installer_checks_order_and_keeps_recommended_packages_separate(source_cache, tmp_path, monkeypatch):
-    cache, lock, packages = source_cache
-    site, recommended = tmp_path / 'site', tmp_path / 'recommended'
-    calls = []
+class SourceBuildTests(unittest.TestCase):
+    def test_installer_limits_legacy_flags_to_pinned_spatial(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source, site, recommended = root / 'src', root / 'site', root / 'recommended'
+            source.mkdir()
+            packages = []
+            data = b'source archive'
+            for i in range(31):
+                name = 'spatial' if i == 5 else f'Package{i}'
+                version = '7.3-15' if name == 'spatial' else '1.0'
+                (source / f'{name}_{version}.tar.gz').write_bytes(data)
+                packages.append({'name': name, 'version': version, 'sha256': digest(data),
+                                 'library': 'recommended' if i < 15 else 'site',
+                                 'dependencies': [packages[-1]['name']] if packages else []})
+            lock = root / 'lock.json'
+            lock.write_text(json.dumps({'version': 1, 'packages': packages}))
+            calls = []
 
-    def run(command, check):
-        calls.append(command[0])
-        if command[0] == 'R':
-            name = Path(command[-1]).name.split('_', 1)[0]
-            (site / name).mkdir()
-        else:
-            assert command[0] == 'Rscript' and len(list(site.iterdir())) == 31
+            def run(command, check, env=None):
+                calls.append((command, env))
+                if command[0] == 'R':
+                    (site / Path(command[-1]).name.split('_', 1)[0]).mkdir()
 
-    monkeypatch.setattr(installer.subprocess, 'run', run)
-    installer.install(lock, cache, recommended, site)
-    assert calls == ['R'] * 31 + ['Rscript']
-    assert {p.name for p in recommended.iterdir()} == {p['name'] for p in packages[:15]}
-    assert {p.name for p in site.iterdir()} == {p['name'] for p in packages[15:]}
+            with patch.object(installer.subprocess, 'run', side_effect=run):
+                installer.install(lock, source, recommended, site)
+            self.assertEqual(len(calls), 32)
+            for command, env in calls[:31]:
+                if Path(command[-1]).name.startswith('spatial_'):
+                    self.assertEqual(env['PKG_CPPFLAGS'], '-DSfloat=double -DSint=int')
+                else:
+                    self.assertIsNone(env)
+            self.assertEqual(len(list(recommended.iterdir())), 15)
+            self.assertEqual(len(list(site.iterdir())), 16)
+
+    def test_installer_rejects_wrong_dependency_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            packages = [{'name': f'P{i}', 'version': '1.0', 'sha256': '0' * 64,
+                         'library': 'site', 'dependencies': ['P30'] if i == 0 else []}
+                        for i in range(31)]
+            lock = root / 'lock.json'
+            lock.write_text(json.dumps({'version': 1, 'packages': packages}))
+            with patch.object(installer.subprocess, 'run') as run, self.assertRaisesRegex(ValueError, 'dependency order'):
+                installer.install(lock, root / 'src', root / 'recommended', root / 'site')
+            run.assert_not_called()
+
+    def test_fetch_rejects_bad_hash_and_untrusted_host(self):
+        class Opener:
+            def open(self, request, timeout):
+                return io.BytesIO(b'bad archive')
+
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / 'package.tar.gz'
+            with patch.object(fetcher.urllib.request, 'build_opener', return_value=Opener()), self.assertRaises(ValueError):
+                fetcher.fetch(('https://packagemanager.posit.co/cran/a', '0' * 64, target))
+            self.assertEqual(list(Path(d).iterdir()), [])
+        fetcher.check_url('https://packagemanager.posit.co/cran/a')
+        fetcher.check_url('https://rspm-sync.rstudio.com/a', redirect=True)
+        for url in ('http://packagemanager.posit.co/a', 'https://evil.invalid/a', 'https://rspm-sync.rstudio.com/a'):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                fetcher.check_url(url)
 
 
-def test_installer_rejects_incorrect_dependency_order(source_cache, tmp_path, monkeypatch):
-    cache, lock, _ = source_cache
-    data = json.loads(lock.read_text())
-    data['packages'][0]['dependencies'] = ['Package30']
-    lock.write_text(json.dumps(data))
-    monkeypatch.setattr(installer.subprocess, 'run', lambda *args, **kwargs: pytest.fail('started R with invalid dependency order'))
-    with pytest.raises(ValueError, match='dependency order'):
-        installer.install(lock, cache, tmp_path / 'recommended', tmp_path / 'site')
+class MaterializationTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        root = Path(self.temporary.name)
+        self.task = root / 'task'
+        self.image = self.task / 'image'
+        self.image.mkdir(parents=True)
+        (self.task / 'verify').mkdir()
+        (self.task / 'oracle').mkdir()
+        shutil.copyfile(IMAGE / 'materialize_assets.py', self.image / 'materialize_assets.py')
+        spec = importlib.util.spec_from_file_location('mask_materializer_staged', self.image / 'materialize_assets.py')
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        reference = b'private verifier reference'
+        manifest = b'private source manifest'
+        (root / 'reference_output.json').write_bytes(reference)
+        (root / 'source_manifest.json').write_bytes(manifest)
+        archive = root / 'reference.7z'
+        with py7zr.SevenZipFile(archive, 'w', password='test-secret') as packed:
+            packed.write(root / 'reference_output.json', 'reference_output.json')
+            packed.write(root / 'source_manifest.json', 'source_manifest.json')
+        self.data = b'visible task input'
+        self.archive = archive.read_bytes()
+        self.manifest = {'version': 1, 'task': 'task', 'release': 'gs://example/',
+                         'release_files': {'input/example.txt': digest(self.data)},
+                         'reference_archive_sha256': digest(self.archive),
+                         'reference_files': {'reference_output.json': digest(reference),
+                                             'source_manifest.json': digest(manifest)}}
+        (self.image / 'asset-sources.json').write_text(json.dumps(self.manifest))
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def materialize(self):
+        def gcloud(command, stdout, check):
+            stdout.write(self.archive if command[-1].endswith('reference.7z') else self.data)
+        with patch.dict(os.environ, {'ALE_REFERENCE_ARCHIVE_PASSWORD': 'test-secret'}), patch.object(self.module.subprocess, 'run', side_effect=gcloud):
+            self.module.main()
+
+    def test_isolated_assets_and_no_overwrite(self):
+        self.materialize()
+        self.assertEqual((self.image / 'assets/input/example.txt').read_bytes(), self.data)
+        self.assertEqual((self.task / 'verify/assets/reference_output.json').read_bytes(), b'private verifier reference')
+        self.assertEqual((self.task / 'oracle/assets/results.json').read_bytes(), b'private verifier reference')
+        self.assertFalse((self.image / 'assets/r').exists())
+        self.assertFalse((self.image / 'assets/r-src').exists())
+        self.assertFalse((self.image / 'assets/reference_output.json').exists())
+        with self.assertRaises(FileExistsError):
+            self.materialize()
+
+    def test_hash_failure_removes_staging(self):
+        self.manifest['release_files']['input/example.txt'] = '0' * 64
+        (self.image / 'asset-sources.json').write_text(json.dumps(self.manifest))
+        with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
+            self.materialize()
+        self.assertFalse((self.image / 'assets').exists())
+        self.assertFalse((self.task / 'verify/assets').exists())
+        self.assertEqual(list(self.task.glob('.mask-assets-*')), [])
 
 
-@pytest.mark.parametrize('source_runtime', [False, True])
-def test_runtime_modes_keep_task_data_and_reference_separate(source_cache, tmp_path, monkeypatch, source_runtime):
-    cache, lock, _ = source_cache
-    task = tmp_path / 'task'
-    image = task / 'image'
-    image.mkdir(parents=True)
-    (task / 'verify').mkdir()
-    (task / 'oracle').mkdir()
-    (image / 'source-r-packages.lock.json').write_bytes(lock.read_bytes())
-    input_data, archive_data, reference_data = b'visible input', b'archive', b'private reference'
-    sha = lambda data: hashlib.sha256(data).hexdigest()
-    (image / 'asset-sources.json').write_text(json.dumps({
-        'version': 1, 'task': 'task', 'release': 'gs://example/',
-        'release_files': {'input/example.txt': sha(input_data)},
-        'r_runtime_sha256': 'unused', 'reference_archive_sha256': sha(archive_data),
-        'reference_files': {'reference_output.json': sha(reference_data)},
-    }))
-    monkeypatch.setattr(materializer, '__file__', str(image / 'materialize_assets.py'))
-    monkeypatch.setenv('ALE_REFERENCE_ARCHIVE_PASSWORD', 'test-password')
-    monkeypatch.setattr(sys, 'argv', ['materialize'] + (['--source-runtime'] if source_runtime else []))
-
-    def gcloud(command, stdout, check):
-        stdout.write(archive_data if command[-1].endswith('reference.7z') else input_data)
-
-    monkeypatch.setattr(materializer.subprocess, 'run', gcloud)
-
-    class Archive:
-        def __init__(self, path, password):
-            assert password == 'test-password'
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            pass
-
-        def list(self):
-            return [types.SimpleNamespace(filename='reference_output.json', is_directory=False)]
-
-        def extract(self, path, targets):
-            path.mkdir(parents=True)
-            (path / 'reference_output.json').write_bytes(reference_data)
-
-    monkeypatch.setattr(materializer.py7zr, 'SevenZipFile', Archive, raising=False)
-    if source_runtime:
-        monkeypatch.setattr(materializer, 'get_runtime', lambda *_: pytest.fail('source mode used VM runtime'))
-    else:
-        monkeypatch.setattr(materializer, 'stage_source_packages', lambda *_: pytest.fail('default mode fetched R sources'))
-        monkeypatch.setattr(materializer, 'get_runtime', lambda *_: tmp_path / 'runtime')
-        monkeypatch.setattr(materializer, 'unpack_runtime', lambda _, dest: dest.mkdir())
-
-    materializer.main()
-    assert (image / 'assets/input/example.txt').read_bytes() == input_data
-    assert (task / 'verify/assets/reference_output.json').read_bytes() == reference_data
-    assert (task / 'oracle/assets/results.json').read_bytes() == reference_data
-    assert (image / ('assets/r-src' if source_runtime else 'assets/r')).is_dir()
-    assert not (image / 'assets/reference_output.json').exists()
+if __name__ == '__main__':
+    unittest.main()

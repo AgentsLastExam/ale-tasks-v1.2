@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -33,7 +34,14 @@ def install(lock_path: Path, source_root: Path, recommended_root: Path, site: Pa
                 h.update(block)
         if h.hexdigest() != expected:
             raise ValueError(f'R package SHA-256 mismatch: {name}')
-        subprocess.run(['R', 'CMD', 'INSTALL', '--no-multiarch', f'--library={site}', str(archive)], check=True)
+        env = None
+        if name == 'spatial':
+            if version != '7.3-15':
+                raise ValueError('unexpected spatial version')
+            # This pinned release used legacy R typedefs removed from R 4.5 headers.
+            # Their original definitions are double and int, respectively.
+            env = dict(os.environ, PKG_CPPFLAGS='-DSfloat=double -DSint=int')
+        subprocess.run(['R', 'CMD', 'INSTALL', '--no-multiarch', f'--library={site}', str(archive)], check=True, env=env)
         installed.add(name)
 
     check = (
