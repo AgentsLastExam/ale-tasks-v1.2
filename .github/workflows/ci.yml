@@ -1,13 +1,165 @@
-name: tasks
+name: v1.1 additional real task validations
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [validation/v11-cp-probe-4cfe7d2-20261020]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  task-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: computing_math/cp_test_gen_1
+            secret: ALE_V11_SCOPE_CPPROBE_20261020
+    env:
+      UV_FROZEN: "1"
+      TASK_PATH: ${{ matrix.task }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tasks-repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: AgentsLastExam/ale
+          ref: 4f646e21a0f71caa35ee4bc0db8faa4b990f8897
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - run: uv sync --frozen --all-groups
+        working-directory: engine
+      - name: Download task-scoped, hash-checked assets
+        working-directory: engine
+        env:
+          ASSET_LINKS_B64: ${{ secrets[matrix.secret] }}
+        run: |
+          uv run python - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.parse, urllib.request, zlib
+          repo=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'tasks-repo'
+          task=os.environ['TASK_PATH']; encoded=os.environ.pop('ASSET_LINKS_B64')
+          if not encoded: raise SystemExit('No scoped asset links supplied')
+          record=json.loads(zlib.decompress(base64.b64decode(encoded))); assets=record['assets']
+          if len(assets) != 15: raise SystemExit('Unexpected asset count')
+          seen=set()
+          for item in assets:
+              rel=pathlib.PurePosixPath(item['path'])
+              if (rel.is_absolute() or '..' in rel.parts or not item['path'].startswith('tasks/'+task+'/')
+                  or len(rel.parts)<6 or rel.parts[3] not in ('image','verify','oracle')
+                  or rel.parts[4]!='assets' or rel in seen): raise SystemExit('Unexpected asset path')
+              seen.add(rel); host=urllib.parse.urlsplit(item['url'])
+              if host.scheme!='https' or not host.hostname.endswith('.hf.co'): raise SystemExit('Unexpected host')
+              try:
+                  with urllib.request.urlopen(item['url'],timeout=90) as response: data=response.read()
+              except Exception as exc: raise SystemExit('Asset download failed: '+str(rel)+' ('+type(exc).__name__+')') from None
+              if hashlib.sha256(data).hexdigest()!=item['sha256']: raise SystemExit('Asset hash mismatch: '+str(rel))
+              dest=repo.joinpath(*rel.parts); dest.parent.mkdir(parents=True,exist_ok=True)
+              dest.write_bytes(data); dest.chmod(0o755 if item['executable'] else 0o644)
+          print('Verified',len(assets),'asset files from',record['revision'])
+          PY
+      - name: Adjust CPU limits for the hosted runner
+        working-directory: tasks-repo
+        run: |
+          git diff --quiet 4cfe7d2 HEAD -- tasks migration
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root=Path('tasks')/os.environ['TASK_PATH']
+          p=root/'task.yaml'; src=p.read_text(); count=src.count('cpus: 4')
+          if count not in (1,2): raise SystemExit('Unexpected CPU settings')
+          p.write_text(src.replace('cpus: 4','cpus: 2'))
+          print('Test-only solver CPU limit set to 2; host memory is 8 GiB')
+          PY
+      - name: Add test-only scoring probe and verdict diagnostics
+        working-directory: tasks-repo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('tasks/computing_math/cp_test_gen_1')
+          asset = root / 'oracle/assets/gen.cpp'
+          historical = asset.read_text()
+          prefix = '#define main cp_historical_main\n'
+          suffix = r'''
+          #undef main
+          int main(int argc, char **argv) {
+              if (argc == 2 && std::string(argv[1]) == "1") {
+                  std::string bits(150001, '1');
+                  bits[45272 - 1] = '0'; bits[150001 - 1] = '0';
+                  std::cout << "1\n150001 2\n" << bits << "\n1 150001\n4 45272\n";
+                  return 0;
+              }
+              if (argc == 2 && std::string(argv[1]) == "2") {
+                  std::string bits(131075, '0');
+                  bits[0] = '1'; bits[131073 - 1] = '1';
+                  std::cout << "1\n131075 2\n" << bits << "\n1 3\n131073 131075\n";
+                  return 0;
+              }
+              return cp_historical_main(argc, argv);
+          }
+          '''
+          asset.write_text(prefix + historical + suffix)
+          verify = root / 'verify/verify.py'
+          text = verify.read_text()
+          old = 'WRAPPER = Path("run_judge_wrapper.sh").resolve()\n'
+          assert text.count(old) == 1
+          text = text.replace(old, old + 'RECORDED_VERDICTS = ""\n')
+          old = 'def evaluate() -> float:\n'
+          assert text.count(old) == 1
+          text = text.replace(old, old + '    global RECORDED_VERDICTS\n')
+          old = '            return score_verdicts((scratch / "verdicts.txt").read_text())\n'
+          new = '            RECORDED_VERDICTS = (scratch / "verdicts.txt").read_text()\n            return score_verdicts(RECORDED_VERDICTS)\n'
+          assert text.count(old) == 1
+          text = text.replace(old, new)
+          old = 'CheckResult(evaluate())'
+          assert text.count(old) == 1
+          text = text.replace(old, 'CheckResult(evaluate(), raw_value=RECORDED_VERDICTS)')
+          verify.write_text(text)
+          print('Test-only oracle adds two valid collision probes; verifier records verdict categories')
+          PY
+      - name: Build network-isolation helper
+        working-directory: engine
+        run: images/build.sh qemu-runner
+      - name: Validate task with the test-only pilot
+        id: validation
+        working-directory: engine
+        run: uv run ale validate "$GITHUB_WORKSPACE/tasks-repo/tasks/$TASK_PATH" --runs-dir "$RUNNER_TEMP/pilot-runs"
+      - name: Require untouched 0 and oracle 1
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os
+          from pathlib import Path
+          records=list((Path(os.environ['RUNNER_TEMP'])/'pilot-runs').glob('validate-*/validation.json'))
+          if len(records)!=1: raise SystemExit('No unique validation report')
+          task,=json.loads(records[0].read_text())['tasks']; print('Task:',task['name'])
+          for kind,expected in (('untouched',0.0),('oracle',1.0)):
+              attempt=task[kind]; rewards=attempt['rewards'] or {}
+              print(kind,'status:',attempt['status'],'rewards:',rewards)
+              if attempt['status']!='completed' or rewards.get('overall')!=expected:
+                  raise SystemExit('Unexpected '+kind+' result')
+          PY
+      - name: Report verdict categories only
+        if: always() && steps.validation.outcome != 'skipped'
+        working-directory: engine
+        run: |
+          uv run python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'pilot-runs'
+          for p in root.rglob('verification.json'):
+              record=json.loads(p.read_text())
+              for item in record.get('criteria', []):
+                  text=item.get('raw_value')
+                  if isinstance(text,str) and text:
+                      for line in text.splitlines():
+                          if not re.fullmatch(r'[a-j]: (?:AC|TLE|WA|RE|CE)(?:/(?:AC|TLE|WA|RE|CE))*',line):
+                              raise SystemExit('Unexpected verdict format')
+                          print(line)
+          PY
