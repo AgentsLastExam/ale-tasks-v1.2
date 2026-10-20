@@ -32,13 +32,13 @@ deterministic oracle reconstruction.
 | `computing_math/cp_test_gen_1` | [#21](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/21) | `34efff6ff2c9fb7ee1921ba6ed44ca3ec92bd822` |
 | `life_sciences/tms_marrow_cell_type_annotation_instance_1` | [#22](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/22) | `406b2e30ca5404f08d4f530b85ac2260ad3bc91b` |
 | `engineering/mpc_control_building_v1` | [#23](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/23) | `53c0296dd8e2401d321a8afb6ce73597632eaa42` |
-| `physical_sciences/gillespie_gene_regulatory_network` | [#24](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/24) | `7a518f76435023b87480b4ca24680c25994b3b88` |
+| `physical_sciences/gillespie_gene_regulatory_network` | [#55](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/55) | `9fa3b74a5dba6a8a228b1146f11031df29af45dc` |
 | `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
-| `legal/agora_governance_classify_instance_1` | [#30](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/30) | `b4ed78916871a1d37d13b84678122f0b349a03db` |
+| `legal/agora_governance_classify_instance_1` | [#54](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/54) | `94d64486408bbfa0934527251c68709c9ec4d557` |
 | `physical_sciences/molecular_structure_plausibility` | [#31](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/31) | `89bf0e7839fe291901512206abeabbdf3858d08b` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
@@ -88,9 +88,9 @@ The MPC revision #23 has nine hash-checked files and no executable Git entries.
 Their source Task snapshots are, respectively,
 `3c0bd9eadc6652d09eb38873153a38b5d6c207ea`,
 `3188a63cd548f2a172075b96e5c5a6e3e8626949` and
-`7ec8548fb60d5dc593614da77d26d1015f1a2051`; those Task files still match the
-current repository. The TMS and Gillespie oracle files include generated scorer
-fixtures, not independent agent submissions.
+`7ec8548fb60d5dc593614da77d26d1015f1a2051`. Gillespie's Task image and
+materializer have since changed as described below. The TMS and Gillespie
+oracle files include generated scorer fixtures, not independent agent submissions.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
@@ -114,13 +114,18 @@ The ranking draft's asset files are unchanged, but its Task now selects only
 the scored candidate and required inputs. The existing asset revision must be
 validated again with that updated Task and its required ALE engine changes.
 
-The AGORA draft pairs with Task source
-`3188a63cd548f2a172075b96e5c5a6e3e8626949`, whose Task files match the current
-repository. A clean pull matched all 12 pinned inputs and references and the
-deterministically generated oracle file, including executable bits. The oracle
-is a scorer-derived fixture, not an independent analysis. Earlier Docker and
-agent checks used locally staged assets; this pulled revision still needs
-container validation.
+The earlier AGORA draft #30 pairs with Task source
+`3188a63cd548f2a172075b96e5c5a6e3e8626949`. A clean pull matched all 12 pinned
+inputs and references and the deterministically generated oracle file, including
+executable bits. The oracle is a scorer-derived fixture, not an independent analysis.
+
+The replacement AGORA and Gillespie drafts #54–#55 pair with Task source `fd22432`.
+A clean pull at each listed revision matched all 12 and nine remaining files and
+executable bits, including their generated scorer fixtures, and omitted uv. A
+hosted pilot used the same files from drafts #30 and #24 and scored 0/1 after
+building the hash-checked uv release into each image. The pilot reduced CPU limits
+and used an 8 GiB host; full-resource validation and new same-agent comparisons
+remain. The earlier drafts remain available for traceability.
 
 The molecular-structure and earlier ZDOCK drafts pair with Task source
 `fc32ec49eb39b51f42b385dd20f0c8afb0cb7b92`. Clean pulls matched all 62 molecular
