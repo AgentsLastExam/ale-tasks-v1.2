@@ -46,6 +46,7 @@ deterministic oracle reconstruction.
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#35](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/35) | `1082406b2a1109ea07b532e1496d0fc2d46ae4ab` |
 | `computing_math/data_pipeline_etl_instance_1` | [#36](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/36) | `6a1eae88bf12c1bbe73118bce3df91c44bc52946` |
 | `computing_math/synthetic_causal_structure_inference` | [#37](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/37) | `503555f0d6e2f012501e8345e6baf1e77b9dcf66` |
+| `computing_math/ghidra_malware_config_extraction_01` | [#38](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/38) | `34724dae78c4e751f6394b380621b0d1d1e4a875` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -138,6 +139,17 @@ and no files had group or other write permissions. Its six solver image assets
 had the same 0644 modes as the earlier staging; its four verifier and oracle
 files changed from 0600 to 0644. The isolated checkout's root is private, but
 this does not establish runtime or original VM permission parity.
+
+The Ghidra VM draft #38 pairs with Task source
+`bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match this
+repository. Both its verifier reference and reference-copying oracle match the
+single file from the v1.1 `reference.7z` (archive SHA-256
+`10342e4f8880566b723839ccbcb867562afb22d0e16a4ead36e69f4b6fb3c5c0`;
+file SHA-256 `f13d68bce7d354b99faa20f9f1d5fcc718d02e51fb327dfd5760ac101dafef8b`).
+Both files were pulled at the fixed revision using ALE #31 at `ee3f988`, and
+hash, executable-bit and asset status checks passed; the pulled Task passed
+lint. The release's missing trusted schema remains absent, and the oracle does
+not score 1 under the original evaluator. The shared VM image is unpublished.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six

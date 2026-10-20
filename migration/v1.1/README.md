@@ -741,8 +741,14 @@ Known migration issues under investigation:
   reference but is not silently substituted for the missing trusted file. The
   released Windows task tree also contains a runtime provisioner but lacks the
   Ghidra/JDK binaries. The draft runs that provisioner in setup; a QEMU empty
-  run succeeded with score 0 (`ghidra-empty-1`). A corrected, trusted schema
-  and a valid full-score oracle require a release parity decision.
+  run succeeded with score 0 (`ghidra-empty-1`). Five local comparisons of the
+  original and migrated entrypoints matched the zero score and first error gate
+  for missing, empty, malformed, object and reference outputs; these use a
+  session substitute, not QEMU artifact capture. Its two private assets were
+  matched to the release reference archive and pulled from a fixed draft. The
+  reference-copying oracle also scores 0 with the missing schema, so default
+  0/1 validation cannot pass without changing the original behavior. The shared
+  VM image still needs publication and a full Task run.
 
 - `ar_full_300` and `ar_full_1500` are Windows VM drafts retaining their
   respective 300- and 1,500-report lists, frozen manifests and unchanged
