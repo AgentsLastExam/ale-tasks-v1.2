@@ -2215,8 +2215,10 @@ Known migration issues under investigation:
   other five assets from draft #32 passed untouched/oracle 0/1
   ([run 39412340298](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39412340298)).
   The pilot used two CPUs and an 8 GiB host rather than the declared four CPUs
-  and 16 GiB; validation at the original limits and a new asset draft without
-  the unused uv file remain necessary.
+  and 16 GiB; validation at the original limits remains necessary. The new
+  [private asset draft #50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50)
+  omits the uv file, and a clean pull matched all five remaining hashes and
+  executable bits.
   The historical solver is retained as the oracle. A fresh Codex/Astra-high
   Docker run scored 1.0, matching the VM, and matched the reconstructed historical
   per-pose values and ranks; see `reports/initial-codex-astra-high.md`. This local

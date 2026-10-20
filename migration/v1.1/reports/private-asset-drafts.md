@@ -40,7 +40,7 @@ deterministic oracle reconstruction.
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
 | `legal/agora_governance_classify_instance_1` | [#30](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/30) | `b4ed78916871a1d37d13b84678122f0b349a03db` |
 | `physical_sciences/molecular_structure_plausibility` | [#31](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/31) | `89bf0e7839fe291901512206abeabbdf3858d08b` |
-| `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#32](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/32) | `2975d87c3e48001f4f56e46c2cf94261edeb7a7b` |
+| `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
 | `computing_math/cost_optimization_1` | [#34](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/34) | `25061e195c907452ae0c7a9ce13d4f9b4762cd1f` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#35](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/35) | `1082406b2a1109ea07b532e1496d0fc2d46ae4ab` |
@@ -122,15 +122,17 @@ is a scorer-derived fixture, not an independent analysis. Earlier Docker and
 agent checks used locally staged assets; this pulled revision still needs
 container validation.
 
-The molecular-structure and ZDOCK drafts pair with the earlier Task source
+The molecular-structure and earlier ZDOCK drafts pair with Task source
 `fc32ec49eb39b51f42b385dd20f0c8afb0cb7b92`. Clean pulls matched all 62 molecular
-and six ZDOCK pinned asset hashes and executable bits. ZDOCK's four solver
-inputs were mode 0600 in the prior local staging and 0644 after the Git pull;
-Git preserves only executable bits. The current ZDOCK Dockerfile obtains the
-same uv executable from a hash-checked release during build; draft #32 still
-contains the obsolete uv asset and must be replaced by a new draft with the
-five remaining files. Its hosted pilot checked those five files and scored 0/1
-with reduced CPU limits; full-resource validation and a new agent run remain.
+and six earlier ZDOCK pinned asset hashes and executable bits. ZDOCK's four
+solver inputs were mode 0600 in prior local staging and 0644 after the Git pull;
+Git preserves only executable bits. ZDOCK draft #50 pairs with source `a91526d`
+and omits the uv executable, which its Dockerfile now obtains from a hash-checked
+release during build. A clean pull at the listed immutable revision matched all
+five remaining file hashes and executable bits. The previous draft #32 remains
+available for traceability. The hosted pilot checked the same five files and
+scored 0/1 with reduced CPU limits; full-resource validation and a new agent run
+remain.
 
 The five drafts #33–#37 pair with Task source
 `bffe6f6ae8980585de0d813d4e20203eee9b4e77`, whose Task files match the current
