@@ -10,6 +10,11 @@ artifact_include_files:
   - output/segment_definition.json
   - output/audience_roster.csv
   - output/overlap_report.tsv
+artifact_omit_unreadable_files: true
+verify:
+  environment_mode: separate
+  image: {kind: container}
+  resources: {cpus: 2, memory_mb: 2048, storage_mb: null, gpus: 0}
 metadata:
   tags: [v1.1, business-finance]
   network_justification: Preserve the original Linux VM's network access for the solver.

@@ -1,9 +1,8 @@
 """Compare audience segmentation v1.1 scoring and ALE evidence capture.
 
-The Task uses shared verification, so live verifier scores are compared
-separately from simulated restoration of the run's captured evidence.
-The optional unreadable-file observation runs as the local non-root user; it
-does not reproduce the real Docker framework's privileged capture identity.
+Compare the direct verifier with simulated restoration for separate verification.
+Unreadable-file cases run as the local non-root user and do not reproduce the
+real Docker sandbox's capture identity.
 """
 
 import ast
@@ -27,6 +26,7 @@ from ale.run.episode import _Artifacts
 
 repo = Path(__file__).resolve().parents[3]
 task = repo / "tasks/business_finance/digital_marketing_audience_segmentation_1"
+asset_root = Path(os.environ.get("ALE_V11_AUDIENCE_ASSETS", str(task))).resolve(strict=True)
 source_repo = Path(os.environ["ALE_V11_SOURCE_REPO"]).resolve(strict=True)
 expected = json.loads((repo / "migration/v1.1/inventory.json").read_text())["source_commit"]
 actual = subprocess.check_output(
@@ -38,8 +38,9 @@ scorer_path = source / "scripts/evaluate_segmentation.py"
 assert scorer_path.read_bytes() == (task / "verify/evaluate_segmentation.py").read_bytes()
 for entry in json.loads((task / "image/asset-sources.json").read_text())["assets"]:
     if entry["destination"].startswith(("oracle/assets/", "verify/assets/")):
-        assert hashlib.sha256((task / entry["destination"]).read_bytes()).hexdigest() == entry.get(
-            "output_sha256", entry["sha256"]
+        expected_hash = entry.get("output_sha256", entry["sha256"])
+        assert hashlib.sha256((asset_root / entry["destination"]).read_bytes()).hexdigest() == (
+            expected_hash
         )
 
 spec = importlib.util.spec_from_file_location("evaluate_segmentation", scorer_path)
@@ -90,10 +91,12 @@ class Sandbox:
         )
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
         if staging and process.returncode == 0:
-            actual_path = json.loads(stdout)
+            payload = json.loads(stdout)
+            actual_path = payload["stage"]
             guest_path = "/tmp/" + Path(actual_path).name
             self.stages[guest_path] = actual_path
-            stdout = json.dumps(guest_path).encode()
+            payload["stage"] = guest_path
+            stdout = json.dumps(payload).encode()
         return SimpleNamespace(
             ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
         )
@@ -105,12 +108,12 @@ class Sandbox:
         shutil.copytree(source_path, target, dirs_exist_ok=True)
 
 
-async def check_case(name, mutate, expected_score, capture_error=False):
+async def check_case(name, mutate, expected_score, omitted=()):
     with tempfile.TemporaryDirectory(prefix="audience-capture-", dir="/dev/shm") as directory:
         temp = Path(directory)
         base, output, reference = temp / "base", temp / "base/output", temp / "reference"
-        shutil.copytree(task / "oracle/assets", output)
-        shutil.copytree(task / "verify/assets", reference)
+        shutil.copytree(asset_root / "oracle/assets", output)
+        shutil.copytree(asset_root / "verify/assets", reference)
         mutate(temp, base, output, reference)
         metadata = {
             "segment_def_output": str(output / "segment_definition.json"),
@@ -133,19 +136,17 @@ async def check_case(name, mutate, expected_score, capture_error=False):
         migrated_live = live_score()
         assert source_score == migrated_live == expected_score
         manifest = yaml.safe_load((task / "task.yaml").read_text())
+        assert manifest["artifact_omit_unreadable_files"] is True
+        assert manifest["verify"]["environment_mode"] == "separate"
         sink = _Artifacts(temp / "run")
-        try:
-            await sink.collect(
-                sandbox, str(base), "base", includes=tuple(manifest["artifact_include_files"])
-            )
-        except Exception as exc:
-            print(
-                f"{name}: original/live={source_score}, capture error={type(exc).__name__}",
-                flush=True,
-            )
-            return capture_error and type(exc).__name__ == "ArtifactTransferError"
-        if capture_error:
-            raise AssertionError(f"{name}: expected capture to fail")
+        await sink.collect(
+            sandbox,
+            str(base),
+            "base",
+            includes=tuple(manifest["artifact_include_files"]),
+            omit_unreadable_files=True,
+        )
+        assert sink.entries[0]["unreadable_files"] == list(omitted)
         shutil.rmtree(base, ignore_errors=True)
         await sink.restore(sandbox)
         restored = live_score()
@@ -180,46 +181,43 @@ def partial_roster(_temp, _base, output, _reference):
 
 async def main():
     cases = [
-        ("oracle", lambda *_: None, 1.0, False),
-        ("missing task root", lambda _t, b, _o, _r: shutil.rmtree(b), 0.0, False),
-        ("missing roster", lambda _t, _b, o, _r: (o / "audience_roster.csv").unlink(), 0.0, False),
+        ("oracle", lambda *_: None, 1.0),
+        ("missing task root", lambda _t, b, _o, _r: shutil.rmtree(b), 0.0),
+        ("missing roster", lambda _t, _b, o, _r: (o / "audience_roster.csv").unlink(), 0.0),
         (
             "invalid JSON",
             lambda _t, _b, o, _r: (o / "segment_definition.json").write_text("bad"),
             0.0,
-            False,
         ),
         (
             "invalid UTF-8",
             lambda _t, _b, o, _r: (o / "overlap_report.tsv").write_bytes(b"\xff"),
             0.0,
-            False,
         ),
-        ("PII in roster", expose_pii, 0.0, False),
-        ("partial roster", partial_roster, 0.8254, False),
+        ("PII in roster", expose_pii, 0.0),
+        ("partial roster", partial_roster, 0.8254),
         (
             "directory output",
             lambda _t, _b, o, _r: as_directory(o, "audience_roster.csv"),
             0.0,
-            False,
         ),
         (
             "missing reference",
             lambda _t, _b, _o, r: (r / "overlap_report.tsv").unlink(),
             0.0,
-            False,
         ),
-        ("linked segment", linked_segment, 1.0, False),
+        ("linked segment", linked_segment, 1.0),
     ]
     if os.geteuid() != 0:
-        cases.append(
-            (
-                "unreadable output (local non-root simulation)",
-                lambda _t, _b, o, _r: (o / "audience_roster.csv").chmod(0),
-                0.0,
-                True,
+        for name in ("segment_definition.json", "audience_roster.csv", "overlap_report.tsv"):
+            cases.append(
+                (
+                    f"unreadable {name} (local non-root simulation)",
+                    lambda _t, _b, output, _r, name=name: (output / name).chmod(0),
+                    0.0,
+                    (f"output/{name}",),
+                )
             )
-        )
     results = [await check_case(*case) for case in cases]
     if not all(results):
         raise AssertionError(f"{results.count(False)} audience comparisons differed")
