@@ -30,6 +30,9 @@ deterministic oracle reconstruction.
 | `physical_sciences/hst_acs_wfc_visit_reduction` | [#19](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/19) | `55d4c9aca8e86b931429324fd8f99585b2b396fb` |
 | `computing_math/dit_pipeline_cfg_alignment_fid_256_001` | [#20](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/20) | `7c4787e619cfef96f34f39d182d6d6cc1c610ed9` |
 | `computing_math/cp_test_gen_1` | [#21](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/21) | `34efff6ff2c9fb7ee1921ba6ed44ca3ec92bd822` |
+| `life_sciences/tms_marrow_cell_type_annotation_instance_1` | [#22](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/22) | `406b2e30ca5404f08d4f530b85ac2260ad3bc91b` |
+| `engineering/mpc_control_building_v1` | [#23](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/23) | `53c0296dd8e2401d321a8afb6ce73597632eaa42` |
+| `physical_sciences/gillespie_gene_regulatory_network` | [#24](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/24) | `7a518f76435023b87480b4ca24680c25994b3b88` |
 | `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
@@ -55,6 +58,18 @@ library in #18. Both revisions were pulled again with ALE #31; all 12 and 10
 files respectively matched the pinned source hashes and Git executable bits.
 The other 19 draft trees contain no executable entries. Earlier pull checks
 verified file contents but did not separately verify their file modes.
+
+The subsequently identified TMS and Gillespie revisions #22 and #24 also have
+an executable runtime binary. Earlier pulls lost that executable bit; both
+revisions were pulled again with ALE #31, and all eight and ten files respectively
+matched their pinned or deterministically generated hashes and executable bits.
+The MPC revision #23 has nine hash-checked files and no executable Git entries.
+Their source Task snapshots are, respectively,
+`3c0bd9eadc6652d09eb38873153a38b5d6c207ea`,
+`3188a63cd548f2a172075b96e5c5a6e3e8626949` and
+`7ec8548fb60d5dc593614da77d26d1015f1a2051`; those Task files still match the
+current repository. The TMS and Gillespie oracle files include generated scorer
+fixtures, not independent agent submissions.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
