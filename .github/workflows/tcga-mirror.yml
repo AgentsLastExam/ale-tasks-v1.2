@@ -24,6 +24,16 @@ jobs:
           after = '''&& for attempt in 1 2 3 4 5; do \\\n         if apt-get update -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any; then break; fi; \\\n         if [ "$attempt" -eq 5 ]; then exit 1; fi; sleep "$((attempt * 10))"; \\\n       done \\\n    && sed -i 's|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|https://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list \\\n    && for f in /var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20260918T000000Z_*; do \\\n         test -f "$f" || continue; name=${f##*/}; mv "$f" "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_${name#snapshot.ubuntu.com_ubuntu_20260918T000000Z_}"; \\\n       done \\\n    && apt-cache policy libnlopt0 libtiff5-dev \\\n    && apt-get install -y --no-install-recommends curl ca-certificates'''
           if dockerfile.count(before) != 1: raise SystemExit('Unexpected source Dockerfile')
           dockerfile = dockerfile.replace(before, after)
+          start=dockerfile.index('    && apt-get install -y --no-install-recommends /tmp/r-base-core.deb')
+          end=dockerfile.index('    && rm -rf /var/lib/apt/lists/', start)
+          command=dockerfile[start:end].removeprefix('    && ').rstrip()
+          if not command.endswith('\\'): raise SystemExit('Unexpected install command')
+          command=command[:-1].rstrip()
+          fallback="""sed -i 's|https://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/ubuntu/20260918T000000Z/|g' /etc/apt/sources.list \\
+               && for f in /var/lib/apt/lists/archive.ubuntu.com_ubuntu_*; do \\
+                    test -f \"$f\" || continue; name=${f##*/}; mv \"$f\" \"/var/lib/apt/lists/snapshot.ubuntu.com_ubuntu_20260918T000000Z_${name#archive.ubuntu.com_ubuntu_}\"; \\
+                  done"""
+          dockerfile=dockerfile[:start]+'    && ( '+command+' \\\n      || ( '+fallback+' \\\n           && '+command+' ) ) \\\n'+dockerfile[end:]
           Path(os.environ['RUNNER_TEMP'],'Dockerfile').write_text(dockerfile)
           PY
           docker build --progress=plain -t tcga-snapshot-mirror-probe -f "$RUNNER_TEMP/Dockerfile" tasks/health_medicine/healthcare_tcga_luad_survival_kras/image
