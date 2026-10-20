@@ -372,8 +372,11 @@ The quantum circuit draft pairs with Task source
 reconstructed historical agent sources used to execute the simulation oracle.
 The runtime task description uses its separate manifest hash. A clean pull
 matched every pinned hash and executable bit. Git does not preserve the other
-recorded permissions; the Dockerfile restores those modes and requires a
-fresh container and scoring validation.
+recorded permissions; the Dockerfile restores those modes. The current Task
+and asset revision passed untouched/oracle 0/1 with a full 300,000-shot
+simulation on a 2-CPU, 8-GiB hosted runner
+([run 39427098661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39427098661)).
+Full-resource mode checks and a fresh same-agent comparison remain.
 
 The DiT asset draft was created against an earlier Task snapshot. Its updated
 verifier and artifact selection subsequently passed the real-asset hosted

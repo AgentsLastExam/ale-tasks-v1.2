@@ -102,9 +102,10 @@ exact uv release built in the image. The test copy reduced CPU limits to two on
 an 8 GiB host. A previous local, four-CPU simulation had spent approximately
 80 minutes in the oracle phase, so the cancellation does not establish a task
 failure. A longer hosted run of the current task image and all 25 files in asset
-draft #29 is in progress
+draft #29 completed untouched/oracle 0/1, including the complete 300,000-shot
+simulation
 ([run 39427098661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39427098661));
-it again uses two CPUs and an 8 GiB host. Full-resource validation and new
+it used two CPUs and an 8 GiB host. Full-resource validation and new
 same-agent comparisons remain.
 
 Marketing segmentation, power-feeder reliability and Heisenberg also completed
@@ -2238,19 +2239,20 @@ Known migration issues under investigation:
   variability and a fresh same-agent comparison remain. A private task-scoped
   asset draft has since been pulled at its immutable revision; all 25 input,
   reference and reconstructed oracle files matched their hashes and Git
-  executable bits. The current source and that revision still need a new
-  container build and complete simulation. Because Git-backed asset pulls
+  executable bits. The current source and that revision then passed the hosted
+  full-simulation 0/1 check described above. Because Git-backed asset pulls
   preserve executable bits but not other file
   permissions, the solver Dockerfile now restores the materializer's explicit
-  modes for its 11 listed image files. The revised image still needs a clean
-  build, mode comparison and scoring validation from a pulled asset revision.
+  modes for its 11 listed image files. A separate full-resource mode comparison
+  and scoring validation from a pulled asset revision remain.
   The current manifest selects the scored CSV, simulation manifest, source file
   and 60 circuit paths. Eighteen local comparisons use the original entrypoint,
   the unchanged Stim/SciPy scorer, synthetic circuit signatures and ALE's
   separate-verifier capture; scores and error types match for full, missing,
   invalid, directory and linked inputs. Selected special files are omitted and
   can differ from the original. This revision requires ALE PRs #15, #25 and #26;
-  Docker validation of it has not yet run. With `ALE_V11_SOURCE_REPO` pointing to
+  The hosted full-simulation check exercised this revision with reduced
+  resources. With `ALE_V11_SOURCE_REPO` pointing to
   the frozen release, run the probe from that engine checkout:
   `uv run --with stim==1.15.0 --with scipy==1.18.1 --with numpy==2.5.4 python /path/to/ale-tasks-152/migration/v1.1/tests/qec_capture_probe.py`.
   A second offline probe replays the 63 hash-pinned scored files from
