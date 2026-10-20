@@ -2833,7 +2833,10 @@ Known migration issues under investigation:
   Its updated verifier preserves the missing-reference error and selects the
   scored workbook. Nine local wrapper/capture comparisons passed with a scorer
   spy. The six hash-checked assets have been clean-pulled from private draft #66;
-  the updated Task still needs real workbook and Docker validation. Its
+  the updated Task and real workbook passed untouched/reference-copying oracle
+  0/1 on a 2-CPU, 8-GiB hosted runner
+  ([run 39441425059](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39441425059)).
+  Full-resource validation and a fresh same-agent comparison remain. Its
   artifact handling requires ALE PRs #15, #25 and #26.
 - Asset publication requires authorized access to the private `agents-last-exam`
   Hugging Face asset dataset and Git LFS. Local materialized assets are not committed.
