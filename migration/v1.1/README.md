@@ -2421,10 +2421,11 @@ Known migration issues under investigation:
   the VM and untouched/oracle validation passed 0/1 (`validate-12d22583`). The
   input manifest declares no internet, which the Docker network policy enforces;
   whether the original VM technically enforced it remains unverified. The full
-  output snapshot is 2.1 GiB. The task-local materializer reconstructs all 19
+  output snapshot is 2.1 GiB. The task-local materializer reconstructs 18
   solver assets and three protected scoring files from pinned sources; their
-  bytes match the earlier local assets. The reconstructed analytical oracle
-  scripts are kept with the task source, and clean ALE validation again scored
+  bytes match the earlier local assets. The previously staged uv binary is now
+  built in the same hash-verified reusable image layer as BRCA. The reconstructed
+  analytical oracle scripts are kept with the task source, and clean ALE validation again scored
   untouched 0 and oracle 1 (`validate-272bba91`, engine `de1f1f4`). Asset
   publication and a fresh same-agent run remain. The current manifest selects
   only the six files read by the scorer; the old 2,252,037,910-byte oracle
@@ -2434,8 +2435,8 @@ Known migration issues under investigation:
   all match ALE capture and verifier scores. The wrapper now returns zero if the
   scoring command would fail, as v1.1 does. Selected special files are omitted,
   which can differ from the original. This revision requires ALE PRs #15 and #25;
-  its full Docker validation is pending. With `ALE_V11_SOURCE_REPO` and
-  `ALE_ATWOOD_VALIDATION_RUN` pointing to the frozen source and the earlier run,
+  its full Docker validation, including the shared-uv revision, is pending. With
+  `ALE_V11_SOURCE_REPO` and `ALE_ATWOOD_VALIDATION_RUN` pointing to the frozen source and the earlier run,
   use that engine checkout to run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/atwood_capture_probe.py`.
 - `causal_ihdp_ite_estimation_6a_v1` restores the original offline wheelhouse,
   wrapper, data and scorer. A separate verifier reruns the submitted prediction

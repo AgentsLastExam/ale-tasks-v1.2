@@ -7,17 +7,12 @@ import json
 import os
 import shutil
 import subprocess
-import tarfile
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import py7zr
 
 RELEASE = "gs://ale-data-public/v1.1/social_sciences/atwood_2022_measles_vaccine_reproduction/base/"
-UV_URL = "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz"
-UV_ARCHIVE_SHA256 = "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce"
-UV_SHA256 = "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438"
 
 
 def digest(path: Path) -> str:
@@ -75,26 +70,6 @@ def main() -> None:
                 raise ValueError(f"Release SHA-256 mismatch: {name}")
         for name in ("python", "unzip", "pdftotext"):
             (image_assets / "software" / name).chmod(0o755)
-
-        print("Downloading uv", flush=True)
-        uv_archive = staging / "uv.tar.gz"
-        with (
-            urllib.request.urlopen(UV_URL, timeout=120) as source,
-            uv_archive.open("wb") as output,
-        ):
-            shutil.copyfileobj(source, output, length=1024 * 1024)
-        if digest(uv_archive) != UV_ARCHIVE_SHA256:
-            raise ValueError("uv archive SHA-256 mismatch")
-        with tarfile.open(uv_archive, "r:gz") as archive:
-            member = archive.getmember("uv-x86_64-unknown-linux-gnu/uv")
-            stream = archive.extractfile(member) if member.isfile() else None
-            if stream is None:
-                raise ValueError("Missing uv binary")
-            with stream, (image_assets / "uv").open("wb") as output:
-                shutil.copyfileobj(stream, output, length=1024 * 1024)
-        if digest(image_assets / "uv") != UV_SHA256:
-            raise ValueError("uv binary SHA-256 mismatch")
-        (image_assets / "uv").chmod(0o755)
 
         reference = staging / "reference.7z"
         print("Downloading protected reference", flush=True)
