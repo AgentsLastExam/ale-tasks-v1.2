@@ -33,8 +33,9 @@ deterministic oracle reconstruction.
 | `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
+| `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
 
-The arbitration-fee, SUMO and paper-reproduction revisions were pulled into
+The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
 [ALE #31](https://github.com/AgentsLastExam/ale/pull/31).
 All 679 arbitration-fee files matched the pinned release, reference and runtime
@@ -43,10 +44,17 @@ temporary Task manifest without the artifact-selection field unsupported by ALE
 main. The 53 SUMO files matched the pinned inputs and reference, including the
 two documented path corrections to the oracle generator. The 986
 paper-reproduction files matched the pinned runtime tree, inputs, reference and
-oracle. Both Tasks' executable bits matched the reconstructed assets. Older pull
-checks did not verify executable bits: ALE main's snapshot download can lose
-them even when it reports the asset tree as clean. Those Tasks need their
-executable bits checked after pulling with the proposed fix.
+oracle. The 101 TP53 files matched the reconstructed assets, including 94
+Chrome files checked against the earlier VM-matched tree; all nine executable
+files retained their Git executable bits. SUMO and paper-reproduction executable
+bits also matched their reconstructed assets.
+
+The immutable Git trees of the first 21 drafts were also examined. Two contained
+executable files: the particle-filter Python wrapper in #8 and the CT shared
+library in #18. Both revisions were pulled again with ALE #31; all 12 and 10
+files respectively matched the pinned source hashes and Git executable bits.
+The other 19 draft trees contain no executable entries. Earlier pull checks
+verified file contents but did not separately verify their file modes.
 
 The HST draft pairs with Task source `339b2863ba83069ab9c5f0b961bfd8835fec583e`,
 which makes its reference-replay probe reproducible. Its pulled oracle matches
@@ -59,6 +67,10 @@ contains the reference generator, rather than an earlier static submission.
 The paper-reproduction draft pairs with Task source
 `7a67f43b08398b3c6a0480810c934922a07a7252` in this repository. Its oracle is a
 scorer fixture, not the real image datasets.
+
+The TP53 draft pairs with Task source
+`b91b4a2191814ff818d9cf5f0727f9b38aa2ef05` in this repository. Its positive
+fixture is derived from the protected signal for scorer testing.
 
 The DiT draft was created against the earlier Task snapshot. Its verifier and
 artifact selection were subsequently corrected; the existing asset revision

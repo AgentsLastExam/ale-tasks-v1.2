@@ -2206,9 +2206,11 @@ Known migration issues under investigation:
   the prior image, the unmodified archived agent script built its historical
   Python dependencies, produced its SVG, and scored 1.0, matching the VM's
   recorded score. This is a script replay rather than a fresh agent run; the
-  revised Dockerfile still requires a clean rebuild and ALE validation. The
-  same-agent comparison, desktop/browser parity and asset publication remain
-  outstanding.
+  revised Dockerfile still requires a clean rebuild and ALE validation. A
+  task-scoped private asset draft has now been pulled by immutable revision and
+  all 101 files and executable bits checked with ALE
+  [#31](https://github.com/AgentsLastExam/ale/pull/31). A fresh same-agent
+  comparison and desktop/browser parity checks remain outstanding.
 - `ff5_public_reconstruction` passed untouched/oracle validation before the
   latest image change. Its diagnostic Codex run and historical run both scored 0
   after SSRN blocked the required paper; that matching zero does not establish
