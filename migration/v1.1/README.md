@@ -2538,7 +2538,11 @@ Known migration issues under investigation:
   selection and shared uv layer; full-resource validation and a new same-agent
   run remain.
 - `recsys_cold_start_instance_1` retains the original scoring functions and
-  input bytes. Its 18 scoring functions and 12 scoring constants are
+  input bytes. Its Dockerfile now builds the hash-checked uv 0.11.3 release in a
+  shared layer instead of staging the same 59,258,456-byte executable for this
+  task. Synthetic materializer checks preserve non-uv assets and modes; the
+  revised image and private asset draft need fresh validation. Its 18 scoring
+  functions and 12 scoring constants are
   AST-identical to the frozen v1.1 source. Untouched/oracle validation passed
   0/1 (`validate-60e26389`).
   Replaying the archived model script offline reproduced its 0.5 VM score and

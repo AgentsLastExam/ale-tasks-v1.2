@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 import subprocess
-import tarfile
 import tempfile
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -21,9 +18,6 @@ def download(source: str, expected: str) -> bytes:
         data = subprocess.run(
             ["gcloud", "storage", "cat", source], check=True, capture_output=True
         ).stdout
-    elif source.startswith("https://github.com/astral-sh/uv/releases/download/"):
-        with urllib.request.urlopen(source, timeout=120) as response:
-            data = response.read()
     else:
         raise ValueError(f"Unsupported asset source: {source}")
     if hashlib.sha256(data).hexdigest() != expected:
@@ -44,7 +38,7 @@ def main() -> None:
         raise ValueError("ALE_REFERENCE_ARCHIVE_PASSWORD is required")
     assets = manifest["assets"]
     keys = sorted({(asset["source"], asset["sha256"]) for asset in assets})
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         sources = dict(zip(keys, pool.map(lambda key: download(*key), keys), strict=True))
 
     with tempfile.TemporaryDirectory(prefix="ale-recsys-assets-", dir=task) as directory:
@@ -65,13 +59,7 @@ def main() -> None:
             destinations.add(destination)
             source = asset["source"]
             data = sources[(source, asset["sha256"])]
-            if asset.get("format") == "tar.gz":
-                with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-                    member = archive.getmember(asset["member"])
-                    if not member.isfile() or (stream := archive.extractfile(member)) is None:
-                        raise ValueError("Unexpected uv archive member")
-                    data = stream.read()
-            elif asset.get("format") == "7z":
+            if asset.get("format") == "7z":
                 member = asset["member"]
                 if Path(member).name != member:
                     raise ValueError("Unexpected reference archive member")
@@ -84,7 +72,10 @@ def main() -> None:
                         archive.extract(path=staging / "reference", targets=[member])
                     members[(source, member)] = (staging / "reference" / member).read_bytes()
                 data = members[(source, member)]
-            if "output_sha256" in asset and hashlib.sha256(data).hexdigest() != asset["output_sha256"]:
+            if (
+                "output_sha256" in asset
+                and hashlib.sha256(data).hexdigest() != asset["output_sha256"]
+            ):
                 raise ValueError(f"SHA-256 mismatch for extracted member from {source}")
             output = staging / destination
             output.parent.mkdir(parents=True, exist_ok=True)

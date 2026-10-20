@@ -42,15 +42,6 @@
       "sha256": "e13745b234314c7a92ac8dbefd5ad1e92f64a62a71b389437aefa6f697bcfd8d"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/predictions_cold.csv",
       "source": "gs://ale-data-public/v1.1/computing_math/recsys_cold_start_instance_1/base/reference.7z",
       "sha256": "19dfe1455513ceac52e42595e2977fe83ccf7a5dab13bfeff3d31281214fe4f8",
