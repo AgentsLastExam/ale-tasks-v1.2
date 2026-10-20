@@ -1541,9 +1541,12 @@ Known migration issues under investigation:
   remain independent files. A synthetic encrypted-archive test checks bytes,
   permissions, timestamps, independent inodes and cleanup after a bad hash. The
   known unique inputs and reference files total about 213 MiB; the full
-  reconstruction's actual peak storage and Docker validation have not yet been
-  measured for this revision. All 11 files were reconstructed and clean-pulled
-  from private draft #69; Docker validation of that revision remains.
+  reconstruction's actual peak storage has not yet been measured for this
+  revision. All 11 files were reconstructed and clean-pulled from private draft
+  #69; the Task then passed untouched/oracle validation within 1e-12 of 0/1
+  on a 2-CPU, 8-GiB hosted runner with the combined tolerance fix
+  ([run 39445856500](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39445856500)).
+  Full-resource validation remains.
   The local selection-plus-tolerance engine includes unmerged ALE PRs #14, #15
   and #18. Final task assets and those engine changes remain unpublished.
 

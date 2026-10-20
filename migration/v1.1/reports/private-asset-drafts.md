@@ -114,9 +114,12 @@ Full-resource validation and a fresh same-agent comparison remain. The source's
 `variant_1` name denotes its sole entry, at list index 0.
 
 WGS draft #69 pairs with Task source `90cc147`. All 11 files were reconstructed
-from pinned inputs and checked after a clean pull. This manifest revision still
-needs real-asset Docker validation; the oracle uses a reference VCF and synthetic
-QC reports, so it tests scoring rather than independent variant calling.
+from pinned inputs and checked after a clean pull. The Task passed untouched/
+oracle validation within 1e-12 of 0/1 on a 2-CPU, 8-GiB hosted runner with the
+combined tolerance fix
+([run 39445856500](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39445856500)).
+The oracle uses a reference VCF and synthetic QC reports, so it tests scoring
+rather than independent variant calling. Full-resource validation remains.
 
 Yeast [draft #67](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/67)
 is an incomplete experimental source-build probe containing only five small
