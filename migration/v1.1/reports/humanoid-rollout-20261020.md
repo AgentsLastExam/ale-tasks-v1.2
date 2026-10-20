@@ -26,10 +26,20 @@ a complete observation-by-observation comparison.
 
 The hosted playback log reports `Environment seed | None` for each case. The
 release mjlab environment configuration defaults its seed to `None`, and the
-play command does not specify a seed. Randomness is a possible explanation,
-not an established cause. Three additional unseeded case 5 playbacks are
-running ([run 39492305051](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39492305051));
-their outcomes have not yet been assessed.
+play command does not specify a seed. Three additional unseeded case 5
+playbacks completed ([run 39492305051](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39492305051)).
+In sampled frames, runs 1 and 3 remain upright, whereas run 2 falls. Together
+with the first falling recording, this demonstrates variation within the
+same Docker setup; it does not establish the distribution or prove that Docker
+and the VM produce equivalent trajectories. The three additional recordings
+have SHA-256 values `ac4c275369b03fc22cb9002458b7aa6f2955ee12a3bb2c400a7c4be2a776baae`,
+`8ff24ca53013ab1da675ce39800aed8f819d60c1dae22a098f30cf3f88cc10c5` and
+`6a83f82940ecc55a08894fce7091682e49b0d8faebae8bf3cef2e7234c07eb15`, in run order.
+
+Additional sampled frames show that the newly generated case 3 also differs
+in timing from the historical report: the robot falls off the chair and lies
+on the floor around 3.8 seconds. A positive fixture needs observations grounded
+in its selected recordings and must be checked through the actual Judge.
 
 The video hashes below identify the actual inputs to the gate check; the six
 hosted recordings were saved as a temporary Actions artifact, not published

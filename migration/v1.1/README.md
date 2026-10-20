@@ -1314,8 +1314,11 @@ Known migration issues under investigation:
   hosted runner ([run 39487418809](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39487418809)).
   All eight pass the original OpenCV video gate, but the new case 5 recording
   shows a fall while the archived report describes a successful rollout. The
-  mixed recordings therefore cannot substantiate that report as an oracle;
-  see [the rollout notes](reports/humanoid-rollout-20261020.md).
+  mixed recordings therefore cannot substantiate that report as an oracle.
+  Three repeat case 5 playbacks showed two upright outcomes and one fall in
+  sampled frames; the environment seed was unset. This demonstrates variation
+  within the same Docker setup, not VM/Docker equivalence. Case 3 also differs
+  in the timing of the fall. See [the rollout notes](reports/humanoid-rollout-20261020.md).
   An empty ALE episode scored 0 with all 24 vote diagnostics present. A scorer-only fixture with synthetic videos
   scored 1 with mocked YES votes; one wrong verdict scored 0.9125 and a duplicate
   video scored 0. This is a test fixture, not a valid motion-demo oracle. Real
@@ -2890,8 +2893,15 @@ Known migration issues under investigation:
   A test-only fallback using the snapshot-signed package indexes and an Ubuntu
   package mirror installed the same pinned package versions
   ([run 39490970691](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39490970691));
-  the complete image and scoring test of that fallback is still running and it
-  is not yet part of the committed Dockerfile. Hosted validation,
+  its full-image test still failed in the snapshot step
+  ([run 39491625114](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39491625114)).
+  The Dockerfile now fetches four Ubuntu debs by signed-metadata SHA-256 from
+  the archive, security mirror or snapshot. A hosted dependency-layer check
+  matched the complete installed package/version list, apt auto/manual state,
+  and package files and symlinks against apt
+  ([run 39493861660](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39493861660));
+  [provenance](reports/sec-ubuntu-packages-20261020.md) and full-image limits
+  are recorded separately. Hosted validation,
   full-resource checks, a fresh same-agent comparison and final publication
   remain pending.
 - `k8s_migration_1` is a VM draft using the original live-cluster scorer. Its
