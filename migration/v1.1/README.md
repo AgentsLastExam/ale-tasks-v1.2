@@ -228,6 +228,11 @@ trees, links, unreadable files, missing roots, and separate verification using
 synthetic scaffolded Tasks. This tests the combined unmerged engine changes, not
 the individual PR branches, original Task images, or full Task episodes. No
 private Task assets or credentials were used by the hosted workflow.
+Seventeen related Docker integration cases also passed against the newer
+combined engine snapshot `1d37717cef8bea3409b78607ca4b9892a6e9a5b5`
+([run 39454872985](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39454872985)).
+These likewise used synthetic Tasks and do not replace local full-resource
+validation or same-agent comparisons.
 
 For selected artifacts whose entire root is removed, ALE PR
 [#25](https://github.com/AgentsLastExam/ale/pull/25) proposes recording and
