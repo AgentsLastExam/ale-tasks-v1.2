@@ -47,15 +47,6 @@
       "sha256": "01a000ee21742bb3d79222495412b277f0eb48f815a45d514482dd867b30353f"
     },
     {
-      "destination": "image/assets/uv",
-      "source": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
-      "format": "tar.gz",
-      "member": "uv-x86_64-unknown-linux-gnu/uv",
-      "output_sha256": "fa5fc652fa5ed5b44fa8e7dda507f27975c02f59643787fd8ab4bf36f1ba7438",
-      "executable": true
-    },
-    {
       "destination": "verify/assets/cm_mapping.csv",
       "source": "gs://ale-data-public/v1.1/health_medicine/crf_sdtm_mapping_1/base/reference.7z",
       "sha256": "198383f5a3391fff33f972f849ad23fae183a53901101578207f602f49496dfc",

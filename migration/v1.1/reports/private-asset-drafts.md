@@ -36,12 +36,13 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `legal/legal_dr_fees_01` | [#25](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/25) | `713dd5d085acc0134b7f935c0523377de13a6699` |
 | `engineering/sumo_urban_am_peak_calibration` | [#26](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/26) | `11e16a11da90915ed0046d60234f6aabe9d32751` |
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
-| `life_sciences/tp53_locus_variant_histone_browser_svg` | [#60](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/60) | `c1b9348dea61b10c2d65c2839b18b4c8796187db` |
+| `life_sciences/tp53_locus_variant_histone_browser_svg` | [#62](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/62) | `e26bb0d7a24c7615b648d7cbfd34183c3c52596f` |
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
 | `legal/agora_governance_classify_instance_1` | [#54](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/54) | `94d64486408bbfa0934527251c68709c9ec4d557` |
 | `physical_sciences/molecular_structure_plausibility` | [#59](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/59) | `b2ba671d88bae1767bd6f88f29948cf446d252ae` |
 | `life_sciences/zdock_hiv_dimer_interface_scoring_v1` | [#50](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/50) | `d9654776550096a76873f34b8fba85b85ca7eb22` |
 | `health_medicine/obermeyer_bias_reproduction` | [#33](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/33) | `ab4cb121f5e6d0c1b08326cd319063c88b904922` |
+| `business_finance/ff5_public_reconstruction` | [#63](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/63) | `625185a6f4edd878b04e6f3e65aef11a54a89ee4` |
 | `computing_math/recsys_cold_start_instance_1` | [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61) | `d7055ce07ccf182e712c6d592304aba65c8971de` |
 | `computing_math/cost_optimization_1` | [#51](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/51) | `881e2e80ee56f0b48e85a2613cead8ea9cecad52` |
 | `health_medicine/nhanes_confounder_sensitivity_analysis` | [#53](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/53) | `1011942f3c8c262ab17490f180ebc0a4720c3dc1` |
@@ -60,11 +61,26 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
+TP53 draft #62 pairs with Task source `f320568`. Its Git tree retains the six
+non-Chrome objects and modes from the earlier verified draft #60 and removes the
+94 Chrome files. A test-only image using those files scored 0/1; a later build
+of the committed image failed at Ubuntu snapshot dependency installation, and a
+fresh hosted diagnostic is in progress. The six files have not yet been pulled
+at the new revision on the local machine.
+
+FF5 draft #63 pairs with Task source `f320568`. All 12 non-uv, non-Chrome files
+were reconstructed from pinned inputs and verified after a clean pull. The
+committed image passed untouched/oracle 0/1 on the 2-CPU, 8-GiB hosted runner
+([run 39433545139](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39433545139));
+the overall workflow failed because of the separate TP53 build. The reference
+oracle is a scorer fixture. Full-resource and fresh agent comparisons remain.
+
 Recsys draft #61 pairs with Task source `d9e261b`. All 14 remaining assets were
 reconstructed from pinned sources and checked after a clean pull; the image
 builds the pinned uv binary in a shared layer. The reference-copying oracle tests
-scoring, not independent solver feasibility. Final-image and fresh same-agent
-validation remain.
+scoring, not independent solver feasibility. The committed image passed 0/1 on
+a 2-CPU, 8-GiB hosted runner ([run 39432805817](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39432805817)).
+Full-resource and fresh same-agent validation remain.
 
 Drafts #50–#55 were subsequently downloaded and hash-checked with the committed
 shared-uv images. ZDOCK, cost optimization, ETL, NHANES, AGORA and Gillespie

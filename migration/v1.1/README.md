@@ -171,7 +171,11 @@ asset draft #60 passed untouched/oracle 0/1 on a 2-CPU, 8-GiB host
 ([run 39431445423](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39431445423)).
 FF5 and TP53 now build the hash-pinned Chrome package in the same reusable
 layer; each omits 94 Chrome files, totaling 363,160,873 bytes, from task asset
-staging. Fresh final-draft, full-resource and same-agent validation remain.
+staging. The committed FF5 image and private draft #63 passed 0/1 on the same
+class of runner. The committed TP53 image and private draft #62 failed to build
+at the Ubuntu snapshot dependency-installation step in that run
+([run 39433545139](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39433545139));
+the cause is under investigation. Full-resource and same-agent validation remain.
 
 The experimental arbitration source-built Python image passed a real-asset
 untouched/oracle 0/1 check on the same class of runner
@@ -2573,7 +2577,9 @@ Known migration issues under investigation:
   `ALE_V11_ENGINE_REPO` pointing to the frozen source and compatible engine.
   The 14 reconstructed non-uv assets were clean-pulled and hash-checked from
   private draft [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61).
-  A final-image check and fresh same-agent comparison remain.
+  The committed shared-uv image passed a real-asset 0/1 check on a 2-CPU, 8-GiB
+  hosted runner ([run 39432805817](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39432805817)).
+  Full-resource validation and a fresh same-agent comparison remain.
 - `cost_optimization_1` retains the original inputs and scorer and reconstructs
   the Python 3.10.12/pandas 2.3.3 runtime named by its staged helper. The source
   VM disk did not contain that helper's `.runtime` environment. Untouched/oracle
@@ -2601,8 +2607,11 @@ Known migration issues under investigation:
   original scorer's six tests pass, and the archived agent's submitted CSV scores
   1.0 as in the VM. Its image provides the historical Poppler tools and the staged
   locked Python environment. Its materializer reconstructs the original source
-  documents, pinned uv and encrypted reference mapping from hash-checked release
-  sources. A clean copy passed untouched/reference-copying oracle validation 0/1
+  documents and encrypted reference mapping from hash-checked release sources.
+  The image builds the hash-pinned uv release in a shared layer rather than
+  staging a separate 59,258,456-byte copy; synthetic materializer checks preserve
+  all non-uv assets and modes. A clean copy passed untouched/reference-copying
+  oracle validation 0/1
   (`validate-c2c79d5c`), which checks the scorer rather than independent mapping.
   A later verifier change preserves the original read-error handling while
   allowing scorer errors to propagate. Nine local original-versus-migrated
@@ -2695,8 +2704,9 @@ Known migration issues under investigation:
   Before this change, all 107 reconstructed files and symlinks matched local
   assets. Synthetic materializer checks found the remaining files, permissions
   and symlinks unchanged. Protected files were tightened to owner-only
-  permissions. The revised image still needs a real-asset build; assets have not
-  yet been published.
+  permissions. The 12 non-uv, non-Chrome files were published and clean-pulled
+  from private draft [#63](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/63),
+  and the committed image passed the reduced-resource hosted check above.
 - `sec_10k_financial_parsing` has the original 100-filing corpus, locked task
   environment, and unchanged evaluator. Untouched/oracle validation passed with
   scores 0 and 1 (`validate-7e7752f3`). A same-model diagnostic using an earlier
