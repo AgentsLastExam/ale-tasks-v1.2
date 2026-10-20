@@ -1,13 +1,27 @@
-name: tasks
-
+name: Diagnose TP53 Ubuntu snapshot image build
 on:
   push:
-    branches: [main]
-  pull_request:
-
+    branches: [validation/v11-tp53-apt-f320568-20261020]
 permissions:
   contents: read
-
 jobs:
-  check:
-    uses: AgentsLastExam/ale/.github/workflows/task-check.yml@main
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Isolate the committed public build layers
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('tasks/life_sciences/tp53_locus_variant_histone_browser_svg/image/Dockerfile').read_text()
+          marker='COPY --chown=user:user assets/input/'
+          if src.count(marker)!=1: raise SystemExit('Unexpected Dockerfile layout')
+          prefix=src.split(marker)[0]
+          if prefix.count('apt-get update')!=1 or '1d6142fbd3a9e236bf4b778fe7a37d8643a431b0ab6c5f8d1c473148b6fce478' not in prefix: raise SystemExit('Unexpected apt or Chrome layer')
+          Path('/tmp/tp53-diagnostic.Dockerfile').write_text(prefix+'\nRUN dpkg-query -W zlib1g-dev libcurl4-openssl-dev\n')
+          PY
+      - name: Build public layers with full output
+        run: docker build --progress=plain -t tp53-apt-diagnostic -f /tmp/tp53-diagnostic.Dockerfile /tmp
