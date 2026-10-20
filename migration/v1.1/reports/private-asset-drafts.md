@@ -38,6 +38,7 @@ deterministic oracle reconstruction.
 | `computing_math/paper_reproduction_instance_1` | [#27](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/27) | `9459793bfa0f4c9d0c73fd6bce306c287dc69605` |
 | `life_sciences/tp53_locus_variant_histone_browser_svg` | [#28](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/28) | `797d6c3a28418a07075d698ef0b890b2ebee3489` |
 | `computing_math/clustered_cyclic_code_circuit_level_simulation` | [#29](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/29) | `2fab0778e3a5e95a2f0e425d4b3b4f146f654656` |
+| `legal/agora_governance_classify_instance_1` | [#30](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/30) | `b4ed78916871a1d37d13b84678122f0b349a03db` |
 
 The arbitration-fee, SUMO, paper-reproduction and TP53 revisions were pulled into
 isolated checkouts with the engine fix proposed in
@@ -93,6 +94,14 @@ validated with the updated Task.
 The ranking draft's asset files are unchanged, but its Task now selects only
 the scored candidate and required inputs. The existing asset revision must be
 validated again with that updated Task and its required ALE engine changes.
+
+The AGORA draft pairs with Task source
+`3188a63cd548f2a172075b96e5c5a6e3e8626949`, whose Task files match the current
+repository. A clean pull matched all 12 pinned inputs and references and the
+deterministically generated oracle file, including executable bits. The oracle
+is a scorer-derived fixture, not an independent analysis. Earlier Docker and
+agent checks used locally staged assets; this pulled revision still needs
+container validation.
 
 The quantum circuit draft pairs with Task source
 `6e6382c94bafb0cd43e7a8fe1823c061df9a602f`. Its 25 files include six

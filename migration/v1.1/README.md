@@ -2244,7 +2244,10 @@ Known migration issues under investigation:
   (`validate-e1882cb4`). The synthetic gap in the generated probe exercises
   the original scoring gates and is not a real analysis. A fresh Codex/Astra-high
   Docker run scored 0.33111111111111113, matching the VM; see the comparison
-  report for trajectory and scoring details. Private asset publication remains.
+  report for trajectory and scoring details. A private asset draft has now been
+  pulled at its immutable revision; all 13 files matched the pinned inputs and
+  generated oracle hashes and executable bits. The pulled assets still require
+  a fresh container validation.
 - `tp53_locus_variant_histone_browser_svg` covers the release-selected `base`
   variant.
   The original input bytes and scorer are preserved; positive/negative fixtures
