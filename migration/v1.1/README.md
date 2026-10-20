@@ -2284,8 +2284,12 @@ Known migration issues under investigation:
   unrelated broken links and special files. This revision needs the combined
   engine behavior proposed in ALE PRs #24, #25, #26, #28, #32 and #33; asset
   pulls additionally need #31. Source downloads are serial to reduce I/O.
-  A clean build with the shared uv layer, full container revalidation and asset
-  publication are pending.
+  The committed shared-uv image and private draft #65 passed untouched/
+  reference-copying oracle 0/1 on a 2-CPU, 8-GiB
+  hosted runner ([run 39437059288](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39437059288)).
+  The 27 local scorer comparisons were repeated with the pulled assets; the two
+  inaccessible-link diagnostics still differ. Full-resource validation, a fresh
+  same-agent comparison and final asset publication remain.
   Capture still enumerates and copies every matching SGF, even when the original
   evaluator would select only one. In two local cases an SGF link into an
   inaccessible directory makes ALE capture fail: v1.1 scores 1 with a valid
