@@ -1236,15 +1236,21 @@ Known migration issues under investigation:
   asset publication and ALE PR #15 remain open. The historical VM agent scored
   0.126984.
 
-  The task-local materializer reconstructs the original audio, protected score
-  and hash-pinned MuseScore AppImage; its reference-derived scoring fixture is
-  kept under `oracle/`, separate from the agent image. All 12 staged files match
-  the earlier copy. A clean build passed untouched/oracle 0/1
+  The task-local materializer reconstructs the original audio and protected score;
+  its reference-derived scoring fixture is kept under `oracle/`, separate from
+  the agent image. The earlier reconstruction's 12 staged files matched the
+  earlier copy. A clean build passed untouched/oracle 0/1
   (`validate-248973fc`) with the configured visual judge and local artifact
   selection patch. This validates scoring, not independent transcription. The
-  verifier Dockerfile now mounts the 194,411,000-byte AppImage during extraction
-  instead of retaining it in an image layer. A clean rebuild and scoring
-  validation of this Dockerfile revision are still pending. The current prompt
+  verifier Dockerfile now downloads and hash-checks the 194,411,000-byte public
+  AppImage during the image build, rather than staging it as a task asset. On a
+  hosted runner, the extracted old and new runtimes matched in 3,321 paths,
+  contents, modes and ownership; the wrappers also matched. In the normal desktop
+  container, native MusicXML and MIDI exports matched byte-for-byte and both PDFs
+  had ten pages
+  ([run 39478559453](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39478559453)).
+  This does not replace a scoring run with the visual judge or a fresh agent
+  comparison. The current prompt
   restores the absolute output path in its output-file summary; it and the
   screenshot-helper adaptation still need a fresh agent comparison.
 

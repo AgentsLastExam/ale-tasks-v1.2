@@ -9,16 +9,11 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import py7zr
 
 RELEASE = "gs://ale-data-public/v1.1/visual_media/music_transcription/dorico_prelude/"
-MUSESCORE_URL = (
-    "https://github.com/musescore/MuseScore/releases/download/v4.7.5/"
-    "MuseScore-Studio-4.7.5.260831071-x86_64.AppImage"
-)
 
 
 def digest(path: Path) -> str:
@@ -74,16 +69,6 @@ def main() -> None:
         shutil.copyfile(
             image_assets / "input/task_brief.json", verify_assets / "task_brief.json"
         )
-
-        print("Downloading MuseScore verifier runtime", flush=True)
-        appimage = verify_assets / "MuseScore.AppImage"
-        with (
-            urllib.request.urlopen(MUSESCORE_URL, timeout=180) as response,
-            appimage.open("wb") as output,
-        ):
-            shutil.copyfileobj(response, output, length=1024 * 1024)
-        if digest(appimage) != manifest["musescore_sha256"]:
-            raise ValueError("MuseScore AppImage SHA-256 mismatch")
 
         print("Downloading protected reference", flush=True)
         archive_path = staging / "reference.7z"
