@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 import subprocess
-import tarfile
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import py7zr
@@ -22,9 +19,6 @@ def digest(data: bytes) -> str:
 def fetch(source: str, expected: str) -> bytes:
     if source.startswith("gs://"):
         data = subprocess.run(["gcloud", "storage", "cat", source], check=True, capture_output=True).stdout
-    elif source.startswith("https://github.com/astral-sh/uv/releases/download/"):
-        with urllib.request.urlopen(source, timeout=120) as response:
-            data = response.read()
     else:
         raise ValueError(f"Unsupported asset source: {source}")
     if digest(data) != expected:
@@ -143,13 +137,7 @@ def main() -> None:
                 raise ValueError(f"Unsafe asset destination: {destination}")
             source = asset["source"]
             data = sources[(source, asset["sha256"])]
-            if asset.get("format") == "tar.gz":
-                with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-                    member = archive.getmember(asset["member"])
-                    if not member.isfile() or (stream := archive.extractfile(member)) is None:
-                        raise ValueError("Unexpected uv archive member")
-                    data = stream.read()
-            elif asset.get("format") == "7z":
+            if asset.get("format") == "7z":
                 member = asset["member"]
                 if Path(member).name != member:
                     raise ValueError("Unexpected reference archive member")

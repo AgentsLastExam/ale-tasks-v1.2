@@ -2232,7 +2232,7 @@ Known migration issues under investigation:
   checked; the pulled assets need current-engine container validation.
 - `clustered_cyclic_code_circuit_level_simulation` retains the original scorer,
   statistical checks, and 60 circuit signatures. Its task-local materializer
-  reconstructs the original visible inputs, pinned uv binary and encrypted
+  reconstructs the original visible inputs and encrypted
   reference from release data, plus six archived source patches and two original
   source inputs for the simulation oracle. v1.1 setup overwrites the bucket's
   stale task description with the runtime prompt, which the materializer reproduces
@@ -2252,7 +2252,10 @@ Known migration issues under investigation:
   asset draft has since been pulled at its immutable revision; all 25 input,
   reference and reconstructed oracle files matched their hashes and Git
   executable bits. The current source and that revision then passed the hosted
-  full-simulation 0/1 check described above. Because Git-backed asset pulls
+  full-simulation 0/1 check described above. The image now builds the identical
+  hash-pinned uv binary in a shared layer rather than staging it as a task asset;
+  this revision needs a replacement asset draft and a new full-simulation check.
+  Because Git-backed asset pulls
   preserve executable bits but not other file
   permissions, the solver Dockerfile now restores the materializer's explicit
   modes for its 11 listed image files. A separate full-resource mode comparison
