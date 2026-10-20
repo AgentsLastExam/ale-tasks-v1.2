@@ -31,6 +31,8 @@ sys.path.insert(0, str(source))
 from ale.run.tasksets.manifest import load_tasks
 
 cases = (
+    ("business_finance/ar_full_300", "windows", False),
+    ("business_finance/ar_full_1500", "windows", False),
     ("education_info/yi_manuscript_translation_1", "windows", False),
     ("engineering/kicad_navswitch_library_integration_release_002", "windows", False),
     ("health_medicine/crf_sdtm_mapping_1", "linux", False),

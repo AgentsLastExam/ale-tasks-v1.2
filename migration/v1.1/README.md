@@ -145,7 +145,7 @@ path relocation; Obermeyer also omits one trailing blank line. The synthetic
 check stubbed the unavailable v1.1 harness and scorer imports to load its prompt.
 These comparisons do not verify the other Tasks or their staged auxiliary prompts.
 
-For the 20 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
+For the 22 tasks enumerated in `tests/selected_prompt_probe.py`, the rendered
 ALE instructions also match the original index-zero prompts after task-root
 relocation. Amber differs only in trailing newlines; the comparison renders its
 ALE template parameters before comparing. The aerospace prompt loads with a
