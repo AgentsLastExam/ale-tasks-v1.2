@@ -1006,8 +1006,14 @@ Known migration issues under investigation:
   0.999559272004648 for the release reference with all three visual checks
   passing (`uv-untouched-smoke-2`, `uv-oracle-smoke-1`). The latter is not a
   passing ALE oracle admission because the unchanged hard scorer does not give
-  this reference an exact 1. Equivalence to the original judge protocol, a
-  full-score oracle, asset publication and the shared image remain pending.
+  this reference an exact 1. Private asset
+  [draft #127](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/127)
+  has been clean-pulled and hash-checked. A local hard-scoring probe using the
+  reference images in place of Blender renders scored the fixture 1 and a
+  missing OBJ 0; it does not validate actual rendering or the visual judge.
+  Equivalence to the original judge protocol, a full-score oracle, final asset
+  publication and the shared image remain pending. The prior QEMU run used
+  earlier local assets, not this draft.
 
 - `kicad_navswitch_library_integration_release_002` is a Windows VM draft
   preserving the original project, local libraries, datasheets, launcher and

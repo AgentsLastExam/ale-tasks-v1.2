@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `visual_media/uv_reproduction` | [#127](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/127) (reference-derived oracle) | `10a142222c5565dd24464affbb178e7e055859c2` |
 | `engineering/robotics_blender_tabletop_reconstruction` | [#125](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/125) (diagnostic oracle) | `8a62b47be2b0c6fa171deadb000e4718d93aaacc` |
 | `life_sciences/spatial_transcriptomics_spatial_domain_identification` | [#124](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/124) | `2fab51efc17a703eb417c62f032c41a6eee023be` |
 | `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `416c47b0633490e4e4df11337715d45ded87a453` |
@@ -108,6 +109,19 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+UV reproduction draft #127 contains 22 non-executable files totaling 23,842,057
+bytes. The 17 reference files match the original protected reference archive
+`aaa268c64e170564e82700d718823d39d009de86eebaeda7b0e9f0336a4e094a`.
+The four oracle files are reference-derived; the OBJ changes its material
+library name and line endings. The Python runtime ZIP was rebuilt from official
+NumPy 2.1.3 and Pillow 11.1.0 wheels and checked against their 955 members; its
+SHA-256 is `4a39b0b3e27edd65e311e8a1e10b94cf7d2eb43533733701aa0f999854789fae`.
+A clean fixed-revision pull matched every path, size, SHA-256 and non-executable
+mode. With reference images standing in for Blender renders, the frozen hard
+scorer gave 1 for the fixture and 0 when the OBJ was missing. That synthetic
+render probe is not an independent solution or a Windows, Blender or live-Judge
+validation of this asset revision.
 
 Robotics tabletop draft #125 contains seven non-executable files totaling
 14,976,608 bytes: a verifier scene specification and a reference-derived
