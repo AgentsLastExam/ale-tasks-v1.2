@@ -631,7 +631,13 @@
       "task_id": "engineering/power_10kv_feeder_reliability_001",
       "source_revision": "sha256:b2e83f84567a7524051dec1bbab7c464ca43cb43c5a017fa3ffbf99b7170f05f",
       "planned_environment": "docker",
-      "status": "in_progress"
+      "status": "in_progress",
+      "astra_high_baseline": {
+        "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/engineering__power_10kv_feeder_reliability_001/v0/20261017_013258/",
+        "score": 1.0,
+        "revision": "sha256:b2e83f84567a7524051dec1bbab7c464ca43cb43c5a017fa3ffbf99b7170f05f",
+        "basis": "exact_task_revision"
+      }
     },
     {
       "task_id": "engineering/robotics_blender_tabletop_reconstruction",
@@ -829,7 +835,13 @@
       "task_id": "health_medicine/prostate_imrt_matrad_reproduction",
       "source_revision": "sha256:3e308bffe514f7a4a73aeda8b4b8509ab7fdd80ba5611767d6669a87899c79f6",
       "planned_environment": "docker",
-      "status": "in_progress"
+      "status": "in_progress",
+      "astra_high_baseline": {
+        "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/health_medicine__prostate_imrt_matrad_reproduction/v0/20261017_013258/",
+        "score": 1.0,
+        "revision": "sha256:3e308bffe514f7a4a73aeda8b4b8509ab7fdd80ba5611767d6669a87899c79f6",
+        "basis": "exact_task_revision"
+      }
     },
     {
       "task_id": "health_medicine/public_health_mask_mandate_ratio",
@@ -919,7 +931,13 @@
       "task_id": "life_sciences/amber_three_stage_mmgbsa_workflow_instance_1",
       "source_revision": "sha256:790200537a04ae24e9533f3f7b7cc385ee10082e7001f886efb75df4bd9dff14",
       "planned_environment": "docker",
-      "status": "in_progress"
+      "status": "in_progress",
+      "astra_high_baseline": {
+        "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/life_sciences__amber_three_stage_mmgbsa_workflow_instance_1/v0/20261017_013258/",
+        "score": 1.0,
+        "revision": "sha256:790200537a04ae24e9533f3f7b7cc385ee10082e7001f886efb75df4bd9dff14",
+        "basis": "exact_task_revision"
+      }
     },
     {
       "task_id": "life_sciences/cell_tracking_instance_1",
@@ -1207,7 +1225,13 @@
       "task_id": "physical_sciences/qm9_mmff94_forcefield_survey_1",
       "source_revision": "sha256:c97177aecd0d2f0b1939307f8bfd0d04cc986834b7b66628b8699f5e376f2ba8",
       "planned_environment": "windows-vm",
-      "status": "in_progress"
+      "status": "in_progress",
+      "astra_high_baseline": {
+        "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/physical_sciences__qm9_mmff94_forcefield_survey_1/v0/20261017_013258/",
+        "score": 0.99,
+        "revision": "sha256:c97177aecd0d2f0b1939307f8bfd0d04cc986834b7b66628b8699f5e376f2ba8",
+        "basis": "exact_task_revision"
+      }
     },
     {
       "task_id": "physical_sciences/silicon_bse_absorption",

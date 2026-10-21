@@ -11,6 +11,8 @@ branch. Its in-progress entries are not yet qualified for merging.
 substrate, source revisions, and available Codex / GPT-6 Astra high VM baselines.
 The Docker list is a candidate list, not proof of equivalence. All three GPU tasks
 are deferred. Status `in_progress` does not imply a Task is ready for publication.
+Additional completed historical records and incomplete runs are documented in
+[`reports/missing-astra-high-baselines-audit.md`](reports/missing-astra-high-baselines-audit.md).
 
 Each migrated Task must preserve its visible problem, initial state, dependencies,
 score gates and output semantics. Validate untouched and oracle episodes, compare
@@ -1152,7 +1154,9 @@ Known migration issues under investigation:
   It does not exercise RDKit, Windows, the shared image or artifact transport;
   the earlier QEMU run used the previous wrapper and local unsynchronized assets.
   Private draft #113 contains 23 reconstructed task assets, all checked after a
-  clean pull; the rebuilt Windows runtime still needs QEMU verification.
+  clean pull; the rebuilt Windows runtime still needs QEMU verification. A
+  later exact-revision Codex/Astra-high VM record completed with score 0.99;
+  a fresh ALE comparison remains pending.
 
 - `sa_aki_phenotyping` is a Windows VM draft preserving all 35 synthetic MIMIC
   tables and the byte-identical original exact-set scorer. The release reference
@@ -1474,14 +1478,14 @@ Known migration issues under investigation:
   A fresh Codex/Astra-high episode completed with reward 1.0;
   the original scorer recorded 81/98 points, including 10/10 for independent
   dose replay and a 25.2% gamma pass rate, which did not meet the gamma gate.
-  The agent ran 1,623 seconds and verification took 904 seconds. No comparable
-  Codex/Astra-high VM baseline is listed for this task, so this is an end-to-end
-  execution check, not a parity comparison. Private asset
+  The agent ran 1,623 seconds and verification took 904 seconds. A later
+  exact-revision Codex/Astra-high VM record also scored 1.0; comparing the
+  trajectories and scoring details remains necessary. Private asset
   [draft #93](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/93)
   was clean-pulled with all 120 files checked against the pinned hashes and
   executable bits. It includes a reference-packaging scoring fixture, not a
   freshly solved plan. Validation with this asset revision, final publication,
-  a comparable VM baseline and ALE PR #15 remain outstanding.
+  a fresh same-agent comparison and ALE PR #15 remain outstanding.
 
 - `amber_three_stage_mmgbsa_workflow_instance_1` is a Docker draft using
   the release input, AmberTools 23 conda-forge packages, original wrapper and
@@ -1506,8 +1510,9 @@ Known migration issues under investigation:
   and file-listing semantics; eleven local original-versus-migrated scoring
   cases match. A replacement private asset draft was pulled with all hashes and
   manifest executable bits checked; the current verifier passed 0/1 with that
-  draft on a reduced-resource hosted runner. No comparable v1.1 Astra-high
-  baseline is listed; full-resource and fresh same-model execution remain open.
+  draft on a reduced-resource hosted runner. A later exact-revision v1.1
+  Codex/Astra-high VM record scored 1.0; full-resource and fresh same-model
+  execution remain open.
 
 - `celegans_neuron_tracking` is a Docker draft for the release-selected 137
   recording. The 1.6 GB HDF5 input, frozen POINTS sources, runtime lock and
@@ -1866,6 +1871,8 @@ Known migration issues under investigation:
   the archived operations, but the final files and independent hashes were not
   retained. The recovery and its limits are documented in
   [`reports/ltmle-historical-recovery-audit.md`](reports/ltmle-historical-recovery-audit.md).
+  The pinned R source packages and remaining build requirements are audited in
+  [`reports/ltmle-build-readiness-audit.md`](reports/ltmle-build-readiness-audit.md).
   A valid oracle, full ALE validation and fresh model evaluation remain. Private
   [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
   contains the solver and verifier assets at revision
@@ -2433,8 +2440,8 @@ Known migration issues under investigation:
   five matching input hashes, reference and unchanged leaf-level scorer. It
   collects the input as well as output so the original input-integrity diagnostics
   can run. Untouched/oracle validation passed 0/1 (`validate-4d3f6d0b`) before
-  the later artifact selection change described above. The v1.1 inventory contains
-  no Codex/Astra-high baseline. A private asset draft has been pulled and checked;
+  the later artifact selection change described above. A later exact-revision
+  Codex/Astra-high VM record scored 1.0. A private asset draft has been pulled and checked;
   final publication and current-revision revalidation remain.
 
 - `marc_remediation_folio_overlay` uses the VM's Python 3.12.13 and original
@@ -3511,7 +3518,7 @@ Known migration issues under investigation:
   and the unmerged artifact-exclusion feature, before the later artifact
   selection change. The previous bucket's reference
   differs and is not a valid substitute. The reference-copying oracle only tests
-  scoring; no historical Codex/Astra-high VM baseline was found. The materializer
+  scoring; a later exact-revision Codex/Astra-high VM run scored 1.0. The materializer
   requires Google Cloud access and the archive password. A private asset draft has
   been pulled and checked; the hosted run above covered the later Task revision
   with reduced resources. Final publication and full-resource validation remain.
