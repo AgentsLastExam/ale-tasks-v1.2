@@ -29,7 +29,7 @@ Task changes:
   storage costs still need task-level qualification; no engine exclusion field is
   reintroduced and no new parity result is claimed for those complete environments.
 
-`historical-artifact-probes/` retains 56 probes tied to the withdrawn engine stack.
+`historical-artifact-probes/` retains 59 probes tied to the withdrawn engine stack.
 Their reports apply only to the old recorded revisions. They cannot establish
 current parity. Current tests use the single-field contract; do not implement a
 compatibility adapter that brings the removed options back.

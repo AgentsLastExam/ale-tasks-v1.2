@@ -29,7 +29,7 @@ its committed contents; that would change the original scoring behavior.
 ```bash
 ASSET_ROOT=/home/weichen/ale-overall/ale-worktrees/v11-tasks/.ale-cache/v11-etl-reconstructed/tasks/computing_math/data_pipeline_etl_instance_1
 /home/weichen/ale-overall/ale-worktrees/v11-excluded-missing-root/.venv/bin/python \
-  migration/v1.1/tests/etl_sqlite_wal_capture_probe.py \
+  migration/v1.1/historical-artifact-probes/etl_sqlite_wal_capture_probe.py \
   --asset-root "$ASSET_ROOT" \
   --source /home/weichen/ale-overall/ale-worktrees/pr-92-v1.1-qemu \
   --scratch-dir /tmp

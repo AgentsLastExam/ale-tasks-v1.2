@@ -23,7 +23,7 @@ is reference-derived, not a historical agent submission.
 ```bash
 ASSET_ROOT=/home/weichen/ale-overall/ale-worktrees/v11-tasks/.ale-cache/v11-ma-reconstructed/tasks/business_finance/legal_ma_consistency_audit_01
 /home/weichen/ale-overall/ale-worktrees/v11-excluded-missing-root/.venv/bin/python \
-  migration/v1.1/tests/legal_ma_shared_capture_probe.py \
+  migration/v1.1/historical-artifact-probes/legal_ma_shared_capture_probe.py \
   --asset-root "$ASSET_ROOT" \
   --source /home/weichen/ale-overall/ale-worktrees/pr-92-v1.1-qemu \
   --scratch-dir /tmp
