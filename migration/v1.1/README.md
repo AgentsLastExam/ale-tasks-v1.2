@@ -901,7 +901,10 @@ Known migration issues under investigation:
   1 on all 60 reference frames (`validate-e691ac46`). A fresh Codex/Astra-high
   comparison scored 0.72168 versus the historical 0.75792; see
   `reports/initial-codex-astra-high.md` for limitations. Published assets and
-  the shared image remain pending.
+  the shared image remain pending. Task-local materializers now reconstruct
+  the reference frames and Windows package ZIP from pinned sources; their
+  provenance and the untested Windows extraction change are documented in
+  [`reports/human-mesh-asset-provenance-audit.md`](reports/human-mesh-asset-provenance-audit.md).
 
 - `video_storyboard_001` stages the original film, questions and launcher. Its
   document parsing, ten-question prompt and answer normalization/scoring are
@@ -1858,10 +1861,13 @@ Known migration issues under investigation:
   is passed to ALE's configured LLM judge; its model/transport must match the
   historical judge for a meaningful comparison, and ALE's rubric protocol differs
   from the original JSON protocol. An earlier negative rerun probe using the original
-  runtime reached the candidate-failure gate. This task has no Codex/Astra-high VM
-  baseline in the manifest, and its original passing scripts are absent from the
-  v1.1 image and source checkout: a valid oracle, full ALE validation, fresh model
-  evaluation remain. Private [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
+  runtime reached the candidate-failure gate. A historical Codex/Astra-high VM
+  run at the exact task revision scored 1.0. Its scripts were reconstructed from
+  the archived operations, but the final files and independent hashes were not
+  retained. The recovery and its limits are documented in
+  [`reports/ltmle-historical-recovery-audit.md`](reports/ltmle-historical-recovery-audit.md).
+  A valid oracle, full ALE validation and fresh model evaluation remain. Private
+  [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
   contains the solver and verifier assets at revision
   `85b57898a80df18ed96b97a1593973322ddd88d7`. A clean pull matched all 275
   pinned files and executable bits. It has no oracle assets and is incomplete;

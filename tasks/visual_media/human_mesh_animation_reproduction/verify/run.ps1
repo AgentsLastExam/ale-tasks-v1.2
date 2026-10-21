@@ -1,10 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
 if (-not (Test-Path -LiteralPath $sevenZip)) { throw '7-Zip is unavailable' }
-foreach ($item in @(@('python_pkgs.7z', '.\assets'), @('reference.7z', '.\assets\reference'))) {
-    & $sevenZip x (Join-Path '.\assets' $item[0]) ('-o' + $item[1]) -y | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not extract $($item[0])" }
-}
+& $sevenZip x '.\assets\reference.7z' '-o.\assets\reference' -y | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not extract reference.7z' }
+Expand-Archive -LiteralPath '.\assets\python_pkgs.zip' -DestinationPath '.\assets' -Force
 $env:PYTHONPATH = (Resolve-Path -LiteralPath '.\assets\python_pkgs').Path
 & C:\Python312\python.exe .\verify.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
