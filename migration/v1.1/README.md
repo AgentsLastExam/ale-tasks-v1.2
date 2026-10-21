@@ -1019,7 +1019,9 @@ Known migration issues under investigation:
   reference archive like the original missing reference directories. Seven
   local comparisons use the original scorer and staged reference, including
   malformed ERC and infrastructure failures; the changed wrapper still needs
-  Windows/QEMU revalidation.
+  Windows/QEMU revalidation. Setup no longer blocks on a single fixed KiCad CLI
+  location, which the release setup and scorer do not require. The prompt and
+  seven scoring cases still match; this setup change needs Windows testing.
 
 - `Analog_Active` is a Windows VM draft for the selected variant 1. Its
   copied v1.1 helper is byte-identical, and the scorer retains the original
@@ -1602,7 +1604,12 @@ Known migration issues under investigation:
   manifest executable bits checked; the current verifier passed 0/1 with that
   draft on a reduced-resource hosted runner. A later exact-revision v1.1
   Codex/Astra-high VM record scored 1.0; full-resource and fresh same-model
-  execution remain open.
+  execution remain open. The task now permits a missing output root during
+  artifact collection, so deleting it reaches the scorer and receives the
+  original zero score rather than an artifact-transfer error. Four comparisons
+  against the frozen evaluator cover missing, empty, partial and reference
+  output through ALE capture/restore using a local sandbox substitute. This
+  revision requires ALE PR #29 and has not been revalidated in Docker.
 
 - `celegans_neuron_tracking` is a Docker draft for the release-selected 137
   recording. The 1.6 GB HDF5 input, frozen POINTS sources, runtime lock and
