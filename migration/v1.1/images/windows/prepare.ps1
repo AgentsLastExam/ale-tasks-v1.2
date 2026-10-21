@@ -22,6 +22,47 @@ foreach ($file in 'main.py', 'protocol.py', 'gui.py') {
 }
 if (-not (Test-Path -LiteralPath $DriverInstaller)) { throw 'Cua Driver installer is missing.' }
 if (-not (Test-Path -LiteralPath 'E:\agenthle')) { throw 'The v1.1 task data volume is missing.' }
+if ($RemoveReferenceArchives) {
+    # The frozen v1.1 provider extracts protected references into the direct
+    # <domain>/<task>/<variant>/reference directory. Do not delete an unknown
+    # directory automatically: stop before modifying the image so an operator
+    # can inspect and remove it on a disposable build.
+    $rootPath = 'E:\agenthle'
+    $archives = @()
+    $rootItem = Get-Item -LiteralPath $rootPath -Force
+    if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "Cannot audit task tree through a reparse point: $rootPath"
+    }
+    foreach ($domain in @(Get-ChildItem -LiteralPath $rootPath -Force)) {
+        if (($domain.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Cannot audit task tree through a reparse point: $($domain.FullName)"
+        }
+        if (-not $domain.PSIsContainer) { continue }
+        foreach ($task in @(Get-ChildItem -LiteralPath $domain.FullName -Force)) {
+            if (($task.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Cannot audit task tree through a reparse point: $($task.FullName)"
+            }
+            if (-not $task.PSIsContainer) { continue }
+            foreach ($variant in @(Get-ChildItem -LiteralPath $task.FullName -Force)) {
+                if (($variant.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    throw "Cannot audit task tree through a reparse point: $($variant.FullName)"
+                }
+                if (-not $variant.PSIsContainer) { continue }
+                foreach ($entry in @(Get-ChildItem -LiteralPath $variant.FullName -Force)) {
+                    if ($entry.Name -ieq 'reference') {
+                        throw "Inspect and remove the existing protected reference before preparing: $($entry.FullName)"
+                    }
+                    if ($entry.Name -ieq 'reference.7z') {
+                        if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $entry.PSIsContainer) {
+                            throw "Cannot remove non-regular reference archive: $($entry.FullName)"
+                        }
+                        $archives += $entry.FullName
+                    }
+                }
+            }
+        }
+    }
+}
 $python = 'C:\Python312\python.exe'
 if (-not (Test-Path -LiteralPath $python)) { throw 'Expected v1.1 Python 3.12 is missing.' }
 & $python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'
@@ -90,9 +131,10 @@ Get-NetFirewallRule -DisplayName 'ALE guestd' -ErrorAction SilentlyContinue | Re
 New-NetFirewallRule -DisplayName 'ALE guestd' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 7411 -RemoteAddress 172.30.0.1 | Out-Null
 
 if ($RemoveReferenceArchives) {
-    $archives = @(Get-ChildItem -LiteralPath 'E:\agenthle' -Recurse -File -Filter 'reference.7z')
-    foreach ($archive in $archives) { Remove-Item -LiteralPath $archive.FullName -Force }
-    Write-Host "Removed $($archives.Count) verifier reference archives from the image."
+    # Only frozen v1.1 variant-root archives are in scope. This is not a
+    # whole-image security audit and does not cover references elsewhere.
+    foreach ($archive in $archives) { Remove-Item -LiteralPath $archive -Force }
+    Write-Host "Removed $($archives.Count) variant-root reference archives from the image."
 }
 Start-ScheduledTask -TaskName 'ALE Cua Driver'
 Start-ScheduledTask -TaskName 'ALE Guestd Session'

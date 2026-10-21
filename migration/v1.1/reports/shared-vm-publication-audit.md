@@ -156,9 +156,12 @@ Real Linux and Windows QEMU trials on disposable overlays remain required.
   tasks. The sandbox must not be considered secret-safe merely because the stage
   is populated after the agent. Prove the privilege/process boundary or use an
   isolated verifier; test that a background solver cannot observe staged assets.
-- `-RemoveReferenceArchives` only targets files literally named `reference.7z`
-  under `E:\agenthle`; it is not a whole-disk or content/credential audit. The
-  historical removal of 41 archives and Linux tree name scan are partial evidence.
+- `-RemoveReferenceArchives` checks the frozen task variant roots, refuses
+  pre-existing extracted `reference` entries and relevant reparse points, and
+  removes only their direct `reference.7z` files. It does not scan other paths
+  or provide a whole-disk content/credential audit, and the updated script has
+  not been executed on Windows. The historical removal of 41 archives and Linux
+  tree name scan are partial evidence.
 - The Windows candidate has intermittent guestd readiness and retained unrelated
   task/demo trees. The Linux candidate still has unaudited software environments;
   four setup probes and name scans are not full per-task dependency coverage.
