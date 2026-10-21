@@ -343,6 +343,9 @@ The VM drafts use explicit unpublished image references:
 `ghcr.io/agentslastexam/ale-v11-linux-shared:pending`. Local qualification uses
 a separately staged Task with its own candidate disk; these placeholders must be
 replaced by published immutable images before Tasks can run from a clean checkout.
+The offline, disposable-clone Linux task-tree slimming tool and its limits are
+documented in [the Linux slimming audit](reports/linux-task-tree-slimming.md).
+Its tests use synthetic directories; it has not qualified a shared image.
 
 The original Linux path `/media/user/data/agenthle/...` is rejected by current ALE
 instruction validation. The migrated Docker tasks use literal paths in `/home/user/`;

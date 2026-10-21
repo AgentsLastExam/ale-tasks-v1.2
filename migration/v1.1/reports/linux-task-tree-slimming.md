@@ -1,0 +1,44 @@
+# Linux shared VM task-tree slimming
+
+The eight `linux-vm` tasks in the pinned inventory match the eight shared-image
+task manifests. A text audit of their migrated small scripts, configurations
+and scorers, plus their frozen v1.1 source files, found no direct reference to
+any inventory task marked `docker`. The k8s setup rewrites a historical
+`software_development/k8s_migration_1/base` launcher path to its own episode;
+that path is not an inventory Docker task ID.
+
+This does not prove dynamic dependencies are absent. In particular, the final
+scene2 image's actual launcher has not been established; an older launcher can
+use `/home/user/brain_science`, whereas a separately inspected integration image
+used relative paths. Preserve that dependency until the candidate is checked.
+The tasks also require shared runtimes outside the task tree, including
+`/opt/ale-v11-verifier-deps`, `/opt/helm-3.14.0`, `/opt/cailian-road`,
+`/opt/ale-cam`, `/opt/ale-kratos` and task-specific container images. See
+[shared-vm-publication-audit.md](shared-vm-publication-audit.md).
+
+The original candidate's slimming script has not been located, so its safety
+and repeatability cannot be established from the recorded counts alone. The
+replacement [`slim_linux_task_tree.py`](../runtime/slim_linux_task_tree.py)
+is a conservative tool for a static, offline, disposable clone with no
+concurrent changes to mounts or directories. It plans removal only for task
+directories marked `docker` in the SHA-pinned inventory; unknown, Windows and
+other tasks are retained. It lists any missing Linux VM task roots and refuses
+to apply if any are missing. It does not clean references, credentials,
+software or files elsewhere in the image.
+
+```sh
+python3 migration/v1.1/runtime/slim_linux_task_tree.py \
+  --inventory migration/v1.1/inventory.json --tree "$DISPOSABLE_TASK_TREE"
+python3 migration/v1.1/tests/test_slim_linux_task_tree.py
+```
+
+The first command only prints a plan. For an inspected disposable clone, add
+`--apply-disposable-tree "$DISPOSABLE_TASK_TREE"` with the exact absolute path
+to apply. Domain and task-root symlinks, mount boundaries from Linux mountinfo,
+special files and unavailable symlink-safe deletion cause refusal. Internal
+symlinks in a removed task are removed as links, without following targets.
+The tool checks mount boundaries before each deletion but cannot defend against
+concurrent privileged changes. Tests use synthetic directories and mock mounts;
+no candidate image was modified. An apply result is not evidence that dynamic
+dependencies, reference assets or credentials are safe, and does not make the
+image ready for publication.
