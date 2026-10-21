@@ -43,6 +43,19 @@ accept. Engine PR [#14](https://github.com/AgentsLastExam/ale/pull/14) remains
 open; its branch was merged with current main as `f516c42` and validated against
 all 20 manifests and a real molecular Task (`validate-3ee4324f`). The Task
 sources cannot run on unmodified ALE main until that functionality is available.
+On 2026-10-20, the strict task schema in ALE main
+`aa6c51df057b425288a545f2478fb67bffeead19` accepted 43 of the 119 selected
+manifests and rejected 76 because it lacks one or more migration artifact
+fields. The local combined engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`
+accepted all 119. Reproduce this schema-only check using the engine's Python:
+
+```sh
+python migration/v1.1/tests/engine_manifest_compatibility.py \
+  --engine-repo /path/to/ale-engine --list-rejected
+```
+
+Schema acceptance alone does not validate images, assets, or scoring. The
+combined engine includes unmerged changes and is not a published ALE release.
 The scope is the first (index 0) variant that ALE executes for each task; other
 source-declared variants are out of scope. See
 [`reports/variant-coverage.md`](reports/variant-coverage.md) for the release
