@@ -5,15 +5,13 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/recsys_cold_start_instance_1/base
-artifact_include_files:
-  - input/interactions.csv
-  - input/item_metadata.csv
-  - output/predictions_warm.csv
-  - output/predictions_cold.csv
-  - output/predictions_combined.csv
-  - output/evaluation_report.json
-  - output/model_config.json
+  - /home/user/recsys_cold_start_instance_1/base/input/interactions.csv
+  - /home/user/recsys_cold_start_instance_1/base/input/item_metadata.csv
+  - /home/user/recsys_cold_start_instance_1/base/output/predictions_warm.csv
+  - /home/user/recsys_cold_start_instance_1/base/output/predictions_cold.csv
+  - /home/user/recsys_cold_start_instance_1/base/output/predictions_combined.csv
+  - /home/user/recsys_cold_start_instance_1/base/output/evaluation_report.json
+  - /home/user/recsys_cold_start_instance_1/base/output/model_config.json
 verify:
   environment_mode: separate
   image: {kind: container}

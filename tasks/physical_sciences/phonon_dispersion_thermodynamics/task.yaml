@@ -5,14 +5,11 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/phonon_dispersion_thermodynamics/base
-artifact_include_files:
-  - output/diatomic_1d.npz
-  - output/dispersion_2d.npz
-  - output/dos.npz
-  - output/thermodynamics.npz
-  - output/results.json
-artifact_omit_unreadable_files: true
+  - /home/user/phonon_dispersion_thermodynamics/base/output/diatomic_1d.npz
+  - /home/user/phonon_dispersion_thermodynamics/base/output/dispersion_2d.npz
+  - /home/user/phonon_dispersion_thermodynamics/base/output/dos.npz
+  - /home/user/phonon_dispersion_thermodynamics/base/output/thermodynamics.npz
+  - /home/user/phonon_dispersion_thermodynamics/base/output/results.json
 verify:
   environment_mode: separate
   image: {kind: container}

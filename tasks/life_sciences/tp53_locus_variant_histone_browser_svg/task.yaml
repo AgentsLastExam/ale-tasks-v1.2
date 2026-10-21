@@ -5,10 +5,7 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/tp53_locus_variant_histone_browser_svg/base
-artifact_include_files:
-  - output/output.svg
-artifact_omit_unreadable_files: true
+  - /home/user/tp53_locus_variant_histone_browser_svg/base/output/output.svg
 verify:
   environment_mode: separate
   image: {kind: container}

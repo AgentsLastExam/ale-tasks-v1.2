@@ -5,14 +5,12 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: block}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/atwood_2022_measles_vaccine_reproduction/base
-artifact_include_files:
-  - output/execution_log.txt
-  - output/repair_log.json
-  - output/paper_coefficients.json
-  - output/code_coefficients.json
-  - output/coefficient_matches.csv
-  - output/verdict.json
+  - /home/user/atwood_2022_measles_vaccine_reproduction/base/output/execution_log.txt
+  - /home/user/atwood_2022_measles_vaccine_reproduction/base/output/repair_log.json
+  - /home/user/atwood_2022_measles_vaccine_reproduction/base/output/paper_coefficients.json
+  - /home/user/atwood_2022_measles_vaccine_reproduction/base/output/code_coefficients.json
+  - /home/user/atwood_2022_measles_vaccine_reproduction/base/output/coefficient_matches.csv
+  - /home/user/atwood_2022_measles_vaccine_reproduction/base/output/verdict.json
 verify:
   environment_mode: separate
   image: {kind: container}

@@ -5,9 +5,15 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 600}
 artifacts:
-  - /home/user/abm_hangzhou_metro/base/input
-  - /home/user/abm_hangzhou_metro/base/output
-artifact_excludes: [.runtime_state]
+  - /home/user/abm_hangzhou_metro/base/input/simulation_contract.md
+  - /home/user/abm_hangzhou_metro/base/input/data/afc_hangzhou.csv
+  - /home/user/abm_hangzhou_metro/base/input/gis/hangzhou_lines.json
+  - /home/user/abm_hangzhou_metro/base/input/gis/hangzhou_stations.json
+  - /home/user/abm_hangzhou_metro/base/input/network_config/station_sequence.csv
+  - /home/user/abm_hangzhou_metro/base/input/network_config/operation_parameters.json
+  - /home/user/abm_hangzhou_metro/base/output/passenger_records.csv
+  - /home/user/abm_hangzhou_metro/base/output/validation_report.txt
+  - /home/user/abm_hangzhou_metro/base/output/simulation_manifest.json
 verify:
   environment_mode: separate
   image: {kind: container}

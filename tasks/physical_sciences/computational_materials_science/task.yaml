@@ -5,11 +5,9 @@ resources: {cpus: 8, memory_mb: 32768, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 14400, verify: 300}
 artifacts:
-  - /home/user/computational_materials_science/base/output
-artifact_include_files:
-  - silicon/bandstructure.dat
-  - silicon/eqp.dat
-  - silicon/bandstructure_inteqp.png
+  - /home/user/computational_materials_science/base/output/silicon/bandstructure.dat
+  - /home/user/computational_materials_science/base/output/silicon/eqp.dat
+  - /home/user/computational_materials_science/base/output/silicon/bandstructure_inteqp.png
 verify:
   environment_mode: separate
   image: {kind: container}

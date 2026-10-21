@@ -5,15 +5,13 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/tcga_brca_deg_analysis/base
-artifact_include_files:
-  - output/sample_summary.txt
-  - output/pca_plot.png
-  - output/deg_results_all.csv
-  - output/deg_results_significant.csv
-  - output/volcano_plot.png
-  - output/benchmark_summary.csv
-  - output/run_manifest.json
+  - /home/user/tcga_brca_deg_analysis/base/output/sample_summary.txt
+  - /home/user/tcga_brca_deg_analysis/base/output/pca_plot.png
+  - /home/user/tcga_brca_deg_analysis/base/output/deg_results_all.csv
+  - /home/user/tcga_brca_deg_analysis/base/output/deg_results_significant.csv
+  - /home/user/tcga_brca_deg_analysis/base/output/volcano_plot.png
+  - /home/user/tcga_brca_deg_analysis/base/output/benchmark_summary.csv
+  - /home/user/tcga_brca_deg_analysis/base/output/run_manifest.json
 verify:
   environment_mode: separate
   image: {kind: container}

@@ -38,24 +38,24 @@ wrapper matches byte-for-byte. The remaining CT geometry Task has no match under
 these narrow rules. The audit does not establish equivalence of ALE orchestration
 wrappers, extracted-scorer imports, assets, dependencies, other source files, or
 runtime behavior.
-Six Docker drafts use `artifact_excludes`, which ALE main `aa6c51d` does not
-accept. Engine PR [#14](https://github.com/AgentsLastExam/ale/pull/14) remains
-open; its branch was merged with current main as `f516c42` and validated against
-all 20 manifests and a real molecular Task (`validate-3ee4324f`). The Task
-sources cannot run on unmodified ALE main until that functionality is available.
-On 2026-10-20, the strict task schema in ALE main
-`aa6c51df057b425288a545f2478fb67bffeead19` accepted 42 of the 119 selected
-manifests and rejected 77 because it lacks one or more migration artifact
-fields. The local combined engine `4f646e21a0f71caa35ee4bc0db8faa4b990f8897`
-accepted all 119. Reproduce this schema-only check using the engine's Python:
+The artifact contract has been simplified: Tasks declare only absolute paths or globs
+in `artifacts`. All 119 active manifests pass schema validation and task-folder loading
+against the consolidated engine worktree. This is source compatibility only, not a new
+claim of task-score equivalence. Run-level `artifacts.collect` defaults to `"none"`;
+use `--set 'artifacts.collect="host"'` for separate verifiers that need copied outputs.
+The changes and validation limits are in
+[`reports/simple-artifacts.md`](reports/simple-artifacts.md).
+
+The earlier artifact-selection probes and their reports belong to the withdrawn PR
+stack. The probes are archived in [`historical-artifact-probes/`](historical-artifact-probes/)
+and are not current tests. Existing per-task reports remain revision-specific historical
+evidence; their old field names and PR references do not describe today's task contract.
 
 ```sh
 python migration/v1.1/tests/engine_manifest_compatibility.py \
   --engine-repo /path/to/ale-engine --list-rejected
 ```
 
-Schema acceptance alone does not validate images, assets, or scoring. The
-combined engine includes unmerged changes and is not a published ALE release.
 The scope is the first (index 0) variant that ALE executes for each task; other
 source-declared variants are out of scope. See
 [`reports/variant-coverage.md`](reports/variant-coverage.md) for the release
@@ -520,7 +520,7 @@ Known migration issues under investigation:
   validation of this revision is pending; earlier validation and fresh-agent
   comparison used the previous manifest. With `ALE_V11_SOURCE_REPO` set to
   the frozen release checkout, run the probe from the engine checkout:
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/sse_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/sse_capture_probe.py`.
 
 - Basel operational risk now selects its three scored output files, and its
   wrapper returns zero for a missing reference path as the original evaluator
@@ -532,7 +532,7 @@ Known migration issues under investigation:
   pending; the earlier validations and fresh-agent comparison below used the
   previous wrapper and manifest. With `ALE_V11_SOURCE_REPO` set to the frozen
   release checkout, run the probe from the engine checkout:
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/basel_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/basel_capture_probe.py`.
 
 - Yeast colony detection selects its two scored output files and preserves a
   selected path that is a directory. Its wrapper now reproduces the original
@@ -550,7 +550,7 @@ Known migration issues under investigation:
   and wrapper is pending. Run the probe with the frozen release checkout in
   `ALE_V11_SOURCE_REPO` from an engine environment containing NumPy. Set
   `ALE_YEAST_REFERENCE_CSV` to the release reference to include the oracle case:
-  `uv run --with numpy python /path/to/ale-tasks-152/migration/v1.1/tests/yeast_capture_probe.py`.
+  `uv run --with numpy python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/yeast_capture_probe.py`.
 
 - AGORA governance classification now selects its single scored JSON file
   relative to the task root instead of collecting the entire output directory.
@@ -563,7 +563,7 @@ Known migration issues under investigation:
   manifest. Its materializer now downloads release objects serially to limit
   I/O concurrency; that revision also needs a clean rebuild. Run the probe from
   the engine checkout with `ALE_V11_SOURCE_REPO`
-  set to the frozen release checkout: `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/agora_capture_probe.py`.
+  set to the frozen release checkout: `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/agora_capture_probe.py`.
   The old local oracle file differs from the current scorer-derived probe;
   reconstruct the probe from the pinned references instead of publishing it.
 
@@ -579,7 +579,7 @@ Known migration issues under investigation:
   now downloads release objects serially to limit I/O concurrency; a clean
   reconstruction of that change is also pending. Repeat the local
   probe from the engine checkout with `ALE_V11_SOURCE_REPO` set to the frozen
-  release checkout: `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/molecular_capture_probe.py`.
+  release checkout: `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/molecular_capture_probe.py`.
 
 - The 10 kV feeder task now selects its output and the five input files used
   for the original integrity diagnostics from the task root. Eight local
@@ -660,7 +660,7 @@ Known migration issues under investigation:
   NumPy 2.5.4, not the image's pinned 1.26.4, and the copied reference tests
   scoring rather than independent solver feasibility. With materialized assets,
   set `ALE_V11_SOURCE_REPO` to the frozen v1.1 source and run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/american_option_capture_probe.py`
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/american_option_capture_probe.py`
   from an engine checkout with NumPy available.
   Ten additional A/B comparisons run its original evaluator against the live
   output and compare a simulated ALE capture/restore retaining the live inputs.
@@ -670,7 +670,7 @@ Known migration issues under investigation:
   so these checks do not demonstrate a different live Docker score. Its
   reference-copying oracle does not establish independent solver feasibility;
   full container validation remains pending. With materialized assets, set
-  `ALE_V11_SOURCE_REPO` and run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/ab_test_capture_probe.py`
+  `ALE_V11_SOURCE_REPO` and run `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/ab_test_capture_probe.py`
   from the engine checkout.
 
 - Arbitration fees and MARC collect output relative to the task root, so a
@@ -687,7 +687,7 @@ Known migration issues under investigation:
   unrelated output. Links or special files inside the submitted directory can
   still fail capture; a clean Docker validation and same-agent comparison of
   this revision remain pending. With `ALE_V11_SOURCE_REPO` and
-  `ALE_MARC_ASSET_TASK` set, run `migration/v1.1/tests/marc_capture_probe.py`
+  `ALE_MARC_ASSET_TASK` set, run `migration/v1.1/historical-artifact-probes/marc_capture_probe.py`
   from the engine checkout.
 
 - Mask mandate analysis now selects the result relative to the task root and
@@ -743,7 +743,7 @@ Known migration issues under investigation:
   regular file still fails capture, while the v1.1 evaluator returns zero.
   With
   `ALE_V11_SOURCE_REPO` set to the frozen release checkout, run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/sap_capture_probe.py`
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/sap_capture_probe.py`
   from the engine checkout. Full validation of this revision and a fresh
   same-agent comparison remain pending.
 
@@ -812,7 +812,7 @@ Known migration issues under investigation:
   paths and rejected public checks. Public-check responses were stubbed; the
   hidden rerun, Judge, and separate-container validation were not part of that
   probe; the later isolated hidden rerun is described below. Run
-  `migration/v1.1/tests/ltmle_gate_capture_probe.py` from the engine checkout
+  `migration/v1.1/historical-artifact-probes/ltmle_gate_capture_probe.py` from the engine checkout
   with `ALE_V11_SOURCE_REPO` pointing to the frozen release.
 
 - Cell tracking and MERFISH now capture the solver's current `t000.tif` and
@@ -1411,7 +1411,7 @@ Known migration issues under investigation:
   evaluator directly from the inventory's locked Git commit; all 15 synthetic
   comparisons matched again using a local combined artifact engine. With
   `ALE_V11_SOURCE_REPO` pointing to a repository containing that commit, run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/idp_capture_probe.py`
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/idp_capture_probe.py`
   from the engine checkout. Full Docker validation of this revision, image
   publication, and a same-model comparison remain outstanding.
 
@@ -1851,7 +1851,7 @@ Known migration issues under investigation:
   combined artifact engine. Set `ALE_V11_WSI_ASSET_TASK` to a task directory
   containing the small oracle and verifier assets, and `ALE_V11_SOURCE_REPO` to
   a repository containing that commit, then run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/wsi_center_capture_probe.py`
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/wsi_center_capture_probe.py`
   from the engine checkout.
   The materializer can also reuse a local input tree, with explicit same-filesystem
   hard-link opt-in to avoid copying the 3.04 GiB slide; see `image/README.source.md`.
@@ -2166,7 +2166,7 @@ Known migration issues under investigation:
   historical prediction and retained Docker prediction match at 1, 0 and
   0.55006 respectively; four invalid or missing candidates also match. The
   session is a local substitute and the historical CSV is reconstructed, not
-  retained from the original VM. See `tests/nsclc_capture_probe.py` for its
+  retained from the original VM. See `historical-artifact-probes/nsclc_capture_probe.py` for its
   required locally available assets and predictions.
 
 - `silicon_bse_absorption` and `mose2_bse_absorption_soc` are independent Docker
@@ -2300,7 +2300,7 @@ Known migration issues under investigation:
   comparison of this manifest revision are pending; the runs above used the
   previous artifact manifest. Run the probe from that engine checkout with
   `ALE_V11_SOURCE_REPO` pointing to the frozen release:
-  `uv run --with numpy==1.26.4 --with pandas==2.3.3 python /path/to/ale-tasks-152/migration/v1.1/tests/climate_capture_probe.py`.
+  `uv run --with numpy==1.26.4 --with pandas==2.3.3 python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/climate_capture_probe.py`.
   The separate verifier does not reproduce solver-side runtime changes: the
   original executes the solver's wrapper using `uv run --frozen`, whereas this
   draft scores in a separate environment. The offline synthetic
@@ -2401,7 +2401,7 @@ Known migration issues under investigation:
   verifier image uses 2.4.4. Selection and missing-root capture require ALE
   PRs #15 and #25. Full container validation of the new manifest and a fresh
   same-agent comparison remain pending. Run
-  `migration/v1.1/tests/phonon_capture_probe.py` from an ALE engine containing
+  `migration/v1.1/historical-artifact-probes/phonon_capture_probe.py` from an ALE engine containing
   PR #32 with `ALE_V11_SOURCE_REPO` set to the frozen source and
   `ALE_V11_SCIENTIFIC_SITE_PACKAGES` to a NumPy installation.
 
@@ -2467,7 +2467,7 @@ Known migration issues under investigation:
   Full-resource validation, a fresh Codex run and final publication remain. To
   repeat the local comparisons with
   `ALE_V11_SOURCE_REPO` set, use the combined engine changes and run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/ranking_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/ranking_capture_probe.py`.
 
 - The v1.1 published task data and VM contain the selected `base` variant for
   `mp_checkpoint_consolidation_v2` and `obermeyer_bias_reproduction`. Other
@@ -2490,7 +2490,7 @@ Known migration issues under investigation:
   payload. These use pinned release fixtures and a local Sandbox substitute, not
   Docker or an independent solver; they require ALE PRs #15, #25 and #26. With
   `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` pointing to the frozen source
-  and combined engine, run `python migration/v1.1/tests/obermeyer_capture_probe.py`
+  and combined engine, run `python migration/v1.1/historical-artifact-probes/obermeyer_capture_probe.py`
   with the staged assets. Candidate-controlled column names and patient IDs can
   make the original diagnostic exceed ALE's 64 KiB limit; the wrapper now
   preserves the score and records a truncation marker in that case. Three local
@@ -2878,7 +2878,7 @@ Known migration issues under investigation:
   The hosted full-simulation check exercised this revision with reduced
   resources. With `ALE_V11_SOURCE_REPO` pointing to
   the frozen release, run the probe from that engine checkout:
-  `uv run --with stim==1.15.0 --with scipy==1.18.1 --with numpy==2.5.4 python /path/to/ale-tasks-152/migration/v1.1/tests/qec_capture_probe.py`.
+  `uv run --with stim==1.15.0 --with scipy==1.18.1 --with numpy==2.5.4 python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/qec_capture_probe.py`.
   A second offline probe replays the 63 hash-pinned scored files from
   `validate-38db2b96`, including its actual 300,000-shot results and 60 circuits,
   through the original evaluator and ALE's selected capture/restore. Both score
@@ -2935,7 +2935,7 @@ Known migration issues under investigation:
   including screenshots, are not retained. To run the 29 comparisons and
   snapshot contract checks, set `ALE_V11_SOURCE_REPO` to the
   frozen source and `ALE_GO_ASSET_TASK` to a materialized copy, then run
-  `migration/v1.1/tests/go_capture_probe.py` with `sgfmill` and the combined
+  `migration/v1.1/historical-artifact-probes/go_capture_probe.py` with `sgfmill` and the combined
   engine changes. The probe checks the two protected SGF hashes and uses a
   local Sandbox substitute, not Docker.
   The original task also documents that the
@@ -3123,7 +3123,7 @@ Known migration issues under investigation:
   staging; Git does not preserve those non-executable permission bits. With
   `ALE_V11_SOURCE_REPO` and `ALE_ZDOCK_VALIDATION_RUN` pointing to
   the frozen source and prior run, use the engine checkout to run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/zdock_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/zdock_capture_probe.py`.
 - `atwood_2022_measles_vaccine_reproduction` retains the original inputs,
   evaluator, PDF/OCR tools and both Python environments. Its oracle reconstructs
   the archived analysis, extracts the replication package, runs OCR and computes
@@ -3159,7 +3159,7 @@ Known migration issues under investigation:
   which can differ from the original. This revision requires ALE PRs #15 and #25;
   its full-resource Docker validation is pending. With
   `ALE_V11_SOURCE_REPO` and `ALE_ATWOOD_VALIDATION_RUN` pointing to the frozen source and the earlier run,
-  use that engine checkout to run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/atwood_capture_probe.py`.
+  use that engine checkout to run `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/atwood_capture_probe.py`.
 - `causal_ihdp_ite_estimation_6a_v1` restores the original offline wheelhouse,
   wrapper, data and scorer. A separate verifier reruns the submitted prediction
   script against the hidden test as the unprivileged agent; gold outcomes stay in
@@ -3200,7 +3200,7 @@ Known migration issues under investigation:
   NumPy 1.26.4 and pandas 2.2.3. Full Docker validation of this revision remains
   pending, and it requires ALE PRs #14 and #29. To reproduce, point
   `ALE_V11_SOURCE_REPO` at the frozen source, `ALE_V11_TASK_ASSET_ROOT` at a
-  materialized task, and run `migration/v1.1/tests/ihdp_capture_probe.py` from
+  materialized task, and run `migration/v1.1/historical-artifact-probes/ihdp_capture_probe.py` from
   the ALE engine environment with the scientific dependencies installed.
 - `k8s_payment_api_root_cause_analysis` retains the four incident inputs and the
   original scorer. The separate verifier captures the solver's evidence files,
@@ -3251,7 +3251,7 @@ Known migration issues under investigation:
   same-agent comparison remain.
   Fifteen synthetic local source, verifier and artifact-capture comparisons
   matched for full and partial credit, missing, malformed and linked inputs.
-  `tests/privacy_capture_probe.py` reads the evaluator and scorer directly from
+  `historical-artifact-probes/privacy_capture_probe.py` reads the evaluator and scorer directly from
   the frozen source commit; it does not exercise the actual container.
 - `scene2_resample` is a Linux VM draft that retains the original scorer,
   staged inputs and Slicer 5.0.3 container. A local QEMU probe starts the Slicer
@@ -3315,7 +3315,7 @@ Known migration issues under investigation:
   See `reports/etl-sqlite-wal-capture-boundary.md`. These tests use ALE PRs #15
   and #25 and a local Sandbox test double, not a
   full container run. With `ALE_V11_SOURCE_REPO` set to the frozen release
-  checkout, run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/etl_capture_probe.py`
+  checkout, run `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/etl_capture_probe.py`
   from the engine checkout. The hosted pilot above covered the later artifact
   selection and shared uv layer; full-resource validation and a fresh same-agent
   run remain.
@@ -3341,7 +3341,7 @@ Known migration issues under investigation:
   missing root needs PR #25. The hosted validation above uses the combined engine
   snapshot; those engine changes are not yet on ALE main. To
   repeat, set `ALE_V11_SOURCE_REPO` to the frozen release checkout and run
-  `migration/v1.1/tests/mask_capture_probe.py` from the ALE engine environment.
+  `migration/v1.1/historical-artifact-probes/mask_capture_probe.py` from the ALE engine environment.
 - `nhanes_confounder_sensitivity_analysis` retains the original input bytes,
   locked Python environment and weighted scorer. Untouched/oracle validation
   passed 0/1 (`validate-c5ae4bc6`). The historical agent's reconstructed analysis
@@ -3357,7 +3357,7 @@ Known migration issues under investigation:
   scorer-failure cases. The tests use ALE PRs #15 and #25 and a local Sandbox
   test double, not a full container run. With `ALE_V11_SOURCE_REPO` set to the
   frozen release checkout, run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/nhanes_capture_probe.py`
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/nhanes_capture_probe.py`
   from the engine checkout. The hosted pilot above covered the later artifact
   selection and shared uv layer; full-resource validation and a new same-agent
   run remain.
@@ -3382,7 +3382,7 @@ Known migration issues under investigation:
   the scorer functions and constants are checked against the frozen source. These
   use synthetic data and a local Sandbox substitute, not a Docker run or the real
   input and reference bytes. They require ALE's selected-file artifact support.
-  Run `tests/recsys_capture_probe.py` with `ALE_V11_SOURCE_REPO` and
+  Run `historical-artifact-probes/recsys_capture_probe.py` with `ALE_V11_SOURCE_REPO` and
   `ALE_V11_ENGINE_REPO` pointing to the frozen source and compatible engine.
   The 14 reconstructed non-uv assets were clean-pulled and hash-checked from
   private draft [#61](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/61).
@@ -3496,7 +3496,7 @@ Known migration issues under investigation:
   Full-resource Docker revalidation is pending. To
   repeat the local probe, set `ALE_V11_SOURCE_REPO` to the frozen release
   checkout and `ALE_V11_TP53_REFERENCE` to the pinned `expected_view.json`,
-  then run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/tp53_capture_probe.py`
+  then run `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/tp53_capture_probe.py`
   from the engine checkout.
 - `ff5_public_reconstruction` passed untouched/oracle validation before the
   latest image change. Its diagnostic Codex run and historical run both scored 0
@@ -3545,7 +3545,7 @@ Known migration issues under investigation:
   requires ALE PRs #15, #24 and #25. Full-resource validation, final asset
   publication and a fresh agent comparison remain open. With `ALE_V11_SOURCE_REPO`
   pointing to the frozen release, run the local probe from the engine checkout:
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/sec_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/sec_capture_probe.py`.
   Its Dockerfile now creates and owns the task directories before copying the
   corpus, avoiding a recursive ownership change over approximately 1 GB of
   already owned files. The staged image assets have no symlinks, hard-link groups
@@ -3666,7 +3666,7 @@ Known migration issues under investigation:
   Full-resource validation, final asset publication and a fresh same-agent
   comparison remain. With `ALE_V11_SOURCE_REPO` pointing to the
   frozen release, run the local probe from the engine checkout:
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/cell_translocation_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/cell_translocation_capture_probe.py`.
 - `aerobics_wc2026_portugal_trio_difficulty_scoring` uses its original video,
   rulebook, workbook scorer and reference, with VM-matched FFmpeg, VLC and Calc
   versions. Its task-local materializer restores all four solver files and the
@@ -3719,7 +3719,7 @@ Known migration issues under investigation:
   unreadable selected file, preserving the original zero score. This uses a local
   Sandbox substitute; the hosted 0/1 check is not a fresh agent run. With
   `ALE_V11_SOURCE_REPO` set to the frozen source and the pinned Task assets
-  pulled, run `migration/v1.1/tests/audience_capture_probe.py` from the ALE
+  pulled, run `migration/v1.1/historical-artifact-probes/audience_capture_probe.py` from the ALE
   environment. `ALE_V11_AUDIENCE_ASSETS` can point to a separate asset directory.
 - `sse_northbound_programmatic_trading_01` reconstructs its document corpus
   and protected evaluator inputs from hash-pinned original bucket objects. A
@@ -3811,7 +3811,7 @@ Known migration issues under investigation:
   substitute, not Docker. Selected-file and
   missing-root capture require ALE PRs #15 and #25. With `ALE_V11_SOURCE_REPO`
   and `ALE_V11_ENGINE_REPO` pointing to the frozen source and combined engine,
-  run `python migration/v1.1/tests/cfr_capture_probe.py` with staged assets.
+  run `python migration/v1.1/historical-artifact-probes/cfr_capture_probe.py` with staged assets.
 - `exact_diag_heisenberg_j1j2` reconstructs its specification and protected
   reference datasets from hash-pinned original bucket objects. A clean Task copy
   passed Docker validation with untouched 0 and reference-copying oracle 1
@@ -3841,7 +3841,7 @@ Known migration issues under investigation:
   references as scoring fixtures and a local Sandbox substitute, not Docker or
   an independent solver. With `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO`
   pointing to the frozen source and combined engine, respectively, run
-  `python migration/v1.1/tests/particle_filter_capture_probe.py` with the staged
+  `python migration/v1.1/historical-artifact-probes/particle_filter_capture_probe.py` with the staged
   assets. Revalidation, authorized Google Cloud access and private ALE asset
   publication remain necessary.
 - `phonon_dispersion_thermodynamics` reconstructs its problem specification,
@@ -3901,7 +3901,7 @@ Known migration issues under investigation:
   With `ALE_V11_SOURCE_REPO`, `ALE_FLUSIGHT_VALIDATION_RUN` and
   `ALE_FLUSIGHT_HISTORICAL_OUTPUT` pointing to the frozen source and prior
   fixtures, use the engine checkout to run
-  `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/flusight_capture_probe.py`.
+  `uv run python /path/to/ale-tasks-152/migration/v1.1/historical-artifact-probes/flusight_capture_probe.py`.
   A private asset draft has been pulled and checked; final publication and a
   fresh agent comparison remain necessary.
 - `ct_geometry_calibration_catphan` reconstructs its original inputs and

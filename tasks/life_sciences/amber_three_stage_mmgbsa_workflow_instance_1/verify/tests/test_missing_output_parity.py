@@ -19,7 +19,6 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from ale.core.errors import ArtifactTransferError
 from ale.core.sandbox import OperatingSystem
 from ale.run.episode import _Artifacts
 
@@ -84,8 +83,15 @@ class Sandbox:
         process = await asyncio.create_subprocess_exec(
             *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
-        stdout, stderr = await asyncio.wait_for(process.communicate(), 30)
-        return SimpleNamespace(ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode())
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+        if sink := _kwargs.get("output_sink"):
+            await sink("stdout", stdout)
+            await sink("stderr", stderr)
+        return SimpleNamespace(ok=process.returncode == 0,
+                               stdout=stdout.decode(errors="replace"), stderr=stderr.decode())
+
+    async def write_file(self, path, data, **_kwargs):
+        Path(path).write_bytes(data)
 
     async def download_dir(self, source, destination):
         shutil.copytree(source, destination, dirs_exist_ok=True)
@@ -118,20 +124,14 @@ def test_scores_match_after_capture(tmp_path, monkeypatch, case, expected):
     async def compare():
         score = (await original["evaluate"](SimpleNamespace(metadata=meta), sandbox))[0]
         assert score == expected
-        if case == "missing_output":
-            with pytest.raises(ArtifactTransferError):
-                await _Artifacts(tmp_path / "without-opt-in").collect(sandbox, str(output), "output")
         manifest = yaml.safe_load((TASK / "task.yaml").read_text())
         assert manifest["artifacts"] == [
             "/home/user/amber_three_stage_mmgbsa_workflow_instance_1/base/output"
         ]
         sink = _Artifacts(tmp_path / "run")
-        await sink.collect(sandbox, str(output), "output", allow_missing=manifest["artifact_allow_missing"])
+        await sink.collect(sandbox, str(output), "output")
         if output.exists():
             shutil.rmtree(output)
-        else:
-            output.mkdir(parents=True)
-            (output / "stale").touch()
         await sink.restore(sandbox)
         if case == "missing_output":
             assert not output.exists()

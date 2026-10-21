@@ -5,11 +5,8 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/ct_geometry_calibration_catphan/instance_1
-artifact_include_files:
-  - output/reconstructed_calibrated.npy
-  - output/geometry_calibrated.json
-artifact_preserve_file_directories: true
+  - /home/user/ct_geometry_calibration_catphan/instance_1/output/reconstructed_calibrated.npy
+  - /home/user/ct_geometry_calibration_catphan/instance_1/output/geometry_calibrated.json
 verify:
   environment_mode: separate
   image: {kind: container}

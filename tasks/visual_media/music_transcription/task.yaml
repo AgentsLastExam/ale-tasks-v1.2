@@ -5,14 +5,12 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 18000, verify: 1800}
 artifacts:
-  - /home/user/music_transcription/dorico_prelude/output
-artifact_include_files:
-  - transcription.pdf
-  - transcription.mid
-  - transcription.musicxml
-  - transcription.mscz
-  - transcription.mscx
-  - overview.png
+  - /home/user/music_transcription/dorico_prelude/output/transcription.pdf
+  - /home/user/music_transcription/dorico_prelude/output/transcription.mid
+  - /home/user/music_transcription/dorico_prelude/output/transcription.musicxml
+  - /home/user/music_transcription/dorico_prelude/output/transcription.mscz
+  - /home/user/music_transcription/dorico_prelude/output/transcription.mscx
+  - /home/user/music_transcription/dorico_prelude/output/overview.png
 verify:
   environment_mode: separate
   image: {kind: container}

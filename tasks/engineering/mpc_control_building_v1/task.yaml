@@ -5,9 +5,21 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/mpc_control_building_v1/base/input
-  - /home/user/mpc_control_building_v1/base/output
-artifact_excludes: [runtime_env/.venv, .venv, .uv_cache]
+  - /home/user/mpc_control_building_v1/base/input/SFH.idf
+  - /home/user/mpc_control_building_v1/base/input/Denver_current_TMY.epw
+  - /home/user/mpc_control_building_v1/base/input/task_spec.json
+  - /home/user/mpc_control_building_v1/base/input/benchmark_driver.py
+  - /home/user/mpc_control_building_v1/base/input/controller.py
+  - /home/user/mpc_control_building_v1/base/input/canonical_baseline.csv
+  - /home/user/mpc_control_building_v1/base/output/baseline_data.csv
+  - /home/user/mpc_control_building_v1/base/output/mpc_energy_saving_data.csv
+  - /home/user/mpc_control_building_v1/base/output/mpc_demand_response_data.csv
+  - /home/user/mpc_control_building_v1/base/output/mpc_actions_energy_saving.csv
+  - /home/user/mpc_control_building_v1/base/output/mpc_actions_demand_response.csv
+  - /home/user/mpc_control_building_v1/base/output/rc_log_energy_saving.json
+  - /home/user/mpc_control_building_v1/base/output/rc_log_demand_response.json
+  - /home/user/mpc_control_building_v1/base/output/metrics_comparison.csv
+  - /home/user/mpc_control_building_v1/base/output/results_summary.json
 verify:
   environment_mode: separate
   image: {kind: container}

@@ -5,12 +5,9 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/american_option_pricing_ls/base
-artifact_include_files:
-  - output/results.json
-  - output/exercise_boundary_tier2.npy
-  - output/option_solver.py
-artifact_preserve_file_directories: true
+  - /home/user/american_option_pricing_ls/base/output/results.json
+  - /home/user/american_option_pricing_ls/base/output/exercise_boundary_tier2.npy
+  - /home/user/american_option_pricing_ls/base/output/option_solver.py
 metadata:
   tags: [v1.1, business-finance]
   network_justification: Preserve the original Linux VM's network access for the solver.

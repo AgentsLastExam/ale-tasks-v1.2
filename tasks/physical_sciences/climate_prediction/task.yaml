@@ -5,16 +5,13 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/climate_prediction/base
-artifact_include_files:
-  - input/metadata.json
-  - output/processed/train_inputs.npy
-  - output/processed/train_outputs.npy
-  - output/processed/test_inputs.npy
-  - output/processed/metadata.json
-  - output/processed/test_predictions.npy
-  - output/submissions/kaggle_submission.csv
-artifact_preserve_file_directories: true
+  - /home/user/climate_prediction/base/input/metadata.json
+  - /home/user/climate_prediction/base/output/processed/train_inputs.npy
+  - /home/user/climate_prediction/base/output/processed/train_outputs.npy
+  - /home/user/climate_prediction/base/output/processed/test_inputs.npy
+  - /home/user/climate_prediction/base/output/processed/metadata.json
+  - /home/user/climate_prediction/base/output/processed/test_predictions.npy
+  - /home/user/climate_prediction/base/output/submissions/kaggle_submission.csv
 verify:
   environment_mode: separate
   image: {kind: container}

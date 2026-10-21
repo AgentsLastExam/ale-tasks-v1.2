@@ -8,7 +8,6 @@ network: {mode: open}
 timeouts: {setup: 180, agent: 7200, verify: 750}
 artifacts:
   - /home/user/bpmn_category_governance_restructuring_l3/base/output
-artifact_allow_missing: true
 metadata:
   tags: [v1.1, business-finance, pending-shared-vm-image]
   network_justification: The original task deploys and exercises its Flowable stack in the VM.

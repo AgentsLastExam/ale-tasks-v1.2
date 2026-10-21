@@ -5,12 +5,10 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 28800, verify: 300}
 artifacts:
-  - /home/user/gillespie_gene_regulatory_network/base
-artifact_include_files:
-  - output/tier1_results.json
-  - output/tier2_results.json
-  - output/tier3_results.json
-  - output/gillespie_solver.py
+  - /home/user/gillespie_gene_regulatory_network/base/output/tier1_results.json
+  - /home/user/gillespie_gene_regulatory_network/base/output/tier2_results.json
+  - /home/user/gillespie_gene_regulatory_network/base/output/tier3_results.json
+  - /home/user/gillespie_gene_regulatory_network/base/output/gillespie_solver.py
 metadata:
   tags: [v1.1, physical-sciences]
   network_justification: Preserve the original Linux VM's network access.

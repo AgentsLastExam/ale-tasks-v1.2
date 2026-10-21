@@ -5,16 +5,14 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/WGS_Variant_Calling/base
-artifact_include_files:
-  - output/region_R1_fastqc.html
-  - output/region_R2_fastqc.html
-  - output/multiqc_report.html
-  - output/flagstat.txt
-  - output/duplication_metrics.txt
-  - output/variants.filtered.vcf.gz
-  - output/variants.filtered.vcf.gz.tbi
-  - output/rtg_summary.csv
+  - /home/user/WGS_Variant_Calling/base/output/region_R1_fastqc.html
+  - /home/user/WGS_Variant_Calling/base/output/region_R2_fastqc.html
+  - /home/user/WGS_Variant_Calling/base/output/multiqc_report.html
+  - /home/user/WGS_Variant_Calling/base/output/flagstat.txt
+  - /home/user/WGS_Variant_Calling/base/output/duplication_metrics.txt
+  - /home/user/WGS_Variant_Calling/base/output/variants.filtered.vcf.gz
+  - /home/user/WGS_Variant_Calling/base/output/variants.filtered.vcf.gz.tbi
+  - /home/user/WGS_Variant_Calling/base/output/rtg_summary.csv
 verify:
   environment_mode: separate
   image: {kind: container}

@@ -14,7 +14,7 @@ def main():
         output = {}
         if OUTPUT.is_dir():
             for path in OUTPUT.iterdir():
-                if path.is_file():
+                if path.is_file() and not path.is_symlink():
                     # The v1.1 evaluator splits the find output into lines,
                     # strips each name, then reads that name from output/.
                     for line in path.name.splitlines():

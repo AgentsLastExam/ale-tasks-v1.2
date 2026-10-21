@@ -5,9 +5,7 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/wsi_tumor_localization_1/center_point
-artifact_include_files:
-  - output/prediction.json
+  - /home/user/wsi_tumor_localization_1/center_point/output/prediction.json
 verify:
   environment_mode: separate
   image: {kind: container}

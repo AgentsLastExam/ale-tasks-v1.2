@@ -32,3 +32,6 @@ RUN chmod 0755 /home/user/go_game_reconstruction_1/base/software/sabaki-v0.52.2-
     && uv venv --python 3.14.3 /opt/cua-server/.venv \
     && uv pip install --python /opt/cua-server/.venv/bin/python numpy==2.4.4 pandas==3.0.2 Pillow==12.2.0 python-xlib==0.33 \
     && chown -R user:user /opt/cua-server/.venv /home/user/.cache/uv /home/user/.local
+
+# The shared verifier uses the same pinned SGF parser as the former verifier image.
+RUN python3 -m pip install --no-cache-dir sgfmill==1.1.1

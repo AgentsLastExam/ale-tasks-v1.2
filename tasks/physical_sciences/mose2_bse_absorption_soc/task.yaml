@@ -5,12 +5,10 @@ resources: {cpus: 16, memory_mb: 65536, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 14400, verify: 300}
 artifacts:
-  - /home/user/mose2_bse_absorption_soc/base/output
-artifact_include_files:
-  - MoSe2_bands.dat.gnu
-  - MoSe2_bands.png
-  - absorption_eh.dat
-  - exciton_absorption_spectra_avg.png
+  - /home/user/mose2_bse_absorption_soc/base/output/MoSe2_bands.dat.gnu
+  - /home/user/mose2_bse_absorption_soc/base/output/MoSe2_bands.png
+  - /home/user/mose2_bse_absorption_soc/base/output/absorption_eh.dat
+  - /home/user/mose2_bse_absorption_soc/base/output/exciton_absorption_spectra_avg.png
 verify:
   environment_mode: separate
   image: {kind: container}

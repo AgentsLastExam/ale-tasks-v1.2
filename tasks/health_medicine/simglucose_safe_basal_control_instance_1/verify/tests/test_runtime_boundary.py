@@ -63,8 +63,15 @@ class LocalSession:
         process = await asyncio.create_subprocess_exec(
             *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
-        stdout, stderr = await process.communicate()
-        return SimpleNamespace(ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode())
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+        if sink := _kwargs.get("output_sink"):
+            await sink("stdout", stdout)
+            await sink("stderr", stderr)
+        return SimpleNamespace(ok=process.returncode == 0,
+                               stdout=stdout.decode(errors="replace"), stderr=stderr.decode())
+
+    async def write_file(self, path, data, **_kwargs):
+        Path(path).write_bytes(data)
 
     async def download_dir(self, source, destination):
         import shutil
@@ -165,8 +172,7 @@ def test_launcher_missing_runtime_files(tmp_path, monkeypatch, missing, mode):
         sink = _Artifacts(tmp_path / "artifacts")
         sandbox = LocalSession()
         for directory in ("input", "output"):
-            await sink.collect(sandbox, str(base / directory), directory,
-                               excludes=(".venv", "__pycache__", ".cache"), allow_missing=True)
+            await sink.collect(sandbox, str(base / directory), directory)
         await sink.restore(sandbox)
         assert (runtime / "pyproject.toml").exists() == (missing != "pyproject.toml")
         assert (runtime / "uv.lock").exists() == (missing != "uv.lock")

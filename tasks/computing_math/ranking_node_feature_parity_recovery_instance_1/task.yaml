@@ -5,17 +5,10 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 240, agent: 7200, verify: 600}
 artifacts:
-  - /home/user/ranking_node_feature_parity_recovery_instance_1/base
-artifact_include_files:
-  - output/safe_recover.py
-  - input/instruction.md
-artifact_preserve_file_directories: true
-artifact_omit_unreadable_files: true
-artifact_include_directories:
-  - input/runtime_env
-  - input/workspace_seed.tar.gz
-artifact_include_regular_files:
-  - {path: input, pattern: workspace_seed.tar.gz, follow_symlinks: true, unreadable: empty}
+  - /home/user/ranking_node_feature_parity_recovery_instance_1/base/output/safe_recover.py
+  - /home/user/ranking_node_feature_parity_recovery_instance_1/base/input/instruction.md
+  - /home/user/ranking_node_feature_parity_recovery_instance_1/base/input/runtime_env
+  - /home/user/ranking_node_feature_parity_recovery_instance_1/base/input/workspace_seed.tar.gz
 verify:
   environment_mode: separate
   image: {kind: container}

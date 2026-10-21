@@ -5,12 +5,10 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 3600}
 artifacts:
-  - /home/user/celegans_neuron_tracking/137
-artifact_include_files:
-  - output/137.h5
-  - input/137.h5
-  - input/runtime_env/pyproject.toml
-  - input/runtime_env/uv.lock
+  - /home/user/celegans_neuron_tracking/137/output/137.h5
+  - /home/user/celegans_neuron_tracking/137/input/137.h5
+  - /home/user/celegans_neuron_tracking/137/input/runtime_env/pyproject.toml
+  - /home/user/celegans_neuron_tracking/137/input/runtime_env/uv.lock
 verify:
   environment_mode: separate
   image: {kind: container}

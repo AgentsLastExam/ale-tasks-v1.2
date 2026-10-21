@@ -5,9 +5,7 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/internal_employee_agent_instance_1/base
-artifact_include_files:
-  - output/results.json
+  - /home/user/internal_employee_agent_instance_1/base/output/results.json
 metadata:
   tags: [v1.1, business-finance]
   network_justification: Preserve the original Linux VM's network access.

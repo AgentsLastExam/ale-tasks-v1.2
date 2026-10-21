@@ -5,9 +5,7 @@ resources: {cpus: 16, memory_mb: 65536, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/limited_angle_ct_dps_reconstruction/base
-artifact_include_files:
-  - output/reconstruction.npy
+  - /home/user/limited_angle_ct_dps_reconstruction/base/output/reconstruction.npy
 verify:
   environment_mode: separate
   image: {kind: container}

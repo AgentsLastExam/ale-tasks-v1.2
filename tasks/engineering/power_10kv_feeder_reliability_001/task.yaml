@@ -5,15 +5,12 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/power_10kv_feeder_reliability_001/base
-artifact_include_files:
-  - output/reliability_indices.json
-  - input/gis.null.xml
-  - input/gis.null.svg
-  - input/params.json
-  - input/pyproject.toml
-  - input/uv.lock
-artifact_preserve_file_directories: true
+  - /home/user/power_10kv_feeder_reliability_001/base/output/reliability_indices.json
+  - /home/user/power_10kv_feeder_reliability_001/base/input/gis.null.xml
+  - /home/user/power_10kv_feeder_reliability_001/base/input/gis.null.svg
+  - /home/user/power_10kv_feeder_reliability_001/base/input/params.json
+  - /home/user/power_10kv_feeder_reliability_001/base/input/pyproject.toml
+  - /home/user/power_10kv_feeder_reliability_001/base/input/uv.lock
 verify:
   environment_mode: separate
   image: {kind: container}

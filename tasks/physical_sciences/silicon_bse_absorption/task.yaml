@@ -5,17 +5,15 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/silicon_bse_absorption/base/output
-artifact_include_files:
-  - bandstructure.dat
-  - eqp.dat
-  - eqp_q.dat
-  - absorption_eh.dat
-  - absorption_noeh.dat
-  - eigenvalues.dat
-  - eigenvalues_noeh.dat
-  - bandstructure_inteqp.png
-  - absorption.png
+  - /home/user/silicon_bse_absorption/base/output/bandstructure.dat
+  - /home/user/silicon_bse_absorption/base/output/eqp.dat
+  - /home/user/silicon_bse_absorption/base/output/eqp_q.dat
+  - /home/user/silicon_bse_absorption/base/output/absorption_eh.dat
+  - /home/user/silicon_bse_absorption/base/output/absorption_noeh.dat
+  - /home/user/silicon_bse_absorption/base/output/eigenvalues.dat
+  - /home/user/silicon_bse_absorption/base/output/eigenvalues_noeh.dat
+  - /home/user/silicon_bse_absorption/base/output/bandstructure_inteqp.png
+  - /home/user/silicon_bse_absorption/base/output/absorption.png
 verify:
   environment_mode: separate
   image: {kind: container}

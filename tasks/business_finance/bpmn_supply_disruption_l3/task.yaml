@@ -8,7 +8,6 @@ network: {mode: open}
 timeouts: {setup: 180, agent: 7200, verify: 300}
 artifacts:
   - /home/user/bpmn_supply_disruption_l3/base/output
-artifact_allow_missing: true
 metadata:
   tags: [v1.1, business-finance, pending-shared-vm-image]
   network_justification: The original task starts a nested Flowable stack and needs VM network access.

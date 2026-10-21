@@ -8,7 +8,6 @@ network: {mode: open}
 timeouts: {setup: 300, agent: 7200, verify: 7500}
 artifacts:
   - /home/user/openroad_sky130_ibex_pnr_signoff/base/output
-artifact_allow_missing: true
 metadata:
   tags: [v1.1, engineering, pending-shared-vm-image]
   network_justification: Preserve the original Docker-based OpenROAD flow and registry access.

@@ -5,9 +5,7 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/ff5_public_reconstruction/base
-artifact_include_files:
-  - output/ff5_factors_monthly_2015_onward.csv
+  - /home/user/ff5_public_reconstruction/base/output/ff5_factors_monthly_2015_onward.csv
 metadata:
   tags: [v1.1, business-finance]
   network_justification: The task requires retrieving public financial data.

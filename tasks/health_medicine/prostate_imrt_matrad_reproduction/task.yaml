@@ -5,21 +5,19 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 3600}
 artifacts:
-  - /home/user/prostate_imrt_matrad_reproduction/base
-artifact_include_files:
-  - output/RTPLAN.dcm
-  - output/RTDOSE.dcm
-  - output/RTSTRUCT_corrected.dcm
-  - output/replay_state.mat
-  - output/matRad_workspace.mat
-  - output/dvh_metrics.csv
-  - output/plan_metrics.json
-  - output/beam_summary.csv
-  - output/figures/axial.png
-  - output/figures/sagittal.png
-  - output/figures/coronal.png
-  - output/report.md
-  - output/decisions.md
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/RTPLAN.dcm
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/RTDOSE.dcm
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/RTSTRUCT_corrected.dcm
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/replay_state.mat
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/matRad_workspace.mat
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/dvh_metrics.csv
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/plan_metrics.json
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/beam_summary.csv
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/figures/axial.png
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/figures/sagittal.png
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/figures/coronal.png
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/report.md
+  - /home/user/prostate_imrt_matrad_reproduction/base/output/decisions.md
 verify:
   environment_mode: separate
   image: {kind: container}

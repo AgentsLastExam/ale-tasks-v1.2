@@ -5,10 +5,8 @@ resources: {cpus: 4, memory_mb: 16384, sudo: true}
 network: {mode: open}
 timeouts: {setup: 120, agent: 7200, verify: 300}
 artifacts:
-  - /home/user/nhanes_confounder_sensitivity_analysis/base
-artifact_include_files:
-  - output/hpyl_nsaid_subset.csv
-  - output/sensitivity_summary.csv
+  - /home/user/nhanes_confounder_sensitivity_analysis/base/output/hpyl_nsaid_subset.csv
+  - /home/user/nhanes_confounder_sensitivity_analysis/base/output/sensitivity_summary.csv
 verify:
   environment_mode: separate
   image: {kind: container}

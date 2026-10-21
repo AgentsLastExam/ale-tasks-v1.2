@@ -17,7 +17,6 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from ale.core.errors import ArtifactTransferError
 from ale.core.sandbox import OperatingSystem
 from ale.run.episode import _Artifacts
 
@@ -82,9 +81,14 @@ class Sandbox:
             *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
-        return SimpleNamespace(
-            ok=process.returncode == 0, stdout=stdout.decode(), stderr=stderr.decode()
-        )
+        if sink := _kwargs.get("output_sink"):
+            await sink("stdout", stdout)
+            await sink("stderr", stderr)
+        return SimpleNamespace(ok=process.returncode == 0,
+                               stdout=stdout.decode(errors="replace"), stderr=stderr.decode())
+
+    async def write_file(self, path, data, **_kwargs):
+        Path(path).write_bytes(data)
 
     async def download_dir(self, source, destination):
         shutil.copytree(source, destination, dirs_exist_ok=True)
@@ -116,25 +120,16 @@ def test_missing_outputs_match_after_capture(tmp_path, monkeypatch, case):
     async def compare():
         score = (await original["evaluate"](SimpleNamespace(metadata=meta), sandbox))[0]
         assert score == 0.0
-        if case == "missing_output":
-            with pytest.raises(ArtifactTransferError):
-                await _Artifacts(tmp_path / "without-opt-in").collect(
-                    sandbox, str(output), "output"
-                )
         manifest = yaml.safe_load((TASK / "task.yaml").read_text())
         assert manifest["artifacts"] == [
             "/home/user/2d_drawings_to_3d_building_model/base/output"
         ]
         sink = _Artifacts(tmp_path / "run")
         await sink.collect(
-            sandbox, str(output), "output", allow_missing=manifest["artifact_allow_missing"]
+            sandbox, str(output), "output"
         )
         if output.exists():
             shutil.rmtree(output)
-        else:
-            # A separate verifier's preexisting output must also be removed.
-            output.mkdir(parents=True)
-            (output / "stale").touch()
         await sink.restore(sandbox)
         if case == "missing_output":
             assert not output.exists()
