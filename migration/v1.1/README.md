@@ -927,6 +927,11 @@ Known migration issues under investigation:
   the reference frames and Windows package ZIP from pinned sources; their
   provenance and the untested Windows extraction change are documented in
   [`reports/human-mesh-asset-provenance-audit.md`](reports/human-mesh-asset-provenance-audit.md).
+  The verifier now returns zero for unreadable blend size or mesh directory
+  enumeration, matching the frozen entrypoint in local two-frame comparisons.
+  Five tests also cover matching, shifted, invalid and missing meshes and
+  simulated Blender errors. They do not run Windows, PowerShell or Blender; the
+  changed verifier still needs revalidation on the shared image.
 
 - `video_storyboard_001` stages the original film, questions and launcher. Its
   document parsing, ten-question prompt and answer normalization/scoring are

@@ -23,9 +23,12 @@ class LocalFiles:
 
 
 def count_objects(directory):
-    if not directory.is_dir():
+    try:
+        if not directory.is_dir():
+            return None
+        return sum(path.is_file() and path.suffix.lower() == '.obj' for path in directory.iterdir())
+    except OSError:
         return None
-    return sum(path.is_file() and path.suffix.lower() == '.obj' for path in directory.iterdir())
 
 
 def blender_candidates():
@@ -70,7 +73,11 @@ async def score():
             break
     blend = selected / 'final.blend'
     sequence = selected / 'mesh_seq'
-    if not blend.is_file() or blend.stat().st_size <= 0:
+    try:
+        blend_readable = blend.is_file() and blend.stat().st_size > 0
+    except OSError:
+        blend_readable = False
+    if not blend_readable:
         return 0.0
     if count_objects(sequence) != FRAME_COUNT or count_objects(REFERENCE) != FRAME_COUNT:
         return 0.0
