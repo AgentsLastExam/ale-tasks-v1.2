@@ -16,11 +16,16 @@ def generate_password(name: str) -> str:
     return tmp[start_idx:end_idx]
 
 
+def registry_text(value) -> str:
+    # PowerShell's [string] cast preserves numeric zero as "0".
+    return '' if value is None else str(value)
+
+
 def main():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REGISTRY_PATH) as key:
-            name = str(winreg.QueryValueEx(key, "RegName")[0] or "")
-            code = str(winreg.QueryValueEx(key, "RegCode")[0] or "")
+            name = registry_text(winreg.QueryValueEx(key, "RegName")[0])
+            code = registry_text(winreg.QueryValueEx(key, "RegCode")[0])
         score = float(bool(name) and code == generate_password(name))
     except Exception:
         score = 0.0

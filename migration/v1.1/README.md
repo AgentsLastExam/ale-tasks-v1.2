@@ -1697,8 +1697,12 @@ Known migration issues under investigation:
   early-zero and judged paths. The early-zero path now emits the same eight
   criterion names and overall as the judged path; a local protocol probe checked
   missing files, forbidden DWG and a simulated judged submission. This fix has
-  not yet been checked in a full ALE run. The replay remains partial credit, so
-  validation still requires a full-score oracle. In the recorded judge trial,
+  not yet been checked in a full ALE run. The task now opts into ALE PR #29
+  so a missing output root reaches the scorer instead of failing capture. Four
+  frozen-entrypoint comparisons using the combined local engine matched zero
+  for a missing or empty directory and for either missing required file; this
+  does not test Docker or Blender. PR #29 is still open. The replay remains
+  partial credit, so validation still requires a full-score oracle. In the recorded judge trial,
   criteria 1, 7 and 8 failed: the hall massing and elevation silhouettes
   differ, and the workshop-module positions and orientations differ. The
   original Linux task card describes `reference/reference_obj/3D Model.obj` as
@@ -2487,11 +2491,12 @@ Known migration issues under investigation:
   contains the same oracle `solve.py` used in that QEMU validation; a clean
   checkout of commit `752a62b3d5b6fb1d48c165dfa39212d2bf8a0153` matched
   SHA-256 `aa3bcc24332990efefcfecc823aec34c1064da72ca598f086b26d765683810cf`
-  and Git mode `100644`. The verifier now returns 0 for registry read failures
-  as the frozen entrypoint does. Six local comparisons matched for valid and
-  invalid credentials, missing keys and query errors using a registry stub;
-  this does not test the actual Windows registry or GUI. Final publication and
-  Windows revalidation of the revised verifier remain pending.
+  and Git mode `100644`. The verifier returns 0 for registry read failures and
+  preserves numeric zero as `"0"`, matching PowerShell's string conversion for
+  DWORD values. Nine frozen-entrypoint comparisons matched for valid and invalid
+  credentials, numeric values, missing keys and query errors using a registry
+  stub; this does not test the actual Windows registry or GUI. Final publication
+  and Windows revalidation of the revised verifier remain pending.
 
 - `ct_geometry_calibration_catphan` stages the original three input files, the
   VM-matched LEAP 1.26 CPU binary and Python dependencies. The nominal
@@ -2928,6 +2933,10 @@ Known migration issues under investigation:
   this image passed untouched/oracle 0/1 with those assets on a 2-CPU, 8-GiB
   hosted runner ([run 39451232368](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39451232368)).
   The gold-copying oracle tests the scorer rather than independent analysis.
+  The verifier now preserves the original score when an oversized candidate gene
+  name makes the diagnostic exceed ALE's size limit. Local ordinary and long-name
+  synthetic tests exercised the unchanged scorer; this wrapper change needs a
+  full container run.
   Full-resource validation, a fresh same-agent comparison and final publication
   remain.
 - `zdock_hiv_dimer_interface_scoring_v1` preserves all four input files and the

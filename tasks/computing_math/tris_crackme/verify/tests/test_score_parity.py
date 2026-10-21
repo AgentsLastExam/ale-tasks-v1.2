@@ -57,6 +57,9 @@ class RegistryParity(unittest.TestCase):
             ('valid', 'tester', ns['generate_password']('tester'), None),
             ('wrong code', 'tester', 'wrong', None),
             ('empty name', '', '', None),
+            ('numeric zero name', 0, 48, None),
+            ('numeric valid code', 'A', 65, None),
+            ('numeric invalid code', 0, 0, None),
             ('missing key', '', '', FileNotFoundError('missing')),
             ('denied', '', '', PermissionError('denied')),
             ('invalid query', '', '', RuntimeError('bad registry value')),
@@ -66,7 +69,8 @@ class RegistryParity(unittest.TestCase):
                     async def run_command(self, command, check=False):
                         if failure:
                             raise failure
-                        return {'stdout': json.dumps({'exists': True, 'RegName': name, 'RegCode': code})}
+                        # Get-ItemProperty values are cast with PowerShell [string].
+                        return {'stdout': json.dumps({'exists': True, 'RegName': str(name), 'RegCode': str(code)})}
                     async def write_file(self, *args):
                         pass
                 meta = {'remote_output_dir': 'output', 'registry_path': 'registry'}

@@ -23,7 +23,15 @@ def main() -> None:
         score = float(result.score)
         reason = "; ".join(result.failures) if result.failures else "pass"
     verification = Verification()
-    verification.check("v1_1_score", CheckResult(score, raw_value={"reason": reason}))
+    try:
+        check = CheckResult(score, raw_value={"reason": reason})
+    except ValueError as exc:
+        # Candidate gene names can make the unchanged scorer's failure text
+        # exceed ALE's raw-value limit. Preserve the original score.
+        if not str(exc).startswith("raw_value exceeds "):
+            raise
+        check = CheckResult(score, raw_value={"diagnostics_truncated": True})
+    verification.check("v1_1_score", check)
     verification.aggregate("overall", inputs=["v1_1_score"])
     verification.write()
 
