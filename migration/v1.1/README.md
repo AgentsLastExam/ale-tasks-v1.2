@@ -2442,7 +2442,11 @@ Known migration issues under investigation:
   contains the same oracle `solve.py` used in that QEMU validation; a clean
   checkout of commit `752a62b3d5b6fb1d48c165dfa39212d2bf8a0153` matched
   SHA-256 `aa3bcc24332990efefcfecc823aec34c1064da72ca598f086b26d765683810cf`
-  and Git mode `100644`. Final publication remains pending.
+  and Git mode `100644`. The verifier now returns 0 for registry read failures
+  as the frozen entrypoint does. Six local comparisons matched for valid and
+  invalid credentials, missing keys and query errors using a registry stub;
+  this does not test the actual Windows registry or GUI. Final publication and
+  Windows revalidation of the revised verifier remain pending.
 
 - `ct_geometry_calibration_catphan` stages the original three input files, the
   VM-matched LEAP 1.26 CPU binary and Python dependencies. The nominal

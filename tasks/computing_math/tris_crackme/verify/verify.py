@@ -22,7 +22,7 @@ def main():
             name = str(winreg.QueryValueEx(key, "RegName")[0] or "")
             code = str(winreg.QueryValueEx(key, "RegCode")[0] or "")
         score = float(bool(name) and code == generate_password(name))
-    except FileNotFoundError:
+    except Exception:
         score = 0.0
     verification = Verification()
     verification.check("v1_1_score", CheckResult(score))
