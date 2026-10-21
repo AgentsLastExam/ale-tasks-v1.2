@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[3]
-SOURCE_REPO = REPO.parents[1] / 'agents-last-exam'
+SOURCE_REPO = Path(os.environ.get('ALE_V11_SOURCE_REPO', REPO.parents[1] / 'agents-last-exam'))
 REVISION = 'c53bb8d57a8cb456db207377a9901bcefb364ec1'
 TASK = 'tasks/physical_sciences/egt710_table1_smiles_extraction'
 
@@ -68,15 +68,13 @@ def main():
                 assert checks[0][1].score == payload['score']
                 failure = subprocess.CompletedProcess([], 0, json.dumps({'score': 0.0, 'reason': 'unexpected_error:OSError:disk failure'}), '')
                 with patch.object(wrapper.subprocess, 'run', return_value=failure):
-                    try:
-                        wrapper.main()
-                    except RuntimeError:
-                        pass
-                    else:
-                        raise AssertionError('unrelated infrastructure failure was accepted')
+                    checks.clear()
+                    wrapper.main()
+                    assert checks[0][1].score == 0.0
+                    assert checks[0][1].raw_value['reason'] == 'unexpected_error:OSError:disk failure'
             finally:
                 os.chdir(old_cwd)
-    print('PASS: frozen and migrated score 0 for oversized field; unrelated failure remains an error')
+    print('PASS: oversized field and simulated error payload both score 0')
 
 
 if __name__ == '__main__':

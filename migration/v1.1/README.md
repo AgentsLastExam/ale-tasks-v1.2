@@ -1792,9 +1792,11 @@ Known migration issues under investigation:
   recovered; the reference and packages are restricted to verification. Its
   shared Windows image is still an unpublished local probe. Untouched/oracle
   validation scored 0/1 (`validate-b8b20fc6`), with all nine reference rows
-  matching. The adapter now treats an overlong CSV field as the original
-  scorer's zero rather than an infrastructure error; a synthetic probe against
-  the frozen scorer covers that case and preserves unrelated errors. See
+  matching. The wrapper now follows the original entrypoint's handling of
+  missing references, invalid JSON and error payloads, including a zero for an
+  overlong CSV field. Eight local entrypoint comparisons matched, and the actual
+  scorer returned 1 for the nine-row reference and 0 for a bad header on Linux;
+  the current wrapper still needs Windows validation. See
   [`reports/egt710-oversized-field-audit.md`](reports/egt710-oversized-field-audit.md).
   A task-local materializer rebuilds the verifier reference and package ZIP
   from the pinned public archive; provenance and the distinction from the
