@@ -1731,7 +1731,9 @@ Known migration issues under investigation:
   though the original submission files were not retained. A fresh Codex / Astra
   high run scored 1.0 and produced a valid native profile with 23 curves;
   both runs used the Road workflow but their route geometry and agent harnesses
-  differ. The shared
+  differ. A separate local probe compared the frozen and ALE evaluator paths on
+  four simulated native receipts (scores 1, 0, 0, 0); it did not run FreeCAD
+  or a VM. See `reports/cailian-native-receipt-probe.md`. The shared
   image is still an unpublished probe. Published runner 0.1.0 lacks a NAT
   rule required by its nested Docker network and failed the initial boot.
 
@@ -3264,7 +3266,11 @@ Known migration issues under investigation:
   implementation. Thirteen local comparisons against the frozen evaluator,
   including ALE separate-verifier artifact capture and restore, match for full,
   partial, missing, malformed, directory, linked and simulated scorer-failure
-  cases. These use ALE PRs #15 and #25 and a local Sandbox test double, not a
+  cases. A separate test using the real scorer and reference database showed
+  that an active SQLite WAL can change a direct scorer call, but ALE's selected
+  capture excludes it and matched the original file-copy behavior (score 1.0).
+  See `reports/etl-sqlite-wal-capture-boundary.md`. These tests use ALE PRs #15
+  and #25 and a local Sandbox test double, not a
   full container run. With `ALE_V11_SOURCE_REPO` set to the frozen release
   checkout, run `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/etl_capture_probe.py`
   from the engine checkout. The hosted pilot above covered the later artifact
