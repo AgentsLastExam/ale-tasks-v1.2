@@ -7,7 +7,7 @@ RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/u
     && apt-get update -o Acquire::Check-Valid-Until=false \
     && curl -fsSL -o /tmp/r-4.3.2.deb https://cdn.rstudio.com/r/ubuntu-2204/pkgs/r-4.3.2_1_amd64.deb \
     && echo '8c29c61534106f2b9f46f94e31c817bed5921d5c4418d5961ca4129e466ccbde  /tmp/r-4.3.2.deb' | sha256sum -c - \
-    && apt-get install -y --no-install-recommends /tmp/r-4.3.2.deb libcurl4-openssl-dev libssl-dev libxml2-dev \
+    && apt-get install -y --no-install-recommends /tmp/r-4.3.2.deb build-essential gfortran libcurl4-openssl-dev libssl-dev libxml2-dev \
     && rm -rf /var/lib/apt/lists/* /tmp/r-4.3.2.deb
 COPY r-packages.lock.json install-r-packages.py /tmp/
 RUN --mount=type=bind,source=assets/r-src,target=/tmp/r-src,readonly \

@@ -9,6 +9,14 @@ before checkpointing and after a clean ALE pull; executable bits also matched.
 The asset commit was authored and committed by Weichen Zhang. The dataset is
 private and the draft was not merged to its main branch.
 
+The locked `nnls` source archive has SHA-256
+`b6eb44ad23784fc64857a4c28193e3cccf7f2974a713d156ec4415b4ea3ab847`,
+declares `NeedsCompilation: yes` and includes Fortran sources. Both Dockerfiles
+now explicitly install `build-essential` and `gfortran` from the same pinned
+Ubuntu snapshot as the existing dependencies. This adds build dependencies to
+the resulting images; the exact size increase and actual installation have not
+been measured by a build.
+
 This is a partial draft. There are no oracle output assets, and the original
 passing scripts have not been recovered. Neither the revised solver image nor
 verifier image has been fully built and validated. Numerical equivalence of the
