@@ -1224,7 +1224,10 @@ Known migration issues under investigation:
   1 on all eleven components, matching its 1.0 VM result; that export is an
   intermediate artifact, not the retained final submission. A dashboard GUI
   workflow, published shared image and a fresh same-model comparison remain
-  pending. Its private metrics reference was pulled from a fixed draft and
+  pending. A local comparison of the frozen evaluator and ALE wrapper on that
+  intermediate and two modified/missing cases matched scores 1, 0.9091 and 0;
+  it does not run Windows. See `reports/metabase-historical-metrics-probe.md`.
+  Its private metrics reference was pulled from a fixed draft and
   needs validation with the final image. The verifier now returns zero on
   invalid UTF-8 as the release evaluator does. Nine synthetic local comparisons
   with the frozen evaluator cover 1, 0.9091, missing files, invalid UTF-8 and
@@ -3711,6 +3714,11 @@ Known migration issues under investigation:
   retained. The selected report artifact now requires ALE's selected-file and
   missing-root support; a synthetic source-entrypoint comparison covers 13 scoring
   and artifact cases, but the updated configuration needs container revalidation.
+  A separate local test shows that if a report changes after artifact capture,
+  shared verification can score different bytes from the stored snapshot; the
+  frozen and ALE evaluators agree when reading the same changed bytes. Actual
+  surviving agent processes were not tested. See
+  `reports/legal-ma-shared-capture-boundary.md`.
   Authorized Google Cloud access and private ALE asset publication remain necessary.
 - `internal_employee_agent_instance_1` reconstructs the original visible inputs
   and protected shell suite from hash-pinned source objects. It also extracts
