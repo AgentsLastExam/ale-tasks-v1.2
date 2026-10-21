@@ -2904,7 +2904,13 @@ Known migration issues under investigation:
   Untouched scored 0. Because the historical report is a partial-credit result,
   the hosted check explicitly expects that score instead of ALE's usual 1.0
   oracle requirement. This is a reduced-resource replay, not a fresh agent run;
-  final publication and full-resource qualification remain.
+  final publication and full-resource qualification remain. A subsequent
+  full-resource attempt using the fixed asset draft built distinct images but
+  stopped at guest health with `env_error` before scoring; see
+  [`reports/k8s-payment-fixed-draft-local-validation.md`](reports/k8s-payment-fixed-draft-local-validation.md).
+  It also exposed a build-cache permissions gap addressed by ALE
+  [PR #37](https://github.com/AgentsLastExam/ale/pull/37), pending real-Docker
+  validation.
 - `llm_ecosystem_privacy_audit_realdata_1` retains all four inputs, the original
   Python 3.10 entry point and scorer, and separate evaluator-only references.
   Untouched/oracle validation passed 0/1 (`validate-97fda370`); the oracle uses
