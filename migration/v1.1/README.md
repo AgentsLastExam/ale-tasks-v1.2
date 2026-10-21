@@ -2160,7 +2160,14 @@ Known migration issues under investigation:
   historical result. The wrapper now preserves the numerical score when an
   oversized candidate ID makes its diagnostic exceed ALE's raw-value limit.
   Seven wrapper tests pass locally; they do not exercise
-  the scientific runtime, the 13-GiB inputs or a full container.
+  the scientific runtime, the 13-GiB inputs or a full container. A further
+  seven local frozen-entrypoint comparisons use the actual scorer and ALE's
+  selected-file capture/restore: the reference-derived oracle, reconstructed
+  historical prediction and retained Docker prediction match at 1, 0 and
+  0.55006 respectively; four invalid or missing candidates also match. The
+  session is a local substitute and the historical CSV is reconstructed, not
+  retained from the original VM. See `tests/nsclc_capture_probe.py` for its
+  required locally available assets and predictions.
 
 - `silicon_bse_absorption` and `mose2_bse_absorption_soc` are independent Docker
   drafts. Their instructions and input hashes match the VM after relocating the
