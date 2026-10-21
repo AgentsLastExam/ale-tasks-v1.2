@@ -1640,6 +1640,13 @@ Known migration issues under investigation:
   different tracking implementations. The fresh run took 2,268 agent seconds
   and recorded 101 steps versus the VM's 3,382 seconds and 168 steps; the
   harnesses differ. This is one stochastic comparison, not proof of equivalence.
+  A later local probe extracted only `/points` from that actual Docker output
+  and input, ran the pinned scorer and contract, and passed their results through
+  the frozen and ALE evaluator wrappers: both returned 0.5688298637320625,
+  matching the recorded Docker component scores and statistics. It did not
+  check other HDF5 datasets or run uv, Docker or a VM, and used Python 3.10
+  rather than the image's Python 3.11. See
+  `reports/celegans-recorded-points-scoring.md`.
   The task-local materializer rebuilds the selected recording, POINTS sources,
   uv binary and protected scorer; an earlier reconstruction matched all 70
   staged files. It no longer copies the recording into the verifier image.
