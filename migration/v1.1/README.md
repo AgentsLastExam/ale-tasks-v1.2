@@ -995,7 +995,8 @@ Known migration issues under investigation:
   0.9695 or 0.5695, matching the original scorer in both cases. The reference
   itself is not a full-score oracle, because it misses a text item and a KPI
   label required by the release scorer. Real judge equivalence, a full-score
-  oracle, QEMU validation, shared image and asset publication remain pending.
+  oracle, QEMU validation and the shared image remain pending. Twelve assets in
+  private draft #114 were clean-pulled and verified; the fixture remains partial.
   The original nine reference files and the partial reference-copying fixture
   have been hash-checked; the verifier dependencies were rebuilt from pinned
   public wheels. The rebuilt runtime has not been run in Windows. See
@@ -1144,6 +1145,8 @@ Known migration issues under investigation:
   `ALE_V11_SOURCE_REPO=/path/to/v1.1 python migration/v1.1/tests/qm9_payload_probe.py`.
   It does not exercise RDKit, Windows, the shared image or artifact transport;
   the earlier QEMU run used the previous wrapper and local unsynchronized assets.
+  Private draft #113 contains 23 reconstructed task assets, all checked after a
+  clean pull; the rebuilt Windows runtime still needs QEMU verification.
 
 - `sa_aki_phenotyping` is a Windows VM draft preserving all 35 synthetic MIMIC
   tables and the byte-identical original exact-set scorer. The release reference
@@ -2379,8 +2382,10 @@ Known migration issues under investigation:
   launcher scripts and original 3,705-cell scorer. Rebuilding the archived agent's
   workbook from its saved coding decisions gives exactly 0.8685560053981106,
   matching the VM score. Untouched/oracle validation passed 0/1 in Windows ALE
-  (`validate-72c98ef4`). A new same-agent run remains; the shared VM probe and
-  protected assets are unpublished.
+  (`validate-72c98ef4`). Private draft #115 contains the verifier workbook and
+  reference-copy oracle, both matched to the original release archive and a
+  clean pull; see [`reports/reddit-asset-audit.md`](reports/reddit-asset-audit.md).
+  A new same-agent run and the shared VM image remain pending.
 
 - `mp_checkpoint_consolidation_v2` stages all eight original shards and the
   original scorer. Replaying the archived agent's reconstruction produces all 135

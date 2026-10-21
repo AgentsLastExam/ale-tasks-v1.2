@@ -30,4 +30,7 @@ the fixture misses a text item and a KPI label. Real judge equivalence, a
 full-score oracle, complete QEMU validation, and the final shared Windows
 image remain open.
 
-The 12-file asset checkpoint has not been published or clean-pulled.
+Private [draft #114](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/114)
+at `d6df5e91c219ef8c808464d55b769cd8e1b70496` contains the 12 files.
+A clean pull matched all file hashes and non-executable bits. The draft was
+not merged into the dataset's main branch.

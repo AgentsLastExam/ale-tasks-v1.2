@@ -9,6 +9,8 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `psychology_neuro/reddit_ai_post_codebook_boolean_coding` | [#115](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/115) | `9ee66637ec36e834be8cae90ce3af2d8f7668e1f` |
+| `physical_sciences/qm9_mmff94_forcefield_survey_1` | [#113](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/113) | `3dc578595ad6aa7c60d8245020555476decef228` |
 | `engineering/Analog_Active` | [#112](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/112) | `44ef54cdbd0177e75dc04d260093353a8ee4172e` |
 | `physical_sciences/lenacapavir_sar_table2_extraction` | [#111](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/111) | `88963038dac023cbd19b3eda79607880129ea0b5` |
 | `other/mota_exploration` | [#109](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/109) | `5f02bd0cac5f51adffd42edeb6917e0ec941a4e2` |
@@ -101,6 +103,25 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Reddit draft #115 has the v1.1 reference workbook and a separate reference-copy
+oracle. Both files' SHA-256 and non-executable modes matched after a clean pull;
+the original protected archive independently matches their bytes. The earlier
+Windows oracle scored 1 with local unsynchronized assets; revalidation on the
+published shared image and a fresh agent run remain open.
+
+QM9 draft #113 contains 23 files: the original source inputs, release references
+and reference-copy oracle, and a Windows runtime rebuilt from pinned official
+wheels. All file hashes and executable bits matched after a clean pull; the
+rebuilt runtime and revised wrapper have not been run in Windows. See
+[the QM9 audit](qm9-asset-audit.md).
+
+SaaS [draft #114](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/114)
+at `d6df5e91c219ef8c808464d55b769cd8e1b70496` contains all twelve staged
+files, whose hashes and executable bits matched after a clean pull. Its
+reference-copy fixture has only partial credit, so the draft is not counted in
+the table as a complete validation fixture. Its rebuilt runtime, real judge and
+Windows QEMU workflow remain untested; see [the SaaS audit](saas-onepager-asset-audit.md).
 
 Analog draft #112 contains the original three-file positive fixture and a
 verifier runtime rebuilt from hash-pinned PyPI releases. All four assets and

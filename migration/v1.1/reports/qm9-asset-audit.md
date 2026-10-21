@@ -35,3 +35,8 @@ This establishes the origin of 23 staged task files, not runtime compatibility.
 The reconstructed runtime, revised scoring wrapper, shared VM, native Python
 dependencies and task setup still require a Windows QEMU run. A fresh agent
 comparison with the v1.1 baseline also remains necessary.
+
+Private [draft #113](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/113)
+at `3dc578595ad6aa7c60d8245020555476decef228` contains these 23 files. A clean
+pull matched all hashes and non-executable bits. It was not merged into the
+dataset's main branch.
