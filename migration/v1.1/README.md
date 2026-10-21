@@ -1702,7 +1702,10 @@ Known migration issues under investigation:
   infinity. A tiny HDF5 probe runs the hash-pinned scorer and real contract,
   but simulates the uv subprocess; it does not validate the full task image.
   End-to-end revalidation of these changes remains pending.
-  Task assets remain unpublished.
+  The 69 assets were published to private draft #129 and clean-pulled with ALE
+  at `f83b102800c31afec46942fd725f513e7a3de83a`; all paths, sizes, hashes and
+  Git executable bits matched. Ordinary read/write bits reflected the pull's
+  umask 077. Neither the current image nor the verifier was run with this revision.
 
 - `dit_pipeline_cfg_alignment_fid_256_001` is a Docker draft retaining the
   four VM inputs, the exact five-case scorer and repaired hidden reference.
@@ -3396,8 +3399,12 @@ Known migration issues under investigation:
   0/1 (`validate-123d180c`), and current ALE main `aa6c51d` also passed 0/1
   (`validate-e1882cb4`). The synthetic gap in the generated probe exercises
   the original scoring gates and is not a real analysis. A fresh Codex/Astra-high
-  Docker run scored 0.33111111111111113, matching the VM; see the comparison
-  report for trajectory and scoring details. A private asset draft has now been
+  Docker run scored 0.33111111111111113, matching the VM. A local replay of the
+  VM trajectory's recovered output scored the same through the frozen and ALE
+  wrappers; both used the real scorer and its results matched. The recovered VM
+  file is not independently authenticated, and its content differs from the
+  retained Docker output. See `reports/agora-historical-scoring-comparison.md`.
+  A private asset draft has now been
   pulled at its immutable revision; all 13 files matched the pinned inputs and
   generated oracle hashes and executable bits. The hosted pilot above validated
   the pulled asset contents and shared uv layer with reduced resources. With the

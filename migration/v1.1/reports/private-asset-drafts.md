@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `psychology_neuro/celegans_neuron_tracking` | [#129](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/129) | `f83b102800c31afec46942fd725f513e7a3de83a` |
 | `visual_media/blender_character_reconstruction_from_multiview_01` | [#128](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/128) (partial, reference-derived oracle) | `ed2b7df197d638e11667436e507cdd5dca5882af` |
 | `visual_media/uv_reproduction` | [#127](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/127) (reference-derived oracle) | `10a142222c5565dd24464affbb178e7e055859c2` |
 | `physical_sciences/glm_lake_calibration` | [#126](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/126) (Git/LFS pull) | `c4bdd40634a01da11f4ccf5853094dd540d54d01` |
@@ -111,6 +112,14 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+C. elegans draft #129 contains 69 files totaling 1,676,569,179 bytes. Their
+paths, sizes, hashes and Git executable bits matched the pinned source inventory
+after an ALE native pull at the fixed revision; ALE marked the task clean. The
+pull used umask 077, so ordinary read/write bits differed from the source staging
+copy. The current Docker recipe and verifier have not been rebuilt or run with
+this revision. The oracle copies reference points to exercise scoring and is not
+an independent tracking solution.
 
 GLM draft #126 contains 10,647 files, with 9,843 small Git blobs and 804 LFS
 paths. A clean fixed-revision Git/LFS pull matched every path, size, SHA-256 and
