@@ -1050,8 +1050,13 @@ Known migration issues under investigation:
   With all 12 visual responses scripted yes or no, the staged reference scores
   0.9695 or 0.5695, matching the original scorer in both cases. The reference
   itself is not a full-score oracle, because it misses a text item and a KPI
-  label required by the release scorer. Real judge equivalence, a full-score
-  oracle, QEMU validation and the shared image remain pending. Twelve assets in
+  label required by the release scorer. A later comparison using a rebuilt
+  candidate and GPT-6 Astra high returned 1.0 with both real judge protocols
+  (12 questions each); the input concept image was unavailable, so anti-copy
+  was not checked. See the
+  [comparison audit](reports/saas-onepager-historical-oracle-audit.md).
+  Broader judge equivalence, a full-score oracle, QEMU validation and the shared
+  image remain pending. Twelve assets in
   private draft #114 were clean-pulled and verified; the fixture remains partial.
   The original nine reference files and the partial reference-copying fixture
   have been hash-checked; the verifier dependencies were rebuilt from pinned
@@ -1070,6 +1075,9 @@ Known migration issues under investigation:
   and the actual reference matched 1, 0, and 0.5 cases with a substituted
   KiCad command and session. Validation of this wrapper with the fixed asset
   revision, final shared image and a fresh same-model comparison remains pending.
+  Setup no longer requires KiCad 10 at one fixed path: the release evaluator
+  searches multiple KiCad 10/9/8 locations and PATH. The selected prompt still
+  matches the release. This setup change has not been tested on Windows.
 
 - `taxform_4_1` is a Windows VM draft for the selected release variant 1,
   with the original HTML/PDF form environment and unchanged field scorer.
