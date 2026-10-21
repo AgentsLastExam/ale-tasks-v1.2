@@ -2952,6 +2952,15 @@ Known migration issues under investigation:
   assets in a disposable tmpfs workspace and ran the GLM binary twice: the
   untouched namelist scored 0 (RMSE 8.299831332096531) and the reference
   namelist scored 1 (RMSE 1.4112804217745158, all integrity checks passed).
+  A namelist reconstructed from the exact-revision Codex/Astra-high transcript,
+  the recorded diff and the final patch also scored 1 with RMSE
+  1.480126042214093, matching the previously recorded original-evaluator
+  replay. The final file was not retained separately, so the reconstructed
+  bytes cannot be independently compared to it. Recover the inferred namelist
+  using `migration/v1.1/runtime/recover_glm_namelist.py` and the private
+  baseline records; it does not execute trajectory commands. Pass the result
+  to the scoring probe with `--historical-namelist`. This replays the old
+  agent's solution, not a new agent run.
   The probe used the host's Python 3.10.22 and reconstructed Python packages;
   it is not an ALE, Docker or VM integration run. Reproduce with
   `migration/v1.1/tests/glm_rebuilt_scoring_probe.py --asset-root <reconstructed-task> --python <python3.10> --scratch-dir <tmpfs-directory>`.

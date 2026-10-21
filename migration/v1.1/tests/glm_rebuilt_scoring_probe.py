@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run the unchanged GLM scorer against freshly reconstructed task assets.
 
-This runs the original native model twice in a temporary directory. It is not
-an ALE, Docker or VM integration test. Select a scratch filesystem with enough
-space for the generated NetCDF files and use Python 3.10 with the reconstructed
-packages.
+This runs the original native model in a temporary directory for the untouched
+and reference namelists, plus an optional recovered historical namelist. It is
+not an ALE, Docker or VM integration test. Select a scratch filesystem with
+enough space for the generated NetCDF files and use Python 3.10 with the
+reconstructed packages.
 """
 
 import argparse
@@ -22,6 +23,7 @@ def main():
     parser.add_argument("--asset-root", type=Path, required=True, help="reconstructed task directory")
     parser.add_argument("--python", type=Path, required=True, help="Python 3.10 executable")
     parser.add_argument("--scratch-dir", type=Path, help="parent directory for disposable runs")
+    parser.add_argument("--historical-namelist", type=Path, help="recovered historical agent configuration")
     args = parser.parse_args()
 
     assets = args.asset_root.resolve(strict=True)
@@ -62,9 +64,12 @@ def main():
             "--reference-dir", str(assets / "verify/assets"),
             "--output-dir", str(root / "output"),
         ]
-        for case, expected in (("untouched", 0.0), ("oracle", 1.0)):
-            if case == "oracle":
-                shutil.copy2(assets / "oracle/assets/reference_glm3.nml", root / "input/glm3.nml")
+        cases = [("untouched", None, 0.0), ("oracle", assets / "oracle/assets/reference_glm3.nml", 1.0)]
+        if args.historical_namelist:
+            cases.append(("historical", args.historical_namelist.resolve(strict=True), 1.0))
+        for case, namelist, expected in cases:
+            if namelist is not None:
+                shutil.copy2(namelist, root / "input/glm3.nml")
             start = time.monotonic()
             result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=1350)
             if result.returncode:
