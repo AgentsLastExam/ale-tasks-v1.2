@@ -2309,8 +2309,11 @@ Known migration issues under investigation:
   at `831c77d35ab25ceaab6521bc75ac0bcd37a80945`; all three files and their
   executable-bit metadata match the earlier validated local assets after a
   clean pull. The input and Ketcher shortcut remain in the shared Windows VM.
-  A new same-agent run and a sanitized, portable shared Windows image remain
-  necessary; the current local image is a probe only.
+  The wrapper now checks for the reference before invoking RDKit, matching the
+  frozen source in seven local entrypoint cases. The byte-identical RDKit scorer
+  also scored the staged reference and invalid SMILES 1 and 0 locally. Windows
+  revalidation, a new same-agent run and a sanitized, portable shared Windows
+  image remain necessary; the current local image is a probe only.
 
 - `ranking_node_feature_parity_recovery_instance_1` rebuilds the original seeded
   `/workspace`, including its protected sentinel and frozen pytest runtime, and

@@ -9,8 +9,10 @@ OUTPUT = Path(r'C:\Users\User\ketcher_smiles_reproduction\7yy\output\submission.
 REFERENCE = Path('assets/reference.smi')
 
 
-def main():
-    if not OUTPUT.exists():
+def evaluate():
+    if not REFERENCE.exists():
+        result = {'score': 0.0, 'reason': 'missing reference'}
+    elif not OUTPUT.exists():
         result = {'score': 0.0, 'reason': 'missing output'}
     else:
         process = subprocess.run(
@@ -22,6 +24,11 @@ def main():
             result = json.loads(process.stdout)
         except (ValueError, TypeError):
             result = {'score': 0.0, 'reason': 'verifier did not return JSON'}
+    return result
+
+
+def main():
+    result = evaluate()
     verification = Verification()
     verification.check('v1_1_score', CheckResult(float(result.get('score', 0.0)), raw_value=result))
     verification.aggregate('overall', inputs=['v1_1_score'])
