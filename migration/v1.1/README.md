@@ -539,14 +539,17 @@ Known migration issues under investigation:
   evaluator's errors when its controlled reference is missing or a selected
   file cannot be read, instead of converting these failures into a zero score.
   It also preserves newline bytes in CSV headers; universal newline conversion
-  produced a different score on a synthetic case. Fourteen local source-entrypoint
+  produced a different score on a synthetic case. Fifteen local source-entrypoint
   comparisons cover successful and incorrect results, missing paths, invalid
-  text, directories and symlinks, including separate-verifier restoration.
+  text, directories and symlinks, including separate-verifier restoration. One
+  comparison uses the 73-row, hash-checked release reference as an oracle and
+  scores 1 in both versions; it is not an independent solution.
   The local comparison used cached NumPy 2.5.4;
   the verifier image pins 2.4.4. Other outputs are not retained. This requires
   ALE PRs #15, #25 and #26. A full container validation of the revised manifest
   and wrapper is pending. Run the probe with the frozen release checkout in
-  `ALE_V11_SOURCE_REPO` from an engine environment containing NumPy:
+  `ALE_V11_SOURCE_REPO` from an engine environment containing NumPy. Set
+  `ALE_YEAST_REFERENCE_CSV` to the release reference to include the oracle case:
   `uv run --with numpy python /path/to/ale-tasks-152/migration/v1.1/tests/yeast_capture_probe.py`.
 
 - AGORA governance classification now selects its single scored JSON file
@@ -2532,9 +2535,12 @@ Known migration issues under investigation:
   compilation of a Scala 2.13.12 / Chisel 6.5.0 project. Revalidation passed 0/1
   (`validate-21003382`). The wrapper now also follows v1.1's missing-file and
   malformed-JSON handling; its selected output file is captured relative to the
-  task root. Fourteen local comparisons against the frozen evaluator and ALE's
+  task root. Seventeen local comparisons against the frozen evaluator and ALE's
   separate capture and restore matched on full and partial credit, missing paths,
-  JSON errors, BOMs, scorer errors and links. The extracted scorer has an identical
+  JSON errors, BOMs, scorer errors and links. Three use the hash-checked release
+  reference as an oracle and match at 1.0, 0.9 and 0.2; this is not an independent
+  hardware solution. Set `ALE_CHISEL_REFERENCE_JSON` to that reference to include
+  those cases. The extracted scorer has an identical
   syntax tree to the release. This requires ALE PRs #15 and #25. The default
   image now reconstructs the 260 pinned public toolchain and Maven dependencies
   during build instead of staging the 3.15 GB VM-derived toolchain archive.

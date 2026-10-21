@@ -2,6 +2,7 @@
 
 import ast
 import asyncio
+import hashlib
 import importlib.util
 import json
 import logging
@@ -106,13 +107,22 @@ async def check_case(name, mutate, expected_outcome):
         output = base / "output/answer.json"
         output.parent.mkdir(parents=True)
         reference = temp / "reference.json"
-        answer = {
-            "target_signal": "stateReg == 2'h2",
-            "target_location_in_optimized_sv": "fixture",
-            "chisel_sources": ["Fifo.scala:1:2", "Fifo.scala:3:4"],
-        }
-        output.write_text(json.dumps(answer))
-        reference.write_text(json.dumps(answer))
+        if name.startswith("release oracle"):
+            fixture = Path(os.environ["ALE_CHISEL_REFERENCE_JSON"])
+            expected_sha256 = json.loads((task / "image/asset-sources.json").read_text())[
+                "reference_members"
+            ]["answer.json"]
+            assert hashlib.sha256(fixture.read_bytes()).hexdigest() == expected_sha256
+            shutil.copyfile(fixture, output)
+            shutil.copyfile(fixture, reference)
+        else:
+            answer = {
+                "target_signal": "stateReg == 2'h2",
+                "target_location_in_optimized_sv": "fixture",
+                "chisel_sources": ["Fifo.scala:1:2", "Fifo.scala:3:4"],
+            }
+            output.write_text(json.dumps(answer))
+            reference.write_text(json.dumps(answer))
         mutate(base, output, reference)
         cfg = SimpleNamespace(
             metadata={
@@ -222,6 +232,12 @@ async def main():
         ),
         ("linked answer and unrelated broken link", linked_output, ("score", 1.0)),
     ]
+    if os.environ.get("ALE_CHISEL_REFERENCE_JSON"):
+        cases[:0] = [
+            ("release oracle full", lambda b, o, r: None, ("score", 1.0)),
+            ("release oracle wrong signal", change_signal, ("score", 0.9)),
+            ("release oracle wrong source", change_source, ("score", 0.2)),
+        ]
     for case in cases:
         await check_case(*case)
 

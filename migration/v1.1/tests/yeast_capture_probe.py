@@ -2,6 +2,8 @@
 
 import ast
 import asyncio
+import csv
+import hashlib
 import importlib.util
 import json
 import logging
@@ -102,10 +104,24 @@ async def check_case(name, mutate, expected):
         measurements.parent.mkdir(parents=True)
         reference = temp / "assets/RedColonies.csv"
         reference.parent.mkdir()
-        csv = "Location_Center_X,Location_Center_Y\n" + "".join(f"{i},{i + 1}\n" for i in range(68))
-        answer.write_text('{"colony_count": 68}')
-        measurements.write_text(csv)
-        reference.write_text(csv)
+        if name == "release reference oracle":
+            fixture = Path(os.environ["ALE_YEAST_REFERENCE_CSV"])
+            expected_sha256 = json.loads((task / "image/asset-sources.json").read_text())[
+                "reference_members"
+            ]["ground_truth/RedColonies.csv"]
+            assert hashlib.sha256(fixture.read_bytes()).hexdigest() == expected_sha256
+            shutil.copyfile(fixture, measurements)
+            shutil.copyfile(fixture, reference)
+            with fixture.open(newline="") as source_file:
+                count = sum(1 for _ in csv.DictReader(source_file))
+            answer.write_text(json.dumps({"colony_count": count}))
+        else:
+            contents = "Location_Center_X,Location_Center_Y\n" + "".join(
+                f"{i},{i + 1}\n" for i in range(68)
+            )
+            answer.write_text('{"colony_count": 68}')
+            measurements.write_text(contents)
+            reference.write_text(contents)
         mutate(base, answer, measurements, reference)
         cfg = SimpleNamespace(
             metadata={
@@ -228,6 +244,8 @@ async def main():
         ),
         ("linked outputs", linked_outputs, ("score", 1.0)),
     ]
+    if os.environ.get("ALE_YEAST_REFERENCE_CSV"):
+        cases.insert(0, ("release reference oracle", lambda b, a, m, r: None, ("score", 1.0)))
     for case in cases:
         await check_case(*case)
 
