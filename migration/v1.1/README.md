@@ -1105,6 +1105,9 @@ Known migration issues under investigation:
   source control. Offline recovery tests are in
   `tests/test_finance_report_recovery.py`; pinned input hashes and limitations
   are in [`reports/finance-report-recovery.md`](reports/finance-report-recovery.md).
+  A reproducible Windows verifier runtime can be built from eight pinned PyPI
+  wheels; its provenance and remaining Windows validation are documented in
+  [`reports/finance-windows-runtime-audit.md`](reports/finance-windows-runtime-audit.md).
   Empty QEMU runs scored 0 for both (`ar300-empty-1`, `ar1500-empty-1`);
   complete positive fixtures, shared-image publication and same-model
   comparisons remain pending.
@@ -1732,7 +1735,11 @@ Known migration issues under investigation:
   scorer's zero rather than an infrastructure error; a synthetic probe against
   the frozen scorer covers that case and preserves unrelated errors. See
   [`reports/egt710-oversized-field-audit.md`](reports/egt710-oversized-field-audit.md).
-  The verifier archive's provenance and fresh Windows validation remain open.
+  A task-local materializer rebuilds the verifier reference and package ZIP
+  from the pinned public archive; provenance and the distinction from the
+  historical Windows archive are documented in
+  [`reports/egt710-asset-provenance-audit.md`](reports/egt710-asset-provenance-audit.md).
+  The rebuilt assets still need publication and fresh Windows validation.
   Comparison with a fresh agent remains outstanding.
 
 - `WGS_Variant_Calling` restores all five original inputs and the VM's BWA,
