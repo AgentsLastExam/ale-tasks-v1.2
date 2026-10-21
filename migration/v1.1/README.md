@@ -1982,11 +1982,12 @@ Known migration issues under investigation:
   [`reports/ltmle-historical-recovery-audit.md`](reports/ltmle-historical-recovery-audit.md).
   The pinned R source packages and remaining build requirements are audited in
   [`reports/ltmle-build-readiness-audit.md`](reports/ltmle-build-readiness-audit.md).
-  A valid oracle, full ALE validation and fresh model evaluation remain. Private
+  Full live-Judge ALE validation and fresh model evaluation remain. Private
   [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
-  contains the solver and verifier assets at revision
-  `85b57898a80df18ed96b97a1593973322ddd88d7`. A clean pull matched all 275
-  pinned files and executable bits. It has no oracle assets and is incomplete;
+  now contains the reconstructed candidate alongside solver and verifier assets
+  at revision `8c9ced42e162b242ce836cef500c7162378b8d38`. A clean pull matched
+  all 284 files and executable bits. The candidate is not yet a fully validated
+  oracle; the draft remains incomplete for release. See
   see [`reports/ltmle-partial-asset-draft.md`](reports/ltmle-partial-asset-draft.md).
 
 - `healthcare_tcga_luad_survival_kras` has a Docker image with the original

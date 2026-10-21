@@ -10,6 +10,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
 | `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `416c47b0633490e4e4df11337715d45ded87a453` |
+| `health_medicine/ltmle_targeted_bootstrap_simulation_study` | [#110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110) (candidate) | `8c9ced42e162b242ce836cef500c7162378b8d38` |
 | `health_medicine/wsi_tumor_localization_1` | [#122](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/122) | `a5e45a9e1ca4ce6759c77d0bd820a46b7cb0d9ea` |
 | `psychology_neuro/reddit_ai_post_codebook_boolean_coding` | [#115](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/115) | `9ee66637ec36e834be8cae90ce3af2d8f7668e1f` |
 | `physical_sciences/qm9_mmff94_forcefield_survey_1` | [#113](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/113) | `3dc578595ad6aa7c60d8245020555476decef228` |
@@ -228,11 +229,11 @@ using this draft passed 0/1; full-resource validation and a fresh same-agent
 comparison remain pending.
 
 LTMLE [draft #110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110)
-at `85b57898a80df18ed96b97a1593973322ddd88d7` is a partial asset draft and is
-not counted in the table: all 275 solver and verifier files matched the pinned
-inputs, package sources, reference hashes and executable bits after a clean
-pull. It contains no full-score oracle; neither image has been built and
-validated. See [the LTMLE audit](ltmle-partial-asset-draft.md).
+at `8c9ced42e162b242ce836cef500c7162378b8d38` includes nine reconstructed
+oracle candidate files in addition to the 275 solver and verifier files. All
+284 files and executable bits matched after a clean pull. The candidate passed
+local numerical checks and a separate live report-judge comparison, but has not
+passed a full live-Judge ALE run. See [the LTMLE audit](ltmle-partial-asset-draft.md).
 
 Building-model [draft #96](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/96)
 contains eleven inputs, fifteen isolated references and the historical

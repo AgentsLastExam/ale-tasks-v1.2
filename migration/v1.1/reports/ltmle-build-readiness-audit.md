@@ -125,9 +125,9 @@ equivalence, and it is not an end-to-end ALE container run with a live Judge.
    restricted hidden smoke. Their historical final bytes were not independently
    authenticated; see `ltmle-historical-recovery-audit.md`.
 3. Run ALE untouched/oracle validation end to end with a configured live judge.
-   Record runtime, numerical and judge differences separately. Stage the
-   six scripts and three final files as private oracle assets only after the full
-   chain passes.
+   Record runtime, numerical and judge differences separately. The six scripts
+   and three replay outputs are staged as a private candidate; qualify them as
+   an oracle only after the full chain passes.
 
 The separate live report-judge comparison passed; complete unstubbed ALE
 validation has not yet been run. Historical 1.0 is not a new score, and the
