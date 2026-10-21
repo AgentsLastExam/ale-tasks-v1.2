@@ -997,7 +997,11 @@ Known migration issues under investigation:
   its checked deliverables and the limitations of the historical comparison
   are detailed in `reports/initial-codex-astra-high.md`. Its private reference
   assets were pulled from a fixed draft. Revalidation with that revision and a
-  published shared image remain pending.
+  published shared image remain pending. The wrapper now treats a missing
+  reference archive like the original missing reference directories. Seven
+  local comparisons use the original scorer and staged reference, including
+  malformed ERC and infrastructure failures; the changed wrapper still needs
+  Windows/QEMU revalidation.
 
 - `Analog_Active` is a Windows VM draft for the selected variant 1. Its
   copied v1.1 helper is byte-identical, and the scorer retains the original
