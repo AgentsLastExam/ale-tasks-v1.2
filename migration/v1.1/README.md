@@ -849,10 +849,14 @@ Known migration issues under investigation:
   they do not test a real model. ALE still treats configured Judge errors as
   terminal, so the call-failure fallback remains different.
   Private asset [draft #123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123)
-  at `edd4b64673758cc4493893d67ec22ee9d65091c4` is partial: its verifier
+  at `416c47b0633490e4e4df11337715d45ded87a453` is partial: its verifier
   archive's 11 members and diagnostic oracle's two members match the original
-  protected reference by size and SHA-256, and both archives passed a clean-pull
-  hash and mode check. It omits the Python and FFmpeg runtimes. A fresh agent
+  protected reference by size and SHA-256. The draft also contains a Python
+  package ZIP rebuilt from hash-pinned Windows wheels and the official FFmpeg
+  8.1 archive. All four assets passed a fixed-revision clean-pull hash and
+  executable-bit check. The rebuilt runtime is not proven to match the original
+  versions and has not been tested in Windows; see the
+  [runtime audit](reports/skeletal-runtime-assets-audit.md). A fresh agent
   comparison and a verified positive oracle remain pending.
 
 - `odoo` is a Windows VM draft for the selected `odoo_compact` variant. The

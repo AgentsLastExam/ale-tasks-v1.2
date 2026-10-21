@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
 if (-not (Test-Path -LiteralPath $sevenZip)) { throw '7-Zip is unavailable' }
-foreach ($item in @(@('python_pkgs.7z', '.\assets'), @('reference.7z', '.\assets\reference'), @('ffmpeg-8.1.7z', '.\assets'))) {
+foreach ($item in @(@('python_pkgs.zip', '.\assets'), @('reference.7z', '.\assets\reference'), @('ffmpeg-8.1.7z', '.\assets'))) {
     & $sevenZip x (Join-Path '.\assets' $item[0]) ('-o' + $item[1]) -y | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not extract $($item[0])" }
 }

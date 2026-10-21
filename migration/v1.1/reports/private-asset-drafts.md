@@ -9,7 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
-| `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `edd4b64673758cc4493893d67ec22ee9d65091c4` |
+| `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `416c47b0633490e4e4df11337715d45ded87a453` |
 | `health_medicine/wsi_tumor_localization_1` | [#122](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/122) | `a5e45a9e1ca4ce6759c77d0bd820a46b7cb0d9ea` |
 | `psychology_neuro/reddit_ai_post_codebook_boolean_coding` | [#115](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/115) | `9ee66637ec36e834be8cae90ce3af2d8f7668e1f` |
 | `physical_sciences/qm9_mmff94_forcefield_survey_1` | [#113](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/113) | `3dc578595ad6aa7c60d8245020555476decef228` |
@@ -106,12 +106,15 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
-Skeletal animation draft #123 contains only the variant-zero verifier and
-diagnostic oracle reference archives. The verifier's 11 members match the
+Skeletal animation draft #123 contains the variant-zero verifier and diagnostic
+oracle reference archives plus rebuilt Python and FFmpeg verifier runtimes.
+The verifier reference's 11 members match the
 original protected archive by size and SHA-256; the oracle's two members match
-the same reference. A clean pull verified both archive hashes and non-executable
-modes. Python and FFmpeg runtime archives are absent, and the oracle does not
-prove a successful solution. The verifier now reproduces the machine-score
+the same reference. A fixed-revision clean pull verified all four archive hashes
+and non-executable modes. The runtime's pinned upstream packages and the
+remaining Windows checks are documented in
+[the runtime audit](skeletal-runtime-assets-audit.md). The oracle does not prove
+a successful solution. The verifier now reproduces the machine-score
 fallback when no LLM Judge or API key is configured; failure of a configured
 ALE Judge remains terminal rather than falling back.
 
