@@ -417,9 +417,10 @@ the final single-slice script has SHA-256
 The five patches can be reapplied from the private telemetry recorded under the
 baseline URI in `inventory.json` using
 `migration/v1.1/runtime/recover_spatial_telemetry.py --telemetry <file> --output-dir <new-directory>`.
-The utility checks the telemetry and both script hashes, requires the Codex
-`apply_patch` executable, and never executes telemetry commands. The recovered
-scripts have not been replayed in Docker.
+The utility checks the telemetry, three analysis script versions and validator
+hashes, requires the Codex `apply_patch` executable, and never executes telemetry
+commands. The recovered scripts have not been replayed in Docker; the historical
+sequence and remaining runtime blockers are in `spatial-historical-replay-plan.md`.
 The substantial
 score gap may reflect different agent decisions, but a container regression is
 not excluded. The VM ran 1254.6 s with 110 recorded steps; the Docker agent

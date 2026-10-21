@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recover the two historical spatial-analysis scripts from pinned telemetry.
+"""Recover the historical spatial-analysis scripts from pinned telemetry.
 
 The caller supplies the private v1.1 telemetry file. Only five file patches are
 applied; commands and other telemetry are never executed. The output directory
@@ -17,8 +17,10 @@ from pathlib import Path
 
 
 TELEMETRY_SHA256 = "41b0d7b2b104a13a9df4fa7db1204e4b2373ccbd7609b7f2d1785119b931ffa9"
+PILOT_SHA256 = "2749890c1ae0a4e93dc76bd7a4a3fb6bde2610ee1148ac4dba0dff09f009077f"
 FULL_SHA256 = "5683d8f217afc930fa29391d3efcb45009458263d307dbb6ae60c18905bfd210"
 CORRECTION_SHA256 = "28fc1d4a15ffa62995239f88d1028df1810e0ba679e7f6f0d0818155fa1006d2"
+VALIDATOR_SHA256 = "2be8ff60f74c15c36627ffe06305e93d792b41f5ace8d1dcfb40be1181efc504"
 PREFIX = "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/"
 ALLOWED = {"run_domains.py", "validate_outputs.py", "README.md"}
 
@@ -62,19 +64,28 @@ def main():
     if len(patches) != 5:
         raise ValueError("Unexpected historical patch count")
 
+    versions = {
+        1: ("run_domains_pilot.py", PILOT_SHA256),
+        3: ("run_domains_full.py", FULL_SHA256),
+        5: ("run_domains_correction.py", CORRECTION_SHA256),
+    }
     for index, patch in enumerate(patches, 1):
         subprocess.run([args.apply_patch], input=patch, text=True, check=True, capture_output=True)
-        if index in (3, 5):
+        if index in versions:
             source = work / "run_domains.py"
-            expected = FULL_SHA256 if index == 3 else CORRECTION_SHA256
+            name, expected = versions[index]
             if digest(source) != expected:
                 raise ValueError("Recovered script does not match its recorded hash")
             data = source.read_bytes()
             ast.parse(data, filename=source.name)
-            target = args.output_dir / ("run_domains_full.py" if index == 3 else "run_domains_correction.py")
+            target = args.output_dir / name
             target.write_bytes(data)
             target.chmod(0o600)
-    print("Recovered and hash-checked both historical scripts; no pipeline was run.")
+    validator = work / "validate_outputs.py"
+    if digest(validator) != VALIDATOR_SHA256:
+        raise ValueError("Recovered validator does not match its recorded hash")
+    ast.parse(validator.read_bytes(), filename=validator.name)
+    print("Recovered and hash-checked three script versions and the validator; no pipeline was run.")
 
 
 if __name__ == "__main__":

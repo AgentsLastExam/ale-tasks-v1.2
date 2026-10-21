@@ -2948,18 +2948,29 @@ Known migration issues under investigation:
   and modes, verified that executable files were copied independently and that
   shared runtime files were hard-linked, and checked the pinned library and
   protected assets. It read 296,953,724 source bytes at about 4 MiB/s without
-  writing a full data copy to SSD. No image build or scoring run was performed
-  with the reconstructed assets.
+  writing a full data copy to SSD. A subsequent native scorer probe used those
+  assets in a disposable tmpfs workspace and ran the GLM binary twice: the
+  untouched namelist scored 0 (RMSE 8.299831332096531) and the reference
+  namelist scored 1 (RMSE 1.4112804217745158, all integrity checks passed).
+  The probe used the host's Python 3.10.22 and reconstructed Python packages;
+  it is not an ALE, Docker or VM integration run. Reproduce with
+  `migration/v1.1/tests/glm_rebuilt_scoring_probe.py --asset-root <reconstructed-task> --python <python3.10> --scratch-dir <tmpfs-directory>`.
+  No image build was performed with the reconstructed assets.
   The original and migrated evaluator scripts are byte-identical;
   `validate-16c5308a` records all integrity checks passing and oracle RMSE
   1.4112804217745158.
   The earlier cache occupies about 634 MiB across 10,648 files and includes an
   obsolete 59 MiB staged uv binary. A publication attempt was deferred while
   host I/O pressure was high: `/mnt/data` and this cache are on different
-  filesystems, so staging there cannot hard-link the cache. A filename scan
-  found no apparent credential files, but is not a content-level secret audit.
-  Staged binary assets must be versioned and published, and a new same-agent
-  comparison remains necessary. The ALE adapter now follows the original
+  filesystems, so staging there cannot hard-link the cache. A later private
+  [draft #126](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/126)
+  was created from the tmpfs reconstruction, but its LFS push was stopped
+  after a prolonged period without confirmable progress. The local checkpoint
+  is `483f1f551b24a5be8b0d0cc4e009b9df51d9d3a2`; remote completion and a clean
+  pull are unverified, so the assets are not yet considered published. A prior
+  filename scan found no apparent credential files, but is not a content-level
+  secret audit. Publication and a new same-agent comparison remain necessary.
+  The ALE adapter now follows the original
   outer evaluator's handling of failed subprocesses, unparseable stdout and
   non-finite diagnostic values. Fourteen local comparisons using the frozen
   outer evaluator and simulated scorer processes match both scores and errors;
