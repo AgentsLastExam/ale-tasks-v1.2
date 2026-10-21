@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -25,6 +26,14 @@ GFORTRAN_SHA256 = "df5d6f8dc7eea6df004d1db6c4bdaf480391f0fff6e1fb71c94b246168551
 REFERENCE_SHA256 = "cea842df35c9e576356b106111b92266838c3e0a453bb61bb26dcab7ff4d4815"
 METRICS_SHA256 = "70e7296b9ac36158e8d342005d796d031d6ae20c19ee4a9625ec7f7033e03ce7"
 ORACLE_SHA256 = "b8055c08e83d9a82c920dd891aeccd0c9702e51fa2f5a29bc572863b8925e8e2"
+EXECUTABLES = frozenset(
+    {
+        "software/glm",
+        "software/run_glm_from_input.sh",
+        "software/python_glm_env.sh",
+        "software/bin/glm.bin",
+    }
+)
 
 
 def digest(path: Path) -> str:
@@ -54,7 +63,49 @@ def link_or_copy(source: str, target: str) -> str:
     return target
 
 
+def materialize_release(source: Path, destination: Path, expected: dict, *, hardlink: bool) -> None:
+    """Verify a local release tree before copying or explicitly hard-linking it."""
+    for root_name in ("input", "software"):
+        root = source / root_name
+        if root.is_symlink() or not root.is_dir():
+            raise ValueError(f"Release directory missing or linked: {root_name}")
+    actual = set()
+    for root_name in ("input", "software"):
+        for directory, dirs, files in os.walk(source / root_name, followlinks=False):
+            for name in dirs + files:
+                path = Path(directory) / name
+                if path.is_symlink():
+                    raise ValueError(f"Release contains symbolic link: {path}")
+                if not path.is_dir() and not path.is_file():
+                    raise ValueError(f"Release contains special file: {path}")
+            actual.update((Path(directory) / name).relative_to(source).as_posix() for name in files)
+    if actual != expected.keys():
+        raise ValueError("Release contains missing or unexpected files")
+    for name, sha256 in expected.items():
+        if digest(source / name) != sha256:
+            raise ValueError(f"SHA-256 mismatch for {name}")
+    if hardlink and any((source / name).stat().st_dev != destination.stat().st_dev for name in expected if name not in EXECUTABLES):
+        raise OSError("Hard-link mode requires all release files and the destination on the same filesystem")
+    for name in expected:
+        target = destination / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if hardlink and name not in EXECUTABLES:
+            os.link(source / name, target)
+        else:
+            shutil.copy2(source / name, target)
+        if digest(target) != expected[name]:
+            raise ValueError(f"SHA-256 mismatch after materializing {name}")
+    for name in EXECUTABLES:
+        (destination / name).chmod(0o755)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release-tree", type=Path, help="local release root containing input/ and software/")
+    parser.add_argument("--hardlink", action="store_true", help="hard-link release files except the four files whose modes are set")
+    args = parser.parse_args()
+    if args.hardlink and args.release_tree is None:
+        parser.error("--hardlink requires --release-tree")
     image = Path(__file__).resolve().parent
     task = image.parent
     roots = [task / stage / "assets" for stage in ("image", "verify", "oracle")]
@@ -86,39 +137,39 @@ def main() -> None:
         oracle_assets = staging / "oracle/assets"
         for root in (image_assets, verify_assets, oracle_assets):
             root.mkdir(parents=True)
-        for name in ("input", "software"):
-            print(f"Downloading release {name} tree", flush=True)
-            subprocess.run(
-                [
-                    "gcloud",
-                    "storage",
-                    "cp",
-                    "--recursive",
-                    RELEASE + name,
-                    str(image_assets),
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=True,
-            )
-        actual = {
-            path.relative_to(image_assets).as_posix()
-            for root in (image_assets / "input", image_assets / "software")
-            for path in root.rglob("*")
-            if path.is_file()
-        }
-        if actual != expected.keys():
-            raise ValueError("Release contains missing or unexpected files")
-        for name, sha256 in expected.items():
-            if digest(image_assets / name) != sha256:
-                raise ValueError(f"SHA-256 mismatch for {name}")
-        for relative in (
-            "software/glm",
-            "software/run_glm_from_input.sh",
-            "software/python_glm_env.sh",
-            "software/bin/glm.bin",
-        ):
-            (image_assets / relative).chmod(0o755)
+        if args.hardlink and args.release_tree.stat().st_dev != image_assets.stat().st_dev:
+            raise OSError("Hard-link mode requires the source and destination on the same filesystem")
+        if args.release_tree is not None:
+            materialize_release(args.release_tree, image_assets, expected, hardlink=args.hardlink)
+        else:
+            for name in ("input", "software"):
+                print(f"Downloading release {name} tree", flush=True)
+                subprocess.run(
+                    [
+                        "gcloud",
+                        "storage",
+                        "cp",
+                        "--recursive",
+                        RELEASE + name,
+                        str(image_assets),
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=True,
+                )
+            actual = {
+                path.relative_to(image_assets).as_posix()
+                for root in (image_assets / "input", image_assets / "software")
+                for path in root.rglob("*")
+                if path.is_file()
+            }
+            if actual != expected.keys():
+                raise ValueError("Release contains missing or unexpected files")
+            for name, sha256 in expected.items():
+                if digest(image_assets / name) != sha256:
+                    raise ValueError(f"SHA-256 mismatch for {name}")
+            for relative in EXECUTABLES:
+                (image_assets / relative).chmod(0o755)
         for name in ("lib", "python_pkgs"):
             shutil.copytree(
                 image_assets / "software" / name,

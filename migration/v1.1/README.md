@@ -2762,7 +2762,11 @@ Known migration issues under investigation:
   copies, protected metrics and oracle namelist matched their pinned hashes.
   This cache predates hard-link staging and does not validate the new materializer
   or shared-uv image. A small temporary-file probe did exercise both hard-link
-  creation and the cross-device copy fallback. The original and migrated evaluator scripts are byte-identical;
+  creation and the cross-device copy fallback. The materializer can also reuse
+  a local release input tree, with an explicit same-filesystem hard-link option;
+  see `image/README.md`. Five synthetic tests covered hashing, copy integrity,
+  permissions and hard-link failure, but not real-data reconstruction or builds.
+  The original and migrated evaluator scripts are byte-identical;
   `validate-16c5308a` records all integrity checks passing and oracle RMSE
   1.4112804217745158.
   The earlier cache occupies about 634 MiB across 10,648 files and includes an
