@@ -33,6 +33,33 @@ QUESTIONS = (
 )
 
 
+def llm_judge_configured():
+    """Match the release's machine-score fallback when no Judge key exists."""
+    path = os.environ.get('ALE_VERIFY_CONFIG_PATH')
+    if not path:
+        return False
+    config = json.loads(Path(path).read_text(encoding='utf-8'))
+    if not isinstance(config, dict):
+        raise ValueError('Invalid ALE verification configuration')
+    llm = config.get('llm')
+    if llm is None:
+        return False
+    if not isinstance(llm, dict) or not isinstance(llm.get('api_key_env'), str) or not llm['api_key_env']:
+        raise ValueError('Invalid ALE LLM Judge configuration')
+    return bool(os.environ.get(llm['api_key_env']))
+
+
+def visual_score(verification, hard, files):
+    if not llm_judge_configured():
+        return sum(float(hard[name]) for name in (
+            'video_match_score', 'replay_consistency_score', 'minimal_skeleton_score'
+        )) / 3.0
+    visual = []
+    for index, question in enumerate(QUESTIONS, 1):
+        visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nRespond with ONLY YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
+    return sum(visual) / len(visual)
+
+
 def score(verification):
     submission = ROOT / 'output' / 'submission'
     blend, preview = submission / 'final.blend', submission / 'preview.mp4'
@@ -80,14 +107,13 @@ def score(verification):
         hard = compute_local_metrics(reference_frame_paths=reference_frames, preview_frame_paths=preview_frames, replay_frame_paths=views.get('front', []), skeleton_package=package, package_root=REFERENCE, validity_payload=report)
         bundle = write_eval_bundle(output_dir=tmp / 'bundle', reference_frame_paths=reference_frames, preview_frame_paths=preview_frames, replay_frame_paths=views.get('front', []), pose_state_rows=pose_rows)
         files = [str(bundle[name].resolve()) for name in ('reference_sheet', 'preview_sheet', 'replay_sheet', 'pose_state_sheet')]
-        visual = []
-        for index, question in enumerate(QUESTIONS, 1):
-            visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nRespond with ONLY YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
-        return compute_final_score(validity_gate=bool(hard['validity_gate_passed']), video_match_score=float(hard['video_match_score']), replay_consistency_score=float(hard['replay_consistency_score']), minimal_skeleton_score=float(hard['minimal_skeleton_score']), vlm_score=sum(visual) / len(visual))
+        soft_score = visual_score(verification, hard, files)
+        return compute_final_score(validity_gate=bool(hard['validity_gate_passed']), video_match_score=float(hard['video_match_score']), replay_consistency_score=float(hard['replay_consistency_score']), minimal_skeleton_score=float(hard['minimal_skeleton_score']), vlm_score=soft_score)
 
 
-verification = Verification()
-value = score(verification)
-verification.check('v1_1_score', CheckResult(value))
-verification.aggregate('overall', inputs=['v1_1_score'])
-verification.write()
+if __name__ == '__main__':
+    verification = Verification()
+    value = score(verification)
+    verification.check('v1_1_score', CheckResult(value))
+    verification.aggregate('overall', inputs=['v1_1_score'])
+    verification.write()

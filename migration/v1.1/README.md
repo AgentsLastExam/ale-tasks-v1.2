@@ -833,16 +833,18 @@ Known migration issues under investigation:
   only one found in the published v1.1 data and Windows image; four additional
   variants are declared in source but their inputs are not present there. The
   original local metrics, Blender renderer and remote rendering wrapper are
-  byte-identical; the verifier bundles NumPy, Pillow and a pinned Windows FFmpeg
-  8.1 build. An untouched standalone QEMU episode scored 0
+  byte-identical; the verifier expects NumPy, Pillow and Windows FFmpeg 8.1
+  runtime assets. An untouched standalone QEMU episode scored 0
   (`skeletal-untouched-2`). A reference-FBX diagnostic imported and saved the
   scene, but the guest became unreachable during Blender verification after ten
   minutes (`skeletal-reference-probe-1`), so it produced no score and is not a
   valid positive oracle. The original visual Judge
   uses three separate binary questions and falls back to the machine-score mean
-  if no Judge is configured or its call fails. ALE requires configured Judges
-  and treats transport errors as terminal, so that fallback is not yet
-  equivalent. Private asset [draft #123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123)
+  if no Judge is configured or its call fails. The migrated verifier now uses
+  the same machine-score mean when ALE has no LLM Judge or API key; two local
+  tests cover missing and configured Judge paths. ALE still treats configured
+  Judge errors as terminal, so the call-failure fallback remains different.
+  Private asset [draft #123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123)
   at `edd4b64673758cc4493893d67ec22ee9d65091c4` is partial: its verifier
   archive's 11 members and diagnostic oracle's two members match the original
   protected reference by size and SHA-256, and both archives passed a clean-pull
@@ -1324,7 +1326,9 @@ Known migration issues under investigation:
   and missing parent root also matched. This used a local Sandbox substitute,
   not Docker. Symlink cycles, dangling links, special files and complete native
   playback remain unqualified. Removing the parent root additionally needs ALE
-  PR #25.
+  PR #25. A task-local scorer test checks ordinary and oversized rejected
+  project diagnostics: both retain the original score of 0, and diagnostics
+  above ALE's raw-value limit are shortened instead of aborting verification.
   The oracle placeholder intentionally fails until a real fixture is available.
   An experimental source build reconstructs its native helper inputs without
   the VM runtime. Synthetic asset staging and limited plugin and interposer

@@ -110,9 +110,10 @@ Skeletal animation draft #123 contains only the variant-zero verifier and
 diagnostic oracle reference archives. The verifier's 11 members match the
 original protected archive by size and SHA-256; the oracle's two members match
 the same reference. A clean pull verified both archive hashes and non-executable
-modes. Python and FFmpeg runtime archives are absent, the oracle does not prove
-a successful solution, and ALE's Judge failure behavior does not yet reproduce
-the original machine-score fallback.
+modes. Python and FFmpeg runtime archives are absent, and the oracle does not
+prove a successful solution. The verifier now reproduces the machine-score
+fallback when no LLM Judge or API key is configured; failure of a configured
+ALE Judge remains terminal rather than falling back.
 
 WSI center-point draft #122 contains three solver inputs, two verifier files,
 and the historical prediction as a separate oracle. An independent ALE pull

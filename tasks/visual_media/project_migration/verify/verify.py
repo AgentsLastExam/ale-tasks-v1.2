@@ -34,7 +34,17 @@ def main():
             raise RuntimeError(assessment['infrastructure_error'])
         if not assessment['gate_passed']:
             verification.check('ardour_overview', CheckResult(0.0))
-            verification.check('v1_1_score', CheckResult(0.0, raw_value=assessment))
+            try:
+                check = CheckResult(0.0, raw_value=assessment)
+            except ValueError as exc:
+                # Project names and other candidate-controlled diagnostics can
+                # exceed ALE's raw-value limit; the release still scores zero.
+                if not str(exc).startswith('raw_value exceeds '):
+                    raise
+                check = CheckResult(0.0, raw_value={
+                    'gate_passed': False, 'diagnostics_truncated': True,
+                })
+            verification.check('v1_1_score', check)
         else:
             verdict = verification.judge(
                 'llm', 'ardour_overview',
