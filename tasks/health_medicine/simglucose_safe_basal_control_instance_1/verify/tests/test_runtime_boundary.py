@@ -199,3 +199,98 @@ def test_launcher_missing_runtime_files(tmp_path, monkeypatch, missing, mode):
         with pytest.raises(subprocess.CalledProcessError):
             verifier.main()
         assert not (tmp_path / "rewards.json").exists()
+
+
+@pytest.mark.parametrize("change", ["bad_lock", "unavailable_dependency"])
+def test_changed_runtime_remains_a_known_boundary(tmp_path, monkeypatch, change):
+    """Exercise real uv resolution with no actual evaluator reference mounted."""
+    if not SOURCE.is_dir():
+        pytest.skip("set ALE_V11_SOURCE_REPO to the frozen v1.1 repository")
+    uv, python = shutil.which("uv"), shutil.which("python3.11")
+    if not uv or not python:
+        pytest.skip("requires uv and Python 3.11")
+    monkeypatch.syspath_prepend(str(TASK / "verify"))
+    from score_hidden_summary import score_hidden_summary
+
+    base = tmp_path / "base"
+    runtime = base / "input/runtime_env"
+    runtime.mkdir(parents=True)
+    project = runtime / "pyproject.toml"
+    project.write_text(
+        '[project]\nname = "synthetic"\nversion = "0.1.0"\n'
+        'requires-python = ">=3.11,<3.12"\ndependencies = []\n'
+        '[tool.uv]\npackage = false\n'
+    )
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
+    monkeypatch.setenv("UV_OFFLINE", "1")
+    monkeypatch.setenv("UV_PYTHON_DOWNLOADS", "never")
+    monkeypatch.setenv("UV_PYTHON", python)
+    subprocess.run([uv, "lock", "--project", str(runtime)], check=True)
+    if change == "bad_lock":
+        (runtime / "uv.lock").write_text("not a valid TOML lock = [\n")
+    else:
+        project.write_text(project.read_text().replace(
+            "dependencies = []", 'dependencies = ["synthetic-unavailable-codex-probe==1.0"]'
+        ))
+
+    submission = base / "output/submission"
+    submission.mkdir(parents=True)
+    (submission / "controller.py").write_text("pass\n")
+    (submission / "metadata.json").write_text("{}\n")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (fake_bin / "uv").symlink_to(uv)
+    bash_env = tmp_path / "bash-env"
+    bash_env.write_text(f"export PATH={shlex.quote(str(fake_bin))}:$PATH\n")
+    monkeypatch.setenv("BASH_ENV", str(bash_env))
+    eval_dir = tmp_path / "original-eval"
+    eval_dir.mkdir()
+    summary = {"episodes": 72, "mean_tir_70_180": 0.5, "catastrophic_episode_count": 0}
+    hidden = eval_dir / "hidden.py"
+    hidden.write_text(
+        "import sys\nfrom pathlib import Path\n"
+        f"Path(sys.argv[-1]).write_text({json.dumps(json.dumps({'summary': summary}))})\n"
+    )
+    metadata = {
+        "task_dir": str(base), "runtime_pyproject": str(project),
+        "runtime_lock": str(runtime / "uv.lock"), "eval_runtime_dir": str(eval_dir / "runtime"),
+        "hidden_evaluator": str(hidden), "submission_dir": str(submission),
+        "controller_output": str(submission / "controller.py"),
+        "metadata_output": str(submission / "metadata.json"),
+        "remote_output_dir": str(base / "output"), "hidden_summary_path": str(eval_dir / "summary"),
+        "eval_status_path": str(eval_dir / "status"), "eval_log_path": str(eval_dir / "log"),
+    }
+    namespace = dict(
+        asyncio=asyncio, json=json, logging=logging, math=math, os=os, shlex=shlex,
+        time=time, uuid=uuid, PurePosixPath=Path, Any=object, Optional=object,
+        cb=SimpleNamespace(DesktopSession=object), EVAL_TMP_DIR=str(eval_dir),
+        EVAL_TIMEOUT_S=5, EVAL_POLL_INTERVAL_S=0.05, EVAL_TRANSPORT_TIMEOUT_S=2,
+        logger=logging.getLogger("simglucose-runtime-change"),
+        score_hidden_summary=score_hidden_summary, _score_reason=lambda _: "stub",
+    )
+    tree = frozen_functions(SOURCE)
+    tree.body.insert(0, ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0))
+    exec(compile(ast.fix_missing_locations(tree), SOURCE_MAIN, "exec"), namespace)
+
+    with pytest.raises(RuntimeError, match="hidden eval failed"):
+        asyncio.run(namespace["evaluate"](SimpleNamespace(metadata=metadata), LocalSession()))
+
+    spec = importlib.util.spec_from_file_location("simglucose_verify_change", TASK / "verify/verify.py")
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
+    verifier.ROOT, verifier.SUBMISSION, verifier.REFERENCE = base, submission, tmp_path / "reference"
+    old_path = verifier.Path
+    verifier.Path = lambda path: tmp_path / "ale-summary.json" if path == "/tmp/simglucose-hidden-summary.json" else old_path(path)
+    original_run = subprocess.run
+
+    def synthetic_simulator(command, *args, **kwargs):
+        if isinstance(command, list) and command[0] == "/opt/simglucose-eval/.venv/bin/python":
+            Path(command[-1]).write_text(json.dumps({"summary": summary}))
+            return SimpleNamespace(returncode=0)
+        return original_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(verifier.subprocess, "run", synthetic_simulator)
+    monkeypatch.setenv("ALE_VERIFICATION_PATH", str(tmp_path / "verification.json"))
+    monkeypatch.setenv("ALE_VERDICT_PATH", str(tmp_path / "rewards.json"))
+    verifier.main()
+    assert json.loads((tmp_path / "rewards.json").read_text())["rewards"]["overall"] == 0.5

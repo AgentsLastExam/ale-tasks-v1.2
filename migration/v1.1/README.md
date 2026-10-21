@@ -2095,7 +2095,10 @@ Known migration issues under investigation:
   passed using synthetic simulations; a real simulator rerun of this change is
   still needed. The verifier still uses its fixed environment rather than
   resolving modified runtime files with `uv run`, so dependency changes and
-  corrupt locks can differ from v1.1. See
+  corrupt locks can differ from v1.1. Two additional synthetic offline cases
+  confirmed that the frozen launcher fails for a corrupt lock or unavailable
+  dependency while ALE scores with its fixed environment; the runtime difference
+  remains unresolved. See
   [`reports/simglucose-runtime-boundary.md`](reports/simglucose-runtime-boundary.md).
   An initial-state probe using the checksum-pinned SimGlucose 0.2.11 wheel found
   one of 72 hidden episodes starts outside the scored glucose range before the
