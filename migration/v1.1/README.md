@@ -976,9 +976,12 @@ Known migration issues under investigation:
   untouched and 1 for a reference-derived probe (`validate-391f0312`). The probe
   adjusts material and lighting values in the reference scene while reusing its
   original image and exports, so it tests the scorer and is not a complete task
-  solution. A valid full-score oracle, published assets and shared image remain
-  pending. A fresh Codex/Astra-high episode scored 0.787583 versus the historical
-  0.823; both created the scene, render and OBJ exports. This comparison used a
+  solution. Private asset [draft #125](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/125)
+  contains seven reference-derived files, verified against the original archive
+  and clean-pulled at its fixed revision. A full-score independent oracle, final
+  asset publication and the shared image remain pending. A fresh Codex/Astra-high
+  episode scored 0.787583 versus the historical 0.823; both created the scene,
+  render and OBJ exports. This comparison used a
   candidate image overlay and local engine fixes; see
   `reports/initial-codex-astra-high.md` for limitations.
 
@@ -1474,8 +1477,11 @@ Known migration issues under investigation:
   median ARI of 0.280252; differing pipelines and harnesses leave the cause of
   the score gap unresolved. The historical agent's full-analysis and final slice-correction
   scripts have now been reconstructed from its recorded telemetry patches;
-  replay in the Docker image remains pending. Published assets and artifact-
-  selection support remain open.
+  replay in the Docker image remains pending. Private asset draft
+  [#124](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/124)
+  was pulled at its fixed revision; all 96 files match hashes and executable
+  bits. This draft has not been tested with the current visual adapter.
+  Final asset publication and artifact-selection support remain open.
 
   Its task-local materializer reconstructs all 68 visible files and 12 protected
   annotations from pinned release objects. It recreates the prior scorer fixture
@@ -2922,7 +2928,7 @@ Known migration issues under investigation:
   uv binary: it builds the same hash-verified version in a reusable image layer.
   The materializer now hard-links the shared software dependencies between
   image and verifier staging where possible, falling back to copies; treat
-  these staged files as immutable. Clean reconstruction and validation of this
+  these staged files as immutable. A clean image build and validation of this
   revision, including the shared-uv change, remain pending.
   A read-only audit of the earlier reconstructed cache checked all 5,327
   release files against the current SHA-256 manifest with no missing, extra or
@@ -2934,12 +2940,16 @@ Known migration issues under investigation:
   creation and the cross-device copy fallback. The materializer can also reuse
   a local release input tree, with an explicit same-filesystem hard-link option;
   see `image/README.md`. Five synthetic tests covered hashing, copy integrity,
-  permissions and hard-link failure, but not real-data reconstruction or builds.
+  permissions and hard-link failure.
   The materializer can now also reuse a local, hash-checked libgfortran package
   and encrypted reference archive instead of downloading them. Eight synthetic
-  tests cover the offline path, including invalid hashes and symlinks, and both
-  cached archives passed the new copy check. Complete local reconstruction and
-  an image run with these options remain pending.
+  tests cover the offline path, including invalid hashes and symlinks. A real
+  offline reconstruction in a private tmpfs checked all 5,327 source hashes
+  and modes, verified that executable files were copied independently and that
+  shared runtime files were hard-linked, and checked the pinned library and
+  protected assets. It read 296,953,724 source bytes at about 4 MiB/s without
+  writing a full data copy to SSD. No image build or scoring run was performed
+  with the reconstructed assets.
   The original and migrated evaluator scripts are byte-identical;
   `validate-16c5308a` records all integrity checks passing and oracle RMSE
   1.4112804217745158.

@@ -9,6 +9,8 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `engineering/robotics_blender_tabletop_reconstruction` | [#125](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/125) (diagnostic oracle) | `8a62b47be2b0c6fa171deadb000e4718d93aaacc` |
+| `life_sciences/spatial_transcriptomics_spatial_domain_identification` | [#124](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/124) | `2fab51efc17a703eb417c62f032c41a6eee023be` |
 | `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `416c47b0633490e4e4df11337715d45ded87a453` |
 | `health_medicine/ltmle_targeted_bootstrap_simulation_study` | [#110](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/110) (candidate) | `8c9ced42e162b242ce836cef500c7162378b8d38` |
 | `health_medicine/wsi_tumor_localization_1` | [#122](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/122) | `a5e45a9e1ca4ce6759c77d0bd820a46b7cb0d9ea` |
@@ -106,6 +108,26 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Robotics tabletop draft #125 contains seven non-executable files totaling
+14,976,608 bytes: a verifier scene specification and a reference-derived
+diagnostic oracle containing the same specification, a Blender scene and four
+OBJ files. The six original members match the protected v1.1 reference archive
+`6986029c80a2b411317963fdf81c15cf9313872b62240c1f6b90190552cff122` by
+SHA-256. A clean ALE pull at the fixed revision matched every path, size, hash
+and non-executable mode. The fixture is not an independently solved task; the
+draft has not been tested on Windows with Blender and a live judge.
+
+Spatial transcriptomics draft #124 contains 68 solver, 12 verifier and 16
+oracle files (1,035,688,306 bytes). The solver inputs and protected references
+match the task's pinned hashes; the oracle matches the current deterministic
+reconstruction. A separate tmpfs pull at the fixed revision matched every
+path, byte count and SHA-256, and the two executable wrapper modes were checked
+in the Git tree and restored. The initial cache was copied to tmpfs at about
+5 MiB/s to limit host I/O, and no full SSD copy was made. Earlier validation
+`validate-f808e121` scored untouched/oracle 0/1 with the previous visual
+adapter. The draft has not been tested with the current adapter, a scientific
+pipeline, or a fresh same-agent run.
 
 Skeletal animation draft #123 contains the variant-zero verifier and diagnostic
 oracle reference archives plus rebuilt Python and FFmpeg verifier runtimes.

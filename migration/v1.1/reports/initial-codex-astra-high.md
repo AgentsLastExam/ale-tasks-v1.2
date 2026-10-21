@@ -414,14 +414,22 @@ replay of the historical pipeline are not yet established. The recovered full-
 analysis script has SHA-256 `5683d8f217afc930fa29391d3efcb45009458263d307dbb6ae60c18905bfd210`;
 the final single-slice script has SHA-256
 `28fc1d4a15ffa62995239f88d1028df1810e0ba679e7f6f0d0818155fa1006d2`.
+The five patches can be reapplied from the private telemetry recorded under the
+baseline URI in `inventory.json` using
+`migration/v1.1/runtime/recover_spatial_telemetry.py --telemetry <file> --output-dir <new-directory>`.
+The utility checks the telemetry and both script hashes, requires the Codex
+`apply_patch` executable, and never executes telemetry commands. The recovered
+scripts have not been replayed in Docker.
 The substantial
 score gap may reflect different agent decisions, but a container regression is
 not excluded. The VM ran 1254.6 s with 110 recorded steps; the Docker agent
 phase ran 1009.6 s with 59 recorded steps. The archived Codex fork and current
 0.146.0 CLI differ. The Docker image was
 `sha256:e7fbdf65fbfcefa0ac6e0282611e1c8cd4dec4ff1f8fc85d65c6d0cfd3b3a87e`;
-assets remain local and unpublished. The visual judge protocol was adapted to
-a single structured selection, so its equivalence also remains unproven.
+the original agent run used local assets. A later private asset draft #124
+was clean-pulled and hash-checked but has not been used for a fresh agent run.
+The visual judge protocol was adapted to a single structured selection, so its
+equivalence also remains unproven.
 
 ## C. elegans neuron tracking
 
