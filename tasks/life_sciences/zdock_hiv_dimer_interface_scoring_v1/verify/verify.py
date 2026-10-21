@@ -19,7 +19,20 @@ def main() -> None:
         # The v1.1 evaluator converts scorer failures to a zero score.
         result = {"score": 0.0}
     verification = Verification()
-    verification.check("v1_1_score", CheckResult(float(result["score"]), raw_value=result))
+    try:
+        check = CheckResult(float(result["score"]), raw_value=result)
+    except ValueError:
+        # The original scorer includes candidate-controlled values in failures.
+        # Bound diagnostic details without changing its score.
+        failures = result.get("failures", [])
+        summary = {
+            "passed": result.get("passed", False),
+            "failure_count": len(failures),
+            "failure_sample": [failure[:512] for failure in failures[:3]],
+            "diagnostics_truncated": True,
+        }
+        check = CheckResult(float(result["score"]), raw_value=summary)
+    verification.check("v1_1_score", check)
     verification.aggregate("overall", inputs=["v1_1_score"])
     verification.write()
 

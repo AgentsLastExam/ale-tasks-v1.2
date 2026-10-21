@@ -3080,9 +3080,12 @@ Known migration issues under investigation:
   per-pose values and ranks; see `reports/initial-codex-astra-high.md`. This local
   unsynchronized run is exploratory. The current manifest selects only the scored
   CSV: 764 bytes in the previous oracle result, compared with its 1,282,120-byte
-  output snapshot. Twelve local original-evaluator and capture comparisons match
+  output snapshot. Thirteen local original-evaluator and capture comparisons match
   for the pinned real oracle CSV, malformed or missing inputs, links, and other
-  cases; one simulated scorer exception is included. Selected special files are
+  cases; one simulated scorer exception is included. The verifier bounds long
+  candidate-controlled failure diagnostics so a 70-KB invalid field scores 0
+  as in v1.1 instead of failing ALE record creation. This change has not been
+  revalidated in Docker. Selected special files are
   omitted and can differ from the original. The revised manifest requires ALE
   PRs #15 and #25 and needs full Docker revalidation. A private draft containing
   six pinned assets was pulled and checked for hashes and executable bits. Its

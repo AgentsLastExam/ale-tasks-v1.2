@@ -150,6 +150,12 @@ async def check_case(name, mutate, expected_score, includes):
         verify.main()
         migrated = json.loads((temp / "rewards.json").read_text())["rewards"]["overall"]
         assert original == migrated == expected_score, (name, original, migrated)
+        if name == "oversized invalid final rank":
+            record = json.loads((temp / "verification.json").read_text())
+            diagnostic = record["criteria"][0]["raw_value"]
+            assert diagnostic["diagnostics_truncated"] is True
+            assert diagnostic["failure_count"] == 1
+            assert len(diagnostic["failure_sample"][0]) == 512
         print(f"{name}: original and ALE score {expected_score}", flush=True)
 
 
@@ -158,6 +164,17 @@ def change_rank(_temp, _base, _output, candidate, _reference):
         reader = csv.DictReader(source_file)
         columns, rows = reader.fieldnames, list(reader)
     rows[0]["Final Rank"] = "999"
+    with candidate.open("w", newline="") as target:
+        writer = csv.DictWriter(target, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def oversized_invalid_rank(_temp, _base, _output, candidate, _reference):
+    with candidate.open(newline="") as source_file:
+        reader = csv.DictReader(source_file)
+        columns, rows = reader.fieldnames, list(reader)
+    rows[0]["Final Rank"] = "not a rank: " + "x" * 70000
     with candidate.open("w", newline="") as target:
         writer = csv.DictWriter(target, fieldnames=columns)
         writer.writeheader()
@@ -189,6 +206,7 @@ async def main():
         ("real oracle output", lambda t, b, o, c, r: None, 1.0),
         ("invalid CSV", lambda t, b, o, c, r: c.write_text("invalid"), 0.0),
         ("wrong final rank", change_rank, 0.0),
+        ("oversized invalid final rank", oversized_invalid_rank, 0.0),
         ("UTF-8 BOM", lambda t, b, o, c, r: c.write_bytes(b"\xef\xbb\xbf" + c.read_bytes()), 1.0),
         ("missing output file", lambda t, b, o, c, r: c.unlink(), 0.0),
         ("output file is directory", directory_output, 0.0),
