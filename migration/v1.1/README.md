@@ -2849,6 +2849,10 @@ Known migration issues under investigation:
   locally, but has not been validated in the target image; no stable `h` case
   or full-score oracle has been established. See the
   [bounded candidate probe](reports/cp-candidate-oracle-probe.md).
+  The separate verifier Dockerfile now explicitly installs the compiler used by
+  the original judge. A local synthetic wrapper probe confirmed failure without
+  `g++` and successful compilation with it; the revised image has not yet been
+  built or run through the full judge.
 - `glm_lake_calibration` preserves the VM binary, wrappers, input bytes, Python
   3.10 evaluator dependencies and the original evaluator's rerun and integrity
   checks. The separate verifier receives the agent's actual input, binary, wrappers

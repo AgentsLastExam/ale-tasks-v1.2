@@ -39,3 +39,23 @@ do not establish equivalent VM or ALE-image verdicts. Formal validation must use
 the target image, all 50 seeds and repeated time-limited trials. Candidate code
 and derived inputs remain local and are not published or substituted for the
 historical oracle.
+
+## Isolated verifier compiler
+
+The frozen wrapper at `c53bb8d57a8cb456db207377a9901bcefb364ec1` and the ALE
+wrapper are byte-identical. The original `judge.sh` compiles the generator,
+reference and submissions with `g++` before running any cases. The ALE solver
+image installs `build-essential`, but that installation is not inherited by the
+separate verifier image. Its Dockerfile now explicitly installs the same package
+from the Ubuntu snapshot used by the solver. This removes an undeclared
+compiler dependency; the Dockerfile for a related base image does not explicitly
+install a compiler, but this observation alone does not establish the contents
+of the published base image tag.
+
+A local synthetic probe ran both real wrappers with the original `judge.sh`, a
+minimal C++ generator and one simple reference submission. With `g++` absent
+from a restricted PATH both returned exit 127 at generator compilation; with
+`g++`, `as` and `ld` available both completed with `j: AC`. This tests the
+compiler dependency and entry point only, not the full hidden-submission score.
+The verifier image was not built or run after this change; build and complete
+50-seed validation in the target image remain necessary.
