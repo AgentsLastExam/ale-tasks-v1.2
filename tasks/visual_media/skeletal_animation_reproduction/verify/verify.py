@@ -50,21 +50,29 @@ def llm_judge_configured():
 
 
 def visual_score(verification, hard, files):
+    fallback = sum(float(hard[name]) for name in (
+        'video_match_score', 'replay_consistency_score', 'minimal_skeleton_score'
+    )) / 3.0
     if not llm_judge_configured():
-        return sum(float(hard[name]) for name in (
-            'video_match_score', 'replay_consistency_score', 'minimal_skeleton_score'
-        )) / 3.0
-    visual = []
-    for index, question in enumerate(QUESTIONS, 1):
-        visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nChoose YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
-    return sum(visual) / len(visual)
+        return fallback, verification, False
+    try:
+        visual = []
+        for index, question in enumerate(QUESTIONS, 1):
+            visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nChoose YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
+    except Exception:
+        # The release discards all visual answers if any call fails and uses
+        # the machine-score mean. A failed ALE Judge makes its Verification
+        # terminal, so use a fresh record for the fallback result.
+        print('Visual judge failed; using the v1.1 machine-score fallback.', file=sys.stderr)
+        return fallback, Verification(), True
+    return sum(visual) / len(visual), verification, False
 
 
 def score(verification):
     submission = ROOT / 'output' / 'submission'
     blend, preview = submission / 'final.blend', submission / 'preview.mp4'
     if not blend.exists() or not preview.exists():
-        return 0.0
+        return 0.0, verification, False
     config = json.loads((REFERENCE / 'evaluation_config.json').read_text(encoding='utf-8'))
     package = json.loads((REFERENCE / 'package.json').read_text(encoding='utf-8'))
     if {str(name) for name in package.get('required_bones', []) if str(name).strip()} - BONES:
@@ -84,13 +92,13 @@ def score(verification):
         try:
             subprocess.run([sys.executable, str(Path('remote_render_eval.py').resolve()), '--blend', str(blend), '--output-dir', str(result_dir), '--renderer-script', str(Path('blender_render_submission.py').resolve()), '--evaluation-config', str(runtime_path)], env=env, capture_output=True, timeout=1800)
         except subprocess.TimeoutExpired:
-            return 0.0
+            return 0.0, verification, False
         report_path = result_dir / 'render_report.json'
         if not report_path.is_file():
-            return 0.0
+            return 0.0, verification, False
         report = json.loads(report_path.read_text(encoding='utf-8'))
         if not report.get('validity_gate_passed', False):
-            return 0.0
+            return 0.0, verification, False
         views = {name: [Path(path) for path in paths] for name, paths in report.get('view_paths', {}).items()}
         sample_positions = [float(item) for item in report.get('sample_positions', [])]
         if sample_positions != positions:
@@ -107,13 +115,19 @@ def score(verification):
         hard = compute_local_metrics(reference_frame_paths=reference_frames, preview_frame_paths=preview_frames, replay_frame_paths=views.get('front', []), skeleton_package=package, package_root=REFERENCE, validity_payload=report)
         bundle = write_eval_bundle(output_dir=tmp / 'bundle', reference_frame_paths=reference_frames, preview_frame_paths=preview_frames, replay_frame_paths=views.get('front', []), pose_state_rows=pose_rows)
         files = [str(bundle[name].resolve()) for name in ('reference_sheet', 'preview_sheet', 'replay_sheet', 'pose_state_sheet')]
-        soft_score = visual_score(verification, hard, files)
-        return compute_final_score(validity_gate=bool(hard['validity_gate_passed']), video_match_score=float(hard['video_match_score']), replay_consistency_score=float(hard['replay_consistency_score']), minimal_skeleton_score=float(hard['minimal_skeleton_score']), vlm_score=soft_score)
+        soft_score, verification, judge_failed = visual_score(verification, hard, files)
+        value = compute_final_score(validity_gate=bool(hard['validity_gate_passed']), video_match_score=float(hard['video_match_score']), replay_consistency_score=float(hard['replay_consistency_score']), minimal_skeleton_score=float(hard['minimal_skeleton_score']), vlm_score=soft_score)
+        return value, verification, judge_failed
+
+
+def write_score(verification, value, judge_failed):
+    diagnostic = 'Visual judge failed; used v1.1 machine-score fallback.' if judge_failed else ''
+    verification.check('v1_1_score', CheckResult(value, diagnostic=diagnostic))
+    verification.aggregate('overall', inputs=['v1_1_score'])
+    verification.write()
 
 
 if __name__ == '__main__':
     verification = Verification()
-    value = score(verification)
-    verification.check('v1_1_score', CheckResult(value))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    value, verification, judge_failed = score(verification)
+    write_score(verification, value, judge_failed)

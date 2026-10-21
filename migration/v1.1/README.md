@@ -842,12 +842,13 @@ Known migration issues under investigation:
   valid positive oracle. The original visual Judge
   uses three separate binary questions and falls back to the machine-score mean
   if no Judge is configured or its call fails. The migrated verifier now uses
-  the same machine-score mean when ALE has no LLM Judge or API key. The three
-  visual questions now request a YES/NO choice without conflicting with ALE's
-  structured JSON response. Three local tests cover fallback and configured
-  paths, including a fake-provider protocol check with four image attachments;
-  they do not test a real model. ALE still treats configured Judge errors as
-  terminal, so the call-failure fallback remains different.
+  the same machine-score mean when ALE has no LLM Judge or API key, or when a
+  visual Judge call fails. Since a failed ALE Judge makes its record terminal,
+  the fallback uses a fresh verification record with a diagnostic indicating the
+  fallback. Local tests cover failure on each of the three questions using the
+  real ALE verification SDK and a fake provider; they do not test a real model
+  or Windows. The visual questions request a YES/NO choice without conflicting
+  with ALE's structured JSON response.
   Private asset [draft #123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123)
   at `416c47b0633490e4e4df11337715d45ded87a453` is partial: its verifier
   archive's 11 members and diagnostic oracle's two members match the original
@@ -857,7 +858,11 @@ Known migration issues under investigation:
   executable-bit check. The rebuilt runtime is not proven to match the original
   versions and has not been tested in Windows; see the
   [runtime audit](reports/skeletal-runtime-assets-audit.md). A fresh agent
-  comparison and a verified positive oracle remain pending.
+  comparison and a verified positive oracle remain pending. Setup now requires
+  the seven recorded input and launcher paths and the Blender executable to be
+  files, rather than accepting directories at those paths. The seven paths
+  match a historical guest file listing; this static check does not verify the
+  final shared image or execute setup on Windows.
 
 - `odoo` is a Windows VM draft for the selected `odoo_compact` variant. The
   original setup and SQL evaluator functions are AST-identical, including the
@@ -1125,7 +1130,9 @@ Known migration issues under investigation:
   matched to the release reference archive and pulled from a fixed draft. The
   reference-copying oracle also scores 0 with the missing schema, so default
   0/1 validation cannot pass without changing the original behavior. The shared
-  VM image still needs publication and a full Task run.
+  VM image still needs publication and a full Task run. Setup now checks that
+  both pinned runtime entry points are files after the provisioner exits; the
+  modified setup and the actual provisioned programs need Windows testing.
 
 - `ar_full_300` and `ar_full_1500` are Windows VM drafts retaining their
   respective 300- and 1,500-report lists, frozen manifests and unchanged
@@ -2388,7 +2395,11 @@ Known migration issues under investigation:
   Docker or an independent solver; they require ALE PRs #15, #25 and #26. With
   `ALE_V11_SOURCE_REPO` and `ALE_V11_ENGINE_REPO` pointing to the frozen source
   and combined engine, run `python migration/v1.1/tests/obermeyer_capture_probe.py`
-  with the staged assets.
+  with the staged assets. Candidate-controlled column names and patient IDs can
+  make the original diagnostic exceed ALE's 64 KiB limit; the wrapper now
+  preserves the score and records a truncation marker in that case. Three local
+  frozen-entrypoint comparisons covered ordinary and oversized diagnostics;
+  the updated wrapper has not been validated in a container.
 
 - `healthcare_sap_group_sequential_nsclc` uses R 4.5.3, the original task inputs
   and unchanged scorer. Its Dockerfile at `72f6dd1` downloads and verifies 72

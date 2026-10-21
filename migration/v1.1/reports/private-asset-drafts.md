@@ -115,9 +115,10 @@ the same reference. A fixed-revision clean pull verified all four archive hashes
 and non-executable modes. The runtime's pinned upstream packages and the
 remaining Windows checks are documented in
 [the runtime audit](skeletal-runtime-assets-audit.md). The oracle does not prove
-a successful solution. The verifier now reproduces the machine-score
-fallback when no LLM Judge or API key is configured; failure of a configured
-ALE Judge remains terminal rather than falling back.
+a successful solution. The verifier now reproduces the machine-score fallback
+when no LLM Judge or API key is configured, or when a configured Judge call fails.
+The failure path has local fake-provider coverage but has not been tested in
+Windows or with a real Judge.
 
 WSI center-point draft #122 contains three solver inputs, two verifier files,
 and the historical prediction as a separate oracle. An independent ALE pull

@@ -39,10 +39,18 @@ def main():
             baseline_report_md=baseline_text,
             revised_report_md=revised_text,
         ).to_dict()
+    score = float(result["score"])
+    try:
+        check = CheckResult(score, raw_value=result)
+    except ValueError as exc:
+        # A candidate-controlled patient ID or column name can make the
+        # original scorer's diagnostic exceed ALE's raw-value size limit.
+        # The original still returns its score in that case.
+        if not str(exc).startswith("raw_value exceeds "):
+            raise
+        check = CheckResult(score, raw_value={"diagnostics_truncated": True})
     verification = Verification()
-    verification.check(
-        "v1_1_score", CheckResult(float(result["score"]), raw_value=result)
-    )
+    verification.check("v1_1_score", check)
     verification.aggregate("overall", inputs=["v1_1_score"])
     verification.write()
 
