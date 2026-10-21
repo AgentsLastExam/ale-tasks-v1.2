@@ -20,6 +20,65 @@ available. Eight previously recovered samples were tested and discarded; this
 does not demonstrate recovery of the full set. Do not use a partial oracle as
 a full-score fixture.
 
+The following are the exact proposed task-relative files for a **partial**
+private draft. All modes should be non-executable. The two runtime entries are
+the same reconstructed file, so the listed total counts it twice. No draft has
+been uploaded or clean-pulled.
+
+| Task | Task-relative path | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| `ar_full_300` | `verify/assets/data_samples.json` | 103282 | `d00142961660372f998b4f5cba432ea88a367bb38de003a64a3afdb64af985ad` |
+| `ar_full_300` | `verify/assets/file_manifest.json` | 68221 | `a351e73c7d30922f01c5821689eafdc60584be47a20d4f96997a0bd25d6f1348` |
+| `ar_full_300` | `verify/assets/python_pkgs.zip` | 83981760 | `c0d33ef06b47189b5bf57d56ba3a84a0d68e77678138856ccec17404c63d9b7c` |
+| `ar_full_300` | `oracle/assets/final_dataset.xlsx` | 21569 | `ccd5e532a058bf847b0f080c2b71f8148cec2808df4ff93c45e5168239ab8c07` |
+| `ar_full_1500` | `verify/assets/data_samples.json` | 172839 | `08cdfd3ad281ef0887968b3ba138b5420828dfb07c1e74d3c8cdd3cfc34df8b4` |
+| `ar_full_1500` | `verify/assets/file_manifest.json` | 339409 | `a4ab2e1ac9d66df8e2a4072b9e5db032cc833bf60eb332f0df17a596f6b38374` |
+| `ar_full_1500` | `verify/assets/python_pkgs.zip` | 83981760 | `c0d33ef06b47189b5bf57d56ba3a84a0d68e77678138856ccec17404c63d9b7c` |
+| `ar_full_1500` | `oracle/assets/final_dataset.xlsx` | 33807 | `9cacd15b46a7243ab5d0780fb05442872552f1dd3e19a5dd754d1b21f065e535` |
+
+There are four files and 84,174,832 bytes for 300, four files and 84,527,815
+bytes for 1500, and eight files and 168,702,647 bytes in total. The spreadsheets
+are existing reference-derived partial candidates: a reproducible spreadsheet
+generator has not been established. The current task `oracle/run.ps1` exits
+with an explicit error; it does not copy these files and the presence of a
+spreadsheet alone does not make the oracle runnable. The regenerated runtime
+has not been verified in Windows QEMU.
+
+An authenticated recursive listing of both task-specific v1.1 release prefixes
+found only the file list, encrypted reference, and, for the 300-report task,
+two launchers; neither prefix contains a PDF. The existing Windows data volume
+was also checked at the two exact task `base` directories and contained no
+output or downloads directory. This does not rule out copies elsewhere. The
+frozen task descriptions instruct the agent to download the reports from East
+Money, rather than supplying those PDFs as inputs.
+
+The [recovery aid](../runtime/recover_finance_reports.py) is the bounded next
+step: place each pinned list and private manifest in a protected location and
+choose an isolated output directory with sufficient capacity. Run `--help` for
+its SHA-256, per-file `--only`, request, transfer and delay options. Each
+candidate must have a PDF signature and match the manifest's size and MD5;
+matching existing files can be resumed, and mismatches are never overwritten.
+The two corpora require at least 9,556,143,487 bytes combined before staging
+overhead. A full recovery still requires checking all 1,800 named files and a
+positive Windows verifier run; alternate sources may be needed for documents
+not found in East Money's catalog. Do not expose the manifest or recovered
+oracle assets to the agent or commit them to Git.
+
+A bounded single-thread pilot independently selected ten new names from each
+list at evenly spaced positions (index 1 and each subsequent tenth of the
+list), excluding two previously tested first entries. It recovered 10/10 for
+300 and 10/10 for 1500, then independently rechecked every saved file's size
+and MD5. Outputs totaled 47,204,162 and 41,472,640 bytes respectively; the
+whole 20-file run took 114.12 seconds with a one-second delay per request,
+at most 15 requests and 64 MiB of PDF transfer per selection. No failures were
+observed in this sample. These nonrandom selections included 19 annual reports
+and one prospectus, so they do not establish completeness or performance for
+the 1,780 untested files, especially rare prospectus variants. At the observed
+mean rate, 1,800 files would take roughly 2.9 hours, excluding long-tail
+failures, retries, storage-pressure waits, bandwidth changes and final checks;
+9.56 GB of verified PDFs is a lower bound on storage and transfer. The pilot
+used temporary storage and is not a published oracle.
+
 Eight official PyPI wheels, named and SHA-256 pinned in
 [`build_finance_windows_runtime.py`](../runtime/build_finance_windows_runtime.py),
 have been downloaded and validated. All 3,989 wheel members were compared to

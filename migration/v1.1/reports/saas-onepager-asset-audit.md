@@ -34,3 +34,6 @@ Private [draft #114](https://huggingface.co/datasets/agents-last-exam/ale-tasks-
 at `d6df5e91c219ef8c808464d55b769cd8e1b70496` contains the 12 files.
 A clean pull matched all file hashes and non-executable bits. The draft was
 not merged into the dataset's main branch.
+
+A historically scored full-credit candidate and the limits of its later
+reconstruction are documented in [the historical oracle audit](saas-onepager-historical-oracle-audit.md).
