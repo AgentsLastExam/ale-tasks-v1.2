@@ -38,6 +38,36 @@ class RecoveryTests(unittest.TestCase):
         }
         self.budget = recovery.Budget(10, 1024, 0, guard_io=False)
 
+    def test_io_pressure_blocks_request_until_pressure_drops(self):
+        pressure = [
+            "full avg10=18.00 avg60=0 avg300=0 total=0\n",
+            "full avg10=17.99 avg60=0 avg300=0 total=0\n",
+        ]
+        budget = recovery.Budget(1, 1024, 0, guard_io=True)
+        with (
+            patch.object(Path, "read_text", side_effect=pressure),
+            patch.object(recovery.urllib.request, "urlopen", return_value=Response(self.body)) as request,
+            patch.object(recovery.time, "sleep") as sleep,
+        ):
+            sleep.side_effect = lambda _: self.assertEqual(request.call_count, 0)
+            budget.open("https://pdf.dfcfw.com/report.pdf")
+            sleep.assert_called_once_with(15)
+            request.assert_called_once()
+
+    def test_gate_runs_after_delay_and_exhaustion_does_not_wait(self):
+        budget = recovery.Budget(1, 1024, 1, guard_io=True)
+        events = []
+        with (
+            patch.object(recovery.time, "sleep", side_effect=lambda _: events.append("delay")),
+            patch.object(budget, "gate", side_effect=lambda: events.append("gate")),
+            patch.object(recovery.urllib.request, "urlopen", side_effect=lambda *a, **k: events.append("request")),
+        ):
+            budget.open("https://pdf.dfcfw.com/report.pdf")
+            self.assertEqual(events, ["delay", "gate", "request"])
+            with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
+                budget.open("https://pdf.dfcfw.com/report.pdf")
+            self.assertEqual(events, ["delay", "gate", "request"])
+
     def test_inventory_is_pinned_and_exact(self):
         listing = self.root / "list"
         manifest = self.root / "manifest"

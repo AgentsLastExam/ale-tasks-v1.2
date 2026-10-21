@@ -103,9 +103,10 @@ class Budget:
     def open(self, url: str):
         if self.requests <= 0:
             raise RuntimeError("Request budget exhausted")
-        self.requests -= 1
         if self.delay:
             time.sleep(self.delay)
+        self.gate()
+        self.requests -= 1
         return urllib.request.urlopen(url, timeout=30)
 
 
