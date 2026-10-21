@@ -11,6 +11,24 @@ This does not prove dynamic dependencies are absent. In particular, the final
 scene2 image's actual launcher has not been established; an older launcher can
 use `/home/user/brain_science`, whereas a separately inspected integration image
 used relative paths. Preserve that dependency until the candidate is checked.
+In frozen commit `c53bb8d57a8cb456db207377a9901bcefb364ec1`,
+`tasks/psychology_neuro/_shared/cognitive_science/neuro_common.py` defines the
+raw bundle under `/home/user/brain_science/computer_use_benchmark_bundle` and
+generates a launcher that executes its `run_scene.sh` directly. That path is
+outside the `/media/user/data/agenthle` task tree and is not an inventory
+Docker task directory, so this tree tool does not remove it. The frozen sync
+also copies raw bundle outputs into references and positive fixtures: retaining
+the entire raw bundle without content review could expose protected data.
+
+The migrated `tasks/psychology_neuro/scene2_resample/setup/run.sh` instead
+copies the scene2 task's own launcher and bundle to the episode, so its source
+tree must be retained. `tests/scene2_frozen_launcher_probe.py` demonstrates
+that a launcher with the frozen absolute path fails without the raw bundle;
+`tests/scene2_relative_launcher_probe.py` demonstrates relative behavior with
+controlled stubs. Both passed, but neither establishes the final candidate's
+launcher bytes or a working GUI. Read the candidate's two small launcher files
+and links before removing or relocating the raw bundle; use a reviewed minimal
+bundle or verify a semantically equivalent relocation as appropriate.
 The tasks also require shared runtimes outside the task tree, including
 `/opt/ale-v11-verifier-deps`, `/opt/helm-3.14.0`, `/opt/cailian-road`,
 `/opt/ale-cam`, `/opt/ale-kratos` and task-specific container images. See

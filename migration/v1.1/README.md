@@ -346,6 +346,8 @@ replaced by published immutable images before Tasks can run from a clean checkou
 The offline, disposable-clone Linux task-tree slimming tool and its limits are
 documented in [the Linux slimming audit](reports/linux-task-tree-slimming.md).
 Its tests use synthetic directories; it has not qualified a shared image.
+An isolated tmpfs Docker experiment and the remaining BuildKit limitations are
+recorded in [the temporary storage report](reports/tmpfs-docker-experiment.md).
 
 The original Linux path `/media/user/data/agenthle/...` is rejected by current ALE
 instruction validation. The migrated Docker tasks use literal paths in `/home/user/`;
