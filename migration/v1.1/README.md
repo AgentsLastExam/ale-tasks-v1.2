@@ -1000,6 +1000,10 @@ Known migration issues under investigation:
   completed level. A fresh Codex/Astra-high run scored 0, matching the 0 VM
   baseline; the same release scorer raised `unexpected segment: EntryWest <->
   BrigGate` on the new submission. See `reports/initial-codex-astra-high.md`.
+  A local frozen-entrypoint and ALE-wrapper comparison also returned 0, 1 and 0
+  for the hash-pinned starter, diagnostic scorer probe and missing blend file;
+  the session and ALE writer were simulated. See
+  `reports/atlas-outpost-scoring-probe.md`.
   A valid full-score oracle, shared image and asset publication remain pending.
 
 - `uv_reproduction` is being migrated for the v1.1-selected anime singing
@@ -2991,10 +2995,13 @@ Known migration issues under investigation:
   host I/O pressure was high: `/mnt/data` and this cache are on different
   filesystems, so staging there cannot hard-link the cache. A later private
   [draft #126](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/126)
-  was created from the tmpfs reconstruction, but its LFS push was stopped
-  after a prolonged period without confirmable progress. The local checkpoint
-  is `483f1f551b24a5be8b0d0cc4e009b9df51d9d3a2`; remote completion and a clean
-  pull are unverified, so the assets are not yet considered published. A prior
+  was created from the tmpfs reconstruction; its initial LFS push was stopped
+  after a prolonged period without confirmable progress. A replacement checkpoint
+  stores 9,843 small files as Git blobs and 804 paths as LFS objects; all 10,647
+  paths, hashes and executable modes were verified locally. It was pushed to the
+  private draft at `c4bdd40634a01da11f4ccf5853094dd540d54d01`. A clean remote
+  pull and an ALE run with this revision are still unverified, so it is not yet
+  a qualified asset release. A prior
   filename scan found no apparent credential files, but is not a content-level
   secret audit. Publication and a new same-agent comparison remain necessary.
   The ALE adapter now follows the original
