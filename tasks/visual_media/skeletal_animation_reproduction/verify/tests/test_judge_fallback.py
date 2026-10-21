@@ -1,9 +1,12 @@
 import importlib.util
+import io
 import json
 import sys
 from pathlib import Path
 
 import pytest
+from ale_verify import Verification, _llm
+from PIL import Image
 
 
 VERIFY_DIR = Path(__file__).resolve().parents[1]
@@ -46,3 +49,42 @@ def test_configured_judge_uses_three_answers(tmp_path, monkeypatch):
     assert module.visual_score(judge, hard, ['sheet.png']) == pytest.approx(2 / 3)
     assert [call[1] for call in judge.calls] == ['visual_question_1', 'visual_question_2', 'visual_question_3']
     assert all(call[2]['files'] == ['sheet.png'] for call in judge.calls)
+
+
+def test_ale_judge_protocol_with_fake_provider(tmp_path, monkeypatch):
+    config = tmp_path / 'config.json'
+    config.write_text(json.dumps({'llm': {
+        'model': 'gpt-test', 'reasoning_effort': 'high',
+        'base_url': 'https://api.openai.com', 'api_key_env': 'SKELETAL_TEST_JUDGE_KEY',
+    }}))
+    monkeypatch.setenv('ALE_VERIFY_CONFIG_PATH', str(config))
+    monkeypatch.setenv('SKELETAL_TEST_JUDGE_KEY', 'test-only')
+    monkeypatch.setenv('ALE_VERIFICATION_PATH', str(tmp_path / 'verification.json'))
+    monkeypatch.setenv('ALE_VERDICT_PATH', str(tmp_path / 'verdict.json'))
+    images = []
+    for index in range(4):
+        image = tmp_path / f'{index}.png'
+        Image.new('RGB', (2, 2), color=(index, index, index)).save(image)
+        images.append(str(image))
+    answers = iter(('YES', 'NO', 'YES'))
+    requests = []
+
+    def fake_urlopen(request, timeout):
+        payload = json.loads(request.data)
+        text = json.dumps(payload['input'])
+        assert 'Respond with ONLY YES or NO.' not in text
+        assert 'Choose YES or NO.' in text
+        assert text.count('input_image') == 4
+        requests.append(payload)
+        return io.BytesIO(json.dumps({'output_text': json.dumps({
+            'choice': next(answers), 'reasoning': 'Test-only fake provider.'
+        })}).encode())
+
+    monkeypatch.setattr(_llm.urllib.request, 'urlopen', fake_urlopen)
+    verification = Verification()
+    hard = {'video_match_score': 0.2, 'replay_consistency_score': 0.5, 'minimal_skeleton_score': 0.8}
+    assert module.visual_score(verification, hard, images) == pytest.approx(2 / 3)
+    assert len(requests) == 3
+    record = json.loads((tmp_path / 'verification.json').read_text())
+    assert [item['score'] for item in record['criteria']] == [1.0, 0.0, 1.0]
+    assert all(item['status'] == 'completed' for item in record['judge_invocations'])

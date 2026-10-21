@@ -842,9 +842,12 @@ Known migration issues under investigation:
   valid positive oracle. The original visual Judge
   uses three separate binary questions and falls back to the machine-score mean
   if no Judge is configured or its call fails. The migrated verifier now uses
-  the same machine-score mean when ALE has no LLM Judge or API key; two local
-  tests cover missing and configured Judge paths. ALE still treats configured
-  Judge errors as terminal, so the call-failure fallback remains different.
+  the same machine-score mean when ALE has no LLM Judge or API key. The three
+  visual questions now request a YES/NO choice without conflicting with ALE's
+  structured JSON response. Three local tests cover fallback and configured
+  paths, including a fake-provider protocol check with four image attachments;
+  they do not test a real model. ALE still treats configured Judge errors as
+  terminal, so the call-failure fallback remains different.
   Private asset [draft #123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123)
   at `edd4b64673758cc4493893d67ec22ee9d65091c4` is partial: its verifier
   archive's 11 members and diagnostic oracle's two members match the original

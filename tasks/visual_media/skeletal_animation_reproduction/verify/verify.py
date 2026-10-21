@@ -24,7 +24,7 @@ CONTEXT = (
     'Image 4 shows pose-state triads with reference video pose, hidden GT pose, and candidate pose. '
     'Ignore material and lighting differences. Do not judge lip sync or facial expression. '
     'Focus only on: whether the preview video matches the reference body motion, whether the replay from the Blender file agrees with the submitted preview, and whether the skeleton states and poses look natural rather than broken or collapsed. '
-    'Judge each question independently using only YES or NO.'
+    'Judge each question independently and choose YES or NO.'
 )
 QUESTIONS = (
     'Does the submitted preview match the reference body motion well enough to pass?',
@@ -56,7 +56,7 @@ def visual_score(verification, hard, files):
         )) / 3.0
     visual = []
     for index, question in enumerate(QUESTIONS, 1):
-        visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nRespond with ONLY YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
+        visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nChoose YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
     return sum(visual) / len(visual)
 
 
