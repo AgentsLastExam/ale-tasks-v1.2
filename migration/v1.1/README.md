@@ -500,7 +500,7 @@ stage; its current recipe and private task assets passed the hosted checks below
 Known migration issues under investigation:
 
 - SSE northbound research now captures the scored answer and the solver-side
-  document manifest as run evidence. Eleven local comparisons using the v1.1
+  document manifest as run evidence. Twelve local comparisons using the v1.1
   entrypoint and ALE's shared-verifier capture match scores or error types for
   full, partial, missing, invalid, directory and linked inputs. Other outputs
   are not retained. This requires ALE PRs #15, #25 and #26. Full container
@@ -1280,7 +1280,12 @@ Known migration issues under investigation:
   authenticated reference and reconstructed verifier runtime were clean-pulled
   from private draft #111 at `88963038dac023cbd19b3eda79607880129ea0b5`. All
   2,003 runtime files match the original protected archive; the rebuilt ZIP
-  and final shared image have not yet been tested in QEMU. See
+  and final shared image have not yet been tested in QEMU. The scoring wrapper
+  now matches the original when outputs or references are missing, or when the
+  subprocess returns malformed or valid JSON with a nonzero exit. Eight local
+  wrapper cases matched; the unchanged RDKit scorer returned 1 for the real
+  reference and 0 for a bad header on Linux. Windows revalidation of this
+  wrapper and runtime is pending. See
   [`reports/lenacapavir-runtime-audit.md`](reports/lenacapavir-runtime-audit.md).
 
 - `idp_ensemble_scoring` is a Docker draft staging the original 19,000
@@ -1933,7 +1938,14 @@ Known migration issues under investigation:
   code executing as the unprivileged agent in isolated scratch. The report criterion
   is passed to ALE's configured LLM judge; its model/transport must match the
   historical judge for a meaningful comparison, and ALE's rubric protocol differs
-  from the original JSON protocol. An earlier negative rerun probe using the original
+  from the original JSON protocol. The criterion now retains the original scientific
+  instructions but requests evidence in ALE's `reasoning` field, removing the old
+  conflicting JSON schema. Three offline tests compare the criterion to the frozen
+  source and exercise ALE's request and pass/fail response parsing with a fake
+  endpoint; they do not measure a model's judgment. A second ALE validation ran
+  the numerical gates, report extraction and actual ALE Judge protocol with a fake
+  provider response (`validate-17ececae`); untouched and oracle returned 0/1, but
+  no model was called. An earlier negative rerun probe using the original
   runtime reached the candidate-failure gate. A historical Codex/Astra-high VM
   run at the exact task revision scored 1.0. Its scripts were reconstructed from
   the archived operations, but the final files and independent hashes were not
@@ -3477,8 +3489,10 @@ Known migration issues under investigation:
   passed Docker validation with untouched 0 and oracle 1 (`validate-e3457a31`).
   The original and Docker Codex/Astra-high trials both scored 1, but the VM's
   output and question-level results were not retained. The fixture-derived
-  oracle tests scoring rather than independent solver feasibility. Authorized
-  Google Cloud access and private ALE asset publication remain necessary.
+  oracle tests scoring rather than independent solver feasibility. Private draft
+  #3 contains all 28 task assets at `10a2b150a9fc01dcc341b272f89bfdc665265766`;
+  their hashes were checked against the original manifest and derived oracle.
+  Final asset publication remains necessary.
 - `basel_operational_risk_bia_cn` reconstructs its original spreadsheets,
   supplied programs and protected references from hash-pinned bucket objects.
   A clean Task copy passed Docker validation with untouched 0 and oracle 1

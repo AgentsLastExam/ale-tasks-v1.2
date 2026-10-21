@@ -96,6 +96,13 @@ returned pass: 1 is therefore not an actual judge score. The test used two CPUs,
 8 GiB, no network egress and temporary Dockerfiles referencing the already built
 task images. A configured real judge and a run at declared resources remain.
 
+A subsequent ALE run, `validate-17ececae`, retained the actual `Verification.judge`
+implementation but intercepted its provider request with a test-only fake
+response. The untouched case returned 0; the reconstructed output passed the
+numerical checks and report extraction and received the fake pass response. The
+record contains one completed ALE Judge invocation. This tests protocol wiring,
+not a model's judgment or live network transport.
+
 ## Next validation steps
 
 1. Completed for the fixed draft and local ephemeral builds described above:

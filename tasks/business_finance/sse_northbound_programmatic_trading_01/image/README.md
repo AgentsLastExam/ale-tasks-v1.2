@@ -17,6 +17,7 @@ ale validate .
 The script checks all downloads before moving them into the stage asset roots,
 and refuses to overwrite existing roots. It derives the oracle answers from the
 positive fixtures in the original answer key; this tests the scoring path and is
-not an independent solver-feasible solution. These local files are still
-unversioned ALE assets: use ALE's asset checkpoint and private publication
-workflow before claiming reportable runs.
+not an independent solver-feasible solution. The task's private asset
+draft is [#3](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/3)
+at revision `10a2b150a9fc01dcc341b272f89bfdc665265766`. Full container
+validation of the current artifact selection remains pending.

@@ -224,6 +224,11 @@ async def main():
             ("error", "JSONDecodeError"),
         ),
         ("missing manifest", lambda b, o, m, k, d: m.unlink(), ("error", "RuntimeError")),
+        (
+            "invalid manifest JSON",
+            lambda b, o, m, k, d: m.write_text("{"),
+            ("error", "JSONDecodeError"),
+        ),
         ("missing reference", lambda b, o, m, k, d: k.unlink(), ("error", "RuntimeError")),
         (
             "output is directory",
