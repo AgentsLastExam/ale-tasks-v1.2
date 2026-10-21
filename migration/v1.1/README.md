@@ -1362,6 +1362,9 @@ Known migration issues under investigation:
   PR #25. A task-local scorer test checks ordinary and oversized rejected
   project diagnostics: both retain the original score of 0, and diagnostics
   above ALE's raw-value limit are shortened instead of aborting verification.
+  Seven further frozen-entrypoint comparisons cover the native gate, screenshot
+  Judge decisions, weighted scores and infrastructure failures; they simulate
+  native receipts and the provider while exercising ALE's Judge protocol.
   The oracle placeholder intentionally fails until a real fixture is available.
   An experimental source build reconstructs its native helper inputs without
   the VM runtime. Synthetic asset staging and limited plugin and interposer
