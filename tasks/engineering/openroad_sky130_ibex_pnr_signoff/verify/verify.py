@@ -13,6 +13,22 @@ REFERENCE = Path('assets/reference')
 SCORER = Path('verify_submission.py').resolve()
 
 
+def parse_payload(stdout):
+    text = (stdout or '').strip()
+    if not text:
+        raise ValueError('verifier returned empty stdout')
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    for line in reversed([line.strip() for line in text.splitlines() if line.strip()]):
+        try:
+            return json.loads(line)
+        except json.JSONDecodeError:
+            continue
+    raise ValueError('verifier returned no parseable JSON')
+
+
 def evaluate():
     required = ('frozen_hashes.json', 'reference_metrics.json', 'starter_project.zip')
     reference_paths = (REFERENCE, *(REFERENCE / name for name in required))
@@ -39,9 +55,15 @@ def evaluate():
         if process.returncode not in (0, 1):
             raise RuntimeError(f'OpenROAD verifier failed: {process.stderr[-2000:]}')
         try:
-            payload = json.loads(process.stdout.strip().splitlines()[-1])
-            score = float(payload['normalized_score'])
-        except (ValueError, IndexError, KeyError, TypeError) as error:
+            payload = parse_payload(process.stdout)
+            if not isinstance(payload, dict):
+                raise ValueError('verifier result must be a JSON object')
+            raw_score = payload['normalized_score']
+            if isinstance(raw_score, bool) or not isinstance(raw_score, (int, float)):
+                raise ValueError('normalized_score must be a number')
+            score = float(raw_score)
+            float(payload.get('total_score', 0.0))
+        except (ValueError, IndexError, KeyError, TypeError, OverflowError) as error:
             raise RuntimeError('OpenROAD verifier returned no valid score') from error
         if not math.isfinite(score) or not 0 <= score <= 1:
             raise RuntimeError('OpenROAD verifier returned an invalid score')
@@ -52,7 +74,13 @@ def main():
     payload = evaluate()
     score = float(payload['normalized_score'])
     verification = Verification()
-    verification.check('v1_1_score', CheckResult(score, raw_value=payload))
+    try:
+        result = CheckResult(score, raw_value=payload)
+    except ValueError:
+        # The frozen evaluator accepts diagnostics which are not finite JSON
+        # or exceed ALE's record limit. Preserve the score in either case.
+        result = CheckResult(score, diagnostic='Scorer diagnostics omitted from the verification record')
+    verification.check('v1_1_score', result)
     verification.aggregate('overall', inputs=['v1_1_score'])
     verification.write()
 

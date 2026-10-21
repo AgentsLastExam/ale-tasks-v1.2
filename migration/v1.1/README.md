@@ -1307,7 +1307,11 @@ Known migration issues under investigation:
   Docker is running; a real positive rebuild/reseed fixture and same-model
   comparison have not been verified. Its local shared VM still needs sanitization and
   publication; the placeholder oracle intentionally fails until a real fixture
-  is available.
+  is available. The ALE wrapper now follows the original JSON parsing and score
+  type checks and retains valid scores when diagnostics exceed the SDK's limits.
+  Sixteen local synthetic-output comparisons with the frozen evaluator match;
+  seven also write real ALE verification records. These do not run OpenROAD or a VM. See
+  `reports/openroad-score-protocol-probe.md`.
 
 - `ecg_rhythm_conduction_ptbxl` and `ecg_superclass_ptbxl` are Windows VM
   drafts preserving the respective 2,263- and 1,386-record datasets and the
@@ -3695,8 +3699,12 @@ Known migration issues under investigation:
   failure like the original, and the selected results artifact requires ALE's
   selected-file and missing-root support. A synthetic source-entrypoint comparison
   covers scoring, failure and artifact cases, but the revised configuration needs
-  container revalidation. A private asset draft is available; final publication
-  remains necessary.
+  container revalidation. A further local comparison runs the real protected
+  suite on the reconstructed historical output and three derived cases through
+  both scoring paths; scores and retained metrics match. The recovered output
+  is not an independently authenticated VM artifact, and the comparison does
+  not run a container; see `reports/employee-historical-suite-comparison.md`.
+  A private asset draft is available; final publication remains necessary.
 - `llm_ecosystem_privacy_audit_realdata_1` reconstructs all visible inputs,
   supplied software and separate verifier references from hash-pinned original
   bucket objects. A clean Task copy passed Docker validation with untouched 0
