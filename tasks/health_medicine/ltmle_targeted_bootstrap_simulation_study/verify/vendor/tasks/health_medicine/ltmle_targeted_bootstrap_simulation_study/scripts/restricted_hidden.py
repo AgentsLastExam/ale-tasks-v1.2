@@ -15,6 +15,12 @@ _copy2 = shutil.copy2
 def _agent_mkdtemp(*args, **kwargs):
     path = _mkdtemp(*args, **kwargs)
     os.chown(path, _account.pw_uid, _account.pw_gid)
+    if kwargs.get('prefix') == 'scratch_':
+        # The original verifier creates this directory as its own user; the
+        # restricted wrapper runs as root and executes candidate R as `user`.
+        output = Path(path) / 'output'
+        output.mkdir()
+        os.chown(output, _account.pw_uid, _account.pw_gid)
     return path
 
 def _agent_copytree(source, destination, *args, **kwargs):
