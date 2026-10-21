@@ -31,11 +31,11 @@ the checker additionally verifies 18 `lmtp` function fingerprints. Both solver
 and verifier use byte-identical lock, installer and runtime checker files.
 
 Compilation remains an open build condition. For example, `gam` and `nnls`
-contain Fortran sources, and several other archives contain native code. The
-Dockerfiles explicitly add development libraries but do not explicitly install
-a compiler toolchain; availability must be checked in the selected base image
-and R package dependency closure. Static package order does not prove successful
-compilation, package loading, standard-library versions, or numerical fidelity.
+contain Fortran sources, and several other archives contain native code. Both
+Dockerfiles now explicitly install `build-essential` and `gfortran` alongside
+the development libraries. Static package order and the declared toolchain do
+not prove successful compilation, package loading, standard-library versions,
+or numerical fidelity; the updated images still need to be built.
 
 ## Next validation steps
 

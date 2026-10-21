@@ -104,6 +104,29 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
 
+Climate [draft #120](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/120)
+at `18d944be7e5cc80bafe8144f2b60de2ec8a9c108` contains 1,177 image,
+verifier and oracle files (804,122,586 bytes). All file hashes and executable
+bits matched after a clean ALE pull. This does not validate the exact draft in
+a Docker run: the current manifest and the solver-writable runtime difference
+still need the work documented in [the climate audit](climate-runtime-isolation-audit.md).
+
+EGT710 [draft #116](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/116)
+at `b5f08a8617a5f898e273443c56329a1efcb76faf` and human-mesh
+[draft #119](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/119)
+at `c6aa7339acd5bcbf07887e974bce2330897a0839` each have three assets; all
+hashes and executable bits matched after clean pulls. Their rebuilt Windows
+runtimes and final shared image remain untested.
+
+AR 300 [draft #121](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/121)
+at `ff50529a39c672f296e1951701ca028f0709ba1b` adds a recovered 300-PDF
+archive to the earlier partial assets; all five file hashes and executable
+bits matched after a clean pull. This candidate has not been run on Windows. AR 1500
+[draft #118](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/118)
+at `066c8fe7970fad301f8edb0fbdb0c4039ea647ce` remains partial; its four files
+matched after a clean pull but the PDFs are still being recovered. See
+[the finance recovery report](finance-report-recovery.md).
+
 Reddit draft #115 has the v1.1 reference workbook and a separate reference-copy
 oracle. Both files' SHA-256 and non-executable modes matched after a clean pull;
 the original protected archive independently matches their bytes. The earlier

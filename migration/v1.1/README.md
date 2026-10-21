@@ -204,6 +204,8 @@ Amber and EnergyPlus/MPC passed real-asset 0/1 Docker checks using Task source
 ([run 39417485246](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39417485246)).
 The runner used 2 CPUs and had 8 GiB of RAM. These scorer checks do not establish
 full-resource or same-agent equivalence; the Amber oracle copies reference files.
+The historical Amber trajectory and the limits of its reconstruction are
+documented in [`reports/amber-historical-workflow-audit.md`](reports/amber-historical-workflow-audit.md).
 
 HST and TMS completed real-asset 0/1 validation after including their generated
 oracle fixtures ([run 39419368405](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39419368405)).
@@ -902,8 +904,10 @@ Known migration issues under investigation:
   VM; full QEMU validation with the current Task digest scored 0 untouched and
   1 on all 60 reference frames (`validate-e691ac46`). A fresh Codex/Astra-high
   comparison scored 0.72168 versus the historical 0.75792; see
-  `reports/initial-codex-astra-high.md` for limitations. Published assets and
-  the shared image remain pending. Task-local materializers now reconstruct
+  `reports/initial-codex-astra-high.md` for limitations. The shared image
+  remains pending. Three reconstructed assets were published in private draft
+  #119 at `c6aa7339acd5bcbf07887e974bce2330897a0839` and clean-pulled with
+  matching hashes and executable bits. Task-local materializers reconstruct
   the reference frames and Windows package ZIP from pinned sources; their
   provenance and the untested Windows extraction change are documented in
   [`reports/human-mesh-asset-provenance-audit.md`](reports/human-mesh-asset-provenance-audit.md).
@@ -1093,19 +1097,22 @@ Known migration issues under investigation:
   entrypoints matched their score composition, check order and exception outcomes;
   they substitute the component scorers and do not exercise PowerShell or QEMU.
   Reference-derived spreadsheets score 50/50 on each original hidden-sample
-  evaluator. A full-score oracle requires the
-  original PDFs (about 1.6 and 7.3 GiB) to pass the original MD5 checks;
-  until those files are obtained and verified, the oracle deliberately fails.
+  evaluator. A full-score oracle requires the original PDFs (about 1.6 and
+  7.3 GiB) to pass the original MD5 checks. All 300 reports were recovered
+  locally and verified; private draft #121 was clean-pulled with matching
+  hashes and modes. The candidate 300-report oracle and packaged PDFs have
+  not been tested in Windows or ALE. Recovery of the 1,500 reports is ongoing
+  and its oracle deliberately fails until the required files are available.
   Both lists exactly match their manifest entries, and the staged file manifests
   and sample references match the v1.1 encrypted archives byte for byte. The
   local reconstruction aid `runtime/recover_finance_reports.py` queries East
   Money, with two checked alternate sources, and installs only PDF bytes matching
   the original file size and MD5; it supports release names with prefixes and
   prospectuses without stock codes. Bounded in-memory smoke tests recovered two
-  annual reports and six prospectuses, four without stock codes. This is not
-  evidence that the remaining
-  reports can be recovered. `--help` documents the pinned inputs and request,
-  byte and I/O limits; use `--only` for individually resumable runs. Keep the
+  annual reports and six prospectuses, four without stock codes; these early
+  samples alone did not establish complete recovery. `--help` documents the
+  pinned inputs and request, byte and I/O limits; use `--only` for individually
+  resumable runs. Keep the
   protected manifests and recovered oracle files out of the agent image and
   source control. Offline recovery tests are in
   `tests/test_finance_report_recovery.py`; pinned input hashes and limitations
@@ -1366,7 +1373,9 @@ Known migration issues under investigation:
   reconstructs the original label-to-boolean map for the release validator. A
   synthetic test passed that compact response through the real SDK judge parser
   and sanitizer, with a mocked endpoint, then through the original validator.
-  Four tests and six subtests passed. In an additional live GPT-6 Astra medium
+  An integration test additionally sends ordered label decisions through the
+  adapter and release validator with a simulated judge, covering both positive
+  and negative outcomes. In an additional live GPT-6 Astra medium
   probe, three synthetic white images and seven 301-character labels produced
   seven negative label checks and four negative visual checks; the actual ALE
   adapter and original response validator accepted the response. This tests a
@@ -1381,8 +1390,9 @@ Known migration issues under investigation:
   locked setuptools 82.0.1. The input lock is retained without modification;
   the historical VM agent used Scanpy/BANKSY. A blank-image submission scored
   0 (`spatial-blank-visual-2`). A fresh Codex/Astra-high run scored 0.681150
-  versus the VM's 0.968597; differing pipelines and harnesses leave the cause
-  unresolved. The historical agent's full-analysis and final slice-correction
+  versus the VM's 0.968597. The Docker run passed its visual check and had a
+  median ARI of 0.280252; differing pipelines and harnesses leave the cause of
+  the score gap unresolved. The historical agent's full-analysis and final slice-correction
   scripts have now been reconstructed from its recorded telemetry patches;
   replay in the Docker image remains pending. Published assets and artifact-
   selection support remain open.
@@ -1749,7 +1759,8 @@ Known migration issues under investigation:
   from the pinned public archive; provenance and the distinction from the
   historical Windows archive are documented in
   [`reports/egt710-asset-provenance-audit.md`](reports/egt710-asset-provenance-audit.md).
-  The rebuilt assets still need publication and fresh Windows validation.
+  Three assets were clean-pulled from private draft #116 at
+  `b5f08a8617a5f898e273443c56329a1efcb76faf`; fresh Windows validation remains.
   Comparison with a fresh agent remains outstanding.
 
 - `WGS_Variant_Calling` restores all five original inputs and the VM's BWA,
@@ -1853,6 +1864,9 @@ Known migration issues under investigation:
   between solver and verifier stages where possible. Set `ALE_V11_LTMLE_PACKAGE_DIR`
   to an optional cache of the locked archives. The revised image drafts install
   Posit's pinned R 4.3.2 package, those sources, and the task's own `lmtp` source.
+  Both images explicitly install C/C++ and Fortran build tools: the locked
+  `nnls` source requires compilation and contains Fortran. Image construction
+  and the size increase have not yet been measured.
   A build-time check uses the public runtime manifest to check all 41 package
   versions and 18 function fingerprints. The Posit R executable is not byte-identical
   to the VM's, so numerical equivalence still requires explicit testing. The
@@ -2060,8 +2074,11 @@ Known migration issues under investigation:
   `de1f1f4`. A fresh same-agent run against the rebuilt image scored 0.5340,
   again close to the historical VM's 0.5304; both used training-only ridge models,
   with different feature and validation choices. The historical output was not
-  retained; its recovered script replays at exactly 0.5304. Both Docker runs use
-  unpublished assets and are not reportable; protected asset publication remains.
+  retained; its recovered script replays at exactly 0.5304. Both Docker runs
+  used local assets before publication. The 1,177 files were subsequently
+  published in private draft #120 at `18d944be7e5cc80bafe8144f2b60de2ec8a9c108`;
+  a clean ALE pull matched every file's SHA-256 and executable bit. This checks
+  the published assets, not a run of this exact revision.
 
   The current draft captures only the input metadata and the six output paths
   read by the original scorer, preserving directory types and following selected
@@ -3473,9 +3490,10 @@ Known migration issues under investigation:
   reference datasets from hash-pinned original bucket objects. A clean Task copy
   passed Docker validation with untouched 0 and reference-copying oracle 1
   (`validate-cc31e041`) before the later artifact and verifier changes described
-  above. Earlier VM and Docker Codex/Astra-high trials both
-  scored 1 and reported close numerical results; the historical output files
-  were not retained. The copied reference only tests scoring. A private asset
+  above. Earlier VM and Docker Codex/Astra-high trials both scored 1, but the
+  historical VM output and detailed Docker trajectory were not retained for
+  direct comparison. See [`reports/heisenberg-vm-docker-audit.md`](reports/heisenberg-vm-docker-audit.md).
+  The copied reference only tests scoring. A private asset
   draft is available. Eleven local source-entrypoint, live-verifier and captured
   evidence comparisons matched, including the partial score 2/3, missing inputs,
   malformed outputs and a linked output. They used host NumPy 2.5.4 rather than

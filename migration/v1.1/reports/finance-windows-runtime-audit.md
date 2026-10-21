@@ -14,16 +14,19 @@ and `303fba7cc8d991ef8faf4cc3348d8669e171676ef761d370fe237aab3b3044a5`,
 respectively; these differ from the encrypted source-object hashes recorded in
 the [recovery report](finance-report-recovery.md), although the decrypted
 reference contents match. Reference-derived spreadsheets have passed the
-original 50-point data component, but they are only partial oracle candidates:
-the exact 300 and 1,500 PDF files needed by the original file checks are not
-available. Eight previously recovered samples were tested and discarded; this
-does not demonstrate recovery of the full set. Do not use a partial oracle as
-a full-score fixture.
+original 50-point data component. At the time of this audit, the PDFs needed by
+the file checks were unavailable. All 300 PDFs have since been recovered and
+checked locally; 1,500-report recovery is ongoing. See the
+[recovery update](finance-report-recovery.md). A candidate oracle is not a
+validated full-score fixture until the Windows scorer has run.
 
 The following are the exact proposed task-relative files for a **partial**
 private draft. All modes should be non-executable. The two runtime entries are
-the same reconstructed file, so the listed total counts it twice. No draft has
-been uploaded or clean-pulled.
+the same reconstructed file, so the listed total counts it twice. Private
+drafts #117 and #118 were published and clean-pulled at revisions
+`60b3829745df5b3b327b2a9cebec904b5f0b661d` and
+`066c8fe7970fad301f8edb0fbdb0c4039ea647ce`; all eight file hashes and
+executable bits matched. These drafts do not include PDFs.
 
 | Task | Task-relative path | Bytes | SHA-256 |
 | --- | --- | ---: | --- |
@@ -39,10 +42,12 @@ been uploaded or clean-pulled.
 There are four files and 84,174,832 bytes for 300, four files and 84,527,815
 bytes for 1500, and eight files and 168,702,647 bytes in total. The spreadsheets
 are existing reference-derived partial candidates: a reproducible spreadsheet
-generator has not been established. The current task `oracle/run.ps1` exits
-with an explicit error; it does not copy these files and the presence of a
-spreadsheet alone does not make the oracle runnable. The regenerated runtime
-has not been verified in Windows QEMU.
+generator has not been established. The 1,500-report oracle still exits with
+an explicit error. The 300-report oracle has an untested candidate that also
+needs the separately packaged PDFs, which are absent from draft #117. They were
+added to private draft #121 at `ff50529a39c672f296e1951701ca028f0709ba1b`;
+all five files and executable bits matched after a clean ALE pull. The
+regenerated runtime and oracle have not been verified in Windows QEMU.
 
 An authenticated recursive listing of both task-specific v1.1 release prefixes
 found only the file list, encrypted reference, and, for the 300-report task,
@@ -59,8 +64,8 @@ its SHA-256, per-file `--only`, request, transfer and delay options. Each
 candidate must have a PDF signature and match the manifest's size and MD5;
 matching existing files can be resumed, and mismatches are never overwritten.
 The two corpora require at least 9,556,143,487 bytes combined before staging
-overhead. A full recovery still requires checking all 1,800 named files and a
-positive Windows verifier run; alternate sources may be needed for documents
+overhead. Full recovery still requires the remaining 1,500-report corpus and
+positive Windows verifier runs; alternate sources may be needed for documents
 not found in East Money's catalog. Do not expose the manifest or recovered
 oracle assets to the agent or commit them to Git.
 
@@ -105,5 +110,5 @@ refuses to overwrite an existing output. Two independent builds produced
 their member comparison and ZIP CRC test passed. The ZIP intentionally
 contains original wheel RECORD files and excludes installer-generated files;
 its bytes are not the historical ZIP. Test the reconstructed ZIP with the
-actual Windows verifier before treating it as an operational runtime. No
-private asset draft is claimed by this report.
+actual Windows verifier before treating it as an operational runtime.
+Publication of the partial drafts does not establish that validation.

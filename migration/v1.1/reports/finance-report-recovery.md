@@ -1,5 +1,32 @@
 # Annual-report oracle recovery
 
+## Recovery update
+
+All 300 `ar_full_300` PDFs have now been recovered locally and independently
+checked against the protected manifest: the exact filename set, PDF signatures,
+file sizes and MD5 hashes match. Together they contain 1,668,716,754 bytes.
+The reference-derived workbook scored 50/50 on the original data component
+in a local Linux test using pandas 3.0.6 and openpyxl 3.1.5; a missing-workbook
+control scored zero. The file criteria were reimplemented for this independent
+check: the Windows PowerShell file scorer was not run.
+
+`../runtime/package_ar_reports.py` streams the recovered files into a
+deterministic UTF-8, uncompressed ZIP, validating the manifest and each PDF
+before and after packaging. Two independent local builds produced identical
+1,668,761,902-byte archives with SHA-256
+`8903147ecf7e642c608efcff0120b6eda85ea36ead82d6ea3266646d1a6364eb`.
+The candidate `ar_full_300` oracle extracts these PDFs and copies the
+reference-derived workbook, but has not been tested on Windows or through ALE.
+The ZIP and workbook are oracle-only assets and must not enter the solver image.
+They and the three verifier assets were published in private
+[draft #121](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/121)
+at `ff50529a39c672f296e1951701ca028f0709ba1b`; a clean ALE pull matched all
+five file hashes and executable bits. This supersedes partial draft #117 for the
+300-report task but does not establish that its oracle passes on Windows.
+
+Recovery of `ar_full_1500` is ongoing; a complete verified corpus has not yet
+been established. The initial partial private drafts do not include PDFs.
+
 The v1.1 annual-report Tasks require exact PDF downloads for their file score.
 The release supplies lists and encrypted reference manifests, but not the
 downloads. These two lists contain 300 and 1,500 distinct filenames, with no
@@ -34,5 +61,6 @@ In-memory bounded smoke tests recovered and checked the 2019 annual reports
 for 688005 and 688001, the 688005 and 688729 prospectuses, and the unlisted
 凯普林、西安新通、禾元生物 and 蚂蚁科技 prospectuses. The last two required the
 alternate sources above. These eight files were discarded after verification. The
-tool does not yet prove that the remaining 1,792 PDFs are available, and neither
-Task has a full-score oracle or completed ALE/QEMU validation.
+pilot did not prove that the remaining 1,792 PDFs were available. See the
+recovery update above for later work; neither Task has completed positive
+ALE/QEMU validation using a full verified fixture.

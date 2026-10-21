@@ -60,7 +60,9 @@ write any secret to its output. A temporary-directory build produced:
 
 ZIP bytes can vary by Python/zlib version. Run the small overwrite test with
 `python3 -m unittest discover -s tasks/physical_sciences/egt710_table1_smiles_extraction/verify/tests`.
-The rebuilt package has not been tested in Windows and no assets were
-published. A fresh Windows validation is still required. Official wheel
+The three assets were published to private draft #116 at revision
+`b5f08a8617a5f898e273443c56329a1efcb76faf` and clean-pulled with matching
+SHA-256 values and executable bits. The rebuilt package has not been tested
+in Windows; fresh Windows validation is still required. Official wheel
 payloads have not been independently checked; the package provenance is the
 pinned original protected archive.

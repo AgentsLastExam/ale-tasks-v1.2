@@ -25,8 +25,11 @@ asset paths and symlinks are refused. One temporary build yielded:
 - `oracle/assets/reference.7z`: 9,490,862 bytes, SHA-256
   `88ae7aaa7d7081947a1f985c251f93c5f0010cde05107bb0a8a19260fc79475d`.
 
-Archive bytes can vary with 7z version and metadata. These assets were not
-published and have not been tested in Windows after reconstruction.
+Archive bytes can vary with 7z version and metadata. The two archives and the
+rebuilt ZIP were later published in private draft #119 at revision
+`c6aa7339acd5bcbf07887e974bce2330897a0839`; all three assets clean-pulled
+with matching SHA-256 values and executable bits. They have not been tested
+in Windows after reconstruction.
 
 The frozen `uv.lock` pins CPython 3.12 Windows AMD64 wheels for NumPy 2.5.4
 and SciPy 1.18.1, SHA-256 respectively
