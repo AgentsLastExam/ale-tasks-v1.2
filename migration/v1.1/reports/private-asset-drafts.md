@@ -11,6 +11,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | --- | --- | --- |
 | `visual_media/blender_character_reconstruction_from_multiview_01` | [#128](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/128) (partial, reference-derived oracle) | `ed2b7df197d638e11667436e507cdd5dca5882af` |
 | `visual_media/uv_reproduction` | [#127](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/127) (reference-derived oracle) | `10a142222c5565dd24464affbb178e7e055859c2` |
+| `physical_sciences/glm_lake_calibration` | [#126](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/126) (Git/LFS pull) | `c4bdd40634a01da11f4ccf5853094dd540d54d01` |
 | `engineering/robotics_blender_tabletop_reconstruction` | [#125](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/125) (diagnostic oracle) | `8a62b47be2b0c6fa171deadb000e4718d93aaacc` |
 | `life_sciences/spatial_transcriptomics_spatial_domain_identification` | [#124](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/124) | `2fab51efc17a703eb417c62f032c41a6eee023be` |
 | `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `416c47b0633490e4e4df11337715d45ded87a453` |
@@ -110,6 +111,13 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+GLM draft #126 contains 10,647 files, with 9,843 small Git blobs and 804 LFS
+paths. A clean fixed-revision Git/LFS pull matched every path, size, SHA-256 and
+executable bit; the original ALE asset installation helpers also installed
+the same content and marked the task clean. This used Git/LFS transfer rather
+than ALE's native snapshot downloader. It has not been run end to end on ALE
+or Docker with this draft.
 
 Blender character draft #128 contains the protected verifier reference and a
 reference-derived diagnostic oracle, totaling 21,401,734 bytes. Their 14 and

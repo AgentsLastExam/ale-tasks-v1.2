@@ -22,11 +22,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix='native-cam-', dir=work_root) as tmp:
         work = Path(tmp)
         shutil.copytree(SCRIPTS, work / 'scripts')
+        preview = json.loads((ROOT / 'software/preview.json').read_text())
+        runtime = {name: preview[name] for name in
+                   ('freecad', 'interpreter_runtime', 'collision_python', 'stock_binary')}
+        runtime['source_document'] = str(ROOT / 'input/blank.FCStd')
+        runtime['library_root'] = str(ROOT / 'input/tool-library')
         request = {
             'project': str(ROOT / 'output/machining.FCStd'),
             'reference': str(REFERENCE),
             'region': str(ROOT / 'input/geometry/machining-region.json'),
-            'runtime': json.loads((ROOT / 'software/preview.json').read_text()),
+            'runtime': runtime,
         }
         reference = work / 'reference_sim.stl'
         shutil.copyfile(REFERENCE, reference)
@@ -35,7 +40,7 @@ def main():
         subprocess.run(['chown', '-R', 'user:user', str(work)], check=True)
         result = subprocess.run(
             ['runuser', '-u', 'user', '--', 'env', 'OPENBLAS_NUM_THREADS=1',
-             'OMP_NUM_THREADS=1', '/opt/ale-cam/python/bin/python',
+             'OMP_NUM_THREADS=1', request['runtime']['collision_python'],
              str(work / 'scripts/score_native.py'), str(work / 'request.json')],
             capture_output=True, text=True, timeout=6900,
         )
@@ -49,7 +54,12 @@ def main():
         if not math.isfinite(score) or not 0 <= score <= 1:
             raise RuntimeError('Native CAM evaluator returned an invalid score')
     verification = Verification()
-    verification.check('v1_1_score', CheckResult(score, raw_value=outcome))
+    try:
+        result = CheckResult(score, raw_value=outcome)
+    except ValueError:
+        # The v1.1 evaluator accepts diagnostics that ALE cannot record.
+        result = CheckResult(score, diagnostic='Scorer diagnostics omitted from the verification record')
+    verification.check('v1_1_score', result)
     verification.aggregate('overall', inputs=['v1_1_score'])
     verification.write()
 

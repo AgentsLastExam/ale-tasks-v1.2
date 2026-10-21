@@ -1338,6 +1338,11 @@ Known migration issues under investigation:
   positive machining fixture and same-model comparison remain pending. The
   oracle intentionally fails until a real validated project is available, and
   the VM reference is a local probe that must be sanitized and published.
+  The verifier now uses the interpreter and normalized runtime paths selected by
+  the original evaluator, and preserves valid scores when diagnostics cannot
+  be recorded. Four local worker-receipt comparisons match the frozen path and
+  write real ALE records; they do not run CAM or a VM. See
+  `reports/gcode-runtime-receipt-probe.md`.
 
 - `equity_research_summary` and `lenacapavir_sar_table2_extraction` are
   Windows VM drafts. They stage the release inputs from the shared data disk
@@ -3003,9 +3008,10 @@ Known migration issues under investigation:
   after a prolonged period without confirmable progress. A replacement checkpoint
   stores 9,843 small files as Git blobs and 804 paths as LFS objects; all 10,647
   paths, hashes and executable modes were verified locally. It was pushed to the
-  private draft at `c4bdd40634a01da11f4ccf5853094dd540d54d01`. A clean remote
-  pull and an ALE run with this revision are still unverified, so it is not yet
-  a qualified asset release. A prior
+  private draft at `c4bdd40634a01da11f4ccf5853094dd540d54d01`. A clean Git/LFS
+  pull and ALE asset installation matched all paths, hashes and modes. ALE's
+  native snapshot download and a full run with this revision remain unverified,
+  so it is not yet a qualified asset release. A prior
   filename scan found no apparent credential files, but is not a content-level
   secret audit. Publication and a new same-agent comparison remain necessary.
   The ALE adapter now follows the original
@@ -3599,6 +3605,11 @@ Known migration issues under investigation:
   final answer and score 0. It also passed untouched/oracle 0/1 on a 2-CPU,
   8-GiB hosted runner
   ([run 39458163661](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39458163661)).
+  The revised image recipe locks two additional CUA transitive dependencies to
+  existing verified wheels. All five CUA package versions installed and passed
+  a dependency check with Python 3.14.3 and uv 0.11.3 outside a container; the
+  revised image has not been rebuilt or replayed. The other three package wheels
+  and the Python download are not hash locked.
   Full-resource validation, final asset publication and a fresh same-agent
   comparison remain. With `ALE_V11_SOURCE_REPO` pointing to the
   frozen release, run the local probe from the engine checkout:

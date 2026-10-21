@@ -36,14 +36,27 @@ import importlib.metadata, json
 for p in json.load(open('/tmp/cellprofiler.lock.json'))['packages']:
     assert importlib.metadata.version(p['name']) == p['version'], p['name']
 LOCKCHECK
+# The verified Python-independent wheels are also the transitive packages used
+# by the validated CUA Python 3.14 environment. Reuse them before cleanup.
+uv python install 3.11.15 3.14.3
+uv venv --python 3.14.3 /opt/cua-server/.venv
+uv pip install --no-index --no-deps --python /opt/cua-server/.venv/bin/python \
+    /tmp/packages/python_dateutil-2.9.0.post0-py2.py3-none-any.whl \
+    /tmp/packages/six-1.17.0-py2.py3-none-any.whl
+uv pip install --no-deps --python /opt/cua-server/.venv/bin/python \
+    numpy==2.4.4 pandas==3.0.2 Pillow==12.2.0
+uv pip check --python /opt/cua-server/.venv/bin/python
+/opt/cua-server/.venv/bin/python - <<'CUACHECK'
+import importlib.metadata
+for name, version in {'numpy': '2.4.4', 'pandas': '3.0.2', 'Pillow': '12.2.0',
+                      'python-dateutil': '2.9.0.post0', 'six': '1.17.0'}.items():
+    assert importlib.metadata.version(name) == version, name
+CUACHECK
 rm -rf /tmp/packages
 BUILD
 
 ENV PATH="/opt/cua-server/.venv/bin:/home/user/.local/bin:${PATH}"
-RUN uv python install 3.11.15 3.14.3 \
-    && uv venv --python 3.14.3 /opt/cua-server/.venv \
-    && uv pip install --python /opt/cua-server/.venv/bin/python numpy==2.4.4 pandas==3.0.2 Pillow==12.2.0 \
-    && chown -R user:user /opt/cua-server/.venv /home/user/.cache/uv /home/user/.local
+RUN chown -R user:user /opt/cua-server/.venv /home/user/.cache/uv /home/user/.local
 COPY --chown=user:user assets/input/ /home/user/cell_translocation_analysis/base/input/
 COPY --chown=user:user assets/software/ /home/user/cell_translocation_analysis/base/software/
 RUN chmod 0755 /home/user/cell_translocation_analysis/base/software/python_cell_translocation.sh \
