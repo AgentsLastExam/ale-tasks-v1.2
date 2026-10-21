@@ -1060,6 +1060,10 @@ Known migration issues under investigation:
   draft #112 at `44ef54cdbd0177e75dc04d260093353a8ee4172e` were checked after
   a clean pull; the rebuilt verifier runtime has not been run in Windows. See
   [`reports/analog-active-asset-audit.md`](reports/analog-active-asset-audit.md).
+  Five local frozen/ALE evaluator comparisons used the real positive schematic
+  and synthetic or missing waveforms; scores matched, including partial credit
+  for a sufficiently long invalid waveform. They did not run LTspice or Windows.
+  See `reports/analog-active-scoring-probe.md`.
   The release image only stages this first variant; variants 2–5 do not have
   staged inputs in that image.
 
