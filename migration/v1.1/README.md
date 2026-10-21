@@ -1278,6 +1278,10 @@ Known migration issues under investigation:
   Windows VM drafts. They stage the release inputs from the shared data disk
   and retain the original workbook and RDKit scorers and private references.
   Equity untouched/oracle ALE validation passed 0/1 (`validate-cb3b9896`).
+  Its wrapper now returns 0 for missing references, unreadable files and
+  workbook or JSON scoring errors as the frozen entrypoint does. Six local
+  comparisons using the real reference manifest and workbook matched; they
+  do not exercise Office, Windows or ALE artifact transport.
   Lenacapavir untouched/oracle ALE validation passed 0/1
   (`validate-280ab9c5`) with a QEMU runner built from current source. Fresh
   same-model comparisons are pending, and the Windows image is a local probe
