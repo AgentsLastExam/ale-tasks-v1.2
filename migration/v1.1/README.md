@@ -1031,8 +1031,11 @@ Known migration issues under investigation:
   ALE validation passed 0/1 (`validate-1bbda150`). The oracle asset was later
   clean-pulled and hash-checked from private draft #106; see
   [`reports/pcb-layout-kicad-asset-draft.md`](reports/pcb-layout-kicad-asset-draft.md).
-  Validation with that revision, the final shared image and a fresh same-model
-  comparison remain pending.
+  The verifier now treats a failed second read or DRC-copy operation as a DRC
+  failure instead of aborting. Five local comparisons using the frozen scorer
+  and the actual reference matched 1, 0, and 0.5 cases with a substituted
+  KiCad command and session. Validation of this wrapper with the fixed asset
+  revision, final shared image and a fresh same-model comparison remains pending.
 
 - `taxform_4_1` is a Windows VM draft for the selected release variant 1,
   with the original HTML/PDF form environment and unchanged field scorer.

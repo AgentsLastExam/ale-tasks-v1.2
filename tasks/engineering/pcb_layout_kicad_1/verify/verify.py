@@ -24,18 +24,19 @@ def main():
     if not pcb.exists():
         pcb = next(OUTPUT.glob('*.kicad_pcb'), None)
     try:
-        pcb_text = pcb.read_bytes().decode('utf-8', errors='replace') if pcb else None
+        pcb_bytes = pcb.read_bytes() if pcb else None
     except Exception:
-        pcb_text = None
-    if pcb_text is None:
+        pcb_bytes = None
+    if pcb_bytes is None:
         result = {'score': 0.0, 'reason': 'missing or unreadable PCB'}
     else:
+        pcb_text = pcb_bytes.decode('utf-8', errors='replace')
         with tempfile.TemporaryDirectory(prefix='pcb_layout_kicad_1_') as temp:
             target = Path(temp) / 'submission.kicad_pcb'
             report = Path(temp) / 'drc_report.json'
-            target.write_bytes(pcb.read_bytes())
             cli = next((candidate for candidate in CANDIDATES if Path(candidate).is_file()), 'kicad-cli')
             try:
+                target.write_bytes(pcb.read_bytes())
                 command = [cli, 'pcb', 'drc', '--format', 'json', '--severity-all',
                            '--severity-exclusions', '--output', str(report), str(target)]
                 completed = subprocess.run(command, capture_output=True, text=True, timeout=500,
