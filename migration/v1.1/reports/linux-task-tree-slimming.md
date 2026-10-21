@@ -41,8 +41,13 @@ is a conservative tool for a static, offline, disposable clone with no
 concurrent changes to mounts or directories. It plans removal only for task
 directories marked `docker` in the SHA-pinned inventory; unknown, Windows and
 other tasks are retained. It lists any missing Linux VM task roots and refuses
-to apply if any are missing. It does not clean references, credentials,
-software or files elsewhere in the image.
+to apply if any are missing. It also checks nine setup source directories used
+by five retained tasks, and refuses to apply if one is missing or if any
+checked `base`, `input`, or `software` component is a symbolic link. Such links
+need manual review before pruning because their targets may be removed. This
+checks only those directory paths, not their contents or dynamic dependencies.
+The tool does not clean references, credentials, software or files elsewhere
+in the image.
 
 ```sh
 python3 migration/v1.1/runtime/slim_linux_task_tree.py \
@@ -57,6 +62,6 @@ special files and unavailable symlink-safe deletion cause refusal. Internal
 symlinks in a removed task are removed as links, without following targets.
 The tool checks mount boundaries before each deletion but cannot defend against
 concurrent privileged changes. Tests use synthetic directories and mock mounts;
-no candidate image was modified. An apply result is not evidence that dynamic
-dependencies, reference assets or credentials are safe, and does not make the
-image ready for publication.
+all nine synthetic cases passed, and no candidate image was modified. An apply
+result is not evidence that dynamic dependencies, reference assets or credentials
+are safe, and does not make the image ready for publication.

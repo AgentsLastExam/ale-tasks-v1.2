@@ -31,6 +31,9 @@ class SlimLinuxTaskTreeTests(unittest.TestCase):
             path = self.tree / name
             path.mkdir(parents=True, exist_ok=True)
             (path / "data").write_text(name)
+        for name, paths in slim.REQUIRED_SOURCE_DIRS.items():
+            for relative in paths:
+                (self.tree / name / relative).mkdir(parents=True)
 
     def command(self, *args):
         return subprocess.run(
@@ -43,6 +46,7 @@ class SlimLinuxTaskTreeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report["missing_linux_tasks"], [])
+        self.assertEqual(report["missing_linux_source_dirs"], [])
         actions = {entry["task"]: entry["action"] for entry in report["actions"]}
         self.assertEqual(actions[self.docker], "remove")
         self.assertEqual(actions["unknown_domain/unknown_task"], "retain")
@@ -66,6 +70,23 @@ class SlimLinuxTaskTreeTests(unittest.TestCase):
         result = self.command("--apply-disposable-tree", str(self.tree))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(self.linux[0], json.loads(result.stdout)["missing_linux_tasks"])
+        self.assertTrue((self.tree / self.docker / "data").is_file())
+
+    def test_missing_setup_source_stops_apply_before_deletion(self):
+        name = "computing_math/k8s_migration_1/base/software"
+        slim.shutil.rmtree(self.tree / name)
+        result = self.command("--apply-disposable-tree", str(self.tree))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(name, json.loads(result.stdout)["missing_linux_source_dirs"])
+        self.assertTrue((self.tree / self.docker / "data").is_file())
+
+    def test_setup_source_symlink_to_removed_task_is_rejected(self):
+        source = self.tree / "computing_math/k8s_migration_1/base/software"
+        slim.shutil.rmtree(source)
+        source.symlink_to(self.tree / self.docker, target_is_directory=True)
+        result = self.command("--apply-disposable-tree", str(self.tree))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("setup source symlink requires manual review", result.stderr)
         self.assertTrue((self.tree / self.docker / "data").is_file())
 
     def test_task_root_symlink_and_wrong_confirmation_fail(self):

@@ -3,7 +3,10 @@
 
 The default is read-only. Apply requires a second, explicit copy of the resolved
 tree path. Unknown, Windows and deferred tasks are retained. This does not
-clean reference archives, other disks, credentials or shared software.
+clean reference archives, other disks, credentials or shared software. Apply
+also requires the explicitly listed setup source directories to exist without
+symlinks; legitimate links need manual review. This does not verify directory
+contents or runtime readiness.
 """
 
 import argparse
@@ -19,6 +22,15 @@ from pathlib import Path
 SOURCE_COMMIT = "c53bb8d57a8cb456db207377a9901bcefb364ec1"
 INVENTORY_SHA256 = "146c37372598cb03aa5acbd56596d7e10e9ce9c17b31d41a866173f61d0e6b38"
 TASK_ID = re.compile(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\Z")
+# Direct source directories consumed by the current Linux task setup scripts.
+# Other Linux tasks stage their input from task assets instead of this tree.
+REQUIRED_SOURCE_DIRS = {
+    "business_finance/bpmn_category_governance_restructuring_l3": ("base/input", "base/software"),
+    "business_finance/bpmn_supply_disruption_l3": ("base/input", "base/software"),
+    "computing_math/k8s_migration_1": ("base/input", "base/software"),
+    "engineering/inner_support_elevation_optimization": ("base/input",),
+    "psychology_neuro/scene2_resample": ("base/input", "base/software"),
+}
 
 
 def inventory_tasks(inventory):
@@ -83,6 +95,22 @@ def inspect_tree(path, device, mounts):
                 raise ValueError(f"special file in deletion target: {item}")
 
 
+def source_dir_exists(task_root, relative):
+    """Check each retained source component without accepting symlinks."""
+    path = task_root
+    for part in Path(relative).parts:
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        if stat.S_ISLNK(mode):
+            raise ValueError(f"setup source symlink requires manual review: {path}")
+        if not stat.S_ISDIR(mode):
+            return False
+    return True
+
+
 def plan(tree, tasks, *, inspect_removals=True):
     if ".." in tree.parts:
         raise ValueError("task tree path must not contain '..'")
@@ -113,7 +141,13 @@ def plan(tree, tasks, *, inspect_removals=True):
             actions.append({"task": name, "environment": env, "action": action})
     seen = {action["task"] for action in actions}
     missing = sorted(name for name, env in tasks.items() if env == "linux-vm" and name not in seen)
-    return absolute, actions, missing
+    missing_sources = sorted(
+        f"{name}/{relative}"
+        for name, paths in REQUIRED_SOURCE_DIRS.items()
+        for relative in paths
+        if not source_dir_exists(absolute / name, relative)
+    )
+    return absolute, actions, missing, missing_sources
 
 
 def main():
@@ -123,13 +157,15 @@ def main():
     parser.add_argument("--apply-disposable-tree", help="exact absolute tree path; enables deletion")
     args = parser.parse_args()
     tasks = inventory_tasks(args.inventory)
-    tree, actions, missing = plan(args.tree, tasks, inspect_removals=args.apply_disposable_tree is not None)
+    tree, actions, missing, missing_sources = plan(args.tree, tasks, inspect_removals=args.apply_disposable_tree is not None)
     if args.apply_disposable_tree is not None and args.apply_disposable_tree != str(tree):
         parser.error("--apply-disposable-tree must exactly match the absolute tree path")
-    print(json.dumps({"tree": str(tree), "inventory_sha256": hashlib.sha256(args.inventory.read_bytes()).hexdigest(), "actions": actions, "missing_linux_tasks": missing}, indent=2), flush=True)
+    print(json.dumps({"tree": str(tree), "inventory_sha256": hashlib.sha256(args.inventory.read_bytes()).hexdigest(), "actions": actions, "missing_linux_tasks": missing, "missing_linux_source_dirs": missing_sources}, indent=2), flush=True)
     if args.apply_disposable_tree is not None:
         if missing:
             raise RuntimeError("cannot apply: Linux VM task directories are missing")
+        if missing_sources:
+            raise RuntimeError("cannot apply: Linux VM setup source directories are missing")
         if not shutil.rmtree.avoids_symlink_attacks:
             raise RuntimeError("apply requires symlink-safe rmtree")
         for action in actions:
