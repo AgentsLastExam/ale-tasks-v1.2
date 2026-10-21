@@ -13,6 +13,7 @@ import logging
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -54,6 +55,7 @@ exec(compile(ast.fix_missing_locations(ast.Module(body=selected, type_ignores=[]
 
 spec = importlib.util.spec_from_file_location("glm_ale_verify", TASK / "verify/verify.py")
 adapter = importlib.util.module_from_spec(spec)
+sys.path.insert(0, str(TASK / "verify"))
 spec.loader.exec_module(adapter)
 
 
@@ -133,4 +135,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # These cases test the outer evaluator, not archive extraction or GLM.
+    with patch.object(adapter, "expected_files", return_value={}), \
+         patch.object(adapter, "extract_archive"):
+        asyncio.run(main())

@@ -848,8 +848,13 @@ Known migration issues under investigation:
   contains the protected reference and a reference-derived diagnostic oracle;
   both archives were checked after a fixed-revision pull. The verifier's Python
   runtime archive is missing from this partial draft, so it is not runnable on
-  its own. The published shared image and validation with these assets remain
-  pending.
+  its own. Candidate [draft #130](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/130)
+  adds a Python runtime archive; a fixed-revision ALE pull matched all three
+  asset sizes, hashes and executable bits and reported clean. Its files match
+  nine hash-checked wheels, but neither the original scorer's package versions
+  nor the dirty historical QEMU assets establish that this is the same runtime.
+  The oracle copies references. A published shared image and Windows validation
+  with this candidate remain pending.
 
 - `skeletal_animation_reproduction` drafts the singing-character variant, the
   only one found in the published v1.1 data and Windows image; four additional
@@ -3038,6 +3043,18 @@ Known migration issues under investigation:
   outer evaluator and simulated scorer processes match both scores and errors;
   they do not execute GLM or the real image. Repeat with
   `tests/glm_evaluator_probe.py` and `ALE_V11_SOURCE_REPO` set to the v1.1 checkout.
+  To avoid transferring 10,647 separate files, the current materializer produces
+  a deterministic release tar and an isolated verifier-runtime tar. Their members
+  and modes are checked against the original manifest during extraction; the
+  multistage Dockerfile avoids retaining the release tar in the final image.
+  Six assets were published to private candidate
+  [draft #131](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/131)
+  and natively pulled by ALE at `51e0bc2b8df3d9749826750fc9c85d0f8c903156`;
+  all sizes, hashes and executable bits matched and ALE reported clean. Local
+  execution of the real ALE verifier wrapper and real scorer with these archives
+  reproduced untouched 0 and oracle 1, using host Python 3.10.22. Thirteen
+  archive/materializer/runtime tests also passed. Neither the current Docker
+  build nor a complete ALE episode has been validated with this revision.
 - `tcga_brca_deg_analysis` retains all ten visible source files and the original
   evaluator. Its preinstalled task-local Python 3.14.3 environment resolves the
   exact seven analysis-library versions recorded in the VM trajectory. Untouched/

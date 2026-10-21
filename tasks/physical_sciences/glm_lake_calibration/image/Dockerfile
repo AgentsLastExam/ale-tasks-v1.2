@@ -1,3 +1,8 @@
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0 AS release
+COPY archive_tools.py release-file-sha256.json /tmp/glm-archive/
+COPY assets/release.tar /tmp/glm-archive/release.tar
+RUN python3 /tmp/glm-archive/archive_tools.py image /tmp/glm-archive/release.tar /tmp/glm-release /tmp/glm-archive/release-file-sha256.json
+
 FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.0
 
 RUN set -eu; \
@@ -15,8 +20,8 @@ RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu/|https://snapshot.ubuntu.com/u
     && apt-get install -y --no-install-recommends python-is-python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY assets/libgfortran.so.5 /usr/lib/x86_64-linux-gnu/libgfortran.so.5
-COPY --chown=user:user assets/input/ /home/user/glm_lake_calibration/base/input/
-COPY --chown=user:user assets/software/ /home/user/glm_lake_calibration/base/software/
+COPY --from=release --chown=user:user /tmp/glm-release/input/ /home/user/glm_lake_calibration/base/input/
+COPY --from=release --chown=user:user /tmp/glm-release/software/ /home/user/glm_lake_calibration/base/software/
 ENV PATH="/opt/cua-server/.venv/bin:/home/user/.local/bin:${PATH}"
 RUN chmod 0755 /home/user/glm_lake_calibration/base/software/glm \
        /home/user/glm_lake_calibration/base/software/run_glm_from_input.sh \

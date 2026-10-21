@@ -9,6 +9,7 @@ reconstructed packages.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -30,15 +31,28 @@ def main():
     python = args.python.resolve(strict=True)
     repo = Path(__file__).resolve().parents[3]
     scorer = repo / "tasks/physical_sciences/glm_lake_calibration/verify/verify_outputs.py"
+    image = repo / "tasks/physical_sciences/glm_lake_calibration/image"
     with tempfile.TemporaryDirectory(prefix="glm-rebuilt-score-", dir=args.scratch_dir) as temporary:
         root = Path(temporary)
         source = assets / "image/assets"
-        shutil.copytree(source / "input", root / "input")
+        if (source / "release.tar").exists():
+            spec = importlib.util.spec_from_file_location("glm_archive_tools", image / "archive_tools.py")
+            archive_tools = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(archive_tools)
+            archive_tools.extract_archive(
+                source / "release.tar", root / "release",
+                archive_tools.expected_files(image / "release-file-sha256.json", "image"),
+                archive_tools.EXECUTABLES, archive_tools.IMAGE_SHA256,
+            )
+            release = root / "release"
+        else:
+            release = source
+        shutil.copytree(release / "input", root / "input")
         (root / "software").mkdir()
         for name in ("glm", "run_glm_from_input.sh", "python_glm_env.sh"):
-            shutil.copy2(source / "software" / name, root / "software" / name)
+            shutil.copy2(release / "software" / name, root / "software" / name)
         for name in ("bin", "lib"):
-            shutil.copytree(source / "software" / name, root / "software" / name)
+            shutil.copytree(release / "software" / name, root / "software" / name)
         (root / "output").mkdir()
         env = {
             "PATH": os.defpath,
@@ -47,7 +61,7 @@ def main():
             "LANG": "C.UTF-8",
             "PYTHONNOUSERSITE": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
-            "PYTHONPATH": str(source / "software/python_pkgs"),
+            "PYTHONPATH": str(release / "software/python_pkgs"),
             "LD_LIBRARY_PATH": str(source),
             "OPENBLAS_NUM_THREADS": "1",
             "OMP_NUM_THREADS": "1",

@@ -14,6 +14,8 @@ from pathlib import Path
 
 import py7zr
 
+from archive_tools import IMAGE_SHA256, VERIFY_SHA256, make_archive
+
 RELEASE = "gs://ale-data-public/v1.1/physical_sciences/glm_lake_calibration/base/"
 GFORTRAN_URL = (
     "https://launchpad.net/ubuntu/+archive/primary/+files/"
@@ -247,6 +249,21 @@ def main() -> None:
             if digest(source) != sha256:
                 raise ValueError(f"Reference SHA-256 mismatch: {name}")
             shutil.copyfile(source, root / name)
+        # Archive only the public release tree; private references remain in
+        # their existing verifier/oracle stages.
+        make_archive(image_assets, staging / "release.tar", expected, EXECUTABLES, IMAGE_SHA256, roots=("input", "software"))
+        verify_expected = {
+            name.removeprefix("software/"): sha256
+            for name, sha256 in expected.items()
+            if name.startswith(("software/lib/", "software/python_pkgs/"))
+        }
+        make_archive(verify_assets, staging / "runtime.tar", verify_expected, frozenset(), VERIFY_SHA256, roots=("lib", "python_pkgs"))
+        for name in ("input", "software"):
+            shutil.rmtree(image_assets / name)
+        for name in ("lib", "python_pkgs"):
+            shutil.rmtree(verify_assets / name)
+        os.replace(staging / "release.tar", image_assets / "release.tar")
+        os.replace(staging / "runtime.tar", verify_assets / "runtime.tar")
         for root in roots:
             os.replace(staging / root.relative_to(task), root)
 

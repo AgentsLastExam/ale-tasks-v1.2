@@ -9,10 +9,12 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `physical_sciences/glm_lake_calibration` | [#131](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/131) (archive-layout candidate) | `51e0bc2b8df3d9749826750fc9c85d0f8c903156` |
+| `visual_media/blender_character_reconstruction_from_multiview_01` | [#130](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/130) (runtime candidate, reference-derived oracle) | `11b1b8885d6b6aaa5797f7d7931888862e5fcce8` |
 | `psychology_neuro/celegans_neuron_tracking` | [#129](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/129) | `f83b102800c31afec46942fd725f513e7a3de83a` |
 | `visual_media/blender_character_reconstruction_from_multiview_01` | [#128](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/128) (partial, reference-derived oracle) | `ed2b7df197d638e11667436e507cdd5dca5882af` |
 | `visual_media/uv_reproduction` | [#127](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/127) (reference-derived oracle) | `10a142222c5565dd24464affbb178e7e055859c2` |
-| `physical_sciences/glm_lake_calibration` | [#126](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/126) (Git/LFS pull) | `c4bdd40634a01da11f4ccf5853094dd540d54d01` |
+| `physical_sciences/glm_lake_calibration` | [#126](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/126) (legacy layout, Git/LFS pull) | `c4bdd40634a01da11f4ccf5853094dd540d54d01` |
 | `engineering/robotics_blender_tabletop_reconstruction` | [#125](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/125) (diagnostic oracle) | `8a62b47be2b0c6fa171deadb000e4718d93aaacc` |
 | `life_sciences/spatial_transcriptomics_spatial_domain_identification` | [#124](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/124) | `2fab51efc17a703eb417c62f032c41a6eee023be` |
 | `visual_media/skeletal_animation_reproduction` | [#123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123) (partial) | `416c47b0633490e4e4df11337715d45ded87a453` |
@@ -121,7 +123,15 @@ copy. The current Docker recipe and verifier have not been rebuilt or run with
 this revision. The oracle copies reference points to exercise scoring and is not
 an independent tracking solution.
 
-GLM draft #126 contains 10,647 files, with 9,843 small Git blobs and 804 LFS
+GLM candidate draft #131 contains six assets totaling 582,965,928 bytes. Its
+two deterministic tar files contain the 5,327 release files and 5,316 private
+runtime files. A native ALE pull at the fixed revision matched every asset path,
+size, SHA-256 and Git executable bit and reported a clean asset status. The
+archive materializer and verifier wrapper ran locally with the original scorer:
+untouched and reference inputs scored 0 and 1. The archive-based Docker image
+and complete ALE episode have not yet been built or run.
+
+GLM legacy draft #126 contains 10,647 files, with 9,843 small Git blobs and 804 LFS
 paths. A clean fixed-revision Git/LFS pull matched every path, size, SHA-256 and
 executable bit; the original ALE asset installation helpers also installed
 the same content and marked the task clean. This used Git/LFS transfer rather
@@ -136,6 +146,14 @@ A fixed-revision pull matched both archive hashes, sizes and non-executable Git
 modes. This partial draft omits the verifier Python runtime archive, and has not
 been tested with Windows, Blender or a live Judge. Its oracle copies reference
 content and is not an independently solved task.
+
+Blender character candidate draft #130 adds a 43,168,811-byte verifier Python
+archive to those two reference files. A fixed-revision ALE pull matched all three
+sizes, hashes and executable bits and reported clean status. The candidate archive
+matches 3,676 files from nine hash-checked wheels, excluding install-generated
+metadata. It is not established that this archive matches the original scorer's
+runtime or the historical QEMU episode, whose asset lock was dirty. No Windows
+episode has been run with this revision; the oracle remains reference-derived.
 
 UV reproduction draft #127 contains 22 non-executable files totaling 23,842,057
 bytes. The 17 reference files match the original protected reference archive

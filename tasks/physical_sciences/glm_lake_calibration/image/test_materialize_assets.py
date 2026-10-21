@@ -111,6 +111,7 @@ class LocalReleaseTest(unittest.TestCase):
         entries = {"fixture_metrics.json": b"metrics", "reference_glm3.nml": b"namelist"}
 
         def fake_release(source, destination, expected, *, hardlink):
+            (destination / "input").mkdir()
             for name in ("lib", "python_pkgs"):
                 (destination / "software" / name).mkdir(parents=True)
 
@@ -149,6 +150,7 @@ class LocalReleaseTest(unittest.TestCase):
         }
         with (patch.object(materializer, "__file__", str(image / "materialize_assets.py")),
               patch.object(materializer, "materialize_release", fake_release),
+              patch.object(materializer, "make_archive", side_effect=lambda root, dst, *a, **kw: dst.write_bytes(b"archive")),
               patch.object(materializer.subprocess, "run", side_effect=fake_extract),
               patch.object(materializer.urllib.request, "urlopen", side_effect=AssertionError("network access")),
               patch.object(materializer.py7zr, "SevenZipFile", Archive, create=True),

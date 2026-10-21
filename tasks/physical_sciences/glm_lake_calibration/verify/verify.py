@@ -1,6 +1,9 @@
 """Run the original v1.1 GLM integrity, rerun and temperature checks."""
 
 from pathlib import Path
+import tempfile
+
+from archive_tools import VERIFY_SHA256, expected_files, extract_archive
 
 from ale_verify import CheckResult, Verification
 
@@ -34,10 +37,15 @@ def main() -> None:
         "--software-dir", str(ROOT / "software"),
         "--reference-dir", "assets", "--output-dir", str(ROOT / "output"),
     ]
-    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp",
-           "PYTHONPATH": str(Path("assets/python_pkgs").resolve()),
-           "LD_LIBRARY_PATH": str(Path("assets/lib").resolve())}
-    process = subprocess.run(command, capture_output=True, text=True, timeout=1750, env=env)
+    with tempfile.TemporaryDirectory(prefix="glm-verify-runtime-") as directory:
+        runtime = Path(directory) / "runtime"
+        extract_archive(Path("assets/runtime.tar"), runtime,
+                        expected_files(Path("release-file-sha256.json"), "verify"),
+                        frozenset(), VERIFY_SHA256)
+        env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp",
+               "PYTHONPATH": str(runtime / "python_pkgs"),
+               "LD_LIBRARY_PATH": str(runtime / "lib")}
+        process = subprocess.run(command, capture_output=True, text=True, timeout=1750, env=env)
     try:
         result = parse_json_stdout(process.stdout)
     except ValueError:
