@@ -15,7 +15,11 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     throw 'Run in an elevated interactive desktop session.'
 }
 if ([Environment]::UserName -ne $AgentUser) { throw "Run as desktop user $AgentUser." }
-if (-not (Test-Path -LiteralPath (Join-Path $GuestdSource 'main.py'))) { throw 'Guestd source is missing.' }
+foreach ($file in 'main.py', 'protocol.py', 'gui.py') {
+    if (-not (Test-Path -LiteralPath (Join-Path $GuestdSource $file) -PathType Leaf)) {
+        throw "Guestd source is missing required file: $file"
+    }
+}
 if (-not (Test-Path -LiteralPath $DriverInstaller)) { throw 'Cua Driver installer is missing.' }
 if (-not (Test-Path -LiteralPath 'E:\agenthle')) { throw 'The v1.1 task data volume is missing.' }
 $python = 'C:\Python312\python.exe'
