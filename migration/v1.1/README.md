@@ -2727,7 +2727,13 @@ Known migration issues under investigation:
   This local run uses unsynchronized assets and is not reportable.
   A private asset draft has been pulled at its immutable revision; all 62 files
   match the pinned hashes and executable bits. The pulled assets need fresh
-  container validation.
+  container validation. The Dockerfile now prewarms its locked environment
+  explicitly with Python 3.11.15, the interpreter recorded in the VM and Docker
+  trajectories. Previously the prewarm command pointed uv's managed-Python
+  directory at an empty temporary directory and could select a different
+  interpreter; an isolated uv 0.11.3 probe reproduced that choice. The new
+  image has not yet been built or run, and this does not establish that the
+  previous image failed or produced a different score.
 - `synthetic_causal_structure_inference` preserves all 85 original input files,
   the task's uv lock and its original scorer. Positive/negative fixtures score
   1.0/0.14004140380458857, and untouched/oracle validation passed 0/1

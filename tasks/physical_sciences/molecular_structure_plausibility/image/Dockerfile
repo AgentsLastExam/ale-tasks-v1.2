@@ -18,7 +18,7 @@ RUN chmod 0755 /usr/local/bin/uv \
 # v1.1's uv selects this installed Python for the task's frozen runtime.
 USER user
 RUN uv python install 3.11.15 \
-    && UV_PYTHON_INSTALL_DIR=/tmp/molecular-build-python UV_PROJECT_ENVIRONMENT=/tmp/molecular-build-env \
-    uv sync --frozen --project /home/user/molecular_structure_plausibility/base/input/runtime_env \
+    && UV_PROJECT_ENVIRONMENT=/tmp/molecular-build-env \
+    uv sync --frozen --python 3.11.15 --project /home/user/molecular_structure_plausibility/base/input/runtime_env \
     && rm -rf /tmp/molecular-build-env
 USER root
