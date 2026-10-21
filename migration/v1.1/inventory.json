@@ -546,7 +546,9 @@
         "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/engineering__gcode/v0/20261017_013258/",
         "score": 0.9981099999999998,
         "revision": "sha256:0f0779e6278c6fd274db61ae3e387efe2deeb120fb175cad81d979e789c70393",
-        "basis": "new_v1.1_run"
+        "basis": "new_v1.1_run",
+        "run_status": "failed",
+        "evaluation_status": "success"
       }
     },
     {
@@ -612,7 +614,9 @@
         "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/engineering__openroad_sky130_ibex_pnr_signoff/v0/20261017_013258/",
         "score": 0.0,
         "revision": "sha256:d8de27da4c6f3ede9939fab66e5f7fa389abbe6f1928c84b9105eb0b8827a99a",
-        "basis": "new_v1.1_run"
+        "basis": "new_v1.1_run",
+        "run_status": "failed",
+        "evaluation_status": "success"
       }
     },
     {
@@ -1428,7 +1432,9 @@
         "uri": "gs://ale-unified-logs-1-1/codex/gpt-6-astra_reasoning-high/visual_media__video_storyboard_001/v0/20261011_045251/",
         "score": 0.0,
         "revision": "sha256:2c32198cfa6b38e2c3929ef4d612217ce9e832510a628955a4142c5f7a4bac3c",
-        "basis": "exact_task_revision"
+        "basis": "exact_task_revision",
+        "run_status": "unverified",
+        "availability": "archived_metadata_unavailable"
       }
     }
   ]

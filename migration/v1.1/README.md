@@ -1479,8 +1479,10 @@ Known migration issues under investigation:
   the original scorer recorded 81/98 points, including 10/10 for independent
   dose replay and a 25.2% gamma pass rate, which did not meet the gamma gate.
   The agent ran 1,623 seconds and verification took 904 seconds. A later
-  exact-revision Codex/Astra-high VM record also scored 1.0; comparing the
-  trajectories and scoring details remains necessary. Private asset
+  exact-revision Codex/Astra-high VM record also scored 1.0; the available
+  trajectory and scoring details are compared in
+  [`reports/prostate-imrt-vm-docker-comparison.md`](reports/prostate-imrt-vm-docker-comparison.md).
+  Private asset
   [draft #93](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/93)
   was clean-pulled with all 120 files checked against the pinned hashes and
   executable bits. It includes a reference-packaging scoring fixture, not a

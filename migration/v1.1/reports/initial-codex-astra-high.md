@@ -387,12 +387,13 @@ unchanged release evaluator. The original gates recorded 81/98 points: dose
 replay scored 10/10 with zero reported discrepancy, while the 25.2% gamma pass
 rate did not meet G6, the submitted monitor units differed from the reference,
 and the report missed two required section names. This is a valid pass under
-the release's original 80-point threshold, not a perfect reproduction. The
+the release's original 70-point threshold and G0 gate, not a perfect reproduction. The
 agent ran 1,622.8 seconds and verification took 903.7 seconds. A later
-exact-revision Codex/Astra-high VM record also scored 1.0; its trajectory and
-scoring details have not been compared with this episode. The matching reward
-alone does not establish Docker/VM parity. The image and task assets remain
-local and unpublished.
+exact-revision Codex/Astra-high VM record also scored 1.0. The available
+trajectory and scoring details are examined in
+[`prostate-imrt-vm-docker-comparison.md`](prostate-imrt-vm-docker-comparison.md);
+the matching reward alone does not establish Docker/VM parity. The image and
+task assets remain local and unpublished.
 
 ## Spatial transcriptomics
 
