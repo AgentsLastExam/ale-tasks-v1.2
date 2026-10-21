@@ -46,6 +46,7 @@ def main():
             "TMPDIR": str(root),
             "LANG": "C.UTF-8",
             "PYTHONNOUSERSITE": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONPATH": str(source / "software/python_pkgs"),
             "LD_LIBRARY_PATH": str(source),
             "OPENBLAS_NUM_THREADS": "1",

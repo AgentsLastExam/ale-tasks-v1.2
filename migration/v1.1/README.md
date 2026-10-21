@@ -3084,7 +3084,11 @@ Known migration issues under investigation:
   execute the original evaluator and unchanged scorer against those hash-pinned
   oracle files, including valid, missing, malformed, linked and unrelated output;
   all match ALE capture and verifier scores. The wrapper now returns zero if the
-  scoring command would fail, as v1.1 does. Selected special files are omitted,
+  scoring command would fail, as v1.1 does. A separate replay of four numeric
+  output files recovered from the historical VM trajectory, with surrogate
+  support files, scores 1.0 through both the frozen and ALE scoring paths; see
+  `reports/atwood-historical-output-scoring.md` for its limits. This is not a
+  complete historical submission or a fresh agent run. Selected special files are omitted,
   which can differ from the original. This revision requires ALE PRs #15 and #25;
   its full-resource Docker validation is pending. With
   `ALE_V11_SOURCE_REPO` and `ALE_ATWOOD_VALIDATION_RUN` pointing to the frozen source and the earlier run,
