@@ -54,6 +54,30 @@ def download(url: str, target: Path, sha256: str) -> None:
         raise ValueError(f"SHA-256 mismatch for {url}")
 
 
+def copy_verified(source: Path, target: Path, expected: str) -> None:
+    """Reuse a local archive only after checking the bytes copied to staging."""
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("Local archive must be a regular, non-symlink file")
+    checksum = hashlib.sha256()
+    output = target.open("xb")
+    try:
+        with output, source.open("rb") as input_file:
+            before = os.fstat(input_file.fileno())
+            for block in iter(lambda: input_file.read(1024 * 1024), b""):
+                checksum.update(block)
+                output.write(block)
+            after = os.fstat(input_file.fileno())
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns
+        ):
+            raise ValueError("Local archive changed while being copied")
+        if checksum.hexdigest() != expected:
+            raise ValueError("Local archive SHA-256 mismatch")
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+
+
 def link_or_copy(source: str, target: str) -> str:
     """Reuse immutable staged dependencies when the filesystem allows it."""
     try:
@@ -103,6 +127,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release-tree", type=Path, help="local release root containing input/ and software/")
     parser.add_argument("--hardlink", action="store_true", help="hard-link release files except the four files whose modes are set")
+    parser.add_argument("--libgfortran-package", type=Path, help="reuse the hash-pinned Ubuntu package")
+    parser.add_argument("--reference-archive", type=Path, help="reuse the hash-pinned encrypted reference archive")
     args = parser.parse_args()
     if args.hardlink and args.release_tree is None:
         parser.error("--hardlink requires --release-tree")
@@ -177,9 +203,13 @@ def main() -> None:
                 copy_function=link_or_copy,
             )
 
-        print("Downloading original libgfortran", flush=True)
         package = staging / "libgfortran.deb"
-        download(GFORTRAN_URL, package, GFORTRAN_PACKAGE_SHA256)
+        if args.libgfortran_package:
+            print("Checking local libgfortran package", flush=True)
+            copy_verified(args.libgfortran_package, package, GFORTRAN_PACKAGE_SHA256)
+        else:
+            print("Downloading original libgfortran", flush=True)
+            download(GFORTRAN_URL, package, GFORTRAN_PACKAGE_SHA256)
         package_dir = staging / "libgfortran"
         subprocess.run(
             ["dpkg-deb", "--extract", str(package), str(package_dir)], check=True
@@ -190,16 +220,20 @@ def main() -> None:
         for root in (image_assets, verify_assets):
             shutil.copyfile(library, root / "libgfortran.so.5")
 
-        print("Downloading protected reference", flush=True)
         reference = staging / "reference.7z"
-        with reference.open("wb") as output:
-            subprocess.run(
-                ["gcloud", "storage", "cat", RELEASE + "reference.7z"],
-                stdout=output,
-                check=True,
-            )
-        if digest(reference) != REFERENCE_SHA256:
-            raise ValueError("Reference archive SHA-256 mismatch")
+        if args.reference_archive:
+            print("Checking local protected reference", flush=True)
+            copy_verified(args.reference_archive, reference, REFERENCE_SHA256)
+        else:
+            print("Downloading protected reference", flush=True)
+            with reference.open("wb") as output:
+                subprocess.run(
+                    ["gcloud", "storage", "cat", RELEASE + "reference.7z"],
+                    stdout=output,
+                    check=True,
+                )
+            if digest(reference) != REFERENCE_SHA256:
+                raise ValueError("Reference archive SHA-256 mismatch")
         targets = {"fixture_metrics.json", "reference_glm3.nml"}
         with py7zr.SevenZipFile(reference, password=password) as archive:
             if not targets.issubset(archive.getnames()):

@@ -2935,6 +2935,11 @@ Known migration issues under investigation:
   a local release input tree, with an explicit same-filesystem hard-link option;
   see `image/README.md`. Five synthetic tests covered hashing, copy integrity,
   permissions and hard-link failure, but not real-data reconstruction or builds.
+  The materializer can now also reuse a local, hash-checked libgfortran package
+  and encrypted reference archive instead of downloading them. Eight synthetic
+  tests cover the offline path, including invalid hashes and symlinks, and both
+  cached archives passed the new copy check. Complete local reconstruction and
+  an image run with these options remain pending.
   The original and migrated evaluator scripts are byte-identical;
   `validate-16c5308a` records all integrity checks passing and oracle RMSE
   1.4112804217745158.

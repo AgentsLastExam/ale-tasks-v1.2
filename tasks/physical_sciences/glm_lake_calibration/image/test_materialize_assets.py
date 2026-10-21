@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import json
 import os
 import sys
 import tempfile
@@ -72,6 +73,91 @@ class LocalReleaseTest(unittest.TestCase):
         with patch.object(materializer.shutil, "copy2", side_effect=corrupt):
             with self.assertRaisesRegex(ValueError, "after materializing"):
                 materializer.materialize_release(self.source, self.dest, self.expected, hardlink=False)
+
+    def test_local_archive_is_verified_and_does_not_overwrite(self):
+        source, target = self.root / "archive", self.root / "staged"
+        source.write_bytes(b"release archive")
+        expected = hashlib.sha256(source.read_bytes()).hexdigest()
+        materializer.copy_verified(source, target, expected)
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+        with self.assertRaises(FileExistsError):
+            materializer.copy_verified(source, target, expected)
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+
+    def test_local_archive_rejects_corruption_and_symlink(self):
+        source, target = self.root / "archive", self.root / "staged"
+        source.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            materializer.copy_verified(source, target, hashlib.sha256(b"expected").hexdigest())
+        self.assertFalse(target.exists())
+        link = self.root / "link"
+        link.symlink_to(source)
+        with self.assertRaisesRegex(ValueError, "non-symlink"):
+            materializer.copy_verified(link, target, hashlib.sha256(b"corrupt").hexdigest())
+        self.assertFalse(target.exists())
+
+    def test_main_uses_local_archives_without_network(self):
+        task = self.root / "task"
+        image = task / "image"
+        image.mkdir(parents=True)
+        for stage in ("verify", "oracle"):
+            (task / stage).mkdir()
+        (image / "release-file-sha256.json").write_text(
+            json.dumps({f"input/{i}": "unused" for i in range(5327)})
+        )
+        package, reference = self.root / "original.deb", self.root / "original.7z"
+        package.write_bytes(b"package")
+        reference.write_bytes(b"archive")
+        entries = {"fixture_metrics.json": b"metrics", "reference_glm3.nml": b"namelist"}
+
+        def fake_release(source, destination, expected, *, hardlink):
+            for name in ("lib", "python_pkgs"):
+                (destination / "software" / name).mkdir(parents=True)
+
+        def fake_extract(command, check):
+            self.assertEqual(command[:2], ["dpkg-deb", "--extract"])
+            target = Path(command[-1]) / "usr/lib/x86_64-linux-gnu/libgfortran.so.5.0.0"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"library")
+
+        class Archive:
+            def __init__(self, path, password):
+                self.path = path
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def getnames(self):
+                return list(entries)
+
+            def extract(self, path, targets):
+                path.mkdir()
+                for name in targets:
+                    (path / name).write_bytes(entries[name])
+
+        argv = ["materialize_assets.py", "--release-tree", str(self.source),
+                "--libgfortran-package", str(package), "--reference-archive", str(reference)]
+        hashes = {
+            "GFORTRAN_PACKAGE_SHA256": hashlib.sha256(b"package").hexdigest(),
+            "GFORTRAN_SHA256": hashlib.sha256(b"library").hexdigest(),
+            "REFERENCE_SHA256": hashlib.sha256(b"archive").hexdigest(),
+            "METRICS_SHA256": hashlib.sha256(b"metrics").hexdigest(),
+            "ORACLE_SHA256": hashlib.sha256(b"namelist").hexdigest(),
+        }
+        with (patch.object(materializer, "__file__", str(image / "materialize_assets.py")),
+              patch.object(materializer, "materialize_release", fake_release),
+              patch.object(materializer.subprocess, "run", side_effect=fake_extract),
+              patch.object(materializer.urllib.request, "urlopen", side_effect=AssertionError("network access")),
+              patch.object(materializer.py7zr, "SevenZipFile", Archive, create=True),
+              patch.multiple(materializer, **hashes), patch.object(sys, "argv", argv),
+              patch.dict(os.environ, {"ALE_REFERENCE_ARCHIVE_PASSWORD": "test"})):
+            materializer.main()
+        self.assertEqual((task / "image/assets/libgfortran.so.5").read_bytes(), b"library")
+        self.assertEqual((task / "verify/assets/fixture_metrics.json").read_bytes(), b"metrics")
+        self.assertEqual((task / "oracle/assets/reference_glm3.nml").read_bytes(), b"namelist")
 
 
 if __name__ == "__main__":

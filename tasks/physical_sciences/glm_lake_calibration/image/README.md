@@ -15,7 +15,14 @@ are on the same filesystem. Cross-filesystem links fail instead of falling back
 to copies. The four task executables are always copied before setting their
 modes, leaving the source inode unchanged. In hard-link mode treat both trees
 as immutable: later writes, chmod or chown to either linked copy would also
-change the other. Package and protected-reference downloads still occur.
+change the other.
+
+Use `--libgfortran-package /path/to/package.deb` and
+`--reference-archive /path/to/reference.7z` to reuse those original archives
+without network access. Each is copied to staging and checked against its
+pinned SHA-256 before extraction; a mismatch fails without falling back to a
+download. Both options can be combined with `--release-tree` for a fully
+local reconstruction. The reference archive still requires the password.
 
 Run the local, network-free checks with
 `python3 image/test_materialize_assets.py` from the task directory.
