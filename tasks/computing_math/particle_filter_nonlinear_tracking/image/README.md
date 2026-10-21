@@ -15,8 +15,9 @@ ale prepare .
 ale validate .
 ```
 
-The script checks all downloads before moving them into the three asset roots
-and refuses to overwrite existing roots. These local files are still unversioned
+The script checks all downloads before moving them into the three asset roots,
+restores the wrapper's executable permission, and refuses to overwrite existing
+roots. These local files are still unversioned
 ALE assets: use ALE's asset checkpoint and private publication workflow before
 claiming reportable runs. The oracle copies reference outputs and tests scoring;
 it does not establish an independent solver-feasible solution.

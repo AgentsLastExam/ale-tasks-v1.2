@@ -24,7 +24,8 @@
     {
       "destination": "image/assets/software/python.sh",
       "source": "gs://ale-data-public/v1.1/computing_math/particle_filter_nonlinear_tracking/base/software/python.sh",
-      "sha256": "fb4cdb9fe646ec065dfca3398bdf792cd442c4e36b4cd6b8a808fed89f565326"
+      "sha256": "fb4cdb9fe646ec065dfca3398bdf792cd442c4e36b4cd6b8a808fed89f565326",
+      "executable": true
     },
     {
       "destination": "verify/assets/tier2_results.npz",

@@ -32,6 +32,9 @@ def main() -> None:
             ):
                 raise ValueError(f"Asset is outside a permitted root: {destination}")
             source, expected = asset["source"], asset["sha256"]
+            executable = asset.get("executable", False)
+            if not isinstance(executable, bool):
+                raise ValueError(f"Invalid executable flag for {destination}")
             key = (source, expected)
             if key not in sources:
                 data = subprocess.run(
@@ -44,6 +47,7 @@ def main() -> None:
             output = staging / destination
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_bytes(sources[key])
+            output.chmod(0o755 if executable else 0o644)
         for root in roots:
             root.parent.mkdir(parents=True, exist_ok=True)
             os.replace(staging / root.relative_to(task), root)
