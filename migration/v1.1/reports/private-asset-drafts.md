@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `visual_media/blender_character_reconstruction_from_multiview_01` | [#128](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/128) (partial, reference-derived oracle) | `ed2b7df197d638e11667436e507cdd5dca5882af` |
 | `visual_media/uv_reproduction` | [#127](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/127) (reference-derived oracle) | `10a142222c5565dd24464affbb178e7e055859c2` |
 | `engineering/robotics_blender_tabletop_reconstruction` | [#125](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/125) (diagnostic oracle) | `8a62b47be2b0c6fa171deadb000e4718d93aaacc` |
 | `life_sciences/spatial_transcriptomics_spatial_domain_identification` | [#124](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/124) | `2fab51efc17a703eb417c62f032c41a6eee023be` |
@@ -109,6 +110,15 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+Blender character draft #128 contains the protected verifier reference and a
+reference-derived diagnostic oracle, totaling 21,401,734 bytes. Their 14 and
+five respective archive members match the original protected archive
+`2ca74f33aacbe9ef86fd8c32ce88ac508b95a42b4af78e5dad1a6927467cf3a5`.
+A fixed-revision pull matched both archive hashes, sizes and non-executable Git
+modes. This partial draft omits the verifier Python runtime archive, and has not
+been tested with Windows, Blender or a live Judge. Its oracle copies reference
+content and is not an independently solved task.
 
 UV reproduction draft #127 contains 22 non-executable files totaling 23,842,057
 bytes. The 17 reference files match the original protected reference archive

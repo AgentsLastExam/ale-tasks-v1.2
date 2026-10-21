@@ -840,8 +840,13 @@ Known migration issues under investigation:
   artifacts were retained. The archived rendered views are available for
   comparison. This single run used a local unpublished VM candidate and
   test-only provider workarounds, with unsynchronized assets; it is not a
-  reportable result or proof of general equivalence. Published assets and the
-  shared image remain pending.
+  reportable result or proof of general equivalence. Private asset
+  [draft #128](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/128)
+  contains the protected reference and a reference-derived diagnostic oracle;
+  both archives were checked after a fixed-revision pull. The verifier's Python
+  runtime archive is missing from this partial draft, so it is not runnable on
+  its own. The published shared image and validation with these assets remain
+  pending.
 
 - `skeletal_animation_reproduction` drafts the singing-character variant, the
   only one found in the published v1.1 data and Windows image; four additional
