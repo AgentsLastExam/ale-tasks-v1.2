@@ -1869,8 +1869,12 @@ Known migration issues under investigation:
   to an optional cache of the locked archives. The revised image drafts install
   Posit's pinned R 4.3.2 package, those sources, and the task's own `lmtp` source.
   Both images explicitly install C/C++ and Fortran build tools: the locked
-  `nnls` source requires compilation and contains Fortran. Image construction
-  and the size increase have not yet been measured.
+  `nnls` source requires compilation and contains Fortran. They also install
+  `pkg-config` and zlib headers and check native `data.table` gzip writing at
+  build time; the cached original package supports it. This check passed using
+  host R and the cached package, not the new images. Build logs will report R's
+  `La_library()` path; BLAS equivalence to the historical VM remains unverified.
+  Image construction and the size increase have not yet been measured.
   A build-time check uses the public runtime manifest to check all 41 package
   versions and 18 function fingerprints. The Posit R executable is not byte-identical
   to the VM's, so numerical equivalence still requires explicit testing. The

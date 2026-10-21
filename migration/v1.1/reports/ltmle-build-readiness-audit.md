@@ -37,6 +37,23 @@ the development libraries. Static package order and the declared toolchain do
 not prove successful compilation, package loading, standard-library versions,
 or numerical fidelity; the updated images still need to be built.
 
+The locked `data.table` 1.18.2.1 source disables native gzip support when its
+configure step cannot find `pkg-config` and zlib. The cached original runtime's
+1.18.2.1 `data_table.so` links `libz.so.1`; the audit has not independently
+matched that binary's hash to the historical VM. Both Dockerfiles now explicitly
+install `pkg-config` and `zlib1g-dev`, and the runtime checker writes a small
+gzip CSV and reads it back. That check passed using host R 4.5.2 and the cached
+original `data.table`, not the reconstructed image. The locked source's
+`fwrite.c` explicitly errors on gzip output under `NOZLIB`; this is a source
+inspection, not a compiled negative-control run.
+
+The historical VM's `La_library()` reported pthread OpenBLAS 0.3.20. The pinned
+Posit R Debian package requires `libopenblas-dev` and `zlib1g-dev` through apt;
+its `libR.so` links to `libblas.so.3`, whereas the cached VM runtime directly
+links `libopenblas.so.0`. The system alternatives decide which BLAS Posit R
+actually loads. The build checker now prints `La_library()` for inspection; it
+does not assert equivalence. A build and numerical comparison are still needed.
+
 ## Next validation steps
 
 1. Pull the fixed private revision with the task asset mechanism and verify the
