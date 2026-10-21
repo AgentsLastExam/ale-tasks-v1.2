@@ -380,9 +380,10 @@ The GLM task names its release inventory `release-file-sha256.json` and pins its
 other sources in the materializer; the remaining tasks use `asset-sources.json`.
 The Chisel default Dockerfile reconstructs its pinned public toolchain at build
 time. The music project has a draft source-built image and verifier; its default
-images still use earlier VM-derived assets. See each task's
-`image/README.source.md` for limitations and outstanding validation. The mask mandate default image builds its pinned R dependencies from
-public sources and stages only task-specific input, verifier and fixture assets.
+images still use earlier VM-derived assets. The mask mandate default image builds
+its pinned R dependencies from public sources and stages only task-specific input,
+verifier and fixture assets; its hosted build and numerical replay passed, while
+full-resource validation and a fresh same-agent comparison remain pending.
 The yeast colony detection and cell translocation default Dockerfiles build
 CellProfiler from pinned public archives and need only their own release and
 private verifier assets.
@@ -3025,6 +3026,8 @@ Known migration issues under investigation:
   ([run 39465411699](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39465411699)).
   Task assets were verified after a clean pull from private draft #74. The fixture
   checks scoring; a full-resource run and fresh same-agent comparison remain.
+  Five offline source-fetch, installer and synthetic asset-materialization tests
+  (plus three subtests) passed against the current source.
   Sixteen local cases
   compare the frozen v1.1 evaluator with the current verifier and ALE selected
   capture/restore using synthetic reference values; full, partial, missing,
