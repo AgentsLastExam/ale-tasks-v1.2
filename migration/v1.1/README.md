@@ -842,8 +842,12 @@ Known migration issues under investigation:
   uses three separate binary questions and falls back to the machine-score mean
   if no Judge is configured or its call fails. ALE requires configured Judges
   and treats transport errors as terminal, so that fallback is not yet
-  equivalent. A fresh agent comparison, verified oracle and asset publication
-  remain pending.
+  equivalent. Private asset [draft #123](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/123)
+  at `edd4b64673758cc4493893d67ec22ee9d65091c4` is partial: its verifier
+  archive's 11 members and diagnostic oracle's two members match the original
+  protected reference by size and SHA-256, and both archives passed a clean-pull
+  hash and mode check. It omits the Python and FFmpeg runtimes. A fresh agent
+  comparison and a verified positive oracle remain pending.
 
 - `odoo` is a Windows VM draft for the selected `odoo_compact` variant. The
   original setup and SQL evaluator functions are AST-identical, including the
