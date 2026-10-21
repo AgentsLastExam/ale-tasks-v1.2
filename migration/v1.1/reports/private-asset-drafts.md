@@ -9,6 +9,7 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 
 | Task | Asset draft | Immutable asset commit |
 | --- | --- | --- |
+| `health_medicine/wsi_tumor_localization_1` | [#122](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/122) | `a5e45a9e1ca4ce6759c77d0bd820a46b7cb0d9ea` |
 | `psychology_neuro/reddit_ai_post_codebook_boolean_coding` | [#115](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/115) | `9ee66637ec36e834be8cae90ce3af2d8f7668e1f` |
 | `physical_sciences/qm9_mmff94_forcefield_survey_1` | [#113](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/113) | `3dc578595ad6aa7c60d8245020555476decef228` |
 | `engineering/Analog_Active` | [#112](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/112) | `44ef54cdbd0177e75dc04d260093353a8ee4172e` |
@@ -103,6 +104,15 @@ worktree and checked against pinned hashes or deterministic oracle reconstructio
 | `education_info/yi_manuscript_translation_1` | [#47](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/47) | `0a8262a62526f51e39a15f18d8493e4c701f2e0b` |
 | `engineering/kicad_navswitch_library_integration_release_002` | [#48](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/48) | `ed3422e1cee88b143557697b814da5bb2efd3a2d` |
 | `life_sciences/amber_three_stage_mmgbsa_workflow_instance_1` | [#56](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/56) | `500f06f4f1bf2f0d2209068ed02bd399680faf75` |
+
+WSI center-point draft #122 contains three solver inputs, two verifier files,
+and the historical prediction as a separate oracle. An independent ALE pull
+at the fixed commit matched the exact six-file set, the task manifest's SHA-256
+values and all non-executable bits. The slide is 3,264,779,514 bytes with
+SHA-256 `d2ad4fcdd501eac7b49f2988f053afa5566d76083fe09c7654ad2e041d0cc74f`.
+The checkpoint also adds the general `**/assets/**` LFS rule to `.gitattributes`.
+The earlier 0/1 validation predates the current verifier; the current image
+and a fresh same-agent comparison still need validation.
 
 Climate [draft #120](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/120)
 at `18d944be7e5cc80bafe8144f2b60de2ec8a9c108` contains 1,177 image,

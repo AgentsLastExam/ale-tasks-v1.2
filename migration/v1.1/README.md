@@ -1705,8 +1705,8 @@ Known migration issues under investigation:
   historical prediction, synthetic polygon scores 1/0.5/0, missing or invalid
   inputs and a linked prediction. The local checks use a Sandbox substitute and
   do not load the slide; selected artifacts require PR #15 and missing roots
-  require PR #25. Full ALE validation of this revision and publication of assets
-  remain pending. The probe now reads the original code directly from the
+  require PR #25. Full ALE validation of this revision remains pending. The probe
+  now reads the original code directly from the
   inventory's locked Git commit, and all 14 cases matched again using a local
   combined artifact engine. Set `ALE_V11_WSI_ASSET_TASK` to a task directory
   containing the small oracle and verifier assets, and `ALE_V11_SOURCE_REPO` to
@@ -1715,9 +1715,12 @@ Known migration issues under investigation:
   from the engine checkout.
   The materializer can also reuse a local input tree, with explicit same-filesystem
   hard-link opt-in to avoid copying the 3.04 GiB slide; see `image/README.source.md`.
-  Synthetic transport and cache-corruption checks passed, and all six earlier
-  staged files were rechecked against their pinned hashes. This does not validate
-  a new image build or asset publication.
+  Synthetic transport and cache-corruption checks passed. Private asset
+  [draft #122](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/122)
+  at `a5e45a9e1ca4ce6759c77d0bd820a46b7cb0d9ea` contains the six pinned
+  files; a clean ALE pull matched their hashes and non-executable bits. The
+  checkpoint also adds the general `**/assets/**` LFS rule to `.gitattributes`.
+  The current image, verifier and a fresh same-agent run still need validation.
 
 - `tms_marrow_cell_type_annotation_instance_1` is a Docker draft with the
   original 14,517-cell input, frozen runtime manifest, ontology, and unchanged
