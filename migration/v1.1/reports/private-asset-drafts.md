@@ -601,9 +601,13 @@ scored output files, totaling 22,934 bytes
 The oracle reruns the archived analysis and is not a fresh agent. Full-resource
 validation and a fresh agent run remain.
 
-The ranking draft's asset files are unchanged, but its Task now selects only
-the scored candidate and required inputs. The existing asset revision must be
-validated again with that updated Task and its required ALE engine changes.
+The ranking Task now selects only the scored candidate and required inputs.
+Its unchanged asset draft #13 was revalidated with that selection and the
+combined ALE engine changes on a 2-CPU, 8-GiB hosted runner: untouched scored
+0 and the reference-copying oracle scored 1
+([run 39459813601](https://github.com/AgentsLastExam/ale-tasks-152/actions/runs/39459813601)).
+The Task source in that run matches the current Task. Full-resource validation
+and a fresh same-agent comparison remain pending.
 
 The earlier AGORA draft #30 pairs with Task source
 `3188a63cd548f2a172075b96e5c5a6e3e8626949`. A clean pull matched all 12 pinned
