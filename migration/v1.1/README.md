@@ -2823,6 +2823,11 @@ Known migration issues under investigation:
   only one according to the original `c` and `e` submissions, respectively.
   `migration/v1.1/tests/cp_hash_collision_probe.py` compiles and checks those
   original sources; it is neither the historical generator nor a 50-seed oracle.
+  An exploratory modified generator scored 0.8 in one local 50-seed run. A
+  further `d` case passed the reference and timed out the faulty implementation
+  locally, but has not been validated in the target image; no stable `h` case
+  or full-score oracle has been established. See the
+  [bounded candidate probe](reports/cp-candidate-oracle-probe.md).
 - `glm_lake_calibration` preserves the VM binary, wrappers, input bytes, Python
   3.10 evaluator dependencies and the original evaluator's rerun and integrity
   checks. The separate verifier receives the agent's actual input, binary, wrappers
