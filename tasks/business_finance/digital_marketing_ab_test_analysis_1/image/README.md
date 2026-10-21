@@ -16,7 +16,9 @@ ale validate .
 ```
 
 The script checks all downloads before moving them into the three asset roots
-and refuses to overwrite existing roots. These local files are still unversioned
-ALE assets: use ALE's asset checkpoint and private publication workflow before
-claiming reportable runs. The oracle copies reference outputs and tests scoring;
-it does not establish an independent solver-feasible solution.
+and refuses to overwrite existing roots. The complete private asset draft is
+[#6](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/6),
+at immutable revision `d3a82c5e65b62f899382d18cbca73b51a5ba0d7a`.
+The oracle copies reference outputs and tests scoring; it does not establish an
+independent solver-feasible solution. Full validation of the current artifact
+selection is still pending.

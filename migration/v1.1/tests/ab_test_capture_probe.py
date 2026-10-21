@@ -135,6 +135,11 @@ async def check_case(name, mutate, expected_score):
         shutil.copytree(task / "verify/assets", reference)
         shutil.copytree(task / "image/assets/input", base / "input")
         mutate(temp, base, output, reference)
+        # Shared verification reads the live, solver-writable input. Save it so
+        # the local artifact probe models that behavior rather than resetting it.
+        live_inputs = temp / "live-inputs"
+        if (base / "input").is_dir():
+            shutil.copytree(base / "input", live_inputs)
         original["EVAL_TMP_DIR"] = str(temp / "original-eval")
         metadata = {
             "input_dir": str(base / "input"),
@@ -155,9 +160,9 @@ async def check_case(name, mutate, expected_score):
         )
         shutil.rmtree(base, ignore_errors=True)
         await sink.restore(sandbox)
-        # This simulates an unchanged image input tree; the actual Task uses
-        # shared verification and reads the live solver files.
-        shutil.copytree(task / "image/assets/input", base / "input", dirs_exist_ok=True)
+        # Simulate the live input tree retained by shared verification.
+        if live_inputs.is_dir():
+            shutil.copytree(live_inputs, base / "input", dirs_exist_ok=True)
         verify.TASK_ROOT, verify.REFERENCE = base, reference
         os.environ["ALE_VERIFICATION_PATH"] = str(temp / "verification.json")
         os.environ["ALE_VERDICT_PATH"] = str(temp / "rewards.json")
@@ -191,6 +196,11 @@ async def main():
         ),
         ("missing task root", lambda t, b, o, r: shutil.rmtree(b), 0.0),
         ("missing reference", lambda t, b, o, r: (r / "experiment_report.md").unlink(), 0.0),
+        (
+            "deleted historical input",
+            lambda t, b, o, r: (b / "input/historical_metrics.csv").unlink(),
+            0.0,
+        ),
         (
             "assignment directory",
             lambda t, b, o, r: as_directory(o, "randomization_assignment.csv"),

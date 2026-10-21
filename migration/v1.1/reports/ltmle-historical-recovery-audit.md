@@ -48,13 +48,14 @@ original and is not established as equivalent. The current oracle copies
 The proposed runtime is R 4.3.2 with the locked package sources and task
 `lmtp` source; the image build checks 41 package versions and 18 function
 fingerprints. Its R binary is not byte-identical to the historical VM runtime.
-The revised solver and verifier images have not been built or validated. To
-qualify a private oracle, stage the reconstructed six files with the original
-visible inputs in an isolated environment with the pinned runtime and matching
-packages, run the public simulation and postprocessor to generate the three
-required output files, and validate public raw and summary against the frozen
-contract. Then execute the original hidden rerun and report judge, followed by
-ALE untouched/oracle validation with the final verifier and configured judge.
+The revised solver and verifier images have now been built; the solver passed
+the reconstructed scripts' runtime and targeting self-tests. Their public replay
+passed the frozen raw contract and produced the exact expected summary. After a
+scratch-directory ownership fix, a real restricted hidden rerun also passed; the
+report judge remains unverified. To qualify a private oracle, the remaining
+steps are the report judge and ALE untouched/oracle validation with the final
+verifier and configured judge.
 Record separately any discrepancies caused by runtime or judge changes.
-No VM, Docker, upload, numerical simulation, or live judge was run for this
-audit.
+The recovery audit itself did not run a VM, Docker, upload, numerical simulation,
+or live judge; subsequent build and replay progress is documented in
+`ltmle-build-readiness-audit.md`.

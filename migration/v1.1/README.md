@@ -646,10 +646,10 @@ Known migration issues under investigation:
   set `ALE_V11_SOURCE_REPO` to the frozen v1.1 source and run
   `uv run python /path/to/ale-tasks-152/migration/v1.1/tests/american_option_capture_probe.py`
   from an engine checkout with NumPy available.
-  Nine additional A/B comparisons run its original evaluator against the live
-  output and compare a simulated ALE capture/restore using unchanged image
-  inputs. With PR #26, scores match for reference, partial, missing, linked,
-  and directory cases; without it, a directory at a selected output path could
+  Ten additional A/B comparisons run its original evaluator against the live
+  output and compare a simulated ALE capture/restore retaining the live inputs.
+  With PR #26, scores match for reference, partial, missing, linked, directory,
+  and deleted historical-input cases; without it, a directory at a selected output path could
   be lost and the restored score differ. The Task uses shared verification,
   so these checks do not demonstrate a different live Docker score. Its
   reference-copying oracle does not establish independent solver feasibility;
@@ -794,7 +794,8 @@ Known migration issues under investigation:
   capture/restore comparisons matched the frozen evaluator on missing roots,
   malformed contracts, missing references, empty or invalid files, directory
   paths and rejected public checks. Public-check responses were stubbed; the
-  hidden rerun, Judge, and separate-container validation remain pending. Run
+  hidden rerun, Judge, and separate-container validation were not part of that
+  probe; the later isolated hidden rerun is described below. Run
   `migration/v1.1/tests/ltmle_gate_capture_probe.py` from the engine checkout
   with `ALE_V11_SOURCE_REPO` pointing to the frozen release.
 
@@ -1085,7 +1086,11 @@ Known migration issues under investigation:
   untouched/oracle validation passed 0/1 (`validate-a97238f6`), including the
   installed MicroDicom viewer check. Its private references were pulled from a
   fixed draft; the shared image, validation with that revision and same-model
-  comparison remain pending.
+  comparison remain pending. Eleven further local comparisons with the three
+  real references match the frozen original and ALE scorers for correct,
+  missing, malformed and invalid-encoding submissions. The session substitute
+  does not test Windows, the DICOM viewer or ALE artifact transport; see
+  `migration/v1.1/tests/microdicom_scoring_probe.py`.
 
 - `ghidra_malware_config_extraction_01` preserves the release's schema gate
   and thirteen-field scorer, but its trusted `output_schema.visible.json` is
@@ -1713,7 +1718,7 @@ Known migration issues under investigation:
   historical prediction, synthetic polygon scores 1/0.5/0, missing or invalid
   inputs and a linked prediction. The local checks use a Sandbox substitute and
   do not load the slide; selected artifacts require PR #15 and missing roots
-  require PR #25. Full ALE validation of this revision remains pending. The probe
+  require PR #25. The probe
   now reads the original code directly from the
   inventory's locked Git commit, and all 14 cases matched again using a local
   combined artifact engine. Set `ALE_V11_WSI_ASSET_TASK` to a task directory
@@ -1728,7 +1733,18 @@ Known migration issues under investigation:
   at `a5e45a9e1ca4ce6759c77d0bd820a46b7cb0d9ea` contains the six pinned
   files; a clean ALE pull matched their hashes and non-executable bits. The
   checkpoint also adds the general `**/assets/**` LFS rule to `.gitattributes`.
-  The current image, verifier and a fresh same-agent run still need validation.
+  The image now creates its owned directories before copying the slide. This
+  avoids a second slide layer caused by recursive `chown`: local image size fell
+  from 8,597,761,802 to 5,332,980,099 bytes. All three input file hashes and the
+  complete task tree's file types, ownership and modes matched the previous
+  image; OpenSlide thumbnail and region reads also passed in both images. With
+  private draft #122 and the revised image, ALE validation again
+  scored untouched 0 and historical-prediction oracle 1 (`validate-8747af42`).
+  The exact task Dockerfiles were built in an isolated tmpfs Docker store;
+  because that daemon has no bridge network, the test-only Task Dockerfiles
+  referenced those already-built images. The test used two solver CPUs and
+  8 GiB, and did not provide network egress. Full-resource validation and a
+  fresh same-agent comparison remain pending.
 
 - `tms_marrow_cell_type_annotation_instance_1` is a Docker draft with the
   original 14,517-cell input, frozen runtime manifest, ontology, and unchanged
@@ -1884,10 +1900,12 @@ Known migration issues under investigation:
   Both images explicitly install C/C++ and Fortran build tools: the locked
   `nnls` source requires compilation and contains Fortran. They also install
   `pkg-config` and zlib headers and check native `data.table` gzip writing at
-  build time; the cached original package supports it. This check passed using
-  host R and the cached package, not the new images. Build logs will report R's
-  `La_library()` path; BLAS equivalence to the historical VM remains unverified.
-  Image construction and the size increase have not yet been measured.
+  build time; the cached original package supports it. Both revised images built
+  successfully in an isolated tmpfs Docker store. The solver and verifier images
+  report sizes of 2,333,431,673 and 2,449,028,093 bytes respectively; they are
+  temporary local images, not published images. Their build checks passed and
+  `La_library()` reports the same pthread OpenBLAS 0.3.20 path recorded in the
+  historical VM, but this path match does not establish numerical equivalence.
   A build-time check uses the public runtime manifest to check all 41 package
   versions and 18 function fingerprints. The Posit R executable is not byte-identical
   to the VM's, so numerical equivalence still requires explicit testing. The
@@ -1896,7 +1914,20 @@ Known migration issues under investigation:
   An isolated reinstall of `data.table` 1.18.2.1 from its locked source on the
   original R succeeds, despite the warning in the frozen evaluator; that probe
   did not include the compression development headers used by the image draft.
-  The complete revised images have not yet been built or validated.
+  The reconstructed historical scripts passed their runtime manifest and
+  targeting self-test as an unprivileged user in the solver image. Their full
+  200-replication public replay completed in 1,081 seconds using initially two,
+  then four CPUs. The frozen public raw contract passed on 800 rows; the eight-row
+  summary passed and is byte-identical to the expected summary. The raw CSV is
+  not byte-identical to the reference. The hidden rerun initially failed because
+  root owned its scratch output directory. The restricted launcher now makes that
+  directory agent-owned, and a real isolated hidden rerun passed. ALE validation
+  with reconstructed outputs and a test-only stub report judge returned 0 for an
+  empty submission and 1 after the numerical checks (`validate-9bd00478`). This
+  exercised capture and the separate verifier using two CPUs, 8 GiB and no egress;
+  the test-only Dockerfiles referenced the actual prebuilt task images. The stub
+  does not establish a real report-judge score. A configured report judge, full
+  declared resources and a fresh same-agent evaluation remain to be checked.
 
   The unchanged numerical scorer and hidden rerun are retained, with submitted R
   code executing as the unprivileged agent in isolated scratch. The report criterion
@@ -2034,7 +2065,14 @@ Known migration issues under investigation:
   complete submission; the hidden simulator was stubbed in the complete case.
   This revision also replayed all 72 episodes on the reduced-resource hosted
   runner with the same 0.48634211134211125 result; full-resource validation
-  remains.
+  remains. The verifier now copies the captured runtime project and lock in the
+  original order before starting a complete submission, preserving failures
+  when either file is missing. Six source-entrypoint and capture comparisons
+  passed using synthetic simulations; a real simulator rerun of this change is
+  still needed. The verifier still uses its fixed environment rather than
+  resolving modified runtime files with `uv run`, so dependency changes and
+  corrupt locks can differ from v1.1. See
+  [`reports/simglucose-runtime-boundary.md`](reports/simglucose-runtime-boundary.md).
   An initial-state probe using the checksum-pinned SimGlucose 0.2.11 wheel found
   one of 72 hidden episodes starts outside the scored glucose range before the
   controller acts. Given the original time-in-range formula, this bounds a
