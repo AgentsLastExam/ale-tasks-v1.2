@@ -20,5 +20,5 @@ claim anywhere in the report fails even if correct formulas appear elsewhere.
 Do not grade style, layout, other statistical topics, or missing claims not required
 by this criterion. Missing discussion of Monte Carlo precision fails.
 
-Return JSON with exactly these fields: passed (boolean), reason (nonempty explanation),
-evidence (a quoted relevant passage, or a description of what is missing).
+In your reasoning, explain the verdict and quote a relevant passage or describe
+what is missing.
