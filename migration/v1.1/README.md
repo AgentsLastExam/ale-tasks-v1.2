@@ -2078,6 +2078,9 @@ Known migration issues under investigation:
   With a valid locked wrapper, changing the project specification alone does
   not change the frozen-lock score; a custom wrapper can also return a score
   without a lock. Those cases rule out treating lock checks as a complete fix.
+  A separate capture probe shows why a missing staged wrapper does not prove
+  it was absent when v1.1 ran: see
+  [`reports/climate-runtime-isolation-audit.md`](reports/climate-runtime-isolation-audit.md).
   The ALE verifier now follows the original entrypoint when its scorer fails
   or emits an invalid last line, and keeps a finite score when metrics contain
   NaN, omitting only the non-JSON report. The new cases passed locally, not in
