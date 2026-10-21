@@ -26,9 +26,11 @@ has not been validated in Windows.
 
 **The reference-copy fixture is not a full-score oracle.** Historical scripted
 all-yes and all-no visual responses scored 0.9695 and 0.5695 respectively;
-the fixture misses a text item and a KPI label. Real judge equivalence, a
-full-score oracle, complete QEMU validation, and the final shared Windows
-image remain open.
+the fixture misses a text item and a KPI label. One live judge comparison on
+a separately reconstructed candidate matched between the two protocols, but
+it skipped the unavailable input-image anti-copy gate. Broader judge equivalence,
+a full-score oracle, complete QEMU validation, and the final shared Windows image
+remain open.
 
 Private [draft #114](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/114)
 at `d6df5e91c219ef8c808464d55b769cd8e1b70496` contains the 12 files.

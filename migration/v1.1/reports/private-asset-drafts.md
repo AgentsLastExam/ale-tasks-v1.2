@@ -126,8 +126,9 @@ at the fixed commit matched the exact six-file set, the task manifest's SHA-256
 values and all non-executable bits. The slide is 3,264,779,514 bytes with
 SHA-256 `d2ad4fcdd501eac7b49f2988f053afa5566d76083fe09c7654ad2e041d0cc74f`.
 The checkpoint also adds the general `**/assets/**` LFS rule to `.gitattributes`.
-The earlier 0/1 validation predates the current verifier; the current image
-and a fresh same-agent comparison still need validation.
+With this draft and the revised image, the reduced-resource local Docker
+validation scored untouched/oracle 0/1 (`validate-8747af42`). Full-resource
+validation and a fresh same-agent comparison remain open.
 
 Climate [draft #120](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/120)
 at `18d944be7e5cc80bafe8144f2b60de2ec8a9c108` contains 1,177 image,
@@ -168,8 +169,11 @@ SaaS [draft #114](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152
 at `d6df5e91c219ef8c808464d55b769cd8e1b70496` contains all twelve staged
 files, whose hashes and executable bits matched after a clean pull. Its
 reference-copy fixture has only partial credit, so the draft is not counted in
-the table as a complete validation fixture. Its rebuilt runtime, real judge and
-Windows QEMU workflow remain untested; see [the SaaS audit](saas-onepager-asset-audit.md).
+the table as a complete validation fixture. A live original-versus-ALE judge
+comparison on a separately reconstructed candidate matched, but did not run
+the anti-copy gate. Its rebuilt runtime and Windows QEMU workflow remain
+untested; see [the SaaS audit](saas-onepager-asset-audit.md) and
+[judge comparison](saas-onepager-historical-oracle-audit.md).
 
 Analog draft #112 contains the original three-file positive fixture and a
 verifier runtime rebuilt from hash-pinned PyPI releases. All four assets and
