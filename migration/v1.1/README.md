@@ -1970,7 +1970,11 @@ Known migration issues under investigation:
   endpoint; they do not measure a model's judgment. A second ALE validation ran
   the numerical gates, report extraction and actual ALE Judge protocol with a fake
   provider response (`validate-17ececae`); untouched and oracle returned 0/1, but
-  no model was called. An earlier negative rerun probe using the original
+  no model was called. A separate live comparison sent the reconstructed report
+  to the frozen original report checker and ALE Judge using the same GPT-6 Astra
+  high gateway: both passed. This checks one report and does not make the
+  earlier fake-provider ALE validation an end-to-end live-Judge run. An earlier
+  negative rerun probe using the original
   runtime reached the candidate-failure gate. A historical Codex/Astra-high VM
   run at the exact task revision scored 1.0. Its scripts were reconstructed from
   the archived operations, but the final files and independent hashes were not

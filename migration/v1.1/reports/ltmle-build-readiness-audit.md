@@ -103,6 +103,18 @@ numerical checks and report extraction and received the fake pass response. The
 record contains one completed ALE Judge invocation. This tests protocol wiring,
 not a model's judgment or live network transport.
 
+The reconstructed `report.pdf` (SHA-256
+`2ce3af0bb45a149adb377453917d672fce270f13a95f74c45a46367896c02a33`)
+and `summary.csv` (SHA-256
+`ecdf0e37f7f0a61087f5da9299fc67b882f36e2e6f0ba4f28b1c508610cebed7`)
+were also evaluated locally through the frozen original `check_report` and
+the actual ALE `Verification.judge`. Both used the configured GPT-6 Astra gateway
+with high reasoning and the same public benchmark scenarios and report page
+evidence. The original returned `passed: true` with nonempty reason and
+evidence; ALE returned 1.0. This is a single report and model comparison: it
+does not establish the historical judge configuration or general judgment
+equivalence, and it is not an end-to-end ALE container run with a live Judge.
+
 ## Next validation steps
 
 1. Completed for the fixed draft and local ephemeral builds described above:
@@ -112,11 +124,11 @@ not a model's judgment or live network transport.
    simulation and postprocessor, check the frozen public contract and rerun the
    restricted hidden smoke. Their historical final bytes were not independently
    authenticated; see `ltmle-historical-recovery-audit.md`.
-3. Run the report criterion and ALE untouched/oracle validation with a configured
-   judge. Record runtime, numerical and judge differences separately. Stage the
+3. Run ALE untouched/oracle validation end to end with a configured live judge.
+   Record runtime, numerical and judge differences separately. Stage the
    six scripts and three final files as private oracle assets only after the full
    chain passes.
 
-The real report judge and complete unstubbed ALE validation have not yet been
-run. Historical 1.0 is not a new score, and the original agent's final CSV/PDF
-outputs remain unavailable.
+The separate live report-judge comparison passed; complete unstubbed ALE
+validation has not yet been run. Historical 1.0 is not a new score, and the
+original agent's final CSV/PDF outputs remain unavailable.

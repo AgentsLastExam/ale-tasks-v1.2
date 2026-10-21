@@ -52,9 +52,9 @@ The revised solver and verifier images have now been built; the solver passed
 the reconstructed scripts' runtime and targeting self-tests. Their public replay
 passed the frozen raw contract and produced the exact expected summary. After a
 scratch-directory ownership fix, a real restricted hidden rerun also passed; the
-report judge remains unverified. To qualify a private oracle, the remaining
-steps are the report judge and ALE untouched/oracle validation with the final
-verifier and configured judge.
+reconstructed report also passed the original and ALE judges in a separate live
+GPT-6 Astra high comparison. To qualify a private oracle, ALE untouched/oracle
+validation with the final verifier and configured live judge remains.
 Record separately any discrepancies caused by runtime or judge changes.
 The recovery audit itself did not run a VM, Docker, upload, numerical simulation,
 or live judge; subsequent build and replay progress is documented in

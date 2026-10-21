@@ -17,9 +17,9 @@ Ubuntu snapshot as the existing dependencies. This adds build dependencies to
 the resulting images; the exact size increase and actual installation have not
 been measured by a build.
 
-This is a partial draft. There are no oracle output assets, and the original
-passing scripts have not been recovered. Neither the revised solver image nor
-verifier image has been fully built and validated. Numerical equivalence of the
-reconstructed R installation, ALE's report-judge protocol, and a same-agent
-comparison remain open. The existing materializer's hidden evaluator contract
-check and package fingerprint checks are local probes, not full ALE episodes.
+This is a partial draft. There are no oracle output assets, and the historical
+agent's exact final files were not retained. Reconstructed scripts and outputs
+passed local numerical checks with the built solver and verifier images, and a
+separate live report-judge comparison passed. Complete ALE validation with a
+live judge, numerical equivalence for arbitrary submissions, and a fresh
+same-agent comparison remain open; see the build readiness and recovery audits.
