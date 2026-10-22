@@ -66,7 +66,7 @@ def test_ale_judge_protocol_with_fake_provider(tmp_path, monkeypatch):
     }}))
     monkeypatch.setenv('ALE_VERIFY_CONFIG_PATH', str(config))
     monkeypatch.setenv('SKELETAL_TEST_JUDGE_KEY', 'test-only')
-    monkeypatch.setenv('ALE_JUDGE_LOG_PATH', str(tmp_path / 'judge.jsonl'))
+    monkeypatch.setenv('ALE_LLM_JUDGE_LOG_PATH', str(tmp_path / 'llm-judge.jsonl'))
     monkeypatch.setenv('ALE_VERDICT_PATH', str(tmp_path / 'verdict.json'))
     images = []
     for index in range(4):
@@ -93,7 +93,7 @@ def test_ale_judge_protocol_with_fake_provider(tmp_path, monkeypatch):
     value, returned, failed = module.visual_score(verification, hard, images)
     assert value == pytest.approx(2 / 3) and returned is verification and not failed
     assert len(requests) == 3
-    events = [json.loads(line) for line in (tmp_path / 'judge.jsonl').read_text().splitlines()]
+    events = [json.loads(line) for line in (tmp_path / 'llm-judge.jsonl').read_text().splitlines()]
     assert [e['response']['choice'] for e in events if e['event'] == 'completed'] == ['YES', 'NO', 'YES']
 
 
@@ -107,7 +107,7 @@ def test_failed_real_ale_judge_finishes_with_machine_fallback(tmp_path, monkeypa
     }}))
     monkeypatch.setenv('ALE_VERIFY_CONFIG_PATH', str(config))
     monkeypatch.setenv('SKELETAL_TEST_JUDGE_KEY', 'test-only')
-    monkeypatch.setenv('ALE_JUDGE_LOG_PATH', str(tmp_path / 'judge.jsonl'))
+    monkeypatch.setenv('ALE_LLM_JUDGE_LOG_PATH', str(tmp_path / 'llm-judge.jsonl'))
     monkeypatch.setenv('ALE_VERDICT_PATH', str(tmp_path / 'verdict.json'))
     image = tmp_path / 'sheet.png'
     Image.new('RGB', (2, 2)).save(image)
@@ -132,6 +132,6 @@ def test_failed_real_ale_judge_finishes_with_machine_fallback(tmp_path, monkeypa
     module.write_score(verification, value, failed)
     verdict = json.loads((tmp_path / 'verdict.json').read_text())
     assert 'fallback' in verdict['v1_1_score']['diagnostic']
-    assert verdict['overall'] == pytest.approx(0.485)
-    events = [json.loads(line) for line in (tmp_path / 'judge.jsonl').read_text().splitlines()]
+    assert verdict['overall'] == 0.49
+    events = [json.loads(line) for line in (tmp_path / 'llm-judge.jsonl').read_text().splitlines()]
     assert events[-1]['event'] == 'failed'

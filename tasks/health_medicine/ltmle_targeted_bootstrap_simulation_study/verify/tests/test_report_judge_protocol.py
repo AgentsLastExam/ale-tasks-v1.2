@@ -55,7 +55,7 @@ def test_ale_judge_request_and_score(monkeypatch, tmp_path, choice, score):
     evidence.write_text('Finite Monte Carlo precision requires caution.\n')
     monkeypatch.setenv('ALE_VERIFY_CONFIG_PATH', str(config))
     monkeypatch.setenv('LTMLE_TEST_KEY', 'test-only')
-    monkeypatch.setenv('ALE_JUDGE_LOG_PATH', str(tmp_path / 'judge.jsonl'))
+    monkeypatch.setenv('ALE_LLM_JUDGE_LOG_PATH', str(tmp_path / 'llm-judge.jsonl'))
     monkeypatch.setenv('ALE_VERDICT_PATH', str(tmp_path / 'verdict.json'))
     captured = []
 
@@ -80,5 +80,5 @@ def test_ale_judge_request_and_score(monkeypatch, tmp_path, choice, score):
     assert evidence.read_text().strip() in request_prompt
     result = json.loads((tmp_path / 'verdict.json').read_text())
     assert result['overall'] == score
-    events = [json.loads(line) for line in (tmp_path / 'judge.jsonl').read_text().splitlines()]
+    events = [json.loads(line) for line in (tmp_path / 'llm-judge.jsonl').read_text().splitlines()]
     assert events[-1]['event'] == 'completed'
