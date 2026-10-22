@@ -1,14 +1,18 @@
 """Apply the three original adjudication checks to the submitted TSVs."""
-from pathlib import Path
 
-from ale_verify import CheckResult, Verification
+from pathlib import Path
+from ale_verify import write
 from score_native import (
-    REQUIRED_IMPRESSION_HEADERS, REQUIRED_LOG_HEADERS, _boxes_pass,
-    _exact_text_table_match, _parse_tsv, _sort_rows,
+    REQUIRED_IMPRESSION_HEADERS,
+    REQUIRED_LOG_HEADERS,
+    _boxes_pass,
+    _exact_text_table_match,
+    _parse_tsv,
+    _sort_rows,
 )
 
-OUTPUT = Path(r'C:\Users\User\microdicom_nih_cxr_reader_adjudication\base\output')
-REFERENCE = Path('assets')
+OUTPUT = Path("C:\\Users\\User\\microdicom_nih_cxr_reader_adjudication\\base\\output")
+REFERENCE = Path("assets")
 
 
 def read(root, name):
@@ -51,11 +55,11 @@ def evaluate():
 
 def main():
     result = evaluate()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(result['score'], raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": result["score"], "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

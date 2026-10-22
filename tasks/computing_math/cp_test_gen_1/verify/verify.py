@@ -3,8 +3,7 @@
 import subprocess
 import tempfile
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/cp_test_gen_1/default/output")
 REFERENCE = Path("assets").resolve()
@@ -44,10 +43,10 @@ def evaluate() -> float:
 
 
 def main() -> None:
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(evaluate()))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": evaluate()}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

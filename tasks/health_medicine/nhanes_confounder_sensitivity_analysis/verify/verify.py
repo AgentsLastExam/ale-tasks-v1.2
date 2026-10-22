@@ -1,8 +1,7 @@
 """Apply the original v1.1 weighted NHANES evaluator."""
 
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import score_output_bundle
 
 OUTPUT = Path("/home/user/nhanes_confounder_sensitivity_analysis/base/output")
@@ -30,10 +29,10 @@ def main() -> None:
         )
         score = float(result.score)
         reason = result.reason
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score, raw_value={"reason": reason}))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score, "raw_value": {"reason": reason}}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

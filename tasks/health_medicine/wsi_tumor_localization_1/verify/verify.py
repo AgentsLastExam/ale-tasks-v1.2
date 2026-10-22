@@ -1,33 +1,32 @@
 """Apply the original polygon-distance center-point scoring rule."""
+
 import json
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score import _score_center_point
 
-OUTPUT = Path('/home/user/wsi_tumor_localization_1/center_point/output/prediction.json')
-ASSETS = Path('assets')
+OUTPUT = Path("/home/user/wsi_tumor_localization_1/center_point/output/prediction.json")
+ASSETS = Path("assets")
 
 
 def main():
-    reason = 'missing output'
+    reason = "missing output"
     score = 0.0
     if OUTPUT.exists():
         try:
             prediction = json.loads(OUTPUT.read_text())
-            reference = json.loads((ASSETS / 'ground_truth.json').read_text())
-            annotation = (ASSETS / 'tumor_001.xml').read_text()
+            reference = json.loads((ASSETS / "ground_truth.json").read_text())
+            annotation = (ASSETS / "tumor_001.xml").read_text()
             score = _score_center_point(prediction, reference, annotation)
-            reason = 'scored'
+            reason = "scored"
         except Exception:
-            # The release returns zero on prediction, reference, or annotation errors.
-            reason = 'scoring input error'
+            reason = "scoring input error"
     score = float(max(0.0, min(1.0, score)))
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(score, raw_value={'reason': reason}))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score, "raw_value": {"reason": reason}}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

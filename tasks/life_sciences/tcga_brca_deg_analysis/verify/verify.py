@@ -2,8 +2,7 @@
 
 import contextlib
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import REQUIRED_FILES, score_submission
 
 OUTPUT = Path("/home/user/tcga_brca_deg_analysis/base/output")
@@ -22,18 +21,11 @@ def main() -> None:
         )
         score = float(result.score)
         reason = "; ".join(result.failures) if result.failures else "pass"
-    verification = Verification()
-    try:
-        check = CheckResult(score, raw_value={"reason": reason})
-    except ValueError as exc:
-        # Candidate gene names can make the unchanged scorer's failure text
-        # exceed ALE's raw-value limit. Preserve the original score.
-        if not str(exc).startswith("raw_value exceeds "):
-            raise
-        check = CheckResult(score, raw_value={"diagnostics_truncated": True})
-    verification.check("v1_1_score", check)
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    check = {"score": score, "raw_value": {"reason": reason}}
+    verification["v1_1_score"] = check
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

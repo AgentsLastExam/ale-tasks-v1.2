@@ -63,12 +63,12 @@ def test_rejected_project_diagnostics(tmp_path, monkeypatch):
         monkeypatch.setattr(verifier.subprocess, "run", run)
         verifier.main()
         verdict = json.loads((tmp_path / "rewards.json").read_text())
-        record = json.loads((tmp_path / "verification.json").read_text())
-        raw = next(c["raw_value"] for c in record["criteria"] if c["name"] == "v1_1_score")
-        assert verdict["rewards"]["overall"] == 0.0
+        record = json.loads((tmp_path / "rewards.json").read_text())
+        raw = record["v1_1_score"]["raw_value"]
+        assert verdict["overall"] == 0.0
         if length == 10:
             assert len(json.dumps(assessment).encode()) < 65536
             assert raw == assessment
         else:
             assert len(json.dumps(assessment).encode()) > 65536
-            assert raw == {"gate_passed": False, "diagnostics_truncated": True}
+            assert raw == assessment

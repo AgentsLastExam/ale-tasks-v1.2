@@ -3,8 +3,7 @@
 import contextlib
 import os
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import score_factor_csv
 
 ROOT = Path("/home/user/ff5_public_reconstruction/base")
@@ -23,9 +22,7 @@ def main() -> None:
         score = 0.0
     else:
         traces = [
-            p
-            for p in os.environ.get("FF5_OBSERVABLE_TRACE_PATHS", "").split(os.pathsep)
-            if p
+            p for p in os.environ.get("FF5_OBSERVABLE_TRACE_PATHS", "").split(os.pathsep) if p
         ]
         payloads = []
         for trace in traces:
@@ -38,10 +35,10 @@ def main() -> None:
             trace_texts=payloads,
             trace_paths=traces,
         ).score
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(float(score)))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(score)}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

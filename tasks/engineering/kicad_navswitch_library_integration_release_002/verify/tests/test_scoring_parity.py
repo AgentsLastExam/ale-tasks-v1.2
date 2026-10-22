@@ -32,7 +32,7 @@ def load_module(name, path):
 
 
 scorer = load_module('navswitch_score_outputs', VERIFY_DIR / 'score_outputs.py')
-with patch.dict(sys.modules, {'ale_verify': types.SimpleNamespace(CheckResult=object, Verification=object),
+with patch.dict(sys.modules, {'ale_verify': types.SimpleNamespace(judge=object, write=object),
                               'score_outputs': scorer}):
     wrapper = load_module('navswitch_verify', VERIFY_DIR / 'verify.py')
 
@@ -58,21 +58,15 @@ def frozen_entrypoint():
     return module
 
 
-class VerificationStub:
-    current = None
-    def __init__(self):
-        VerificationStub.current = self
-    def check(self, name, result):
-        self.score = result.value
-    def aggregate(self, *args, **kwargs):
-        pass
-    def write(self):
-        pass
 
 
-class CheckResultStub:
-    def __init__(self, value, raw_value=None):
-        self.value = value
+
+
+captured = {}
+
+def capture(result):
+    captured.clear()
+    captured.update(result)
 
 
 class Session:
@@ -116,14 +110,14 @@ class ScoringParity(unittest.TestCase):
         self.session = Session(self.output, self.reference / 'gold_project', self.reference / 'expected_outputs')
         self.meta = dict(remote_output_dir='output', reference_project_dir='project', reference_outputs_dir='reference')
         for p in (patch.object(wrapper, 'OUTPUT', self.output), patch.object(wrapper, 'REFERENCE_ARCHIVE', self.archive),
-                  patch.object(wrapper, 'Verification', VerificationStub), patch.object(wrapper, 'CheckResult', CheckResultStub)):
+                  patch.object(wrapper, 'write', capture)):
             p.start()
             self.addCleanup(p.stop)
 
     def compare(self):
         original = asyncio.run(self.original.evaluate(types.SimpleNamespace(metadata=self.meta), self.session))[0]
         wrapper.main()
-        self.assertEqual(original, VerificationStub.current.score)
+        self.assertEqual(original, captured['overall'])
         return original
 
     def test_reference_output_and_missing_deliverable(self):

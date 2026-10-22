@@ -63,8 +63,8 @@ def migrated_evaluator(name):
         for module_name in ("ale_verify", "finance_evaluation"):
             modules[module_name] = sys.modules.get(module_name)
             sys.modules[module_name] = types.ModuleType(module_name)
-        sys.modules["ale_verify"].CheckResult = object
-        sys.modules["ale_verify"].Verification = object
+        sys.modules["ale_verify"].judge = object
+        sys.modules["ale_verify"].write = object
         sys.modules["finance_evaluation"].verify_dataset_samples_remote = None
         sys.modules["finance_evaluation"].verify_files_remote = None
         spec = importlib.util.spec_from_file_location(f"{name}_verify", path)

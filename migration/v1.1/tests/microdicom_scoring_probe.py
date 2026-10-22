@@ -68,7 +68,7 @@ def main():
 
     native = load('score_native', native_path)
     sys.modules['score_native'] = native
-    sys.modules['ale_verify'] = SimpleNamespace(CheckResult=object, Verification=object)
+    sys.modules['ale_verify'] = SimpleNamespace(judge=object, write=object)
     verifier = load('microdicom_verify', TASK / 'verify/verify.py')
     logger = logging.getLogger('microdicom_probe')
     logger.disabled = True

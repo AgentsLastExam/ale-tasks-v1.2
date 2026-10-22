@@ -1,8 +1,7 @@
 """Apply the original v1.1 yeast colony evaluator."""
 
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_colonies import score_colony_outputs
 
 OUTPUT = Path("/home/user/yeast_colony_detection/base/output")
@@ -14,7 +13,7 @@ def main() -> None:
     answer = OUTPUT / "answer.json"
     measurements = OUTPUT / "measurements/RedColonies.csv"
     reference = Path("assets/RedColonies.csv")
-    if all(path.is_file() or path.is_dir() for path in (answer, measurements)):
+    if all((path.is_file() or path.is_dir() for path in (answer, measurements))):
         if not (reference.is_file() or reference.is_dir()):
             raise RuntimeError(f"evaluator-controlled reference missing: {reference}")
         result = score_colony_outputs(
@@ -24,10 +23,10 @@ def main() -> None:
         )
         score = float(result.score)
         reason = result.reason
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score, raw_value={"reason": reason}))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score, "raw_value": {"reason": reason}}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

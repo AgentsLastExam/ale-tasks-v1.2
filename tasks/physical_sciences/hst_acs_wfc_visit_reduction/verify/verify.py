@@ -1,4 +1,5 @@
 """Run the submitted reducer on the original visible and hidden visits."""
+
 import os
 import pwd
 import shutil
@@ -6,14 +7,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import evaluate_output_directory
 
-BASE = Path('/home/user/hst_acs_wfc_visit_reduction/base')
-REFERENCE = Path('assets/reference_outputs')
-HIDDEN = Path('assets/hidden_input')
-RUN = Path('/tmp/agenthle_eval/hst_acs_wfc_visit_reduction/candidate_run')
+BASE = Path("/home/user/hst_acs_wfc_visit_reduction/base")
+REFERENCE = Path("assets/reference_outputs")
+HIDDEN = Path("assets/hidden_input")
+RUN = Path("/tmp/agenthle_eval/hst_acs_wfc_visit_reduction/candidate_run")
 
 
 def own_tree(path: Path) -> None:
@@ -82,11 +82,11 @@ def evaluate() -> dict:
 
 def main() -> None:
     result = evaluate()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(result['score'], raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": result["score"], "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

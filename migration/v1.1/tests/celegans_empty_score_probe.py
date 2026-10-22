@@ -84,6 +84,6 @@ for path, key, present in [(sys.argv[1], "points", False), (sys.argv[2], "points
         "ALE_VERDICT_PATH": str(root / "verdict.json")}
     with patch.multiple(verify, **values), patch.object(verify, "_run_in_runtime", run), patch.dict(os.environ, env):
         verify.main()
-    migrated = json.loads((root / "verdict.json").read_text())["rewards"]["overall"]
+    migrated = json.loads((root / "verdict.json").read_text())["overall"]
     assert original == migrated == 0.0
     print("Real contract and pinned scorer: mean_L1=Infinity, original=0.0, ALE=0.0")

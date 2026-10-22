@@ -73,7 +73,7 @@ def main():
             verdict=root/'verdict.json'; record=root/'verification.json'
             with patch.dict(os.environ,{'ALE_VERDICT_PATH':str(verdict),'ALE_VERIFICATION_PATH':str(record)}):
                 verifier.main()
-            new=json.loads(verdict.read_text())['rewards']['overall']
+            new=json.loads(verdict.read_text())["overall"]
             assert old==new==expected,(label,old,new,expected)
             print(f'{label}: original={old} ALE={new}')
         compare('historical metrics intermediate',1.0)

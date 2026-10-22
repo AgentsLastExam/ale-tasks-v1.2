@@ -1,12 +1,12 @@
 """Apply the unmodified v1.1 Chisel source-location scorer."""
+
 import json
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score import _score
 
-OUTPUT = Path('/home/user/chisel_verilog_alignment_seq_1/base/output/answer.json')
-REFERENCE = Path('assets/answer.json')
+OUTPUT = Path("/home/user/chisel_verilog_alignment_seq_1/base/output/answer.json")
+REFERENCE = Path("assets/answer.json")
 
 
 def main():
@@ -23,11 +23,11 @@ def main():
             score = 0.0
         else:
             score = _score(actual, reference)
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(score))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

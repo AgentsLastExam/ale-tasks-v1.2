@@ -1,19 +1,26 @@
 """Run the release's Blender gate and frame-by-frame mesh scorer in ALE."""
+
 import asyncio
 import os
 import subprocess
 import tempfile
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from v11_eval import (
-    FRAME_COUNT, FRAME_END, FRAME_START, _bbox_diagonal, _chamfer_distance,
-    _frame_eval_points, _frame_name, _normalized_chamfer_score, _read_obj_mesh,
+    FRAME_COUNT,
+    FRAME_END,
+    FRAME_START,
+    _bbox_diagonal,
+    _chamfer_distance,
+    _frame_eval_points,
+    _frame_name,
+    _normalized_chamfer_score,
+    _read_obj_mesh,
 )
 
-ROOT = Path(r'C:\Users\User\human_mesh_animation_reproduction\base')
-OUTPUT = ROOT / 'output'
-REFERENCE = Path('assets/reference/mesh_seq').resolve()
+ROOT = Path("C:\\Users\\User\\human_mesh_animation_reproduction\\base")
+OUTPUT = ROOT / "output"
+REFERENCE = Path("assets/reference/mesh_seq").resolve()
 
 
 class LocalFiles:
@@ -117,11 +124,11 @@ async def score():
 
 def main():
     value = asyncio.run(score())
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(value))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": value}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

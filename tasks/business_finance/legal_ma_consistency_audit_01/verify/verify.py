@@ -2,10 +2,8 @@
 
 import json
 from pathlib import Path
-
 from score_audit_report import score_report_text
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/legal_ma_consistency_audit_01/base/output/audit_report.md")
 REFERENCE = Path("assets/gold_findings.json")
@@ -23,12 +21,11 @@ def main() -> None:
             )
             score = float(result.get("score", 0.0))
         except Exception:
-            # Match the original evaluator's handling of unreadable or invalid inputs.
             score = 0.0
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

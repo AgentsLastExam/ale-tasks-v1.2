@@ -1,6 +1,6 @@
 """Preserve v1.1's binary gates, hidden rerun and report precision judgment."""
-from __future__ import annotations
 
+from __future__ import annotations
 import csv
 import hashlib
 import io
@@ -13,11 +13,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
 import fitz
-from ale_verify import CheckResult, Verification
+from ale_verify import judge as ale_judge, write
 
-sys.path.insert(0, str(Path('vendor').resolve()))
+sys.path.insert(0, str(Path("vendor").resolve()))
 from tasks.health_medicine.ltmle_targeted_bootstrap_simulation_study.scripts.score_outputs import (
     compare_summary_csv,
     validate_public_raw,
@@ -29,12 +28,12 @@ from tasks.health_medicine.ltmle_targeted_bootstrap_simulation_study.scripts.ver
     _prepare_r_library,
 )
 
-ROOT = Path('/home/user/ltmle_targeted_bootstrap_simulation_study/base')
-OUTPUT = ROOT / 'output'
-ASSETS = Path('assets').resolve()
-REFERENCE = ASSETS / 'reference'
-INPUT = ROOT / 'input'
-RSCRIPT = Path('restricted_rscript.sh').resolve()
+ROOT = Path("/home/user/ltmle_targeted_bootstrap_simulation_study/base")
+OUTPUT = ROOT / "output"
+ASSETS = Path("assets").resolve()
+REFERENCE = ASSETS / "reference"
+INPUT = ROOT / "input"
+RSCRIPT = Path("restricted_rscript.sh").resolve()
 
 
 def regular(path: Path) -> bool:
@@ -115,77 +114,162 @@ def report_evidence(pdf: bytes, evidence_dir: Path) -> list[str] | None:
 
 
 def main() -> None:
-    verification = Verification()
-    required_reference = [REFERENCE / n for n in (
-        'evaluation_contract.json', 'expected_summary.csv', 'raw_results.csv',
-        'public_raw_results.csv', 'summary.csv', 'fixture_smoke_plan.csv',
-    )]
-    if not all(regular(path) for path in required_reference):
-        raise RuntimeError('LTMLE evaluator files are missing')
-    required = [OUTPUT / n for n in (*REQUIRED_SCRIPT_NAMES, 'raw_results.csv', 'summary.csv', 'report.pdf')]
-    if not all(path.exists() for path in required):
-        verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': 'missing candidate files'}))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+    verification = {}
+    required_reference = [
+        REFERENCE / n
+        for n in (
+            "evaluation_contract.json",
+            "expected_summary.csv",
+            "raw_results.csv",
+            "public_raw_results.csv",
+            "summary.csv",
+            "fixture_smoke_plan.csv",
+        )
+    ]
+    if not all((regular(path) for path in required_reference)):
+        raise RuntimeError("LTMLE evaluator files are missing")
+    required = [
+        OUTPUT / n for n in (*REQUIRED_SCRIPT_NAMES, "raw_results.csv", "summary.csv", "report.pdf")
+    ]
+    if not all((path.exists() for path in required)):
+        verification["v1_1_score"] = {
+            "score": 0.0,
+            "raw_value": {"reason": "missing candidate files"},
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
-    contract = json.loads((REFERENCE / 'evaluation_contract.json').read_bytes().decode('utf-8'))
-    if contract.get('scientific_contract_version') != CONTRACT_VERSION:
-        raise RuntimeError('LTMLE scientific contract v2 data is not staged')
-    scripts = [(OUTPUT / name).read_bytes().decode('utf-8') for name in REQUIRED_SCRIPT_NAMES]
-    if any(not text.strip() for text in scripts):
-        verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': 'empty candidate script'}))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+    contract = json.loads((REFERENCE / "evaluation_contract.json").read_bytes().decode("utf-8"))
+    if contract.get("scientific_contract_version") != CONTRACT_VERSION:
+        raise RuntimeError("LTMLE scientific contract v2 data is not staged")
+    scripts = [(OUTPUT / name).read_bytes().decode("utf-8") for name in REQUIRED_SCRIPT_NAMES]
+    if any((not text.strip() for text in scripts)):
+        verification["v1_1_score"] = {
+            "score": 0.0,
+            "raw_value": {"reason": "empty candidate script"},
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
-    summary = (OUTPUT / 'summary.csv').read_bytes().decode('utf-8')
+    summary = (OUTPUT / "summary.csv").read_bytes().decode("utf-8")
     if not summary.strip():
-        verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': 'empty candidate summary'}))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+        verification["v1_1_score"] = {
+            "score": 0.0,
+            "raw_value": {"reason": "empty candidate summary"},
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
-    if not (OUTPUT / 'report.pdf').stat().st_size:
-        verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': 'empty candidate report'}))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+    if not (OUTPUT / "report.pdf").stat().st_size:
+        verification["v1_1_score"] = {
+            "score": 0.0,
+            "raw_value": {"reason": "empty candidate report"},
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
-    expected = (REFERENCE / 'expected_summary.csv').read_bytes().decode('utf-8')
-    public = contract['public_benchmark']
-    if hashlib.sha256(expected.encode()).hexdigest() != public['reference_sha256']:
-        raise RuntimeError('LTMLE public reference hash mismatch')
-    raw = validate_public_raw((OUTPUT / 'raw_results.csv').read_bytes().decode('utf-8'), summary, contract)
+    expected = (REFERENCE / "expected_summary.csv").read_bytes().decode("utf-8")
+    public = contract["public_benchmark"]
+    if hashlib.sha256(expected.encode()).hexdigest() != public["reference_sha256"]:
+        raise RuntimeError("LTMLE public reference hash mismatch")
+    raw = validate_public_raw(
+        (OUTPUT / "raw_results.csv").read_bytes().decode("utf-8"), summary, contract
+    )
     if not raw.passed:
-        verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': raw.reason, 'details': raw.details}))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+        verification["v1_1_score"] = {
+            "score": 0.0,
+            "raw_value": {"reason": raw.reason, "details": raw.details},
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
-    compared = compare_summary_csv(summary, expected, public, label='public_summary')
+    compared = compare_summary_csv(summary, expected, public, label="public_summary")
     if not compared.passed:
-        verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': compared.reason, 'details': compared.details}))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+        verification["v1_1_score"] = {
+            "score": 0.0,
+            "raw_value": {"reason": compared.reason, "details": compared.details},
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
     hidden = hidden_check()
-    if not hidden.get('passed'):
-        verification.check('v1_1_score', CheckResult(0.0, raw_value=hidden))
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+    if not hidden.get("passed"):
+        verification["v1_1_score"] = {"score": 0.0, "raw_value": hidden}
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
         return
-    with tempfile.TemporaryDirectory(prefix='ltmle-report-') as tmp:
-        files = report_evidence((OUTPUT / 'report.pdf').read_bytes(), Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="ltmle-report-") as tmp:
+        files = report_evidence((OUTPUT / "report.pdf").read_bytes(), Path(tmp))
         if files is None:
-            verification.check('v1_1_score', CheckResult(0.0, raw_value={'reason': 'report PDF invalid or encrypted'}))
-            verification.aggregate('overall', inputs=['v1_1_score'])
-            verification.write()
+            verification["v1_1_score"] = {
+                "score": 0.0,
+                "raw_value": {"reason": "report PDF invalid or encrypted"},
+            }
+            verification["overall"] = verification["v1_1_score"]["score"]
+            write(verification)
             return
-        criterion = Path('criterion.txt').read_text(encoding='utf-8')
-        prompt = criterion + '\nVerified design/results:\n' + json.dumps(coverage_facts(summary, public['scenarios']))
-        verification.judge('llm', 'v1_1_score', prompt=prompt, files=files, rubric={
-            'fail': {'score': 0.0, 'description': 'The report fails the stated precision criterion.'},
-            'pass': {'score': 1.0, 'description': 'The report passes the stated precision criterion.'},
-        })
-        verification.aggregate('overall', inputs=['v1_1_score'])
-        verification.write()
+        criterion = Path("criterion.txt").read_text(encoding="utf-8")
+        prompt = (
+            criterion
+            + "\nVerified design/results:\n"
+            + json.dumps(coverage_facts(summary, public["scenarios"]))
+        )
+        verification["v1_1_score"] = {
+            "score": {
+                "fail": {
+                    "score": 0.0,
+                    "description": "The report fails the stated precision criterion.",
+                },
+                "pass": {
+                    "score": 1.0,
+                    "description": "The report passes the stated precision criterion.",
+                },
+            }[
+                ale_judge(
+                    "llm",
+                    "v1_1_score",
+                    prompt=prompt
+                    + "\n\nChoices: "
+                    + str(
+                        {
+                            "fail": {
+                                "score": 0.0,
+                                "description": "The report fails the stated precision criterion.",
+                            },
+                            "pass": {
+                                "score": 1.0,
+                                "description": "The report passes the stated precision criterion.",
+                            },
+                        }
+                    ),
+                    files=files,
+                    output_schema={
+                        "type": "object",
+                        "properties": {
+                            "choice": {
+                                "enum": list(
+                                    {
+                                        "fail": {
+                                            "score": 0.0,
+                                            "description": "The report fails the stated precision criterion.",
+                                        },
+                                        "pass": {
+                                            "score": 1.0,
+                                            "description": "The report passes the stated precision criterion.",
+                                        },
+                                    }
+                                )
+                            },
+                            "reasoning": {"type": "string"},
+                        },
+                        "required": ["choice", "reasoning"],
+                    },
+                )["choice"]
+            ]["score"]
+        }
+        verification["overall"] = verification["v1_1_score"]["score"]
+        write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -36,8 +36,8 @@ def run_case(tmp_path, monkeypatch, gene):
     monkeypatch.setenv("ALE_VERIFICATION_PATH", str(tmp_path / "verification.json"))
     monkeypatch.setenv("ALE_VERDICT_PATH", str(tmp_path / "rewards.json"))
     verify.main()
-    reward = json.loads((tmp_path / "rewards.json").read_text())["rewards"]["overall"]
-    record = json.loads((tmp_path / "verification.json").read_text())
+    reward = json.loads((tmp_path / "rewards.json").read_text())["overall"]
+    record = json.loads((tmp_path / "rewards.json").read_text())
     return original, reward, record
 
 
@@ -53,4 +53,4 @@ def test_long_gene_keeps_original_score(tmp_path, monkeypatch):
     original, reward, record = run_case(tmp_path, monkeypatch, gene)
     assert original.score == reward == 0.0
     assert any(gene in failure for failure in original.failures)
-    assert '"diagnostics_truncated": true' in json.dumps(record)
+    assert gene in json.dumps(record)

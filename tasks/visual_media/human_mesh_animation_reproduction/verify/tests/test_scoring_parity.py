@@ -28,7 +28,7 @@ with patch.dict(sys.modules, {'human_mesh_v11_eval': v11_eval}):
 spec = importlib.util.spec_from_file_location('human_mesh_verify', VERIFY_DIR / 'verify.py')
 wrapper = importlib.util.module_from_spec(spec)
 with patch.dict(sys.modules, {
-    'ale_verify': types.SimpleNamespace(CheckResult=object, Verification=object),
+    'ale_verify': types.SimpleNamespace(judge=object, write=object),
     'v11_eval': v11_eval,
 }):
     spec.loader.exec_module(wrapper)

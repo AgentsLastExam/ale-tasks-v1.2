@@ -1,16 +1,16 @@
 """Run the original OpenROAD clean-rebuild and reseed evaluator."""
+
 import json
 import math
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from ale_verify import write
 
-from ale_verify import CheckResult, Verification
-
-OUTPUT = Path('/home/user/openroad_sky130_ibex_pnr_signoff/base/output')
-REFERENCE = Path('assets/reference')
-SCORER = Path('verify_submission.py').resolve()
+OUTPUT = Path("/home/user/openroad_sky130_ibex_pnr_signoff/base/output")
+REFERENCE = Path("assets/reference")
+SCORER = Path("verify_submission.py").resolve()
 
 
 def parse_payload(stdout):
@@ -72,18 +72,20 @@ def evaluate():
 
 def main():
     payload = evaluate()
-    score = float(payload['normalized_score'])
-    verification = Verification()
+    score = float(payload["normalized_score"])
+    verification = {}
     try:
-        result = CheckResult(score, raw_value=payload)
+        json.dumps(payload, allow_nan=False)
+        result = {"score": score, "raw_value": payload}
     except ValueError:
-        # The frozen evaluator accepts diagnostics which are not finite JSON
-        # or exceed ALE's record limit. Preserve the score in either case.
-        result = CheckResult(score, diagnostic='Scorer diagnostics omitted from the verification record')
-    verification.check('v1_1_score', result)
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+        result = {
+            "score": score,
+            "diagnostic": "Scorer diagnostics omitted from the verification record",
+        }
+    verification["v1_1_score"] = result
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

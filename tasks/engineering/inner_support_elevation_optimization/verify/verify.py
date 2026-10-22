@@ -9,11 +9,10 @@ import shutil
 import subprocess
 import tempfile
 import time
+from ale_verify import write
 
-from ale_verify import CheckResult, Verification
-
-ROOT = Path('/home/user/inner_support_elevation_optimization/base')
-SOURCE_ASSETS = Path(__file__).resolve().parent / 'evaluator/assets'
+ROOT = Path("/home/user/inner_support_elevation_optimization/base")
+SOURCE_ASSETS = Path(__file__).resolve().parent / "evaluator/assets"
 
 
 class EvaluationUnavailableError(RuntimeError):
@@ -89,19 +88,19 @@ async def evaluate() -> float:
 
 
 def main() -> None:
-    # The original reviewer snapshots into user-owned .support-evaluation.
-    # Mounting a fresh tmpfs prevents pre-existing solver symlinks or receipts
-    # from modifying the independent replay; only the framework controls it.
-    with tempfile.TemporaryDirectory(prefix='ale-support-') as directory:
-        mountpoint = Path(directory) / 'evidence'
-        Path(directory).chmod(0o711)
+    with tempfile.TemporaryDirectory(prefix="ale-support-") as directory:
+        mountpoint = Path(directory) / "evidence"
+        Path(directory).chmod(457)
         mountpoint.mkdir()
         mounted = False
-        target = ROOT / '.support-evaluation'
+        target = ROOT / ".support-evaluation"
         try:
-            subprocess.run(['mount', '-t', 'tmpfs', '-o', 'size=64G,mode=0700', 'tmpfs', str(mountpoint)], check=True)
+            subprocess.run(
+                ["mount", "-t", "tmpfs", "-o", "size=64G,mode=0700", "tmpfs", str(mountpoint)],
+                check=True,
+            )
             mounted = True
-            subprocess.run(['chown', 'user:user', str(mountpoint)], check=True)
+            subprocess.run(["chown", "user:user", str(mountpoint)], check=True)
             if target.is_symlink() or target.is_file():
                 target.unlink()
             elif target.exists():
@@ -112,12 +111,12 @@ def main() -> None:
             if target.is_symlink() and os.readlink(target) == str(mountpoint):
                 target.unlink()
             if mounted:
-                subprocess.run(['umount', str(mountpoint)], check=True)
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(score, raw_value=score))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+                subprocess.run(["umount", str(mountpoint)], check=True)
+    verification = {}
+    verification["v1_1_score"] = {"score": score, "raw_value": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

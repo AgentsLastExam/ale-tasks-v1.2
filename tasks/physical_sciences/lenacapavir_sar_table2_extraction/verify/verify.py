@@ -1,13 +1,13 @@
 """Apply the original chemistry verifier using its staged Windows packages."""
+
 import json
 import subprocess
 import sys
 from pathlib import Path
+from ale_verify import write
 
-from ale_verify import CheckResult, Verification
-
-OUTPUT = Path(r'C:\Users\User\lenacapavir_sar_table2_extraction\table2\output\submission.csv')
-REFERENCE = Path('assets/reference.csv')
+OUTPUT = Path("C:\\Users\\User\\lenacapavir_sar_table2_extraction\\table2\\output\\submission.csv")
+REFERENCE = Path("assets/reference.csv")
 
 
 def evaluate():
@@ -32,11 +32,11 @@ def evaluate():
 
 def main():
     result = evaluate()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(result["score"]), "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

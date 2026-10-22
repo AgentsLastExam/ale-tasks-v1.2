@@ -98,7 +98,7 @@ async def main():
                     old = ('error', type(error).__name__)
                 try:
                     verify.main()
-                    new = ('score', json.loads((root / 'rewards.json').read_text())['rewards']['overall'])
+                    new = ('score', json.loads((root / 'rewards.json').read_text())["overall"])
                 except Exception as error:
                     new = ('error', type(error).__name__)
                 assert old == new == expected, (name, old, new)

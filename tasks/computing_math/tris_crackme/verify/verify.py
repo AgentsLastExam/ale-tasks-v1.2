@@ -1,10 +1,10 @@
 """Score the per-user registry state using the original v1.1 gate."""
+
 import winreg
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 REGISTRY_PATH = (
-    r"Software\Classes\VirtualStore\MACHINE\SOFTWARE\WOW6432Node"
-    r"\Stefan Pettersson\YourTris"
+    "Software\\Classes\\VirtualStore\\MACHINE\\SOFTWARE\\WOW6432Node\\Stefan Pettersson\\YourTris"
 )
 
 
@@ -29,10 +29,10 @@ def main():
         score = float(bool(name) and code == generate_password(name))
     except Exception:
         score = 0.0
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

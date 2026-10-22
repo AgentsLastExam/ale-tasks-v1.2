@@ -163,7 +163,7 @@ for source, destination in zip(sys.argv[1::2], sys.argv[2::2]):
         if results["contract"] != {"ok": True, "errors": []}:
             raise AssertionError("Reduced-points contract did not pass")
         score = results["score"]
-        migrated = json.loads((root / "verdict.json").read_text())["rewards"]["overall"]
+        migrated = json.loads((root / "verdict.json").read_text())["overall"]
         if original != migrated or migrated != score["final"]:
             raise AssertionError("Frozen and ALE scores differ")
         if args.recorded_verification:

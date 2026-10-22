@@ -80,8 +80,8 @@ checks = {
     "create": reported(),
     "execute": digested(),
 }
-rewards = {"reward": sum(checks.values()) / len(checks), **checks}
+result = {"overall": sum(checks.values()) / len(checks), "checks": checks}
 
 Path(os.environ["ALE_VERDICT_PATH"]).write_text(
-    json.dumps({"rewards": rewards}), encoding="utf-8"
+    json.dumps(result), encoding="utf-8"
 )

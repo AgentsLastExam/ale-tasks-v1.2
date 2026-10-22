@@ -77,9 +77,9 @@ with tempfile.TemporaryDirectory(prefix="celegans-runtime-gap-") as tmp:
     env = {"ALE_VERIFICATION_PATH": str(root / "verification.json"), "ALE_VERDICT_PATH": str(root / "rewards.json"), "UV_OFFLINE": "1", "UV_PYTHON_DOWNLOADS": "never"}
     with patch.multiple(verify, **values), patch.dict(os.environ, env):
         verify.main()
-        assert json.loads((root / "rewards.json").read_text())["rewards"]["overall"] == 0.0
+        assert json.loads((root / "rewards.json").read_text())["overall"] == 0.0
         lock.unlink()
         subprocess.run(['uv', 'lock', '--offline', '--project', str(runtime)], env={**os.environ, 'UV_CACHE_DIR': str(root / 'lock-cache')}, check=True, capture_output=True, timeout=30)
         verify.main()
-        assert json.loads((root / "rewards.json").read_text())["rewards"]["overall"] == 0.72
+        assert json.loads((root / "rewards.json").read_text())["overall"] == 0.72
     print("invalid lock: original and migrated 0.0; valid tiny project: migrated 0.72")

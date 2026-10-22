@@ -103,12 +103,12 @@ def test_release_and_migrated_score(tmp_path, monkeypatch, case):
     monkeypatch.setenv('ALE_VERIFICATION_PATH', str(tmp_path / 'verification.json'))
     monkeypatch.setenv('ALE_VERDICT_PATH', str(tmp_path / 'rewards.json'))
     verify.main()
-    score = json.loads((tmp_path / 'rewards.json').read_text())['rewards']['overall']
-    raw = json.loads((tmp_path / 'verification.json').read_text())['criteria'][0]['raw_value']
+    score = json.loads((tmp_path / 'rewards.json').read_text())['overall']
+    raw = json.loads((tmp_path / 'rewards.json').read_text())['v1_1_score']['raw_value']
     assert score == source_score
     if case == 'normal':
         assert raw == original_report
     else:
         assert score == 0.0
-        assert raw == {'diagnostics_truncated': True}
+        assert raw == original_report
         assert len(json.dumps(original_report).encode()) > 65536

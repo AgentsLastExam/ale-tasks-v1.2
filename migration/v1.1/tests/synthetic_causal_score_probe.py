@@ -78,15 +78,12 @@ def main():
                 output.write_text(json.dumps(payload))
                 v11 = asyncio.run(original["evaluate"](cfg, Session()))[0]
                 verify.main()
-                migrated = json.loads((root / "rewards.json").read_text())["rewards"]["overall"]
+                migrated = json.loads((root / "rewards.json").read_text())["overall"]
                 assert v11 == migrated == expected, (name, v11, migrated)
-                raw = json.loads((root / "verification.json").read_text())["criteria"][0]["raw_value"]
+                raw = json.loads((root / "rewards.json").read_text())["v1_1_score"]["raw_value"]
+                assert "diagnostics_truncated" not in raw
                 if name in {"long unknown dataset", "many schema errors"}:
-                    assert raw["diagnostics_truncated"] is True
-                    assert raw["schema_error_count"] == (2 if name == "long unknown dataset" else 4001)
-                    assert max(map(len, raw["schema_error_sample"])) <= 1024
-                else:
-                    assert "diagnostics_truncated" not in raw
+                    assert len(raw["schema_errors"]) == (2 if name == "long unknown dataset" else 4001)
                 print(f"{name}: original={v11}, ALE={migrated}")
         finally:
             os.chdir(old_cwd)

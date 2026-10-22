@@ -2,10 +2,8 @@
 
 import contextlib
 from pathlib import Path
-
 from score_outputs import score_outputs
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/sec_10k_financial_parsing/base/output")
 REFERENCE = Path("assets")
@@ -20,8 +18,7 @@ def main() -> None:
         REFERENCE / "cross_validation_expectations.json",
     )
     payload = {}
-    if all(path.exists() for path in required):
-        # v1.1 returns zero when the scorer process fails.
+    if all((path.exists() for path in required)):
         with contextlib.suppress(Exception):
             payload = score_outputs(
                 OUTPUT / "extractions",
@@ -34,13 +31,12 @@ def main() -> None:
                 REFERENCE / "validation_manifest.json",
                 REFERENCE / "cross_validation_expectations.json",
             )
-
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(float(payload.get("score", 0.0))))
+    verification = {}
+    verification["v1_1_score"] = {"score": float(payload.get("score", 0.0))}
     for name, value in payload.get("component_scores", {}).items():
-        verification.stat(name, float(value))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+        verification.setdefault("measurements", {})[name] = float(value)
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ class KetcherParity(unittest.TestCase):
         namespace = {'logger': logger, 'json': json, 'EVAL_TMP_DIR': 'eval',
                      '_read_script': lambda _: '', '_log_missing_path': missing}
         exec(compile(tree, 'frozen_ketcher', 'exec'), namespace)  # noqa: S102
-        with patch.dict(sys.modules, {'ale_verify': SimpleNamespace(CheckResult=object, Verification=object)}):
+        with patch.dict(sys.modules, {'ale_verify': SimpleNamespace(judge=object, write=object)}):
             spec = importlib.util.spec_from_file_location('ketcher_verify', VERIFY / 'verify.py')
             verifier = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(verifier)

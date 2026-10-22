@@ -12,7 +12,7 @@ except OSError:
     with open(os.environ["ALE_VERDICT_PATH"], "w") as handle:
         json.dump(
             {
-                "rewards": {"reward": 0.0},
+                "overall": 0.0,
                 "details": {"reason": "the probe was never run, so nothing was measured"},
             },
             handle,
@@ -58,7 +58,7 @@ if agent:
 
 with open(os.environ["ALE_VERDICT_PATH"], "w") as handle:
     json.dump(
-        {"rewards": {"reward": 0.0 if bad else 1.0}, "metrics": {"violations": float(len(bad))}},
+        {"overall": 0.0 if bad else 1.0, "metrics": {"violations": float(len(bad))}},
         handle,
     )
 if bad:

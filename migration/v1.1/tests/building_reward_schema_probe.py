@@ -29,8 +29,8 @@ with tempfile.TemporaryDirectory(prefix="building-schema-") as directory:
     for name in module._load_config(reference / "eval_config.json")["view_names"]:
         (reference / "reference_renders_linux" / f"{name}.png").touch()
 
-    def judge(verification, _kind, name, **_kwargs):
-        return verification.check(name, module.CheckResult(1.0))
+    def judge(_kind, name, **_kwargs):
+        return {'choice': 'YES', 'reasoning': 'Synthetic comparison'}
 
     def run(args, **_kwargs):
         if "validate_native.py" in args:
@@ -46,19 +46,19 @@ with tempfile.TemporaryDirectory(prefix="building-schema-") as directory:
         "ALE_VERDICT_PATH": str(temp / "verdict.json"),
     }
     with patch.dict(os.environ, environment), patch.object(module, "OUTPUT", output), \
-         patch.object(module, "REFERENCE", reference), patch.object(module.Verification, "judge", judge), \
+         patch.object(module, "REFERENCE", reference), patch.object(module, "ale_judge", judge), \
          patch.object(module.subprocess, "run", run):
         module.main()
-        missing = json.loads((temp / "verdict.json").read_text())["rewards"]
+        missing = json.loads((temp / "verdict.json").read_text())
         (output / "model.obj").touch()
         (output / "model.blend").touch()
         module.main()
-        judged = json.loads((temp / "verdict.json").read_text())["rewards"]
+        judged = json.loads((temp / "verdict.json").read_text())
         (output / "bad.DWG").touch()
         module.main()
-        forbidden = json.loads((temp / "verdict.json").read_text())["rewards"]
+        forbidden = json.loads((temp / "verdict.json").read_text())
     names = {*(f"criterion_{i}" for i in range(1, 9)), "overall"}
     assert set(missing) == set(judged) == set(forbidden) == names
-    assert set(missing.values()) == set(forbidden.values()) == {0.0}
-    assert set(judged.values()) == {1.0}
+    assert missing["overall"] == forbidden["overall"] == 0.0
+    assert judged["overall"] == 1.0
     print("missing, forbidden DWG and simulated judged paths: identical reward names; scores 0, 0, 1")

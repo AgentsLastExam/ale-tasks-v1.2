@@ -23,7 +23,7 @@ repo = Path(__file__).resolve().parents[3]
 source_repo = Path(os.environ["ALE_V11_SOURCE_REPO"]).resolve(strict=True)
 engine = Path(os.environ["ALE_V11_ENGINE_REPO"]).resolve(strict=True)
 sys.path.insert(0, str(engine / "packages/ale-verify/src"))
-from ale_verify import CheckResult, JudgeError, Verification
+from ale_verify import JudgeError
 
 source = source_repo / "tasks/other/mota_exploration/main.py"
 evaluation = source_repo / "tasks/utils/evaluation.py"
@@ -99,14 +99,14 @@ verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
 
-def synthetic_judge(self, kind, name, *, prompt, files, rubric):
+def synthetic_judge(kind, name, *, prompt, files, output_schema):
     data = [Path(p).read_bytes() for p in files]
     if data[0] == b"JUDGE_ERROR":
         raise JudgeError("synthetic infrastructure error")
-    return self.check(name, CheckResult(float(data[0] == data[1])))
+    return {'choice': 'YES' if data[0] == data[1] else 'NO', 'reasoning': 'Synthetic comparison'}
 
 
-Verification.judge = synthetic_judge
+verify.ale_judge = synthetic_judge
 
 
 class Sandbox:
@@ -158,7 +158,7 @@ async def check(name, mutate, expected):
         os.environ["ALE_VERDICT_PATH"] = str(root / "rewards.json")
         try:
             verify.main()
-            y = ("score", json.loads((root / "rewards.json").read_text())["rewards"]["overall"])
+            y = ("score", json.loads((root / "rewards.json").read_text())["overall"])
         except JudgeError:
             y = ("judge-error", None)
         except Exception as exc:  # noqa: BLE001

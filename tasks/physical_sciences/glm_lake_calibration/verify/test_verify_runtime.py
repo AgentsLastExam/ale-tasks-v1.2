@@ -18,21 +18,10 @@ class RuntimeTest(unittest.TestCase):
     def test_private_runtime_and_original_score(self):
         checks = {}
 
-        class CheckResult:
-            def __init__(self, score, **kwargs):
-                self.score = score
+        def capture(result):
+            checks.update(result)
 
-        class Verification:
-            def check(self, name, result):
-                checks[name] = result.score
-
-            def aggregate(self, name, inputs):
-                checks[name] = checks[inputs[0]]
-
-            def write(self):
-                pass
-
-        fake_ale = types.SimpleNamespace(CheckResult=CheckResult, Verification=Verification)
+        fake_ale = types.SimpleNamespace(judge=object, write=capture)
         spec = importlib.util.spec_from_file_location("glm_verifier_test", HERE / "verify.py")
         module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"ale_verify": fake_ale}):
@@ -61,7 +50,7 @@ class RuntimeTest(unittest.TestCase):
              patch("tempfile.tempdir", tmp):
             module.main()
 
-        self.assertEqual(checks, {"v1_1_score": 1.0, "overall": 1.0})
+        self.assertEqual(checks, {"v1_1_score": {"score": 1.0, "raw_value": {"score": 1}}, "overall": 1.0})
         self.assertFalse(runtimes[0].exists())
 
 

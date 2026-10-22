@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 VERIFY = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(VERIFY))
-from ale_verify import Verification, _llm
+from ale_verify import judge, _llm
 from ale_verify._io import sanitize
 from visual_judgment import decode_visual_judgment
 
@@ -90,13 +90,11 @@ class VisualJudgmentTest(unittest.TestCase):
              unittest.mock.patch.object(_llm.urllib.request, 'urlopen', return_value=Response()), \
              unittest.mock.patch('ale_verify.load_config', return_value={'llm': {
                  'model': 'gpt-5-mini', 'reasoning_effort': 'medium',
-                 'base_url': 'https://api.openai.com', 'api_key_env': 'JUDGE_KEY'}}), \
-             unittest.mock.patch('ale_verify.Verification._persist'):
-            verification = Verification()
-            score = verification.judge('llm', 'visual_contract', prompt='Compare labels',
-                                       rubric={'YES': {'score': 1, 'description': 'Pass'},
-                                               'NO': {'score': 0, 'description': 'Fail'}})
-        decoded = decode_visual_judgment(score, verification._criteria['visual_contract'].reasoning,
+                 'base_url': 'https://api.openai.com', 'api_key_env': 'JUDGE_KEY'}}):
+            assessment = judge('llm', 'visual_contract', prompt='Compare labels',
+                output_schema={'type': 'object', 'properties': {'choice': {'enum': ['YES','NO']},
+                    'reasoning': {'type': 'string'}}, 'required': ['choice','reasoning']})
+        decoded = decode_visual_judgment(float(assessment['choice'] == 'YES'), assessment['reasoning'],
                                          labels, CHECKS)
         self.assertEqual(decoded['label_matches'], dict.fromkeys(labels, True))
         with (patch.object(original, '_render_umap_reference', return_value=b'reference'),

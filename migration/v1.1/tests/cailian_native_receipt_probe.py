@@ -86,7 +86,7 @@ def main():
             with patch.object(ale.subprocess,'run',fake_run), patch.dict(os.environ,{
                 'ALE_VERIFICATION_PATH':str(verification),'ALE_VERDICT_PATH':str(verdict)}):
                 ale.main()
-            migrated=json.loads(verdict.read_text())['rewards']['overall']
+            migrated=json.loads(verdict.read_text())["overall"]
             assert original==migrated==expected,(label,original,migrated,expected)
             print(f'{label}: original={original} ALE={migrated}')
 

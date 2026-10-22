@@ -5,10 +5,8 @@ import io
 import json
 import sys
 from pathlib import Path
-
 import verify_ab_test_outputs
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 TASK_ROOT = Path("/home/user/digital_marketing_ab_test_analysis_1/base")
 REFERENCE = Path("assets")
@@ -33,17 +31,16 @@ def main() -> None:
         payload = json.loads(stdout.getvalue())
         score = float(payload.get("score", 0.0)) if exit_code == 0 else 0.0
     except Exception:
-        # The original task returns zero if the verifier fails or emits invalid JSON.
         score = 0.0
         payload = {}
     finally:
         sys.argv = previous_args
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score))
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
     for name, value in payload.get("component_scores", {}).items():
-        verification.stat(name, float(value))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+        verification.setdefault("measurements", {})[name] = float(value)
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

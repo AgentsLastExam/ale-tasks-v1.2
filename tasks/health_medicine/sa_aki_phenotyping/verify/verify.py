@@ -1,28 +1,28 @@
 """Apply the original exact-set sepsis-associated AKI scorer."""
 
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import score_csv_texts
 
-
-OUTPUT = Path(r'C:\Users\User\sa_aki_phenotyping\base\output\sa_aki_patients.csv')
-REFERENCE = Path('assets/gold_labels.csv')
+OUTPUT = Path("C:\\Users\\User\\sa_aki_phenotyping\\base\\output\\sa_aki_patients.csv")
+REFERENCE = Path("assets/gold_labels.csv")
 
 
 def main() -> None:
     try:
-        candidate = OUTPUT.read_text(encoding='utf-8')
-        reference = REFERENCE.read_text(encoding='utf-8')
+        candidate = OUTPUT.read_text(encoding="utf-8")
+        reference = REFERENCE.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
-        result = {'score': 0.0, 'reason': 'missing or unreadable output or reference'}
+        result = {"score": 0.0, "reason": "missing or unreadable output or reference"}
     else:
-        result = score_csv_texts(candidate_csv_text=candidate, reference_csv_text=reference).to_dict()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+        result = score_csv_texts(
+            candidate_csv_text=candidate, reference_csv_text=reference
+        ).to_dict()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(result["score"]), "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -137,9 +137,7 @@ async def run_case(name, mutate, expected_score):
             verify.OUTPUT = output
             verify.REFERENCE = reference
             verify.main()
-            migrated = json.loads((temp / "rewards.json").read_text())["rewards"][
-                "overall"
-            ]
+            migrated = json.loads((temp / "rewards.json").read_text())["overall"]
         finally:
             for key, value in old_env.items():
                 if value is None:

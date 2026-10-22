@@ -5,13 +5,11 @@ import json
 import tempfile
 from pathlib import Path
 from shutil import copyfile
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/bpmn_category_governance_restructuring_l3/base/output")
 SCENARIOS = Path(
-    "/home/user/bpmn_category_governance_restructuring_l3/base/"
-    "input/starter_project/test_scenarios_L3.json"
+    "/home/user/bpmn_category_governance_restructuring_l3/base/input/starter_project/test_scenarios_L3.json"
 )
 FILES = {
     "bpmn_path": "modified_process.bpmn20.xml",
@@ -61,10 +59,10 @@ def evaluate() -> float:
 
 
 def main() -> None:
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(evaluate()))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": evaluate()}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

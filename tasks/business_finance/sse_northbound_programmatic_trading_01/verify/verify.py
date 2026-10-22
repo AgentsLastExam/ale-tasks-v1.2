@@ -2,8 +2,7 @@
 
 import json
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_research_answers import score_submission
 
 BASE = Path("/home/user/sse_northbound_programmatic_trading_01/base")
@@ -17,9 +16,9 @@ def read_json(path: Path):
 
 
 def main() -> None:
-    verification = Verification()
+    verification = {}
     if not OUTPUT.exists():
-        verification.check("v1_1_score", CheckResult(0.0))
+        verification["v1_1_score"] = {"score": 0.0}
     else:
         required = (REFERENCE / "answer_key.json", REFERENCE / "evaluator_documents.json", MANIFEST)
         missing = [str(path) for path in required if not path.exists()]
@@ -31,11 +30,11 @@ def main() -> None:
             evaluator_documents=read_json(required[1]),
             document_manifest=read_json(MANIFEST),
         )
-        verification.check("v1_1_score", CheckResult(float(result.get("score", 0.0))))
+        verification["v1_1_score"] = {"score": float(result.get("score", 0.0))}
         for key, detail in result.get("question_scores", {}).items():
-            verification.stat(key, detail["score"])
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+            verification.setdefault("measurements", {})[key] = detail["score"]
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

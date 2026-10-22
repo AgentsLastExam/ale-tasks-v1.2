@@ -104,7 +104,7 @@ async def main():
             process = SimpleNamespace(stdout=stdout, stderr="simulated failure", returncode=code)
             with patch.object(subprocess, "run", return_value=process):
                 adapter.main()
-            migrated = json.loads((Path(tmp) / "verdict.json").read_text())["rewards"]["overall"]
+            migrated = json.loads((Path(tmp) / "verdict.json").read_text())["overall"]
             print(f"{label}: original={original}, ALE={migrated}")
             assert original == migrated == expected
 

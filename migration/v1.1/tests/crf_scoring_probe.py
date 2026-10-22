@@ -154,9 +154,7 @@ async def run_case(name, mutate, expected_result, *, fail=False):
                     verify.main()
                     migrated = (
                         "score",
-                        json.loads((temp / "rewards.json").read_text())["rewards"][
-                            "overall"
-                        ],
+                        json.loads((temp / "rewards.json").read_text())["overall"],
                     )
                 except RuntimeError as error:
                     migrated = ("error", type(error).__name__)

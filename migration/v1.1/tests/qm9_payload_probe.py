@@ -31,17 +31,10 @@ def main():
     extract_original = namespace['_extract_json_payload']
 
     checks = []
-    class Verification:
-        def check(self, name, result): checks.append(result)
-        def aggregate(self, *args, **kwargs): pass
-        def write(self): pass
-    class CheckResult:
-        def __init__(self, score, raw_value): self.score, self.raw_value = score, raw_value
-
     spec = importlib.util.spec_from_file_location('qm9_wrapper', REPO / TASK / 'verify/verify.py')
     wrapper = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, {'ale_verify': types.SimpleNamespace(
-            Verification=Verification, CheckResult=CheckResult)}):
+            write=lambda result: checks.append(result['v1_1_score']))}):
         spec.loader.exec_module(wrapper)
 
     with tempfile.TemporaryDirectory() as directory:
@@ -61,8 +54,8 @@ def main():
             with patch.object(wrapper.subprocess, 'run', return_value=completed):
                 checks.clear()
                 wrapper.main()
-            assert checks[0].score == float(expected.get('score', 0.0))
-            assert checks[0].raw_value == expected
+            assert checks[0]['score'] == float(expected.get('score', 0.0))
+            assert checks[0]['raw_value'] == expected
 
         for stdout in ('', 'no JSON\n', '{"error": "missing reference"}'):
             completed = subprocess.CompletedProcess([], 0, stdout, '')
@@ -76,7 +69,7 @@ def main():
         wrapper.OUTPUT.rmdir()
         checks.clear()
         wrapper.main()
-        assert checks[0].score == 0.0
+        assert checks[0]['score'] == 0.0
     print('PASS: frozen QM9 JSON extraction, missing-score default, and missing-output score')
 
 

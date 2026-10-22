@@ -1,8 +1,7 @@
 """Apply the original v1.1 recommender scoring functions."""
 
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import REQUIRED_OUTPUT_FILES, score_submission
 
 ROOT = Path("/home/user/recsys_cold_start_instance_1/base")
@@ -27,12 +26,11 @@ def main() -> None:
         score = float(result["score"])
         passed = {k: bool(v.get("passed")) for k, v in result["criteria"].items()}
     except Exception:
-        # Original v1.1 returns zero on unreadable evaluator input or exceptions.
         pass
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score, raw_value=passed))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score, "raw_value": passed}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

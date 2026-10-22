@@ -1,12 +1,13 @@
 """Run the original v1.1 RDKit verifier with its staged evaluator packages."""
+
 import json
 import subprocess
 import sys
 from pathlib import Path
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
-OUTPUT = Path(r'C:\Users\User\ketcher_smiles_reproduction\7yy\output\submission.smi')
-REFERENCE = Path('assets/reference.smi')
+OUTPUT = Path("C:\\Users\\User\\ketcher_smiles_reproduction\\7yy\\output\\submission.smi")
+REFERENCE = Path("assets/reference.smi")
 
 
 def evaluate():
@@ -29,11 +30,11 @@ def evaluate():
 
 def main():
     result = evaluate()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result.get('score', 0.0)), raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(result.get("score", 0.0)), "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import ast
 import asyncio
-from dataclasses import asdict
 import hashlib
 import importlib.util
 import json
@@ -47,7 +46,7 @@ class EquityParity(unittest.TestCase):
         self.assertEqual(hashlib.sha256(manifest_data).hexdigest(), '5fc1ce9004a046f7c9277975c36a7d05f9c4be06b027fc080665854a8a388cd7')
         self.assertEqual(hashlib.sha256(workbook_data).hexdigest(), 'e9ad5a84a387cbb326101414bccf774ae5a212bf16c9fbccec846ef23b82b95a')
         scorer = load('score_workbook', VERIFY / 'score_workbook.py')
-        with patch.dict(sys.modules, {'ale_verify': SimpleNamespace(CheckResult=object, Verification=object)}):
+        with patch.dict(sys.modules, {'ale_verify': SimpleNamespace(judge=object, write=object)}):
             verifier = load('equity_verify', VERIFY / 'verify.py')
         tree = ast.parse(show(base + 'main.py'))
         node = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'evaluate')

@@ -89,7 +89,7 @@ async def main():
                         path.write_bytes(content)
                 old = (await original['evaluate'](cfg, Session()))[0]
                 verify.main()
-                new = json.loads((root / 'rewards.json').read_text())['rewards']['overall']
+                new = json.loads((root / 'rewards.json').read_text())["overall"]
                 assert old == new == expected_score, (name, old, new)
                 print(f'{name}: {new}')
         finally:

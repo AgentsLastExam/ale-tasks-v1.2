@@ -90,18 +90,8 @@ class Session:
 
 def ale_score(output):
     captures = {}
-    class CheckResult:
-        def __init__(self, value, raw_value):
-            self.value = value
-    class Verification:
-        def check(self, name, result):
-            captures[name] = result.value
-        def aggregate(self, name, inputs):
-            captures[name] = captures[inputs[0]]
-        def write(self):
-            pass
     ale = types.ModuleType('ale_verify')
-    ale.CheckResult, ale.Verification = CheckResult, Verification
+    ale.write = captures.update
     spec = importlib.util.spec_from_file_location('atlas_probe_remote_score', MIGRATED / 'verify/remote_score.py')
     scorer = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(scorer)

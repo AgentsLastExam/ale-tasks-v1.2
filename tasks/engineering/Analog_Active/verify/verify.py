@@ -1,8 +1,8 @@
 """Score variant 1 with the unchanged v1.1 LTspice evaluation helpers."""
+
 from pathlib import Path
 from types import SimpleNamespace
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from v11_eval import (
     analyze_raw_output,
     check_capacitor_placement,
@@ -12,12 +12,20 @@ from v11_eval import (
     check_voltage_source_value,
 )
 
-OUTPUT = Path(r'C:\Users\User\Analog_Active\Analog_Active_v1\output')
+OUTPUT = Path("C:\\Users\\User\\Analog_Active\\Analog_Active_v1\\output")
 CONFIG = SimpleNamespace(
-    INPUT_VOLTAGE=5.0, FEEDBACK_R_TARGET=6650.0, FEEDBACK_R_TOL=0.1,
-    LOAD_R_TARGET=0.15, LOAD_R_TOL=0.01, OUTPUT_V_TARGET=1.5,
-    OUTPUT_V_TOL=0.05, RIPPLE_MAX_MV=30.0, LOAD_I_TARGET=10.0,
-    LOAD_I_TOL=0.10, MEAS_START_MS=0.7, MEAS_END_MS=1.0,
+    INPUT_VOLTAGE=5.0,
+    FEEDBACK_R_TARGET=6650.0,
+    FEEDBACK_R_TOL=0.1,
+    LOAD_R_TARGET=0.15,
+    LOAD_R_TOL=0.01,
+    OUTPUT_V_TARGET=1.5,
+    OUTPUT_V_TOL=0.05,
+    RIPPLE_MAX_MV=30.0,
+    LOAD_I_TARGET=10.0,
+    LOAD_I_TOL=0.1,
+    MEAS_START_MS=0.7,
+    MEAS_END_MS=1.0,
 )
 
 
@@ -60,13 +68,14 @@ def score_files(asc_bytes, raw_bytes):
 
 
 def main():
-    score = score_files(_read_optional(OUTPUT / 'circuit.asc'),
-                        _read_optional(OUTPUT / 'circuit.raw'))
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(score))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    score = score_files(
+        _read_optional(OUTPUT / "circuit.asc"), _read_optional(OUTPUT / "circuit.raw")
+    )
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

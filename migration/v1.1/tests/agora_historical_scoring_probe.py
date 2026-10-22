@@ -108,7 +108,7 @@ def main():
                 verify.main()
         finally:
             os.chdir(cwd)
-        migrated = json.loads((root / "verdict.json").read_text())["rewards"]["overall"]
+        migrated = json.loads((root / "verdict.json").read_text())["overall"]
         if original != migrated or migrated != 0.33111111111111113 or historical != observed:
             raise AssertionError("historical frozen and ALE scoring differ")
         def summary(item):

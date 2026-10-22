@@ -1,16 +1,22 @@
 """Adapt the v1.1 Blender character evaluator to ALE's Windows guest."""
+
 import json
 import logging
 import os
 import subprocess
 import tempfile
 from pathlib import Path, PureWindowsPath
+from ale_verify import write
+from v11_score import (
+    _bbox_similarity,
+    _blender_version_rank,
+    _dedupe_paths,
+    _geometry_similarity,
+    _render_similarity,
+)
 
-from ale_verify import CheckResult, Verification
-from v11_score import _bbox_similarity, _blender_version_rank, _dedupe_paths, _geometry_similarity, _render_similarity
-
-ROOT = Path(r'C:\Users\User\blender_character_reconstruction_from_multiview_01\base')
-REFERENCE = Path('assets/reference').resolve()
+ROOT = Path("C:\\Users\\User\\blender_character_reconstruction_from_multiview_01\\base")
+REFERENCE = Path("assets/reference").resolve()
 TIMEOUT = 3600
 LOGGER = logging.getLogger(__name__)
 
@@ -74,17 +80,16 @@ def score():
 
 
 def main():
-    # The release catches all evaluator exceptions and records zero.
     try:
         result = score()
     except Exception:
-        LOGGER.exception('Character evaluator failed; scoring zero, as in v1.1')
+        LOGGER.exception("Character evaluator failed; scoring zero, as in v1.1")
         result = 0.0
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

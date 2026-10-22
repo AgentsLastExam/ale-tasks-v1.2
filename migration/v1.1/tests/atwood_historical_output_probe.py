@@ -146,8 +146,8 @@ def main():
         files_env = {"ALE_VERIFICATION_PATH": str(root / "verification.json"), "ALE_VERDICT_PATH": str(root / "verdict.json")}
         with patch.multiple(verify, OUTPUT=output, REFERENCE=reference), patch.dict(os.environ, files_env):
             verify.main()
-        migrated = json.loads((root / "verdict.json").read_text())["rewards"]["overall"]
-        recorded = json.loads((root / "verification.json").read_text())["criteria"][0]["raw_value"]
+        migrated = json.loads((root / "verdict.json").read_text())["overall"]
+        recorded = json.loads((root / "verdict.json").read_text())["v1_1_score"]["raw_value"]
         if original != migrated or results != recorded or original != trajectory["final_metrics"]["reward"]:
             raise AssertionError("historical score and evaluator outputs do not agree")
         print(json.dumps({"frozen_commit": commit, "scorer_sha256": hashlib.sha256(frozen_scorer).hexdigest(),

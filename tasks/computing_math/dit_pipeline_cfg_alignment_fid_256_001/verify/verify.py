@@ -1,10 +1,8 @@
 """Run the original five deterministic DiT behavior comparisons."""
 
 from pathlib import Path
-
 from score_outputs import score_submission_text
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/dit_pipeline_cfg_alignment_fid_256_001/base/output/pipeline_dit.py")
 REFERENCE = Path("assets/reference_pipeline_dit.py")
@@ -18,11 +16,11 @@ def main():
         score = float(result.score)
         details = result.to_dict()
     else:
-        score, details = 0.0, {"error": "missing output"}
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score, raw_value=details))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+        score, details = (0.0, {"error": "missing output"})
+    verification = {}
+    verification["v1_1_score"] = {"score": score, "raw_value": details}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

@@ -2,13 +2,11 @@
 
 import json
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score import _has_required_top_level_keys, _score_report, _validate_schema
 
-
-ROOT = Path(r'C:\Users\User\pcap_enterprise_triage_01\base')
-REFERENCE = Path('assets/reference_report.json')
+ROOT = Path("C:\\Users\\User\\pcap_enterprise_triage_01\\base")
+REFERENCE = Path("assets/reference_report.json")
 
 
 def evaluate() -> dict:
@@ -39,11 +37,11 @@ def evaluate() -> dict:
 
 def main() -> None:
     result = evaluate()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(result["score"]), "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

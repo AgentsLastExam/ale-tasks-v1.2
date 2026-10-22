@@ -21,7 +21,7 @@ SOURCE = os.environ.get('ALE_V11_SOURCE_REPO')
 def load_verifier():
     spec = importlib.util.spec_from_file_location('egt710_verifier', VERIFY / 'verify.py')
     module = importlib.util.module_from_spec(spec)
-    with patch.dict(sys.modules, {'ale_verify': types.SimpleNamespace(CheckResult=object, Verification=object)}):
+    with patch.dict(sys.modules, {'ale_verify': types.SimpleNamespace(judge=object, write=object)}):
         spec.loader.exec_module(module)
     return module
 

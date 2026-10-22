@@ -3,11 +3,9 @@
 import hashlib
 import json
 from pathlib import Path
-
 from circuit_contract import circuit_signature
 from score_logical_error_rates import score_logical_error_rates_bytes
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 ROOT = Path("/home/user/clustered_cyclic_code_circuit_level_simulation/base")
 REFERENCE = Path("assets")
@@ -99,10 +97,10 @@ def evaluate() -> float:
 
 
 def main() -> None:
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(evaluate()))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": evaluate()}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

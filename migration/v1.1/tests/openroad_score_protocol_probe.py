@@ -60,7 +60,7 @@ class Session:
 
 def load_ale():
     ale = types.ModuleType('ale_verify')
-    ale.CheckResult = ale.Verification = object
+    ale.judge = ale.write = object
     spec = importlib.util.spec_from_file_location('openroad_probe_verify', MIGRATED / 'verify/verify.py')
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, {'ale_verify': ale}):
@@ -134,8 +134,8 @@ def main():
             with patch.object(real_ale.subprocess, 'run', fake_run), patch.dict(os.environ, {
                 'ALE_VERIFICATION_PATH': str(verification_path), 'ALE_VERDICT_PATH': str(verdict_path)}):
                 real_ale.main()
-            score = json.loads(verdict_path.read_text())['rewards']['overall']
-            record = json.loads(verification_path.read_text())
+            score = json.loads(verdict_path.read_text())["overall"]
+            record = json.loads(verdict_path.read_text())
             assert score == expected[1], (name, score, expected)
             assert record
             print(f'{name}: actual ALE record and verdict written, score={score}')

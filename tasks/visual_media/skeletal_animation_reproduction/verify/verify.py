@@ -1,35 +1,52 @@
 """Adapt the released singing-character evaluator to an ALE Windows guest."""
+
 import json
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import judge as ale_judge, write
 from _shared_eval import (
-    compute_final_score, compute_local_metrics, evenly_spaced_positions,
-    extract_reference_frames, reference_framing_targets, write_eval_bundle,
+    compute_final_score,
+    compute_local_metrics,
+    evenly_spaced_positions,
+    extract_reference_frames,
+    reference_framing_targets,
+    write_eval_bundle,
 )
 
-ROOT = Path(r'C:\Users\User\skeletal_animation_reproduction\skeletal_animation_reproduction_singing_anime_character')
-REFERENCE = Path('assets/reference').resolve()
-BLENDER = Path(r'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe')
-BONES = {'pelvis', 'spine', 'chest', 'neck', 'head', 'clavicle.L', 'upper_arm.L', 'lower_arm.L', 'hand.L', 'clavicle.R', 'upper_arm.R', 'lower_arm.R', 'hand.R', 'thigh.L', 'shin.L', 'foot.L', 'thigh.R', 'shin.R', 'foot.R'}
-CONTEXT = (
-    'You are an expert animation and rigging judge. This is a body-motion reproduction task. '
-    'Image 1 is the hidden clean reference video sampled into a contact sheet. '
-    'Image 2 is the agent-submitted preview.mp4 sampled at matching normalized times. '
-    'Image 3 is the evaluator replay rendered from final.blend. '
-    'Image 4 shows pose-state triads with reference video pose, hidden GT pose, and candidate pose. '
-    'Ignore material and lighting differences. Do not judge lip sync or facial expression. '
-    'Focus only on: whether the preview video matches the reference body motion, whether the replay from the Blender file agrees with the submitted preview, and whether the skeleton states and poses look natural rather than broken or collapsed. '
-    'Judge each question independently and choose YES or NO.'
+ROOT = Path(
+    "C:\\Users\\User\\skeletal_animation_reproduction\\skeletal_animation_reproduction_singing_anime_character"
 )
+REFERENCE = Path("assets/reference").resolve()
+BLENDER = Path("C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe")
+BONES = {
+    "pelvis",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "clavicle.L",
+    "upper_arm.L",
+    "lower_arm.L",
+    "hand.L",
+    "clavicle.R",
+    "upper_arm.R",
+    "lower_arm.R",
+    "hand.R",
+    "thigh.L",
+    "shin.L",
+    "foot.L",
+    "thigh.R",
+    "shin.R",
+    "foot.R",
+}
+CONTEXT = "You are an expert animation and rigging judge. This is a body-motion reproduction task. Image 1 is the hidden clean reference video sampled into a contact sheet. Image 2 is the agent-submitted preview.mp4 sampled at matching normalized times. Image 3 is the evaluator replay rendered from final.blend. Image 4 shows pose-state triads with reference video pose, hidden GT pose, and candidate pose. Ignore material and lighting differences. Do not judge lip sync or facial expression. Focus only on: whether the preview video matches the reference body motion, whether the replay from the Blender file agrees with the submitted preview, and whether the skeleton states and poses look natural rather than broken or collapsed. Judge each question independently and choose YES or NO."
 QUESTIONS = (
-    'Does the submitted preview match the reference body motion well enough to pass?',
-    'Does the replay rendered from final.blend agree with the submitted preview well enough to pass?',
-    'Do the visible skeleton states and poses look natural and non-broken enough to pass?',
+    "Does the submitted preview match the reference body motion well enough to pass?",
+    "Does the replay rendered from final.blend agree with the submitted preview well enough to pass?",
+    "Do the visible skeleton states and poses look natural and non-broken enough to pass?",
 )
 
 
@@ -50,22 +67,63 @@ def llm_judge_configured():
 
 
 def visual_score(verification, hard, files):
-    fallback = sum(float(hard[name]) for name in (
-        'video_match_score', 'replay_consistency_score', 'minimal_skeleton_score'
-    )) / 3.0
+    fallback = (
+        sum(
+            (
+                float(hard[name])
+                for name in (
+                    "video_match_score",
+                    "replay_consistency_score",
+                    "minimal_skeleton_score",
+                )
+            )
+        )
+        / 3.0
+    )
     if not llm_judge_configured():
-        return fallback, verification, False
+        return (fallback, verification, False)
     try:
         visual = []
         for index, question in enumerate(QUESTIONS, 1):
-            visual.append(verification.judge('llm', f'visual_question_{index}', prompt=f'{CONTEXT}\n\nQuestion {index}/3: {question}\nChoose YES or NO.', files=files, rubric={'YES': {'score': 1.0, 'description': 'Yes.'}, 'NO': {'score': 0.0, 'description': 'No.'}}))
+            visual.append(
+                {
+                    "YES": {"score": 1.0, "description": "Yes."},
+                    "NO": {"score": 0.0, "description": "No."},
+                }[
+                    ale_judge(
+                        "llm",
+                        f"visual_question_{index}",
+                        prompt=f"{CONTEXT}\n\nQuestion {index}/3: {question}\nChoose YES or NO."
+                        + "\n\nChoices: "
+                        + str(
+                            {
+                                "YES": {"score": 1.0, "description": "Yes."},
+                                "NO": {"score": 0.0, "description": "No."},
+                            }
+                        ),
+                        files=files,
+                        output_schema={
+                            "type": "object",
+                            "properties": {
+                                "choice": {
+                                    "enum": list(
+                                        {
+                                            "YES": {"score": 1.0, "description": "Yes."},
+                                            "NO": {"score": 0.0, "description": "No."},
+                                        }
+                                    )
+                                },
+                                "reasoning": {"type": "string"},
+                            },
+                            "required": ["choice", "reasoning"],
+                        },
+                    )["choice"]
+                ]["score"]
+            )
     except Exception:
-        # The release discards all visual answers if any call fails and uses
-        # the machine-score mean. A failed ALE Judge makes its Verification
-        # terminal, so use a fresh record for the fallback result.
-        print('Visual judge failed; using the v1.1 machine-score fallback.', file=sys.stderr)
-        return fallback, Verification(), True
-    return sum(visual) / len(visual), verification, False
+        print("Visual judge failed; using the v1.1 machine-score fallback.", file=sys.stderr)
+        return (fallback, {}, True)
+    return (sum(visual) / len(visual), verification, False)
 
 
 def score(verification):
@@ -121,13 +179,13 @@ def score(verification):
 
 
 def write_score(verification, value, judge_failed):
-    diagnostic = 'Visual judge failed; used v1.1 machine-score fallback.' if judge_failed else ''
-    verification.check('v1_1_score', CheckResult(value, diagnostic=diagnostic))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    diagnostic = "Visual judge failed; used v1.1 machine-score fallback." if judge_failed else ""
+    verification["v1_1_score"] = {"score": value, "diagnostic": diagnostic}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
-    verification = Verification()
+if __name__ == "__main__":
+    verification = {}
     value, verification, judge_failed = score(verification)
     write_score(verification, value, judge_failed)

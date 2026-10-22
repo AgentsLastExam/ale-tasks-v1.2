@@ -48,13 +48,7 @@ def main():
         ), payload
 
         checks = []
-        class Verification:
-            def check(self, name, result): checks.append((name, result))
-            def aggregate(self, *args, **kwargs): pass
-            def write(self): pass
-        class CheckResult:
-            def __init__(self, score, raw_value): self.score, self.raw_value = score, raw_value
-        fake_ale = types.SimpleNamespace(Verification=Verification, CheckResult=CheckResult)
+        fake_ale = types.SimpleNamespace(write=lambda result: checks.append(result['v1_1_score']))
         spec = importlib.util.spec_from_file_location('egt710_wrapper', REPO / TASK / 'verify/verify.py')
         wrapper = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {'ale_verify': fake_ale}), patch.dict(os.environ, env):
@@ -65,13 +59,13 @@ def main():
             try:
                 os.chdir(root)
                 wrapper.main()
-                assert checks[0][1].score == payload['score']
+                assert checks[0]['score'] == payload['score']
                 failure = subprocess.CompletedProcess([], 0, json.dumps({'score': 0.0, 'reason': 'unexpected_error:OSError:disk failure'}), '')
                 with patch.object(wrapper.subprocess, 'run', return_value=failure):
                     checks.clear()
                     wrapper.main()
-                    assert checks[0][1].score == 0.0
-                    assert checks[0][1].raw_value['reason'] == 'unexpected_error:OSError:disk failure'
+                    assert checks[0]['score'] == 0.0
+                    assert checks[0]['raw_value']['reason'] == 'unexpected_error:OSError:disk failure'
             finally:
                 os.chdir(old_cwd)
     print('PASS: oversized field and simulated error payload both score 0')

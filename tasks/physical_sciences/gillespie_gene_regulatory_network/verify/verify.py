@@ -6,10 +6,8 @@ import json
 import math
 import sys
 from pathlib import Path
-
 import score_outputs
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/gillespie_gene_regulatory_network/base/output")
 REFERENCE = Path("assets")
@@ -44,12 +42,12 @@ def evaluate() -> tuple[float, dict]:
 
 def main() -> None:
     score, payload = evaluate()
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score))
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
     for name, value in payload.get("components", {}).items():
-        verification.stat(name, float(value))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+        verification.setdefault("measurements", {})[name] = float(value)
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

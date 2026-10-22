@@ -2,8 +2,7 @@
 
 import json
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import score_submission
 
 OUTPUT = Path("/home/user/legal_dr_fees_01/base/output/arbitration_fee_results.json")
@@ -18,12 +17,11 @@ def main() -> None:
             json.loads(REFERENCE.read_bytes().decode("utf-8-sig"))
             score = float(score_submission(payload).get("score", 0.0))
         except Exception:
-            # The original evaluator returns zero for malformed JSON or scoring errors.
             score = 0.0
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

@@ -103,7 +103,7 @@ def main():
             with patch.object(ale.subprocess, 'run', fake_run), patch.dict(os.environ, {
                 'ALE_VERIFICATION_PATH': str(record), 'ALE_VERDICT_PATH': str(verdict)}):
                 ale.main()
-            actual = json.loads(verdict.read_text())['rewards']['overall']
+            actual = json.loads(verdict.read_text())["overall"]
             assert actual == expected, (label, expected, actual)
             assert record.is_file() and any(x[0] == 'runuser' for x in commands)
             print(f'{label}: original={expected} ALE={actual}; configured interpreter used')

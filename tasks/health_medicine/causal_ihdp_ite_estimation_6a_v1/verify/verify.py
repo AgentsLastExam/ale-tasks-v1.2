@@ -4,10 +4,8 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-
 from score_outputs import HARD_FAIL_SCORE, PASS_THRESHOLD, score_output_bundle
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 ROOT = Path("/home/user/causal_ihdp_ite_estimation_6a_v1/base")
 OUTPUT = ROOT / "output"
@@ -93,10 +91,10 @@ def evaluate() -> float:
 
 
 def main() -> None:
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(evaluate()))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": evaluate()}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

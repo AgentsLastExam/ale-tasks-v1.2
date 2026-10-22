@@ -3,17 +3,14 @@
 import contextlib
 import tempfile
 from pathlib import Path
-
 from score_molecular_structure_plausibility import evaluate_files
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 ROOT = Path("/home/user/molecular_structure_plausibility/base")
 
 
 def main() -> None:
     score = 0.0
-    # The v1.1 evaluator returns zero for missing inputs or evaluator failures.
     with (
         contextlib.suppress(Exception),
         tempfile.TemporaryDirectory(prefix="molecular_structure_eval_") as temp,
@@ -28,16 +25,12 @@ def main() -> None:
         for source in (ROOT / "input/xyz_files").iterdir():
             if source.name.endswith(".xyz"):
                 (inputs / source.name).write_bytes(source.read_bytes())
-        result = evaluate_files(
-            output_file=output,
-            reference_file=reference,
-            input_xyz_dir=inputs,
-        )
+        result = evaluate_files(output_file=output, reference_file=reference, input_xyz_dir=inputs)
         score = float(result.get("score", 0.0))
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(score))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": score}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

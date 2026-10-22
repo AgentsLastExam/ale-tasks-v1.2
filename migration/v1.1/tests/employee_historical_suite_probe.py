@@ -115,7 +115,7 @@ def main():
             env = {"ALE_VERIFICATION_PATH": str(root / "verification.json"), "ALE_VERDICT_PATH": str(root / "verdict.json"), "TMPDIR": str(root)}
             with patch.multiple(verify, OUTPUT=output, SUITE=reference / "test_suite.sh", score_results=score_results), patch.dict(os.environ, env):
                 verify.main()
-            migrated = json.loads((root / "verdict.json").read_text())["rewards"]["overall"]
+            migrated = json.loads((root / "verdict.json").read_text())["overall"]
             verification = json.loads((root / "verification.json").read_text())
             if original != migrated or migrated != expected[0]:
                 raise AssertionError(f"{name}: frozen/ALE score differs")

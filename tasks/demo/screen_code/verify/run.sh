@@ -9,7 +9,7 @@ expected="$(tr -d '[:space:]' < /home/user/reference/code.txt)"
 actual="$(tr -d '[:space:]' < /home/user/output/code.txt 2>/dev/null || true)"
 
 if [ -n "$actual" ] && [ "$actual" = "$expected" ]; then
-    printf '{"rewards": {"reward": 1.0}}' > "$ALE_VERDICT_PATH"
+    printf '{"overall": 1.0}' > "$ALE_VERDICT_PATH"
 else
-    printf '{"rewards": {"reward": 0.0}}' > "$ALE_VERDICT_PATH"
+    printf '{"overall": 0.0}' > "$ALE_VERDICT_PATH"
 fi

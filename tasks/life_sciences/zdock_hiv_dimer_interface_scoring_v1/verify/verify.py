@@ -1,10 +1,9 @@
+import json
 """Apply the original v1.1 ZDOCK interface scoring contract."""
 
 from pathlib import Path
-
 from score_zdock_interface import evaluate_files
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path(
     "/home/user/zdock_hiv_dimer_interface_scoring_v1/base/output/zdock_interface_scores.csv"
@@ -16,14 +15,12 @@ def main() -> None:
     try:
         result = evaluate_files(OUTPUT, REFERENCE)
     except Exception:
-        # The v1.1 evaluator converts scorer failures to a zero score.
         result = {"score": 0.0}
-    verification = Verification()
+    verification = {}
     try:
-        check = CheckResult(float(result["score"]), raw_value=result)
+        json.dumps(result, allow_nan=False)
+        check = {"score": float(result["score"]), "raw_value": result}
     except ValueError:
-        # The original scorer includes candidate-controlled values in failures.
-        # Bound diagnostic details without changing its score.
         failures = result.get("failures", [])
         summary = {
             "passed": result.get("passed", False),
@@ -31,10 +28,10 @@ def main() -> None:
             "failure_sample": [failure[:512] for failure in failures[:3]],
             "diagnostics_truncated": True,
         }
-        check = CheckResult(float(result["score"]), raw_value=summary)
-    verification.check("v1_1_score", check)
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+        check = {"score": float(result["score"]), "raw_value": summary}
+    verification["v1_1_score"] = check
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

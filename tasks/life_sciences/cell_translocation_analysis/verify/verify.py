@@ -1,10 +1,8 @@
 """Apply the original v1.1 cell translocation scoring contract."""
 
 from pathlib import Path
-
 from score_outputs import CSV_NAMES, score_output_bundle
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/cell_translocation_analysis/base/output")
 REFERENCE = Path("assets")
@@ -12,7 +10,7 @@ REFERENCE = Path("assets")
 
 def main():
     required = ("answer.json", *CSV_NAMES)
-    if any(not (OUTPUT / name).exists() for name in required):
+    if any((not (OUTPUT / name).exists() for name in required)):
         result = {"score": 0.0, "reason": "missing outputs"}
     else:
         missing_refs = [
@@ -30,10 +28,10 @@ def main():
             output_csvs=output_csvs,
             reference_csvs=reference_csvs,
         ).to_dict()
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(float(result["score"]), raw_value=result))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(result["score"]), "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

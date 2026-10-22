@@ -1,10 +1,8 @@
 """Apply the original SGF selection and checkpoint scoring rules."""
 
 from pathlib import Path
-
 from verify_sgf import score
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 
 OUTPUT = Path("/home/user/go_game_reconstruction_1/base/output")
 REFERENCE = Path("assets/ground-truth.sgf")
@@ -29,12 +27,11 @@ def main() -> None:
         candidate = candidate_path()
         result = float(score(candidate, REFERENCE)["score"]) if candidate else 0.0
     except Exception:
-        # v1.1 returns zero for an unreadable reference, candidate, or SGF.
         result = 0.0
-    verification = Verification()
-    verification.check("v1_1_score", CheckResult(result))
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,18 @@
 """Apply the v1.1 checkpoints and independently recomputed truth metrics."""
+
 from dataclasses import asdict
 from pathlib import Path
 import re
+from ale_verify import write
+from scoring import (
+    MAX_COMPRESSED_VCF_BYTES,
+    score_vcf_bytes,
+    validate_summary_csv,
+    validate_tabix_index,
+)
 
-from ale_verify import CheckResult, Verification
-from scoring import MAX_COMPRESSED_VCF_BYTES, score_vcf_bytes, validate_summary_csv, validate_tabix_index
-
-OUTPUT = Path('/home/user/WGS_Variant_Calling/base/output')
-REFERENCE = Path('assets/reference')
+OUTPUT = Path("/home/user/WGS_Variant_Calling/base/output")
+REFERENCE = Path("assets/reference")
 
 
 def read(name: str) -> bytes:
@@ -62,45 +67,57 @@ def parse_duplication_rate(metrics_text: str) -> float | None:
 def main() -> None:
     result = 0.0
     checkpoints = {}
-    qc = [read(name) for name in ('region_R1_fastqc.html', 'region_R2_fastqc.html', 'multiqc_report.html')]
-    checkpoints['qc'] = all(data and len(data) >= 100 for data in qc)
+    qc = [
+        read(name)
+        for name in ("region_R1_fastqc.html", "region_R2_fastqc.html", "multiqc_report.html")
+    ]
+    checkpoints["qc"] = all((data and len(data) >= 100 for data in qc))
     try:
-        rate = parse_mapping_rate(read('flagstat.txt').decode())
-        checkpoints['mapping'] = rate is not None and rate >= 95.0
+        rate = parse_mapping_rate(read("flagstat.txt").decode())
+        checkpoints["mapping"] = rate is not None and rate >= 95.0
     except Exception:
-        checkpoints['mapping'] = False
+        checkpoints["mapping"] = False
     try:
-        rate = parse_duplication_rate(read('duplication_metrics.txt').decode())
-        checkpoints['duplicates'] = rate is not None and rate <= 20.0
+        rate = parse_duplication_rate(read("duplication_metrics.txt").decode())
+        checkpoints["duplicates"] = rate is not None and rate <= 20.0
     except Exception:
-        checkpoints['duplicates'] = False
-    vcf = read('variants.filtered.vcf.gz')
-    checkpoints['vcf_format'] = bool(
-        vcf and len(vcf) > 50 and len(vcf) <= MAX_COMPRESSED_VCF_BYTES
-        and validate_tabix_index(read('variants.filtered.vcf.gz.tbi'))
-        and validate_summary_csv(read('rtg_summary.csv'))
+        checkpoints["duplicates"] = False
+    vcf = read("variants.filtered.vcf.gz")
+    checkpoints["vcf_format"] = bool(
+        vcf
+        and len(vcf) > 50
+        and (len(vcf) <= MAX_COMPRESSED_VCF_BYTES)
+        and validate_tabix_index(read("variants.filtered.vcf.gz.tbi"))
+        and validate_summary_csv(read("rtg_summary.csv"))
     )
     for passed in checkpoints.values():
         if passed:
-            result += 0.10
+            result += 0.1
     report = None
     if vcf:
-        # Missing reference or invalid calls raise, as in the v1.1 evaluator.
         report = score_vcf_bytes(vcf, REFERENCE)
         for value, threshold in (
-            (report.snp.f1, 0.99), (report.snp.precision, 0.99), (report.snp.recall, 0.99),
-            (report.indel.f1, 0.94), (report.indel.precision, 0.97), (report.indel.recall, 0.91),
+            (report.snp.f1, 0.99),
+            (report.snp.precision, 0.99),
+            (report.snp.recall, 0.99),
+            (report.indel.f1, 0.94),
+            (report.indel.precision, 0.97),
+            (report.indel.recall, 0.91),
         ):
             if value >= threshold:
-                result += 0.10
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(result, raw_value={
-        'score': result, 'checkpoints': checkpoints,
-        'report': asdict(report) if report is not None else None,
-    }))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+                result += 0.1
+    verification = {}
+    verification["v1_1_score"] = {
+        "score": result,
+        "raw_value": {
+            "score": result,
+            "checkpoints": checkpoints,
+            "report": asdict(report) if report is not None else None,
+        },
+    }
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

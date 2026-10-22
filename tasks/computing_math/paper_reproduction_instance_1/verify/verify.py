@@ -1,21 +1,21 @@
 """Apply v1.1's scorer and on-disk dataset probe in the live solver filesystem."""
+
 import json
 import subprocess
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import EXPECTED_DATASET_TOKENS, score
 
-ROOT = '/home/user/paper_reproduction_instance_1/base'
-OUTPUT = Path('/home/user/paper_reproduction_instance_1/base/output/results.json')
-REFERENCE = Path('assets/reference/gold_table2.json')
-SEARCH_ROOTS = (ROOT, '/media/user/data', '/home/user', '/tmp')
+ROOT = "/home/user/paper_reproduction_instance_1/base"
+OUTPUT = Path("/home/user/paper_reproduction_instance_1/base/output/results.json")
+REFERENCE = Path("assets/reference/gold_table2.json")
+SEARCH_ROOTS = (ROOT, "/media/user/data", "/home/user", "/tmp")
 PROBE_NAMES = {
-    'imagenet-v2': ('imagenetv2', 'imagenet-v2', 'imagenet_v2'),
-    'imagenet-s': ('imagenet-sketch', 'imagenet_sketch', 'imagenet-s', 'sketch'),
-    'imagenet-r': ('imagenet-r', 'imagenet_r', 'imagenet-rendition'),
-    'imagenet-a': ('imagenet-a', 'imagenet_a', 'imagenet-adversarial'),
-    'objectnet': ('objectnet-1.0', 'objectnet'),
+    "imagenet-v2": ("imagenetv2", "imagenet-v2", "imagenet_v2"),
+    "imagenet-s": ("imagenet-sketch", "imagenet_sketch", "imagenet-s", "sketch"),
+    "imagenet-r": ("imagenet-r", "imagenet_r", "imagenet-rendition"),
+    "imagenet-a": ("imagenet-a", "imagenet_a", "imagenet-adversarial"),
+    "objectnet": ("objectnet-1.0", "objectnet"),
 }
 
 
@@ -44,16 +44,15 @@ def main() -> None:
     try:
         agent = OUTPUT.read_bytes()
     except OSError:
-        agent = b''
+        agent = b""
     if not agent:
-        # The v1.1 evaluator returns before reading its protected reference.
-        result = {'score': 0.0, 'reason': 'missing or empty output'}
+        result = {"score": 0.0, "reason": "missing or empty output"}
     else:
-        gold = json.loads(REFERENCE.read_bytes()).get('table2_values', {})
+        gold = json.loads(REFERENCE.read_bytes()).get("table2_values", {})
         if not gold:
-            raise RuntimeError('gold_table2.json has no table2_values cells')
+            raise RuntimeError("gold_table2.json has no table2_values cells")
         try:
-            claimed = json.loads(agent).get('datasets_downloaded', [])
+            claimed = json.loads(agent).get("datasets_downloaded", [])
         except Exception:
             claimed = []
         verified = []
@@ -64,11 +63,11 @@ def main() -> None:
                     if token in EXPECTED_DATASET_TOKENS and probe(token):
                         verified.append(token)
         result = score(agent, gold, verified).as_dict()
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(result['score'], raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": result["score"], "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

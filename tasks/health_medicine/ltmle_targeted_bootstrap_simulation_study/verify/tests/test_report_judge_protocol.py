@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from ale_verify import Verification, _llm
+from ale_verify import judge, write, _llm
 
 
 VERIFY = Path(__file__).resolve().parents[1]
@@ -55,7 +55,7 @@ def test_ale_judge_request_and_score(monkeypatch, tmp_path, choice, score):
     evidence.write_text('Finite Monte Carlo precision requires caution.\n')
     monkeypatch.setenv('ALE_VERIFY_CONFIG_PATH', str(config))
     monkeypatch.setenv('LTMLE_TEST_KEY', 'test-only')
-    monkeypatch.setenv('ALE_VERIFICATION_PATH', str(tmp_path / 'verification.json'))
+    monkeypatch.setenv('ALE_JUDGE_LOG_PATH', str(tmp_path / 'judge.jsonl'))
     monkeypatch.setenv('ALE_VERDICT_PATH', str(tmp_path / 'verdict.json'))
     captured = []
 
@@ -65,22 +65,20 @@ def test_ale_judge_request_and_score(monkeypatch, tmp_path, choice, score):
         return io.BytesIO(json.dumps(response).encode())
 
     monkeypatch.setattr(_llm.urllib.request, 'urlopen', fake_urlopen)
-    verification = Verification()
-    actual = verification.judge(
+    assessment = judge(
         'llm', 'v1_1_score', prompt=CRITERION.read_text(), files=[str(evidence)],
-        rubric={
-            'fail': {'score': 0.0, 'description': 'The report fails the stated precision criterion.'},
-            'pass': {'score': 1.0, 'description': 'The report passes the stated precision criterion.'},
-        },
+        output_schema={'type': 'object', 'properties': {'choice': {'enum': ['pass', 'fail']},
+            'reasoning': {'type': 'string'}}, 'required': ['choice', 'reasoning']},
     )
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    actual = float(assessment['choice'] == 'pass')
+    write({'overall': actual, 'review': assessment})
     assert actual == score
     assert len(captured) == 1
     request_prompt = captured[0]['input']
-    assert '"choice":"fail|pass"' in request_prompt
+    assert 'pass' in request_prompt and 'fail' in request_prompt
     assert 'Return JSON with exactly these fields: passed' not in request_prompt
     assert evidence.read_text().strip() in request_prompt
-    record = json.loads((tmp_path / 'verification.json').read_text())
-    assert record['criteria'][0]['score'] == score
-    assert record['judge_invocations'][0]['status'] == 'completed'
+    result = json.loads((tmp_path / 'verdict.json').read_text())
+    assert result['overall'] == score
+    events = [json.loads(line) for line in (tmp_path / 'judge.jsonl').read_text().splitlines()]
+    assert events[-1]['event'] == 'completed'

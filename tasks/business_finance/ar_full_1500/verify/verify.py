@@ -1,13 +1,13 @@
 """Run the release finance scorer through a local Windows session adapter."""
+
 import asyncio
 import subprocess
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from finance_evaluation import verify_dataset_samples_remote, verify_files_remote
 
-OUTPUT = r'C:\Users\User\ar_full_1500\base\output'
-REFERENCE = str(Path('assets').resolve())
+OUTPUT = "C:\\Users\\User\\ar_full_1500\\base\\output"
+REFERENCE = str(Path("assets").resolve())
 
 
 class LocalSession:
@@ -53,11 +53,11 @@ async def evaluate():
 
 def main():
     result = asyncio.run(evaluate())
-    verification = Verification()
-    verification.check('v1_1_score', CheckResult(float(result['score']), raw_value=result))
-    verification.aggregate('overall', inputs=['v1_1_score'])
-    verification.write()
+    verification = {}
+    verification["v1_1_score"] = {"score": float(result["score"]), "raw_value": result}
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

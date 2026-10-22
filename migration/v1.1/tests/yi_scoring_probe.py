@@ -140,9 +140,7 @@ async def run_case(name, mutate, expected_result, asset_task=None):
                 verify.main()
                 migrated = (
                     "score",
-                    json.loads((temp / "rewards.json").read_text())["rewards"][
-                        "overall"
-                    ],
+                    json.loads((temp / "rewards.json").read_text())["overall"],
                 )
             except ValueError as error:
                 migrated = ("error", type(error).__name__)

@@ -1,8 +1,7 @@
 """Apply the v1.1 cohort bias scoring contract."""
 
 from pathlib import Path
-
-from ale_verify import CheckResult, Verification
+from ale_verify import write
 from score_outputs import score_output_bundle
 
 ROOT = Path("/home/user/obermeyer_bias_reproduction/base")
@@ -26,12 +25,8 @@ def main():
                 )
         baseline = output / "baseline_analysis_report.md"
         revised = output / "revised_analysis_report.md"
-        baseline_text = (
-            baseline.read_text() if baseline.is_file() or baseline.is_dir() else ""
-        )
-        revised_text = (
-            revised.read_text() if revised.is_file() or revised.is_dir() else ""
-        )
+        baseline_text = baseline.read_text() if baseline.is_file() or baseline.is_dir() else ""
+        revised_text = revised.read_text() if revised.is_file() or revised.is_dir() else ""
         result = score_output_bundle(
             predictions_csv=predictions.read_text(),
             analysis_data_csv=analysis_data.read_text(),
@@ -40,19 +35,11 @@ def main():
             revised_report_md=revised_text,
         ).to_dict()
     score = float(result["score"])
-    try:
-        check = CheckResult(score, raw_value=result)
-    except ValueError as exc:
-        # A candidate-controlled patient ID or column name can make the
-        # original scorer's diagnostic exceed ALE's raw-value size limit.
-        # The original still returns its score in that case.
-        if not str(exc).startswith("raw_value exceeds "):
-            raise
-        check = CheckResult(score, raw_value={"diagnostics_truncated": True})
-    verification = Verification()
-    verification.check("v1_1_score", check)
-    verification.aggregate("overall", inputs=["v1_1_score"])
-    verification.write()
+    check = {"score": score, "raw_value": result}
+    verification = {}
+    verification["v1_1_score"] = check
+    verification["overall"] = verification["v1_1_score"]["score"]
+    write(verification)
 
 
 if __name__ == "__main__":

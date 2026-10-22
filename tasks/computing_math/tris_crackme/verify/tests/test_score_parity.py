@@ -19,19 +19,15 @@ COMMIT = 'c53bb8d57a8cb456db207377a9901bcefb364ec1'
 VERIFY = Path(__file__).resolve().parents[1] / 'verify.py'
 
 
-class CheckResult:
-    def __init__(self, value):
-        self.value = value
 
 
-class Verification:
-    last = None
-    def check(self, name, result):
-        self.value = result.value
-    def aggregate(self, *args, **kwargs):
-        pass
-    def write(self):
-        Verification.last = self.value
+
+
+captured = {}
+
+def capture(result):
+    captured.clear()
+    captured.update(result)
 
 
 @unittest.skipUnless(SOURCE, 'set ALE_V11_SOURCE_REPO')
@@ -84,12 +80,12 @@ class RegistryParity(unittest.TestCase):
                 def query(key, field):
                     return (name if field == 'RegName' else code, 1)
                 winreg = SimpleNamespace(HKEY_CURRENT_USER=1, OpenKey=open_key, QueryValueEx=query)
-                with patch.dict(sys.modules, {'winreg': winreg, 'ale_verify': SimpleNamespace(CheckResult=CheckResult, Verification=Verification)}):
+                with patch.dict(sys.modules, {'winreg': winreg, 'ale_verify': SimpleNamespace(judge=object, write=capture)}):
                     spec = importlib.util.spec_from_file_location('tris_verifier', VERIFY)
                     verifier = importlib.util.module_from_spec(spec)
                     spec.loader.exec_module(verifier)
                     verifier.main()
-                self.assertEqual(Verification.last, original)
+                self.assertEqual(captured['overall'], original)
                 print(label, original)
 
 

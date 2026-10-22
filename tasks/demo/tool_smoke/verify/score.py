@@ -66,5 +66,5 @@ def score() -> tuple[float, dict]:
 
 reward, detail = score()
 Path(os.environ["ALE_VERDICT_PATH"]).write_text(
-    json.dumps({"rewards": {"reward": round(reward, 3)}, "details": detail}), encoding="utf-8"
+    json.dumps({"overall": round(reward, 3), "details": detail}), encoding="utf-8"
 )

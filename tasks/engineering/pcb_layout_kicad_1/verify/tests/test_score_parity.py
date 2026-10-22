@@ -33,19 +33,15 @@ def load(name, path):
     return module
 
 
-class CaptureVerification:
-    value = None
-    def check(self, name, result):
-        self.value = result.value
-    def aggregate(self, *args, **kwargs):
-        pass
-    def write(self):
-        CaptureVerification.value = self.value
 
 
-class CheckResult:
-    def __init__(self, value, **kwargs):
-        self.value = value
+
+
+captured = {}
+
+def capture(result):
+    captured.clear()
+    captured.update(result)
 
 
 @unittest.skipUnless(SOURCE and GOLD, 'set ALE_V11_SOURCE_REPO and ALE_PCB_GOLD')
@@ -62,7 +58,7 @@ class PcbScoreParity(unittest.TestCase):
             ast.ImportFrom(module='__future__', names=[ast.alias(name='annotations')], level=0), node,
         ], type_ignores=[]))
         scorer = load('score_outputs', VERIFY / 'score_outputs.py')
-        with patch.dict(sys.modules, {'score_outputs': scorer, 'ale_verify': SimpleNamespace(CheckResult=CheckResult, Verification=CaptureVerification)}):
+        with patch.dict(sys.modules, {'score_outputs': scorer, 'ale_verify': SimpleNamespace(judge=object, write=capture)}):
             verifier = load('pcb_verify', VERIFY / 'verify.py')
         logger = logging.getLogger('pcb_probe')
         logger.disabled = True
@@ -106,7 +102,7 @@ class PcbScoreParity(unittest.TestCase):
                     return read_bytes(path)
                 with patch.object(verifier.subprocess, 'run', side_effect=fake_run), patch.object(Path, 'read_bytes', read_once):
                     verifier.main()
-                self.assertEqual(CaptureVerification.value, expected)
+                self.assertEqual(captured['overall'], expected)
                 print(label, expected)
 
 

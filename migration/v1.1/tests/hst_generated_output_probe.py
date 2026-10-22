@@ -34,8 +34,8 @@ sys.path.insert(0, str(task / 'verify'))
 import score_outputs
 
 stub = ModuleType('ale_verify')
-stub.CheckResult = object
-stub.Verification = object
+stub.judge = object
+stub.write = object
 sys.modules['ale_verify'] = stub
 spec = importlib.util.spec_from_file_location('hst_verify', task / 'verify/verify.py')
 verify = importlib.util.module_from_spec(spec)
