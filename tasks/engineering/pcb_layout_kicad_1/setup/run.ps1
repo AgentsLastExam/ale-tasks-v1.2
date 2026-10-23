@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\engineering\pcb_layout_kicad_1\base'
+$source = Join-Path $PSScriptRoot 'assets'
 $target = 'C:\Users\User\pcb_layout_kicad_1\base'
 foreach ($path in @('input\mini_encabulator.kicad_sch', 'software\OpenKiCad.bat')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task dependency: $path" }
