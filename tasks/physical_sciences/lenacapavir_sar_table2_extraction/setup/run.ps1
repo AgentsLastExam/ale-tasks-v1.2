@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\physical_sciences\lenacapavir_sar_table2_extraction\table2'
+$source = Join-Path $PSScriptRoot 'assets'
 $target = 'C:\Users\User\lenacapavir_sar_table2_extraction\table2'
 foreach ($path in @('input\source_paper.pdf', 'software\Microsoft Edge.lnk', 'software\Visual Studio Code.lnk', 'software\python.bat')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task input: $path" }
