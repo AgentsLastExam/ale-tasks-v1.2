@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\business_finance\odoo\odoo_compact'
+$source = Join-Path $PSScriptRoot 'assets\public'
 $target = 'C:\Users\User\odoo\odoo_compact'
 foreach ($path in @('input\prompt.txt', 'software\launch_odoo.cmd')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task dependency: $path" }
