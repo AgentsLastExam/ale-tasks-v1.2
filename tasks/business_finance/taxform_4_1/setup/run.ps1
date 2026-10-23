@@ -1,9 +1,12 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\business_finance\taxform_4_1\variant_1'
+$source = Join-Path $PSScriptRoot 'assets'
+$sourceInput = Join-Path $source 'original_input'
+$sourceSoftware = Join-Path $source 'original_software'
 $target = 'C:\Users\User\taxform_4_1\variant_1'
-foreach ($path in @('input\instruction.txt', 'input\formw2_input.json', 'input\forms\formw2.html', 'input\forms\form1040.html', 'input\forms\form-handler.js', 'software\start_http_server.bat')) {
-    if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing tax-form input: $path" }
+foreach ($path in @("$sourceInput\instruction.txt", "$sourceInput\formw2_input.json", "$sourceInput\forms\formw2.html", "$sourceInput\forms\form1040.html", "$sourceInput\forms\form-handler.js", "$sourceSoftware\start_http_server.bat")) {
+    if (-not (Test-Path -LiteralPath $path)) { throw "Missing tax-form input: $path" }
 }
-New-Item -ItemType Directory -Path $target -Force | Out-Null
-Copy-Item -LiteralPath "$source\input", "$source\software" -Destination $target -Recurse -Force
+New-Item -ItemType Directory -Path $target, "$target\input", "$target\software" -Force | Out-Null
+Get-ChildItem -LiteralPath $sourceInput -Force | Copy-Item -Destination "$target\input" -Recurse -Force
+Get-ChildItem -LiteralPath $sourceSoftware -Force | Copy-Item -Destination "$target\software" -Recurse -Force
 New-Item -ItemType Directory -Path "$target\output" -Force | Out-Null

@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\health_medicine\microdicom_nih_cxr_reader_adjudication\base'
+$source = Join-Path $PSScriptRoot 'assets\public'
 $target = 'C:\Users\User\microdicom_nih_cxr_reader_adjudication\base'
 foreach ($path in @('input\case_manifest.tsv', 'input\reader_a_annotations.tsv', 'input\reader_b_annotations.tsv', 'input\adjudication_rules.md', 'software\launch_mdicom.cmd')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task dependency: $path" }

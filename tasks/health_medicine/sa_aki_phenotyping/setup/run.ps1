@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\health_medicine\sa_aki_phenotyping\base'
+$source = Join-Path $PSScriptRoot 'assets\public'
 $target = 'C:\Users\User\sa_aki_phenotyping\base'
 foreach ($entry in @(@('hosp',22), @('icu',9), @('note',4))) {
     $files = @(Get-ChildItem -LiteralPath "$source\input\mimic_synthetic\$($entry[0])" -File -Filter '*.csv.gz')
