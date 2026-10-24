@@ -16,7 +16,7 @@ been inventoried and exercised. The retained source trees used by setup are:
 | Task | Data/runtime required by current setup or verifier |
 | --- | --- |
 | `business_finance/bpmn_category_governance_restructuring_l3` | `/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/{input,software}`, Docker/Compose, Flowable, verifier dependencies |
-| `business_finance/bpmn_supply_disruption_l3` | `/media/user/data/agenthle/business_finance/bpmn_supply_disruption_l3/base/{input,software}`, Docker/Compose, Flowable |
+| `business_finance/bpmn_supply_disruption_l3` | Task-staged inputs and software, Docker/Compose, Flowable |
 | `computing_math/k8s_migration_1` | `/media/user/data/agenthle/computing_math/k8s_migration_1/base/{input,software}`, Docker, Minikube, Kubernetes, Helm, Terraform, Trivy, `/opt/helm-3.14.0` and verifier dependencies |
 | `engineering/cailian_road_highway_alignment_2` | Task-staged inputs/software, `/opt/cailian-road`, FreeCAD, road plugins, systemd and Xvfb |
 | `engineering/gcode` | Task-staged inputs/software, `/opt/ale-cam`, FreeCAD, LinuxCNC and native simulation libraries; namespace isolation |

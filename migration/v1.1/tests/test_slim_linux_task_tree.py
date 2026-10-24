@@ -80,6 +80,16 @@ class SlimLinuxTaskTreeTests(unittest.TestCase):
         self.assertIn(name, json.loads(result.stdout)["missing_linux_source_dirs"])
         self.assertTrue((self.tree / self.docker / "data").is_file())
 
+    @unittest.skipUnless(slim.shutil.rmtree.avoids_symlink_attacks, "requires safe rmtree")
+    def test_staged_supply_does_not_require_old_image_inputs(self):
+        supply = self.tree / "business_finance/bpmn_supply_disruption_l3"
+        self.assertFalse((supply / "base").exists())
+        result = self.command("--apply-disposable-tree", str(self.tree))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["missing_linux_source_dirs"], [])
+        self.assertTrue((supply / "data").is_file())
+        self.assertFalse((self.tree / self.docker).exists())
+
     def test_setup_source_symlink_to_removed_task_is_rejected(self):
         source = self.tree / "computing_math/k8s_migration_1/base/software"
         slim.shutil.rmtree(source)
