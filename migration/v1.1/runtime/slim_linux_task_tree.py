@@ -27,7 +27,7 @@ TASK_ID = re.compile(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\Z")
 REQUIRED_SOURCE_DIRS = {
     "business_finance/bpmn_category_governance_restructuring_l3": ("base/input", "base/software"),
     "computing_math/k8s_migration_1": ("base/input", "base/software"),
-    "psychology_neuro/scene2_resample": ("base/input", "base/software"),
+    "psychology_neuro/scene2_resample": ("base/software",),
 }
 
 

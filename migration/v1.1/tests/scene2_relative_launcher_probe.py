@@ -48,14 +48,16 @@ def main():
         mode = "hash-matched integration scripts"
     with tempfile.TemporaryDirectory(prefix="scene2-relative-") as temp:
         root = Path(temp)
-        source, episode = root / "source", root / "episode"
+        source, episode, stage = root / "source", root / "episode", root / "stage"
         bundle = source / "software/computer_use_benchmark_bundle"
-        (source / "input").mkdir(parents=True)
-        (source / "input/data").write_bytes(b"fake")
-        (bundle / "task/input/scene2_resample").mkdir(parents=True)
-        (bundle / "containers").mkdir()
+        staged_input = stage / "assets/input"
+        staged_scene = stage / "assets/software/computer_use_benchmark_bundle/task/input/scene2_resample"
+        staged_input.mkdir(parents=True)
+        staged_scene.mkdir(parents=True)
+        (staged_input / "data").write_bytes(b"fake")
+        (bundle / "containers").mkdir(parents=True)
         for name in ("statmap_z_2mm.nii.gz", "roi_mask_1mm.nii.gz", "roi_mask_1mm_smooth.nii.gz"):
-            (bundle / "task/input/scene2_resample" / name).write_bytes(b"fake")
+            (staged_scene / name).write_bytes(b"fake")
         (bundle / "containers" / IMAGE).write_bytes(b"fake")
         (source / "software/launch_gui.sh").write_bytes(launcher)
         (bundle / "run_scene.sh").write_bytes(runner)
@@ -68,7 +70,8 @@ def main():
         user, group = pwd.getpwuid(os.getuid()).pw_name, grp.getgrgid(os.getgid()).gr_name
         script = script.replace("-o user -g user", f"-o {user} -g {group}")
         script = script.replace("user:user", f"{user}:{group}")
-        subprocess.run(["bash", "-euo", "pipefail", "-c", script], check=True)
+        subprocess.run(["bash", "-euo", "pipefail", "-c", script], check=True,
+                       env=dict(os.environ, ALE_STAGE_DIR=str(stage)))
         shutil.rmtree(source)
         env = dict(os.environ, APPTAINER_RUNTIME="test-runtime")
         result = subprocess.run([str(episode / "software/launch_gui.sh"), "--dry-run"],

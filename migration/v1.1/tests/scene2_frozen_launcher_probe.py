@@ -15,11 +15,14 @@ def main():
     with tempfile.TemporaryDirectory(prefix="scene2-frozen-") as temp:
         root = Path(temp)
         source, episode, raw = root / "source", root / "episode", root / "historical-raw-bundle"
+        stage = root / "stage"
         bundle = source / "software/computer_use_benchmark_bundle"
-        (source / "input").mkdir(parents=True)
-        (source / "input/data").write_text("data")
-        (bundle / "task/input/scene2_resample").mkdir(parents=True)
-        (bundle / "containers").mkdir()
+        staged_input = stage / "assets/input"
+        staged_scene = stage / "assets/software/computer_use_benchmark_bundle/task/input/scene2_resample"
+        staged_input.mkdir(parents=True)
+        staged_scene.mkdir(parents=True)
+        (staged_input / "data").write_text("data")
+        (bundle / "containers").mkdir(parents=True)
         (bundle / "containers" / IMAGE).write_bytes(b"synthetic image")
         (source / "software/launch_gui.sh").write_text(
             '#!/usr/bin/env bash\nset -euo pipefail\n'
@@ -35,7 +38,8 @@ def main():
         user, group = pwd.getpwuid(os.getuid()).pw_name, grp.getgrgid(os.getgid()).gr_name
         script = script.replace("-o user -g user", f"-o {user} -g {group}")
         script = script.replace("user:user", f"{user}:{group}")
-        subprocess.run(["bash", "-euo", "pipefail", "-c", script], check=True)
+        subprocess.run(["bash", "-euo", "pipefail", "-c", script], check=True,
+                       env=dict(os.environ, ALE_STAGE_DIR=str(stage)))
         image = episode / "software/computer_use_benchmark_bundle/containers" / IMAGE
         assert image.is_file()
         launch = episode / "software/launch_gui.sh"
