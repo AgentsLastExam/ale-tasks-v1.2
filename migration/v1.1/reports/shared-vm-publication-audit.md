@@ -20,7 +20,7 @@ been inventoried and exercised. The retained source trees used by setup are:
 | `computing_math/k8s_migration_1` | `/media/user/data/agenthle/computing_math/k8s_migration_1/base/{input,software}`, Docker, Minikube, Kubernetes, Helm, Terraform, Trivy, `/opt/helm-3.14.0` and verifier dependencies |
 | `engineering/cailian_road_highway_alignment_2` | Task-staged inputs/software, `/opt/cailian-road`, FreeCAD, road plugins, systemd and Xvfb |
 | `engineering/gcode` | Task-staged inputs/software, `/opt/ale-cam`, FreeCAD, LinuxCNC and native simulation libraries; namespace isolation |
-| `engineering/inner_support_elevation_optimization` | `/media/user/data/agenthle/engineering/inner_support_elevation_optimization/base/input`, task-staged public scripts, `/opt/ale-kratos`, Kratos 10.4.3, systemd and delegated cgroups |
+| `engineering/inner_support_elevation_optimization` | Task-staged public inputs and scripts, `/opt/ale-kratos`, Kratos 10.4.3, systemd and delegated cgroups |
 | `engineering/openroad_sky130_ibex_pnr_signoff` | Task-staged input and software, nested Docker and pinned OpenROAD flow image, toolchain and Sky130 data |
 | `psychology_neuro/scene2_resample` | `/media/user/data/agenthle/psychology_neuro/scene2_resample/base/{input,software}`, Slicer image, Apptainer/Singularity, desktop and Python 3.10 scoring dependencies |
 

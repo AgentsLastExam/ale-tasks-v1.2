@@ -17,7 +17,7 @@ from ale.run.providers.qemu import QemuProvider
 REPO = Path(__file__).resolve().parents[3]
 TASK = 'engineering/inner_support_elevation_optimization'
 GUEST_SETUP = '/tmp/ale-inner-support-setup-probe'
-SETUP_SHA = 'eee8c6acfe40cb92d2e808d7e2c0a14c22df9f37e72129d9efb830eee68a84da'
+SETUP_SHA = 'a35dc1c428690174ad818f89e8d0020bedda145bf66d4e7040ce2c23d4c46293'
 PUBLIC_SHA = {
     'assets/benchmark.json': '1aab95b78989633849f4f3777832abf77918b05652b411826accc98734e03f71',
     'assets/source_manifest.json': '872742e194f94cc720ca2d4ca0949bc44e1d25c435a1d401c5e2a8ec767037cb',
@@ -28,6 +28,18 @@ PUBLIC_SHA = {
     'scripts/native_input_adapter.py': '9296cd37785fce59a0759f3a6237f896bb524d832b8c3c2f4560945b8f9a7e23',
     'scripts/native_member_sections.py': 'bbd6aad8451284e7cfddbb9ebb5904c7a00cc577428dc25f54bc67a4efc44a62',
     'scripts/native_result_reader.py': '1b4be7aac3b0003073cedc746e3fa58787ff3b7d1b7ed55d0b24f64f1e0d3f4d',
+    'original_input/A_zone_structural_materials_en.md': 'e04a4102dcf29da0f6fde107c266dfddd42ccf3d31cb5af53ad57fc8d5555986',
+    'original_input/answer_template.json': '38d1785b65fd0a984bebee96ba1ac9036b66216b0cbd5cdb4ce73a3095f9adae',
+    'original_input/benchmark_model_spec_en.md': '6be14bc68f6aec352a3b43efda34f1121c2a8ce5b4628c352aea2b69f6d0bbb8',
+    'original_input/engineering_assumptions_en.md': '9dd9adb2fef5dae6f2f23a9a63667bddf7d467b81a72e1f95afe6325c0d9ff3d',
+    'original_input/figure_2_1_project_site_plan.png': 'b8e7cce851acdcfed40541078b9e8811df072ea0d0b4054ad1cf10ebaa74bc8e',
+    'original_input/figure_2_3_excavation_zone_plan.png': '70236a5c182f67b46c7b2c24150ed4ee84d2cf1426dd79de9e05580af1b31005',
+    'original_input/figure_2_4_2_5_support_layout_and_section.png': '4a9f6c045333553148c7466dab1e4edb0a80153cbadf1dcc55d65b5a561f969c',
+    'original_input/figure_2_6_monitoring_layout.png': '325311dcbd71997f5e0c236866f301012185c6936b433b7766bf85049eebc42f',
+    'original_input/figure_3_1_plaxis_model_geometry.png': 'c70971d274fc5b2866d4032d3ee05b9c4fae9bef5730f3fc71ff3d34c5d6e886',
+    'original_input/figure_3_2_mesh_layout.png': '080c9de8b6b15d3fb5dceed3b3c4cb1ae54c51045cd1fbcd6cfed855b51cec83',
+    'original_input/figure_index_en.md': '56cc577f1eac04602372a1f1ddff05202f6db432c8aab79611736779fed388aa',
+    'original_input/task_specific_brief_en.md': '6ec0e5e71c557c1d8803a67c8b75ed4990de099d4ad65c50fbc7f06d3614640b',
 }
 
 
@@ -59,7 +71,7 @@ async def main():
     for name, path in files.items():
         if hashlib.sha256(path.read_bytes()).hexdigest() != PUBLIC_SHA[name]:
             raise SystemExit(f'unexpected setup asset bytes: {name}')
-    print('verified setup and nine frozen public setup assets', flush=True)
+    print('verified setup and 21 frozen public setup assets', flush=True)
     if args.check_inputs_only:
         return
     print('base metadata:', image.stat().st_size, image.stat().st_mtime_ns, flush=True)
@@ -79,7 +91,8 @@ async def main():
             raise RuntimeError('could not create guest staging directory')
         await sandbox.upload_dir(str(assets), GUEST_SETUP + '/assets')
         await sandbox.write_file(GUEST_SETUP + '/run.sh', setup.read_bytes())
-        result = await sandbox.exec(['bash', 'run.sh'], cwd=GUEST_SETUP, timeout_sec=300)
+        result = await sandbox.exec(['bash', 'run.sh'], cwd=GUEST_SETUP,
+                                    env={'ALE_STAGE_DIR': GUEST_SETUP}, timeout_sec=300)
         print('setup exit:', result.exit_code, 'timed out:', result.timed_out, flush=True)
         print('stdout:', result.stdout[-2000:], '\nstderr:', result.stderr[-2000:], flush=True)
         if not result.ok:
