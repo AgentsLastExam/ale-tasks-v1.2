@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\other\mota_exploration\mota_24_ez'
+$source = Join-Path $PSScriptRoot 'assets'
 $target = 'C:\Users\User\mota_exploration\mota_24_ez'
 foreach ($path in @('input\mota-24.swf', 'input\mota_template', 'software\Ruffle.lnk')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task dependency: $path" }
