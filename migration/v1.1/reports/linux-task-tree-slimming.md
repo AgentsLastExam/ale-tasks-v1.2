@@ -41,13 +41,16 @@ is a conservative tool for a static, offline, disposable clone with no
 concurrent changes to mounts or directories. It plans removal only for task
 directories marked `docker` in the SHA-pinned inventory; unknown, Windows and
 other tasks are retained. It lists any missing Linux VM task roots and refuses
-to apply if any are missing. It also checks nine setup source directories used
-by five retained tasks, and refuses to apply if one is missing or if any
+to apply if any are missing. It also checks eight setup source directories used
+by four retained tasks, and refuses to apply if one is missing or if any
 checked `base`, `input`, or `software` component is a symbolic link. Such links
 need manual review before pruning because their targets may be removed. This
 checks only those directory paths, not their contents or dynamic dependencies.
 The tool does not clean references, credentials, software or files elsewhere
-in the image.
+in the image. Inner-support's setup now stages its twelve original input files
+through ALE; the planner no longer requires its old image input directory, but
+still conservatively retains the entire Linux VM task directory. The staged
+setup has not yet been exercised on the final VM.
 
 ```sh
 python3 migration/v1.1/runtime/slim_linux_task_tree.py \

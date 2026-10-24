@@ -28,7 +28,6 @@ REQUIRED_SOURCE_DIRS = {
     "business_finance/bpmn_category_governance_restructuring_l3": ("base/input", "base/software"),
     "business_finance/bpmn_supply_disruption_l3": ("base/input", "base/software"),
     "computing_math/k8s_migration_1": ("base/input", "base/software"),
-    "engineering/inner_support_elevation_optimization": ("base/input",),
     "psychology_neuro/scene2_resample": ("base/input", "base/software"),
 }
 
