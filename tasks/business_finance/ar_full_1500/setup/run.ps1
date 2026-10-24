@@ -1,8 +1,13 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\business_finance\ar_full_1500\base'
+$source = Join-Path $PSScriptRoot 'assets'
+$sourceInput = Join-Path $source 'original_input'
+$sourceSoftware = Join-Path $source 'original_software'
 $target = 'C:\Users\User\ar_full_1500\base'
-if (-not (Test-Path -LiteralPath "$source\input\file_list.txt")) { throw 'Missing report list' }
-New-Item -ItemType Directory -Path $target -Force | Out-Null
-Copy-Item -LiteralPath "$source\input" -Destination $target -Recurse -Force
-if (Test-Path -LiteralPath "$source\software") { Copy-Item -LiteralPath "$source\software" -Destination $target -Recurse -Force }
+if (-not (Test-Path -LiteralPath "$sourceInput\file_list.txt")) { throw 'Missing report list' }
+New-Item -ItemType Directory -Path $target, "$target\input" -Force | Out-Null
+Get-ChildItem -LiteralPath $sourceInput -Force | Copy-Item -Destination "$target\input" -Recurse -Force
+if (Test-Path -LiteralPath $sourceSoftware) {
+    New-Item -ItemType Directory -Path "$target\software" -Force | Out-Null
+    Get-ChildItem -LiteralPath $sourceSoftware -Force | Copy-Item -Destination "$target\software" -Recurse -Force
+}
 New-Item -ItemType Directory -Path "$target\output\downloads" -Force | Out-Null
