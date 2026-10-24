@@ -22,4 +22,8 @@ Run `python3 image/test_materialize_assets.py` and
 layout is a candidate. Its six assets are in private draft
 [#131](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152/discussions/131)
 at revision `51e0bc2b8df3d9749826750fc9c85d0f8c903156`; a clean ALE pull and
-local scorer checks passed. A complete Docker build and ALE episode are pending.
+local scorer checks passed. A task-layer no-cache solver build and an earlier
+ALE untouched/oracle run with this draft also passed. The no-cache build reused
+the locally available base image, and the ALE run used previously prepared
+images; neither establishes a fully cold source-to-image build or a fresh
+same-agent comparison.

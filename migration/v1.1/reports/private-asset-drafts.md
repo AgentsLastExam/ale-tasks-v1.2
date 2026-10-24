@@ -128,8 +128,10 @@ two deterministic tar files contain the 5,327 release files and 5,316 private
 runtime files. A native ALE pull at the fixed revision matched every asset path,
 size, SHA-256 and Git executable bit and reported a clean asset status. The
 archive materializer and verifier wrapper ran locally with the original scorer:
-untouched and reference inputs scored 0 and 1. The archive-based Docker image
-and complete ALE episode have not yet been built or run.
+untouched and reference inputs scored 0 and 1. The archive-based solver was
+later built without task-layer cache, reusing its local base image; an earlier
+ALE untouched/oracle episode using existing images also scored 0/1. These are
+not a fully cold build or a new same-agent comparison.
 
 GLM legacy draft #126 contains 10,647 files, with 9,843 small Git blobs and 804 LFS
 paths. A clean fixed-revision Git/LFS pull matched every path, size, SHA-256 and
