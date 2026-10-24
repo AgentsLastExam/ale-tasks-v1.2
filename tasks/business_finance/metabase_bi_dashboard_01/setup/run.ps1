@@ -1,13 +1,20 @@
 $ErrorActionPreference = 'Stop'
 $source = 'E:\agenthle\business_finance\metabase_bi_dashboard_01\base'
+$stagedInput = Join-Path $PSScriptRoot 'assets\original_input'
 $target = 'C:\Users\User\metabase_bi_dashboard_01\base'
-foreach ($path in @('input\requirements.md', 'input\output_schema.json', 'input\metabase_credentials.txt', 'software\launch_metabase.bat', 'software\metabase.jar', 'software\app_db\metabase-app.mv.db', 'software\sample_business.sqlite')) {
+foreach ($path in @('requirements.md', 'output_schema.json')) {
+    if (-not (Test-Path -LiteralPath "$stagedInput\$path")) { throw "Missing staged task dependency: $path" }
+}
+foreach ($path in @('input\metabase_credentials.txt', 'software\launch_metabase.bat', 'software\metabase.jar', 'software\app_db\metabase-app.mv.db', 'software\sample_business.sqlite')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task dependency: $path" }
 }
 $java = 'C:\Program Files\Eclipse Adoptium\jre-21.0.10.7-hotspot\bin\java.exe'
 if (-not (Test-Path -LiteralPath $java)) { throw 'Missing v1.1 Java runtime' }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 Copy-Item -LiteralPath "$source\input", "$source\software" -Destination $target -Recurse -Force
+foreach ($path in @('requirements.md', 'output_schema.json')) {
+    Copy-Item -LiteralPath "$stagedInput\$path" -Destination "$target\input\$path" -Force
+}
 New-Item -ItemType Directory -Path "$target\output" -Force | Out-Null
 $requirements = "$target\input\requirements.md"
 $originalOutput = 'C:\Users\User\Desktop\tasks\METABASE_DASHBOARD_01\output\dashboard_metrics.json'
