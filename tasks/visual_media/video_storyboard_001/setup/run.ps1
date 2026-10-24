@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$source = 'E:\agenthle\visual_media\video_storyboard_001\base'
+$source = Join-Path $PSScriptRoot 'assets\public'
 $target = 'C:\Users\User\video_storyboard_001\base'
 foreach ($path in @('input\Yasuji_Murata-_A_Wolf_is_a_Wolf_(1931).ogv', 'input\video_storyboard_qa_set.docx', 'software\launch_word_processor.cmd')) {
     if (-not (Test-Path -LiteralPath "$source\$path")) { throw "Missing task dependency: $path" }
