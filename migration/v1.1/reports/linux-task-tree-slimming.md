@@ -7,10 +7,11 @@ any inventory task marked `docker`. The k8s setup rewrites a historical
 `software_development/k8s_migration_1/base` launcher path to its own episode;
 that path is not an inventory Docker task ID.
 
-This does not prove dynamic dependencies are absent. In particular, the final
-scene2 image's actual launcher has not been established; an older launcher can
-use `/home/user/brain_science`, whereas a separately inspected integration image
-used relative paths. Preserve that dependency until the candidate is checked.
+This does not prove dynamic dependencies are absent. A read-only inspection of
+the current candidate found the same two relative-path scene2 launcher files
+previously checked with controlled stubs. An older launcher can instead use
+`/home/user/brain_science`; preserve that dependency until the image and its
+dynamic dependencies have been fully reviewed.
 In frozen commit `c53bb8d57a8cb456db207377a9901bcefb364ec1`,
 `tasks/psychology_neuro/_shared/cognitive_science/neuro_common.py` defines the
 raw bundle under `/home/user/brain_science/computer_use_benchmark_bundle` and
@@ -21,14 +22,13 @@ also copies raw bundle outputs into references and positive fixtures: retaining
 the entire raw bundle without content review could expose protected data.
 
 The migrated `tasks/psychology_neuro/scene2_resample/setup/run.sh` instead
-copies the scene2 task's own launcher and bundle to the episode, so its source
-tree must be retained. `tests/scene2_frozen_launcher_probe.py` demonstrates
+copies the scene2 task's own launcher and staged bundle to the episode, so its
+software source tree must be retained. `tests/scene2_frozen_launcher_probe.py` demonstrates
 that a launcher with the frozen absolute path fails without the raw bundle;
 `tests/scene2_relative_launcher_probe.py` demonstrates relative behavior with
-controlled stubs. Both passed, but neither establishes the final candidate's
-launcher bytes or a working GUI. Read the candidate's two small launcher files
-and links before removing or relocating the raw bundle; use a reviewed minimal
-bundle or verify a semantically equivalent relocation as appropriate.
+controlled stubs. Both passed; the candidate launcher bytes match the latter
+probe, but a working GUI has not been established. Review the raw bundle's
+contents and dependencies before removing or relocating it.
 The tasks also require shared runtimes outside the task tree, including
 `/opt/ale-v11-verifier-deps`, `/opt/helm-3.14.0`, `/opt/cailian-road`,
 `/opt/ale-cam`, `/opt/ale-kratos` and task-specific container images. See
@@ -41,16 +41,16 @@ is a conservative tool for a static, offline, disposable clone with no
 concurrent changes to mounts or directories. It plans removal only for task
 directories marked `docker` in the SHA-pinned inventory; unknown, Windows and
 other tasks are retained. It lists any missing Linux VM task roots and refuses
-to apply if any are missing. It also checks six setup source directories used
+to apply if any are missing. It also checks four setup source directories used
 by three retained tasks, and refuses to apply if one is missing or if any
 checked `base`, `input`, or `software` component is a symbolic link. Such links
 need manual review before pruning because their targets may be removed. This
 checks only those directory paths, not their contents or dynamic dependencies.
 The tool does not clean references, credentials, software or files elsewhere
-in the image. Inner-support and BPMN supply now stage their inputs through ALE;
-the planner no longer requires their old image input directories, but still
-conservatively retains both entire Linux VM task directories. These staged
-setups have not yet been exercised on the final VM.
+in the image. Inner-support, BPMN supply and scene2 stage their inputs through
+ALE, and k8s stages its software. The planner no longer requires those old image
+directories, but conservatively retains the entire Linux VM task directories.
+These staged setups have not yet been exercised on the final VM.
 
 ```sh
 python3 migration/v1.1/runtime/slim_linux_task_tree.py \
@@ -65,6 +65,6 @@ special files and unavailable symlink-safe deletion cause refusal. Internal
 symlinks in a removed task are removed as links, without following targets.
 The tool checks mount boundaries before each deletion but cannot defend against
 concurrent privileged changes. Tests use synthetic directories and mock mounts;
-all ten synthetic cases passed, and no candidate image was modified. An apply
+all twelve synthetic cases passed, and no candidate image was modified. An apply
 result is not evidence that dynamic dependencies, reference assets or credentials
 are safe, and does not make the image ready for publication.

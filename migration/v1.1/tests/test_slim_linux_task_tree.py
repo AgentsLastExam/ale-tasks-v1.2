@@ -73,7 +73,7 @@ class SlimLinuxTaskTreeTests(unittest.TestCase):
         self.assertTrue((self.tree / self.docker / "data").is_file())
 
     def test_missing_setup_source_stops_apply_before_deletion(self):
-        name = "computing_math/k8s_migration_1/base/software"
+        name = "computing_math/k8s_migration_1/base/input"
         slim.shutil.rmtree(self.tree / name)
         result = self.command("--apply-disposable-tree", str(self.tree))
         self.assertNotEqual(result.returncode, 0)
@@ -101,8 +101,19 @@ class SlimLinuxTaskTreeTests(unittest.TestCase):
         self.assertTrue((scene / "software").is_dir())
         self.assertFalse((self.tree / self.docker).exists())
 
+    @unittest.skipUnless(slim.shutil.rmtree.avoids_symlink_attacks, "requires safe rmtree")
+    def test_staged_k8s_keeps_inputs_without_old_image_software(self):
+        k8s = self.tree / "computing_math/k8s_migration_1/base"
+        self.assertFalse((k8s / "software").exists())
+        self.assertTrue((k8s / "input").is_dir())
+        result = self.command("--apply-disposable-tree", str(self.tree))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["missing_linux_source_dirs"], [])
+        self.assertTrue((k8s / "input").is_dir())
+        self.assertFalse((self.tree / self.docker).exists())
+
     def test_setup_source_symlink_to_removed_task_is_rejected(self):
-        source = self.tree / "computing_math/k8s_migration_1/base/software"
+        source = self.tree / "computing_math/k8s_migration_1/base/input"
         slim.shutil.rmtree(source)
         source.symlink_to(self.tree / self.docker, target_is_directory=True)
         result = self.command("--apply-disposable-tree", str(self.tree))

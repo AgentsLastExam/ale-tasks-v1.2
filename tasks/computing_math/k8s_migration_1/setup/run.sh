@@ -3,8 +3,13 @@ set -euo pipefail
 source_root=/media/user/data/agenthle/computing_math/k8s_migration_1/base
 root=/home/user/k8s_migration_1/base
 install -d -o user -g user "$root"
-cp -a "$source_root/input" "$source_root/software" "$root/"
-stage_input="${ALE_STAGE_DIR:?}/assets/original_input"
+cp -a "$source_root/input" "$root/"
+stage_assets="${ALE_STAGE_DIR:?}/assets"
+install -d -o user -g user "$root/software"
+cp -a "$stage_assets/original_software/." "$root/software/"
+chmod 0755 "$root/software"
+chmod 0644 "$root/software/README.txt"
+stage_input="$stage_assets/original_input"
 for file in README.md requirements.md app/backend/Dockerfile app/backend/requirements.txt \
     app/backend/tests/test_app.py app/db/init.sql app/frontend/Dockerfile \
     app/frontend/nginx.conf app/frontend/src/index.js app/frontend/src/App.test.js \
