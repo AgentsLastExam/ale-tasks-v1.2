@@ -1,9 +1,12 @@
 # Shared v1.1 VM publication audit
 
-This is a source/document audit on 2026-10-20, not an inspection of a VM disk or
-proof of confidentiality. The inventory and Task setup scripts describe what the
-candidate images must support; they do not prove that every dependency has been
-discovered. Both image references remain `:pending`.
+This is a source/document audit, updated against task revision
+`f5af62755e8a2053da12ce0e5e2004ea3a693639` on 2026-10-24. It is not an
+inspection of a VM disk or proof of confidentiality. The inventory and Task
+setup scripts describe direct sources and some runtime requirements; they do
+not prove that every dependency has been discovered, that staged assets are
+complete and available for every draft, or that setup and scoring work on a
+published image. Both image references remain `:pending`.
 
 ## Minimum retained state
 
@@ -11,46 +14,76 @@ The Linux image needs systemd, a desktop session, ALE guestd, Cua Driver 0.12.6
 with the documented `--no-overlay` screenshot workaround, Python 3.10 for
 release software and Python 3.12 for ALE verification, and nested Docker. Keep
 the original applications, libraries, fonts and paths until each consumer has
-been inventoried and exercised. The retained source trees used by setup are:
+been inventoried and exercised. The following table describes setup sources at
+the revision above; staged task assets are distinct from image-resident trees.
+Verifier and application dependencies can still require shared image contents.
 
 | Task | Data/runtime required by current setup or verifier |
 | --- | --- |
-| `business_finance/bpmn_category_governance_restructuring_l3` | `/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/{input,software}`, Docker/Compose, Flowable, verifier dependencies |
+| `business_finance/bpmn_category_governance_restructuring_l3` | Copies the image's `/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/{input,software}`, then overlays staged `original_input`; Docker/Compose, Flowable and verifier dependencies remain necessary |
 | `business_finance/bpmn_supply_disruption_l3` | Task-staged inputs and software, Docker/Compose, Flowable |
-| `computing_math/k8s_migration_1` | `/media/user/data/agenthle/computing_math/k8s_migration_1/base/{input,software}`, Docker, Minikube, Kubernetes, Helm, Terraform, Trivy, `/opt/helm-3.14.0` and verifier dependencies |
+| `computing_math/k8s_migration_1` | Copies image `base/input`, overlays selected staged `original_input` files, and copies staged `original_software`; Docker, Minikube, Kubernetes, Helm, Terraform, Trivy, `/opt/helm-3.14.0` and verifier dependencies remain necessary |
 | `engineering/cailian_road_highway_alignment_2` | Task-staged inputs/software, `/opt/cailian-road`, FreeCAD, road plugins, systemd and Xvfb |
-| `engineering/gcode` | Task-staged inputs/software, `/opt/ale-cam`, FreeCAD, LinuxCNC and native simulation libraries; namespace isolation |
+| `engineering/gcode` | Staged input and task-local setup software, `/opt/ale-cam`, FreeCAD, LinuxCNC and native simulation libraries; namespace isolation |
 | `engineering/inner_support_elevation_optimization` | Task-staged public inputs and scripts, `/opt/ale-kratos`, Kratos 10.4.3, systemd and delegated cgroups |
 | `engineering/openroad_sky130_ibex_pnr_signoff` | Task-staged input and software, nested Docker and pinned OpenROAD flow image, toolchain and Sky130 data |
-| `psychology_neuro/scene2_resample` | `/media/user/data/agenthle/psychology_neuro/scene2_resample/base/{input,software}`, Slicer image, Apptainer/Singularity, desktop and Python 3.10 scoring dependencies |
+| `psychology_neuro/scene2_resample` | Staged top-level input and bundle `task/input/scene2_resample`; image-resident software launchers, manifests and Slicer image; Apptainer/Singularity, desktop and Python 3.10 scoring dependencies |
 
-The Windows image needs its system partition and `E:` task-data partition,
-interactive desktop user, `C:\Python312`, original Node runtime, compatible
-ALE guestd and Cua Driver. Keep each selected task's `input` and `software`
-trees under `E:\agenthle`, subject to file-level audit; selected variant paths
-are listed below. `uv_reproduction` only copies its `input` tree. Required
-shared programs include Blender 5.0, Godot, KiCad, LTspice, Wireshark,
+The Windows image needs an interactive desktop user, `C:\Python312`, the
+original Node runtime, compatible ALE guestd and Cua Driver. Eleven current
+setup scripts still read the historical `E:\agenthle` task-data partition;
+the remaining 22 use task-staged sources for their direct setup copies. This
+classification does not establish that their launchers, services or verifiers
+have no other image dependencies. Required shared programs include Blender 5.0,
+Godot, KiCad, LTspice, Wireshark,
 MicroDicom, LibreOffice, Java, Odoo/PostgreSQL, the installed browsers and
 task-specific runtimes. Availability and exact versions still need individual
 verification; this list is not an exhaustive allowlist.
 
-| Domain | Selected task directories and variants under `E:\agenthle` |
-| --- | --- |
-| business_finance | `ar_full_1500/base`, `ar_full_300/base`, `equity_research_summary/tsla_fy2023`, `metabase_bi_dashboard_01/base`, `odoo/odoo_compact`, `saas_onepager_brand_refresh_instance_1/base`, `taxform_4_1/variant_1` |
-| computing_math | `ghidra_malware_config_extraction_01/base`, `newyear_keygen2/base`, `pcap_enterprise_triage_01/base`, `tris_crackme/base` |
-| education_info | `yi_manuscript_translation_1/base` |
-| engineering | `Analog_Active/Analog_Active_v1`, `kicad_navswitch_library_integration_release_002/base`, `pcb_layout_kicad_1/base`, `robotics_blender_tabletop_reconstruction/base` |
-| health_medicine | `ecg_rhythm_conduction_ptbxl/ptbxl_2263`, `ecg_superclass_ptbxl/ptbxl_1386`, `microdicom_nih_cxr_reader_adjudication/base`, `sa_aki_phenotyping/base` |
-| other | `mota_exploration/mota_24_ez` |
-| physical_sciences | `egt710_table1_smiles_extraction/table1`, `ketcher_smiles_reproduction/7yy`, `lenacapavir_sar_table2_extraction/table2`, `qm9_mmff94_forcefield_survey_1/base` |
-| psychology_neuro | `reddit_ai_post_codebook_boolean_coding/base` |
-| visual_media | `atlas_outpost_graybox_navigation/base`, `blender_character_reconstruction_from_multiview_01/base`, `butterfly_flap_animation/base`, `human_mesh_animation_reproduction/base`, `skeletal_animation_reproduction/skeletal_animation_reproduction_singing_anime_character`, `uv_reproduction/uv_reproduction_anime_singing_girl/input`, `video_storyboard_001/base` |
+The following selected historical paths under `E:\agenthle` are directly read
+by setup at this revision. Where setup overlays staged files onto copied image
+trees, it still reads those image trees first; staged files alone do not make
+those reads optional.
 
-These are source paths, not authorization to retain every file under them. Setup
-usually recursively copies both source trees, so references, old outputs, session
-data, embedded credentials, links and private assets inside those trees can leak
-into an agent's writable task copy. Inspect content and links before allowlisting;
-record intended public task credentials separately from real infrastructure
+| Task and selected variant | Direct setup source from the image and staged overlay |
+| --- | --- |
+| `business_finance/metabase_bi_dashboard_01/base` | Image `input` and `software`; overlays two staged input files and repoints the copied app database |
+| `business_finance/saas_onepager_brand_refresh_instance_1/base` | Image `input` and `software`; overlays selected staged inputs |
+| `computing_math/ghidra_malware_config_extraction_01/base` | Image `input` and `software`; overlays staged output schema and may provision the task-local runtime |
+| `engineering/kicad_navswitch_library_integration_release_002/base` | Image `software`; input is staged |
+| `health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263` | Image `input` and `software` |
+| `health_medicine/ecg_superclass_ptbxl/ptbxl_1386` | Image `input` and `software` |
+| `psychology_neuro/reddit_ai_post_codebook_boolean_coding/base` | Image `software`; input is staged |
+| `visual_media/blender_character_reconstruction_from_multiview_01/base` | Image `software`; input is staged |
+| `visual_media/butterfly_flap_animation/base` | Image `input` and `software`; overlays staged task specification |
+| `visual_media/skeletal_animation_reproduction/skeletal_animation_reproduction_singing_anime_character` | Image `input` and `software`; overlays selected staged input files and launcher |
+| `visual_media/uv_reproduction/uv_reproduction_anime_singing_girl` | Image `input` only; overlays selected staged inputs |
+
+The other selected Windows setup scripts take their direct copy sources from
+task-staged assets rather than the historical tree:
+
+| Domain | Tasks |
+| --- | --- |
+| business_finance | `ar_full_1500`, `ar_full_300`, `equity_research_summary`, `odoo`, `taxform_4_1` |
+| computing_math | `newyear_keygen2`, `pcap_enterprise_triage_01`, `tris_crackme` |
+| education_info | `yi_manuscript_translation_1` |
+| engineering | `Analog_Active`, `pcb_layout_kicad_1`, `robotics_blender_tabletop_reconstruction` |
+| health_medicine | `microdicom_nih_cxr_reader_adjudication`, `sa_aki_phenotyping` |
+| other | `mota_exploration` |
+| physical_sciences | `egt710_table1_smiles_extraction`, `ketcher_smiles_reproduction`, `lenacapavir_sar_table2_extraction`, `qm9_mmff94_forcefield_survey_1` |
+| visual_media | `atlas_outpost_graybox_navigation`, `human_mesh_animation_reproduction`, `video_storyboard_001` |
+
+This list describes direct setup copies, not an image deletion allowlist. For
+example, Odoo setup resets a shared database and QM9 copies selected staged
+files rather than an entire input/software pair. Each task's runtime, verifier,
+service, data and asset availability must still be inventoried and exercised.
+
+These source descriptions are not authorization to retain every file under them.
+Several setup scripts recursively copy entire image or staged source trees, so
+references, old outputs, session data, embedded credentials, links and private
+assets inside those trees can leak into an agent's writable task copy. Inspect
+content and links before allowlisting; record intended public task credentials
+separately from real infrastructure
 credentials. Shared source trees from other selected tasks also remain visible to
 a privileged solver unless the architecture supplies per-task images or mounts.
 
@@ -59,8 +92,9 @@ a privileged solver unless the architecture supplies per-task images or mounts.
 1. Identify and hash the original and candidate disks and record backing chains,
    OS/app versions, existing services, disk partitions and exact source task
    revision. Work from disposable clones, never the source disk; retain originals
-   until full comparisons are complete. The prior partial HDD/PMEM comparison is
-   not a completed byte-for-byte check.
+   until full comparisons are complete. The prior partial Linux candidate
+   comparison is not a completed byte-for-byte check; the `/mnt/pmem1` path used
+   for one candidate resolves through a symlink to `/mnt/data`, not PMEM.
 2. For every task, inventory all paths and runtime dependencies referenced by
    setup, launcher, verifier, services and application configuration. Separate
    solver inputs from protected references and runtime-only dependencies, and
