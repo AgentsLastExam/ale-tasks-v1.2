@@ -6,7 +6,8 @@
 # prompt. That is what makes each check evidence of a tool rather than of a good guess.
 set -euo pipefail
 
-mkdir -p /home/user/input/parts /home/user/output
+mkdir -p /home/user/input/parts
+install -d -o user -g user /home/user/output
 
 python3 - <<'PY'
 import json

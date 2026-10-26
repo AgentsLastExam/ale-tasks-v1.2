@@ -7,7 +7,8 @@
 # and the verifier read it as the agent's.
 set -euo pipefail
 
-mkdir -p /home/user/input /home/user/output
+mkdir -p /home/user/input
+install -d -o user -g user /home/user/output
 # Stage-owned assets are available relative to the setup directory.
 cp assets/probe.sh /home/user/input/probe.sh
 chmod 0755 /home/user/input/probe.sh
