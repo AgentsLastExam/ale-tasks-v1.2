@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
-# The framework creates what a task declared. This one declares /home/user/output as its
-# artifact path, so that already exists; there is genuinely nothing else to prepare.
+# The agent writes its answer to /home/user/output, so that directory is the agent's.
+# The framework does not create declared artifact paths; nothing else needs preparing.
 set -euo pipefail
+
+install -d -o user -g user /home/user/output

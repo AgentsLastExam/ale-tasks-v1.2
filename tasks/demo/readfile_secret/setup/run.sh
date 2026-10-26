@@ -9,6 +9,7 @@
 # declared, and this one generates its input rather than downloading it.
 set -euo pipefail
 
-mkdir -p /home/user/input /home/user/output
+mkdir -p /home/user/input
+install -d -o user -g user /home/user/output
 token="ALE-SECRET-$(python3 -c 'import secrets; print(secrets.token_hex(4))')-END"
 printf '%s\n' "$token" > /home/user/input/secret.txt
