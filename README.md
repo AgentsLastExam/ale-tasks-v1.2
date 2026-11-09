@@ -1,6 +1,9 @@
-# ale-tasks-152
+# ALE Tasks: 152
 
-The Agents' Last Exam task collection, rebuilt to the current ALE standard.
+The Agents' Last Exam Tasks for ALE, in ALE's `task.toml` format
+(`schema_version = "1.4+ale.1"`): Harbor's Task layout and fields, with ALE's additions in the
+Harbor tables they configure. Each folder below `tasks/` is one complete, independent Task.
+[ale-tasks-base](https://github.com/AgentsLastExam/ale-tasks-base) has examples to start from.
 
 The name is the count we are working towards: the previous framework had 152 tasks, and
 they are being **rebuilt** here rather than adapted. Their data, prompts and scoring logic
@@ -9,42 +12,73 @@ are source material; the structure is new. A task arrives here only once it pass
 
 Demo tasks first. The subject domains follow once the demo set proves the whole path.
 
-## Staying current with the template
+## Folder layout
 
-```bash
-git pull upstream main
+```text
+tasks/<path>/
+├── task.toml
+├── instruction.md
+├── environment/
+│   ├── Dockerfile              # container or Linux VM image ([environment].vm); context
+│   │                           # environment/ without setup/
+│   └── setup/setup.sh          # optional per-episode initialization
+├── tests/
+│   ├── test.sh
+│   ├── verify.py
+│   └── Dockerfile              # optional separate verifier image
+└── solution/
+    └── solve.sh
 ```
 
-This repository was cloned from `ale-tasks-base` and keeps it as `upstream`. Template
-changes touch `.github/`, `Justfile` and `README.md`; authored work lives in independent
-folders below `tasks/`.
+Stable packages, services, permissions, and solver-visible state belong in the image.
+`environment/setup/` performs only irreducibly episode-dynamic initialization. The format
+contract is the engine's
+[task-authoring.md](https://github.com/AgentsLastExam/ale/blob/main/docs/specs/task-authoring.md),
+and what makes a Task acceptable is its
+[task-quality-standard.md](https://github.com/AgentsLastExam/ale/blob/main/docs/specs/task-quality-standard.md).
 
-Most rule changes do not even reach here: the rules live in the `ale` tool that CI
-invokes, so tightening a lint is a version bump in `.github/workflows/ci.yml`, not a
-merge.
+## Assets
 
-## Layout
+Large files live in `assets/` directories beside the files that read them:
+`environment/assets/` (the image build, container or VM), `tests/assets/` and
+`solution/assets/`. They are ignored by Git and synchronized with the gated Hugging Face
+dataset [`agents-last-exam/ale-tasks-152`](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152),
+which mirrors their paths. Request access on its page; once an administrator approves it,
+asset commands authenticate with `ALE_HF_TOKEN` from the engine checkout's `.env`:
 
-`tasks/<path>/` is one self-contained Task. There is no `domain.yaml`, repository Kit,
-shared image, or implicit `files/` directory.
+```bash
+cd /absolute/path/to/ale
+uv run ale assets status /absolute/path/to/ale-tasks-152
+uv run ale assets pull /absolute/path/to/ale-tasks-152
+uv run ale assets push /absolute/path/to/ale-tasks-152/tasks/my_task
+```
 
-A Task has an explicit stable `name` in `task.yaml`; its folder may be reorganized
-without changing that identity.
+Running a Task never downloads assets, and `task.toml` declares none. Stage code reads them
+through ordinary relative paths, for example in `environment/Dockerfile`:
 
-## The contract
+```dockerfile
+COPY assets/instance.json /home/user/input/instance.json
+```
 
-The normative specifications live with the engine:
+A Task without an assets directory requires no Hugging Face configuration. The specification
+is the engine's
+[task-assets.md](https://github.com/AgentsLastExam/ale/blob/main/docs/specs/task-assets.md).
 
-- task folder and manifest: `docs/specs/task-folder.md`
-- vocabulary: `docs/specs/lexicon.md`
-- decisions: `docs/adr/`
+## Authoring commands
 
-Two rules are worth repeating here because they are easy to get wrong:
+Run the engine CLI from the ALE checkout; this repository does not install `ale-run`:
 
-1. **A Task explicitly declares its image kind.** An existing `image/Dockerfile` builds
-   locally; without it, `image.ref` is required. Container and VM use the same shape.
-2. **Gold answers go under `verify`.** What keeps them away from an agent is timing:
-   stage-local `verify/assets/` is uploaded during scoring and absent while the agent works.
+```bash
+cd /absolute/path/to/ale
+uv run ale new-task /absolute/path/to/ale-tasks-152/tasks/my_task
+uv run ale lint /absolute/path/to/ale-tasks-152
+uv run ale validate /absolute/path/to/ale-tasks-152/tasks/my_task
+uv run ale run /absolute/path/to/ale-tasks-152/tasks/my_task --agent oracle
+```
+
+With the engine checked out beside this repository as `../ale`, `just lint` and
+`just validate` do the same for every Task. Pull requests run the shared static check; it
+neither builds nor runs a Task.
 
 ## What the demo set covers, and what was dropped
 
