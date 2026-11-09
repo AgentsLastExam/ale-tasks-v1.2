@@ -1,0 +1,28 @@
+# Proves that a tool result actually reached the model.
+#
+# The token is random and never appears in the prompt, so any score above zero means
+# the agent genuinely read the file: a model that hallucinates cannot match it. That is
+# the whole point of the task, and it is why setup must mint the token per episode
+# rather than have it baked into an image.
+
+schema_version = "1.4+ale.1"
+artifacts = ["/home/user/output"]
+
+[task]
+name = "agentslastexam/demo-readfile_secret"
+keywords = ["smoke", "tool-fidelity"]
+
+[metadata]
+ported_from = "tasks/demo/readfile_secret (cua_bench format)"
+
+[environment]
+cpus = 1
+memory_mb = 4096
+
+[agent]
+user = "user"
+timeout_sec = 600
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 60

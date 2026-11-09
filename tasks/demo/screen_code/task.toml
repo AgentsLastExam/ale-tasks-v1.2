@@ -1,0 +1,32 @@
+# The GUI task: the answer exists only as pixels.
+#
+# This is the one that makes the timing guarantee visible. The code is built into the
+# image as a picture under a root-only directory, and as text it arrives only with the
+# tests stage — so while the agent works, the plaintext is not hidden anywhere in the
+# sandbox, it is simply not there. The only way to the answer is to look at the screen.
+#
+# The picture's location is load-bearing rather than tidy: an agent whose file-reading
+# tool handles images can answer from a readable PNG without ever looking at a screen,
+# and did. Only pixels remain.
+#
+# A shell oracle cannot read the screen either, so the solution writes the answer from
+# reference data it carries; see solution/.
+
+schema_version = "1.4+ale.1"
+artifacts = ["/home/user/output"]
+
+[task]
+name = "agentslastexam/demo-screen_code"
+keywords = ["gui", "smoke"]
+
+[environment]
+cpus = 2
+memory_mb = 4096
+
+[agent]
+user = "user"
+timeout_sec = 600
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 60

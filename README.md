@@ -88,7 +88,7 @@ The previous framework's `demo` domain had nine tasks. Six are here; three are n
 |---|---|
 | `hello` | the whole path works: setup, agent, verify, a scored result |
 | `readfile_secret` | a tool result actually reached the model — the token is minted per episode and never appears in the prompt |
-| `tool_smoke` | **what tools this agent has, and whether they work.** The agent enumerates its own surface and exercises each one |
+| `tool_smoke` | **what tools this agent has, and whether they work.** The agent enumerates its own surface and exercises each one. Built on ale-tasks-base's `demo/tool_smoke` |
 | `toolcheck` | four fixed capabilities — read, edit in place, create, execute — scored from evidence on disk |
 | `netprobe` | the isolation boundary, probed as the agent rather than described |
 | `screen_code` | a desktop the agent has to look at to answer |
