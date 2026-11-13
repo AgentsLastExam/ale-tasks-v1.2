@@ -1,0 +1,37 @@
+# Agents' Last Exam v1.1 business_finance/american_option_pricing_ls, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. instruction.md is, byte for byte, the prompt the
+# v1.1 agent received; the task directory keeps its v1.1 path, owner and modes.
+#
+# Scoring is the unchanged v1.1 scorer. v1.1 ran it on the evaluation host over the two
+# output files, out of the agent's reach, so verification is separate here too: with sudo
+# the agent could otherwise change the interpreter that scores it.
+
+schema_version = "1.4+ale.1"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output/results.json",
+  "/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output/exercise_boundary_tier2.npy",
+]
+
+[task]
+name = "agentslastexam/business_finance-american_option_pricing_ls"
+keywords = ["business_finance", "quant_finance", "monte-carlo"]
+
+[metadata]
+source = "agents-last-exam v1.1 business_finance/american_option_pricing_ls, variant base, commit 2e91edd"
+network_justification = "v1.1 ran this task with internet access, and its staged runtime wrapper (software/python.sh) installs the locked NumPy and SciPy from PyPI on first use, as the v1.1 agent did."
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 7200
+network_mode = "public"
+sudo = true
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
