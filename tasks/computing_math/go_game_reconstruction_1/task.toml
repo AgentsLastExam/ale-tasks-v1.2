@@ -1,0 +1,33 @@
+# Agents' Last Exam v1.1 computing_math/go_game_reconstruction_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. instruction.md is, byte for byte, the prompt the
+# v1.1 agent received; the task directory keeps its v1.1 path, owner and modes.
+#
+# Scoring is the unchanged v1.1 scorer. v1.1 read the candidate SGF out of the VM and
+# scored it on the evaluation host, so verification is separate here too: with sudo the
+# agent could otherwise change the interpreter that scores it.
+
+schema_version = "1.4+ale.1"
+artifacts = ["/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/output/*.sgf"]
+
+[task]
+name = "agentslastexam/computing_math-go_game_reconstruction_1"
+keywords = ["computing_math", "gui", "go"]
+
+[metadata]
+source = "agents-last-exam v1.1 computing_math/go_game_reconstruction_1, variant base, commit 2e91edd"
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 7200
+network_mode = "no-network"
+sudo = true
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096

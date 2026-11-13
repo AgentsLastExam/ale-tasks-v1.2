@@ -1,0 +1,7 @@
+755 1000:1000 computing_math
+775 1000:1000 computing_math/go_game_reconstruction_1
+700 1000:1000 computing_math/go_game_reconstruction_1/base
+700 1000:1000 computing_math/go_game_reconstruction_1/base/input
+600 1000:1000 computing_math/go_game_reconstruction_1/base/input/input-board-position.png
+700 1000:1000 computing_math/go_game_reconstruction_1/base/software
+600 1000:1000 computing_math/go_game_reconstruction_1/base/software/sabaki-v0.52.2-linux-x64.AppImage
