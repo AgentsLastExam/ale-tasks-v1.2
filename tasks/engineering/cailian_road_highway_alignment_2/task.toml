@@ -1,0 +1,35 @@
+# Agents' Last Exam v1.1 engineering/cailian_road_highway_alignment_2, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. instruction.md is, byte for byte, the prompt the
+# v1.1 agent received; the task directory keeps its v1.1 path, owner and modes, finished as
+# the task's own start() left it.
+#
+# Scoring is the unchanged v1.1 evaluator. v1.1 reopened the saved document with FreeCAD
+# and Road inside the agent's machine, so verification is shared here too. v1.1 kept the
+# task off its container path only because that run was started with systemd-run; the
+# container verifier sets the same account, CPU and time limits without it (tests/verify.py).
+
+schema_version = "1.4+ale.1"
+artifacts = [
+  "/media/user/data/agenthle/engineering/cailian_road_highway_alignment_2/base/output/alignment.FCStd",
+  "/media/user/data/agenthle/engineering/cailian_road_highway_alignment_2/base/output/alignment_metrics.tsv",
+]
+
+[task]
+name = "agentslastexam/engineering-cailian_road_highway_alignment_2"
+keywords = ["engineering", "civil_geo", "gui", "freecad"]
+
+[metadata]
+source = "agents-last-exam v1.1 engineering/cailian_road_highway_alignment_2, variant base, commit 2e91edd"
+network_justification = "v1.1 ran this task with internet access and its card declares no restriction; the recorded agent searched the web for the Road workbench's API."
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 7200
+network_mode = "public"
+sudo = true
+
+[verifier]
+timeout_sec = 600

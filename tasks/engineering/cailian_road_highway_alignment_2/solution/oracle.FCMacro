@@ -1,0 +1,123 @@
+"""Design a route from the public constraints and save it the way the instruction asks.
+
+Runs inside FreeCAD after software/open_road.FCMacro has installed the compatibility patch
+and opened the supplied terrain. The route zigzags across the chord with 100 m arcs; the
+first amplitude and offset whose length and length/chord ratio meet the constraints and
+whose every 0.25 m station lies on the terrain is used. Then a Road Alignment and a
+Profile Frame on the terrain are created, the document is saved to output/, and the
+supplied export_metrics.FCMacro writes the TSV beside it.
+"""
+
+import math
+import os
+from pathlib import Path
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import numpy as np
+from PySide import QtCore
+
+import freecad.road.init_gui  # noqa: F401  (registers the Road workbench)
+from freecad.road.geometry.alignment.alignment import Alignment
+from freecad.road.make import make_alignment, make_profile_frame
+
+software = Path(os.environ["CAILIAN_SOFTWARE"])
+base = software.parent
+output = base / "output"
+
+START = np.array([-52093.6660, -5836.2683])  # X northing, Y easting
+END = np.array([-50855.6202, -4142.4687])
+RADIUS = 100.0
+CHORD = float(np.linalg.norm(END - START))
+
+vertices, faces = [], []
+for line in (base / "input/declared-survey-terrain.obj").read_text().splitlines():
+    parts = line.split()
+    if parts and parts[0] == "v":
+        vertices.append([float(value) for value in parts[1:]])
+    elif parts and parts[0] == "f":
+        faces.append([int(value) - 1 for value in parts[1:]])
+triangles = np.array(vertices)[np.array(faces)][:, :, :2]  # easting, northing
+origin = triangles[:, 0]
+first = triangles[:, 1] - origin
+second = triangles[:, 2] - origin
+determinant = first[:, 0] * second[:, 1] - first[:, 1] * second[:, 0]
+
+
+def on_terrain(points):
+    for chunk in np.array_split(points, max(1, len(points) // 256)):
+        relative = chunk[:, None, :] - origin[None]
+        a = (relative[..., 0] * second[:, 1] - relative[..., 1] * second[:, 0]) / determinant
+        b = (first[:, 0] * relative[..., 1] - first[:, 1] * relative[..., 0]) / determinant
+        if not np.all(np.any((a >= 1e-6) & (b >= 1e-6) & (a + b <= 1 - 1e-6), axis=1)):
+            return False
+    return True
+
+
+def route(pis):
+    elements = []
+    previous = pis[0]
+    for index in range(1, len(pis) - 1):
+        incoming = (pis[index] - pis[index - 1]) / np.linalg.norm(pis[index] - pis[index - 1])
+        outgoing = (pis[index + 1] - pis[index]) / np.linalg.norm(pis[index + 1] - pis[index])
+        angle = math.acos(np.clip(incoming @ outgoing, -1, 1))
+        tangent = RADIUS * math.tan(angle / 2)
+        pc = pis[index] - tangent * incoming
+        pt = pis[index] + tangent * outgoing
+        if (pc - previous) @ incoming < 0:
+            return None
+        cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
+        center = pc + math.copysign(RADIUS, cross) * np.array([-incoming[1], incoming[0]])
+        elements.append({"Type": "Line", "Start": previous.tolist(), "End": pc.tolist()})
+        elements.append({"Type": "Curve", "Start": pc.tolist(), "End": pt.tolist(),
+                         "Center": center.tolist(), "rot": "cw" if cross > 0 else "ccw"})
+        previous = pt
+    elements.append({"Type": "Line", "Start": previous.tolist(), "End": pis[-1].tolist()})
+    return {"name": "Cailian Road", "staStart": 0, "CoordGeom": elements,
+            "coordinateSystem": {"system_type": "custom", "origin": START.tolist(),
+                                 "rotation": 0, "swap": True}}
+
+
+def design():
+    along = (END - START) / CHORD
+    across = np.array([-along[1], along[0]])
+    for amplitude in np.arange(20, 60.1, 0.5):
+        for offset in (-8, -6, -10, -4, -12, 0):
+            locations = np.linspace(65, CHORD - 65, 18)
+            offsets = offset + amplitude * np.where(np.arange(18) % 2 == 0, 1, -1)
+            interior = START + locations[:, None] * along + offsets[:, None] * across
+            pis = np.vstack([START, interior, END])
+            data = route(pis)
+            if data is None:
+                continue
+            model = Alignment(data)
+            length = model.get_length()
+            if not 1.05 * CHORD <= length <= 2400:
+                continue
+            stations = np.linspace(0, length, math.ceil(length / 0.25) + 1)
+            points = np.array([model.coordinate_system.transform_from_system(
+                model.get_point_at_station(float(station)))[::-1] for station in stations])
+            if on_terrain(points):
+                return data
+    raise RuntimeError("No route met the constraints on the terrain")
+
+
+data = design()
+Gui.activateWorkbench("RoadWorkbench")
+document = App.ActiveDocument
+terrain = next(obj for obj in document.Objects
+               if getattr(getattr(obj, "Proxy", None), "Type", "") == "Road::Terrain")
+alignment = make_alignment.create("Cailian Road")
+alignment.Model = Alignment(data)
+frame = make_profile_frame.create()
+profiles = next(item for item in alignment.Group
+                if getattr(item.Proxy, "Type", "") == "Road::Profiles")
+profiles.addObject(frame)
+frame.Terrains = [terrain]
+document.recompute()
+document.saveAs(str(output / "alignment.FCStd"))
+macro = software / "export_metrics.FCMacro"
+namespace = {"__name__": "__main__", "__file__": str(macro)}
+exec(compile(macro.read_text(), str(macro), "exec"), namespace)
+App.closeDocument(document.Name)
+QtCore.QTimer.singleShot(100, QtCore.QCoreApplication.quit)
