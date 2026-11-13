@@ -1,0 +1,15 @@
+755 1000:1000 business_finance
+775 1000:1000 business_finance/digital_marketing_ab_test_analysis_1
+700 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base
+700 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/active_experiment_customers.csv
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/eligible_population.csv
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/exclusion_rules.yaml
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/experiment_brief.md
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/experiment_results_raw.csv
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/historical_metrics.csv
+700 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/runtime_env
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/runtime_env/pyproject.toml
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/input/runtime_env/uv.lock
+700 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/software
+600 1000:1000 business_finance/digital_marketing_ab_test_analysis_1/base/software/README.md

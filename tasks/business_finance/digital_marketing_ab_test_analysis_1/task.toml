@@ -1,0 +1,40 @@
+# Agents' Last Exam v1.1 business_finance/digital_marketing_ab_test_analysis_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. instruction.md is, byte for byte, the prompt the
+# v1.1 agent received; the task directory keeps its v1.1 path, owner and modes.
+#
+# Scoring is v1.1's: its unchanged standard-library scorer, then its report judge. v1.1 ran
+# the scorer with python3 inside the VM over the live input/ and output/, and the judge on
+# the evaluation host. Here both run in a separate verifier over the three output files and
+# pristine copies of the two inputs the scorer reads: with sudo, the agent could otherwise
+# change the interpreter that scores it or the data its expected values come from.
+
+schema_version = "1.4+ale.1"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/randomization_assignment.csv",
+  "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/experiment_results.tsv",
+  "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/experiment_report.md",
+]
+
+[task]
+name = "agentslastexam/business_finance-digital_marketing_ab_test_analysis_1"
+keywords = ["business_finance", "sales_marketing", "ab-testing"]
+
+[metadata]
+source = "agents-last-exam v1.1 business_finance/digital_marketing_ab_test_analysis_1, variant base, commit 2e91edd"
+network_justification = "v1.1 ran this task with internet access, and the runtime its data stages for the agent (input/runtime_env, a uv project locked to Python 3.12 with pandas, SciPy, statsmodels and GrowthBook, which software/README.md points to) installs from PyPI on first use."
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 7200
+network_mode = "public"
+sudo = true
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
