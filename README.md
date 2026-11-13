@@ -10,7 +10,8 @@ they are being **rebuilt** here rather than adapted. Their data, prompts and sco
 are source material; the structure is new. A task arrives here only once it passes
 `ale lint` and `ale validate` on its own merits.
 
-Demo tasks first. The subject domains follow once the demo set proves the whole path.
+The demo set came first. The subject domains are now being rebuilt from Agents' Last Exam v1.1;
+see [Tasks from v1.1](#tasks-from-v11).
 
 ## Folder layout
 
@@ -80,6 +81,32 @@ With the engine checked out beside this repository as `../ale`, `just lint` and
 `just validate` do the same for every Task. Pull requests run the shared static check; it
 neither builds nor runs a Task.
 
+## Tasks from v1.1
+
+A folder `tasks/<domain>/<task>/` is that v1.1 task of
+[agents-last-exam](https://github.com/rdi-berkeley/agents-last-exam), rebuilt so that an agent
+meets the same task: nothing it needed is missing, and nothing makes it easier. `task.toml`
+names the v1.1 commit and variant it comes from.
+
+- `instruction.md` is, byte for byte, the prompt the v1.1 baseline agent received.
+- The task directory keeps its v1.1 path, `/media/user/data/agenthle/...` or `E:\agenthle\...`,
+  with the files of the v1.1 data release and the owner and mode each had in the v1.1 image
+  (`environment/v11-modes.txt`). Changes v1.1's runner or the task's own setup made before the
+  agent started are replayed in the image.
+- Resources, time limit and sudo are v1.1's. The network is closed when the task card or the
+  prompt says so and the task itself needs no website; otherwise it is public, as v1.1 ran it,
+  with the reason in `task.toml`.
+- v1.1 ran every task on one shared desktop image. Each Linux Dockerfile therefore opens with
+  the same block, so Docker builds it once: the general tools agents used there, and v1.1's
+  Python setup. Its agents inherited the desktop service's `PATH`, so `python` was that
+  service's Python 3.14 environment (`environment/v11-cua-venv-requirements.txt`), and
+  `/usr/bin/python3` was Ubuntu's 3.10 with the user's packages
+  (`environment/v11-userland-requirements.txt`).
+  Windows tasks give the system Python v1.1's packages, less PyTorch.
+- Scoring is v1.1's scoring code, unchanged. Where v1.1 scored on its evaluation host,
+  verification is separate, since a sudo agent could otherwise change what scores it; where it
+  scored inside the VM, verification is shared.
+
 ## What the demo set covers, and what was dropped
 
 The previous framework's `demo` domain had nine tasks. Six are here; three are not.
@@ -112,5 +139,4 @@ both are needed:
 - `seecheck` — `screen_code` covers it, and better: its answer is generated per episode,
   so it cannot be answered from memory of the image.
 - `apply_patch_win`, `hello_win`, `seecheck_win`, `tool_smoke_win` — Windows variants.
-  There is no Windows guest image yet; ALE's maintained VM base is Ubuntu 24.04. They will be
-  rebuilt when there is something to run them on, not before.
+  They were dropped before ALE had a Windows base and have not been rebuilt since.
