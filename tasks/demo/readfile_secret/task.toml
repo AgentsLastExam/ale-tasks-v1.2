@@ -5,7 +5,7 @@
 # the whole point of the task, and it is why setup must mint the token per episode
 # rather than have it baked into an image.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = ["/home/user/output"]
 
 [task]

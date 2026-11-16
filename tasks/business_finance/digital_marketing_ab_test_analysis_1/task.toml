@@ -8,7 +8,7 @@
 # pristine copies of the two inputs the scorer reads: with sudo, the agent could otherwise
 # change the interpreter that scores it or the data its expected values come from.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = [
   "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/randomization_assignment.csv",
   "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/experiment_results.tsv",

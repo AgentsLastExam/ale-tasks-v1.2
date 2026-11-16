@@ -23,7 +23,7 @@
 # Self-reported, so a partial score is normal and expected: an agent that honestly reports
 # two untestable tools out of ten scores 0.8 and is working correctly.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = ["/home/user/output"]
 
 [task]

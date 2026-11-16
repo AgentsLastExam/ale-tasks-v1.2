@@ -8,7 +8,7 @@
 # task off its container path only because that run was started with systemd-run; the
 # container verifier sets the same account, CPU and time limits without it (tests/verify.py).
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = [
   "/media/user/data/agenthle/engineering/cailian_road_highway_alignment_2/base/output/alignment.FCStd",
   "/media/user/data/agenthle/engineering/cailian_road_highway_alignment_2/base/output/alignment_metrics.tsv",

@@ -7,7 +7,7 @@
 # RDKit evaluator environment from the v1.1 reference archive, which only verification
 # receives. v1.1 scored in the VM the agent had used, so verification is shared here too.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = ['E:\agenthle\physical_sciences\ketcher_smiles_reproduction\7yy\output\submission.smi']
 
 [task]
@@ -20,7 +20,7 @@ network_justification = "The instruction has the agent open the online Ketcher w
 
 [environment]
 os = "windows"
-vm_base = "ghcr.io/agentslastexam/vm-windows10-base:0.1.3"
+image = "ghcr.io/agentslastexam/vm-windows10-base:0.1.3"
 cpus = 4
 memory_mb = 15360
 

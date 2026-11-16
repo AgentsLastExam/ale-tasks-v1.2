@@ -6,7 +6,7 @@
 # output files, out of the agent's reach, so verification is separate here too: with sudo
 # the agent could otherwise change the interpreter that scores it.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = [
   "/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output/results.json",
   "/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output/exercise_boundary_tier2.npy",

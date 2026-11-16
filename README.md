@@ -1,7 +1,7 @@
 # ALE Tasks: 152
 
 The Agents' Last Exam Tasks for ALE, in ALE's `task.toml` format
-(`schema_version = "1.4+ale.1"`): Harbor's Task layout and fields, with ALE's additions in the
+(`schema_version = "0.2.0"`): Harbor's Task layout and fields, with ALE's additions in the
 Harbor tables they configure. Each folder below `tasks/` is one complete, independent Task.
 [ale-tasks-base](https://github.com/AgentsLastExam/ale-tasks-base) has examples to start from.
 
@@ -20,8 +20,8 @@ tasks/<path>/
 ├── task.toml
 ├── instruction.md
 ├── environment/
-│   ├── Dockerfile              # container or Linux VM image ([environment].vm); context
-│   │                           # environment/ without setup/
+│   ├── Dockerfile              # container image; context environment/ without setup/
+│   ├── build.sh                # or a VM image built on [environment].image, same context
 │   └── setup/setup.sh          # optional per-episode initialization
 ├── tests/
 │   ├── test.sh

@@ -13,7 +13,7 @@
 # Partial credit is deliberate. "Reading works and editing does not" is the finding this
 # task exists to produce, and a single pass/fail would throw it away.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = ["/home/user/output"]
 
 [task]

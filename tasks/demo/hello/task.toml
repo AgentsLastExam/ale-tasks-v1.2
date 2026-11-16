@@ -3,7 +3,7 @@
 # Self-contained on purpose — no assets. It is the thing a new author copies, so every
 # line in it has to be one they need.
 
-schema_version = "1.4+ale.1"
+schema_version = "0.2.0"
 artifacts = ["/home/user/output"]
 
 [task]
