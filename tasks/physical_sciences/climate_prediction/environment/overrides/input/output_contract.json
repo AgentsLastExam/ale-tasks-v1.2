@@ -1,0 +1,86 @@
+{
+  "required_outputs": [
+    "processed/train_inputs.npy",
+    "processed/train_outputs.npy",
+    "processed/test_inputs.npy",
+    "processed/metadata.json",
+    "processed/test_predictions.npy",
+    "submissions/kaggle_submission.csv"
+  ],
+  "optional_outputs": [
+    "train.py",
+    "model.ckpt",
+    "notes.md"
+  ],
+  "tensor_shapes": {
+    "processed/train_inputs.npy": [
+      3063,
+      5,
+      48,
+      72
+    ],
+    "processed/train_outputs.npy": [
+      3063,
+      2,
+      48,
+      72
+    ],
+    "processed/test_inputs.npy": [
+      120,
+      5,
+      48,
+      72
+    ],
+    "processed/test_predictions.npy": [
+      120,
+      2,
+      48,
+      72
+    ]
+  },
+  "tensor_axes": [
+    "sample",
+    "channel",
+    "y",
+    "x"
+  ],
+  "input_channel_order": [
+    "CO2",
+    "SO2",
+    "CH4",
+    "BC",
+    "rsdt"
+  ],
+  "output_channel_order": [
+    "tas",
+    "pr"
+  ],
+  "test_predictions_shape": [
+    120,
+    2,
+    48,
+    72
+  ],
+  "csv_columns": [
+    "ID",
+    "Prediction"
+  ],
+  "csv_row_count": 829440,
+  "csv_id_template": "t{month:03d}_{variable}_{lat:.2f}_{lon:.2f}",
+  "csv_row_order": [
+    "month",
+    "variable",
+    "y",
+    "x"
+  ],
+  "csv_variable_order": [
+    "tas",
+    "pr"
+  ],
+  "csv_coordinate_rounding_decimals": 2,
+  "csv_prediction_decimals": 6,
+  "csv_examples": {
+    "first_id": "t000_tas_-88.59_1.88",
+    "last_id": "t119_pr_88.59_356.88"
+  }
+}

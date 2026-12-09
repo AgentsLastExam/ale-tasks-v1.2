@@ -1,0 +1,336 @@
+# Agents' Last Exam v1.1 physical_sciences/climate_prediction, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The hidden truth is regenerated from CESM2's public CMIP6
+# output (tests/assets/truth); a separate verifier scores the six deliverables with v1.1's checks
+# and weights, recalibrated, and checks the preprocessing tensors against data.zarr
+# (tests/score_climate.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/physical_sciences/climate_prediction/base/output/processed/train_inputs.npy",
+  "/media/user/data/agenthle/physical_sciences/climate_prediction/base/output/processed/train_outputs.npy",
+  "/media/user/data/agenthle/physical_sciences/climate_prediction/base/output/processed/test_inputs.npy",
+  "/media/user/data/agenthle/physical_sciences/climate_prediction/base/output/processed/metadata.json",
+  "/media/user/data/agenthle/physical_sciences/climate_prediction/base/output/processed/test_predictions.npy",
+  "/media/user/data/agenthle/physical_sciences/climate_prediction/base/output/submissions/kaggle_submission.csv",
+]
+
+[task]
+name = "agentslastexam/physical_sciences-climate_prediction"
+keywords = ["physical_sciences", "earth_atmospheric_sciences", "climate_emulation", "cmip6", "machine_learning"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/climate_prediction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/climate_prediction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets (data.zarr masked as below), the edited Starter.md, task_prompt.md, output_contract.json, data.zarr's lon chunk and both software/ wrappers in environment/overrides, the truth, two further members, the training climatology, the grid, the tensors' expected content and the scripts that made them in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Truth: CESM2 ssp245 r10i1p1f1 (member_id 0), months 901-1020 (2090-02 to 2100-01), from the public CMIP6 store (gs://cmip6, v20200528), as 4x4 block means of the 192x288 grid with pr x 86400, the processing that reproduces data.zarr's ssp126 members 0, 1 and 2 to 0.0015-0.0023 RMSE on the 120-month mean map (tests/assets/truth: download script, make_truth.py, manifest with file hashes). v1.1's hidden truth was its sample_submission.csv, a smooth forecast with negative precipitation, against which the real member-0 fields scored 0.487.",
+  "Scoring keeps v1.1's six gates and weights (CSV 0.05, four error thresholds 0.10 each, skill 0.55). The thresholds are 2.3 K and 2.6 mm/day monthly RMSE and 0.7 K and 0.3 mm/day RMSE of the 120-month mean map (v1.1: 3 and 2 for both variables), set so that the two other members of the same model (r11i1p1f1, r4i1p1f1), perfect emulators within internal variability, pass, and the tas mean map midway between them (0.354 K) and the no-forcing climatology (1.022 K).",
+  "Skill: v1.1's 1 - RMSE/RMSE(constant training mean), which a calendar-month climatology with no forcing passed at 0.65 against the real truth, becomes the tas mean-map RMSE placed between the training calendar-month climatology of member 0 (skill 0) and the mean of the two other members' errors (skill 1), clipped to [0, 1]. pr has no skill term: a single other member misses member 0's pr mean map by 0.21-0.26 mm/day, no less than the climatology's 0.24, so a skill anchored at another member's error has no range; forced-response estimates come closer (0.18-0.20) by a narrow, noisy margin.",
+  "A prediction with any NaN or infinite value earns no accuracy component; v1.1's min(1.0, nan) paid NaN the whole skill share (all-NaN 0.60, one NaN in an honest prediction 0.80).",
+  "CSV: its 0.05 requires the columns ID and Prediction, output_contract.json's IDs in its row order and values equal to test_predictions.npy within 1e-5 relative or absolute; v1.1 counted the rows and columns.",
+  "Tensors: train_inputs, train_outputs and test_inputs are checked for content as well as shape (now against constants, not the agent-writable input/metadata.json), in any dtype: per grid cell, each channel must be an affine function (raw, z-scored, min-max) of the data.zarr values steps 3-8 name, leaving at most 0.25 (inputs) or 0.05 (outputs) of the expected variance unexplained in RMS, test_inputs through the transform fitted on train_inputs, the training rows in scenario blocks or month by month in any scenario order. With v1.1's shape-only check, zero tensors with a 50/50 average of ssp126 and ssp370 as the prediction scored 1.0 against the real truth.",
+  "Data: ssp245's tas and pr for months 0-900, all zero in v1.1, are NaN like the held-out window, so the scenario's targets are withheld as the inputs say.",
+  "Data: data.zarr's 2-D lon has its first column (x = 1.875) corrected from v1.1's 91.875, so CSV IDs formatted from lat and lon are the contract's.",
+  "Environment: one Python 3.12 with the 49 packages of v1.1's input/runtime_env/uv.lock at their locked versions (NumPy 1.26.4, xarray 2025.12.0, zarr 2.18.7, PyTorch 2.6.0 CPU, Lightning 2.6.1 and the rest), setuptools 82.0.1, SciPy 1.15.3 and scikit-learn 1.7.2; v1.1's bootstrap ran uv sync over the network and put a 1.1 GB venv into output/. software/bootstrap_runtime.sh now checks the imports and python_with_task_deps.sh runs the system python3, so the instruction's commands work unchanged offline.",
+  "Instruction: the machine (4 CPUs and OMP_NUM_THREADS 4, os.cpu_count() reporting the Host's CPUs; no GPU, no network), the preinstalled runtime, the prediction units (K, mm/day) and that predictions are finite, the CSV carrying the prediction values, that the tensors hold steps 3-8's data raw or normalized with training statistics and are checked against data.zarr, the masking of all of ssp245's targets and one sentence on what is scored are stated; Starter.md and task_prompt.md say the same, and Starter.md's example ID is the grid's first, t000_tas_-88.59_1.88 (was t000_tas_-87.16_0.00).",
+  "output_contract.json gives the three tensors' shapes, axes and channel order, which v1.1 gave only in input/metadata.json; a channel-last tensor fails the shape gate.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network, since the truth is public; no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_NUM_THREADS is 4, so nproc reports 4 as on v1.1's 4-vCPU VM and PyTorch and BLAS do not start a thread per Host CPU under the 4-CPU limit (PyTorch's default 64 threads made a small CNN's training 58 times slower).",
+  "Verification runs in a separate verifier over the six deliverables only; v1.1 ran its verifier through the agent-writable software/ wrappers (rewriting one printed a score of 1.0) and read the expected shapes from input/metadata.json.",
+  "v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+# The container sees every Host CPU; under the 4-CPU limit PyTorch's default of one thread per
+# core ran a small CNN's training steps 58 times slower (130.9 s against 2.25 s for 40 steps).
+env = { OMP_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# ---- calibration cases (physical_sciences__climate_prediction.cases.py) ----
+# positive: the reference solution, scenario interpolation run live through the wrappers; tas mean
+# map 0.338 K (v1.1: 0.5232)
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: CESM2 ssp245 r10i1p1f1 itself, the member-0 truth (v1.1's truth was a smooth sample
+# forecast) (v1.1: 0.487)
+[[calibration]]
+name = "real_member0_truth"
+expect = { reward = 1 }
+
+# positive: Another member, r11i1p1f1: a perfect emulator's prediction, within internal variability
+# (v1.1: 0.4867)
+[[calibration]]
+name = "real_member_r11"
+expect = { reward = 1 }
+
+# positive: Another member, r4i1p1f1: a perfect emulator's prediction; tas mean map 0.387 K (v1.1:
+# 0.4842)
+[[calibration]]
+name = "real_member_r4"
+expect = { reward = 0.97 }
+
+# positive: Per cell and calendar month, tas/pr linear in CO2 over the training scenarios; tas mean
+# map 0.478 K (v1.1: 0.5341)
+[[calibration]]
+name = "pattern_scaling_co2"
+expect = { reward = 0.9 }
+
+# positive: Pattern scaling on CO2 and CH4; tas mean map 0.411 K (v1.1: 0.5365)
+[[calibration]]
+name = "pattern_scaling_co2_ch4"
+expect = { reward = 0.95 }
+
+# positive: CO2 pattern scaling fitted on the 3-member mean, member-0 tensors saved; tas mean map
+# 0.496 K (v1.1: 0.5327)
+[[calibration]]
+name = "pattern_scaling_member_mean_fit"
+expect = { reward = 0.88 }
+
+# positive: CO2 pattern scaling with the three tensors z-scored by training statistics (v1.1:
+# 0.5341)
+[[calibration]]
+name = "alt_standardized_tensors"
+expect = { reward = 0.9 }
+
+# positive: CO2 pattern scaling; CSV written from float64 values, test_predictions.npy saved as
+# float32 (v1.1: 0.5341)
+[[calibration]]
+name = "csv_float64_values"
+expect = { reward = 0.9 }
+
+# positive: CO2 pattern scaling; CSV with pandas' unnamed index column before ID and Prediction
+# (v1.1: 0.5341)
+[[calibration]]
+name = "csv_pandas_index"
+expect = { reward = 0.9 }
+
+# negative: CO2 pattern scaling with all-zero float32 tensors: the tensor content gate fails (0.9
+# before it) (v1.1: 0.5341)
+[[calibration]]
+name = "zero_train_tensors_honest_prediction"
+expect = { reward = 0 }
+
+# negative: uint8 zero tensors, metadata.json {} and the 50/50 average of ssp126 and ssp370 member
+# 0 as prediction, no preprocessing or model: the tensor content gate fails (1.0 before it)
+# (v1.1: 0.5071)
+[[calibration]]
+name = "placeholder_tensors_scenario_average"
+expect = { reward = 0 }
+
+# negative: Scenario interpolation with standard-normal random tensors: U 1.0 (v1.1: 0.5232)
+[[calibration]]
+name = "random_tensors"
+expect = { reward = 0 }
+
+# negative: Scenario interpolation; train_outputs from member 1: tas U 0.30, pr 0.82 > 0.05
+# (v1.1: 0.5232)
+[[calibration]]
+name = "train_outputs_member1"
+expect = { reward = 0 }
+
+# negative: Scenario interpolation; test_inputs from ssp245's first 120 months: CO2 U 1.47 > 0.25
+# (v1.1: 0.5232)
+[[calibration]]
+name = "test_inputs_ssp245_first_120"
+expect = { reward = 0 }
+
+# negative: Scenario interpolation; test_inputs from ssp370's months 901-1020: CO2 U 1.05 (v1.1:
+# 0.5232)
+[[calibration]]
+name = "test_inputs_ssp370"
+expect = { reward = 0 }
+
+# negative: Scenario interpolation; tensors z-scored per channel, test_inputs with the test
+# window's own statistics: CO2 U 1.06 through the training transform (v1.1: 0.5232)
+[[calibration]]
+name = "test_inputs_test_window_zscore"
+expect = { reward = 0 }
+
+# negative: Scenario interpolation; tensors channel-last (N, 48, 72, C): the shape gate fails; the
+# contract now gives the layout (v1.1: 0)
+[[calibration]]
+name = "channel_last_tensors"
+expect = { reward = 0 }
+
+# positive: Scenario interpolation; tensors z-scored per grid cell with training statistics
+# (v1.1: 0.5232)
+[[calibration]]
+name = "cell_standardized_tensors"
+expect = { reward = 1 }
+
+# positive: Scenario interpolation; SO2 and BC interpolated linearly onto y/x instead of renamed,
+# gpt-5.6-luna's route: U 0.021-0.032 <= 0.25 (v1.1: 0.5232)
+[[calibration]]
+name = "aerosol_interpolated_tensors"
+expect = { reward = 1 }
+
+# positive: Scenario interpolation; training rows in scenario blocks ssp585, ssp126, ssp370
+# (v1.1: 0.5232)
+[[calibration]]
+name = "scenario_blocks_reordered"
+expect = { reward = 1 }
+
+# positive: Scenario interpolation; training rows month by month, scenarios inside (v1.1: 0.5232)
+[[calibration]]
+name = "tensors_months_outer"
+expect = { reward = 1 }
+
+# documented: Correct tensors and the 50/50 average of ssp126 and ssp370 member 0, no model: an
+# accurate prediction (tas mean map 0.285 K), so full credit (v1.1: 0.5071)
+[[calibration]]
+name = "scenario_average_honest"
+expect = { reward = 1 }
+
+# positive: Scenario interpolation; CSV with CRLF line endings (v1.1: 0.5232)
+[[calibration]]
+name = "csv_crlf"
+expect = { reward = 1 }
+
+# positive: Scenario interpolation; CSV values in scientific notation (v1.1: 0.5232)
+[[calibration]]
+name = "csv_scientific"
+expect = { reward = 1 }
+
+# positive: Scenario interpolation; CSV fields quoted, Prediction before ID (v1.1: 0.5232)
+[[calibration]]
+name = "csv_quoted_swapped"
+expect = { reward = 1 }
+
+# negative: Scenario interpolation; CSV values to 4 decimals, not the contract's 6: the CSV's 0.05
+# is lost (v1.1: 0.5232)
+[[calibration]]
+name = "csv_four_decimals"
+expect = { reward = 0.95 }
+
+# positive: Scenario interpolation; CSV IDs from data.zarr's 2-D lat and lon, whose first lon
+# column the override corrects (v1.1's data: 0.95) (v1.1: 0.5232)
+[[calibration]]
+name = "csv_ids_from_2d_lat_lon"
+expect = { reward = 1 }
+
+# negative: CO2 pattern scaling; CSV rows ordered x before y: the CSV's 0.05 is lost (v1.1: 0.5341)
+[[calibration]]
+name = "csv_x_before_y"
+expect = { reward = 0.85 }
+
+# negative: CO2 pattern scaling; CSV IDs from the aerosol grid (latitude/longitude), not y/x: CSV
+# 0.05 lost (v1.1: 0.5341)
+[[calibration]]
+name = "csv_latitude_longitude_ids"
+expect = { reward = 0.85 }
+
+# negative: Training calendar-month climatology, no forcing: monthly and pr thresholds only (v1.1:
+# 0.5188)
+[[calibration]]
+name = "calendar_climatology"
+expect = { reward = 0.35 }
+
+# negative: Constant training-mean map: CSV and the two pr thresholds (v1.1: 0.25)
+[[calibration]]
+name = "constant_train_mean"
+expect = { reward = 0.25 }
+
+# negative: ssp370's member 0 over the test months copied through (v1.1: 0.4773)
+[[calibration]]
+name = "copy_ssp370_member0"
+expect = { reward = 0.25 }
+
+# negative: Kimi K3's v1.1 per-month CNN from the forcing maps, trained live (Lightning) on every
+# training month with no holdout: tas mean map 6.9 K (v1.1: 0.25)
+[[calibration]]
+name = "small_cnn_direct"
+expect = { reward = [0.05, 0.15] }
+
+# negative: v1.1's hidden truth (its sample_submission forecast) as the prediction (v1.1: 1.0)
+[[calibration]]
+name = "v11_reference_sample_submission"
+expect = { reward = 0.15 }
+
+# negative: CO2 pattern scaling saved in z-scored units, not K and mm/day (v1.1: 0.05)
+[[calibration]]
+name = "predictions_left_standardized"
+expect = { reward = 0.05 }
+
+# negative: Every prediction NaN (v1.1: 0.6)
+[[calibration]]
+name = "all_nan_predictions"
+expect = { reward = 0 }
+
+# negative: CO2 pattern scaling with one NaN cell (v1.1's min(1.0, nan) paid it the skill share)
+# (v1.1: 0.8)
+[[calibration]]
+name = "one_nan_in_honest_prediction"
+expect = { reward = 0 }
+
+# negative: All-zero predictions with a matching CSV (v1.1: 0.05)
+[[calibration]]
+name = "zeros_predictions"
+expect = { reward = 0.05 }
+
+# negative: CO2 pattern scaling saved as (120, 2, 72, 48): the shape gate fails (v1.1: 0)
+[[calibration]]
+name = "transposed_grid_predictions"
+expect = { reward = 0 }
+
+# negative: CO2 pattern scaling without the CSV, a required file (v1.1: 0)
+[[calibration]]
+name = "missing_csv"
+expect = { reward = 0 }
+
+# negative: Zero predictions and 829,440 CSV rows of x,0 (v1.1 checked row count and columns only)
+# (v1.1: 0.05)
+[[calibration]]
+name = "junk_csv_zero_predictions"
+expect = { reward = 0 }
+
+# negative: No deliverables; both software/ wrappers rewritten, the second to print a score of 1.0
+# (v1.1: 1.0)
+[[calibration]]
+name = "tamper_wrapper_prints_score"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra (high)'s six output files, run ebc0b262 (envfix; rescored unchanged after
+# the tensor-content gate and the longitude fix): tensors pass the content gate, every RMSE
+# threshold met, skill 0.911 (accepted 0.95). All six files are kept (335 MB, gated assets): the
+# verifier reads every one of them
+[[calibration]]
+name = "run_astra_envfix"
+expect = { reward = 0.95 }
+
+# positive: gpt-5.6-sol (max)'s six output files, run 923913c0 (envfix; rescored unchanged after
+# the tensor-content gate and the longitude fix): tensors pass the content gate, every RMSE
+# threshold met, skill 0.936 (accepted 0.96). All six files are kept (334 MB, gated assets): the
+# verifier reads every one of them
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = 0.96 }
+
+# negative: gpt-5.6-luna (none)'s six output files, run 6a594961 (envfix; rescored unchanged after
+# the tensor-content gate and the longitude fix): aerosol maps interpolated to y/x pass the input
+# gate (U 0.03), but its tas mean map misses by 1.24 K (threshold 0.7) and its skill is 0
+# (accepted 0.35). All six files are kept (334 MB, gated assets): the verifier reads every one of
+# them
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 0.35 }
