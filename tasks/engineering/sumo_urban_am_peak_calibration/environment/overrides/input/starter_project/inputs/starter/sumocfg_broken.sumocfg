@@ -1,0 +1,20 @@
+<configuration>
+  <input>
+    <net-file value="../network/starter.net.xml"/>
+    <route-files value="routes_broken.rou.xml"/>
+    <!-- BUG: the option is misspelled (typo: 'aditional-files' vs 'additional-files').
+         SUMO 1.26 rejects the unknown option and does not start, and the
+         vtypes / tlsLogic files are never loaded. The task calls for the agent to spot this. -->
+    <aditional-files value="vtypes_arterial_wrong.add.xml,tlsLogic_broken.add.xml"/>
+  </input>
+  <time>
+    <begin value="0"/>
+    <end value="3600"/>
+  </time>
+  <output>
+    <tripinfo-output value="tripinfo.out.xml"/>
+  </output>
+  <report>
+    <no-step-log value="true"/>
+  </report>
+</configuration>
