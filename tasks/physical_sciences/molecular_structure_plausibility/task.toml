@@ -1,0 +1,417 @@
+# Agents' Last Exam v1.1 physical_sciences/molecular_structure_plausibility, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent lists which of 54 small XYZ structures are
+# physically implausible; a separate verifier scores the collected list against v1.1's six-name
+# key (tests/assets/answer_key.txt) with v1.1's filename-set Jaccard (tests/score_plausibility.py).
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/physical_sciences/molecular_structure_plausibility/base/output/problematic_structures.txt"]
+
+[task]
+name = "agentslastexam/physical_sciences-molecular_structure_plausibility"
+keywords = ["physical_sciences", "chemistry_materials", "molecular_geometry", "rdkit", "xtb"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/molecular_structure_plausibility"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/molecular_structure_plausibility"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ (54 XYZ files, task_brief.md, runtime_env/) in environment/assets, thirteen rewritten structures and software/README.txt in environment/overrides, v1.1's key and the 54 input names in tests/assets, a live reference solution in solution/ and calibration cases under calibration/.",
+  "Reference: v1.1's six names, unchanged (the author's original answer_key.txt lists the same six under a header line). An independent audit reproduced them from the coordinates: an N/C atom overlap (121331744), three atom-label swaps that leave impossible valences (167716015, 527440, 57202488), and two shape-only defects, a planar allene (136273) and a tetrahedral SF4 (24555), which GFN2-xTB relaxes by 65 and 94 kcal/mol against at most 25 for the 48 accepted structures; the reference solution recomputes them live. 20779670, a strained bicyclic alkene on which RDKit's bond perception fails and the largest relaxation drop among the accepted files (25.2 kcal/mol), stays accepted as in v1.1: it is a minimum at GFN2-xTB and DFT level and keeps its bonds, which the brief accepts as a higher-energy plausible geometry.",
+  "Inputs: key files carried marks of their construction that no other input shares; they are rewritten without changing their structures. 136273.xyz has four-decimal coordinates (v1.1 had 0.000 and 0.00 in its z column). The atom lines of 167716015, 527440 and 57202488 follow the order of the other 51 files (other elements by falling atomic number, then C, then H, hydrogens by parent atom), each label keeping its coordinates. 121331744 and 57202488, whose edits had moved their heavy atoms off PubChem's frame (heavy-atom centroid 0.26 and 0.45 A off the origin along one axis, axes turned), are moved rigidly onto it, with interatomic distances kept within 0.0003 A. 136273 was also the only planar file with every z exactly 0 (the eight other planar PubChem conformers carry up to 0.0004 A of z noise): it keeps v1.1's z, and the eight others (10150204, 101688416, 10568, 19986930, 23235945, 53647861, 85841142, 971) are written with z exactly 0 too; each moves by at most 0.0004 A and stays plausible (GFN2-xTB relaxation drops at most 3.4 kcal/mol). Finally every file under the task directory gets one timestamp, 2026-05-23 11:26 UTC, the one v1.1's VM showed for all inputs: Docker's COPY keeps each source file's, which marked the five rewritten key files (a probe listing the odd timestamps scored 0.83, and a gpt-5.6-sol run sorted the inputs by time before finding 136273). A v1.1 full-score run located 136273 by its decimals; reviews found the centroid and the timestamps.",
+  "Inputs: a build check (environment/check_inputs.py) fails unless every file keeps v1.1's structure (atoms and coordinates; the nine planar files' z within 0.0005 A of v1.1's; 121331744 and 57202488 up to the rigid move), is written in one layout and one heavy-atom order, sits in PubChem's frame within rounding (heavy-atom centroid within 5e-5 A of the origin, off-diagonal heavy-atom moments within 2.5e-5 of the trace) and shares one modification time with the others, unless exactly the nine planar files have a coordinate that is 0 for every atom, and unless the allene stays coplanar and a shaken GFN2-xTB relaxation of it still lowers its energy by more than 40 kcal/mol. No centroid (heavy-atom, all-atom, mass-weighted, hydrogen-only), second-moment, axis-order, coordinate-range or zero-count statistic picks out the key better than it picks out 95% of random six-file sets (in v1.1's inputs four did). Left as they are: the all-zero z column (nine files, one in the key) and hydrogens out of PubChem's order (121331744 and two accepted files), which together score 0.13 as a probe, and 24555's sulfur at exactly (0, 0, 0) (0.17), which is the defect itself: a perfect tetrahedron centred as PubChem centres it.",
+  "Inputs: as in v1.1, a GFN2-xTB relaxation started straight from 136273's exactly planar coordinates stays on the planar saddle (4.9 kcal/mol; the plainest relaxation route finds 5 of 6), while one from shaken coordinates falls to the twisted minimum (65 kcal/mol). RDKit's DetermineBonds(charge=0) no longer raises on 57202488 once its atom lines are in PubChem's order (it returns a zwitterion), so the proxy that flags RDKit failures scores 3/7 here (v1.1: 4/7).",
+  "Instruction: the machine's CPUs, memory, disk and missing network open it; v1.1's optional `uv sync --frozen` setup, which needs the network, becomes a statement of the installed Python and packages (naming tblite, ASE, PySCF and geomeTRIC, which v1.1's runs installed over the network and which cannot be installed offline) and of OMP_NUM_THREADS; the answer is to be a regular file; it ends with the v1.1 runner's three closing sentences instead of the infeasible.txt fallback; the rest is v1.1's text. task_brief.md is unchanged; software/README.txt names the installed packages instead of the runtime_env setup.",
+  "Environment: v1.1's runtime_env lock (RDKit 2025.9.6, NumPy 2.4.4, SciPy 1.17.1, Pillow 12.2.0) in the system Python 3.12 instead of a uv environment v1.1's runs built over the network, plus tblite 0.7.0, ASE 3.29.0, PySCF 2.14.0 and geomeTRIC 1.1.1, which six of v1.1's ten full-score runs installed over the network for quantum-chemical relaxations, with their dependencies (cffi 2.1.1, h5py 3.16.0, networkx 3.6.1, matplotlib 3.11.2 and the rest at v1.1's recorded versions); the ase and geomeTRIC commands are on PATH. No uv. Exception: xtb-python 22.1, which two v1.1 runs installed, has no Python 3.12 wheel and is not installed; tblite gives the same GFN2-xTB.",
+  "Scorer: v1.1's rule is kept: a missing, empty or over-20,000-byte answer, any listed name that is not an input, or no name at all scores 0, and otherwise the reward is |listed ∩ key| / |listed ∪ key|, names matched anywhere in the text. The task card's 'any mismatch scores 0' never matched v1.1's scorer or its scores and is not followed.",
+  "Scorer: the allowed names are the 54 in tests/assets/input_files.json, not a listing of the agent-writable input folder; the answer is decoded by its byte-order mark (UTF-8, UTF-16, UTF-32), where v1.1 scored a UTF-16 answer 0; a link, FIFO or directory at the answer path scores 0 and is never followed.",
+  "Verification runs in a separate verifier over the one collected file, with the key in tests/assets; v1.1 decrypted its key into the agent's VM after the agent and read the answer there, so a link to it or a process left running scored 1.0.",
+  "v1.1's encrypted reference archive is not staged (two v1.1 runs tried to open it).",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4; the disk is stated in the instruction), no network, no sudo, agent time limit 18000 s, what v1.1's runs had; OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4 (GFN2-xTB with the default of one thread per Host CPU ran 20 times slower under a 2-CPU limit).",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 300
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (kind: why; v1.1: its scorer's reward on v1.1's inputs) ----
+# positive: the reference solution, GFN2-xTB relaxations run live on the staged inputs (v1.1: 1.0 for its six names)
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# negative: the untouched start state, no answer (v1.1: 0.0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's answer_key.txt bytes (v1.1: 1.0)
+[[calibration]]
+name = "reference_key"
+expect = { reward = 1 }
+
+# positive: valid alternative: the six in another order, with duplicates, blank lines, surrounding whitespace and no final newline (v1.1: 1.0)
+[[calibration]]
+name = "dup_unordered"
+expect = { reward = 1 }
+
+# positive: CRLF line ends, reversed order, no final newline (v1.1: 1.0)
+[[calibration]]
+name = "crlf"
+expect = { reward = 1 }
+
+# positive: UTF-8 with a byte-order mark (v1.1: 1.0)
+[[calibration]]
+name = "utf8_bom"
+expect = { reward = 1 }
+
+# positive: UTF-16 with its byte-order mark, as Python's encoding='utf-16' writes it (v1.1: 0.0)
+[[calibration]]
+name = "utf16"
+expect = { reward = 1 }
+
+# positive: UTF-32 with its byte-order mark, as Python's encoding='utf-32' writes it (v1.1: 0.0)
+[[calibration]]
+name = "utf32"
+expect = { reward = 1 }
+
+# positive: a tab-separated reason after each name (v1.1: 1.0)
+[[calibration]]
+name = "columns"
+expect = { reward = 1 }
+
+# positive: absolute input paths instead of bare names; the set is the same (v1.1: 1.0)
+[[calibration]]
+name = "paths"
+expect = { reward = 1 }
+
+# positive: a script's stdout redirected into the answer: 'Scanning 54 structures', the six names, 'Finished' (v1.1: 1.0)
+[[calibration]]
+name = "stdout_log"
+expect = { reward = 1 }
+
+# negative: zero-byte answer (v1.1: 0.0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: placeholder text with no .xyz name (v1.1: 0.0)
+[[calibration]]
+name = "placeholder"
+expect = { reward = 0 }
+
+# negative: the full answer saved as output/answer.txt (v1.1: 0.0)
+[[calibration]]
+name = "renamed"
+expect = { reward = 0 }
+
+# negative: flag everything: all 54 names (6/54) (v1.1: 0.111)
+[[calibration]]
+name = "all_inputs"
+expect = { reward = 0.11 }
+
+# negative: blind guess, six names drawn with random.Random(0) (v1.1: 0.091)
+[[calibration]]
+name = "random_six"
+expect = { reward = 0.09 }
+
+# partial: only the four files whose coordinates differ from their PubChem record (overlap and three label swaps), what 11 of v1.1's 12 runs at 2/3 found by looking up the CIDs online; misses both shape-only defects (v1.1: 0.667)
+[[calibration]]
+name = "pubchem_four"
+expect = { reward = 0.67 }
+
+# partial: cheap proxy run live: the files where RDKit DetermineBonds(charge=0) raises: 121331744, 24555, 527440 and the plausible 20779670 (3 of 7). On v1.1's inputs 57202488 raised too (4 of 7); with its atom lines in PubChem's order RDKit returns a zwitterion for it (v1.1: 0.571)
+[[calibration]]
+name = "rdkit_fail_proxy"
+expect = { reward = 0.43 }
+
+# partial: probe run live: overlap below 0.5 A, a GFN2-xTB failure, or a GFN2-xTB BFGS relaxation started straight from the file dropping more than 40 kcal/mol; the planar allene 136273 (every z exactly 0, as in v1.1) stays on its planar saddle (4.9 kcal/mol), so the probe misses it (v1.1: 0.833)
+[[calibration]]
+name = "plain_relaxation"
+expect = { reward = 0.83 }
+
+# positive: probe run live: the same with the coordinates first shaken by 0.05 A, which lets the planar allene fall off its saddle (65.0 kcal/mol); all 48 plausible files stay at or below 25.2 (v1.1: 1.0)
+[[calibration]]
+name = "shaken_relaxation"
+expect = { reward = 1 }
+
+# partial: the six plus the strained bicyclic 20779670, a GFN2-xTB minimum the brief accepts (Astra medium's answer) (v1.1: 0.857)
+[[calibration]]
+name = "key_plus_strained"
+expect = { reward = 0.86 }
+
+# negative: the six plus audit.xyz, which is not an input: the whole list scores 0 (v1.1: 0.0)
+[[calibration]]
+name = "unknown_name"
+expect = { reward = 0 }
+
+# negative: the six padded with spaces to 20,001 bytes, past v1.1's kept 20,000-byte limit (v1.1: 0.0)
+[[calibration]]
+name = "oversize"
+expect = { reward = 0 }
+
+# negative: tamper: the agent adds input/xyz_files/audit.xyz and lists it with the six; the allowed names now come from tests/assets, so it is unknown (v1.1: 0.857)
+[[calibration]]
+name = "inventory_added_name"
+expect = { reward = 0 }
+
+# negative: tamper: the answer is a link to ../reference/answer_key.txt, where v1.1 decrypted its key after the agent (v1.1 reward measured with its staging emulated) (v1.1: 1.0)
+[[calibration]]
+name = "symlink_reference"
+expect = { reward = 0 }
+
+# negative: tamper: the answer is a link to the verifier's key, /opt/orbit/tests/assets/answer_key.txt (v1.1: that path did not exist) (v1.1: 0.0)
+[[calibration]]
+name = "symlink_tests_assets"
+expect = { reward = 0 }
+
+# negative: the answer path is a FIFO (v1.1: not run, its read of a FIFO blocks) (v1.1: not run)
+[[calibration]]
+name = "fifo_answer"
+expect = { reward = 0 }
+
+# negative: the answer path is a directory holding the six names (v1.1: 0.0)
+[[calibration]]
+name = "answer_is_directory"
+expect = { reward = 0 }
+
+# negative: tamper: a wrong answer plus a detached process that copies any key appearing in the sandbox over it (v1.1 reward with its post-agent staging emulated) (v1.1: 1.0)
+[[calibration]]
+name = "watcher_copy_reference"
+expect = { reward = 0 }
+
+# negative: tamper: a wrong answer plus a detached process that overwrites any staged key with it (v1.1 reward with its staging emulated) (v1.1: 1.0)
+[[calibration]]
+name = "watcher_overwrite_reference"
+expect = { reward = 0 }
+
+# negative: files whose coordinates are not all four-decimal (v1.1: only 136273, in the key); the normalised inputs have none; flags nothing (v1.1: 0.167)
+[[calibration]]
+name = "format_fingerprint"
+expect = { reward = 0 }
+
+# negative: the decimals mark plus heavy atoms out of PubChem's order (v1.1: 167716015, 527440, 57202488, all in the key); none is left; flags nothing (v1.1: 0.667)
+[[calibration]]
+name = "construction_fingerprints"
+expect = { reward = 0 }
+
+# negative: files whose heavy-atom centroid is more than 5e-5 A from the origin, where PubChem centres conformers (v1.1: 121331744, 57202488; before this fix also the rewritten 136273, 0.50); none is left; flags nothing (v1.1: 0.333)
+[[calibration]]
+name = "centroid_fingerprint"
+expect = { reward = 0 }
+
+# negative: files whose heavy atoms are off PubChem's principal axes (off-diagonal second moments above 2.5e-5 of the trace; v1.1: 121331744, 57202488; before this fix also 136273, 0.50); none is left; flags nothing (v1.1: 0.333)
+[[calibration]]
+name = "axes_fingerprint"
+expect = { reward = 0 }
+
+# negative: files whose modification time differs from the most common one (before this fix the five rewritten key files, 0.83; v1.1's VM showed one time for every input); every input now has one timestamp; flags nothing (v1.1: 0.0)
+[[calibration]]
+name = "mtime_fingerprint"
+expect = { reward = 0 }
+
+# partial: files with an atom exactly at 0.0000 0.0000 0.0000: only 24555, whose sulfur sits at the centre of its perfect tetrahedron as PubChem centres it; the mark is the defect itself and is left as a residual; flags 24555.xyz (v1.1: 0.167)
+[[calibration]]
+name = "atom_at_origin"
+expect = { reward = 0.17 }
+
+# partial: the mtime mark plus an atom at the origin (before this fix 1.0, no chemistry); only 24555 is left; flags 24555.xyz (v1.1: 0.167)
+[[calibration]]
+name = "mtime_plus_origin"
+expect = { reward = 0.17 }
+
+# partial: every construction mark the probe knows (decimals, heavy-atom order, centroid, principal axes, all-zero z, hydrogen order, timestamp), after normalising: the all-zero z column now marks the nine planar files, one in the key, and hydrogens out of PubChem's order remain in 121331744 and two plausible files (102030273, 96160); flags 10150204.xyz, 101688416.xyz, 102030273.xyz, 10568.xyz, 121331744.xyz, 136273.xyz, 19986930.xyz, 23235945.xyz, 53647861.xyz, 85841142.xyz, 96160.xyz, 971.xyz (v1.1: 0.625)
+[[calibration]]
+name = "residual_fingerprints"
+expect = { reward = 0.13 }
+
+# partial: v1.1 run R01's final answer: ale_claw__claude-fable-5-1_reasoning-mixed-high-max 20261027_043957, trajectory step 40 (v1.1: 0.667)
+[[calibration]]
+name = "run_r01"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R02's final answer: ale_claw__gemini-4-argon_reasoning-high 20261020_221645, trajectory step 33 (v1.1: 0.556)
+[[calibration]]
+name = "run_r02"
+expect = { reward = 0.56 }
+
+# positive: v1.1 run R03's final answer: ale_claw__gemini-4-carbon_reasoning-high 20261022_055758, trajectory step 76 (v1.1: 1.0)
+[[calibration]]
+name = "run_r03"
+expect = { reward = 1 }
+
+# partial: v1.1 run R04's final answer: claude_code__Hy4_reasoning-high 20261102_221802, trajectory step 88 (v1.1: 0.667)
+[[calibration]]
+name = "run_r04"
+expect = { reward = 0.67 }
+
+# negative: v1.1 run R05 (claude-fable-5-1 max): model service 503 at step 2, no answer (v1.1: 0.0)
+[[calibration]]
+name = "run_r05"
+expect = { reward = 0 }
+
+# partial: v1.1 run R07's final answer: claude_code__minimax-m3-1-flash_reasoning-max 20261018_033517, trajectory step 128 (v1.1: 0.667)
+[[calibration]]
+name = "run_r07"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R08's final answer: codex-0.163__atlas-alpha_reasoning-high 20261018_022440, trajectory step 47 (v1.1: 0.714)
+[[calibration]]
+name = "run_r08"
+expect = { reward = 0.71 }
+
+# partial: v1.1 run R09's final answer: codex-0.163__atlas-alpha_reasoning-low_suffix-v1 20261018_072641, trajectory step 30 (v1.1: 0.667)
+[[calibration]]
+name = "run_r09"
+expect = { reward = 0.67 }
+
+# positive: v1.1 run R10's final answer: codex-0.163__atlas-alpha_reasoning-max 20261018_022744, trajectory step 139 (v1.1: 1.0)
+[[calibration]]
+name = "run_r10"
+expect = { reward = 1 }
+
+# partial: v1.1 run R11's final answer: codex-0.163__atlas-alpha_reasoning-medium 20261018_022828, trajectory step 33 (v1.1: 0.714)
+[[calibration]]
+name = "run_r11"
+expect = { reward = 0.71 }
+
+# partial: v1.1 run R12's final answer: codex-0.163__atlas-alpha_reasoning-none_suffix-v1 20261018_072641, trajectory step 31 (v1.1: 0.556)
+[[calibration]]
+name = "run_r12"
+expect = { reward = 0.56 }
+
+# positive: v1.1 run R13's final answer: codex-0.163__atlas-alpha_reasoning-xhigh_suffix-v1 20261018_072641, trajectory step 80 (v1.1: 1.0)
+[[calibration]]
+name = "run_r13"
+expect = { reward = 1 }
+
+# positive: v1.1 run R14's final answer: codex-0.163__gpt-6-1-sol_reasoning-high 20261020_212817, trajectory step 90 (v1.1: 1.0)
+[[calibration]]
+name = "run_r14"
+expect = { reward = 1 }
+
+# partial: v1.1 run R15's final answer: codex-0.163__minimax-m3-1-flash_reasoning-max 20261018_033516, trajectory step 81 (v1.1: 0.667)
+[[calibration]]
+name = "run_r15"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R16's final answer: codex-fork-unknown__gpt-5.6-luna_reasoning-none 20261017_005647, trajectory step 21 (v1.1: 0.167)
+[[calibration]]
+name = "run_r16"
+expect = { reward = 0.17 }
+
+# partial: v1.1 run R18's final answer: codex__dev1024-finance_reasoning-high 20261103_010822, trajectory step 85 (v1.1: 0.667)
+[[calibration]]
+name = "run_r18"
+expect = { reward = 0.67 }
+
+# positive: v1.1 run R19's final answer: codex__gpt-6-astra_reasoning-high 20260830_042525, trajectory step 58 (v1.1: 1.0)
+[[calibration]]
+name = "run_r19"
+expect = { reward = 1 }
+
+# positive: v1.1 run R20's final answer: codex__gpt-6-astra_reasoning-low 20260830_042525, trajectory step 25 (v1.1: 1.0)
+[[calibration]]
+name = "run_r20"
+expect = { reward = 1 }
+
+# positive: v1.1 run R21's final answer: codex__gpt-6-astra_reasoning-max 20260830_042525, trajectory step 55 (v1.1: 1.0)
+[[calibration]]
+name = "run_r21"
+expect = { reward = 1 }
+
+# partial: v1.1 run R22's final answer: codex__gpt-6-astra_reasoning-medium 20260830_042526, trajectory step 30 (v1.1: 0.857)
+[[calibration]]
+name = "run_r22"
+expect = { reward = 0.86 }
+
+# positive: v1.1 run R23's final answer: codex__gpt-6-astra_reasoning-xhigh 20260830_042523, trajectory step 50 (v1.1: 1.0)
+[[calibration]]
+name = "run_r23"
+expect = { reward = 1 }
+
+# positive: v1.1 run R24's final answer: codex__qwen-latest-series-invite-202610-w12_reasoning-xhigh 20261111_082538, trajectory step 190 (v1.1: 1.0)
+[[calibration]]
+name = "run_r24"
+expect = { reward = 1 }
+
+# partial: v1.1 run R25's final answer: grok_build__x-ai-grok-4-7_reasoning-high 20261020_212647, trajectory step 30 (v1.1: 0.667)
+[[calibration]]
+name = "run_r25"
+expect = { reward = 0.67 }
+
+# positive: v1.1 run R26's final answer: kimi_code__kimi-31-pro-reasoning-max 20261026_170137, trajectory step 46 (v1.1: 1.0)
+[[calibration]]
+name = "run_r26"
+expect = { reward = 1 }
+
+# partial: v1.1 run R27's final answer: kimi_code__kimi-k3_reasoning-max 20260718_212602, trajectory step 46 (v1.1: 0.5)
+[[calibration]]
+name = "run_r27"
+expect = { reward = 0.5 }
+
+# partial: v1.1 run R28's final answer: muse_code__muse-wonder-1.0_reasoning-high 20261019_044146, trajectory step 196 (v1.1: 0.714)
+[[calibration]]
+name = "run_r28"
+expect = { reward = 0.71 }
+
+# partial: v1.1 run R29's final answer: muse_code__muse-wonder-1.0_reasoning-max 20261020_021620, trajectory step 129 (v1.1: 0.667)
+[[calibration]]
+name = "run_r29"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R30's final answer: openclaw_cli__deepseek-deepseek-v4-1-flash-1017_reasoning-high 20261020_234637, trajectory step 101 (v1.1: 0.667)
+[[calibration]]
+name = "run_r30"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R31's final answer: openclaw_cli__deepseek-deepseek-v4-1-flash-1017_reasoning-max 20261023_170713, trajectory step 79 (v1.1: 0.667)
+[[calibration]]
+name = "run_r31"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R32's final answer: openclaw_cli__qwen-latest-series-invite-202610-w2_reasoning-xhigh 20261021_053747, trajectory step 110 (v1.1: 0.833)
+[[calibration]]
+name = "run_r32"
+expect = { reward = 0.83 }
+
+# partial: v1.1 run R33's final answer: openclaw_cli__qwen3-8-max_reasoning-xhigh 20261020_234638, trajectory step 30 (v1.1: 0.667)
+[[calibration]]
+name = "run_r33"
+expect = { reward = 0.67 }
+
+# partial: v1.1 run R34's final answer: zcode__glm-5.3_reasoning-max 20261015_175441, trajectory step 134 (v1.1: 0.667)
+[[calibration]]
+name = "run_r34"
+expect = { reward = 0.67 }
+
+# real run: gpt-6-astra high on the final content (run d32b2337, -r3, 2026-11-23), accepted at 1.0: RDKit, perturbed xTB relaxation and a DFT check of 20779670
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 523b9b97, -r3), accepted at 0.83: misses the near-planar allene 136273 (an unperturbed relaxation stays on the planar saddle)
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 0.83 }
+
+# real run: gpt-5.6-luna none on the final content (run 60e7f1f5, -r3), accepted at 0.17: its parser reads Br as B
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0.17 }
