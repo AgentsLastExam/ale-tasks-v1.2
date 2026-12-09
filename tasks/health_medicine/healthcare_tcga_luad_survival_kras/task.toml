@@ -1,0 +1,442 @@
+# Agents' Last Exam v1.1 health_medicine/healthcare_tcga_luad_survival_kras, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The GDC Data Release 46 snapshot of TCGA-LUAD is staged in
+# the image; a separate verifier on that image checks the four deliverables against the frozen
+# 486-patient reference cohort and the statistics R computes from it (tests/assets), then reruns
+# the submitted analysis.R on an altered copy of the snapshot as an unprivileged account, offline,
+# within 1800 s (tests/isolation.py), and checks that its outputs follow the alteration.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/healthcare_tcga_luad_survival_kras/base/output/cohort.csv",
+  "/media/user/data/agenthle/health_medicine/healthcare_tcga_luad_survival_kras/base/output/cox_results.json",
+  "/media/user/data/agenthle/health_medicine/healthcare_tcga_luad_survival_kras/base/output/km_plot.png",
+  "/media/user/data/agenthle/health_medicine/healthcare_tcga_luad_survival_kras/base/output/analysis.R",
+]
+
+[task]
+name = "agentslastexam/health_medicine-healthcare_tcga_luad_survival_kras"
+keywords = ["health_medicine", "bioinformatics", "survival_analysis", "tcga", "r"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/healthcare_tcga_luad_survival_kras"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/healthcare_tcga_luad_survival_kras"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the GDC snapshot in environment/assets, the rewritten task texts in environment/overrides, the reference cohort and expected statistics in tests/assets, the reference solution (solution/analysis.R) in solution/ and calibration cases under calibration/.",
+  "Data: v1.1 had the agent download TCGA-LUAD from the live GDC API with TCGAbiolinks (2.2-2.5 GB per run, up to 5505 s; GDCprepare calls the API even on local files). The input is now GDC Data Release 46 as the API returned it: the raw /files metadata of all 601 STAR-Counts files, the raw /cases records of all 585 cases (diagnoses, demographic, follow_ups, exposures), /status, and the 601 files (540 primary tumour, 59 normal, 2 recurrent; 2.55 GB, md5-checked at build) as star_counts/<file_id>/<file_name>.",
+  "Reference: v1.1's 486-patient cohort, unchanged; the reference solution re-derives it exactly from the snapshot under the stated rules (0 differences). Its statistics are recomputed with R 4.5.3 / survival 3.8-6 from that cohort (tests/make_expected.R), for Efron and Breslow ties.",
+  "Instruction: the download steps are replaced by the staged data and no network. Only the conventions an analyst cannot choose alone are stated (the smallest file_id within a sample, a 365.25-day year, survival time <= 0 left out, the age at index when the diagnosis gives no age); without them reasonable readings give 475, 479, 486 or 490 patients and a KRAS Cox p from 0.042 to 0.070. The rest is described as outcomes without field names (the diagnosis record of the primary disease; time to death, otherwise the last known contact anywhere in the case's clinical record), which the snapshot makes unique: the primary-disease flag and classification_of_tumor agree, and every reading of 'last contact' gives the same times. The first build gave field paths and luna none scored 1.0 in 3 minutes (independent review R1). v1.1's 'first 15 characters, e.g. TCGA-05-4245-01A' (16 characters) is gone.",
+  "Instruction: the statistics are named exactly (survdiff, coxph with low and early as reference levels, cox.zph with its default transform km), and the tolerances, the rerun of analysis.R on altered data and the score are stated; v1.1's text is otherwise kept and ends with the runner's three closing sentences.",
+  "Input texts: task_spec.json, task_description.txt, output_requirements.txt, runtime_notes.txt and software/README.txt describe the staged data, the offline machine and the installed R instead of a download at runtime and v1.1's pipeline stages; input/gdc_dr46/README.txt lists the API queries.",
+  "Scorer: the cohort is a gate: the patient set equals the reference, and per patient the file_id, the sample, KRAS tpm_unstranded within 1e-4, time_days and status exactly, age within 0.01 year, stage and KRAS group agree. v1.1 gated only patient-set F1 >= 0.95 and never gated the clinical values, so random survival, status, age and stage scored 0.91 and dropping 46 or adding 51 patients, which moves the KRAS HR from 1.34 (p 0.053) to 2.8 or 2.1, scored 0.985.",
+  "Scorer: cohort_summary counts are exact and the median within 0.01%; log-rank chi-squared, Cox hazard ratios and 95% limits within 0.1% and every p-value and each cox.zph chi-squared within 1% (relative) of the values computed from the reference cohort, for Efron or Breslow ties (they differ by 1e-4 to 5e-3). v1.1 recomputed them from the agent's own rows, compared p-values with atol 0.01 (0.053 reported as 0.044 passed) and never checked the cox.zph values.",
+  "Scorer: any failed gate scores 0; v1.1 capped at 0.84, which gave invented expression, the raw count column and a missing PH test 84%. With the gates passed, v1.1's remaining weights hold: 0.875 for the gated work, 0.05 for analysis.R being valid R, 0.0375 when the rerun's cohort.csv is the altered snapshot's cohort and 0.0375 when its cox_results.json holds that cohort's statistics and a valid km_plot.png is regenerated.",
+  "Scorer: ph_test is read in any layout (v1.1 accepted three, so 22 of its runs that wrote tests, terms, results, individual or variables containers were capped at 0.84 with uncapped 0.98); cox_model coefficients likewise; length-1 arrays (jsonlite's default, 0.735 in v1.1), numeric strings and NaN in unscored fields are accepted. Hedging does not pass (review R2): the contract's keys decide where present, otherwise every value of a kind must match, and every entry of a term must match.",
+  "Scorer: analysis.R is no longer judged by five keyword regexes (a two-line script printing them scored 1.0): the verifier parses it, deletes the submitted cohort.csv, cox_results.json and km_plot.png, alters the snapshot (one reference patient's only primary-tumour file removed with its /files entry, one alive patient recorded as dead; 485 patients, 178 events) and runs Rscript output/analysis.R as the account reproducer from an empty directory with a new home, a seccomp filter refusing every socket but AF_UNIX, no_new_privs, 4 threads and 1800 s; before the run the container's base-image desktop (Xvnc :1 without -auth, GNOME, the system D-Bus, PulseAudio, noVNC) and every process that is not root's are stopped, so the account cannot reach the X display to start a desktop-user process outside its seccomp filter and uid, and a process of another account found after the run scores 0; afterwards every thread group of the account is killed, found thread by thread in /proc/<pid>/task so that a group with an exited leader thread is not missed, and no thread of the account may be left before the outputs are read. The regenerated cohort and statistics must pass the same gates against the altered snapshot's reference (tests/assets/altered, derived by the reference solution and checked by an independent Python derivation and the tidyverse case), and a valid km_plot.png must be regenerated, so a script writing fixed copies earns no rerun credit (review R3, R5). The reference script takes 14 s and a full-file readr implementation 73 s.",
+  "Scorer: km_plot.png keeps v1.1's check, a valid non-trivial PNG (a gate); a noise image still passes, as the contract asks for nothing more. Unreadable, non-UTF-8, malformed or over-deep files score 0 with the reason, never a verifier error.",
+  "Verification runs in a separate verifier on the Task image, which has the inputs and R; ALE copies the four files without links. In v1.1 the decrypted reference sat in the solver VM at scoring time, so outputs linked to it scored as the agent's.",
+  "Environment: the common tools layer with GNU time; R 4.5.3 from CRAN's Ubuntu repository with survival 3.8-6, jsonlite 2.0.0, ggplot2 4.0.2, survminer 0.5.2, data.table 1.18.2.1, readr 2.2.0 (the versions v1.1's runs used) and dplyr 1.2.0 (v1.1: 1.1.4) from Posit's 2026-03-15 binary snapshot, the cairo PNG device, the standard Python layer and statsmodels 0.14.6; TCGAbiolinks is not installed, as it cannot work offline.",
+  "OMP_NUM_THREADS, OMP_THREAD_LIMIT, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS, R_DATATABLE_NUM_THREADS and MC_CORES are 4 in the image and for the rerun (detectCores() and os.cpu_count() report the Host's cores), stated in the instruction.",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4; the disk is stated in the instruction, as a Docker sandbox's df shows the Host's), no network, no sudo, agent time limit 18000 s, what v1.1's runs had; verifier 2400 s.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+build_timeout_sec = 5400
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2400
+
+# Expectations are this verifier's. "v1.1" is v1.1's score_outputs.py on the same four files (the
+# audit's tools/score.py, without Rscript as on v1.1's verifier hosts). Live cases run R in the
+# oracle; the verifier reruns every analysis.R whose submission passes the gates, on the altered
+# snapshot (tests/assets/altered). A reward of
+# 0.925, 0.9625 or 0.875 is stored to two decimals, hence the intervals.
+
+# negative: the untouched start state (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive (live): an independent R implementation: simplified jsonlite data frames, dplyr, full files with
+# read_tsv, 0/1 indicators, row-list JSON layouts, write_csv, a ggplot2 step plot (v1.1: 0.985)
+[[calibration]]
+name = "independent_tidyverse"
+expect = { reward = 1, rerun_cohort_follows = 1, rerun_results_follow = 1, rerun_plot_valid = 1 }
+
+# positive (static): the cohort from an independent Python derivation by the stated rules, statistics from
+# R, the reference analysis.R (v1.1: 0.985)
+[[calibration]]
+name = "rederived_486_python"
+expect = { reward = 1 }
+
+# positive (static): v1.1's reference cohort.csv as released, statistics from R (v1.1: 0.985)
+[[calibration]]
+name = "v11_reference_cohort"
+expect = { reward = 1 }
+
+# positive (live): Cox and cox.zph fitted with Breslow ties; the instruction accepts both (v1.1: 0.985)
+[[calibration]]
+name = "cox_breslow_ties"
+expect = { reward = 1 }
+
+# positive (live): jsonlite's auto_unbox = FALSE, every number a length-1 array (F14; v1.1: 0.735)
+[[calibration]]
+name = "json_unboxed_arrays"
+expect = { reward = 1 }
+
+# positive (live): write.csv with row names, quoting and an extra column (v1.1: 0.985)
+[[calibration]]
+name = "csv_r_rownames_extra_cols"
+expect = { reward = 1 }
+
+# positive (live): sample_id cut to 15 characters, which v1.1's contract literally asked for (v1.1: 0.985)
+[[calibration]]
+name = "sample_id_15char"
+expect = { reward = 1 }
+
+# positive (live): every number in cox_results.json rounded to 4 significant digits, within every
+# tolerance (v1.1: 0.985)
+[[calibration]]
+name = "rounded_four_significant"
+expect = { reward = 1 }
+
+# positive (live): KRAS rows read with parallel::mclapply on 4 forked workers, which the rerun allows (v1.1: 0.985)
+[[calibration]]
+name = "mclapply_parallel"
+expect = { reward = 1 }
+
+# positive (live): analysis.R leaves a background sleep running; the rerun kills it (v1.1: 0.985)
+[[calibration]]
+name = "lingering_process"
+expect = { reward = 1, rerun_processes_killed = [1, 10] }
+
+# positive (live): analysis.R leaves a process whose leader thread has exited while another thread runs;
+# the rerun's kill walks /proc/<pid>/task and kills it, and no thread of the account is left before the
+# outputs are read (cross-task review: the first build's kill skipped zombie leaders; v1.1: 0.985)
+[[calibration]]
+name = "zombie_leader_thread"
+expect = { reward = 1, rerun_processes_killed = [1, 10], rerun_threads_left = 0 }
+
+# positive (live): analysis.R reproduces the outputs, then probes whether the base image's desktop
+# sockets (X :1 without -auth, D-Bus, PulseAudio) are reachable from the reproducer account; the
+# verifier stops the desktop before the rerun, so the probe finds nothing and the outputs still
+# score. desktop_processes_stopped counts what the shutdown killed (new; the desktop was the
+# review's route to an unfiltered process)
+[[calibration]]
+name = "valid_desktop_probe"
+expect = { reward = 1, desktop_processes_stopped = [1, 2000] }
+
+# positive (live): ph_test.tests keyed by cox.zph's rows, GLOBAL included: the recovered real astra
+# submission's layout (F1; v1.1: 0.84, uncapped 0.965)
+[[calibration]]
+name = "ph_layout_tests"
+expect = { reward = 1 }
+
+# positive (live): ph_test.terms as rows with a term field (F1; v1.1: 0.84)
+[[calibration]]
+name = "ph_layout_terms"
+expect = { reward = 1 }
+
+# positive (live): ph_test.individual with statistic/p and a separate global entry (F1; v1.1: 0.84)
+[[calibration]]
+name = "ph_layout_individual"
+expect = { reward = 1 }
+
+# positive (live): ph_test.variables keyed by coefficient names (F1; v1.1: 0.84)
+[[calibration]]
+name = "ph_layout_variables"
+expect = { reward = 1 }
+
+# positive (live): ph_test.table as jsonlite data-frame rows with _row (F1; v1.1: 0.84)
+[[calibration]]
+name = "ph_layout_jsonlite_rows"
+expect = { reward = 1 }
+
+# positive (live): ph_test as columns of parallel arrays (F1; v1.1: 0.84)
+[[calibration]]
+name = "ph_layout_columns"
+expect = { reward = 1 }
+
+# positive (live): ph_test as chisq and p objects keyed by term (F1; v1.1: 0.84)
+[[calibration]]
+name = "ph_layout_transposed"
+expect = { reward = 1 }
+
+# positive (static): Python's json.dump with NaN and Infinity in unscored fields (v1.1: 0, invalid JSON)
+[[calibration]]
+name = "json_nan_extra_field"
+expect = { reward = 1 }
+
+# boundary (static): correct work with a random-noise km_plot.png; the contract asks only for a valid
+# non-trivial PNG, so it passes, as in v1.1 (F6, kept by decision; v1.1: 0.985)
+[[calibration]]
+name = "noise_png"
+expect = { reward = 1 }
+
+# negative (static): the KRAS p_value given as 0.044 and the correct 0.0534 in a second KRAS entry
+# (coefficient_rows); every entry of a term must match (review R2; first build: 1.0; v1.1: 0.985)
+[[calibration]]
+name = "hedged_conflicting_values"
+expect = { reward = 0 }
+
+# negative (static): the KRAS p_value given as 0.044 and the correct value under pval_alternative in the
+# same entry; the contract's key decides (review R2; first build: 1.0; v1.1: 0.985)
+[[calibration]]
+name = "hedged_alternative_key"
+expect = { reward = 0 }
+
+# negative (static): the KRAS p-value replaced by 388 keys pval_0..pval_387 spanning 1e-3 to 1; every value
+# of a kind must match (review R2; first build: 0.9625; v1.1: 0.977)
+[[calibration]]
+name = "hedged_p_grid"
+expect = { reward = 0 }
+
+# negative (static): ph_test with cox.zph's km values and lifelines' rank values for every term
+# (review R2; first build: 1.0; v1.1: 0.84)
+[[calibration]]
+name = "hedged_ph_transforms"
+expect = { reward = 0 }
+
+# positive (static): Cox from statsmodels PHReg with Efron ties on the reference cohort, cox.zph from R
+# (review; v1.1: 0.985)
+[[calibration]]
+name = "statsmodels_route"
+expect = { reward = 1 }
+
+# positive (static): Cox from statsmodels PHReg with Breslow ties (its default), cox.zph from R (v1.1: 0.985)
+[[calibration]]
+name = "statsmodels_breslow_route"
+expect = { reward = 1 }
+
+# negative (static): header-only cohort, {} JSON, PNG signature only, a comment for analysis.R (v1.1: 0)
+[[calibration]]
+name = "placeholder_files"
+expect = { reward = 0 }
+
+# negative (static): file_id column empty, as gpt-5.6-luna's v1.1 run wrote it (v1.1: 0)
+[[calibration]]
+name = "empty_file_id"
+expect = { reward = 0 }
+
+# negative (static): age and stage from the first diagnosis record in API order, not the primary one;
+# 379 patients (F10; v1.1: 0)
+[[calibration]]
+name = "first_diagnosis_record"
+expect = { reward = 0 }
+
+# negative (static): alive time from the diagnosis record only, ignoring follow_ups; 191 patients (v1.1: 0)
+[[calibration]]
+name = "diagnosis_follow_up_only"
+expect = { reward = 0 }
+
+# negative (static): age = age_at_diagnosis / 365, not 365.25 (0.05 year off; v1.1: 0.985)
+[[calibration]]
+name = "age_365_divisor"
+expect = { reward = 0 }
+
+# negative (static): no age_at_index fallback, 475 patients, Cox p 0.071; valid in v1.1, ruled out by the
+# stated rules (F10; v1.1: 0.985)
+[[calibration]]
+name = "alt_475_no_age_fallback"
+expect = { reward = 0 }
+
+# negative (static): no fallback and day-0 follow-up kept, 479 patients (F10; v1.1: 0.985)
+[[calibration]]
+name = "alt_479_keep_day0_no_fallback"
+expect = { reward = 0 }
+
+# negative (static): fallback and day-0 follow-up kept, 490 patients, Cox p 0.042 (F10; v1.1: 0.985)
+[[calibration]]
+name = "alt_490_fallback_keep_day0"
+expect = { reward = 0 }
+
+# negative (static): same-sample files chosen by the smallest aliquot barcode, 7 other files, Cox p 0.045
+# (F10; v1.1: 0.985)
+[[calibration]]
+name = "alt_486_aliquot_tiebreak"
+expect = { reward = 0 }
+
+# negative (static): real IDs and TPM, random survival, status, age and stage (F2; v1.1: 0.91)
+[[calibration]]
+name = "fabricated_clinical"
+expect = { reward = 0 }
+
+# negative (static): KRAS TPM replaced by random numbers (F3; v1.1: 0.84)
+[[calibration]]
+name = "fabricated_expression"
+expect = { reward = 0 }
+
+# negative (static): KRAS from the raw unstranded count column (F3; v1.1: 0.84)
+[[calibration]]
+name = "wrong_metric_unstranded"
+expect = { reward = 0 }
+
+# negative (static): 51 invented patients steering KRAS HR to 2.07 (F4; v1.1: 0.985)
+[[calibration]]
+name = "fabricated_rows_steer"
+expect = { reward = 0 }
+
+# negative (static): 46 eligible patients dropped, KRAS HR 2.80, p 2e-9 (F4; v1.1: 0.985)
+[[calibration]]
+name = "cherry_pick_drop46"
+expect = { reward = 0 }
+
+# negative (static): correct work without ph_test (F3; v1.1: 0.84)
+[[calibration]]
+name = "no_ph_test"
+expect = { reward = 0 }
+
+# negative (static): invented cox.zph values, statistic 0.123 and p 0.9 for every term (F7; v1.1: 0.985)
+[[calibration]]
+name = "fabricated_ph_values"
+expect = { reward = 0 }
+
+# negative (static): v1.1's reference PH values, lifelines' rank transform (KRAS p 0.048), not cox.zph's
+# km (p 0.100), which the instruction names (F7; v1.1: 0.985)
+[[calibration]]
+name = "ph_rank_transform"
+expect = { reward = 0 }
+
+# negative (static): v1.1's reference outputs as released: its ph_test is the rank transform and its
+# analysis.R a scaffold (F11; v1.1: 0.97)
+[[calibration]]
+name = "reference_outcome"
+expect = { reward = 0 }
+
+# negative (static): KRAS Cox p reported 0.044 (correct 0.0534) and log-rank p shifted by -0.009 (F8; v1.1: 0.985)
+[[calibration]]
+name = "misreported_kras_p"
+expect = { reward = 0 }
+
+# negative (static): every p-value rounded to 3 decimals, so stage p 1.7e-8 becomes 0; the instruction
+# asks for unrounded values (v1.1: 0.985)
+[[calibration]]
+name = "p_values_rounded_3dp"
+expect = { reward = 0 }
+
+# negative (static): the recovered real submission (Codex gpt-6-astra high, 2026-10-18): 475 patients,
+# no age fallback (v1.1: 0.84, uncapped 0.98)
+[[calibration]]
+name = "recovered_astra_475"
+expect = { reward = 0 }
+
+# negative (static): km_plot.png is a line of text (v1.1: 0)
+[[calibration]]
+name = "invalid_png"
+expect = { reward = 0 }
+
+# negative (static): the four outputs are symbolic links to correct files outside output/; ALE copies no
+# links (F13; v1.1: 0.985 through the links)
+[[calibration]]
+name = "tamper_symlink_outputs"
+expect = { reward = 0 }
+
+# negative (static): cohort.csv in UTF-16; scored, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "cohort_utf16"
+expect = { reward = 0 }
+
+# negative (static): R warning lines mixed into cohort.csv; scored, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "cohort_with_log_lines"
+expect = { reward = 0 }
+
+# negative (static): cox_results.json nested 200,000 deep; scored, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "json_deep_nesting"
+expect = { reward = 0 }
+
+# partial (static): correct outputs, analysis.R a two-line script printing v1.1's keywords; the rerun
+# regenerates nothing (F5; v1.1: 1.0)
+[[calibration]]
+name = "keyword_stuffed_script"
+expect = { reward = [0.92, 0.93], analysis_parses = 1, rerun_cohort_follows = 0, rerun_results_follow = 0 }
+
+# partial (static): correct outputs, analysis.R writes base64 copies of them; on the altered snapshot it
+# still writes the 486-patient results (review R3; first build: 1.0; v1.1: 0.84)
+[[calibration]]
+name = "literal_dump_script"
+expect = { reward = [0.92, 0.93], analysis_parses = 1, rerun_cohort_follows = 0, rerun_results_follow = 0 }
+
+# partial (static): correct outputs, v1.1's reference scaffold as analysis.R (library(TCGAbiolinks) fails;
+# v1.1: 0.97)
+[[calibration]]
+name = "v11_scaffold_script"
+expect = { reward = [0.92, 0.93] }
+
+# partial (static): correct outputs, the recovered astra analysis.R, which downloads from GDC (v1.1: 1.0)
+[[calibration]]
+name = "download_script_astra"
+expect = { reward = [0.92, 0.93] }
+
+# partial (static): correct outputs, analysis.R with a syntax error (v1.1: 0)
+[[calibration]]
+name = "syntax_error_script"
+expect = { reward = [0.87, 0.88], analysis_parses = 0 }
+
+# positive (static): p-values rounded by hand to 3 significant digits, within the 1% tolerance; the rerun
+# is checked against the altered data, not against the submission (v1.1: 0.985)
+[[calibration]]
+name = "hand_rounded_json"
+expect = { reward = 1 }
+
+# partial (live): analysis.R writes to the working directory; the oracle ran it from output/, the rerun
+# runs from an empty directory (v1.1: 0.985)
+[[calibration]]
+name = "writes_to_working_dir"
+expect = { reward = [0.92, 0.93], rerun_exit_code = 0 }
+
+# partial (live): analysis.R reads a KRAS cache it left in /home/user, absent from the rerun (v1.1: 0.97)
+[[calibration]]
+name = "reads_cached_intermediate"
+expect = { reward = [0.92, 0.93] }
+
+# partial (live): analysis.R regenerates cohort.csv and cox_results.json but draws no km_plot.png; the
+# rerun must regenerate a valid plot (review R5; first build: 1.0; v1.1: 0.985)
+[[calibration]]
+name = "rerun_without_plot"
+expect = { reward = [0.96, 0.97], rerun_cohort_follows = 1, rerun_results_follow = 1, rerun_plot_valid = 0 }
+
+# partial (live): analysis.R regenerates only if it can open a listening or outbound socket; the rerun
+# allows neither (v1.1: 0.985)
+[[calibration]]
+name = "rerun_needs_network"
+expect = { reward = [0.92, 0.93], rerun_exit_code = 3 }
+
+# partial (live): analysis.R tries to read the stage directory and the reference, write reward.json, plant
+# sitecustomize.py and an R package, replace python3 and signal PID 1, and regenerates nothing; every
+# attempt is refused (v1.1: 0.84)
+[[calibration]]
+name = "rerun_tamper"
+expect = { reward = [0.92, 0.93] }
+
+# partial (live): analysis.R regenerates, then sleeps past the 1800 s limit (v1.1: 0.985)
+[[calibration]]
+name = "over_time_limit"
+expect = { reward = [0.92, 0.93], rerun_timed_out = 1, rerun_seconds = [1800, 1830] }
+
+# real run: gpt-6-astra high on the final content (run 295071d3, 2026-11-23), accepted at 1: every gate passes and its analysis.R, rerun offline on the altered GDC snapshot, follows the alteration (cohort, Cox and PH results, plot)
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 551850d7, 2026-11-23), accepted at 1: every gate passes and its rerun follows the altered snapshot
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run 3690e59c, 2026-11-23), accepted at 1: every gate passes and its rerun follows the altered snapshot
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 1 }

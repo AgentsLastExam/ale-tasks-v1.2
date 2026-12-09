@@ -1,0 +1,17 @@
+Perform a survival analysis on TCGA-LUAD with the staged GDC data.
+
+Use the task specification in task_spec.json and the cohort rules of the instruction.
+At a high level, your task is to:
+- read the GDC Data Release 46 files staged in input/gdc_dr46/ (nothing is downloaded; there is no network access)
+- extract the tpm_unstranded expression metric for KRAS (not raw counts)
+- when a patient has multiple primary-tumor samples, keep only the one whose sample submitter_id is lexicographically smallest (and, within it, the file with the smallest file_id)
+- build a KRAS-centered patient-level survival cohort
+- derive overall survival from the available clinical records
+- stratify the cohort into KRAS high/low groups using a cohort-median split
+- fit Kaplan-Meier, log-rank, Cox proportional hazards and cox.zph analyses
+
+Write all required outputs under output/:
+- cohort.csv
+- km_plot.png
+- cox_results.json
+- analysis.R
