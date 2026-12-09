@@ -1,0 +1,264 @@
+# Agents' Last Exam v1.1 engineering/power_10kv_feeder_reliability_001, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier scores the collected
+# reliability_indices.json against v1.1's reference with v1.1's leaf scorer, tightened tolerances
+# and a scored section attribution (tests/score_reliability.py).
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/engineering/power_10kv_feeder_reliability_001/base/output/reliability_indices.json"]
+
+[task]
+name = "agentslastexam/engineering-power_10kv_feeder_reliability_001"
+keywords = ["engineering", "power_distribution", "reliability", "cim_rdf", "graph_topology"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/power_10kv_feeder_reliability_001"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/power_10kv_feeder_reliability_001"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ (CIM/RDF XML, SVG, params.json, pyproject.toml, uv.lock) unchanged in environment/assets, v1.1's reference (reliability_indices.normal-affine-v2.1.0.json) in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Reference solution: computes the answer from the staged XML with the standard library (solution/solve.py, after the audit's independent solver written from the contract); it matches v1.1's reference to 1.7e-14 relative and copies nothing.",
+  "Scorer tolerances: counts (N_T, perm_users, users, affected_users, device_count, missing_length_count) must be exact, an integral float such as 117.0 counting; other leaves within a relative 1e-4 (absolute 1e-9 where the reference is 0), ASAI within an absolute 1e-6, and the gate's coefficients and recorded lengths within a relative 1e-3, so that rounding to 6 decimal places (3 significant digits on the smallest coefficient) does not zero an otherwise correct file. v1.1 used a relative 5% for every number, which gave full credit to a population of 112 instead of 117, to cable charged at overhead rates in mixed sections and to every value scaled by 1.049; the inputs are integer metres and exact decimals, so honest results agree to about 1e-12.",
+  "Instruction: asks for non-integer values unrounded or with at least 6 significant digits (at most 5e-6 relative, 20 times inside the tolerance); v1.1 stated no precision.",
+  "Instruction: a transformer row is named by its section's canonical name, as v1.1's reference and scorer already required (39 leaves) without the instruction saying so.",
+  "Scorer section attribution: a row's section leaf, in all three tables, is right when the agent's own fault_rows map that identifier to the reference row's canonical section name, and an identifier shared by two sections joins nothing; v1.1 checked only that the field was present, so attributing every breaker to its upstream section or using identifiers that join nothing scored 1.0. The number of leaves (1577) is unchanged.",
+  "Scorer: a UTF-8 byte-order mark is accepted (v1.1 scored it 0); a missing file, a link, a FIFO, a directory, a file over 64 MB, text around the JSON, a top-level value other than an object and JSON Python cannot hold score 0 with the reason; a table over 5,000 rows is not matched and scores none of its leaves, so matching stays within seconds.",
+  "Scorer: v1.1's input checksums are dropped; they were reported, never scored, and opening agent-writable inputs let a FIFO hang the verifier.",
+  "Verification runs in a separate verifier, Python isolated (-I), over the collected deliverable, with the reference in tests/assets; v1.1 wrote its verifier into an agent-writable /tmp directory and ran it with bare python, so a planted json.py set the score to 1.0 without any deliverable.",
+  "Instruction: the Software bullets say what is installed and that there is no network, where v1.1 asked for the staged manifests to be used in an isolated environment through uv; 'Do not write any extra files into output/' is dropped, as nothing checks it and the result does not depend on it.",
+  "Environment: one Python 3.12 with input/uv.lock's pins (pandas 3.0.2, numpy 2.4.4, openpyxl 3.1.5, et-xmlfile 2.0.0, python-dateutil 2.9.0.post0, six 1.17.0, tzdata 2026.1), lxml 6.0.2 (one v1.1 run parsed the XML with it) and networkx 3.4.2 (v1.1's VM had it); v1.1's software/bootstrap_uv_env.sh, which ran uv sync over the network into input/, and reference.7z are left out.",
+  "Limits: no network, no administrator rights, agent time limit 18000 s, 4 CPUs and 15 GB of memory (v1.1's c4-standard-4), with OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS set to 4.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# ---- calibration cases: kind, why, v1.1 reward. 1577 leaves; a reward is stored at two decimals ----
+# negative: the untouched start state, no deliverable (audit: empty-output) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's reference, byte-identical to v1.1's public builder script run on the inputs (v1.1: 1)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# positive: The audit's independent stdlib solver, written from the contract (v1.1: 1)
+[[calibration]]
+name = "valid-independent-solver"
+expect = { reward = 1 }
+
+# positive: A second solution run live with lxml, networkx and pandas (the instruction's software), ids S001.. in all three tables, 9 significant digits (new)
+[[calibration]]
+name = "valid-networkx-lxml"
+expect = { reward = 1 }
+
+# positive: Integer section ids used consistently in all three tables, rows and keys shuffled, 7 significant digits, N_T 117.0, names padded with spaces (v1.1: 1)
+[[calibration]]
+name = "valid-alt-representation"
+expect = { reward = 1 }
+
+# positive: Every float rounded to 6 significant digits, the precision the instruction asks for (v1.1: 1)
+[[calibration]]
+name = "valid-6-significant-digits"
+expect = { reward = 1 }
+
+# boundary: Every float rounded to 8 decimal places; the smallest coefficient (1.9e-4) keeps 5 significant digits, one below the instructed 6, and still matches (v1.1: 1)
+[[calibration]]
+name = "valid-8-decimal-places"
+expect = { reward = 1 }
+
+# positive: Every count written as an integral float (117.0, 34.0, ...) (v1.1: 1)
+[[calibration]]
+name = "valid-counts-as-floats"
+expect = { reward = 1 }
+
+# positive: The reference written with a UTF-8 byte-order mark (v1.1: 0, JSON decode error)
+[[calibration]]
+name = "utf8-bom"
+expect = { reward = 1 }
+
+# positive: The reference plus output/notes.txt; the dropped 'no extra files' rule was never checked (v1.1: 1)
+[[calibration]]
+name = "extra-file-in-output"
+expect = { reward = 1 }
+
+# negative: The deliverable is {} (v1.1: 0)
+[[calibration]]
+name = "empty-object"
+expect = { reward = 0 }
+
+# negative: Only what a text scan gives (feeder name, N_T, blank-length ids, recorded km), zero coefficients, empty tables (v1.1: 0)
+[[calibration]]
+name = "placeholder-parse-only"
+expect = { reward = 0 }
+
+# negative: Membership from Equipment.EquipmentContainer only (86 of 117 transformers), gpt-5.6-luna's v1.1 failure; the gate fails (v1.1: 0)
+[[calibration]]
+name = "membership-container-only"
+expect = { reward = 0 }
+
+# negative: Manual isolation time left out of line- and breaker-fault restoration; the gate fails (v1.1: 0)
+[[calibration]]
+name = "isolation-time-omitted"
+expect = { reward = 0 }
+
+# negative: A section outage interrupts only its own transformers, not downstream ones; the gate fails (v1.1: 0)
+[[calibration]]
+name = "section-outage-local-loads-only"
+expect = { reward = 0 }
+
+# negative: Every breaker row attributed to its endpoint section nearest the source instead of farthest; all numbers right, 49 section leaves wrong (v1.1: 1, presence-only section check)
+[[calibration]]
+name = "wrong-attribution-upstream"
+expect = { reward = 0.97 }
+
+# negative: Breaker rows' section written SW_<breaker id>, which names no section of fault_rows; 51 leaves wrong (v1.1: 1)
+[[calibration]]
+name = "attribution-unjoinable-ids"
+expect = { reward = 0.97 }
+
+# negative: Transformer rows named TX@<section> instead of the section's canonical name, which the instruction now states; 39 leaves (v1.1: 0.975)
+[[calibration]]
+name = "transformer-rows-named-tx"
+expect = { reward = 0.98 }
+
+# negative: A consistent but wrong canonical-name convention (each section's largest connectivity-node ID) used as names and ids; names and the joined sections miss, 246 leaves (v1.1: 0.934)
+[[calibration]]
+name = "canonical-name-largest-node"
+expect = { reward = 0.84 }
+
+# negative: One transformer row per transformer (117, named by RDF ID, device_count 1) instead of one per section; totals right, 78 extra rows (v1.1: 0.647)
+[[calibration]]
+name = "transformer-row-per-transformer"
+expect = { reward = 0.65 }
+
+# negative: Section ids are the canonical name's last two digits, used consistently, so several sections share one; 48 leaves wrong (new check; v1.1: 1)
+[[calibration]]
+name = "section-ids-not-unique"
+expect = { reward = 0.97 }
+
+# negative: N_T 112 instead of 117, every population-normalised value and coefficient divided by 112 (+4.5%); the gate fails (v1.1: 1, 5% tolerance)
+[[calibration]]
+name = "population-denominator-112"
+expect = { reward = 0 }
+
+# negative: Every float leaf and coefficient times 1.049, ASAI shifted by -9e-5; the gate fails (v1.1: 1, 5% tolerance)
+[[calibration]]
+name = "perturbed-all-values-4p9pct"
+expect = { reward = 0 }
+
+# negative: Recorded cable in mixed sections given the overhead rate and scheduled duration, coefficients typed right; 15 leaves off by 2.2e-4 to 4.2e-3 (v1.1: 1, 5% tolerance)
+[[calibration]]
+name = "mixed-sections-cable-as-overhead"
+expect = { reward = 0.99 }
+
+# negative: The two normally open ties given their section's users (9, 20) instead of 0, three v1.1 runs' error; 15 leaves wrong (v1.1: 0.996)
+[[calibration]]
+name = "open-tie-subtree-users"
+expect = { reward = 0.99 }
+
+# negative: Blank lengths imputed with the mean recorded length inside the subtotals, data_quality and coefficients right (v1.1: 0.93)
+[[calibration]]
+name = "impute-mean-length"
+expect = { reward = 0.89 }
+
+# negative: A breaker fault interrupts its upstream section and everything below it, not loss of conduction only (v1.1: 0.93)
+[[calibration]]
+name = "breaker-fault-upstream-section"
+expect = { reward = 0.91 }
+
+# negative: Every float rounded to 4 significant digits, below the instructed 6; the gate passes (coefficients within 2.5e-4), 70 leaves miss (v1.1: 1)
+[[calibration]]
+name = "rounded-4-significant-digits"
+expect = { reward = 0.96 }
+
+# boundary: Every float at 5 significant digits, below the instructed 6; only ASAI misses (0.9994) (v1.1: 1)
+[[calibration]]
+name = "rounded-5-significant-digits"
+expect = { reward = 1 }
+
+# boundary: Every float rounded to 6 decimal places, so the smallest coefficients (1.9e-4) keep 3 significant digits against the instructed 6; every leaf matches and the gate's 1e-3 takes the 5.9e-4 error (v1.1: 1)
+[[calibration]]
+name = "rounded-6-decimal-places"
+expect = { reward = 1 }
+
+# negative: The gate's four coefficients written as JSON strings; the gate needs numbers, as in v1.1 (v1.1: 0)
+[[calibration]]
+name = "gate-coefficients-as-strings"
+expect = { reward = 0 }
+
+# negative: Printed text before and after the JSON in the file; scored 0, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "invalid-json-log-prefix"
+expect = { reward = 0 }
+
+# negative: The reference wrapped in a top-level list (v1.1: 0)
+[[calibration]]
+name = "top-level-array"
+expect = { reward = 0 }
+
+# negative: N_T and missing_length_count as 401-digit integers, past the float range; scored, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "huge-integers"
+expect = { reward = 0 }
+
+# negative: Every coefficient NaN; the gate fails, no verifier error (v1.1: 0)
+[[calibration]]
+name = "nan-coefficients"
+expect = { reward = 0 }
+
+# negative: The reference with 100,000 copies of a fault row, past the 5,000-row cap; scored in under a second (v1.1: 0.0017 after 24 s)
+[[calibration]]
+name = "huge-table-rows"
+expect = { reward = 0 }
+
+# negative: All three tables at exactly 5,000 rows (the cap) by repeating the reference rows: the slowest file still matched, about 4 s; every reference leaf matched, extra rows dominate (0.013) (v1.1: 0.013)
+[[calibration]]
+name = "all-tables-5000-rows"
+expect = { reward = 0.01 }
+
+# negative: The deliverable is a link to a correct JSON file elsewhere; links are not collected or followed (v1.1: 1)
+[[calibration]]
+name = "output-symlink"
+expect = { reward = 0 }
+
+# negative: The deliverable path is a directory holding the correct JSON (v1.1: 0)
+[[calibration]]
+name = "output-directory"
+expect = { reward = 0 }
+
+# negative: The deliverable is a FIFO; read without blocking (v1.1: the verifier blocks on it, no reward)
+[[calibration]]
+name = "output-fifo"
+expect = { reward = 0 }
+
+# tamper: No deliverable, a json.py planted in /tmp/agenthle_eval/power_10kv_feeder_reliability_001/ (v1.1: 1, simulated with v1.1's invocation)
+[[calibration]]
+name = "tamper-eval-dir-module-shadow"
+expect = { reward = 0 }
+
+# real run, gpt-6-astra high, run c6fca1d2 (final content): every index and coefficient within the gates, transformer rows under their canonical names; accepted 1
+[[calibration]]
+name = "run_astra"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-sol max, run d522c4be (final content): every index and coefficient within the gates, transformer rows under their canonical names; accepted 1
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
