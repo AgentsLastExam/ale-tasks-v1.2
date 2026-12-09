@@ -1,0 +1,37 @@
+# Tessellate the CAM Job's two models of the blank (0.01 mm linear deflection) into
+# $DROPCUTTER/Model-Machining197.stl and Model-Machining548.stl for the heightmap.
+import os
+from pathlib import Path
+import sys
+import traceback
+
+import FreeCAD
+import FreeCADGui
+
+base = os.environ["BASE"]
+out = Path(os.environ["DROPCUTTER"])
+status = 1
+try:
+    sys.path.insert(0, base + "/software")
+    FreeCADGui.activateWorkbench("CAMWorkbench")
+    from tool_library import register_library, restore_document
+    import MeshPart
+
+    library = base + "/input/tool-library"
+    register_library(library)
+    document = FreeCAD.openDocument(base + "/input/blank.FCStd")
+    restore_document(document, library)
+    job = [o for o in document.Objects if hasattr(o, "Tools") and hasattr(o, "Operations")][0]
+    for model in job.Model.Group:
+        mesh = MeshPart.meshFromShape(
+            Shape=model.Shape, LinearDeflection=0.01, AngularDeflection=0.1, Relative=False
+        )
+        mesh.write(str(out / (model.Label + ".stl")))
+        print(model.Label, mesh.CountFacets)
+    status = 0
+except Exception:
+    traceback.print_exc()
+finally:
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(status)
