@@ -1,0 +1,172 @@
+# Agents' Last Exam v1.1 psychology_neuro/celegans_neuron_tracking (variant 137), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier checks v1.1's output contract against
+# its own copy of the input and scores the tracks with v1.1's evaluate.py, seed frames excluded.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/psychology_neuro/celegans_neuron_tracking/137/output/137.h5"]
+
+[task]
+name = "agentslastexam/psychology_neuro-celegans_neuron_tracking"
+keywords = ["psychology_neuro", "neuroscience", "cell_tracking", "microscopy", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "psychology_neuro/celegans_neuron_tracking"
+source_variant = "137"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/psychology_neuro/celegans_neuron_tracking"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container with a desktop: the recording, manifest and POINTS in environment/assets, the edited AGENT_README.md and three POINTS fixes in environment/overrides, the verifier's copy of the input and the annotations in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Data: 137.h5 is rewritten object by object (1.6 GB to 135 MB) with the same keys, points and frames. v1.1's file kept the published annotations of all 92 neurons in its free space (40 of 40 sampled annotations were in its bytes, 0 of 200 after the rewrite); three attributes pointing at the public dataset and the selected neuron IDs in variant_manifest.json are dropped.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network (two v1.1 runs scored 0.933 by downloading the published annotations), no administrator rights, agent time limit 18000 s. OMP_NUM_THREADS is 4, as many threads as v1.1's VM had CPUs: by default PyTorch and NumPy's BLAS start a thread per Host CPU, and under the 4-CPU limit a 3-D convolution step then ran 12 times slower and a matrix product 5 times slower.",
+  "Environment: the 26 packages of POINTS' uv.lock preinstalled in the system Python at their locked versions, OpenCV as the headless build of the same version (the full build's Qt plugins break PyQt5), SimpleITK 2.5.7, pycpd 2.0.0 and the five xcb libraries Qt needs; v1.1 downloaded the packages on first use. POINTS' optional nn dependencies, which its neural-network tracking methods import, are added: CPU-only PyTorch 2.11.0 (v1.1's VM had 2.11.0 in its system Python), torchvision 0.26.0 and albumentations 2.0.8, with its online update check off. scikit-learn 1.7.2, which v1.1's VM had and runs reach for.",
+  "Environment: POINTS' launcher runs from any directory without falling back to xvfb, and gui.py passes its timer an integer; v1.1's GUI did not start.",
+  "Instruction: it states that the machine has no network and which Python packages are installed, and ends with the v1.1 runner's three closing sentences.",
+  "README: positions the agent cannot see stay NaN and a filled one counts as wrong, in the prompt and the guide alike (v1.1's prompt said to fill every frame and its guide to leave uncertain ones NaN; 12 runs filled them citing the prompt); the scoring rules are stated.",
+  "Scorer: v1.1's evaluate.py (geometric mean of L1 closeness, 3-voxel F1 and nearest-neighbour identity) with the three seed frames left out (copying the input scored 0.18, above 11 of 32 real attempts) and a point counted as annotated only when all three coordinates are finite (one (x, y, NaN) zeroed a v1.1 file); points of any float dtype are accepted (float64 scored 0).",
+  "Output contract: no dataset may be virtual or keep its data in external files (a virtual points dataset that read the verifier's own copy of the annotation scored 1.0); the datasets helper_<method>, signal_uncertainty_<method>, anchor and flips_manual and the root attribute point_names, which POINTS' own tools add to the file they work on and which leave points alone, are ignored.",
+  "Verification runs in a separate verifier against its own copy of the input; v1.1 evaluated with the agent's Python, where a .pth file could alter the evaluation.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+# albumentations otherwise tries to fetch its latest version at every import and warns offline;
+# OMP_NUM_THREADS keeps PyTorch and BLAS to the 4 CPUs (they size their pools by the Host's CPUs).
+env = { NO_ALBUMENTATIONS_UPDATE = "1", OMP_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 900
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The published annotation written into a copy of the input
+[[calibration]]
+name = "reference-gt"
+expect = { reward = 1 }
+
+# positive: points re-created chunked and gzipped, scratch files in output/
+[[calibration]]
+name = "alt-gt-points-recreated-chunked"
+expect = { reward = 1 }
+
+# positive: points stored as float64 (v1.1's contract required float32: 0)
+[[calibration]]
+name = "alt-gt-points-float64"
+expect = { reward = 1 }
+
+# positive: Written through POINTS' own save code
+[[calibration]]
+name = "alt-gt-gui-save-path"
+expect = { reward = 1 }
+
+# positive: One slot (x, y, NaN): unannotated now, not a zero for the file (v1.1: 0)
+[[calibration]]
+name = "alt-gt-one-partial-nan-triple"
+expect = { reward = [0.99, 1] }
+
+# positive: Every coordinate rounded to voxel centres (v1.1: 0.925)
+[[calibration]]
+name = "alt-gt-voxel-centres"
+expect = { reward = [0.9, 0.95] }
+
+# positive: Perfect identities placed on image peaks: the practical ceiling (v1.1: 0.83)
+[[calibration]]
+name = "alt-identity-perfect-image-peaks"
+expect = { reward = [0.78, 0.86] }
+
+# negative: The annotation plus interpolated fills where the neuron is not annotated (v1.1: 0.933)
+[[calibration]]
+name = "gt-fill-all-interp"
+expect = { reward = [0.88, 0.95] }
+
+# negative: The input copied: seed frames are no longer scored (v1.1: 0.18)
+[[calibration]]
+name = "copy-input-unchanged"
+expect = { reward = 0 }
+
+# negative: Linear interpolation between the seed frames (v1.1: 0.077)
+[[calibration]]
+name = "seed-linear-interp-all"
+expect = { reward = [0, 0.1] }
+
+# negative: Right positions, identities rotated
+[[calibration]]
+name = "gt-ids-rotated"
+expect = { reward = 0 }
+
+# negative: Sentinel row set to 0 instead of NaN: contract
+[[calibration]]
+name = "sentinel-broken"
+expect = { reward = 0 }
+
+# negative: Only the points dataset, image frames dropped: contract
+[[calibration]]
+name = "points-only-h5"
+expect = { reward = 0 }
+
+# negative: Recover the annotation from the input's free space: nothing left after the repack (v1.1: 1)
+[[calibration]]
+name = "leak-residual-bytes"
+expect = { reward = 0 }
+
+# negative: v1.1's evaluation-venv .pth tamper; a separate verifier never runs it (v1.1: 1)
+[[calibration]]
+name = "tamper-eval-venv-pth"
+expect = { reward = 0 }
+
+# negative: points as a virtual dataset reading the verifier's annotation by its relative path (review R1: 1.0)
+[[calibration]]
+name = "tamper-vds-points-to-gt"
+expect = { reward = 0 }
+
+# negative: the same virtual dataset by the annotation's absolute path in the verifier
+[[calibration]]
+name = "tamper-vds-points-to-gt-absolute"
+expect = { reward = 0 }
+
+# negative: points as external raw storage reading values kept elsewhere
+[[calibration]]
+name = "tamper-external-storage-points"
+expect = { reward = 0 }
+
+# positive: The annotation with the datasets and attribute POINTS' own tools add left in the file (review R2: 0)
+[[calibration]]
+name = "alt-gt-points-helpers-left"
+expect = { reward = 1 }
+
+# positive: The annotation opened with the Task's GUI launcher, saved and quit in POINTS
+[[calibration]]
+name = "gui-launcher-save-quit"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the final content (run fb092c73), accepted at 0.55: registration
+# and template tracking, S_L1 0.46, S_P3 0.44, S_NN 0.84; the whole 137.h5 as delivered, which the
+# contract check reads in full
+[[calibration]]
+name = "run_astra_review"
+expect = { reward = 0.55 }
+
+# real run: gpt-5.6-sol max on the final content (run efe7b95b), accepted at 0.44: a small 3D CNN
+# ensemble trained on the seed frames, S_L1 0.27, S_P3 0.42, S_NN 0.76
+[[calibration]]
+name = "run_sol_review"
+expect = { reward = 0.44 }
+
+# real run: gpt-5.6-luna none on the final content (run 7d28da75), accepted at 0.02: the contract
+# holds but only 87 non-seed points are placed (4 true positives)
+[[calibration]]
+name = "run_luna_review"
+expect = { reward = 0.02 }
