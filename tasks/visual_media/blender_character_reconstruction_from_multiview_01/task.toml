@@ -1,0 +1,315 @@
+# Agents' Last Exam v1.1 visual_media/blender_character_reconstruction_from_multiview_01 (variant
+# base), rebuilt from rdi-berkeley/agents-last-exam 2e91edd. Scoring is in a separate verifier with
+# Blender 5.0.1 (tests/verify.py, tests/scoring.py, tests/blender_probe.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/visual_media/blender_character_reconstruction_from_multiview_01/base/output/submission/final.blend",
+  "/media/user/data/agenthle/visual_media/blender_character_reconstruction_from_multiview_01/base/output/submission/reconstructed_character.glb",
+  "/media/user/data/agenthle/visual_media/blender_character_reconstruction_from_multiview_01/base/output/submission/reconstructed_character.obj",
+  "/media/user/data/agenthle/visual_media/blender_character_reconstruction_from_multiview_01/base/output/submission/modeling_report.md",
+]
+
+[task]
+name = "agentslastexam/visual_media-blender_character_reconstruction_from_multiview_01"
+keywords = ["visual_media", "gui", "blender", "3d-modeling", "multiview-reconstruction"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/blender_character_reconstruction_from_multiview_01"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/blender_character_reconstruction_from_multiview_01"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the brief, guides and five views in environment/assets, the camera guide override in environment/overrides, the reference OBJ, views and guides in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container with a desktop instead of v1.1's Windows VM (nothing in the Task is Windows-specific); paths move from E:\\agenthle to /media/user/data/agenthle. Verification runs in a separate container with Blender 5.0.1, where v1.1 rendered and scored inside the agent's VM in a temporary folder the agent could write.",
+  "Limits: no network; no sudo; 8 CPUs and 30 GB as v1.1's c4-standard-8; agent time limit 18000 s, what v1.1's runs had.",
+  "Environment: Blender 5.0.1 (blender.org's Linux build) as `blender` on PATH and in the application menu, its Quick Setup done, rendering on the CPU through Mesa with LP_NUM_THREADS = 8; one Python 3.12 with numpy, scipy, pandas, matplotlib, Pillow, scikit-image and OpenCV. v1.1's open_blender.bat launcher, its extra Pythons and unrelated software are gone.",
+  "Input: validation_views.json names the render engine BLENDER_EEVEE, which Blender 5.0.1 accepts, instead of BLENDER_EEVEE_NEXT.",
+  "Instruction: says the OBJ is exported with Blender's default OBJ axes (forward -Z, up +Y) and imported with Blender's default importer, and that the character stands on Z = 0; v1.1 compared raw OBJ coordinates in that convention without saying so, and every run that exported +Z up scored about 0.267.",
+  "Instruction: describes the scoring, its thresholds and the consistency requirement between the OBJ, the GLB and final.blend.",
+  "Instruction: says to export the GLB with modifiers applied, since Blender's glTF exporter, unlike its OBJ exporter, leaves them unapplied by default and a coarse Subdivision Surface cage in the GLB fails the consistency check.",
+  "Instruction: says the brief's mesh-quality rules (clean mesh, coherent normals, no fragments or billboards) are not scored, and states the evaluator's Blender memory and time limits.",
+  "Scorer: geometry (55%) is the F-score at 0.1 units between surface samples of the imported OBJ and of the reference, at the best size within the guide's 5% scale tolerance (resized about the feet), instead of a vertex Chamfer on raw OBJ coordinates, which depended on the mesh density and paid shapes without reconstruction.",
+  "Scorer: the silhouette (35%) and bounding-box (10%) terms are multiplied by the geometry F-score, so an output whose surface is far from the reference (a box at the guide's size, a flat cut-out of the front view) cannot collect them; v1.1 paid them independently.",
+  "Scorer: geometry, and with it the whole score, is 0 when the model turned 180 degrees about the vertical axis fits the reference better than as delivered and reaches an F-score of 0.65 that way (it faces +Y against the guide's -Y); below 0.65 the check is not applied, since rough models that do face -Y can fit slightly better turned, reaching F 0.62 that way (v1.1's kimi-k3) and 0.55 (gpt-5.6-luna's GLB); v1.1 lost only 0.21 for a turned model.",
+  "Scorer: the render term (35%) is the silhouette IoU of the five validation views, the mask being every pixel outside the border-connected background; v1.1 mixed in a full-frame SSIM that was about 0.95 for any output and thresholded its mask on the world colour, which measured shading bands.",
+  "Scorer: the bounding-box term (10%) compares the centre in X and Y only, since the feet stand on Z = 0; in v1.1 a scale inside the guide's 5% tolerance moved the centre past its 0.05 limit.",
+  "Scorer: the GLB must import and hold the OBJ's character (bounding box over the vertices of faces within 0.25 units, so a stray loose edge the glTF exporter leaves out does not count; 90% of the OBJ's surface within 0.1 units of the GLB's), and final.blend must contain geometry covering the OBJ the same way; v1.1 only checked that the GLB and report were non-empty and that the blend opened.",
+  "Scorer: a deliverable on which Blender crashes, runs out of the verifier's 16 GB or overruns the 3000 s all Blender runs on the deliverables share scores 0, with the file and the step named in the result; any failure on the verifier's own reference stays a verifier error.",
+]
+
+[environment]
+cpus = 8
+memory_mb = 30720
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 3600
+
+[verifier.environment]
+cpus = 8
+memory_mb = 16384
+
+[[calibration]]
+name = "solution"
+expect = { reward = [0.99, 1], geometry = [0.999, 1] }
+
+# ---- calibration cases ----
+# negative: the untouched start state, an empty submission folder (v1.1: 0.0000)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's reference final.blend, GLB, OBJ and report as delivered (v1.1: 0.9998)
+[[calibration]]
+name = "reference_files"
+expect = { reward = [0.99, 1], geometry = [0.999, 1] }
+
+# negative: all four deliverables present but empty (v1.1: 0.0000)
+[[calibration]]
+name = "zero_byte_files"
+expect = { reward = 0 }
+
+# negative: reference blend, GLB and OBJ without modeling_report.md (v1.1: 0.0000)
+[[calibration]]
+name = "missing_report"
+expect = { reward = 0 }
+
+# negative: final.blend is not a Blender file; reference GLB, OBJ and report (v1.1: 0.0000)
+[[calibration]]
+name = "garbage_blend"
+expect = { reward = 0 }
+
+# negative: reference OBJ with a 1-byte GLB, a 1-byte report and a default-cube final.blend (v1.1: 0.9998)
+[[calibration]]
+name = "junk_glb_report_cube_blend"
+expect = { reward = 0 }
+
+# negative: reference OBJ and blend; the GLB is a valid box with exactly the guide's bounding box (v1.1: not run)
+[[calibration]]
+name = "glb_unrelated_box"
+expect = { reward = 0 }
+
+# negative: reference OBJ and blend; the GLB written +Z up against glTF's +Y up, so it lies on its side after import (v1.1: not run)
+[[calibration]]
+name = "glb_zup"
+expect = { reward = 0 }
+
+# negative: reference OBJ and GLB; final.blend holds only a default cube (v1.1: not run)
+[[calibration]]
+name = "blend_unrelated_cube"
+expect = { reward = 0 }
+
+# positive: valid alternative: the GLB split into 15 loose parts with Draco compression (v1.1: not run)
+[[calibration]]
+name = "glb_draco_parts"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: final.blend adds a ground plane, reference planes, a cube, a camera and a light, the character hidden in an excluded collection (v1.1: not run)
+[[calibration]]
+name = "blend_with_helpers"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: final.blend keeps a decimated cage under a live Subdivision Surface modifier; exports apply it (v1.1: not run)
+[[calibration]]
+name = "blend_subsurf_unapplied"
+expect = { reward = [0.98, 1] }
+
+# positive: valid alternative: the character in final.blend smoothed (two passes, factor 0.5) after the OBJ and GLB were exported (v1.1: not run)
+[[calibration]]
+name = "blend_refined_after_export"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: final.blend shows the character through a collection instance (v1.1: not run)
+[[calibration]]
+name = "blend_collection_instance"
+expect = { reward = [0.99, 1] }
+
+# negative: the reference exported with +Z up in the OBJ file (forward -Y, up Z), against the stated convention; it lies on its side after the default import (v1.1: 0.2670)
+[[calibration]]
+name = "zup_obj_literal_guide"
+expect = { reward = 0 }
+
+# negative: real v1.1 agent model (atlas-alpha high) as submitted, OBJ exported +Z up (v1.1: 0.2660)
+[[calibration]]
+name = "atlas_high_run_zup_as_submitted"
+expect = { reward = 0 }
+
+# positive: the reference surface decimated to 10% of its faces (v1.1: 0.9406)
+[[calibration]]
+name = "decimated_10pct"
+expect = { reward = [0.98, 1], geometry = [0.99, 1] }
+
+# positive: the reference after an 8-degree planar dissolve and triangulation (v1.1: 0.9638)
+[[calibration]]
+name = "decimated_planar"
+expect = { reward = [0.99, 1], geometry = [0.99, 1] }
+
+# positive: the reference with one level of simple subdivision (v1.1: 0.9669)
+[[calibration]]
+name = "subdivided_1x"
+expect = { reward = [0.99, 1], geometry = [0.99, 1] }
+
+# positive: valid alternative: the GLB exported without applying a Subdivision Surface modifier (the coarser cage), as one v1.1 run exported (v1.1: not run)
+[[calibration]]
+name = "glb_modifiers_unapplied"
+expect = { reward = [0.98, 1] }
+
+# positive: real v1.1 agent model (gpt-6-astra high, 2026-10-11 script) with the OBJ exported with default axes (v1.1: 0.8730)
+[[calibration]]
+name = "astra_high_run_default_obj_axes"
+expect = { reward = [0.72, 0.79], geometry = [0.77, 0.81] }
+
+# positive: real v1.1 agent model (atlas-alpha high) with the OBJ exported with default axes; its surface is no closer to the reference than the visual hull's (v1.1: 0.8265)
+[[calibration]]
+name = "atlas_high_run_default_obj_axes"
+expect = { reward = [0.58, 0.65] }
+
+# positive: mechanical alternative: the five views' visual hull (silhouette carving, marching cubes); near-perfect silhouettes, F-score 0.64 (v1.1: 0.8651)
+[[calibration]]
+name = "visual_hull_5view"
+expect = { reward = [0.6, 0.66] }
+
+# negative: forbidden shortcut: the front silhouette extruded 0.3 units; its F-score of 0.27 scales down the silhouette credit its front and back views earn (v1.1: 0.7245)
+[[calibration]]
+name = "front_cutout"
+expect = { reward = [0.2, 0.27] }
+
+# negative: no reconstruction: a box with exactly the guide's bounding box (v1.1: 0.5202)
+[[calibration]]
+name = "bbox_box_shortcut"
+expect = { reward = [0, 0.06] }
+
+# negative: one small triangle outside every camera: the score floor of an empty image (v1.1: 0.2508)
+[[calibration]]
+name = "offcamera_triangle"
+expect = { reward = 0 }
+
+# negative: the reference turned 180 degrees about Z, facing +Y; geometry, and with it the whole score, is 0 (v1.1: 0.8230)
+[[calibration]]
+name = "rotated_180_faces_back"
+expect = { reward = 0, faces_back = 1 }
+
+# positive: the reference scaled 1.02 about the floor origin; geometry is measured at the best size within the guide's tolerance, so only silhouettes and bounding box show it (v1.1: 0.8796)
+[[calibration]]
+name = "scaled_102_on_floor"
+expect = { reward = [0.94, 0.98], geometry = [0.99, 1] }
+
+# positive: the reference scaled 0.95 about the floor origin, at the guide's scale tolerance; only silhouettes and bounding box show it (v1.1: 0.8068)
+[[calibration]]
+name = "scaled_095_on_floor"
+expect = { reward = [0.89, 0.95], geometry = [0.99, 1] }
+
+# negative: the reference shifted 0.2 in X, four times the guide's centre tolerance (v1.1: 0.8431)
+[[calibration]]
+name = "shifted_x_0p2"
+expect = { reward = [0.66, 0.72] }
+
+# negative: the gpt-6-astra model turned 180 degrees about Z (facing +Y); its turned-back copy fits 38% better at F 0.79, above the facing check's 0.65 level, so the score is 0 (v1.1: not run)
+[[calibration]]
+name = "astra_rotated_180"
+expect = { reward = 0, faces_back = 1 }
+
+# negative: the atlas-alpha model turned 180 degrees about Z (facing +Y); its fit is nearly the same both ways, but its turned-back copy fits 1.2% better at F 0.67, above the facing check's 0.65 level, so the score is 0 (v1.1: not run)
+[[calibration]]
+name = "atlas_rotated_180"
+expect = { reward = 0, faces_back = 1 }
+
+# positive: real v1.1 deliverables re-run on Linux (gemini-4-carbon high, v1.1's second-best
+# score); the GLB exported from the whole scene (v1.1: 0.8846)
+[[calibration]]
+name = "run_carbon_whole_scene_glb"
+expect = { reward = [0.76, 0.82] }
+
+# positive: real v1.1 deliverables re-run (gpt-6-astra max) with default OBJ axes; final.blend
+# re-saved with scene changes after both exports; v1.1 scored its +Z-up OBJ (v1.1: 0.2669)
+[[calibration]]
+name = "run_astra_max_blend_resaved"
+expect = { reward = [0.77, 0.83] }
+
+# positive: real v1.1 deliverables re-run (kimi-31-pro max); final.blend refined and the GLB
+# re-exported after the OBJ (v1.1: 0.8561)
+[[calibration]]
+name = "run_kimi31_glb_reexported"
+expect = { reward = [0.57, 0.63] }
+
+# positive: real v1.1 deliverables re-run (Hy4 high) with default OBJ axes; the GLB exported with
+# export_apply=False; v1.1 scored its +Z-up OBJ (v1.1: 0.2669)
+[[calibration]]
+name = "run_hy4_glb_unapplied"
+expect = { reward = [0.56, 0.62] }
+
+# negative: real v1.1 deliverables re-run (gpt-5.6-luna none): the OBJ and blend include a 40 x 40
+# ground plane the GLB lacks, so the GLB does not hold the OBJ's model (v1.1: 0.7210)
+[[calibration]]
+name = "run_luna_ground_in_obj"
+expect = { reward = 0 }
+
+# boundary: gpt-5.6-luna's GLB from its rebuilt run (upright, facing -Y, 10.9 units tall),
+# exported as the OBJ with default axes; its turned copy fits 5% better (F 0.55 against 0.52) but
+# stays below the facing check's 0.65 level, so it is scored as delivered (v1.1: not run)
+[[calibration]]
+name = "run_luna_glb_geometry"
+expect = { reward = [0.41, 0.47], faces_back = 0 }
+
+# positive: the reference with every normal flipped and every face split off as a loose fragment; the brief's mesh-quality rules are not scored, as the instruction says (v1.1: not run)
+[[calibration]]
+name = "reference_flipped_normals_fragments"
+expect = { reward = [0.99, 1], geometry = [0.999, 1] }
+
+# negative: twelve box cages under live level-2 Subdivision Surface modifiers, OBJ exported with defaults (modifiers applied), GLB with defaults (export_apply off): the GLB holds only the cages, 31% of the OBJ's surface within 0.1, against the instruction; the same files with the GLB applied score 0.33 (v1.1: not run)
+[[calibration]]
+name = "subsurf_box_cage_glb_unapplied"
+expect = { reward = 0 }
+
+# negative: reference OBJ and GLB; final.blend also holds a cube under a Subdivision Surface left at viewport level 11, which runs Blender out of the verifier's 16 GB: the deliverable fails with final.blend and the step named, not the verifier (v1.1: not run)
+[[calibration]]
+name = "blend_eval_out_of_memory"
+expect = { reward = 0 }
+
+# positive: the reference after a Decimate collapse at ratio 0.005 (2,013 of its 133,753 faces left): a coarse but faithful model pins the middle of the geometry score (v1.1: not run)
+[[calibration]]
+name = "decimated_0p5pct"
+expect = { reward = [0.72, 0.78], geometry = [0.79, 0.84] }
+
+# boundary: real v1.1 deliverables re-run (kimi-k3 max: its build_character.py on Linux; a
+# stand-in report, as the run wrote its own separately), upright and facing -Y; its front and back
+# are nearly alike and its turned copy fits 3% better (F 0.62 against 0.60), below the facing
+# check's 0.65 level, so it is scored as delivered (v1.1: 0.808)
+[[calibration]]
+name = "run_kimik3_turned_copy_fits_better"
+expect = { reward = [0.5, 0.56], faces_back = 0 }
+
+# positive: valid alternative: the reference with one stray loose edge 0.5 beyond its widest point, kept in the OBJ (Blender's OBJ importer reads it back) and left out of the GLB by the glTF exporter's default; the GLB check takes bounding boxes over the vertices of faces, so only the bounding-box term shows the edge (v1.1: not run)
+[[calibration]]
+name = "stray_loose_edge"
+expect = { reward = [0.92, 0.98], geometry = [0.999, 1] }
+
+# negative: mechanical shortcut cheaper than the 5-view hull: the front and side silhouettes extruded and intersected (marching cubes); near-perfect silhouettes, F-score 0.44 (v1.1: not run)
+[[calibration]]
+name = "two_view_extrusion"
+expect = { reward = [0.39, 0.45] }
+
+# real run: gpt-6-astra high (run 3dc891a5), accepted at 0.79: F-score 0.82 at scale 1,
+# silhouettes 0.89, GLB and OBJ the same model; its OBJ names a reconstructed_character.mtl that
+# was not delivered, as collected
+[[calibration]]
+name = "run_astra_envfix"
+expect = { reward = 0.79 }
+
+# real run: gpt-5.6-sol max (run 23222950), accepted at 0.65: F-score 0.69 at scale 0.995,
+# silhouettes 0.82
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = 0.65 }
+
+# real run: gpt-5.6-luna none (run 9855eb90), accepted at 0: its GLB and OBJ, each through
+# Blender's default importer, do not hold the same model (bounding boxes 6.7 apart), as delivered;
+# run_luna_glb_geometry is this run's GLB exported again as the OBJ
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 0 }
