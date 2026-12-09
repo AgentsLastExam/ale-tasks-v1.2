@@ -1,16 +1,16 @@
 # ALE Tasks: 152
 
-The Agents' Last Exam Tasks for ALE, in ALE's `task.toml` format
-(`schema_version = "1.4+ale.1"`): Harbor's Task layout and fields, with ALE's additions in the
-Harbor tables they configure. Each folder below `tasks/` is one complete, independent Task.
+The Agents' Last Exam Tasks for ALE, in ALE's `task.toml` format (`schema_version = "0.2"`).
+Each folder below `tasks/` is one complete, independent Task.
 [ale-tasks-base](https://github.com/AgentsLastExam/ale-tasks-base) has examples to start from.
 
 The name is the count we are working towards: the previous framework had 152 tasks, and
 they are being **rebuilt** here rather than adapted. Their data, prompts and scoring logic
 are source material; the structure is new. A task arrives here only once it passes
-`ale lint` and `ale validate` on its own merits.
+lint and its calibration cases on its own merits.
 
-Demo tasks first. The subject domains follow once the demo set proves the whole path.
+The demo set came first. The subject domains are now being rebuilt from Agents' Last Exam v1.1;
+see [Tasks from v1.1](#tasks-from-v11).
 
 ## Folder layout
 
@@ -80,9 +80,30 @@ With the engine checked out beside this repository as `../ale`, `just lint` and
 `just validate` do the same for every Task. Pull requests run the shared static check; it
 neither builds nor runs a Task.
 
+## Tasks from v1.1
+
+A folder `tasks/<domain>/<task>/` is that v1.1 task of
+[agents-last-exam](https://github.com/rdi-berkeley/agents-last-exam), moved to a clean
+environment and repaired where v1.1 was wrong. `task.toml` names the v1.1 commit and variant it
+comes from.
+
+- The work is v1.1's: the same inputs, deliverables and scoring intent. `instruction.md` is the
+  prompt v1.1's runner gave its agents, corrected only where it was wrong or contradicted the
+  environment.
+- The environment is not v1.1's shared desktop. Each image has one Python and what the task's
+  normal route needs, installed offline; the task directory keeps its v1.1 path, owned by the
+  agent. The network is closed unless the task itself needs a service, and the agent has no
+  sudo unless the task is about administering the machine.
+- Verification is separate unless scoring must look at the running machine, so nothing the
+  agent does can change what scores it. Reference data never enters the agent's image.
+- Scoring is v1.1's scoring code, except where it gave credit to invalid work, denied it to
+  valid work, or failed on valid input. Each such change is tested both ways: the outcome it
+  was wrong about, and valid alternatives that must still pass.
+
 ## What the demo set covers, and what was dropped
 
-The previous framework's `demo` domain had nine tasks. Six are here; three are not.
+The previous framework's `demo` domain had nine tasks. Six are here; three are not. The six
+are still in the previous framework's `task.yaml` format, which ALE does not load.
 
 | Task | Checks |
 |---|---|
@@ -112,5 +133,4 @@ both are needed:
 - `seecheck` — `screen_code` covers it, and better: its answer is generated per episode,
   so it cannot be answered from memory of the image.
 - `apply_patch_win`, `hello_win`, `seecheck_win`, `tool_smoke_win` — Windows variants.
-  There is no Windows guest image yet; ALE's maintained VM base is Ubuntu 24.04. They will be
-  rebuilt when there is something to run them on, not before.
+  They were dropped before ALE had a Windows base and have not been rebuilt since.
