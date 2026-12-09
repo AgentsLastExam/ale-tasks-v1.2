@@ -1,0 +1,115 @@
+{
+  "data_quality_report": {
+    "required_nested_keys": {
+      "extraction": [
+        "raw_transaction_files",
+        "raw_transaction_rows",
+        "raw_correction_records",
+        "raw_customer_records",
+        "raw_product_records"
+      ],
+      "load": [
+        "fact_transactions_rows",
+        "dim_customers_rows",
+        "dim_products_rows",
+        "dim_dates_rows",
+        "referential_integrity_violations_remaining"
+      ],
+      "quality_checks": [
+        "no_duplicate_transaction_ids",
+        "no_null_quantities",
+        "no_null_unit_prices",
+        "total_amount_formula_correct",
+        "all_foreign_keys_resolve",
+        "all_segments_valid",
+        "all_country_codes_iso2"
+      ],
+      "transformations": [
+        "duplicates_removed",
+        "null_rows_dropped",
+        "null_customer_ids_mapped",
+        "timestamps_standardized",
+        "schema_drift_columns_filled",
+        "country_codes_standardized",
+        "supplier_names_standardized",
+        "boolean_fields_normalized",
+        "empty_categories_labeled"
+      ]
+    },
+    "required_top_level_keys": [
+      "extraction",
+      "transformations",
+      "load",
+      "quality_checks"
+    ],
+    "value_types": {
+      "extraction.*": "integer counts of the raw input files and records; further keys may be added",
+      "extraction.raw_correction_records": "integer: the data rows of raw_corrections/transaction_corrections.csv",
+      "extraction.raw_transaction_files": "integer: the monthly files in raw_transactions/",
+      "extraction.raw_transaction_rows": "integer: the data rows of those monthly files",
+      "load.*_rows": "integer row counts of the warehouse tables",
+      "load.referential_integrity_violations_remaining": "integer: fact rows whose customer_key, product_key or date_key resolves to no dimension row",
+      "quality_checks.*": "booleans: whether the final warehouse satisfies each check",
+      "transformations.boolean_fields_normalized": "boolean: true when every dim_products.is_active is 0 or 1",
+      "transformations.country_codes_standardized": "boolean: true when every dim_customers.country_code is US, GB, CA, DE or XX",
+      "transformations.duplicates_removed": "integer: rows of the monthly files removed under rule 3",
+      "transformations.empty_categories_labeled": "boolean: true when no dim_products.category is NULL",
+      "transformations.null_customer_ids_mapped": "integer: fact rows mapped to the Unknown Customer under rule 7",
+      "transformations.null_rows_dropped": "integer: rows of the monthly files removed under rule 4",
+      "transformations.schema_drift_columns_filled": "list of the transaction column names that some files lacked and that were filled, in any order",
+      "transformations.supplier_names_standardized": "boolean: true when every non-NULL dim_products.supplier is a canonical name (Supplier A, B, C or D)",
+      "transformations.timestamps_standardized": "boolean: true when every fact row's date_key resolves to a dim_dates row"
+    }
+  },
+  "required_files": [
+    "warehouse.db",
+    "data_quality_report.json",
+    "warehouse_summary.json"
+  ],
+  "warehouse_summary": {
+    "required_deep_keys": {
+      "fact_table.date_range": [
+        "min",
+        "max"
+      ]
+    },
+    "required_nested_keys": {
+      "dim_customers": [
+        "row_count",
+        "segment_distribution",
+        "country_distribution"
+      ],
+      "dim_products": [
+        "row_count",
+        "category_distribution",
+        "active_products"
+      ],
+      "fact_table": [
+        "row_count",
+        "unique_transactions",
+        "unique_customers",
+        "unique_products",
+        "total_revenue",
+        "avg_transaction_value",
+        "date_range",
+        "channel_distribution"
+      ]
+    },
+    "required_top_level_keys": [
+      "fact_table",
+      "dim_customers",
+      "dim_products"
+    ],
+    "value_types": {
+      "*.row_count": "integer row count of the table",
+      "*_distribution": "object mapping each value of the column to its row count; rows where the column is NULL form one group, under a key of your choice",
+      "dim_products.active_products": "integer: dim_products rows with is_active = 1",
+      "fact_table.avg_transaction_value": "number: AVG(total_amount) over fact_transactions, rounded to cents",
+      "fact_table.date_range": "min and max of fact_transactions.date_key (YYYYMMDD integers)",
+      "fact_table.total_revenue": "number: SUM(total_amount) over fact_transactions, rounded to cents",
+      "fact_table.unique_customers": "integer: distinct customer_key values in fact_transactions",
+      "fact_table.unique_products": "integer: distinct product_key values in fact_transactions",
+      "fact_table.unique_transactions": "integer: distinct transaction_id values in fact_transactions"
+    }
+  }
+}
