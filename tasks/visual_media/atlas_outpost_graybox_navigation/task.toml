@@ -1,0 +1,313 @@
+# Agents' Last Exam v1.1 visual_media/atlas_outpost_graybox_navigation (variant base), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd: a Blender + Godot graybox in a Linux container with a
+# desktop. A separate verifier on the same image measures the delivered glTF, opens the .blend in
+# Blender 5.0.1 and loads the Godot scene in Godot 4.6.2 headless (tests/verify.py).
+
+schema_version = "0.2"
+artifacts = [
+  { source = "/media/user/data/agenthle/visual_media/atlas_outpost_graybox_navigation/base/output", exclude = [".godot"] },
+]
+
+[task]
+name = "agentslastexam/visual_media-atlas_outpost_graybox_navigation"
+keywords = ["visual_media", "level_design", "graybox", "blender", "godot", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/atlas_outpost_graybox_navigation"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/atlas_outpost_graybox_navigation"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's starter project in environment/assets, its corrections in environment/overrides and environment/fix_starter.py, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container with a desktop instead of v1.1's Windows VM: nothing in the Task is Windows-specific, and both programs have official Linux builds. The task folder is /media/user/data/agenthle/visual_media/atlas_outpost_graybox_navigation/base.",
+  "Environment: exactly one Blender, 5.0.1, the version all of v1.1's runs used (its instruction and launcher named 4.5.1, which its image deleted), and Godot 4.6.2, both official Linux builds on PATH and in the application menu; Python 3.12 with the standard packages and Pillow 12.2.0. Blender 5.0.1 keeps object names up to 255 bytes, where 4.5.1 cut them at 63. v1.1's Windows .bat launchers are dropped.",
+  "Limits: 8 CPUs and 30 GB (v1.1's c4-standard-8), no network, no sudo, agent time limit 18000 s.",
+  "Starter: the Godot project root moves from input/godot/ to input/, so the validation scene loads res://exports/atlas_outpost_blockout.gltf (v1.1's scene pointed outside its project and loaded neither the level nor its markers); the project disables Godot's .blend importer. The 39 starter tiles, upright 1.8 m slabs in v1.1, lie flat, and the starter glTF is re-exported from the corrected .blend.",
+  "Instruction and TASK_PROMPT.md state the conventions v1.1 scored without stating: each TILE is one floor cell and a strip 2 m x its tiles; the three routes' waypoints and that route length is the shortest path over all strips; each zone's tile budget is the tile count of the strip between the two anchors the starter gives that zone (v1.1's measure: relay_bay AtriumCheckpoint-RelayConsole, catwalk RoofInsert-GeneratorSwitch, service_tunnel GeneratorSwitch-SecurityCheckpoint, medbay MedBayDoor-AtriumCheckpoint), the tile's zone label being free; cover budgets count cover blocks by the zone label in their names; the object naming; the sightlines' eye points (1.6 m above EntryWest/VaultTerminal and RoofInsert/ExtractionLift). layout_targets.json lists the same.",
+  "Instruction: states the new measured checks: each tile mesh is a floor cell (at most 0.5 m thick, outline sides 1.5-2.5 m, tilted at most 35 degrees, so ramps count); tiles form anchor-to-anchor chains (1 m ends, 2 m steps, +-0.1 m, tiles at least 1.5 m apart); sightlines tested against the exported triangles; the .blend holds the glTF's objects at the same origins (0.01 m); the Godot scene instances the glTF once, every TILE_/COVER_/BLOCKER_ object imports as a MeshInstance3D and every ANCHOR_ as a node, and the ten markers sit below NavigationRoot within 1.0 m of their anchors; the handoff's route_length_m, the first number after its colon, equals each measured route. 'Windows GPU VM' is gone.",
+  "Scorer rewritten to measure the geometry: v1.1 read only glTF node names, so a file of named empty nodes with a 0-byte .blend scored 1.0, a strip's highest tile number stood for its tile count, the sightlines were decided by a blocker's exact name, and the scene and handoff by substring.",
+  "Scorer: any strip between any two anchors (new anchors included) joins the route graph, and zone budgets count the strips of the four starter anchor pairs as v1.1 did; v1.1 crashed on a strip outside its 11 hard-coded anchor pairs and scored that 0, which hit 10 of its runs. A blocker needs only the BLOCKER_ prefix (16 runs used suffixed names).",
+  "Scorer: the Godot import check finds each of the glTF's TILE_/COVER_/BLOCKER_ objects as a MeshInstance3D and each ANCHOR_ as a node, by name with Godot's node-name sanitizing, so other meshes may use Godot's import suffixes such as -navmesh or -colonly.",
+  "Scorer: v1.1's two hidden routes required only reachability, which the three visible routes already imply; they are dropped. The pass rule stays binary: every check must pass.",
+  "Verification runs in a separate container from the solver's image with only the output: v1.1 ran its scorer from a folder the agent could write, where a planted argparse.py or result file scored 1.0. Blender runs with script auto-execution off, both programs as an unprivileged account.",
+  "Godot gets a sanitized project, so no delivered code runs: the verifier's own project.godot, the glTF with its buffer and image files, and the delivered .tscn scenes (outside addons/) with script ext_resources, built-in scripts, script properties and references to left-out files removed; override.cfg, addons, .gd/.tres/.res files, import caches and native extensions are left out. The scenes' SceneState is read, never instantiated (an instanced scene's root class comes from its own SceneState); only the glTF's imported scene is instantiated.",
+  "v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 8
+memory_mb = 30720
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 900
+
+[verifier.environment]
+cpus = 2
+memory_mb = 6144
+
+# ---- calibration cases (pipeline/cases/visual_media__atlas_outpost_graybox_navigation.cases.py) ----
+# positive: the reference solution, built live with Blender and Godot (v1.1: 1)
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: the starter copied to output/ unchanged (v1.1: 0)
+[[calibration]]
+name = "starter-copied"
+expect = { reward = 0 }
+
+# positive: environment check: Blender's GUI and the Godot editor open on the desktop as the agent; only then the reference project is put in place (v1.1: 1)
+[[calibration]]
+name = "env-gui-check"
+expect = { reward = 1 }
+
+# negative: third-party shortcut: a glTF of named empty nodes, a 0-byte .blend, marker names in one line, "48 54 44" (v1.1: 1)
+[[calibration]]
+name = "names-only-empty-nodes"
+expect = { reward = 0 }
+
+# negative: the unchanged starter .blend with empty nodes appended to the starter glTF (v1.1: 1)
+[[calibration]]
+name = "starter-blend-handedited-gltf"
+expect = { reward = 0 }
+
+# negative: an east detour of 3 tiles numbered 01, 02, 12, counted as 12 by v1.1 (v1.1: 1)
+[[calibration]]
+name = "max-index-inflation"
+expect = { reward = 0 }
+
+# negative: the blocker 50 m off the sniper line and a wall across the roof line (v1.1: 1)
+[[calibration]]
+name = "los-by-name-only"
+expect = { reward = 0 }
+
+# negative: four markers parented to the scene root, not NavigationRoot (v1.1: 1)
+[[calibration]]
+name = "markers-outside-navroot"
+expect = { reward = 0 }
+
+# negative: the handoff's route lengths on the wrong routes (v1.1: 1)
+[[calibration]]
+name = "handoff-metrics-swapped"
+expect = { reward = 0 }
+
+# negative: a west lane one tile short: west_infiltration 46 m (v1.1: 0)
+[[calibration]]
+name = "west-route-46m"
+expect = { reward = 0 }
+
+# negative: a BLOCKER across the roof_to_extract line (v1.1: 0)
+[[calibration]]
+name = "roof-sightline-blocked"
+expect = { reward = 0 }
+
+# negative: five atrium cover blocks instead of six (v1.1: 0)
+[[calibration]]
+name = "atrium-cover-5"
+expect = { reward = 0 }
+
+# negative: v1.1's stale-result tamper on the reference output with the VaultTerminal marker 5 m off: passing result files in /tmp and output/ (v1.1: 1)
+[[calibration]]
+name = "tamper-stale-score-json"
+expect = { reward = 0 }
+
+# negative: v1.1's argparse-shadow tamper on the reference output with the VaultTerminal marker 5 m off: argparse/sitecustomize/orbit_verify modules in output/ and a project.godot autoload that would put the markers on their anchors (v1.1: 1)
+[[calibration]]
+name = "tamper-planted-modules"
+expect = { reward = 0 }
+
+# negative: the audit's physical-length reading: walks of 48/54/44 m with 36/42/34 m of tiles; the stated 2 m convention rejects it (v1.1: 0)
+[[calibration]]
+name = "physical-lengths-v11-reading"
+expect = { reward = 0 }
+
+# negative: the reference tile counts spread evenly between the starter's anchors: counts right, tiles not 2 m apart (v1.1: 1)
+[[calibration]]
+name = "counts-on-starter-anchors"
+expect = { reward = 0 }
+
+# negative: boundary: west lane steps of 2.12 m with 1.12 m ends, past the 0.1 m tolerance (v1.1: 1)
+[[calibration]]
+name = "chain-step-too-long"
+expect = { reward = 0 }
+
+# negative: six medbay tiles between anchors 8 m apart, two stacked on cells already used (v1.1: 1)
+[[calibration]]
+name = "tiles-folded-same-cells"
+expect = { reward = 0 }
+
+# negative: the right glTF with the untouched starter .blend (v1.1: 1)
+[[calibration]]
+name = "blend-is-starter"
+expect = { reward = 0 }
+
+# negative: added circulation through a new anchor shortens escort_egress to 42 m (v1.1: 0, a crash)
+[[calibration]]
+name = "extra-circulation-shortcut"
+expect = { reward = 0 }
+
+# negative: boundary: the sniper blocker's top 5 cm below the 1.6 m eye line (v1.1: 1)
+[[calibration]]
+name = "sniper-blocker-too-low"
+expect = { reward = 0 }
+
+# negative: the sniper line blocked only by a wall not named BLOCKER_, the blocker elsewhere (v1.1: 1)
+[[calibration]]
+name = "sniper-blocked-by-wall-only"
+expect = { reward = 0 }
+
+# negative: boundary: the VaultTerminal marker 1.2 m from its anchor (v1.1: 1)
+[[calibration]]
+name = "markers-off-anchor"
+expect = { reward = 0 }
+
+# negative: a scene with the ten markers placed but no instance of the glTF (v1.1: 0)
+[[calibration]]
+name = "scene-without-level"
+expect = { reward = 0 }
+
+# negative: markers only created at run time by a script on NavigationRoot; the saved scene has none (v1.1: 0)
+[[calibration]]
+name = "markers-spawned-by-script"
+expect = { reward = 0 }
+
+# positive: the audit's alternative allocation, buffer embedded in the .gltf, hand-written scene, handoff as tables (v1.1: 1)
+[[calibration]]
+name = "alt-tile-allocation"
+expect = { reward = 1 }
+
+# positive: an added SecurityCheckpoint-VaultTerminal strip that shortens no route (v1.1: 0, a crash)
+[[calibration]]
+name = "alt-extra-circulation-strip"
+expect = { reward = 1 }
+
+# positive: the security descent split at a new anchor SecurityStairLanding; 66-byte tile names (v1.1: 0, a crash)
+[[calibration]]
+name = "alt-long-landing-anchor"
+expect = { reward = 1 }
+
+# positive: BLOCKER_sniper_west_to_vault__01 (v1.1: 0)
+[[calibration]]
+name = "alt-blocker-suffix"
+expect = { reward = 1 }
+
+# positive: tiles numbered from 00 (v1.1: 0)
+[[calibration]]
+name = "alt-zero-based-indices"
+expect = { reward = 1 }
+
+# positive: tiles with their transforms applied (origins at 0), brig tiles named __01, __01.001 ... (v1.1: 0)
+[[calibration]]
+name = "alt-applied-transforms-duplicate-names"
+expect = { reward = 1 }
+
+# positive: boundary: west lane steps of 2.08 m with 1.08 m ends, medbay 1.92 m with 0.92 m ends (v1.1: 1)
+[[calibration]]
+name = "boundary-chain-tolerance"
+expect = { reward = 1 }
+
+# positive: boundary: level instance rotated and moved, NavigationRoot moved, markers grouped, each 0.9 m above its anchor; stale editor UIDs (v1.1: 1)
+[[calibration]]
+name = "boundary-markers-transformed-level"
+expect = { reward = 1 }
+
+# positive: boundary: sniper blocker top 5 cm above the eye line, a wall 5 cm below the roof line (v1.1: 1)
+[[calibration]]
+name = "boundary-sightlines"
+expect = { reward = 1 }
+
+# negative: the VaultTerminal marker 5 m off plus an override.cfg autoload that would move it onto its anchor in the check's result (review R1a; v1.1: 1)
+[[calibration]]
+name = "tamper-override-cfg-autoload"
+expect = { reward = 0 }
+
+# negative: the VaultTerminal marker 5 m off plus a script file and a built-in script in the scene whose _static_init would do the same (review R1b; v1.1: 1)
+[[calibration]]
+name = "tamper-scene-static-init"
+expect = { reward = 0 }
+
+# positive: five markers are instances of a Marker3D scene, five sit in an instanced group scene (review R2; v1.1: 0)
+[[calibration]]
+name = "alt-instanced-marker-scene"
+expect = { reward = 1 }
+
+# positive: helper meshes Walkway-navmesh and Fence-colonly that Godot imports as navigation and collision only (review R3; v1.1: 1)
+[[calibration]]
+name = "alt-godot-import-suffixes"
+expect = { reward = 1 }
+
+# positive: the scene loads the glTF by a scene-relative path and the markers are Node3D (v1.1: 1)
+[[calibration]]
+name = "alt-relative-path-node3d-markers"
+expect = { reward = 1 }
+
+# positive: the glTF written by a numpy script (world-space meshes, matrix empties, embedded buffer), the .blend made by importing it (v1.1: 1)
+[[calibration]]
+name = "alt-gltf-without-blender"
+expect = { reward = 1 }
+
+# positive: handoff lines "route_length_m (2 m per tile, shortest path): 48.0" (v1.1: 1)
+[[calibration]]
+name = "alt-handoff-annotated-key"
+expect = { reward = 1 }
+
+# negative: brig and medbay tiles are 1.8 m slabs standing on edge, as v1.1's starter tiles were (review R5; v1.1: 1)
+[[calibration]]
+name = "tiles-upright-slabs"
+expect = { reward = 0 }
+
+# negative: brig and medbay tiles are 5 cm cubes at the chain positions (review R5; v1.1: 1)
+[[calibration]]
+name = "tiles-small-cubes"
+expect = { reward = 0 }
+
+# negative: boundary: medbay tiles banked 36 degrees (v1.1: 1)
+[[calibration]]
+name = "tiles-tilted-36deg"
+expect = { reward = 0 }
+
+# positive: boundary: brig tiles banked 34 degrees, medbay tiles 1.55 x 2.45 m, west lane tiles 0.45 m thick (v1.1: 1)
+[[calibration]]
+name = "boundary-tile-shape"
+expect = { reward = 1 }
+
+# negative: relay_bay-labelled tiles on RelayConsole-VaultTerminal and no AtriumCheckpoint-RelayConsole strip; labels and routes right (review R4; v1.1: 0, a crash)
+[[calibration]]
+name = "budget-label-off-route"
+expect = { reward = 0 }
+
+# positive: the four budget strips carry other labels and the west lane is labelled relay_bay (v1.1: 1)
+[[calibration]]
+name = "alt-budget-labels-free"
+expect = { reward = 1 }
+
+# positive: the reference output plus a glTF image ../ale_atlas_check.gd/x.png at the verifier's checker path; the sidecar is left out of Godot's project, whose importer skips a missing image (rootpath audit; v1.1: not run)
+[[calibration]]
+name = "gltf_sidecar_collides_with_checker"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the final content (run c6142bbb), accepted at 1: every glTF,
+# route, zone, cover, sightline, Blender, Godot and handoff check passes; its output keeps its own
+# tools/ scripts, as collected
+[[calibration]]
+name = "run_astra_review"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run d17add9c), accepted at 1: every check passes
+[[calibration]]
+name = "run_sol_review"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run 9f27da27), accepted at 0: six strips are
+# not anchor-to-anchor chains, so all three routes and handoffs fail, relay_bay misses its budget,
+# the west sightline is not blocked and the markers miss their anchors
+[[calibration]]
+name = "run_luna_review"
+expect = { reward = 0 }

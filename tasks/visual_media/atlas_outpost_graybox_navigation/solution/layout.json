@@ -1,0 +1,208 @@
+{
+ "anchors": {
+  "AtriumCheckpoint": [
+   0,
+   0,
+   0
+  ],
+  "EntryWest": [
+   -12,
+   0,
+   0
+  ],
+  "RelayConsole": [
+   0,
+   4,
+   0
+  ],
+  "VaultTerminal": [
+   8,
+   4,
+   0
+  ],
+  "ExtractionLift": [
+   17,
+   -5,
+   0
+  ],
+  "GeneratorSwitch": [
+   0,
+   10,
+   4
+  ],
+  "RoofInsert": [
+   -14,
+   10,
+   4
+  ],
+  "SecurityCheckpoint": [
+   16,
+   10,
+   4
+  ],
+  "MedBayDoor": [
+   0,
+   -12,
+   0
+  ],
+  "BrigGate": [
+   -10,
+   -12,
+   0
+  ]
+ },
+ "strips": [
+  {
+   "zone": "west_lane",
+   "a": "EntryWest",
+   "b": "AtriumCheckpoint",
+   "tiles": 6
+  },
+  {
+   "zone": "relay_bay",
+   "a": "AtriumCheckpoint",
+   "b": "RelayConsole",
+   "tiles": 2
+  },
+  {
+   "zone": "vault",
+   "a": "RelayConsole",
+   "b": "VaultTerminal",
+   "tiles": 4
+  },
+  {
+   "zone": "east_detour",
+   "a": "VaultTerminal",
+   "b": "ExtractionLift",
+   "tiles": 12,
+   "bend": -1
+  },
+  {
+   "zone": "atrium_exit",
+   "a": "AtriumCheckpoint",
+   "b": "ExtractionLift",
+   "tiles": 11,
+   "bend": 1
+  },
+  {
+   "zone": "catwalk",
+   "a": "RoofInsert",
+   "b": "GeneratorSwitch",
+   "tiles": 7
+  },
+  {
+   "zone": "service_tunnel",
+   "a": "GeneratorSwitch",
+   "b": "SecurityCheckpoint",
+   "tiles": 8
+  },
+  {
+   "zone": "security_descent",
+   "a": "SecurityCheckpoint",
+   "b": "ExtractionLift",
+   "tiles": 12,
+   "bend": -1
+  },
+  {
+   "zone": "brig",
+   "a": "BrigGate",
+   "b": "MedBayDoor",
+   "tiles": 5
+  },
+  {
+   "zone": "medbay",
+   "a": "MedBayDoor",
+   "b": "AtriumCheckpoint",
+   "tiles": 6
+  }
+ ],
+ "covers": {
+  "relay_bay": [
+   [
+    -1.8,
+    1.2,
+    0.55
+   ],
+   [
+    1.8,
+    1.2,
+    0.55
+   ],
+   [
+    -1.8,
+    3.0,
+    0.55
+   ],
+   [
+    1.8,
+    3.0,
+    0.55
+   ]
+  ],
+  "atrium": [
+   [
+    -2.5,
+    1.6,
+    0.55
+   ],
+   [
+    2.5,
+    1.6,
+    0.55
+   ],
+   [
+    -2.5,
+    -1.6,
+    0.55
+   ],
+   [
+    -3.6,
+    1.45,
+    0.55
+   ],
+   [
+    -3.6,
+    -2.8,
+    0.55
+   ],
+   [
+    -1.9,
+    -3.6,
+    0.55
+   ]
+  ],
+  "extraction": [
+   [
+    19.2,
+    -6.8,
+    0.55
+   ],
+   [
+    17.5,
+    -7.6,
+    0.55
+   ],
+   [
+    14.6,
+    -3.4,
+    0.55
+   ]
+  ]
+ },
+ "meshes": [
+  {
+   "name": "BLOCKER_sniper_west_to_vault",
+   "loc": [
+    -3.0,
+    1.8,
+    1.5
+   ],
+   "dims": [
+    0.4,
+    1.4,
+    3.0
+   ],
+   "rot_z": 0.19739555984988075
+  }
+ ]
+}

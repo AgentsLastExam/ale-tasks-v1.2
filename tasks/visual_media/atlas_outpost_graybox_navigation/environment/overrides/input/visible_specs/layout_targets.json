@@ -1,0 +1,49 @@
+{
+  "visible_route_targets_m": {
+    "west_infiltration": 48.0,
+    "roof_reroute": 54.0,
+    "escort_egress": 44.0
+  },
+  "visible_route_waypoints": {
+    "west_infiltration": ["EntryWest", "RelayConsole", "VaultTerminal", "ExtractionLift"],
+    "roof_reroute": ["RoofInsert", "GeneratorSwitch", "SecurityCheckpoint", "ExtractionLift"],
+    "escort_egress": ["BrigGate", "MedBayDoor", "AtriumCheckpoint", "ExtractionLift"]
+  },
+  "zone_tile_targets": {
+    "relay_bay": 2,
+    "catwalk": 7,
+    "service_tunnel": 8,
+    "medbay": 6
+  },
+  "zone_tile_strips": {
+    "relay_bay": ["AtriumCheckpoint", "RelayConsole"],
+    "catwalk": ["RoofInsert", "GeneratorSwitch"],
+    "service_tunnel": ["GeneratorSwitch", "SecurityCheckpoint"],
+    "medbay": ["MedBayDoor", "AtriumCheckpoint"]
+  },
+  "cover_targets": {
+    "relay_bay": 4,
+    "atrium": 6,
+    "extraction": 3
+  },
+  "line_of_sight_targets": {
+    "sniper_west_to_vault": true,
+    "roof_to_extract": false
+  },
+  "line_of_sight_eye_points": {
+    "sniper_west_to_vault": ["EntryWest", "VaultTerminal"],
+    "roof_to_extract": ["RoofInsert", "ExtractionLift"],
+    "eye_height_m": 1.6
+  },
+  "strip_rules_m": {
+    "tile_pitch": 2.0,
+    "anchor_to_end_tile": 1.0,
+    "tolerance": 0.1,
+    "min_tile_separation": 1.5
+  },
+  "floor_cell_rules": {
+    "max_thickness_m": 0.5,
+    "outline_sides_m": [1.5, 2.5],
+    "max_tilt_deg": 35.0
+  }
+}
