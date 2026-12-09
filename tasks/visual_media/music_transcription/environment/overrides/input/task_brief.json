@@ -1,0 +1,115 @@
+{
+  "title": "Dorico Prelude",
+  "composer": "Akinola",
+  "tempo_bpm": 140,
+  "instruments": [
+    {
+      "name": "Flute 1",
+      "gm_program": 73
+    },
+    {
+      "name": "Flute 2",
+      "gm_program": 73
+    },
+    {
+      "name": "Oboe",
+      "gm_program": 68
+    },
+    {
+      "name": "Clarinet (B Flat) 1",
+      "gm_program": 73
+    },
+    {
+      "name": "Clarinet (B Flat) 2",
+      "gm_program": 73
+    },
+    {
+      "name": "Bassoon 1",
+      "gm_program": 70
+    },
+    {
+      "name": "Bassoon 2",
+      "gm_program": 70
+    },
+    {
+      "name": "Contrabassoon",
+      "gm_program": 70
+    },
+    {
+      "name": "Horn (F) 1",
+      "gm_program": 60
+    },
+    {
+      "name": "Horn (F) 2",
+      "gm_program": 60
+    },
+    {
+      "name": "Horn (F) 3",
+      "gm_program": 60
+    },
+    {
+      "name": "Horn (F) 4",
+      "gm_program": 60
+    },
+    {
+      "name": "Trumpet (B Flat)",
+      "gm_program": 73
+    },
+    {
+      "name": "Trombone 1",
+      "gm_program": 57
+    },
+    {
+      "name": "Trombone 2",
+      "gm_program": 57
+    },
+    {
+      "name": "Bass Trombone",
+      "gm_program": 57
+    },
+    {
+      "name": "Tuba",
+      "gm_program": 58
+    },
+    {
+      "name": "Timpani [Track]",
+      "gm_program": 47
+    },
+    {
+      "name": "Glockenspiel [Track]",
+      "gm_program": 9
+    },
+    {
+      "name": "Clash Cymbal [Track]",
+      "gm_program": null
+    },
+    {
+      "name": "Harp",
+      "gm_program": 46
+    },
+    {
+      "name": "Keys [Track]",
+      "gm_program": 0
+    },
+    {
+      "name": "Violin I (10)",
+      "gm_program": 40
+    },
+    {
+      "name": "Violin II (8)",
+      "gm_program": 40
+    },
+    {
+      "name": "Viola (6)",
+      "gm_program": 41
+    },
+    {
+      "name": "Violoncello (4)",
+      "gm_program": 42
+    },
+    {
+      "name": "Contrabass (2)",
+      "gm_program": 43
+    }
+  ]
+}
