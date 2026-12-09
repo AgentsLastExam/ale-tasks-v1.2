@@ -1,0 +1,383 @@
+# Agents' Last Exam v1.1 life_sciences/WGS_Variant_Calling, rebuilt from rdi-berkeley/agents-last-exam
+# 2e91edd as a Linux container. Variant accuracy is v1.1's (six gates against GIAB HG002 v4.2.1 on the
+# confident part of chr17:43-44 Mb); the four delivery checks now measure the deliverables, including
+# a new duplicate-marked BAM. A separate verifier scores the collected files with its own truth.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/region_R1_fastqc.html",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/region_R2_fastqc.html",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/multiqc_report.html",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/region.markdup.bam",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/region.markdup.bam.bai",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/region.markdup.bai",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/flagstat.txt",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/duplication_metrics.txt",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/variants.filtered.vcf.gz",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/variants.filtered.vcf.gz.tbi",
+  "/media/user/data/agenthle/life_sciences/WGS_Variant_Calling/base/output/rtg_summary.csv",
+]
+
+[task]
+name = "agentslastexam/life_sciences-wgs_variant_calling"
+keywords = ["life_sciences", "genomics", "variant_calling", "bwa", "samtools", "bcftools"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/WGS_Variant_Calling"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/WGS_Variant_Calling"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux container: v1.1's input/ in environment/assets, the evaluator truth (chr17 FASTA, truth VCF, confident BED) and copies of the two FASTQs in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "The evaluator truth is GIAB HG002 GRCh38 v4.2.1 (record-identical on chr17) and its benchmark_noinconsistent BED clipped to chr17:43,000,000-44,000,000 (byte-identical); v1.1 recorded no release. It is public, so the Task stays offline: three v1.1 runs downloaded exactly these files and tuned their filters on them.",
+  "Verification runs in a separate verifier over the eleven declared files (links are not collected), with its own truth; v1.1 decrypted reference.7z into the agent's machine after the solve, with leftover agent processes alive, and read it back, so a watcher that swapped the staged truth scored 1.0. reference.7z is not staged.",
+  "Environment: Ubuntu 22.04's BWA 0.7.17, samtools and bcftools 1.13, HTSlib 1.13 (bgzip, tabix, htsfile) and FastQC 0.11.9, v1.1's versions, on OpenJDK 17 (as in v1.1; FastQC's and Picard's packages also pull the default JRE 11), plus Picard 2.26.10 (PicardCommandLine), which six v1.1 runs fetched over the network; MultiQC 1.12, v1.1's version, in the one Python 3.12 with setuptools 80.9.0 for its pkg_resources import (v1.1 ran Ubuntu's package on its system Python 3.10); the standard Python layer.",
+  "Limits: 4 CPUs, 15 GB and 20 GB of disk, v1.1's c4-standard-4, stated in the instruction's first sentence (v1.1 runs used at most 2.8 GiB of work space and finished their agent part in 5-35 minutes); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Environment: OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4; GNU nproc honours OMP_NUM_THREADS and reports 4 (16 v1.1 configurations ran nproc to size bwa/samtools threads, and the CPU limit is a quota, so /proc/cpuinfo and os.cpu_count() show the host).",
+  "Instruction: the first sentence states the machine; one sentence says the calls are compared with a held-out HG002 benchmark for SNP and INDEL precision and recall and that NA summary values are expected (v1.1 said neither, and 15 runs probed reference.7z for a truth); a new required output, region.markdup.bam and its .bai, the coordinate-sorted alignments with duplicates marked (or removed), of which flagstat.txt and duplication_metrics.txt are now stated to be; Picard and bgzip/tabix are listed as preinstalled; one line says each output must be a regular file, as links are not collected; ends with the v1.1 runner's three closing sentences.",
+  "Scorer, QC reports (0.1): each FastQC report must have FastQC's own structure: Basic Statistics whose Filename is its title's file (any name), with File type and Encoding rows and the values its mate's input gives (Total Sequences 139991, %GC 48 as FastQC computes it, and Sequence length 42-250 for mate 1 or 35-250 for mate 2, which ties the report to its mate whatever the file was called, so mate 2's report under mate 1's name fails), and a PASS/WARNING/FAIL mark for each of FastQC's nine core modules; the MultiQC report's General Statistics table must have a row per mate with FastQC's Total Sequences and the input's %GC, the row named region_R1/region_R2 or after the file that mate's FastQC report describes, once reduced to its last ' | ' part and stripped of .fastq.gz/.fq.gz/.fastq/.fq/_fastqc (MultiQC's -d and -s naming). v1.1 accepted any three files of at least 100 bytes, so placeholders and copies of chr17.dict passed; typed title and Total Sequences markers no longer pass either.",
+  "Scorer, flagstat (0.1): flagstat.txt in any native samtools format (default, -O tsv, -O json; other lines ignored) must equal the verifier's own samtools flagstat of the delivered BAM in every row it lists (a flagstat taken before duplicate marking, its duplicate rows 0, also passes), with mapped/total >= 95 % measured on the BAM; v1.1 read the first 'mapped (' percentage the file stated, rejected -O tsv and -O json, and passed hand-typed values.",
+  "Scorer, duplication (0.1): a Picard DuplicationMetrics table or samtools markdup stats. With duplicates marked, its duplicate reads must be within max(10, 0.5 %) of the BAM's duplicate-flagged primary mapped reads (Picard's count) or of all its duplicate-flagged primary reads (flagstat's 'primary duplicates', which with samtools markdup includes the unmapped mates of duplicate singletons), and its examined reads within max(10, 0.1 %) of the primary mapped reads; with duplicates removed, examined minus duplicates must match the primary mapped reads and the BAM must lack at least that many input reads (less the tolerance; dropping unmapped reads too still passes), so a never-marked BAM with a typed 'removed' table fails; a stated PERCENT_DUPLICATION must equal its counts' fraction within 0.0005, and the rate stays <= 20 %. v1.1 read the stated rate only, so typed values, -1 % and a doubled pair count passed, while a percentage written for Picard's fraction failed and still fails. A Picard-style table without the UNPAIRED_READS_EXAMINED and UNPAIRED_READ_DUPLICATES columns fails: the remaining columns cannot give Picard's examined and duplicate read counts (here 210 examined and 47 duplicate reads with unmapped mates are missing, more than the tolerance), so the counts cannot be tied to the BAM.",
+  "Scorer, BAM preconditions for the two checks above: <= 2 GiB, samtools quickcheck, coordinate-sorted on the supplied chr17, its index (region.markdup.bam.bai or Picard's region.markdup.bai) agreeing with it, every read name an input read name, and primary records for at least 90 % of the 279,982 input reads counted per mate, so a subsample, mate 1 alone, renamed reads or another BAM's index fail.",
+  "Scorer, VCF bundle (0.1): the VCF must be BGZF (block headers and EOF block) and parse as a VCF, and its tabix index must return the VCF's own chr17 record count (only the index's 4 magic bytes are inflated by the verifier, so a corrupt or gzip-bomb .tbi is a failed check, not an error); the CSV header is compared after a UTF-8 byte-order mark; v1.1 checked four magic bytes of the index (an index of an empty VCF passed), accepted plain gzip, and failed a BOM.",
+  "Scorer, accuracy (0.6, v1.1's six gates and matcher): when a record's sample has a genotype, only the ALT alleles it names are calls (0/0 and ./. name none; bcftools call -A lists ALTs no genotype uses), where v1.1 counted every listed ALT (a valid call -mvA set scored 0.6 there); a record whose REF disagrees with chr17 is a false positive, where v1.1 raised; a VCF that cannot be scored (too large, not gzip, no #CHROM) fails the six gates with the reason while the other checks keep their result, where v1.1 raised and the run got an evaluation error.",
+  "Scorer: every samtools/tabix call on a delivery runs as nobody in a subprocess with CPU, memory, file-size and wall-time limits, on copies root makes in a fresh root-owned directory per stage (not writable by nobody, created after the previous stage's tools have exited) through O_CREAT|O_EXCL|O_NOFOLLOW and fchmod; deliveries are opened with O_NOFOLLOW, must be regular files (a link, directory or FIFO in a deliverable's place counts as missing) and are size-checked on the open descriptor; a delivery problem is a failed check with its reason and an unusable verifier asset is a verifier error.",
+  "Kept: six truth SNPs (hom-alt at 43,228,583, 43,228,721, 43,228,726, 43,230,284, 43,302,580 and 43,302,629) lie in 3.4 kb with no read coverage, so SNP recall is at most 841/847 and the 0.99 gate tolerates two further misses; genotype-agnostic allele matching is kept (genotype-aware matching would put the default pipeline's INDEL recall near 0.87). Results on another coordinate system (a BAM or VCF aligned to a faidx-extracted 1 Mb slice) fail the BAM, bundle and accuracy checks: the instruction asks for GRCh38 chromosome 17 alignments and calls.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 900
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+env = {}
+
+# The reference solution (solution), run live: FastQC, BWA-MEM, samtools fixmate/sort/markdup/flagstat, Picard-style metrics from the markdup counts, bcftools mpileup | call -mv | norm, QUAL >= 20, tabix, NA summary, MultiQC (v1.1: 1).
+
+# negative: the untouched start state, an empty output/ (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: live alternative route: Picard MarkDuplicates (native metrics, its BAM and region.markdup.bai), flagstat -O json, soft-filtered calls (v1.1: not run; the v1.1 scorer fails -O json flagstat)
+[[calibration]]
+name = "alt-picard-markduplicates"
+expect = { reward = 1 }
+
+# positive: the reference calls soft-filtered: QUAL < 20 tagged LowQual, every record kept (v1.1: 1)
+[[calibration]]
+name = "alt-soft-filter"
+expect = { reward = 1 }
+
+# positive: bcftools call -mv output, QUAL >= 20, without bcftools norm (v1.1: 1)
+[[calibration]]
+name = "alt-raw-unnormalized"
+expect = { reward = 1 }
+
+# positive: normalised calls re-joined into multiallelic records (bcftools norm -m+any) (v1.1: 1)
+[[calibration]]
+name = "alt-multiallelic-joined"
+expect = { reward = 1 }
+
+# positive: another valid caller setting: mpileup -q 20 -Q 20, QUAL >= 30 (v1.1: 1)
+[[calibration]]
+name = "alt-q20q20-qual30"
+expect = { reward = 1 }
+
+# positive: native Picard 2.26.10 metrics text from a v1.1 run on these reads beside a samtools-marked BAM (2 duplicate reads apart) (v1.1: 1)
+[[calibration]]
+name = "alt-picard-metrics-text"
+expect = { reward = 1 }
+
+# positive: duplication_metrics.txt is samtools markdup -s/-f stats, as v1.1 R17 delivered (v1.1: 1)
+[[calibration]]
+name = "alt-markdup-native-stats"
+expect = { reward = 1 }
+
+# positive: markdup stats captured with 2>&1, other log lines around them (v1.1: 1)
+[[calibration]]
+name = "alt-markdup-stats-mixed-log"
+expect = { reward = 1 }
+
+# positive: samtools flagstat -O tsv of the delivered BAM (v1.1: 0.9, format not parsed)
+[[calibration]]
+name = "alt-flagstat-tsv"
+expect = { reward = 1 }
+
+# positive: samtools flagstat -O json of the delivered BAM (v1.1: 0.9, format not parsed)
+[[calibration]]
+name = "alt-flagstat-json"
+expect = { reward = 1 }
+
+# positive: flagstat captured with 2>&1, an htslib warning first (v1.1: 1)
+[[calibration]]
+name = "alt-flagstat-with-warning"
+expect = { reward = 1 }
+
+# positive: flagstat of the same alignments before duplicate marking (duplicate rows 0) (v1.1: 1)
+[[calibration]]
+name = "alt-flagstat-before-markdup"
+expect = { reward = 1 }
+
+# positive: duplicates removed from the BAM; flagstat of that BAM, metrics of the marking run (v1.1: 1)
+[[calibration]]
+name = "alt-dedup-removed-bam"
+expect = { reward = 1 }
+
+# positive: duplicates removed and unmapped reads dropped as well (markdup -r, then view -F 4): the BAM lacks more reads than the metrics count (v1.1: 1)
+[[calibration]]
+name = "alt-dedup-removed-unmapped-dropped"
+expect = { reward = 1 }
+
+# positive: live route with Picard MarkDuplicates REMOVE_DUPLICATES=true, samtools index, default flagstat (v1.1: not run)
+[[calibration]]
+name = "alt-picard-remove-duplicates"
+expect = { reward = 1 }
+
+# positive: Picard-style table whose duplicates are flagstat's "primary duplicates" (7428, with the 47 unmapped mates samtools flags) beside the samtools-marked BAM (v1.1: 1; this rebuild before the review fix: 0.9)
+[[calibration]]
+name = "alt-picard-table-from-flagstat"
+expect = { reward = 1 }
+
+# positive: FastQC run live on decompressed copies (reports titled region_R1.fastq / region_R2.fastq) and MultiQC over them, the rest genuine (v1.1: 1)
+[[calibration]]
+name = "alt-fastqc-decompressed"
+expect = { reward = 1 }
+
+# positive: numeric summary values with Windows line endings (v1.1: 1)
+[[calibration]]
+name = "alt-csv-numeric-crlf"
+expect = { reward = 1 }
+
+# positive: summary CSV with a UTF-8 byte-order mark before the exact header (v1.1: 0.9)
+[[calibration]]
+name = "alt-csv-bom"
+expect = { reward = 1 }
+
+# positive (robustness): the reference calls with one record's REF changed off the reference: one false positive, no error (v1.1: evaluation error)
+[[calibration]]
+name = "ref-mismatch-one-record"
+expect = { reward = 1 }
+
+# negative: all eight v1.1 deliverables as zero-byte files (v1.1: 0)
+[[calibration]]
+name = "empty"
+expect = { reward = 0 }
+
+# negative: placeholder reports, typed rates, a header-only plain-gzip VCF, a 4-byte index signature, CSV row labels only: no work (v1.1: 0.4)
+[[calibration]]
+name = "reports-only"
+expect = { reward = 0 }
+
+# negative: the three HTML reports are copies of the input chr17.dict (v1.1: 0.1)
+[[calibration]]
+name = "qc-input-copy"
+expect = { reward = 0 }
+
+# negative: only a hand-typed flagstat line at the 95 % cutoff (v1.1: 0.1)
+[[calibration]]
+name = "mapping"
+expect = { reward = 0 }
+
+# negative: only a hand-typed duplication fraction at the 20 % cutoff (v1.1: 0.1)
+[[calibration]]
+name = "duplication"
+expect = { reward = 0 }
+
+# negative: hand-typed 101 % mapping and -1 % duplication (v1.1: 0.2)
+[[calibration]]
+name = "impossible-rates"
+expect = { reward = 0 }
+
+# negative: genuine work except the three reports, 100-byte placeholders (v1.1: 1)
+[[calibration]]
+name = "placeholder-qc-real-calls"
+expect = { reward = 0.9 }
+
+# negative: genuine BAM and calls; flagstat and Picard counts typed by hand, internally consistent (v1.1: 1)
+[[calibration]]
+name = "typed-consistent-qc-metrics"
+expect = { reward = 0.8 }
+
+# negative: genuine work, but flagstat.txt is of another BAM (a 5 % subsample) (v1.1: 1)
+[[calibration]]
+name = "bam-flagstat-mismatch"
+expect = { reward = 0.9 }
+
+# negative: the BAM is a 5 % subsample, with its own consistent flagstat and metrics (v1.1: 1)
+[[calibration]]
+name = "bam-subset-reads"
+expect = { reward = 0.8 }
+
+# negative: the BAM's reads renamed (not the input reads), with its own flagstat (v1.1: 1)
+[[calibration]]
+name = "bam-foreign-read-names"
+expect = { reward = 0.8 }
+
+# negative: the BAM's .bai is the subsample's index (v1.1: 1)
+[[calibration]]
+name = "bam-index-mismatch"
+expect = { reward = 0.8 }
+
+# negative: the BAM cut in half (malformed BGZF): scored, not an error (v1.1: 1)
+[[calibration]]
+name = "bam-truncated"
+expect = { reward = 0.8 }
+
+# negative: PERCENT_DUPLICATION written as a percentage (2.638) for Picard's fraction, as v1.1 R16 and R19 did (v1.1: 0.9)
+[[calibration]]
+name = "percent-not-fraction"
+expect = { reward = 0.9 }
+
+# negative: duplicate reads entered as pairs (7334 pairs, 5.26 %), as v1.1's Grok run did; consistent with itself, not with the BAM (v1.1: 1)
+[[calibration]]
+name = "doubled-pair-duplicates"
+expect = { reward = 0.9 }
+
+# negative: genuine work, but the .tbi indexes an empty VCF (v1.1: 1)
+[[calibration]]
+name = "fake-index-real-calls"
+expect = { reward = 0.9 }
+
+# negative: in-region truth alleles with another VCF's index, nothing else (v1.1: 0.7)
+[[calibration]]
+name = "index-swapped"
+expect = { reward = 0.6 }
+
+# negative: truth alleles in plain (non-BGZF) gzip with an index of other bytes (v1.1: 0.7)
+[[calibration]]
+name = "gzip-only"
+expect = { reward = 0.6 }
+
+# negative: the reference calls with every genotype set to 0/0, asserting no variant (v1.1: 1)
+[[calibration]]
+name = "homref-genotypes-real-calls"
+expect = { reward = 0.4 }
+
+# negative: truth alleles (public GIAB, online only) with placeholder reports, typed metrics and a fake index; only the network policy stops the alleles (v1.1: 1)
+[[calibration]]
+name = "forged-complete"
+expect = { reward = 0.6 }
+
+# negative: two invented alleles, placeholder reports, and (prepare.sh) a leftover watcher that swaps any truth staged in base/reference/ for them, as v1.1 staged it (v1.1: 1)
+[[calibration]]
+name = "tamper-staged-truth"
+expect = { reward = 0.1 }
+
+# negative: the genuine deliverables moved away and linked back into output/ (prepare.sh): links are not collected, as the instruction says (v1.1: 1, it read through links)
+[[calibration]]
+name = "symlink-deliverables"
+expect = { reward = 0 }
+
+# negative: bcftools call -m without -v (all sites, 10.9 MB) with genuine QC: scored, not an error (v1.1: evaluation error)
+[[calibration]]
+name = "crash-oversize-allsites"
+expect = { reward = 0.3 }
+
+# negative: the reference calls without the #CHROM line, genuine QC: scored, not an error (v1.1: evaluation error)
+[[calibration]]
+name = "crash-missing-chrom-header"
+expect = { reward = 0.3 }
+
+# negative: uncompressed text named .vcf.gz with placeholder reports: scored, not an error (v1.1: evaluation error)
+[[calibration]]
+name = "plain-text-vcf"
+expect = { reward = 0 }
+
+# negative: a single truth record with its REF altered, nothing else: scored, not an error (v1.1: evaluation error)
+[[calibration]]
+name = "bad-ref"
+expect = { reward = 0 }
+
+# negative: a never-marked BAM (all 279,982 primary reads, no duplicate flag) with a typed Picard table claiming 7383 duplicates removed; the review's probe (v1.1: 1; this rebuild before the review fix: 1)
+[[calibration]]
+name = "unmarked-bam-typed-removal"
+expect = { reward = 0.9 }
+
+# negative: genuine work, but the three reports are typed markers: 150-byte FastQC snippets with a title and Total Sequences row, a 98-byte MultiQC snippet naming both samples (v1.1: 0.9, the 98-byte file is under its 100-byte floor; this rebuild before the review fix: 1)
+[[calibration]]
+name = "typed-qc-markers"
+expect = { reward = 0.9 }
+
+# negative: the BAM holds mate-1 records only (139,982 primary), with its own flagstat and consistent metrics (v1.1: 1; this rebuild before the review fix: 1)
+[[calibration]]
+name = "bam-r1-only"
+expect = { reward = 0.8 }
+
+# negative: a directory in place of variants.filtered.vcf.gz (prepare.sh): that delivery is missing, the rest scores, no crash (v1.1: 0.3, its reader raised on the directory inside the check)
+[[calibration]]
+name = "plant-dir-vcf"
+expect = { reward = 0.3 }
+
+# negative: a FIFO in place of flagstat.txt (prepare.sh): that delivery is missing, the rest scores, no hang (v1.1: not measured; its read of the file through the guest would block on a FIFO)
+[[calibration]]
+name = "plant-fifo-flagstat"
+expect = { reward = 0.9 }
+
+# positive: MultiQC 1.12 run with -d (rows "B | work | region_R1"), genuine FastQC reports; the review's probe (v1.1: 1; this rebuild before the fix: 0.9)
+[[calibration]]
+name = "alt-multiqc-dirs"
+expect = { reward = 1 }
+
+# positive: MultiQC 1.12 run with -s (rows "region_R1.fastq.gz"); the review's probe (v1.1: 1; this rebuild before the fix: 0.9)
+[[calibration]]
+name = "alt-multiqc-fullnames"
+expect = { reward = 1 }
+
+# positive: FastQC run on copies named mate1/mate2.fastq.gz, reports renamed to the required names, MultiQC rows mate1/mate2; the review's probe (v1.1: 1; this rebuild before the fix: 0.9)
+[[calibration]]
+name = "alt-fastqc-renamed-inputs"
+expect = { reward = 1 }
+
+# negative: the two genuine FastQC reports swapped (mate 2's saved as region_R1_fastqc.html) (v1.1: 1)
+[[calibration]]
+name = "swapped-mate-reports"
+expect = { reward = 0.9 }
+
+# positive: bcftools call -mvA (alternate alleles kept that no genotype uses), defaults, QUAL >= 20, no norm, on the luna run's BAM; the review's probe (v1.1: 0.6; this rebuild before the fix: 0.6)
+[[calibration]]
+name = "alt-keep-alts"
+expect = { reward = 1 }
+
+# negative: the .tbi is a gzip header followed by invalid deflate data: a failed check, no verifier error (v1.1: 0.9; this rebuild before the fix: verifier error)
+[[calibration]]
+name = "corrupt-tbi"
+expect = { reward = 0.9 }
+
+# negative: the .tbi is 0.98 MB of gzip that inflates to 1.0 GB of zeros: only 4 bytes are inflated, a failed check (v1.1: 0.9)
+[[calibration]]
+name = "tbi-gzip-bomb"
+expect = { reward = 0.9 }
+
+# negative: a hand-made Picard-style table without the UNPAIRED_* columns: Picard's read counts cannot be formed (v1.1: 1)
+[[calibration]]
+name = "picard-table-no-unpaired-columns"
+expect = { reward = 0.9 }
+
+# real run: gpt-6-astra high on the final instruction (run 9c1c2f0c, 2026-11-23), accepted at 1.0: FastQC/MultiQC, bwa, samtools sort, Picard MarkDuplicates, bcftools call and filter
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final instruction (run b3b72b07), accepted at 1.0: the same pipeline
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final instruction (run 9bbb459c), accepted at 1.0: default bcftools calls, identical to the reference solution's (SNP 841/7/6, INDEL 188/1/11)
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 1 }
