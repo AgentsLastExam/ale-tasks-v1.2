@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/10k-extraction.schema.json",
+  "title": "10-K Financial Extraction",
+  "description": "Schema for structured financial data extracted from SEC 10-K annual reports",
+  "type": "object",
+  "required": ["company_name", "ticker", "cik", "filing_date", "fiscal_year_end", "financials"],
+  "properties": {
+    "company_name": {
+      "type": "string",
+      "description": "Full legal company name"
+    },
+    "ticker": {
+      "type": "string",
+      "description": "Stock ticker symbol"
+    },
+    "cik": {
+      "type": "string",
+      "description": "SEC Central Index Key, zero-padded to 10 digits"
+    },
+    "filing_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the filing was submitted to SEC (YYYY-MM-DD)"
+    },
+    "fiscal_year_end": {
+      "type": "string",
+      "format": "date",
+      "description": "End date of the fiscal year covered by the filing (YYYY-MM-DD)"
+    },
+    "financials": {
+      "type": "object",
+      "required": [
+        "revenue",
+        "cost_of_revenue",
+        "operating_income",
+        "net_income",
+        "total_assets",
+        "total_liabilities",
+        "stockholders_equity",
+        "cash_and_equivalents",
+        "eps_basic",
+        "eps_diluted"
+      ],
+      "properties": {
+        "revenue": {
+          "type": ["integer", "null"],
+          "description": "Revenue in raw USD: the income statement line normalization_rules.txt defines"
+        },
+        "cost_of_revenue": {
+          "type": ["integer", "null"],
+          "description": "Cost of goods and services sold in raw USD"
+        },
+        "operating_income": {
+          "type": ["integer", "null"],
+          "description": "Operating income (loss) in raw USD"
+        },
+        "net_income": {
+          "type": ["integer", "null"],
+          "description": "Net income (loss) in raw USD"
+        },
+        "total_assets": {
+          "type": ["integer", "null"],
+          "description": "Total assets in raw USD"
+        },
+        "total_liabilities": {
+          "type": ["integer", "null"],
+          "description": "Total liabilities in raw USD"
+        },
+        "stockholders_equity": {
+          "type": ["integer", "null"],
+          "description": "Total equity, including noncontrolling interests, in raw USD: the balance sheet line normalization_rules.txt defines"
+        },
+        "cash_and_equivalents": {
+          "type": ["integer", "null"],
+          "description": "Cash and cash equivalents in raw USD: the balance sheet line normalization_rules.txt defines"
+        },
+        "eps_basic": {
+          "type": ["number", "null"],
+          "description": "Basic earnings per share in USD, rounded to 2 decimal places"
+        },
+        "eps_diluted": {
+          "type": ["number", "null"],
+          "description": "Diluted earnings per share in USD, rounded to 2 decimal places"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
