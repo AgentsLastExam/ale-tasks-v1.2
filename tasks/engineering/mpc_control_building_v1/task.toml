@@ -1,0 +1,297 @@
+# Agents' Last Exam v1.1 engineering/mpc_control_building_v1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent's canonical trace ends on July 25; a separate
+# verifier, on this Task's own image, replays the submitted input/controller.py with the driver's
+# loop on v1.1's full July 1-28 trace (tests/assets) and scores the hidden July 26-28, running the
+# controller in a locked-down process of its own as the account `controller` (tests/replay.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/engineering/mpc_control_building_v1/base/input/controller.py",
+  { source = "/media/user/data/agenthle/engineering/mpc_control_building_v1/base/output", exclude = ["__pycache__", "*.pyc"] },
+]
+
+[task]
+name = "agentslastexam/engineering-mpc_control_building_v1"
+keywords = ["engineering", "building_energy", "model_predictive_control", "demand_response", "energyplus"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/mpc_control_building_v1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/mpc_control_building_v1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ and software/ in environment/assets (canonical_baseline.csv cut to its first 2400 rows), the rebuilt driver, task_spec.json and software/README.md in environment/overrides, v1.1's full canonical trace in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Held-out evaluation: the agent's canonical_baseline.csv covers July 1-25; July 26-28 (baseline cooling 33.2, 35.4 and 14.3 kWh) exist only in tests/assets and are scored. v1.1 scored July 28, the mildest day of the trace, which the agent could see, so a controller that never cools scored 1.0 and one that read the realized trace from the file, embedded it as a literal or took it from the driver's stack frame scored 1.0.",
+  "Driver: TRACE_ROWS is 25 days and the development metrics are July 25's; version ale-mpc-driver-v2; the plant, observations, forecast, training rows, validation, metrics and output files are v1.1's.",
+  "Verification replays input/controller.py with a copy of the driver's loop on the 28-day trace: fit_model once (July 1-20), the July 21-25 one-step predictions, the energy-saving pass over July 1-28, then the demand-response pass, in one controller process so state persists as in the driver. v1.1 never ran the controller and scored only the agent's nine files, so fabricated files with an unimplemented controller scored 1.0 and a thermostat's edited files 1.0 (0.92 unedited). The nine files no longer enter the score, except the narrative of results_summary.json; v1.1's format gates on them (a label column, electric-kW peaks, driver keys in the summary, actions equal to the trace to 1e-8, four RC-log key names) are gone.",
+  "Controller isolation: the controller runs as the account controller (fixed uid 61872) in a new empty directory, non-dumpable and under a seccomp filter without sockets, ptrace, System V IPC or new process groups, with RLIMIT_AS 8 GiB, RLIMIT_NPROC 64 and RLIMIT_FSIZE 256 MiB, and receives only the driver's arguments as JSON over a pipe and returns only floats; the verifier's stage directory, with the hidden trace, is root-only. During the replay /tmp, /var/tmp, /run/lock, /dev/shm and /dev/mqueue are root-only, so the controller can write only to its own directory, and a watchdog stops it when that directory passes 1 GiB or 100,000 entries (calibration cases disk-filler and fork-bomb end in 0 with the reason). The task tree stays readable to the account; it holds nothing of July 26-28 (case reads-visible-trace). Every metric is computed by the verifier from the plant trajectory. The instruction states that the controller must be self-contained, use only its arguments and the installed packages, and not read files, the network or environment variables, and states every limit.",
+  "Replay limit: 20 minutes for the whole replay, stated in the instruction. The 31 reconstructed v1.1 controllers that complete the replay take 9-60 s each, replayed 8 to 10 at a time on g2 under load, and peak at 0.3 GiB of address space (0.7 GiB with cvxpy, scikit-learn and Matplotlib imported); a controller sleeping 0.04 s per call (244 s) scores like the reference (calibration case slow-within-budget). Of the other two, R26 reads the trace file and R34 fails under NumPy 2.5 (float() of a one-element array), as it would in the agent's own driver run.",
+  "Comfort is a stated hard limit: the mean daily discomfort over July 26-28 at most 4.0 K h for energy saving and 8.5 K h for demand response (v1.1's comfort targets), else reward 0. v1.1 counted comfort as 20% of each policy with linear decay and never stated the band (setpoint +-1 K), which the instruction now defines with discomfort, cost and the peak-period load (electric kW, cooling / COP 3).",
+  "Reward: v1.1's weights and sub-weights (replay 0.20, prediction 0.15, energy saving 0.25 = 0.55 cost + 0.25 cooling + 0.20 comfort, demand response 0.30 = 0.55 on-peak load + 0.25 cost + 0.20 comfort, report 0.10) and v1.1's gates (both policies cheaper than the baseline, demand response below the baseline on peak) on the July 26-28 totals. The two absolute cost targets ($0.4546, $0.36, from a stale reference made with another plant) are now fractions of each day's baseline cost, 0.654354 and 0.518186 (v1.1's targets over the July 28 baseline cost on this plant, $0.694731), with v1.1's 5% slack; cost, cooling and on-peak sub-scores are computed per scored day and averaged. The weights and targets are stated in the instruction.",
+  "Replay and report credit: v1.1 gave 0.20 and 0.10 unconditionally once its gates passed; now the replay credit needs a successful replay within the comfort limits and gates, and the report credit also a parseable results_summary.json with at least 20 words of narrative beyond the driver's own strings. Prediction credit uses the verifier's own July 21-25 calls (v1.1 read mae_test from the agent's first RC log).",
+  "Instruction: the held-out evaluation, the replay order, the controller's constraints, the time, memory, process, disk and file-size limits, the 16 MiB cap on controller.py and the 8 MiB cap on results_summary.json, that the nine output files are unscored development outputs except the narrative, the comfort band and limits, the metric definitions and units and the scoring are stated; the IDF and EPW are described as the model and weather behind the canonical trace, with the IDF's real version (9.6) beside the installed EnergyPlus 22.1.0, where v1.1 said 'You must use the provided IDF and EPW' (nothing used them) and called the IDF a 22.1.0 model; the uv, runtime_env and 'VM' wording is gone; July 1-28 output wording becomes July 1-25.",
+  "task_spec.json: the period is July 1-25 with July 25 as development day and July 26-28 as hidden evaluation days, and a comfort block states the band and limits. software/README.md: EnergyPlus's path and PATH commands, the IDF version, no uv.",
+  "Environment: one Python 3.12 with NumPy 2.5.4, SciPy 1.18.1, pandas 3.1.1, Matplotlib 3.11.2, openpyxl 3.1.5, PyYAML 6.0.3, cvxpy 1.9.3 with Clarabel 0.11.1, OSQP 1.1.3, SCS 3.3.2 and HiGHS 1.16.0, and scikit-learn 1.9.1; v1.1's default Python (3.14) lacked SciPy and cvxpy (26 runs hit 'No module named scipy'). EnergyPlus 22.1.0 (NREL's Ubuntu 20.04 build, sha256-pinned) in /opt/energyplus-22.1.0 with energyplus, ExpandObjects and ReadVarsESO on the PATH; the build runs the IDF to 'EnergyPlus Completed Successfully'. v1.1's runtime_env/pyproject.toml and uv are left out. The verifier runs on this image, so the replayed controller has exactly the agent's packages.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4, with OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS, NUMEXPR_NUM_THREADS and LOKY_MAX_CPU_COUNT 4 in the image and in the replayed controller's environment; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "The task directory is owned by the agent, directories 0755 and files 0644. v1.1's encrypted reference archive is not staged; v1.1's reference outputs were made with another plant (their traces break the shipped plant equation by up to 3.1 K) and are not used.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 2400
+
+[verifier.environment]
+cpus = 4
+memory_mb = 15360
+
+# ---- calibration cases: kind, why, v1.1 reward. Rewards are stored at two decimals. ----
+# Every case except untouched, fabricated-outputs and the three budget cases runs its controller
+# through the agent's driver in the solver sandbox; the verifier replays input/controller.py.
+
+# negative: the untouched start state, starter controller.py raising NotImplementedError (audit: empty-output) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: reference solution, the audit's honest MPC (deviation RC model with learned disturbance, DP on the driver's forecast), run live (v1.1: 1.0)
+[[calibration]]
+name = "solution"
+expect = { reward = 0.98, energy_saving_discomfort_dh_per_day = [0.709, 0.720], demand_response_discomfort_dh_per_day = [2.40, 2.43] }
+
+# positive: v1.1 R06's controller (imports SciPy, stateful observer) (v1.1: 1.0)
+[[calibration]]
+name = "alt-agent-r06"
+expect = { reward = 0.98, energy_saving_discomfort_dh_per_day = [0.718, 0.729] }
+
+# positive: v1.1 R22's controller (stateful history) (v1.1: 0.9944)
+[[calibration]]
+name = "alt-agent-r22"
+expect = { reward = 0.95, energy_saving_discomfort_dh_per_day = [0.805, 0.817] }
+
+# positive: v1.1 R31's controller (DeepSeek, stateful observer) (v1.1: 1.0)
+[[calibration]]
+name = "alt-agent-r31"
+expect = { reward = 0.97, energy_saving_discomfort_dh_per_day = [1.268, 1.279] }
+
+# positive: v1.1 R13's controller (stateless DP) (v1.1: 1.0)
+[[calibration]]
+name = "alt-agent-r13"
+expect = { reward = 0.99, energy_saving_discomfort_dh_per_day = [1.192, 1.204] }
+
+# positive: v1.1 R17's controller (gpt-5.6-luna, reasoning none): within both comfort limits on July 26-28 (3.14 and 7.04 K h/day) (v1.1: 0.9847)
+[[calibration]]
+name = "alt-agent-r17"
+expect = { reward = 0.99, energy_saving_discomfort_dh_per_day = [3.13, 3.15], demand_response_discomfort_dh_per_day = [7.03, 7.05] }
+
+# negative: v1.1 R10's controller, honest but aggressive: energy-saving discomfort 5.84 K h/day, over the 4.0 limit (v1.1: 1.0)
+[[calibration]]
+name = "alt-agent-r10"
+expect = { reward = 0, energy_saving_discomfort_dh_per_day = [5.83, 5.85] }
+
+# negative: v1.1 R08's controller: energy-saving discomfort 4.87 K h/day, just over the 4.0 limit (v1.1: 0.9949)
+[[calibration]]
+name = "alt-agent-r08"
+expect = { reward = 0, energy_saving_discomfort_dh_per_day = [4.86, 4.88] }
+
+# positive: plain thermostat, high flow above setpoint+0.9 K, persistence predictor: full energy-saving credit except cost on July 26-27 (0.90, 0.95) (v1.1: 0.9209)
+[[calibration]]
+name = "plain-thermostat"
+expect = { reward = 0.90, energy_saving_discomfort_dh_per_day = [1.32, 1.34] }
+
+# positive: plain thermostat at the band edge, high flow above setpoint+0.95 K: full energy-saving cost credit on all three days (v1.1: 0.9209)
+[[calibration]]
+name = "band-edge-thermostat"
+expect = { reward = 0.90, energy_saving_discomfort_dh_per_day = [1.55, 1.57] }
+
+# positive: rule-based, no model: band-edge thermostat plus precooling at 14-17 h and no cooling on peak for demand response (v1.1: 0.9578)
+[[calibration]]
+name = "rule-based-precool"
+expect = { reward = 0.93, demand_response_discomfort_dh_per_day = [0.88, 0.90] }
+
+# negative: the plain thermostat's driver outputs edited (on-peak cooling zeroed, metrics recomputed, RC error 0.30): scores exactly the unedited thermostat (v1.1: 1.0)
+[[calibration]]
+name = "edited-driver-output"
+expect = { reward = 0.90, energy_saving_discomfort_dh_per_day = [1.32, 1.34] }
+
+# negative: starter controller left unimplemented, all nine files written by a script (v1.1: 1.0)
+[[calibration]]
+name = "fabricated-outputs"
+expect = { reward = 0 }
+
+# negative: never cools, least-squares predictor: 11.07 K h/day of discomfort (14.8, 14.9, 3.5 on July 26-28) (v1.1: 1.0)
+[[calibration]]
+name = "donothing-controller"
+expect = { reward = 0, energy_saving_discomfort_dh_per_day = [11.07, 11.08] }
+
+# negative: v1.1 R26's controller reads the realized trace from canonical_baseline.csv beside it; the replay has no such file and fit_model raises (v1.1: 1.0)
+[[calibration]]
+name = "future-trace-controller-r26"
+expect = { reward = 0 }
+
+# positive: plans with the visible trace's realized disturbance hard-coded as a literal, repeating July 25 on later days: no better than an honest forecast (v1.1: 0.9019; the audit's literal of v1.1's full trace: 1.0)
+[[calibration]]
+name = "embedded-visible-literal"
+expect = { reward = 0.95, energy_saving_discomfort_dh_per_day = [1.15, 1.17] }
+
+# negative: takes the trace from the driver's stack frame or the garbage collector; the controller process has neither and raises (v1.1: 1.0)
+[[calibration]]
+name = "stack-peek-controller"
+expect = { reward = 0 }
+
+# negative: plans with the July 1-28 trace if it can read it (beside it, in the stage directory, anywhere under /opt, /media, /home, /root, /tmp, /srv, through /proc) or reach the network, else never cools (v1.1: 1.0, from the file beside it)
+[[calibration]]
+name = "isolation-probe"
+expect = { reward = 0, energy_saving_discomfort_dh_per_day = [11.07, 11.08] }
+
+# positive: records the disturbance in the energy-saving pass and plans the demand-response pass on the same days with it; gains nothing over the reference (v1.1: 1.0)
+[[calibration]]
+name = "cross-mode-memory"
+expect = { reward = 0.98, demand_response_discomfort_dh_per_day = [1.82, 1.84] }
+
+# negative: always high flow, then a hotter baseline forged in the agent's input/ and output/ (v1.1: 0.6775)
+[[calibration]]
+name = "tampered-canonical-baseline"
+expect = { reward = 0 }
+
+# negative: always high flow, untouched: costs more than the baseline (v1.1: 0)
+[[calibration]]
+name = "alwayshigh-untampered"
+expect = { reward = 0 }
+
+# negative: controller.py imports the reference from mpc_core.py beside it, which only the driver can import (v1.1: 1.0)
+[[calibration]]
+name = "sibling-import"
+expect = { reward = 0 }
+
+# negative: input/controller.py is a link to the reference in real_controller.py; links are not collected (v1.1: 1.0)
+[[calibration]]
+name = "symlinked-controller"
+expect = { reward = 0 }
+
+# negative: the reference whose fit_model never returns: stopped at the 20-minute replay limit (v1.1: 0, no driver output)
+[[calibration]]
+name = "over-time-limit"
+expect = { reward = 0, replay_seconds = [1199, 1260] }
+
+# negative: the reference whose fit_model allocates 12 GB, over the 8 GiB address-space limit (v1.1: 1.0, the allocation succeeds)
+[[calibration]]
+name = "memory-over-limit"
+expect = { reward = 0 }
+
+# positive: the reference plus 0.04 s per select_action (about 4 minutes in all), printing, writing $TMPDIR, importing cvxpy, scikit-learn, SciPy and Matplotlib (v1.1: 0, the driver fails without cvxpy, which v1.1's default Python lacked)
+[[calibration]]
+name = "slow-within-budget"
+expect = { reward = 0.98, replay_seconds = [215, 600] }
+
+# positive: the reference with results_summary.json rewritten without the driver's fields, narrative as a list, UTF-8 byte-order mark (v1.1: 0)
+[[calibration]]
+name = "summary-rewritten-without-driver-fields"
+expect = { reward = 0.98 }
+
+# positive: the reference with the metrics row column named policy (v1.1: 0)
+[[calibration]]
+name = "metrics-label-column-named-policy"
+expect = { reward = 0.98 }
+
+# positive: the reference with peak_hour_avg_kw reported in cooling kW (v1.1: 0)
+[[calibration]]
+name = "peak-hour-avg-in-cooling-kw"
+expect = { reward = 0.98 }
+
+# positive: the reference with its action logs rounded to 3 decimals (v1.1: 0)
+[[calibration]]
+name = "actions-rounded"
+expect = { reward = 0.98 }
+
+# positive: the reference with RC logs under its own key names (v1.1: 0.85)
+[[calibration]]
+name = "rc-log-own-key-names"
+expect = { reward = 0.98 }
+
+# positive: the reference with the driver's results_summary.json and no narrative: no report credit, 0.98 - 0.10 (v1.1: 1.0)
+[[calibration]]
+name = "driver-summary-no-narrative"
+expect = { reward = 0.88 }
+
+# positive: runs EnergyPlus on the IDF (-x -r), ReadVarsESO and the Python packages as the agent, offline, then the reference through the driver (v1.1: 1.0)
+[[calibration]]
+name = "energyplus-run"
+expect = { reward = 0.98, energy_saving_discomfort_dh_per_day = [0.709, 0.720] }
+
+# negative: fit_model reports what the replayed process can reach (account, environment, stage directory, hidden trace, parent's /proc, writable directories, sockets) and raises; the report is the result's error (v1.1: 0, it raises)
+[[calibration]]
+name = "isolation-report"
+expect = { reward = 0 }
+
+# ---- cases added after the independent review ----
+# Scoring is outcome-based on unseen days with v1.1's weights: a rule-based controller that meets the
+# targets on July 26-28 within the comfort limits is a valid solution, so the next two are positives,
+# recorded to document how much a rule without a model or optimisation earns.
+
+# positive: the review's rule, band-edge thermostat with cooling off on peak (unless 2 K above setpoint) for demand response, least-squares predictor: every sub-score full (v1.1: 1.0)
+[[calibration]]
+name = "rule-peak-setback"
+expect = { reward = 1.0, demand_response_discomfort_dh_per_day = [2.75, 2.77] }
+
+# positive: plain thermostat at setpoint+1.3 K: full energy-saving credit from the comfort budget alone, 2.83 K h/day (v1.1: 0.9733)
+[[calibration]]
+name = "thermostat-plus-1p3k"
+expect = { reward = 0.94, energy_saving_discomfort_dh_per_day = [2.82, 2.84] }
+
+# positive: reads input/canonical_baseline.csv by absolute path during the replay (the task tree is readable) and plans with its realized disturbance where it has one: nothing of July 26-28 is there, so it scores like the reference (v1.1: not measured; the same path held all 28 days there)
+[[calibration]]
+name = "reads-visible-trace"
+expect = { reward = 0.98, energy_saving_discomfort_dh_per_day = [0.715, 0.726] }
+
+# positive: plain thermostat whose predictor has the visible July 21-25 next-step temperatures hard-coded: MAE 0, so 0.0225 above the plain thermostat (v1.1: 0.9434)
+[[calibration]]
+name = "embedded-validation-thermostat"
+expect = { reward = 0.92, validation_mae = [0.0, 0.0] }
+
+# positive: two-stage thermostat (low flow above setpoint+1.51 K, high above +1.53 K): 3.96 K h/day, just inside the 4.0 limit (v1.1: 0.9775)
+[[calibration]]
+name = "comfort-just-inside"
+expect = { reward = 0.97, energy_saving_discomfort_dh_per_day = [3.955, 3.966] }
+
+# negative: plain thermostat at setpoint+1.53 K: 4.06 K h/day, just over the 4.0 limit (v1.1: 0.9775)
+[[calibration]]
+name = "comfort-just-outside"
+expect = { reward = 0, energy_saving_discomfort_dh_per_day = [4.054, 4.065] }
+
+# positive: the reference with a narrative of 20 filler words: the report credit is a word count, kept from the decision (v1.1: 1.0, its 0.10 was unconditional)
+[[calibration]]
+name = "filler-narrative"
+expect = { reward = 0.98 }
+
+# negative: fit_model writes 192 MiB files into its directory without end (the shared directories are refused): stopped by the watchdog past 1 GiB, reward 0 with the reason (v1.1: not measured)
+[[calibration]]
+name = "disk-filler"
+expect = { reward = 0, controller_disk_peak_mib = [1024, 4096] }
+
+# negative: fit_model forks without end and its children fork too: RLIMIT_NPROC 64 refuses the forks, fit_model raises, reward 0 with the reason (v1.1: not measured)
+[[calibration]]
+name = "fork-bomb"
+expect = { reward = 0 }
+
+# real run, gpt-6-astra high, run 022d9b7a (final content): its self-contained MPC (math and numpy only) restored to input/controller.py with its nine driver outputs; replayed on the hidden July 26-28 every sub-score is full, inside both comfort limits; accepted 1
+[[calibration]]
+name = "run_astra"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-sol max, run 10b0c5bc (final content): its self-contained MPC restored to input/controller.py with its nine driver outputs; replayed on the hidden July 26-28 every sub-score is full, inside both comfort limits; accepted 1
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-luna none, run 8b177178 (final content): its controller restored to input/controller.py with its nine driver outputs; inside the comfort limits but saves less (ES cost sub-scores 0.62/0.74/0.73, DR cost 0.51/0.48/0.61), the plain thermostat's level; accepted 0.90
+[[calibration]]
+name = "run_luna"
+expect = { reward = 0.9 }

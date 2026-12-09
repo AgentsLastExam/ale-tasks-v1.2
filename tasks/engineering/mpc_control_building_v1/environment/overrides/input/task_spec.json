@@ -1,0 +1,42 @@
+{
+  "task": "MPC Control In Building",
+  "time_step_minutes": 15,
+  "period": {
+    "start": "July 1",
+    "end": "July 25",
+    "training_days": "July 1-20",
+    "validation_days": "July 21-25",
+    "development_day": "July 25",
+    "evaluation_days": "July 26-28, not in canonical_baseline.csv; the verifier replays input/controller.py on July 1-28"
+  },
+  "baseline_controller": {
+    "occupied_setpoint_c": 24.0,
+    "unoccupied_setback_c": 2.0,
+    "deadband_c": 0.5,
+    "flow_states_kg_s": {"off": 0.0, "low": 0.1, "high": 0.3},
+    "occupancy_random_seed": 142857,
+    "departure_window": "07:00-10:00",
+    "return_window": "16:00-20:00"
+  },
+  "plant": {"system": "Ideal Loads Air System", "supply_air_temperature_c": 13.0, "cop": 3.0},
+  "comfort": {
+    "band": "setpoint - 1.0 C to setpoint + 1.0 C",
+    "max_mean_daily_discomfort_k_h": {"energy_saving": 4.0, "demand_response": 8.5}
+  },
+  "tou_prices_usd_per_kwh": {
+    "off_peak": {"price": 0.06, "hours": "00:00-11:59 and 20:00-23:59"},
+    "mid_peak": {"price": 0.12, "hours": "12:00-16:59"},
+    "on_peak": {"price": 0.25, "hours": "17:00-19:59"}
+  },
+  "required_outputs": [
+    "baseline_data.csv",
+    "mpc_energy_saving_data.csv",
+    "mpc_demand_response_data.csv",
+    "mpc_actions_energy_saving.csv",
+    "mpc_actions_demand_response.csv",
+    "rc_log_energy_saving.json",
+    "rc_log_demand_response.json",
+    "metrics_comparison.csv",
+    "results_summary.json"
+  ]
+}
