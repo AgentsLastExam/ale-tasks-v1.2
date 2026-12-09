@@ -1,0 +1,84 @@
+{
+  "data_quality_requirements": {
+    "deduplication": "Remove duplicate transaction rows by transaction_id for a passing solution.",
+    "format_standardization": "Normalize timestamps, supplier names, country codes, and booleans before loading the final warehouse outputs.",
+    "null_handling": "Drop rows where quantity or unit_price is missing. Map missing customer_id values to the synthetic Unknown Customer row.",
+    "referential_integrity": "Every fact row in a passing solution must resolve to a customer, product, and date dimension row."
+  },
+  "database_format": "sqlite",
+  "dimension_tables": {
+    "dim_customers": {
+      "columns": {
+        "country_code": "text",
+        "customer_id": "integer",
+        "customer_key": "integer",
+        "email": "text",
+        "name": "text",
+        "registration_date": "text",
+        "segment": "text"
+      },
+      "requirements": [
+        "Country codes should be standardized to 2-character values including US, GB, CA, DE, and XX for unresolved or unknown rows",
+        "Segments in passing solutions must stay within {premium, standard, basic, unknown}",
+        "The synthetic Unknown Customer row must use customer_id = 0"
+      ]
+    },
+    "dim_dates": {
+      "columns": {
+        "date_key": "integer",
+        "day": "integer",
+        "day_of_week": "text",
+        "full_date": "timestamp",
+        "is_weekend": "integer",
+        "month": "integer",
+        "quarter": "integer",
+        "year": "integer"
+      },
+      "requirements": [
+        "A passing solution must cover every day from 2024-01-01 through 2024-06-30 inclusive",
+        "date_key is the date as a YYYYMMDD integer, such as 20240101",
+        "day_of_week is the English weekday name, such as Monday"
+      ]
+    },
+    "dim_products": {
+      "columns": {
+        "base_price": "real",
+        "category": "text",
+        "cost_price": "real",
+        "is_active": "integer",
+        "product_id": "integer",
+        "product_key": "integer",
+        "product_name": "text",
+        "subcategory": "text",
+        "supplier": "text"
+      },
+      "requirements": [
+        "Supplier names should be standardized to canonical spellings such as Supplier A; placeholder or discontinued supplier rows may remain missing if represented truthfully",
+        "is_active must be normalized to 0/1",
+        "Empty categories may remain missing or use a consistent fill label; the summary/report must truthfully reflect whichever representation was used"
+      ]
+    }
+  },
+  "fact_table": {
+    "columns": {
+      "channel": "text",
+      "customer_key": "integer",
+      "date_key": "integer",
+      "discount_pct": "real",
+      "product_key": "integer",
+      "quantity": "integer",
+      "total_amount": "real",
+      "transaction_id": "text",
+      "unit_price": "real"
+    },
+    "name": "fact_transactions",
+    "requirements": [
+      "No duplicate transaction_id values in a passing solution",
+      "No NULL quantity or unit_price values in a passing solution",
+      "total_amount must equal quantity * unit_price * (1 - discount_pct) within cent-level rounding tolerance",
+      "All customer_key, product_key, and date_key values must resolve to dimension rows in a passing solution"
+    ]
+  },
+  "logical_model_name": "analytics",
+  "schema_note": "The benchmark scores semantic table/column correctness and data quality. `logical_model_name` is descriptive metadata only, not a literal SQLite schema namespace. SQLite-enforced PK/FK/NOT NULL declarations are not required as long as the resulting warehouse satisfies the published checks. The warehouse must contain at least these four tables with at least these columns; further tables, views, indexes and columns are allowed."
+}
