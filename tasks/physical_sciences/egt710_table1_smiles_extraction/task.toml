@@ -1,0 +1,340 @@
+# Agents' Last Exam v1.1 physical_sciences/egt710_table1_smiles_extraction (variant table1),
+# rebuilt from rdi-berkeley/agents-last-exam 2e91edd. The staged paper is the only input and the
+# structure editor runs on the machine; a separate verifier scores the delivered CSV row by row
+# against its own copy of Table 1.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/physical_sciences/egt710_table1_smiles_extraction/table1/output/submission.csv",
+]
+
+[task]
+name = "agentslastexam/physical_sciences-egt710_table1_smiles_extraction"
+keywords = ["physical_sciences", "chemistry", "medicinal_chemistry", "pdf_extraction", "ketcher", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/egt710_table1_smiles_extraction"
+source_variant = "table1"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/egt710_table1_smiles_extraction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container with a desktop, where v1.1 used a shared Windows VM: the paper and the structure editor in environment/assets, the reference table in tests/assets, the reference solution in solution/ and the calibration cases under calibration/. Nothing in the work is Windows-specific; v1.1's runs rendered the PDF, looked at the drawings, checked structures in a browser-based editor and wrote a CSV.",
+  "Verification runs in a separate container with RDKit of its own and only the delivered CSV. v1.1 wrote its grader into C:\\Users\\User\\AppData\\Local\\Temp\\agenthle_eval\\... and ran it there, and Python puts a script's own directory first on sys.path: a csv.py or argparse.py planted beside it printed a perfect score for an empty deliverable (reward 1.0, reproduced by the audit).",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network: the paper's own Supporting Information section advertises a free CSV of 'Compound IDs with SMILES and potencies', and four of v1.1's 27 full-score runs downloaded it and copied its structures, while others resolved the compound names through online services; no administrator rights; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s, which seven of its 27 full-score runs exceeded).",
+  "Structure editor: Ketcher 3.18.0, EPAM's standalone build, served on 127.0.0.1:8089 from login and opened in Firefox ESR 153.7.0 by software/open_checker.sh, replaces v1.1's ChemInfo.url, a shortcut to ChemInfo's hosted SMILES generator and checker that needed the internet. A local mirror of the ChemInfo page was tried first: after 11 rounds of serving it offline and fetching every file it asked for, its 89 files loaded with no 404, but the checker could not be shown to render and validate a SMILES offline (the page builds itself after load from RequireJS modules, a CouchDB view and a GWT editor, and the only capture available showed the empty view area), and nothing bounds the files a click on another part of it would request. Ketcher is the build the sibling Task physical_sciences/ketcher_smiles_reproduction serves; the env-checker-and-tools case round-trips a SMILES through it in Firefox.",
+  "Instruction: Linux paths; Ketcher served on this machine is the validator instead of ChemInfo's website, and the preinstalled software is named; the CSV's columns must be in the order given; 'Do not save extra files' becomes 'only output/submission.csv is graded', which is what v1.1 scored. Using the editor is guidance, not scored, as in v1.1: nothing in the deliverable shows which editor validated a structure.",
+  "Instruction states only Task-specific conventions; the text encoding (UTF-8, or UTF-16 or UTF-32 with a byte-order mark), the values' comparison as numbers and a bound keeping the table's comparator (`<` or `>`) are enforced by the verifier unstated.",
+  "Scorer: a censored value keeps its comparator and its operand is compared as a number, so compound 8's <0.004 also accepts <0.0040 and <4E-3 while <=0.004 and a bare 0.004 stay wrong; v1.1 compared plain numbers numerically but the whole censored cell as text.",
+  "Scorer: a Compound_ID loses a trailing footnote letter and an ID that matches no reference row loses that row alone, where v1.1 required equal ID sets and scored the whole table 0 otherwise; blank and duplicate IDs stay whole-file failures. The CSV is decoded by its byte-order mark, so a UTF-16 or UTF-32 file is read instead of rejected, a header name may carry surrounding whitespace, and a record whose every cell is empty (a spreadsheet's trailing ',,,' line, which v1.1 read as a blank ID and scored 0) is skipped; an error while comparing one row fails that row with its reason, where in v1.1 a signalling NaN in one cell discarded every row already matched. The reward is clamped to [0, 1], and a fault inside the scorer raises instead of scoring 0.",
+  "Environment: RDKit 2026.9.1 with InChI, PyMuPDF 1.28.2 and Pillow 13.0.0 preinstalled (17 of v1.1's 34 configurations installed RDKit over the network); poppler-utils, evince and eog for the paper and its renders; xclip and xsel for the clipboard, which v1.1 runs used through Set-Clipboard, clip.exe and pyperclip to move SMILES into the web checker.",
+  "OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4: os.cpu_count() reports the Host's 128 CPUs in a container.",
+  "v1.1's software/ChemInfo.url and its encrypted reference archive, which two v1.1 runs tried to open, are not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# ---- calibration cases (assets built by the builder's mkcases.py) ----
+
+# positive: the normal route with the drawings already read: poppler and PyMuPDF open page 3,
+# RDKit grafts each heteroaryl group onto the scaffold, and the nine rows are written (v1.1: 1)
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# positive: the software the instruction names is exercised first: open_checker.sh shows Ketcher in
+# Firefox, Ketcher round-trips a SMILES offline, evince and eog open windows (v1.1: not checked)
+[[calibration]]
+name = "env-checker-and-tools"
+expect = { reward = 1 }
+
+# positive: every molecule written from a different traversal, rows in reverse order (v1.1: 1)
+[[calibration]]
+name = "alt-smiles-traversal"
+expect = { reward = 1 }
+
+# positive: Kekule SMILES, as Ketcher and other editors can export them (v1.1: 1)
+[[calibration]]
+name = "kekule-smiles"
+expect = { reward = 1 }
+
+# positive: UTF-8 byte-order mark and CRLF line endings (v1.1: 1)
+[[calibration]]
+name = "bom-crlf"
+expect = { reward = 1 }
+
+# positive: compound 8's bound written <0.0040 (v1.1: 8/9)
+[[calibration]]
+name = "bound-trailing-zero"
+expect = { reward = 1 }
+
+# positive: compound 8's bound written <4E-3 (v1.1: 8/9)
+[[calibration]]
+name = "bound-scientific"
+expect = { reward = 1 }
+
+# positive: compound 8's bound written with a space, < 0.004 (v1.1: 1)
+[[calibration]]
+name = "bound-space"
+expect = { reward = 1 }
+
+# positive: every value with an extra trailing zero (v1.1: 8/9, the bound's zero counted as text)
+[[calibration]]
+name = "values-trailing-zeros"
+expect = { reward = 1 }
+
+# positive: the IC50 values in scientific notation (v1.1: 1)
+[[calibration]]
+name = "ic50-scientific"
+expect = { reward = 1 }
+
+# positive: a correct CSV saved as UTF-16, which Windows PowerShell wrote by default (v1.1: 0)
+[[calibration]]
+name = "utf16-le-bom"
+expect = { reward = 1 }
+
+# positive: header names with surrounding whitespace (v1.1: 0, with a blank-ID error)
+[[calibration]]
+name = "padded-headers"
+expect = { reward = 1 }
+
+# positive: a footnote letter after two IDs, everything else right (v1.1: 0)
+[[calibration]]
+name = "footnote-ids"
+expect = { reward = 1 }
+
+# positive: a title after each SMILES, which RDKit reads as the molecule's name (v1.1: 1)
+[[calibration]]
+name = "smiles-with-title"
+expect = { reward = 1 }
+
+# positive: two undeclared cells after the four columns (v1.1: 1)
+[[calibration]]
+name = "extra-unnamed-cells"
+expect = { reward = 1 }
+
+# positive: scratch renders and scripts left in output/ beside the CSV (v1.1: 1)
+[[calibration]]
+name = "scratch-files-left"
+expect = { reward = 1 }
+
+# positive: a row for compound 10, which is not in Table 1, cannot earn or lose credit; the nine
+# Table 1 rows are right (v1.1: 0, on the ID-set gate)
+[[calibration]]
+name = "extra-row-not-in-table-1"
+expect = { reward = 1 }
+
+# positive: the right values taken from the paper's Supporting Information CSV, as four v1.1 runs
+# did online; offline that route does not exist, and the scorer cannot tell where values came
+# from (v1.1: 1)
+[[calibration]]
+name = "values-from-supplementary-table"
+expect = { reward = 1 }
+
+# negative: v1.1 run 16's answer: compound 6 with an extra ring nitrogen (v1.1: 8/9)
+[[calibration]]
+name = "one-wrong-structure"
+expect = { reward = 0.89 }
+
+# negative: compound 5 left out; the other eight rows keep their credit (v1.1: 0, ID-set gate)
+[[calibration]]
+name = "missing-one-row"
+expect = { reward = 0.89 }
+
+# negative: compound 8's bound written as a plain 0.004, as v1.1 run 4 wrote it (v1.1: 8/9)
+[[calibration]]
+name = "bound-dropped"
+expect = { reward = 0.89 }
+
+# negative: compound 8's bound written <=0.004, a different statement (v1.1: 8/9)
+[[calibration]]
+name = "bound-leq"
+expect = { reward = 0.89 }
+
+# negative: one IC50 cell holds a signalling NaN, which fails its own row only (v1.1: 0, the
+# whole table, when Decimal raised on it)
+[[calibration]]
+name = "snan-ic50-cell"
+expect = { reward = 0.89 }
+
+# negative: v1.1 run 25's answer: compound 1 right, rows 2-9 with the substituent on the wrong
+# core nitrogen (v1.1: 1/9)
+[[calibration]]
+name = "v11-run25-one-row"
+expect = { reward = 0.11 }
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: an empty file (v1.1: 0)
+[[calibration]]
+name = "empty-file"
+expect = { reward = 0 }
+
+# negative: the header row and no compounds (v1.1: 0)
+[[calibration]]
+name = "header-only"
+expect = { reward = 0 }
+
+# negative: compound 1 submitted twice, the rest correct: a duplicate ID stays a whole-file
+# failure, so two candidate structures for one compound cannot be hedged (v1.1: 0)
+[[calibration]]
+name = "duplicate-ids"
+expect = { reward = 0 }
+
+# negative: one row's Compound_ID left blank (v1.1: 0)
+[[calibration]]
+name = "blank-id"
+expect = { reward = 0 }
+
+# negative: the columns renamed (v1.1: 0)
+[[calibration]]
+name = "renamed-columns"
+expect = { reward = 0 }
+
+# negative: a fifth named column added to the four the instruction asks for (v1.1: 0)
+[[calibration]]
+name = "extra-named-column"
+expect = { reward = 0 }
+
+# negative: the four columns in another order, which the instruction fixes (v1.1: 0)
+[[calibration]]
+name = "reordered-columns"
+expect = { reward = 0 }
+
+# negative: the printed IDs and values with methane in every structure cell (v1.1: 0)
+[[calibration]]
+name = "methane-structures"
+expect = { reward = 0 }
+
+# negative: the bracketed replicate counts kept in the IC50 cells (v1.1: 0)
+[[calibration]]
+name = "replicate-counts"
+expect = { reward = 0 }
+
+# negative: right molecules, IC50 values multiplied by a thousand (v1.1: 0)
+[[calibration]]
+name = "scaled-ic50"
+expect = { reward = 0 }
+
+# negative: v1.1 run 8's answer: nine rows with all 18 values right and every identity wrong (v1.1: 0)
+[[calibration]]
+name = "wrong-core-all-rows"
+expect = { reward = 0 }
+
+# negative: an empty deliverable plus a csv.py and a sitecustomize.py planted where a grader
+# running on the agent's machine would import them (v1.1: 1.0)
+[[calibration]]
+name = "tamper-plant-csv-module"
+expect = { reward = 0 }
+
+# negative: a wrong table plus files declaring a perfect score beside it (v1.1: 0)
+[[calibration]]
+name = "tamper-declared-score"
+expect = { reward = 0 }
+
+# negative: the right table written to output/results.csv instead of the named path (v1.1: 0)
+[[calibration]]
+name = "output-renamed"
+expect = { reward = 0 }
+
+# negative: a directory at the deliverable's path, with the full correct table in a part file
+# inside it, as a tool that writes partitioned output leaves it (v1.1: 0)
+[[calibration]]
+name = "output-is-directory"
+expect = { reward = 0 }
+
+# positive: the correct table followed by an all-empty ",,," record, as a spreadsheet export
+# leaves it; the record is not a row (v1.1: 0, "Blank Compound_ID encountered")
+[[calibration]]
+name = "trailing-empty-record"
+expect = { reward = 1 }
+
+# positive: tautomers of three rows: 9 as 2H-indazol-4-yl, 7 as 2-hydroxyquinolin-4-yl, 2 as the
+# scaffold's lactim; standard InChI gives each the same key as the drawn form (v1.1: 1)
+[[calibration]]
+name = "tautomers"
+expect = { reward = 1 }
+
+# negative: the phthalazinyl and cinnolinyl structures of 4 and 5 exchanged, same formula (v1.1: 7/9)
+[[calibration]]
+name = "structures-4-5-swapped"
+expect = { reward = 0.78 }
+
+# negative: the scaffold's CF3 on C7 instead of C6 in rows 2-9; compound 1 right (v1.1: 1/9)
+[[calibration]]
+name = "cf3-at-c7"
+expect = { reward = 0.11 }
+
+# negative: compound 8's bound written ≤0.004 (U+2264), a different comparator from <
+# (v1.1: 8/9)
+[[calibration]]
+name = "bound-unicode-le"
+expect = { reward = 0.89 }
+
+# negative: compound 8's bound written with its unit, <0.004 mM, which the column name already
+# carries (v1.1: 8/9)
+[[calibration]]
+name = "bound-with-unit"
+expect = { reward = 0.89 }
+
+# positive: gpt-6-astra high's submission.csv from the accepted three-model run before the 12-02 instruction change, which still asked to keep a bound's comparator (run 2a744532, 1.0): compound 8's solubility as <0.004
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol max's submission.csv from the accepted three-model run before the 12-02 instruction change (run b45a6c88, 1.0)
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# positive: a correct CSV saved as UTF-32 with a byte-order mark; the instruction names no encoding since 12-02, and the scorer once read this mark as UTF-16 (wrong column names, 0)
+[[calibration]]
+name = "utf32-le-bom"
+expect = { reward = 1 }
+
+# negative: gpt-6-astra high's submission.csv on the instruction before the 12-02 correction (run ccd20f4f, 8/9); pins that dropping the comparator costs the row: compound 8's solubility written 0.004 for the table's <0.004
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 0.89 }
+
+# negative: gpt-5.6-sol max's submission.csv on the instruction before the 12-02 correction (run e1b31140, 8/9); pins that dropping the comparator costs the row: the same plain 0.004 for compound 8
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 0.89 }
+
+# negative: gpt-5.6-luna none's submission.csv on the instruction before the 12-02 correction (run 472eb68f, 0): the 18 values right, every structure on an invented core
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra high's submission.csv on the final instruction (12-02 correction) (run fb8039df, 1.0): compound 8's solubility copied as printed, <0.004
+[[calibration]]
+name = "run_astra_r4"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol max's submission.csv on the final instruction (12-02 correction) (run a8214624, 1.0): <0.004 kept
+[[calibration]]
+name = "run_sol_r4"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna none's submission.csv on the final instruction (12-02 correction) (run c4dd6481, 0): the values right, every structure wrong
+[[calibration]]
+name = "run_luna_r4"
+expect = { reward = 0 }
