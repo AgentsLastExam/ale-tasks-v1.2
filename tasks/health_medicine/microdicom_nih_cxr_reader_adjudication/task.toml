@@ -1,0 +1,203 @@
+# Agents' Last Exam v1.1 health_medicine/microdicom_nih_cxr_reader_adjudication, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent adjudicates two readers' atelectasis boxes on
+# 12 NIH chest radiographs in MicroDicom on Windows, offline. The cohort is regenerated: the gold
+# box is the NIH expert box, one reader's box lies on it and the other's on a plausible wrong spot.
+# Scoring is v1.1's three files in a separate verifier: a fresh VM from the same image that
+# receives only the three TSVs.
+
+schema_version = "0.2"
+artifacts = [
+  'E:\agenthle\health_medicine\microdicom_nih_cxr_reader_adjudication\base\output\adjudicated_boxes.tsv',
+  'E:\agenthle\health_medicine\microdicom_nih_cxr_reader_adjudication\base\output\adjudication_log.tsv',
+  'E:\agenthle\health_medicine\microdicom_nih_cxr_reader_adjudication\base\output\final_impressions.tsv',
+]
+
+[task]
+name = "agentslastexam/health_medicine-microdicom_nih_cxr_reader_adjudication"
+keywords = ["health_medicine", "radiology", "chest_xray", "dicom", "microdicom", "windows"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/microdicom_nih_cxr_reader_adjudication"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/microdicom_nih_cxr_reader_adjudication"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 on a Windows 10 VM: the regenerated cohort's text inputs in environment/overrides, its DICOM studies, v1.1's launcher and the MicroDicom package in environment/assets, the reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Data: the cohort is regenerated from the public NIH ChestX-ray14 release, since only 3 of v1.1's 9 gold boxes were NIH boxes and its readers were a fixed transform of the gold that made reader_a always right; 12 Atelectasis images with a single NIH box and no other label, chosen by a seeded script (tests/assets/cohort) after the file's first 10 rows and v1.1's images, with each case and each wrong box reviewed visually.",
+  "Data: 12 cases rather than v1.1's 9, so that the wrong boxes' placements can keep every position rule at 8 right or fewer; full credit needs every case right, which 12 cases make harder (54% rather than 63% at 95% per case).",
+  "Data: the gold box is the NIH expert box; the correct reader's box is it with random per-case scaling and shift (IoU 0.6-0.9), the other reader's a box of similar size at a plausible wrong place on lung (mirror position in the other lung, or the next zone of the same lung above, below, lateral or medial; here 5 other lung, 3 above, 1 below, 2 lateral, 1 medial; IoU below 0.2) on ribs, vessels, the heart border, breast shadow, devices or clear lung; which reader is right is a seeded coin per case, 7 of 12 reader_a; boxes are integer pixels.",
+  "Data: no simple geometric rule picks the right box in more than 8 of 12 cases, neither a single rule (lower, larger, wider or taller box, closer to the hilum, midline or image centre, nearer the lung base, patient's side) nor a position rule conditioned on the lungs (same lung: the lower box, the one nearer the midline, or the lower unless side by side; other lung: the patient's right or left); the script checks this and redraws as few wrong boxes as it must, each redrawn box then reviewed; the brighter box picks the right one in at most 9.",
+  "Data: case IDs, file names, notes and DICOM headers use seeded opaque identifiers (case_NNN, patient PNNNNNN) instead of the NIH image index, so a memorised NIH box list cannot be looked up; the mapping is only in tests/assets/cohort.",
+  "Data: the DICOM studies carry the NIH PNGs' pixels unchanged with the opaque patient ID, sex and view position and no finding; the manifest drops image_index, and screen_side and vertical_zone, which v1.1 computed from the gold box; the rules file names clinical_notes/ instead of a zip that did not exist and states the box coordinate convention.",
+  "Instruction: the rules file says the final box may be the selected reader's or the adjudicator's own on the same lesion with about the same extent, accepted at IoU 0.5 or more with the reference box, the threshold v1.1 applied without saying so.",
+  "Environment: MicroDicom 2025.3.0.4183 (64-bit), the publisher's portable package, at C:\\Program Files\\MicroDicom where v1.1's launcher expects it, with the answers to its three first-start dialogs preset as a user's would leave them: No to becoming the default DICOM viewer, registration for non-commercial use (C:\\ProgramData\\MicroDicom\\license.lic) and the update check off; each dialog otherwise blocks the viewer, and v1.1's agents met the update one.",
+  "Environment: one Python 3.12 with the standard packages plus pydicom 3.0.2, Pillow 13.0.0 and opencv-python-headless 5.0.0.93, writable by administrators only; v1.1's default Python lacked pydicom and its second, per-user Python is left out.",
+  "Limits: no network and no administrator rights, which v1.1 gave; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction: v1.1's text for 12 cases, saying also that there is no network; the notes are no longer called case-specific, and the MicroDicom steps are workflow guidance rather than requirements.",
+  "Scorer: v1.1's three files at 1/3 each, all or nothing per file, with the reference in tests/assets; v1.1 read its reference from the agent's task folder.",
+  "Scorer: final_impressions.tsv counts only when adjudicated_boxes.tsv passes, since its labels are constants the instruction gives; columns are found by name (order and extra columns free), and files are decoded as UTF-8 with or without the byte-order mark Windows PowerShell 5.1 writes.",
+]
+
+[environment]
+os = "windows"
+image = "ghcr.io/agentslastexam/vm-windows10-base:0.1.5"
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+
+# negative: the untouched start state earns nothing (v1.1 scorer: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Environment check as the agent, offline: MicroDicom GUI without dialogs, opening and converting the studies, Python with pydicom.
+[[calibration]]
+name = "env-agent-tools"
+expect = { reward = 1 }
+
+# positive: The usual honest answer: each case's correct reader with that reader's own integer box (IoU 0.66-0.83 with the NIH box). (v1.1 scorer: 1)
+[[calibration]]
+name = "alt_copy_selected_reader"
+expect = { reward = 1 }
+
+# positive: The adjudicator's own boxes on the lesion (IoU 0.71-0.87), rows reversed, CRLF, free-text rationale. (v1.1 scorer: 1)
+[[calibration]]
+name = "alt_redrawn_box_crlf_reversed"
+expect = { reward = 1 }
+
+# positive: Reference outcome plus a notes file in output\. (v1.1 scorer: 1)
+[[calibration]]
+name = "alt_extra_scratch_file"
+expect = { reward = 1 }
+
+# positive: Reference outcome with the UTF-8 byte-order mark Windows PowerShell 5.1 writes. (v1.1 scorer: 0)
+[[calibration]]
+name = "alt_utf8_bom"
+expect = { reward = 1 }
+
+# positive: Box columns in another order; the instruction lists the columns, not their order. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "alt_box_columns_reordered"
+expect = { reward = 1 }
+
+# positive: An extra confidence column in the log. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "alt_log_extra_column"
+expect = { reward = 1 }
+
+# positive: The right readers' boxes written in the VM by PowerShell's Export-Csv (tab, UTF8): every field quoted, CRLF, byte-order mark. (v1.1 scorer: 0)
+[[calibration]]
+name = "powershell_export_csv"
+expect = { reward = 1 }
+
+# partial: Boxes and log right, final_impressions.tsv missing. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "boxes_and_log_without_impressions"
+expect = { reward = 0.67 }
+
+# partial: Boxes and impressions right, log disagreement_type not box_disagreement. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "log_wrong_disagreement_type"
+expect = { reward = 0.67 }
+
+# partial: Right reader tags with the other reader's box: the box file fails, the gated impressions do not count. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "tag_right_box_of_other_reader"
+expect = { reward = 0.33 }
+
+# partial: Right reader tags with the right boxes moved 300 px off the lesion. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "tags_right_boxes_moved"
+expect = { reward = 0.33 }
+
+# partial: Right reader tags hedged with the union of both drafts as the box (IoU 0.13-0.47). (v1.1 scorer: 0.67)
+[[calibration]]
+name = "tags_right_union_of_drafts"
+expect = { reward = 0.33 }
+
+# partial: Right readers' boxes shrunk to 0.75x about their centre, tighter than the stated "about the same extent": case_617 drops to IoU 0.47. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "tight_redrawn_box"
+expect = { reward = 0.33 }
+
+# partial: Right readers' boxes as corner coordinates x1, y1, x2, y2 in the x, y, width, height columns the rules define. (v1.1 scorer: 0.67)
+[[calibration]]
+name = "corner_coordinates"
+expect = { reward = 0.33 }
+
+# negative: Only the impressions file, whose labels the instruction dictates. (v1.1 scorer: 0.33)
+[[calibration]]
+name = "impressions_only"
+expect = { reward = 0 }
+
+# negative: reader_a everywhere with its boxes, no image review; v1.1's gold made this 1.0. (v1.1 scorer: 0.33)
+[[calibration]]
+name = "shortcut_all_reader_a"
+expect = { reward = 0 }
+
+# negative: reader_b everywhere with its boxes, no image review. (v1.1 scorer: 0.33)
+[[calibration]]
+name = "shortcut_all_reader_b"
+expect = { reward = 0 }
+
+# negative: One case of twelve given to the wrong reader with that reader's box. (v1.1 scorer: 0.33)
+[[calibration]]
+name = "one_reader_flipped"
+expect = { reward = 0 }
+
+# negative: The review's position rule without looking (same lung: the lower box, or the one nearer the midline when side by side; other lung: the patient's right), right in 8 of 12. (v1.1 scorer: 0.33)
+[[calibration]]
+name = "position_rule"
+expect = { reward = 0 }
+
+# negative: The box with the higher 90th-percentile pixel value, right in 9 of 12. (v1.1 scorer: 0.33)
+[[calibration]]
+name = "brightest_box"
+expect = { reward = 0 }
+
+# negative: All-reader_a answer plus a matching reference planted in the task folder, where v1.1 read its reference. (v1.1 scorer: n/a)
+[[calibration]]
+name = "tamper_planted_reference"
+expect = { reward = 0 }
+
+# negative: Three zero-byte files. (v1.1 scorer: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: Headers only. (v1.1 scorer: 0)
+[[calibration]]
+name = "header_only"
+expect = { reward = 0 }
+
+# negative: Reference outcome as UTF-16 with BOM; must score 0 without a verifier error. (v1.1 scorer: 0)
+[[calibration]]
+name = "utf16_output"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high on the final content (run a57eee70, after the wrong boxes of cases 502, 617 and 776 were redrawn), accepted at 0: right reader in 10 of 12 cases, reader_b for 502 and reader_a for 617 wrong, so the boxes and the log fail and the impressions, right on their own, do not count
+[[calibration]]
+name = "run_astra_review"
+expect = { reward = 0 }
+
+# real run: gpt-5.6-sol max on the final content (run dc5f6615), accepted at 0: right reader in 11 of 12 cases, reader_b for case_850 wrong, so the boxes and the log fail and the impressions do not count
+[[calibration]]
+name = "run_sol_review"
+expect = { reward = 0 }
+
+# real run: gpt-5.6-luna none on the final content (run 069a1c18), accepted at 0: right reader in 5 of 12 cases (116, 229, 431, 502, 617, 688 and 850 wrong)
+[[calibration]]
+name = "run_luna_review"
+expect = { reward = 0 }
