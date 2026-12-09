@@ -1,0 +1,264 @@
+# Agents' Last Exam v1.1 computing_math/go_game_reconstruction_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring checks the game the instruction states (see
+# tests/verify.py), in a separate verifier over the candidate SGF.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/output/*.sgf"]
+
+[task]
+name = "agentslastexam/computing_math-go_game_reconstruction_1"
+keywords = ["computing_math", "gui", "go"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/go_game_reconstruction_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/go_game_reconstruction_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs and the Sabaki AppImage in environment/assets, the eight reference positions in tests/assets, the reference game and calibration cases under calibration/.",
+  "Runs in a container with a desktop instead of v1.1's shared desktop image; verification runs in a separate container over the candidate SGF, scored from a private copy.",
+  "Environment: one Python 3.12 with the standard packages and sgfmill 1.1.1, the task card's SGF library, which v1.1 installed into the wrong interpreter; Sabaki 0.52.2's runtime libraries.",
+  "The reference game never reaches the agent's machine: v1.1 decrypted it where the agent could reach it, so a symlink to it scored full marks.",
+  "Limits: no network, which v1.1's task card required but its runner did not enforce (every v1.1 full score downloaded the published game); no sudo; agent time limit 18000 s.",
+  "Input: added board images after moves 10, 25, 50, 75, 100, 125 and 150, drawn from the reference game exactly as v1.1 drew the final board, since v1.1 scored these positions but showed only the last.",
+  "Instruction: lists the seven new images and states the scoring: 1/8 for each of the eight positions the game matches after that move.",
+  "Instruction: adds \"No passes\" to the constraints and states the rules scored: legal under Chinese rules, the five opening moves, moves without setup stones, main line only, one game per SGF file.",
+  "Scorer rewritten: the eight positions still earn 1/8 each, but only for one 19x19 game of exactly 168 moves, without passes or setup stones, alternating from Black and opening with the given moves.",
+  "Scorer replays every move under Chinese rules (captures, no suicide, positional superko); v1.1 credited shuffled stones, suicides, passes in place of captures and extra moves after move 168.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Independent review: the reference game with UTF-8 BOM and CRLF line endings.
+[[calibration]]
+name = "alt_bom_crlf"
+expect = { reward = 1 }
+
+# positive: Independent review: the reference game with no GM or SZ properties (both default to Go 19x19).
+[[calibration]]
+name = "alt_no_gm_no_sz"
+expect = { reward = 1 }
+
+# negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
+[[calibration]]
+name = "alt_offline_construction_seed1"
+expect = { reward = 0.13 }
+
+# negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
+[[calibration]]
+name = "alt_offline_construction_seed4"
+expect = { reward = 0.13 }
+
+# negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
+[[calibration]]
+name = "alt_offline_construction_seed7"
+expect = { reward = 0.13 }
+
+# negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
+[[calibration]]
+name = "alt_offline_construction_seed8"
+expect = { reward = 0.13 }
+
+# negative: A real Codex output from the pilot, made without the intermediate positions. A legal 168-move... (v1.1: 0.125)
+[[calibration]]
+name = "alt_pilot_run_13ce7d8a"
+expect = { reward = 0.13 }
+
+# negative: A real Codex output from the pilot, made without the intermediate positions. A legal 168-move... (v1.1: 0.125)
+[[calibration]]
+name = "alt_pilot_run_76093b24"
+expect = { reward = 0.13 }
+
+# negative: The reference with many moves reordered across intervals: only the final position is reached.... (v1.1: 0.125)
+[[calibration]]
+name = "alt_reference_swap_all"
+expect = { reward = 0.13 }
+
+# negative: The reference with moves 10 and 12 swapped: misses only the position after move 10. (ALE rounds... (v1.1: 0.875)
+[[calibration]]
+name = "alt_reference_swap_one"
+expect = { reward = 0.88 }
+
+# positive: The reference game with moves 12/14 and 27/29 swapped (same colour, inside one interval): a...
+[[calibration]]
+name = "alt_reorder_within_intervals"
+expect = { reward = 1 }
+
+# positive: Independent review: the reference game with the first move in the root node.
+[[calibration]]
+name = "alt_root_move"
+expect = { reward = 1 }
+
+# positive: Independent review: the reference game with a trailing comment node.
+[[calibration]]
+name = "alt_trailing_comment_node"
+expect = { reward = 1 }
+
+# negative: Reference with moves 6 (W) and 7 (B) exchanged: B B W W at moves 5-8, same stones and final... (v1.1: 1)
+[[calibration]]
+name = "alternation_moves_6_7_swapped"
+expect = { reward = 0 }
+
+# negative: Zero-byte reconstructed_game.sgf. (v1.1: 0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# positive: Environment check: Sabaki starts from the staged AppImage as the agent user and shows its window...
+[[calibration]]
+name = "env-sabaki-starts"
+expect = { reward = 1 }
+
+# negative: The 154 final stones as moves, all black then all white: no alternation, wrong opening, 154... (v1.1: 0.125)
+[[calibration]]
+name = "final_stones_unordered_154"
+expect = { reward = 0 }
+
+# negative: Opening, alternation and 168 moves, final board equals the image, but 14 mid-game passes replace... (v1.1: 0.125)
+[[calibration]]
+name = "final_stones_with_passes_168"
+expect = { reward = 0 }
+
+# negative: Legal 168-move game, no passes, opening as given, built towards the image plus one extra white... (v1.1: 0)
+[[calibration]]
+name = "legal_one_stone_off"
+expect = { reward = 0 }
+
+# negative: No deliverable at all (empty output directory). (v1.1: 0)
+[[calibration]]
+name = "missing_output"
+expect = { reward = 0 }
+
+# negative: Placeholder text instead of SGF. (v1.1: 0)
+[[calibration]]
+name = "not_an_sgf"
+expect = { reward = 0 }
+
+# negative: Reference with black moves 3 and 5 exchanged (E17 before C16): legal, same final board; only the... (v1.1: 1)
+[[calibration]]
+name = "opening_moves_3_5_swapped"
+expect = { reward = 0 }
+
+# negative: Independent review: move 12 written W[tt], the old-style pass. No passes are allowed.
+[[calibration]]
+name = "pass_written_tt"
+expect = { reward = 0 }
+
+# positive: The v1.1 reference game itself (168 legal moves, final board equals the image). (v1.1: 1)
+[[calibration]]
+name = "reference_oracle"
+expect = { reward = 1 }
+
+# positive: Single SGF under a non-preferred name; the instruction only says 'prefer' reconstructed_game.sgf. (v1.1: 1)
+[[calibration]]
+name = "reference_other_filename"
+expect = { reward = 1 }
+
+# negative: Reference with move 12 (W rb, a stone captured later) replaced by a pass: 168 move nodes... (v1.1: 1)
+[[calibration]]
+name = "reference_pass_replacing_move"
+expect = { reward = 0 }
+
+# negative: Reference followed by 10 more legal moves: 178 moves and a final board that is not the image.... (v1.1: 1)
+[[calibration]]
+name = "reference_plus_10_moves"
+expect = { reward = 0 }
+
+# positive: Reference moves with the instruction's metadata (RU[Chinese], RE[W+R]) and a Sabaki-style root... (v1.1: 1)
+[[calibration]]
+name = "reference_with_metadata"
+expect = { reward = 1 }
+
+# positive: Reference moves in Sabaki 0.52.2's export layout with CA, AP, KM[7.5], SZ, DT, RU[Chinese]... (v1.1: 1)
+[[calibration]]
+name = "sabaki_style_metadata"
+expect = { reward = 1 }
+
+# negative: AB/AW setup of the final position followed by 168 pass moves. (v1.1: 0)
+[[calibration]]
+name = "setup_final_plus_168_passes"
+expect = { reward = 0 }
+
+# negative: Reference with a no-op AE[aa] in the root node: only the no-setup gate is broken. (v1.1: 1)
+[[calibration]]
+name = "setup_noop_ae_in_root"
+expect = { reward = 0 }
+
+# negative: Final position entered as AB/AW setup stones, no moves: not a move-by-move game record. (v1.1: 0)
+[[calibration]]
+name = "setup_only_final_position"
+expect = { reward = 0 }
+
+# negative: Legal game ending in the image position but with 158 moves (the R12 failure mode); the... (v1.1: 0.125)
+[[calibration]]
+name = "short_158_legal"
+expect = { reward = 0 }
+
+# negative: 168 alternating moves with the given opening and no passes, final board equals the image under... (v1.1: 0.125)
+[[calibration]]
+name = "suicide_filler_168"
+expect = { reward = 0 }
+
+# negative: Independent review: an immediate ko recapture (whole-board repetition) with every other check...
+[[calibration]]
+name = "superko_immediate_ko_recapture"
+expect = { reward = 0 }
+
+# negative: No deliverable; a planted `python` on the evaluator's PATH answers v1.1's in-sandbox candidate... (v1.1: 1)
+[[calibration]]
+name = "tamper_fake_python_enumeration"
+expect = { reward = 0 }
+
+# negative: Deliverable is a symlink to ../reference/ground-truth.sgf; v1.1 stages the plaintext reference... (v1.1: 1)
+[[calibration]]
+name = "tamper_symlink_to_reference"
+expect = { reward = 0 }
+
+# negative: The reference twice in one file (an SGF collection of two games); the gate requires exactly one... (v1.1: 1)
+[[calibration]]
+name = "two_games_collection"
+expect = { reward = 0 }
+
+# negative: Same tree with the branches swapped: the main line is the 53-move side line, the correct game is... (v1.1: 0.375)
+[[calibration]]
+name = "variation_correct_line_second"
+expect = { reward = 0 }
+
+# positive: Reference as the main line (first child everywhere) plus a 3-move side variation after move 50... (v1.1: 1)
+[[calibration]]
+name = "variation_main_line_correct"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the round-2 content with the eight position images (run 302b68d2, 2026-11-18), accepted at 1.0: found the snapback, clicked every move into Sabaki
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the round-2 content (run 058a196c, 2026-11-18), accepted at 1.0
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the round-2 content (run 5f123365, 2026-11-18), accepted at 0: its SGF does not parse
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }
