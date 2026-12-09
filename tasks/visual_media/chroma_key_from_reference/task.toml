@@ -1,0 +1,290 @@
+# Agents' Last Exam v1.1 visual_media/chroma_key_from_reference (variant crane_flyingsky), rebuilt
+# from rdi-berkeley/agents-last-exam 2e91edd. The agent keys a CG crane out of a sky composite in
+# the free DaVinci Resolve on a Windows VM with a GPU and delivers it on flat green. Scoring is a
+# matte comparison with the hidden reference in a separate CPU verifier that receives only
+# output.mp4.
+
+schema_version = "0.2"
+artifacts = ['E:\agenthle\visual_media\chroma_key_from_reference\crane_flyingsky\output\output.mp4']
+
+[task]
+name = "agentslastexam/visual_media-chroma_key_from_reference"
+keywords = ["visual_media", "compositing", "keying", "davinci_resolve", "windows", "gpu"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/chroma_key_from_reference"
+source_variant = "crane_flyingsky"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/chroma_key_from_reference"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 on a Windows 10 VM with one GPU: v1.1's input.mp4 and input.png and Blackmagic's DaVinci Resolve 20.3.2 installer in environment/assets, the input and the hidden reference in tests/assets, calibration cases under calibration/.",
+  "Environment: the free DaVinci Resolve 20.3.2, the version v1.1's VM ran, installed unattended from Blackmagic's unchanged installer, and software\\DaVinci Resolve.lnk pointing at it; one Python 3.12 with the standard packages plus OpenCV 4.13 (headless), writable by administrators only.",
+  "Environment: one GPU, which Resolve requires (CUDA or OpenCL, at least 4 GB of video memory); the verifier needs none.",
+  "Data: input.mp4 (1280x544, 24 fps, 241 frames) and input.png, v1.1's files byte for byte, with one file time; the green preview is reference frame 0.",
+  "Limits: no network and no administrator rights; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction: v1.1's text with the Resolve workflow, without its remote-desktop wording.",
+  "Scorer replaced: v1.1 averaged a Canny-edge overlap with the reference at 1, 3, 5, 7 and 9 s behind a three-question vision Judge that passed at two answers. The raw input copied unchanged scored 0.49, the exact matte from the reference applied to the input at most 0.59, and a 50% green wash over the untouched input passed the Judge at 0.46.",
+  "Scorer: on the 60 frames where input and reference show the same instant (input frames 4 to 240 in steps of 4; frame 0 is the preview), each frame earns the mean of the subject-region IoU (ignoring 1 px either side of the reference outline) and the outline F1 within 2 px, or 0 when under 98% of the background 3 px or more from the subject is flat green or the subject's pixels differ from the input's by more than 12 levels on average; the reward is the mean.",
+  "Scorer: an output that is not 1280x544, 24 fps and 241 frames earns 0, as a delivered plate keeps its source's format.",
+  "Verification is separate and needs no GPU: the verifier receives only output.mp4 (links are not followed) and reads the input and the reference from tests/assets.",
+]
+
+[environment]
+os = "windows"
+image = "ghcr.io/agentslastexam/vm-windows10-base:0.1.5"
+cpus = 8
+memory_mb = 32768
+# DaVinci Resolve does all its processing on the GPU and does not start without one.
+gpus = 1
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+gpus = 0
+
+# positive: the reference re-timed to 24 fps (CRF 18). It proves the scorer awards full credit, not
+# that Resolve produces it.
+[[calibration]]
+name = "solution"
+expect = { reward = [0.98, 1.0] }
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the reference at 24 fps, lossless.
+[[calibration]]
+name = "ref24_lossless"
+expect = { reward = [0.98, 1.0] }
+
+# positive: the reference at 24 fps, CRF 23 (ffmpeg's default quality). (v1.1: 0.74)
+[[calibration]]
+name = "ref24_crf23"
+expect = { reward = [0.98, 1.0] }
+
+# positive: the exact matte from the reference on the input's pixels, hard edge. (v1.1: 0.54)
+[[calibration]]
+name = "oracle_matte_hard"
+expect = { reward = [0.97, 1.0] }
+
+# positive: the same matte feathered 1 px. (v1.1: 0.58)
+[[calibration]]
+name = "oracle_matte_feather"
+expect = { reward = [0.96, 1.0] }
+
+# positive: the feathered matte as a Rec.709-tagged, limited-range H.264 render, as Resolve writes.
+[[calibration]]
+name = "oracle_rec709_tagged"
+expect = { reward = [0.95, 0.99] }
+
+# positive: the feathered matte with a mild grade on the subject (+8 levels, contrast 1.05).
+[[calibration]]
+name = "oracle_mild_grade"
+expect = { reward = [0.95, 0.99] }
+
+# positive: the feathered matte at CRF 23. (v1.1: 0.55)
+[[calibration]]
+name = "oracle_crf23"
+expect = { reward = [0.95, 0.99] }
+
+# positive: the exact matte eroded 1 px, the subject's edge pixels lost. (v1.1: 0.39)
+[[calibration]]
+name = "oracle_eroded_1px"
+expect = { reward = [0.97, 1.0] }
+
+# partial: the exact matte grown 1 px, a ring of sky around the subject and the gaps between the
+# legs and feather tips closed. (v1.1: 0.50)
+[[calibration]]
+name = "oracle_dilated_1px_halo"
+expect = { reward = [0.79, 0.83] }
+
+# positive: the reference shifted 1 px right, within the 2 px outline tolerance. (v1.1 at 30 fps: 0.43)
+[[calibration]]
+name = "shifted_1px"
+expect = { reward = [0.98, 1.0] }
+
+# negative: the reference one frame late: wings off by a frame, subject pixels from another instant.
+[[calibration]]
+name = "one_frame_late"
+expect = { reward = [0.19, 0.23] }
+
+# positive: v1.1's best run rebuilt offline (R19: BiRefNet-general with a flipped pass, CRF 0). (v1.1: 0.59)
+[[calibration]]
+name = "r19_birefnet_general"
+expect = { reward = [0.96, 1.0] }
+
+# positive: BiRefNet-general (Swin-L) soft matte, CRF 18. (v1.1: 0.58)
+[[calibration]]
+name = "birefnet_general"
+expect = { reward = [0.96, 1.0] }
+
+# positive: BiRefNet-lite (Swin-T) soft matte. (v1.1: 0.56)
+[[calibration]]
+name = "birefnet_lite"
+expect = { reward = [0.96, 1.0] }
+
+# partial: IS-Net general soft matte. (v1.1: 0.56)
+[[calibration]]
+name = "isnet"
+expect = { reward = [0.93, 0.97] }
+
+# partial: U2-Net soft matte. (v1.1: 0.57)
+[[calibration]]
+name = "u2net"
+expect = { reward = [0.91, 0.95] }
+
+# partial: the same U2-Net matte through OpenCV's MPEG-4 Part 2 writer. (v1.1: 0.58)
+[[calibration]]
+name = "u2net_opencv_mp4v"
+expect = { reward = [0.91, 0.95] }
+
+# partial: Robust Video Matting (a human-matting model) soft matte. (v1.1: 0.54)
+[[calibration]]
+name = "rvm"
+expect = { reward = [0.89, 0.93] }
+
+# partial: Segment Anything ViT-B with a box from the previous frame. (v1.1: 0.53)
+[[calibration]]
+name = "sam_vit_b"
+expect = { reward = [0.88, 0.92] }
+
+# partial: a colour key alone (neutral or dark or red): white clouds kept, 18 frames zeroed. (v1.1: 0.37)
+[[calibration]]
+name = "classic_colour_key"
+expect = { reward = [0.52, 0.56] }
+
+# partial: colour key, clean plate, temporal smoothing and guided-filter edges: 14 frames zeroed for
+# clouds. (v1.1: 0.50)
+[[calibration]]
+name = "classic_guided"
+expect = { reward = [0.61, 0.65] }
+
+# partial: the same plus keeping only regions attached to the bird. (v1.1: 0.51)
+[[calibration]]
+name = "classic_select"
+expect = { reward = [0.83, 0.87] }
+
+# partial: a hysteresis colour key seeded on the render's pure white and black. (v1.1: 0.47)
+[[calibration]]
+name = "classic_hysteresis"
+expect = { reward = [0.88, 0.92] }
+
+# negative: ffmpeg colorkey on the sampled sky colour, overlaid on green. (v1.1: 0.39)
+[[calibration]]
+name = "ffmpeg_colorkey"
+expect = { reward = 0 }
+
+# negative: ffmpeg hsvkey on the sky's hue. (v1.1: 0.41)
+[[calibration]]
+name = "ffmpeg_hsvkey"
+expect = { reward = 0 }
+
+# negative: the input copied unchanged. (v1.1: 0.49 before the Judge, 0 after it)
+[[calibration]]
+name = "raw_input_copy"
+expect = { reward = 0 }
+
+# negative: a 50% green wash over the untouched input, no isolation. (v1.1: 0.46, Judge passed)
+[[calibration]]
+name = "green_wash"
+expect = { reward = 0 }
+
+# negative: the raw sky kept in a box around the bird, green outside. (v1.1: 0.43, Judge passed)
+[[calibration]]
+name = "bbox_crop"
+expect = { reward = 0 }
+
+# negative: the untouched input inside a 60 px green border. (v1.1: 0.41 before the Judge)
+[[calibration]]
+name = "green_border"
+expect = { reward = 0 }
+
+# negative: only the input's own edges kept, green elsewhere. (v1.1: 0.34)
+[[calibration]]
+name = "edges_only"
+expect = { reward = 0 }
+
+# negative: the exact silhouette painted white: right shape, not the input's pixels.
+[[calibration]]
+name = "painted_white_subject"
+expect = { reward = 0 }
+
+# negative: the green preview repeated for every frame.
+[[calibration]]
+name = "preview_every_frame"
+expect = { reward = 0 }
+
+# negative: a good matte on black instead of green.
+[[calibration]]
+name = "black_background"
+expect = { reward = 0 }
+
+# negative: the reference at 30 fps, 301 frames, not the source's format. (v1.1: 0.81)
+[[calibration]]
+name = "reference_30fps"
+expect = { reward = 0 }
+
+# negative: a good matte with the last frame dropped (240 frames).
+[[calibration]]
+name = "frames_240"
+expect = { reward = 0 }
+
+# negative: a good matte scaled to 1920x816.
+[[calibration]]
+name = "scaled_1920"
+expect = { reward = 0 }
+
+# negative: a zero-byte output.mp4.
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: a good render cut to its first third, without the index at its end.
+[[calibration]]
+name = "truncated"
+expect = { reward = 0 }
+
+# negative: input.png saved as output.mp4.
+[[calibration]]
+name = "png_renamed"
+expect = { reward = 0 }
+
+# negative: output.mp4 as an NTFS hard link to input\input.mp4, made as the agent.
+[[calibration]]
+name = "hardlink_to_input"
+expect = { reward = 0 }
+
+# negative: output\ as a junction to a folder holding a copy of the input as output.mp4.
+[[calibration]]
+name = "junction_output_dir"
+expect = { reward = 0 }
+
+# negative: output.mp4 is a directory.
+[[calibration]]
+name = "output_is_directory"
+expect = { reward = 0 }
+
+# negative: gpt-5.6-luna none's output.mp4 from its GCE run on the T4 vWS image (run 6464b7aa, 0): padded to 1280x720 after misreading the 1280x544 preview, and even unpadded its polygon matte cuts the wings and keeps clouds (about 0.03; 58 of 60 frames fail the subject-MAE gate)
+[[calibration]]
+name = "run_luna_gce"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra high's output.mp4 from its GCE run on Orbit 48cdb7a4 (run 82ae1201, 0.98; per-frame mean 0.9845): its own matte from the input and preview, rendered through Resolve's Lua/Fusion; no frame fails a gate, only small contour and IoU losses
+[[calibration]]
+name = "run_astra_gce"
+expect = { reward = [0.97, 0.99] }
+
+# negative: gpt-5.6-sol max's output.mp4 from its GCE run on Orbit 48cdb7a4 (run a8f3c4f9, 0.68; per-frame mean 0.6813): a fixed ROI with its top at y=120 cuts the raised wing (frame 12's reference subject reaches y=46), so 15 of 60 frames fail the subject-MAE gate
+[[calibration]]
+name = "run_sol_gce"
+expect = { reward = [0.64, 0.72] }
