@@ -1,0 +1,2 @@
+# v1.1 input/runtime_env/uv.lock: numpy 2.4.4, the CPython 3.12 manylinux x86_64 wheel's hash
+numpy==2.4.4 --hash=sha256:81f4a14bee47aec54f883e0cad2d73986640c1590eb9bfaaba7ad17394481e6e
