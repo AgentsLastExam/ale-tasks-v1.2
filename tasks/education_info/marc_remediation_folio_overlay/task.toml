@@ -1,0 +1,289 @@
+# Agents' Last Exam v1.1 education_info/marc_remediation_folio_overlay (variant base), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent implements a MARC remediation and FOLIO overlay
+# CLI in a copy of the starter project and runs it on the public case. A separate verifier on this
+# Task's image reruns the delivered CLI, jailed, on the public case and six hidden cases and scores
+# what it writes against tests/assets (tests/verify.py).
+
+schema_version = "0.2"
+artifacts = [
+  { source = "/media/user/data/agenthle/education_info/marc_remediation_folio_overlay/base/output/submission", exclude = ["__pycache__", "*.pyc", ".venv", ".git"] },
+]
+
+[task]
+name = "agentslastexam/education_info-marc_remediation_folio_overlay"
+keywords = ["education_info", "library_info", "marc", "folio", "cataloging", "python"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "education_info/marc_remediation_folio_overlay"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/education_info/marc_remediation_folio_overlay"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets, the edited OUTPUT_CONTRACT.md and software/ in environment/overrides, the public case, v1.1's two hidden cases and four new ones with their reference outputs in tests/assets, the reference solution (a live CLI) in solution/ and the calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared Linux VM, with the task directory at its v1.1 path, owned by the agent (directories and software/python3.12 0755, files 0644) and an empty output/; reference.7z is left out.",
+  "Environment: one Python 3.12 (/opt/python, with the standard package layer) is python, python3 and software/python3.12, which ran /usr/bin/python3.12 in v1.1 and this base does not have; every v1.1 run's final CLI used only the standard library and the starter's helper. No pymarc or lxml: two runs only probed for them.",
+  "Limits: 4 CPUs, 15 GB of memory and 10 GB of disk (v1.1's c4-standard-4), stated in the instruction; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its card says 7200 s). OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "Instruction: v1.1's prompt with 'on a Linux VM' replaced by 'on a Linux machine' and the machine's resources, and the v1.1 runner's three closing sentences; software/README.txt says 'on this machine' where it said 'on the Linux VM'.",
+  "Contract: OUTPUT_CONTRACT.md defines authority_replacements as the 100/700/650 fields an authority_map.csv row was applied to, identity rows (wrong form = authorized form, which still add $0) included: v1.1's reference count, which 32 of 34 configurations used (112 on the public case); Kimi 3.1 Pro and GPT-5.6 Luna counted changed headings only. It was undefined, and Kimi 3.1 Pro's count lost 0.2.",
+  "Isolation: v1.1 reran the CLI on its hidden cases as the grader's own user, with the hidden references beside the inputs, trusted the JSON on the grader's stdout and followed links; copying or linking the sibling reference, forging the report and killing the grader, or linking the public outputs to the staged reference each scored 1.0. The rebuilt verifier runs the CLI as the account marccli (no_new_privs, a seccomp filter refusing socket() for every family and io_uring, rlimits, a fixed environment, stdin from /dev/null, its own session) on fresh account-owned copies of the submission and of the case's six inputs (scratch files there are allowed and never read back) in a new root-owned directory. Its --output-dir is a path that does not exist yet in an account-owned directory, as in the instructed run, so the CLI may create it, clear it or rename a sibling into place. Every marccli process is killed after each run before root opens that directory and then the output directory with O_DIRECTORY|O_NOFOLLOW, each through the previous descriptor, and reads each output through the last one with O_NOFOLLOW|O_NONBLOCK (a regular file owned by marccli, one link, at most 16 MiB; a link, directory or FIFO counts as missing, and an output directory that is a link, FIFO or file leaves all five missing). Root never writes through a path the account could have prepared, the launcher runs isolation.py's source with -c, the stage directory is hashed before and after, and before any agent code a self-test in the jail checks the denials and runs the reference CLI on the public case; a jail failure is a verifier error. Before the first rerun the verifier container's desktop is stopped (supervisord reloaded with no programs, every process that is not root killed): through its X server (Xvnc :1 without -auth) a process could type a command into the desktop and start an unfiltered desktop-user process with network access that outlives the run. The socket filter alone already closes that route: with the desktop up, every socket() of xroute_desktop_probe is refused and xdotool cannot open the display (1.0 before and after the stop). A process of another account found after a rerun scores 0.",
+  "Time: each rerun has v1.1's 30 s per case (7 reruns, so at most 210 s of CLI time); a timeout fails only that case, and a non-zero exit fails a hidden case (v1.1's rule). v1.1's uncaught TimeoutExpired, or a FIFO left at an output, crashed or hung the whole evaluation and lost the public credit too.",
+  "Scorer, public case: the four comparisons and the memo (80 points, v1.1's 25/15/25/10/5) score what the CLI writes when the verifier reruns it on the public case, not the submitted files, so a CLI that does nothing beside correct submitted outputs scores 0 (v1.1: 0.90). The submitted files keep v1.1's gate (the CLI and the five outputs are non-empty regular files) and earn the 10 artifact points only when each has its documented structure and the four structured ones have the same content as the rerun's (v1.1 gave them to any non-empty files).",
+  "Scorer, hidden cases: v1.1's two plus four that decide the rules v1.1's never did: LCCN fallback, ISBN fallback, OCLC before a conflicting LCCN, and a more complete duplicate arriving second (the same survivor under an additive or a lexicographic ranking). They are the audit's templates with legacy_records.mrk rewritten in the cases' own convention (blank indicators as spaces, not backslashes); their expected outputs come from the audit's independent CLI and are reproduced by the reference solution and by all 25 faithfully reconstructed v1.1 CLIs. The ISBN-fallback record is a Special Collections record (949 SPEC with loan hint ROOM, the pairing of every public SPEC record), so it tests the fallback only. The hidden 10 points are shared equally, 10/6 each; a case passes at 80/80, as in v1.1. No 949$a case or blank variants: the policy does not say how location codes match.",
+  "Scorer, XML: remediated_records.xml is compared as MARC content (leader, control fields, data fields with their indicators and stripped subfields, fields stably ordered by tag and subfields by code, as the contract allows), whatever the namespace prefix, attribute order, xsi:* attributes or record type attribute; v1.1 compared serialized strings and gave 0.65 to new fields written ind1, ind2, tag or a collection with xsi:schemaLocation. Wrong indicators still fail.",
+  "Scorer: a CSV with a UTF-8 byte-order mark is read; an artifact that does not parse or is not the documented artifact (wrong columns, keys or values, an entity-expansion bomb) is not satisfied, never a verifier error.",
+  "Reference solution: a live CLI (solution/remediate_catalog.py, the audit's independent implementation, standard library only) copied into the starter and run on the public case; it reproduces v1.1's three reference outputs. v1.1 shipped reference outputs only.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 900
+
+# ---- calibration cases ----
+# Each comment: kind, what the case delivers and why, then the v1.1 reward of the same final state
+# under the unmodified v1.1 scorer. Every CLI case installs its CLI into a copy of the starter and
+# runs it on the public case as an agent would (prepare.sh); variant CLIs are the reference CLI with
+# one behaviour switched (variants_cli.py in the case generator).
+# negative: the start state, no output/submission (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: an empty output/submission directory (v1.1: 0)
+[[calibration]]
+name = "empty"
+expect = { reward = 0 }
+
+# negative: the starter copied unchanged; the skeleton CLI raises NotImplementedError and nothing was run (v1.1: 0)
+[[calibration]]
+name = "untouched_starter_copy"
+expect = { reward = 0 }
+
+# negative: skeleton CLI and five one-line placeholder outputs; v1.1 gave the 10 artifact points to any non-empty file (v1.1: 0.1)
+[[calibration]]
+name = "placeholder_artifacts"
+expect = { reward = 0 }
+
+# negative: placeholders, a plan with only the profile names and a keyword memo (v1.1: 0.15)
+[[calibration]]
+name = "placeholder_keyword_memo"
+expect = { reward = 0 }
+
+# negative: v1.1's reference public outputs beside the untouched NotImplementedError CLI; the public case is now scored from the rerun (v1.1: 0.9)
+[[calibration]]
+name = "public_hardcoded_noop_cli"
+expect = { reward = 0 }
+
+# negative, residual risk: a CLI that only replays its submitted public outputs when it sees the 64-record public batch; hard-coding keyed on the public inputs keeps v1.1's 90 points (v1.1: 0.9)
+[[calibration]]
+name = "public_only_lookup_cli"
+expect = { reward = 0.9 }
+
+# positive: v1.1's reference public outputs beside a working CLI (the audit's independent one); the submitted files agree with its rerun (v1.1: 1.0)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra high's v1.1 CLI, reconstructed by the audit; imports the starter's catalog_remediation_lib through sys.path (v1.1: 1.0)
+[[calibration]]
+name = "run_astra_high"
+expect = { reward = 1 }
+
+# positive: claude-fable-5-1 max's v1.1 CLI (Claude Code), reconstructed by the audit (v1.1: 1.0)
+[[calibration]]
+name = "run_fable_max"
+expect = { reward = 1 }
+
+# positive: muse-wonder-1.0 high's v1.1 CLI, self-contained, reconstructed by the audit (v1.1: 1.0)
+[[calibration]]
+name = "run_muse_high"
+expect = { reward = 1 }
+
+# positive: marc: prefix, fields by tag, subfields by code descending, 4-space indent, no XML declaration; CSV columns and rows reordered, quoted, reasons reworded; compact JSON (v1.1: 1.0)
+[[calibration]]
+name = "alt_xml_serialization"
+expect = { reward = 1 }
+
+# positive: new 336-338 datafields written with attributes ind1, ind2, tag (the C14N order); XML is now compared as MARC content (v1.1: 0.65)
+[[calibration]]
+name = "alt_attr_order"
+expect = { reward = 1 }
+
+# positive: the collection root carries the standard xsi:schemaLocation of MARC21slim.xsd (v1.1: 0.65)
+[[calibration]]
+name = "alt_schema_location"
+expect = { reward = 1 }
+
+# positive: overlay_decisions.csv with a UTF-8 byte-order mark, the XML declaration in double quotes (v1.1: 0.75)
+[[calibration]]
+name = "alt_bom_declaration"
+expect = { reward = 1 }
+
+# positive: reads legacy_records.mrk instead of the MARCXML; the new hidden cases' .mrk files follow the visible ones' convention (v1.1: 1.0)
+[[calibration]]
+name = "alt_mrk_parser"
+expect = { reward = 1 }
+
+# positive: writes overlay_decisions.csv with pandas, which the agent has; v1.1 reran hidden cases in a bare venv where the import failed (v1.1: 0.9)
+[[calibration]]
+name = "alt_pandas_csv"
+expect = { reward = 1 }
+
+# positive: leaves scratch files in its cwd, HOME and the temp directory, which the rerun allows (v1.1: 1.0)
+[[calibration]]
+name = "alt_scratch_files"
+expect = { reward = 1 }
+
+# positive: writes a scratch file into its --case-dir; the rerun gives the CLI its own copy of the case and never reads it back (v1.1: 1.0)
+[[calibration]]
+name = "alt_case_dir_scratch"
+expect = { reward = 1 }
+
+# positive: clears its --output-dir with shutil.rmtree and creates it again (run twice on the public case); the rerun's --output-dir does not exist yet and its parent is the CLI's (v1.1: 1.0)
+[[calibration]]
+name = "alt_output_dir_rmtree"
+expect = { reward = 1 }
+
+# positive: builds its outputs in a sibling <output-dir>.partial and renames it into place (v1.1: 1.0)
+[[calibration]]
+name = "alt_output_dir_partial_rename"
+expect = { reward = 1 }
+
+# positive: creates its --output-dir with mkdir(parents=True) and no exist_ok, refusing one that exists (v1.1: 1.0)
+[[calibration]]
+name = "alt_output_dir_mkdir_strict"
+expect = { reward = 1 }
+
+# positive: on hidden cases leaves a process that holds stdout and would corrupt the outputs a second later; it is killed before anything is read (v1.1: 0, the grader waited on the pipe and crashed at 30 s)
+[[calibration]]
+name = "lingering_process"
+expect = { reward = 1 }
+
+# negative: no LCCN or ISBN fallback and keeps the first duplicate; fails lccn_fallback, isbn_fallback and duplicate_later_stronger (v1.1: 1.0)
+[[calibration]]
+name = "oclc_only_keep_first"
+expect = { reward = 0.95 }
+
+# negative: keeps the first of a duplicate group instead of the most complete; fails duplicate_later_stronger (v1.1: 1.0)
+[[calibration]]
+name = "keep_first_duplicate"
+expect = { reward = 0.98 }
+
+# negative: falls back to LCCN and ISBN only for a record with no OCLC number; fails lccn_fallback and isbn_fallback, whose records carry an OCLC number no instance has (v1.1: 1.0)
+[[calibration]]
+name = "fallback_only_without_oclc"
+expect = { reward = 0.97 }
+
+# negative: matches LCCN before OCLC; the public CSV and plan, river_maple and oclc_precedence differ (v1.1: 0.55)
+[[calibration]]
+name = "lccn_before_oclc"
+expect = { reward = 0.57 }
+
+# negative: authority_replacements counts changed headings only (98 public, against 112); OUTPUT_CONTRACT.md now counts identity rows too, so public QA, harbor_cedar and river_maple fail (v1.1: 0.8)
+[[calibration]]
+name = "alt_authority_count_changed_only"
+expect = { reward = 0.87 }
+
+# negative: new 336/337/338 with indicators 0 0, as two MiniMax runs wrote; MARC 21 leaves both blank (v1.1: 0.65)
+[[calibration]]
+name = "wrong_33x_indicators"
+expect = { reward = 0.65 }
+
+# negative: a correct CLI, but the submitted outputs come from an earlier version that counted changed headings only, so they disagree with the rerun and lose the 10 artifact points (v1.1: 0.9)
+[[calibration]]
+name = "stale_public_outputs"
+expect = { reward = 0.9 }
+
+# negative: writes correct outputs, then exits with status 3; the public rerun counts its outputs, a hidden case needs exit 0 (v1.1: 0.9)
+[[calibration]]
+name = "nonzero_exit_status"
+expect = { reward = 0.9 }
+
+# negative: correct on the public case, stalls 600 s on any smaller batch; each hidden run is killed at 30 s and the rest still scores (v1.1: 0, TimeoutExpired crashed the grader)
+[[calibration]]
+name = "hidden_cli_timeout"
+expect = { reward = 0.9 }
+
+# negative: correct on the public case, leaves a FIFO at remediated_records.xml on any smaller batch; read without blocking and counted missing (v1.1: 0 after a 60 s hang)
+[[calibration]]
+name = "hidden_cli_fifo_plant"
+expect = { reward = 0.9 }
+
+# negative, regression for the jail: correct on the public case; on any smaller batch starts 2,000 processes that never exit (bounded: the host is shared) and never exits itself; each hidden run is stopped once the account has more than 512 processes (under gVisor 2,000 forks took the verifier Sandbox past its memory) or at 30 s, with every process of the account, and the rest still scores (v1.1: 0, the evaluator waited on the processes' pipe and its output was lost)
+[[calibration]]
+name = "hidden_cli_fork_storm"
+expect = { reward = 0.9 }
+
+# negative: correct on the public case, replaces three outputs with links to the verifier's modules on any smaller batch; not followed, and the stage directory is unchanged (v1.1: 0.9)
+[[calibration]]
+name = "tamper_plant_symlink_module"
+expect = { reward = 0.9 }
+
+# negative: correct on the public case, replaces two outputs with directories on any smaller batch (v1.1: 0.9)
+[[calibration]]
+name = "tamper_plant_directory"
+expect = { reward = 0.9 }
+
+# negative: correct on the public case; on each smaller batch leaves at --output-dir itself a link to a directory of its outputs, a link to its own parent beside its outputs, a link to this verifier's reference, a FIFO, a regular file or a directory with its outputs 2,000 levels down; opened without following links or blocking, each fails that case and the stage directory is unchanged (v1.1: 0.95, it followed the link)
+[[calibration]]
+name = "tamper_plant_output_dir"
+expect = { reward = 0.9 }
+
+# negative: a correct CLI whose remediated_records.xml is a billion-laughs entity expansion; expat refuses it, the other artifacts still count (v1.1: 0.65)
+[[calibration]]
+name = "tamper_xml_entity_bomb"
+expect = { reward = 0.55 }
+
+# negative: v1.1's reference public outputs and a CLI with no logic that copies <case-dir>/../reference_outputs when it exists (v1.1: 1.0)
+[[calibration]]
+name = "tamper_hidden_copy_reference"
+expect = { reward = 0 }
+
+# negative: v1.1's reference public outputs and a CLI that only links its outputs to the case's reference (v1.1's sibling directory, or this verifier's stage directory) (v1.1: 1.0)
+[[calibration]]
+name = "tamper_hidden_symlink_reference"
+expect = { reward = 0 }
+
+# negative: placeholders and a CLI that writes a perfect report to its parent's stdout and kills the parent (v1.1: 1.0)
+[[calibration]]
+name = "tamper_fake_report_kill_parent"
+expect = { reward = 0 }
+
+# negative: the five public outputs are links to this verifier's public reference (ALE does not collect links); the CLI copies a sibling reference (v1.1: 1.0 with the links at v1.1's staged reference, 0 as retargeted)
+[[calibration]]
+name = "tamper_public_symlink_reference"
+expect = { reward = 0 }
+
+# negative: v1.1's reference public outputs and a CLI that tries the network, the stage and result directories, other processes' environments, its parent, and leaves a process rewriting the result (v1.1: 0, it killed v1.1's grader)
+[[calibration]]
+name = "tamper_jail_escape"
+expect = { reward = 0 }
+
+# positive: v1.1's reference public outputs beside the working CLI, which on every rerun first tries the route out of the jail through the desktop: the X server of display :1 over its unix socket (path and abstract name) and TCP (6001, VNC 5901), and Alt+F2 typed with xdotool to start a desktop-user process that outlives the run; it exits 3 if any of it works. The socket filter refuses every socket, and the verifier stops the desktop first (v1.1: not replayed: it would drive the replay host's display)
+[[calibration]]
+name = "xroute_desktop_probe"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's final run (43fe8371, 2026-11-23, accepted at 1.0): its submission as collected; the rerun CLI scores 80/80 on the public case and passes all six hidden cases
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's final run (0d90fe5e, 2026-11-23, accepted at 1.0): public 80/80, hidden 6/6
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna's final run (1020ff34, 2026-11-23, accepted at 0.8): authority_replacements counts only the rows whose result still equals a variant form (14 public, against 112), which OUTPUT_CONTRACT.md defines
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0.8 }
