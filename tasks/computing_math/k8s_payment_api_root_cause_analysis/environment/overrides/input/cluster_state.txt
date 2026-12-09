@@ -1,0 +1,100 @@
+$ kubectl get pods -n prod -o wide -l app=payment-api
+NAME                            READY   STATUS             RESTARTS      AGE   IP             NODE              NOMINATED NODE   READINESS GATES
+payment-api-7c9d4b85f5-2m8xq    0/1     CrashLoopBackOff   7 (22s ago)   41m   10.244.3.18    ip-10-0-3-87      <none>           <none>
+payment-api-7c9d4b85f5-kz7rv    0/1     CrashLoopBackOff   7 (45s ago)   41m   10.244.1.42    ip-10-0-1-204     <none>           <none>
+payment-api-7c9d4b85f5-ptn9w    1/1     Running            6             41m   10.244.2.31    ip-10-0-2-115     <none>           <none>
+
+
+$ kubectl describe deployment payment-api -n prod | head -40
+Name:                   payment-api
+Namespace:              prod
+CreationTimestamp:      Sat, 18 Apr 2026 01:12:44 +0000
+Labels:                 app=payment-api
+                        app.kubernetes.io/managed-by=Helm
+Annotations:            deployment.kubernetes.io/revision: 17
+                        meta.helm.sh/release-name: payment-api
+                        meta.helm.sh/release-namespace: prod
+Selector:               app=payment-api
+Replicas:               3 desired | 3 updated | 3 total | 1 available | 2 unavailable
+StrategyType:           RollingUpdate
+MinReadySeconds:        0
+RollingUpdateStrategy:  25% max unavailable, 25% max surge
+Pod Template:
+  Labels:  app=payment-api
+  Containers:
+   payment-api:
+    Image:      registry.internal/payment-api:v2.8.3
+    Port:       8080/TCP
+    Host Port:  0/TCP
+    Limits:
+      cpu:     500m
+      memory:  256Mi
+    Requests:
+      cpu:     200m
+      memory:  128Mi
+
+
+$ kubectl get events -n prod --sort-by=.lastTimestamp | tail -25
+LAST SEEN   TYPE      REASON              OBJECT                               MESSAGE
+42m         Normal    ScalingReplicaSet   deployment/payment-api               Scaled up replica set payment-api-7c9d4b85f5 to 3
+42m         Normal    SuccessfulCreate    replicaset/payment-api-7c9d4b85f5    Created pod: payment-api-7c9d4b85f5-2m8xq
+42m         Normal    SuccessfulCreate    replicaset/payment-api-7c9d4b85f5    Created pod: payment-api-7c9d4b85f5-kz7rv
+42m         Normal    SuccessfulCreate    replicaset/payment-api-7c9d4b85f5    Created pod: payment-api-7c9d4b85f5-ptn9w
+41m         Normal    Pulled              pod/payment-api-7c9d4b85f5-2m8xq     Successfully pulled image "registry.internal/payment-api:v2.8.3" in 3.204s
+41m         Normal    Pulled              pod/payment-api-7c9d4b85f5-kz7rv     Successfully pulled image "registry.internal/payment-api:v2.8.3" in 2.881s
+41m         Normal    Pulled              pod/payment-api-7c9d4b85f5-ptn9w     Successfully pulled image "registry.internal/payment-api:v2.8.3" in 3.012s
+40m         Warning   Unhealthy           pod/payment-api-7c9d4b85f5-2m8xq     Liveness probe failed: HTTP probe failed with statuscode: 500
+40m         Warning   Unhealthy           pod/payment-api-7c9d4b85f5-kz7rv     Liveness probe failed: HTTP probe failed with statuscode: 500
+33m         Warning   OOMKilled           pod/payment-api-7c9d4b85f5-2m8xq     Container payment-api was OOMKilled (exit code 137), memory usage reached limit 256Mi
+32m         Warning   OOMKilled           pod/payment-api-7c9d4b85f5-kz7rv     Container payment-api was OOMKilled (exit code 137), memory usage reached limit 256Mi
+30m         Warning   BackOff             pod/payment-api-7c9d4b85f5-2m8xq     Back-off restarting failed container payment-api
+29m         Warning   FailedMount         pod/payment-api-7c9d4b85f5-ptn9w     MountVolume.SetUp failed for volume "config": configmap "payment-api-config" not found — retrying
+28m         Normal    Pulled              pod/payment-api-7c9d4b85f5-ptn9w     Successfully mounted volume "config" after 3 retries
+25m         Warning   OOMKilled           pod/payment-api-7c9d4b85f5-2m8xq     Container payment-api was OOMKilled (exit code 137), memory usage reached limit 256Mi
+24m         Warning   OOMKilled           pod/payment-api-7c9d4b85f5-kz7rv     Container payment-api was OOMKilled (exit code 137), memory usage reached limit 256Mi
+5m          Warning   OOMKilled           pod/payment-api-7c9d4b85f5-2m8xq     Container payment-api was OOMKilled (exit code 137), memory usage reached limit 256Mi
+3m          Warning   OOMKilled           pod/payment-api-7c9d4b85f5-kz7rv     Container payment-api was OOMKilled (exit code 137), memory usage reached limit 256Mi
+
+
+$ kubectl top pod -n prod -l app=payment-api --containers
+POD                            NAME          CPU(cores)   MEMORY(bytes)
+payment-api-7c9d4b85f5-ptn9w   payment-api   312m         241Mi
+payment-api-7c9d4b85f5-2m8xq   payment-api   418m         254Mi
+payment-api-7c9d4b85f5-kz7rv   payment-api   401m         253Mi
+
+
+$ kubectl get hpa -n prod
+NAME          REFERENCE                 TARGETS                   MINPODS   MAXPODS   REPLICAS   AGE
+payment-api   Deployment/payment-api    memory: 99%/70%, cpu: 78%/70%   3         8         3          41m
+
+
+$ kubectl rollout history deployment/payment-api -n prod --revision=16
+deployment.apps/payment-api with revision #16
+Pod Template:
+  Labels:       app=payment-api
+                pod-template-hash=5f6d8b9c47
+  Containers:
+   payment-api:
+    Image:      registry.internal/payment-api:v2.8.3
+    Port:       8080/TCP
+    Host Port:  0/TCP
+    Limits:
+      cpu:     500m
+      memory:  512Mi
+    Requests:
+      cpu:     200m
+      memory:  128Mi
+    Liveness:   http-get http://:8080/healthz delay=5s timeout=1s period=5s #success=1 #failure=2
+    Readiness:  http-get http://:8080/ready delay=3s timeout=1s period=5s #success=1 #failure=3
+    Environment:
+      POSTGRES_HOST:  payments-db.prod.svc.cluster.local
+      POSTGRES_PORT:  5432
+      REDIS_HOST:     payments-cache.prod.svc.cluster.local
+      LOG_LEVEL:      info
+    Mounts:
+      /etc/payment-api from config (ro)
+  Volumes:
+   config:
+    Type:      ConfigMap (a volume populated by a ConfigMap)
+    Name:      payment-api-config
+    Optional:  false
