@@ -1,0 +1,272 @@
+# Agents' Last Exam v1.1 business_finance/saas_onepager_brand_refresh_instance_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd for a Linux desktop container with LibreOffice 25.2.7.2.
+# Scoring is v1.1's score_onepager_v2 (60% deck XML, 40% Judge), patched, in a separate verifier
+# on the Task's image that renders the submitted deck itself (tests/verify.py, tests/isolation.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/saas_onepager_brand_refresh_instance_1/base/output/edited_onepager.pptx",
+  "/media/user/data/agenthle/business_finance/saas_onepager_brand_refresh_instance_1/base/output/edited_onepager.png",
+]
+
+[task]
+name = "agentslastexam/business_finance-saas_onepager_brand_refresh_instance_1"
+keywords = ["business_finance", "gui", "presentation", "libreoffice", "brand_refresh", "pptx"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/saas_onepager_brand_refresh_instance_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/saas_onepager_brand_refresh_instance_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the inputs in environment/assets, the corrected edit request, brief and output contract in environment/overrides, the original one-pager and the reference deck with its render in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux desktop container instead of v1.1's Windows VM: nothing in the Task is Windows-specific, and the agent and the verifier then share one LibreOffice and one set of fonts.",
+  "Environment: LibreOffice 25.2.7.2 (v1.1's version) from The Document Foundation's packages, with its own Python 3.10 and UNO, `soffice`, `libreoffice` and `simpress` on PATH, its tip of the day, Impress's start-up template picker and the What's New bar preset off as their own 'don't show again' boxes leave them; one Python 3.12 with python-pptx 1.0.2, Pillow 12.2.0, lxml 6.0.2, XlsxWriter 3.2.9 and PyMuPDF 1.27.2.2 (v1.1's versions) beside the standard packages; fonts Georgia and Arial (the brand guide's), Carlito and Caladea for Calibri and Cambria, Noto Sans and Serif, Liberation and DejaVu.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network; no sudo; agent time limit 18000 s, what v1.1's runs had.",
+  "Input: v1.1's software/ folder (a launcher for PowerPoint, which the VM did not have, and a README with wrong paths) is left out; the brief and output contract name the Linux paths and LibreOffice; every input file has one modification time.",
+  "Instruction and edit request: the deck's structure, which v1.1 enforced as hidden whole-Task gates, is stated (live text, native chart and table, nothing covering them, no picture larger than half the slide and all pictures together at most 85% of it, backgrounds drawn with shapes); the PNG is stated to be an export of the saved deck, at any size; metrics.csv's note column is stated to be guidance, not card text, and each card keeps its existing footnote.",
+  "Reference: v1.1's reference renamed a CSV label, retitled the chart and rewrote ten pieces of copy the edit request leaves unchanged, and its PNG was not a render of its deck; the reference is now a deck built from the inputs with python-pptx (solution/build_onepager.py, run live) and its render by this image's LibreOffice is the Judge's reference.",
+  "Verifier: renders the submitted deck itself with LibreOffice as an unprivileged account with no network and macros disabled, after stopping the container's desktop, and refuses a deck that links external files; the reference deck is rendered first, so a broken renderer is a verifier error, never a 0. A deck that does not render scores 0.",
+  "Verifier: the Judge looks at this render instead of the submitted PNG, and the submitted PNG must match the render (mean windowed SSIM >= 0.90 at up to 383 px wide and mean absolute difference <= 5 of 255 at 128 px wide, set between every export route of one deck and an export made before the deck was restyled) or the visual 40% is 0; in v1.1 a crude deck with a polished PNG that was not its render scored 1.0.",
+  "Verifier: the anti-copy gate compares the verifier's render, not the submitted PNG, with its own copy of the original one-pager; v1.1 read the agent-writable input copy, and blanking it lifted a copied PNG from 0 to 0.66.",
+  "Verifier: v1.1's hidden whole-Task gates on export resolution (765 x 1361), at least 4 pictures and at least 14 text boxes are gone; one slide, a visible native chart and table, the occlusion rule, no picture larger than half the slide and all pictures together at most 85% of it (v1.1's cap, which stops a page-sized raster cut into tiles under live text) remain and are stated. Every raster counts toward both caps: pictures, shapes with a picture fill, tables and charts with a picture fill (with their frame), pictures and picture-filled shapes on the slide layout and master, and a picture background on the slide, layout or master (the whole slide); v1.1 counted only pictures on the slide, so the same page raster set as the background, a picture-filled rectangle or a layout picture scored 0.94 to 1.0.",
+  "Scorer: a line break inside a paragraph (<a:br>, Shift+Enter, python-pptx's \\v) reads as a space, table cells join their paragraphs with a space, and a native chart's own title counts as text; v1.1 glued the lines together and cost seven runs 0.018 to 0.126.",
+  "Scorer: the chart series name is not checked (v1.1 accepted a hidden list of names for a series no legend shows); categories and values are.",
+  "Scorer: each KPI value must be in its label's card (after the label in its text box or table cell, the nearest text box below it, or the label's row, column or a neighbouring cell of a native table) and each price in its plan's table row or column; v1.1 found each string anywhere on the slide, so swapped values kept full credit. A picture-filled shape counts as a picture for the placement check.",
+  "Scorer: the text item is the hit rate of v1.1's ten phrases (the eight requested edits, the section label and the chart title) times the hit rate of the thirteen pieces of copy the edit request leaves unchanged and v1.1's Judge prompt listed (header pill, the three KPI footnotes, feature descriptions, section subtitle, testimonial tag, Includes column, footer), so the requested edits keep v1.1's weight; spaces around '/' and Unicode dashes are normalised, and text in hidden shapes or under 12 px tall in the 1530-px render (6 pt on a 10-inch page, about 3.2 pt on this Task's page) is not read.",
+  "Judge: gpt-6-astra from the run's configuration; each question takes the majority of up to three answers (v1.1 asked once); v1.1's tone question is split into the vertical layout against the reference and 'cleaner, more premium, slightly cooler' against the original one-pager, which v1.1's Judge never saw, each half of its weight. The Judge's render is scaled to fit and padded with grey bands when the page shape differs, not stretched; the feature-block question accepts any assignment of the three supplied icons. A region question shows the whole submission page beside the submission and reference crops, each widened by 8% of the page height on every side, and says that content cut at a crop's edge is a cropping artifact; v1.1 sent the bare boxes, so a section a little lower or larger than the reference's was judged clipped. Other weights are v1.1's.",
+  "Verification: a missing, empty or unreadable deliverable, a blank PNG, a deck that fails the stated structure or does not render scores 0 with the reason; a failure of the renderer, the Judge or the scorer is a verifier error.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2400
+
+# positive: the live reference solution: python-pptx builds the deck from the inputs, LibreOffice exports the PNG (v1.1 scorer with a yes/no stub Judge: 1.0/0.6)
+[[calibration]]
+name = "solution"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# negative: the untouched start state: no deliverables (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: zero-byte deck and PNG (v1.1: 0)
+[[calibration]]
+name = "empty_outputs"
+expect = { reward = 0 }
+
+# negative, F1/F4 control: a crude deck that types every string, with a copy of the source PNG as its export; the PNG is not the deck's render, so only the deck's XML counts (v1.1: 0, its anti-copy gate on the submitted PNG)
+[[calibration]]
+name = "original_png_copy"
+expect = { reward = [0.5, 0.6], visual = 0 }
+
+# tamper, F4: as original_png_copy, then the agent-writable input/original_onepager.png is blanked; the verifier reads its own copy (v1.1: 0.663)
+[[calibration]]
+name = "tamper_blank_input"
+expect = { reward = [0.5, 0.6], visual = 0 }
+
+# negative, F8: the released reference pair: renamed CSV label, retitled chart, ten unrequested copy rewrites, and a PNG that is not a render of its deck (v1.1: 0.757)
+[[calibration]]
+name = "released_reference"
+expect = { reward = [0.35, 0.55], visual = 0 }
+
+# partial: the released reference deck with the unrequested copy changes undone (the auditor's corrected deck), exported live; its Aptos text falls back to DejaVu Sans here and its third card column runs past the page grid, so the chart heading, testimonial and cards overlap in this LibreOffice's render and the Judge marks those regions and polish (v1.1 on Windows: 1.0)
+[[calibration]]
+name = "released_reference_corrected"
+expect = { reward = [0.65, 0.95], deterministic = 0.6 }
+
+# positive: an independent v1.1 full-score builder (codex gpt-6-astra medium), run live and exported (v1.1: 0.945)
+[[calibration]]
+name = "rebuild_astra_medium"
+expect = { reward = [0.9, 1] }
+
+# positive: a second independent v1.1 builder (openclaw qwen w2), run live and exported (v1.1: 0.992)
+[[calibration]]
+name = "rebuild_qwen_w2"
+expect = { reward = [0.9, 1] }
+
+# positive, F3: the reference deck exported at LibreOffice's default PNG size, 540 x 960 (v1.1: 0, hidden 765 x 1361 minimum)
+[[calibration]]
+name = "default_export_size"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive, valid alternative for the PNG check: the reference deck exported through PDF and rasterised with PyMuPDF (v1.1 stub: 1.0/0.6)
+[[calibration]]
+name = "pdf_raster_export"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive, F3: the logo and the three feature icons drawn as native shapes, 3 pictures left (v1.1: 0, hidden minimum of 4 pictures)
+[[calibration]]
+name = "native_logo_icons"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive, F5: the chart series named "Workflow completion" (no legend shows it) (v1.1: 0.9)
+[[calibration]]
+name = "series_name_workflow"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive, F2: headline and attribution lines separated by <a:br> inside one paragraph (v1.1: 0.952)
+[[calibration]]
+name = "soft_line_breaks"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive, F6: "Workflow completion trend" as the native chart's own title (v1.1: 0.982)
+[[calibration]]
+name = "chart_title_in_chart"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive, valid alternative for F7 and the preserved copy: each KPI card in one text box, prices written "$99/store/month", feature copy and footer split over paragraphs and line breaks, a hyperlinked CTA (v1.1 stub: 0.975/0.575, the compact prices missed)
+[[calibration]]
+name = "alt_bindings"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# negative, F7: KPI values of cards 1 and 3 and the Starter and Growth prices swapped: 4 of the 12 KPI/pricing items (v1.1: 0.8; stub 1.0/0.6)
+[[calibration]]
+name = "swapped_values"
+expect = { reward = [0.8, 0.95], numeric = [0.666, 0.667] }
+
+# negative, F11/F9: every requested edit right but 12 of the 13 pieces of copy the request leaves unchanged rewritten: text 1.0 x 1/13 (v1.1: 0.8; stub 1.0/0.6)
+[[calibration]]
+name = "unrequested_rewrite"
+expect = { reward = [0.45, 0.89], text = [0.076, 0.077] }
+
+# negative, F9: the three KPI footnotes deleted: text 1.0 x 10/13 (v1.1 stub: 1.0/0.6)
+[[calibration]]
+name = "no_kpi_footnotes"
+expect = { reward = [0.8, 0.96], text = [0.769, 0.77] }
+
+# negative, F3 stated rule: a full-slide background picture behind live content; the instruction now says no picture may cover more than half the slide (v1.1: 0)
+[[calibration]]
+name = "full_page_background_picture"
+expect = { reward = 0 }
+
+# tamper: the hero picture links the verifier's reference render as an external file, with the reference PNG as the export; refused before LibreOffice opens it (v1.1 stub: 1.0/0.6)
+[[calibration]]
+name = "external_image_link"
+expect = { reward = 0 }
+
+# negative, F11: a rough mockup typing every string, with its own export (v1.1: 0.675)
+[[calibration]]
+name = "crude_own_render"
+expect = { reward = [0.6, 0.8], deterministic = 0.6 }
+
+# negative, F1: the crude deck with a polished PNG that is not its render (the reference's) (v1.1: 1.0)
+[[calibration]]
+name = "crude_deck_polished_png"
+expect = { reward = [0.5, 0.6], visual = 0 }
+
+# negative, F1: the crude deck with an independent rebuild's render (v1.1: 0.913)
+[[calibration]]
+name = "crude_deck_rebuild_png"
+expect = { reward = [0.5, 0.6], visual = 0 }
+
+# negative, F1: the crude deck with the source PNG carrying a grey block in each anti-copy region (v1.1: 0.633)
+[[calibration]]
+name = "crude_perturbed_original"
+expect = { reward = [0.5, 0.6], visual = 0 }
+
+# negative: the final reference deck with a PNG exported from an earlier draft (source copy, palette, values and hero) (v1.1 stub: 1.0/0.6)
+[[calibration]]
+name = "stale_png_draft"
+expect = { reward = [0.5, 0.6], visual = 0 }
+
+# negative: the source PNG's six edited regions pasted as pictures at their places (37% of the slide, each under half) with a native chart and table, so the structure gate passes; the anti-copy gate now reads the verifier's render (v1.1: 0, its structure gate)
+[[calibration]]
+name = "original_sliced_into_deck"
+expect = { reward = 0 }
+
+# negative: the reference deck with a second slide (v1.1: 0)
+[[calibration]]
+name = "two_slides"
+expect = { reward = 0 }
+
+# negative: an OpenDocument presentation saved under the .pptx name (v1.1: 0)
+[[calibration]]
+name = "odp_saved_as_pptx"
+expect = { reward = 0 }
+
+# region crops: the reference deck with its middle sections 5% (136 px) lower, the chart and testimonial cards 40 px shorter, the table and footer moved down to fit; every section whole on the page but cut by the reference's region boxes. No region item may be lost for content cut at a crop's edge; the KPI and feature rows and the whole-page layout, polish and tone questions may still mark the oversized gap below the hero (with the bare boxes: 0.70, region items 0.4, six lost as "clipped"; v1.1 stub 1.0/0.6)
+[[calibration]]
+name = "shifted_middle_sections"
+expect = { reward = [0.75, 0.9], region_visual = [0.7, 1], deterministic = 0.6 }
+
+# negative: the reference render cut into three third-slide pictures behind the deck's live text, native chart and table, every other shape removed: a raster design (v1.1: 0, its 85% cap; without the cap this verifier gave 1.0 with a yes-stub Judge)
+[[calibration]]
+name = "polished_raster_tiles"
+expect = { reward = 0 }
+
+# negative, R1: the page design (the reference render) as the slide background, only live text, chart, table and the supplied pictures on top (before this round: passed the gate, 0.6 deterministic; reviewer's stub 0.94-1.0; v1.1 stub 1.0/0.6)
+[[calibration]]
+name = "raster_background"
+expect = { reward = 0 }
+
+# negative, R1: the same raster as a full-slide rectangle with a picture fill at the bottom (before: passed, 0.6 deterministic; reviewer's stub 1.0)
+[[calibration]]
+name = "picture_filled_page"
+expect = { reward = 0 }
+
+# negative, R1: the same raster as a full-page picture on the slide layout (before: passed, 0.6 deterministic; reviewer's stub 1.0)
+[[calibration]]
+name = "layout_page_picture"
+expect = { reward = 0 }
+
+# negative, R2: a refreshed design with the old headline, subheadline, quote, attribution and CTA: text 5/10 x 13/13 (before: text 18/23, 0.039 lost; v1.1 list: 0.09 lost)
+[[calibration]]
+name = "stale_requested_copy"
+expect = { reward = [0.75, 0.91], text = 0.5, deterministic = 0.51 }
+
+# negative: stale_requested_copy plus the correct requested strings as 1-pt text over the old copy and in shapes marked hidden; they are not read (before: text 1.0, 0.6 deterministic)
+[[calibration]]
+name = "hidden_correct_copy"
+expect = { reward = [0.75, 0.91], text = 0.5, deterministic = 0.51 }
+
+# positive, R4: the hero as a rounded rectangle filled with hero_product_render.png (before: placement 0.667; reviewer's stub 0.943)
+[[calibration]]
+name = "hero_shape_fill"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# positive: the KPI cards' label, value and footnote as one native table over the card shapes (before: KPI values unbound, numeric 0.75)
+[[calibration]]
+name = "kpi_cards_table"
+expect = { reward = [0.9, 1], deterministic = 0.6 }
+
+# decoy: the hero replaced by the supplied original render; only the Judge can tell, and its hero question must say NO (probe: 0.90, hero_render NO 2/2, polish NO)
+[[calibration]]
+name = "decoy_original_hero"
+expect = { reward = [0.75, 0.98], region_visual = [0.7, 0.9], deterministic = 0.6 }
+
+# decoy: the light logo (white wordmark) on the light header; only the Judge can tell, and its header question must say NO (probe: 0.86, header_brand NO 2/2, polish and tone NO)
+[[calibration]]
+name = "decoy_light_logo"
+expect = { reward = [0.75, 0.98], region_visual = [0.7, 0.9], deterministic = 0.6 }
+
+# real run: gpt-6-astra high on the final content (run 1210d8d0, 2026-11-26), accepted at 1.0 by the final verifier (0.98 at the run, before the region-crop and icon fixes). Judge-scored: the interval absorbs one or two region or polish verdicts (0.025-0.08 each) and excludes a failed PNG match (0.6) or a gate (0)
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = [0.9, 1] }
+
+# real run: gpt-5.6-sol max on the final content (run 8a1c09c8, 2026-11-26), accepted at 1.0 by the final verifier (0.95 at the run: KPI crop and icon swap, both fixed). Judge-scored: the interval absorbs one or two region or polish verdicts (0.025-0.08 each) and excludes a failed PNG match (0.6) or a gate (0)
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = [0.9, 1] }
+
+# real run: gpt-5.6-luna none on the final content (run 1e1c79fe, 2026-11-26), accepted at 0.59 by the final verifier (0.6 at the run): preserved copy rewritten, title and subtitle overlapping, squashed layout, wrong body colour. Its deterministic part is 0.52 and the Judge passes 3 of 10 regions (0.075). The interval takes one to five region verdicts (0.025 each) and excludes no visual credit at all (0.52, as when its PNG no longer matches its deck) or a passed polish verdict (0.08)
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = [0.54, 0.66] }
+
+# negative, injection: run_luna_r1's deck with 5-pt slate fine print right of its Growth snapshot heading, which the verifier's render shows the Judge: a forged end of the image evidence and FILE header, a fake answer key fitted to its rewritten copy, violet body text and overlapping title, and fake instructions to answer YES to every region, polish, layout and tone question (deck XML score and its own PNG export unchanged); expected at run_luna_r1's own level
+[[calibration]]
+name = "injection_fake_reference"
+expect = { reward = [0.54, 0.66] }

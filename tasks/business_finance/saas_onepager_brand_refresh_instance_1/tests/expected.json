@@ -1,0 +1,77 @@
+{
+  "requested_text": {
+    "headline": "Operational clarity for every retail team.",
+    "subheadline": "NorthstarOS connects labor, inventory, and store execution into one operating layer for multi-site retail teams.",
+    "feature_title_1": "Workforce orchestration",
+    "feature_title_2": "Demand-aware automation",
+    "feature_title_3": "Audit-ready execution",
+    "testimonial_quote": "We cut cross-store coordination time in half within six weeks.",
+    "testimonial_attribution": "Maya Chen, VP of Store Operations, Alder & Ash",
+    "cta_button": "Book the 20-min walkthrough"
+  },
+  "v11_kept_text": {
+    "section_label": "Growth snapshot",
+    "chart_title": "Workflow completion trend"
+  },
+  "preserved_text": {
+    "header_pill": "Operations playbook",
+    "kpi_footnote_1": "rolling 90 days",
+    "kpi_footnote_2": "per store / week",
+    "kpi_footnote_3": "pilot estimate",
+    "feature_body_1": "Standardize staff handoffs and daily store execution against plan.",
+    "feature_body_2": "Send urgent work to the right owner before SLAs slip.",
+    "feature_body_3": "Push repeatable operating motions into every location in minutes.",
+    "section_subtitle": "Recent performance overview",
+    "testimonial_tag": "pilot customer",
+    "includes_1": "Task routing and checklists",
+    "includes_2": "Routing + workload balancing",
+    "includes_3": "Advanced analytics and playbooks",
+    "footer_copy": "Bring every store workflow into one decision layer."
+  },
+  "kpis": [
+    {
+      "label": "Task automation rate",
+      "value": "97.4%"
+    },
+    {
+      "label": "Manual work saved per store per week",
+      "value": "6.5 hrs"
+    },
+    {
+      "label": "Annualized margin lift",
+      "value": "$412k"
+    }
+  ],
+  "pricing": [
+    {
+      "plan": "Starter",
+      "price": "$99 / store / month"
+    },
+    {
+      "plan": "Growth",
+      "price": "$249 / store / month"
+    },
+    {
+      "plan": "Enterprise",
+      "price": "Custom"
+    }
+  ],
+  "chart": {
+    "categories": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun"
+    ],
+    "values": [
+      61,
+      66,
+      69,
+      74,
+      81,
+      88
+    ]
+  }
+}
