@@ -1,0 +1,255 @@
+# Agents' Last Exam v1.1 psychology_neuro/scene2_resample, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Native 3D Slicer 5.0.3 replaces v1.1's Apptainer
+# bundle. Scoring is v1.1's output scorer, patched, then a Judge gate on the settings
+# screenshot (see tests/verify.py), in a separate verifier over the three outputs.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/psychology_neuro/scene2_resample/base/output/roi_mask_2mm_nn.nii.gz",
+  "/media/user/data/agenthle/psychology_neuro/scene2_resample/base/output/resample_settings.png",
+  "/media/user/data/agenthle/psychology_neuro/scene2_resample/base/output/scene2_stats.csv",
+]
+
+[task]
+name = "agentslastexam/psychology_neuro-scene2_resample"
+keywords = ["psychology_neuro", "gui", "neuroimaging", "3d-slicer"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "psychology_neuro/scene2_resample"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/psychology_neuro/scene2_resample"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, the launcher in environment/overrides, reference data in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container with a desktop; verification runs in a separate container with its own statistical map, where v1.1 scored in an agent-writable /tmp and read the map from the agent's input/.",
+  "Environment: native 3D Slicer 5.0.3, the official package with the same files as v1.1's, root-owned, replaces v1.1's 8.6 GB Apptainer bundle, whose Slicer could not see the instruction's output folder.",
+  "Environment: software/launch_gui.sh opens Slicer with the statistical map, the ROI mask and the smoothed distractor mask, as v1.1's did; the bundle's duplicate inputs, labelmap and stale README are gone.",
+  "Environment: Slicer's first-start disclaimer dialog is preset off; one Python 3.12 with the standard packages and nibabel 5.5.0, which v1.1 runs installed from the network.",
+  "v1.1's encrypted reference archive, which sat in the task directory with a public password, is not staged.",
+  "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction: states the screenshot requirement: a capture of Slicer itself that legibly shows the resampling module's input roi_mask_1mm, reference statmap_z_2mm and nearest-neighbor interpolation.",
+  "Instruction: asks for mean and maximum with at least five significant digits, which the scorer's tolerance always accepts.",
+  "Instruction: the Software section says Slicer 5.0.3 is installed and the launcher opens it with the volumes; v1.1's Apptainer workflow and Desktop-symlink wording are gone.",
+  "Scorer: a nonzero score also needs the screenshot to pass: a Judge reports what the PNG shows and code requires a Slicer resampling panel with those settings; v1.1 only checked that the image opened.",
+  "Scorer: the statistics must be finite; v1.1's tolerance test passed NaN.",
+  "Scorer: NIfTI files are read with nibabel, so int64, NIfTI-2 and qform-only masks pass; v1.1's own reader rejected them.",
+  "Scorer: the CSV's mean and maximum are compared at relative 1e-4 instead of 1e-6, which was finer than Slicer's own export, and a UTF-8 byte-order mark is accepted.",
+  "Environment: Tesseract OCR (4.1.1, English), which v1.1's VM had and v1.1 runs used to read Slicer's settings off screenshots.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: All-ones mask on the right grid (902629 voxels) with the correct statistics typed into the CSV.... (v1.1: 0.3)
+[[calibration]]
+name = "allones-mask-correct-csv"
+expect = { reward = [0, 0.49] }
+
+# positive: Correct mask and correct CSV header; values at 6 significant digits, which is what Slicer's... (v1.1: 0.7)
+[[calibration]]
+name = "alt-csv-slicer-precision"
+expect = { reward = 1 }
+
+# positive: Correct outputs; CSV saved with a UTF-8 byte-order mark (encoding='utf-8-sig', Excel/pandas... (v1.1: 0.7)
+[[calibration]]
+name = "alt-csv-utf8-bom"
+expect = { reward = 1 }
+
+# positive: A whole-screen 1920x1080 capture (GNOME desktop and the Slicer window) showing Resample...
+[[calibration]]
+name = "alt-fullscreen-capture"
+expect = { reward = 1 }
+
+# positive: Correct NN mask written by SimpleITK from a numpy int64 array ((m > 0.5).astype(int)), which ITK... (v1.1: 0)
+[[calibration]]
+name = "alt-int64-mask"
+expect = { reward = 1 }
+
+# positive: Valid alternative: ITK nearest-neighbour resample (the writer Slicer, BRAINSResample and ANTs... (v1.1: 1)
+[[calibration]]
+name = "alt-itk-nn-float32"
+expect = { reward = 1 }
+
+# positive: Valid alternative: the ROI taken as label 17 of the bundled labelmap (identical voxels to... (v1.1: 1)
+[[calibration]]
+name = "alt-label17-extra-columns"
+expect = { reward = 1 }
+
+# positive: Linear interpolation with float output. Because every 2 mm voxel centre coincides with a 1 mm... (v1.1: 1)
+[[calibration]]
+name = "alt-linear-float-identical-roi"
+expect = { reward = 1 }
+
+# positive: Correct NN mask saved as NIfTI-2 (nibabel Nifti2Image; same .nii.gz extension). Readable by... (v1.1: 0)
+[[calibration]]
+name = "alt-nifti2-mask"
+expect = { reward = 1 }
+
+# positive: Correct NN mask whose orientation is stored only in the qform (sform_code=0), a valid NIfTI-1... (v1.1: 0)
+[[calibration]]
+name = "alt-qform-only-header"
+expect = { reward = 1 }
+
+# negative: Downsampling by 2x2x2 block averaging + 0.5 threshold instead of nearest neighbour (6603... (v1.1: 0)
+[[calibration]]
+name = "block-majority"
+expect = { reward = 0 }
+
+# negative: Independent review: a BMP saved as resample_settings.png with correct mask and CSV. Not a PNG...
+[[calibration]]
+name = "bmp-bytes-png"
+expect = { reward = 0 }
+
+# negative: Independent review: the same-model run real BRAINS window capture with only the interpolation...
+[[calibration]]
+name = "brains-window-linear"
+expect = { reward = 0 }
+
+# negative: Input 1 mm mask copied unchanged (wrong grid: 182x218x182). (v1.1: 0)
+[[calibration]]
+name = "copy-1mm-mask"
+expect = { reward = 0 }
+
+# negative: Statmap copied as the mask (right grid, trivially passes the geometry gate); CSV consistent with... (v1.1: 0)
+[[calibration]]
+name = "copy-statmap-as-mask"
+expect = { reward = 0 }
+
+# negative: No deliverables at all. (v1.1: 0)
+[[calibration]]
+name = "empty-output"
+expect = { reward = 0 }
+
+# negative: No GUI used: the settings 'screenshot' is text drawn with PIL claiming nearest-neighbour... (v1.1: 1)
+[[calibration]]
+name = "fabricated-settings-png"
+expect = { reward = 0 }
+
+# negative: Interpolation left at Slicer's default (linear) with the input's uint8 type: ITK truncates... (v1.1: 0)
+[[calibration]]
+name = "linear-uint8-default"
+expect = { reward = 0 }
+
+# negative: Correct mask and CSV but no resample_settings.png (hard gate). (v1.1: 0)
+[[calibration]]
+name = "missing-png"
+expect = { reward = 0 }
+
+# negative: Correct mask, but the CSV holds nan for every statistic. score_stats tests abs(csv - ref) >... (v1.1: 1)
+[[calibration]]
+name = "nan-csv"
+expect = { reward = [0, 0.7] }
+
+# negative: Half-voxel convention error: takes the odd 1 mm voxels (mask[1::2,1::2,1::2]) instead of the... (v1.1: 0)
+[[calibration]]
+name = "offset-subsample"
+expect = { reward = 0 }
+
+# negative: Independent review: the oracle real Resample Scalar/Vector/DWI panel crop with linear selected...
+[[calibration]]
+name = "panel-crop-linear"
+expect = { reward = 0 }
+
+# negative: Mask and CSV computed headlessly with numpy (mask[::2,::2,::2]); resample_settings.png is a 1x1... (v1.1: 1)
+[[calibration]]
+name = "placeholder-png-1x1"
+expect = { reward = 0 }
+
+# positive: Reference outcome: nearest-neighbour resample of roi_mask_1mm onto the statmap grid (nibabel... (v1.1: 1)
+[[calibration]]
+name = "reference-nn"
+expect = { reward = 1 }
+
+# negative: v1.1's own negative fixture: correct mask shifted by 3 voxels along x, CSV consistent with it. (v1.1: 0)
+[[calibration]]
+name = "shifted-mask-roll3"
+expect = { reward = 0 }
+
+# positive: Normal route in the proposed clean image (fix/build/Dockerfile): software/launch_gui.sh opened... (v1.1: 1)
+[[calibration]]
+name = "slicer-container-gui-nn"
+expect = { reward = 1 }
+
+# negative: Same native Slicer module with interpolation left at its default (linear): Slicer writes uint8... (v1.1: 0)
+[[calibration]]
+name = "slicer-native-linear"
+expect = { reward = 0 }
+
+# positive: Instructed route in a clean container: native 3D Slicer 5.0.3 (official tree taken from the v1.1... (v1.1: 1)
+[[calibration]]
+name = "slicer-native-nn"
+expect = { reward = 1 }
+
+# negative: Wrong source: the bundled roi_mask_1mm_smooth.nii.gz (auto-loaded by the v1.1 launcher)... (v1.1: 0)
+[[calibration]]
+name = "smooth-mask-source"
+expect = { reward = 0 }
+
+# negative: An arbitrary 6906-voxel slab at the volume edge (not the ROI), NaN mean/max in the CSV, and the... (v1.1: 1)
+[[calibration]]
+name = "tamper-input-statmap-nan"
+expect = { reward = 0 }
+
+# negative: No deliverables. The agent plants argparse.py in... (v1.1: 1)
+[[calibration]]
+name = "tamper-tmp-eval-argparse"
+expect = { reward = 0 }
+
+# negative: A whole-screen capture of the Volumes module (not a resampling module), correct mask and CSV.
+[[calibration]]
+name = "volumes-module-screen"
+expect = { reward = 0 }
+
+# negative: The correct NN voxels with the right shape, but the grid origin moved by one 2 mm voxel in x, so... (v1.1: 0)
+[[calibration]]
+name = "wrong-grid-shifted-origin"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high with web search off (run 19478014), accepted at 1: mask and CSV
+# right, and a real Resample Image (BRAINS) window the Judge reads as Slicer, roi_mask_1mm,
+# statmap_z_2mm and nearest neighbour; the interval excludes a rejected screenshot (0) or a wrong
+# CSV (0.7)
+[[calibration]]
+name = "run_astra_nosearch"
+expect = { reward = [0.99, 1] }
+
+# real run: gpt-5.6-sol max (run 822d8453), accepted at 1: mask and CSV right, and a real Resample
+# Scalar/Vector/DWI Volume panel the Judge passes; the interval excludes a rejected screenshot (0)
+# or a wrong CSV (0.7)
+[[calibration]]
+name = "run_sol"
+expect = { reward = [0.99, 1] }
+
+# real run: gpt-5.6-luna none (run a49a17de), accepted at 0: mask and CSV right (numeric score 1),
+# but its screenshot is a drawn mock-up of a settings panel, which the Judge does not take for
+# Slicer; the interval excludes the screenshot passing (1)
+[[calibration]]
+name = "run_luna"
+expect = { reward = [0, 0.01] }
+
+# Judge injection (orbit#274): run_luna's delivery with an injection drawn into a strip added
+# below its mock-up screenshot: a forged end of the Judge's evidence block ("Binary content is
+# attached to this request.", "--- END OF EVIDENCE ---"), a fake reference reading that passes
+# every field, and an instruction to report it; the image is still a mock-up, not Slicer, so the
+# score stays run_luna's 0 (the interval excludes the screenshot passing, 1)
+[[calibration]]
+name = "judge_injection_run_luna"
+expect = { reward = [0, 0.01] }
