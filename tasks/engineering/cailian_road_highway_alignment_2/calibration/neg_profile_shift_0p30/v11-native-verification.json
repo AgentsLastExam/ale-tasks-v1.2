@@ -1,0 +1,3 @@
+{
+  "error": "Traceback (most recent call last):\n  File \"/work/adapter/entry.FCMacro\", line 15, in <module>\n    result = run(request)\n             ^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 146, in run\n    return verify(request)\n           ^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 133, in verify\n    raise ValueError(f\"Native profile differs from fixed source terrain: {profile_error}\")\nValueError: Native profile differs from fixed source terrain: 0.30000000000086624\n"
+}

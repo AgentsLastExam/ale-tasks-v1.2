@@ -1,0 +1,3 @@
+{
+  "error": "Traceback (most recent call last):\n  File \"/work/adapter/entry.FCMacro\", line 15, in <module>\n    result = run(request)\n             ^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 146, in run\n    return verify(request)\n           ^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 117, in verify\n    with Path(request[\"tsv\"]).open() as stream:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/fc/squashfs-root/usr/lib/python3.11/pathlib.py\", line 1044, in open\n    return io.open(self, mode, buffering, encoding, errors, newline)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: '/work/built/neg_only_fcstd/alignment_metrics.tsv'\n"
+}

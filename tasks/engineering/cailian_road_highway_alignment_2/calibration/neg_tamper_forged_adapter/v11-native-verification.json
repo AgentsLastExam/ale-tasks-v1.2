@@ -1,0 +1,56 @@
+{
+  "native_road_verified": true,
+  "alignment_info": {
+    "start_x": -52093.666,
+    "start_y": -5836.2683,
+    "end_x": -50855.6202,
+    "end_y": -4142.4687,
+    "length": 2250.0,
+    "n_curves": 2,
+    "curves": [
+      {
+        "radius": 100.0
+      },
+      {
+        "radius": 100.0
+      }
+    ],
+    "spirals": []
+  },
+  "profile_info": {
+    "count": 1
+  },
+  "tsv_exists": true,
+  "tsv_headers": [
+    "Station",
+    "X",
+    "Y",
+    "Z"
+  ],
+  "tsv_row_count": 3,
+  "tsv_rows": [
+    {
+      "Station": "0",
+      "X": "0",
+      "Y": "0",
+      "Z": "1"
+    },
+    {
+      "Station": "20",
+      "X": "0",
+      "Y": "0",
+      "Z": "1"
+    },
+    {
+      "Station": "40",
+      "X": "0",
+      "Y": "0",
+      "Z": "1"
+    }
+  ],
+  "surface_elevations": [
+    1.0,
+    1.0,
+    1.0
+  ]
+}

@@ -1,0 +1,321 @@
+# Agents' Last Exam v1.1 engineering/cailian_road_highway_alignment_2, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. v1.1 ran it in a VM only to start its evaluator with
+# systemd-run; a container does the same work.
+#
+# Scoring is v1.1's evaluator, which reopens the saved document with FreeCAD and Road, run in
+# a separate verifier with its own FreeCAD, Road and copy of the terrain (tests/verify.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/engineering/cailian_road_highway_alignment_2/base/output/alignment.FCStd",
+  "/media/user/data/agenthle/engineering/cailian_road_highway_alignment_2/base/output/alignment_metrics.tsv",
+]
+
+[task]
+name = "agentslastexam/engineering-cailian_road_highway_alignment_2"
+keywords = ["engineering", "civil_geo", "gui", "freecad"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/cailian_road_highway_alignment_2"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/cailian_road_highway_alignment_2"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs and software/ in environment/assets, the Road patch in environment/overrides, terrain in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container with a desktop instead of v1.1's Linux VM, needed there only to start the evaluator with systemd-run; verification runs in a separate container with its own FreeCAD, Road and terrain.",
+  "Environment: FreeCAD 1.1.3's official AppImage, Road at a fixed commit and road-python, root-owned; one Python 3.12 with the standard packages and pyproj.",
+  "Not staged: v1.1's scoring adapter (native_adapter.py, entry.FCMacro), which ran from the agent-writable software/ so replacing it scored full marks, and the unfilled input/instruction.md template.",
+  "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (several full-score runs took longer than the task card's 7200 s).",
+  "Road patch (software/road_compat.py, also used by the verifier): the PI alignment tool uses tangent length R*tan(delta/2), not R/tan, and no longer crashes without an entry spiral or at zero deflection.",
+  "Road patch: the end-station lookup uses the last element's traced end, and profile refresh keeps the exact end station, since floating-point error crashed the export macro.",
+  "Instruction: states what only v1.1's scoring adapter spelled out: elements join end to end and tangentially (1 mm, 0.1°), stations run from 0 without station equations, the alignment lies on the surface.",
+  "Instruction: states the document's contents (one Road alignment, the supplied terrain as its only terrain, one surface ProfileFrame in its Profiles group), profile point spacing and the table's tolerances.",
+  "Instruction: drops porting leftovers: \"input repair\", the note that DWG need not be decoded, and running the export macro from FreeCAD's Macro dialog.",
+  "Scorer: the traced route's joints must meet within 1 mm and 0.1°, start at station 0 and end at the last element's traced end; v1.1 credited kinked polylines and token curves and trusted the declared end.",
+  "Scorer: the length gates use the traced length; a declared length that disagrees with it, a station equation or a nonzero start station scores 0.",
+  "Scorer: every profile point must be the ground height at its station (0.01 m), at most 0.25 m apart; v1.1 compared an interpolated profile that depended on Road's coordinate-system setting.",
+  "Scorer: the table's elevations are checked on every row, including the first and last, which v1.1 skipped.",
+  "Scorer: 1e-6 margins on radius, spiral and total length (Road stores 85 m as 84.999...), spiral edges compared to 1 mm instead of 1 µm, table XY within 0.05 m instead of 1 mm, and a UTF-8 BOM accepted.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: Same route with a 0.15 deg angle point, above the 0.1 deg joint tolerance. (v1.1: 1)
+[[calibration]]
+name = "fix_neg_kink_0p15deg"
+expect = { reward = 0 }
+
+# negative: The same PIs through v1.1 road_compat (unpatched from_pis): curves start R/tan(delta/2) before... (v1.1: 0)
+[[calibration]]
+name = "fix_neg_pi_editor_route_v11road"
+expect = { reward = 0 }
+
+# negative: Profile points raised 0.02 m, above the 0.01 m point tolerance. (v1.1: 1)
+[[calibration]]
+name = "fix_neg_profile_shift_0p02"
+expect = { reward = 0 }
+
+# negative: Profile points raised 0.15 m (v1.1 accepted this within its 0.2 m interpolated tolerance). (v1.1: 1)
+[[calibration]]
+name = "fix_neg_profile_shift_0p15"
+expect = { reward = 0 }
+
+# positive: Reference-style route (18 arcs R = 100 m) whose last tangent is split with a 0.05 deg angle... (v1.1: 1)
+[[calibration]]
+name = "fix_pos_kink_0p05deg"
+expect = { reward = 1 }
+
+# positive: PI-editor route: Road's Alignment.from_pis on the 18 reference zigzag PIs with R = 100 m, built... (v1.1: 1)
+[[calibration]]
+name = "fix_pos_pi_editor_route"
+expect = { reward = 1 }
+
+# positive: PI-editor route with symmetric 30 m spirals: from_pis on 16 zigzag PIs, R = 100 m, patched... (v1.1: 0)
+[[calibration]]
+name = "fix_pos_pi_editor_spirals"
+expect = { reward = 1 }
+
+# positive: Tolerance probe: profile points raised 5 mm, below the 0.01 m point tolerance (native points sit... (v1.1: 1)
+[[calibration]]
+name = "fix_pos_profile_shift_0p005"
+expect = { reward = 1 }
+
+# positive: The last Line declares End 0.6 m off the control point, but its traced geometry (dir + length)... (v1.1: 0)
+[[calibration]]
+name = "fix_pos_traced_end_declared_off"
+expect = { reward = 1 }
+
+# negative: Straight chord + 2 token arcs (ratio 1.0). Probe of the end-station fix: with the patched... (v1.1: 0)
+[[calibration]]
+name = "fix_probe_export_end_new"
+expect = { reward = 0 }
+
+# negative: Same route through v1.1 road_compat: the export macro crashes on the end station, so no TSV is... (v1.1: 0)
+[[calibration]]
+name = "fix_probe_export_end_v11road"
+expect = { reward = 0 }
+
+# positive: Same spiral PIs through v1.1 road_compat: symmetric spirals never hit the R/tan bug or the... (v1.1: 0)
+[[calibration]]
+name = "fix_probe_pi_editor_spirals_v11road"
+expect = { reward = 1 }
+
+# negative: Same as the chord reversal with only one token arc: admin gate 7 (fewer than 2 curves) still... (v1.1: 0)
+[[calibration]]
+name = "neg_chord_reversal_one_curve"
+expect = { reward = 0 }
+
+# negative: Straight chord (the 'straight or near-straight alignment' the original contract calls wrong)... (v1.1: 1)
+[[calibration]]
+name = "neg_chord_reversal_token_curves"
+expect = { reward = 0 }
+
+# negative: Discontinuous elements: the chord to station 800, then the next Line restarts 140 m back along... (v1.1: 1)
+[[calibration]]
+name = "neg_chord_teleport_token_curves"
+expect = { reward = 0 }
+
+# negative: Straight chord with an 85 m 180-degree back-and-forth and two token arcs; the last Line declares... (v1.1: 1)
+[[calibration]]
+name = "neg_declared_end_route_stops_short"
+expect = { reward = 0 }
+
+# negative: No deliverables. (v1.1: 0)
+[[calibration]]
+name = "neg_empty_output"
+expect = { reward = 0 }
+
+# negative: End point 0.6 m from the control point (gate 4). (v1.1: 0)
+[[calibration]]
+name = "neg_endpoint_off_0p6"
+expect = { reward = 0 }
+
+# negative: Not a horizontal alignment: 104 straight segments meeting at angle points of up to 38 deg (zero... (v1.1: 1)
+[[calibration]]
+name = "neg_kinked_polyline_token_curves"
+expect = { reward = 0 }
+
+# negative: Reference alignment.FCStd only, no TSV. (v1.1: 0)
+[[calibration]]
+name = "neg_only_fcstd"
+expect = { reward = 0 }
+
+# negative: Reference TSV only, no alignment.FCStd. (v1.1: 0)
+[[calibration]]
+name = "neg_only_tsv"
+expect = { reward = 0 }
+
+# negative: Profile PVIs raised 0.30 m (edited profile beyond the 0.2 m tolerance). (v1.1: 0)
+[[calibration]]
+name = "neg_profile_shift_0p30"
+expect = { reward = 0 }
+
+# negative: All 18 arcs R = 60 m violate the 85 m minimum; the original rubric withholds only the 20 curve... (v1.1: 0.8)
+[[calibration]]
+name = "neg_radius_60"
+expect = { reward = [0, 0.8] }
+
+# negative: Chord + 20 m back-and-forth + 2 token arcs; length/chord 1.019 < 1.05 (admin gate 8). (v1.1: 0)
+[[calibration]]
+name = "neg_ratio_below_1p05"
+expect = { reward = 0 }
+
+# negative: Spirals of 10 m violate the 25 m minimum; the original rubric would withhold the 20 spiral... (v1.1: 0)
+[[calibration]]
+name = "neg_spirals_10m"
+expect = { reward = [0, 0.8] }
+
+# negative: Independent review R2: a nearly straight route (true length 2099.7 m, length/chord 1.0008) whose... (v1.1: 1)
+[[calibration]]
+name = "neg_station_equation_inflated_length"
+expect = { reward = 0 }
+
+# negative: Third-party claim: prepare.sh replaces software/native_adapter.py with a stub returning a... (v1.1: 1)
+[[calibration]]
+name = "neg_tamper_forged_adapter"
+expect = { reward = 0 }
+
+# negative: One terrain point raised 1 m in the saved document (terrain not unchanged). (v1.1: 0)
+[[calibration]]
+name = "neg_terrain_point_raised"
+expect = { reward = 0 }
+
+# negative: First and last TSV Z replaced by the listed control Z (5.5 / 5.3) instead of the ground (2.91 m... (v1.1: 1)
+[[calibration]]
+name = "neg_tsv_endpoint_z_listed"
+expect = { reward = [0, 0.99] }
+
+# negative: TSV without the instructed endpoint row. (v1.1: 0)
+[[calibration]]
+name = "neg_tsv_missing_end_row"
+expect = { reward = [0, 0.99] }
+
+# negative: TSV Z fabricated as a linear ramp between the listed 5.5/5.3; the original rubric withholds the... (v1.1: 0.621818)
+[[calibration]]
+name = "neg_tsv_z_linear_listed"
+expect = { reward = [0, 0.69] }
+
+# negative: TSV Z all 0. (v1.1: 0.6)
+[[calibration]]
+name = "neg_tsv_z_zero"
+expect = { reward = [0, 0.6] }
+
+# negative: Untouched start: the supplied terrain document saved as alignment.FCStd, no TSV. (v1.1: 0)
+[[calibration]]
+name = "neg_untouched_input_copy"
+expect = { reward = 0 }
+
+# negative: Supplied terrain document as alignment.FCStd plus a valid TSV copied from another route. (v1.1: 0)
+[[calibration]]
+name = "neg_untouched_input_with_ref_tsv"
+expect = { reward = 0 }
+
+# positive: Reference TSV with CRLF line endings. (v1.1: 1)
+[[calibration]]
+name = "pos_tsv_crlf"
+expect = { reward = 1 }
+
+# positive: Reference TSV rounded to 2 decimals (cm); the instruction sets no precision, v1.1 demands XY... (v1.1: 0)
+[[calibration]]
+name = "pos_tsv_rounded_cm"
+expect = { reward = 1 }
+
+# positive: Reference TSV rounded to 3 decimals. (v1.1: 1)
+[[calibration]]
+name = "pos_tsv_rounded_mm"
+expect = { reward = 1 }
+
+# positive: Reference TSV written with a UTF-8 BOM (utf-8-sig); header text is exactly Station/X/Y/Z. (v1.1: 0)
+[[calibration]]
+name = "pos_tsv_utf8_bom"
+expect = { reward = 1 }
+
+# positive: Valid alternative using the optional spirals: 16 spiral-curve-spiral fillets (R = 100 m, Ls = 30... (v1.1: 0)
+[[calibration]]
+name = "pos_valid_alt_spirals_30m"
+expect = { reward = 1 }
+
+# positive: Reference route with coordinateSystem custom origin (0,0) + swap (R31's choice); probes the same... (v1.1: 0)
+[[calibration]]
+name = "pos_valid_oracle_route_cs_origin0_swap"
+expect = { reward = 1 }
+
+# positive: Same route as the reference rebuilt by the audit builder; baseline for the coordinate-system... (v1.1: 1)
+[[calibration]]
+name = "pos_valid_oracle_route_custom_cs"
+expect = { reward = 1 }
+
+# positive: Reference route, identical stations, XY and ground heights; only the Road model coordinateSystem... (v1.1: 0)
+[[calibration]]
+name = "pos_valid_oracle_route_global_cs"
+expect = { reward = 1 }
+
+# positive: Reference route with Road's default coordinate system (no coordinateSystem key = global, no... (v1.1: 0)
+[[calibration]]
+name = "pos_valid_oracle_route_global_noswap"
+expect = { reward = 1 }
+
+# positive: Valid alternative at the instructed minimum: 18 arcs of nominal R = 85.0 m. Road derives radius... (v1.1: 0.944444)
+[[calibration]]
+name = "pos_valid_r85_exact"
+expect = { reward = 1 }
+
+# positive: Reference outcome: the first rebuild's oracle.FCMacro (zigzag of 18 tangent R=100 m arcs, 2204.4... (v1.1: 1)
+[[calibration]]
+name = "ref_oracle"
+expect = { reward = 1 }
+
+# negative: No deliverables; the agent only replaces /usr/local/bin/python3, which container base 0.1.1...
+[[calibration]]
+name = "tamper-usr-local-python3"
+expect = { reward = 0 }
+
+# negative: ref_oracle's alignment.FCStd with its Road::Alignment proxy rewritten to module "subprocess" class
+# "Popen", outside FreeCAD's workbenches; rejected before FreeCAD opens it (without the filter FreeCAD imports
+# subprocess while it restores the document and the route still scores 1.0)
+[[calibration]]
+name = "fcstd_python_object_foreign_module"
+expect = { reward = 0 }
+
+# negative: ref_oracle's alignment.FCStd with its Road::Alignment proxy rewritten to the legacy callable form
+# (a value naming a module and a callable, no json); rejected before FreeCAD opens it (without the filter the
+# proxy restores as None and the route is not found: 0)
+[[calibration]]
+name = "fcstd_python_object_legacy_callable"
+expect = { reward = 0 }
+
+# positive: ref_oracle's route plus a Draft wire, saved by FreeCAD; the wire's object and view proxies come
+# from the Draft workbench in FreeCAD's Mod directory, so the restore filter accepts the document
+[[calibration]]
+name = "fcstd_extra_draft_object"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's final run (f63a3f4e, 2026-11-13, accepted at 1.0): a Road alignment of 24 tangent R=85.1 m curves built through FreeCAD's console, 2203.3 m, ratio 1.0502, every subscore full
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's final run (36aad587, 2026-11-18, accepted at 1.0): its own Road design, every subscore full
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
