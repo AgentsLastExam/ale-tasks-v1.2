@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "amount_in_dispute_rmb": "5800000.00",
+      "case_id": "case_1",
+      "special_condition": null
+    },
+    {
+      "amount_in_dispute_rmb": "65902536.17",
+      "case_id": "case_2",
+      "special_condition": null
+    },
+    {
+      "amount_in_dispute_rmb": "882480634.38",
+      "case_id": "case_3",
+      "special_condition": null
+    },
+    {
+      "amount_in_dispute_rmb": "251620139.47",
+      "case_id": "case_4",
+      "special_condition": "The parties reached a settlement agreement regarding the dispute before applying for arbitration, and agreed to ask the BAC to make an award on the terms of that settlement agreement."
+    },
+    {
+      "amount_in_dispute_rmb": "3215.00",
+      "case_id": "case_5",
+      "special_condition": null
+    },
+    {
+      "amount_in_dispute_rmb": "5800000.00",
+      "case_id": "case_6",
+      "special_condition": "The parties agreed that the case be heard under the summary procedure."
+    },
+    {
+      "amount_in_dispute_rmb": "5800000.00",
+      "case_id": "case_7",
+      "special_condition": "When the case was accepted there were two claimants and seven respondents."
+    },
+    {
+      "amount_in_dispute_rmb": null,
+      "case_id": "case_8",
+      "special_condition": "There is one claimant and there are three respondents: a borrower and two guarantors. The claimant asks the borrower to repay a principal debt of RMB 5,800,000.00 and makes three guarantee-liability claims against the guarantors for that debt. The claims arise under 34 underlying contracts (基础合同), which the BAC agreed to accept together as one case."
+    },
+    {
+      "amount_in_dispute_rmb": null,
+      "amount_in_dispute_usd": "12500000.00",
+      "case_id": "case_9",
+      "special_condition": "The amount in dispute is USD 12,500,000.00. On the day the claimant applied for arbitration, the conversion rate (中行折算价) published in the Bank of China's foreign exchange rates was RMB 7.1086 per US dollar."
+    },
+    {
+      "amount_in_dispute_rmb": "5000000000.00",
+      "case_id": "case_10",
+      "special_condition": null
+    },
+    {
+      "amount_in_dispute_rmb": "251620139.47",
+      "case_id": "case_11",
+      "special_condition": "The parties reached a settlement agreement regarding the dispute before applying for arbitration, and agreed to ask the BAC to make an award on the terms of that settlement agreement. They agreed on a tribunal of three arbitrators."
+    }
+  ]
+}

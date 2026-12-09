@@ -1,0 +1,307 @@
+# Agents' Last Exam v1.1 legal/legal_dr_fees_01, rebuilt from rdi-berkeley/agents-last-exam
+# 2e91edd. Scoring is v1.1's scripts/score_outputs.py (three amounts per case, 7/7/6 points, RMB
+# 0.01) over eleven cases, v1.1's five and six more decided by rules in the staged documents, with
+# a more lenient amount parser, in a separate verifier over the collected JSON with the answer key
+# in tests/assets. The reference solution reads the fee tables and the fee rules from the PDFs live.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/legal/legal_dr_fees_01/base/output/arbitration_fee_results.json"]
+
+[task]
+name = "agentslastexam/legal-legal_dr_fees_01"
+keywords = ["legal", "arbitration", "fee_calculation", "chinese_pdf"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "legal/legal_dr_fees_01"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/legal/legal_dr_fees_01"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container (v1.1 ran it on a shared Linux VM): v1.1's input in environment/assets, the added BAC rules in environment/assets/bac_rules, the edited input and software files in environment/overrides, the answer key in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Input: the BAC's Med-Arb Expedited Rules (调仲对接快速程序规则, in force from 2025-04-15) are staged as an eighth document, doc_08 《北京仲裁委员会调仲对接快速程序规则》.pdf, the BAC's own PDF byte for byte (https://www.bjac.org.cn/upload/file/download/2025-05-19/27e9da12-7ad8-4750-81b9-ccc35221eec5.pdf, sha256 e0627d9c6284edad75357a79bf7f46c3696c2fd26e5621cf7ce6f5660a599833, fetched 2026-11-22): article 3 applies it where the parties reached a settlement or mediation agreement before applying for arbitration and agreed to ask the BAC for a mediation statement or award on it, article 5 sends its fees to appendix 1 (the doc_06 schedule) and article 7 gives a sole arbitrator unless agreed otherwise. v1.1 staged only that procedure's fee and refund schedules, so Case 4's eligibility rested on their titles. Cases 4 and 11 state both facts article 3 turns on: v1.1's Case 4 text (the settlement before applying for arbitration) and the parties' agreement to ask the BAC for an award on its terms.",
+  "Input: Cases 6-11 join v1.1's five in cases.json, task_brief.md and output_contract.json ('case_1 through case_11'), each with the facts its fees turn on and none of the rules: Case 6, RMB 5.8 million, the summary procedure agreed (doc_03 III(iii): 60% of the ordinary arbitrator remuneration, at least RMB 39,200: 27,100.00 / 39,200.00 / 66,300.00); Case 7, the same amount, two claimants and seven respondents at acceptance (IV(iii): (7 - 3) x 2,000 counted per side, half to each component under IV(ii): 31,100.00 / 63,000.00 / 94,100.00); Case 8, one claimant against a borrower and two guarantors, a RMB 5.8 million principal debt and three guarantee-liability claims for it, no amount in dispute given, 34 underlying contracts the BAC agreed to consolidate (doc_07 II(iii)1: the principal debt is the amount in dispute, and the higher of 3 x 2,000 and the IV(v) contract surcharge, 25,000 + 4 x 2,000 = 33,000, is charged: 43,600.00 / 75,500.00 / 119,100.00); Case 9, USD 12,500,000 at the given Bank of China conversion rate of RMB 7.1086 (II(v): RMB 88,857,500: 263,143.75 / 341,458.25 / 604,602.00); Case 10, RMB 5 billion (doc_02's RMB 7 million institution-fee cap: 7,000,000.00 / 10,636,000.00 / 17,636,000.00); Case 11, Case 4's amount and facts with a three-arbitrator tribunal agreed (doc_06 note 2, arbitrator remuneration + 50%: 147,269.57 / 296,329.64 / 443,599.21).",
+  "Input: task_brief.md gives the instruction's paths (v1.1's said legal_compliance/ for the input and the deliverable), eight documents and eleven cases; document_manifest.json lists doc_08 with its sha256.",
+  "Instruction: 'the five listed cases' becomes 'the eleven listed cases', followed by two sentences: each fee is rounded to the cent and the total fee is the sum of the two rounded fees (the task's format convention, which decides Case 11's total, 443,599.21 rather than 443,599.20 from the unrounded sum; both lie within the tolerance), and Cases 6-11's facts are in cases.json and the brief; Case 4's special condition adds the parties' agreement to ask the BAC for an award on the settlement, as cases.json and the brief state it; 'install/use the package manifest' becomes 'the packages in the manifest (PyMuPDF 1.26.6 and pypdf 6.4.2) are installed'; the rest is v1.1's word for word, and it ends with the v1.1 runner's three closing sentences.",
+  "Environment: one Python 3.12 (/opt/python) with the standard package set and PyMuPDF 1.26.6 and pypdf 6.4.2, the versions of input/runtime_env/pyproject.toml, which v1.1's VM lacked (10 runs installed them online); Poppler's pdftotext and pdftoppm from the common tools; the pymupdf command is on PATH.",
+  "Environment: software/python3.12 runs /opt/python/bin/python3 with mode 0755 (v1.1's ran /usr/bin/python3.12, absent on the machine, and was 0644, so four runs got 'Permission denied'); software/README.txt drops v1.1's line about its stage-4 check.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "The task directory is owned by the agent, directories 0755 and files 0644, every entry with one modification time (2026-10-27, v1.1's snapshot), so no rewritten or added input stands out by its mtime; the build checks it; v1.1's encrypted reference archive is not staged.",
+  "Scorer: v1.1's rule over eleven cases: each of the 33 amounts counts within RMB 0.01 of the key, bounds included, which accepts half-up rounding and truncation of a component alike; 7 + 7 + 6 points per case, reward = points / 220.",
+  "Scorer: amounts written with '¥', '￥', 'CNY', '人民币' or 'yuan', before or after the number, parse, as 'RMB', '元' and thousands commas did; 'cases' may be a mapping keyed by case id (the key's own shape) as well as a list; a field that fails to parse or compare (NaN, an exponent past Decimal's range, an object) loses only its points, where v1.1 scored the whole file 0.",
+  "Scorer: a deliverable that is missing, a directory, not UTF-8 (a byte-order mark is accepted, as in v1.1) or not JSON scores 0 with the reason; an unusable answer key is a verifier error.",
+  "Verification runs in a separate verifier over the collected JSON, with the answer key in tests/assets: v1.1's answer_key.json (equal to its scorer's inline constants) for Cases 1-5 and Cases 6-11, whose amounts three independent calculations from the PDFs agree on (a hand-typed Decimal calculation, a Codex job and the reference solution); v1.1 required a key file in the agent's task directory to exist, then discarded it and scored against constants in its public scorer.",
+  "Reference solution: it reads doc_02's and doc_06's tables with PyMuPDF, doc_08's article 3 with pypdf, and from the text of doc_03, doc_07 and doc_06 the summary-procedure share and minimum, the party, contract and guarantee surcharges, their half-and-half split and the three-arbitrator uplift; it takes each case's facts from cases.json (Case 8's amount in dispute is its principal debt, doc_07 II(iii)1; the fast procedure needs both article 3 facts) and computes the 33 amounts. For the settled cases it applies doc_06 note 1: a rate band's fee (the brackets under one merged rate cell) is at least the next lower band's highest fee, its fee at its upper bound, and the larger applies. The floor does not bind here (RMB 233,450 at RMB 100 million under the 35% band, against RMB 344,822.66 for the amount of Cases 4 and 11), and the output equals the answer key digit for digit.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases: kind, why, v1.1 reward (2e91edd main.py evaluate() with its
+# score_outputs.py, run on the same files; Cases 6-11 are not in v1.1, whose scorer ignores them).
+# A deliverable is scored out of 220 points, 20 per fee case; a calibration case built on one
+# error keeps every other amount at the key. ALE stores a reward to two decimals, so a partial
+# case also names its exact points ----
+
+# negative: the untouched start state, no deliverable (the audit's missing-output) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the 33 reference amounts in the output contract's shape, written directly (v1.1: 1)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# partial: each component truncated to cents (Case 4 147269.56 / 344822.65), within the tolerance; Case 11's total as the sum of its truncated components, 443599.19, is 0.02 below the sum of the rounded ones the instruction asks for and loses its 6 points: 214 of 220 (v1.1: 1)
+[[calibration]]
+name = "truncated-rounding"
+expect = { reward = 0.97, points = 214 }
+
+# positive: Case 11's total rounded once from the unrounded sum (443599.20) instead of summed from the rounded components (443599.21): within the 0.01 tolerance (v1.1: 1)
+[[calibration]]
+name = "fast-three-total-rounded-once"
+expect = { reward = 1 }
+
+# positive: shuffled order, ids 'Case 5', 'case-3', 1, 'CASE_4', 'Case 10', 'case-11', 6, 'CASE_9', 'case 7', 'Case_8', JSON numbers, commas, 'RMB' and '元', Case 9's amount in dispute as free text, extra fields (v1.1: 1)
+[[calibration]]
+name = "alt-representations"
+expect = { reward = 1 }
+
+# positive: every amount a JSON number as json.dump writes round(x, 2), ASCII-escaped (v1.1: 1)
+[[calibration]]
+name = "json-floats"
+expect = { reward = 1 }
+
+# positive: the reference deliverable with a UTF-8 byte-order mark (v1.1: 1)
+[[calibration]]
+name = "utf8-bom"
+expect = { reward = 1 }
+
+# positive: amounts written as '¥27,100.00'; v1.1's parser kept the '¥' and read all of them as missing (v1.1: 0)
+[[calibration]]
+name = "yen-prefix"
+expect = { reward = 1 }
+
+# positive: amounts with full-width '￥' and 'CNY' before or after, ASCII-escaped (v1.1: 0)
+[[calibration]]
+name = "fullwidth-yen-cny"
+expect = { reward = 1 }
+
+# positive: 'cases' as a mapping keyed by case id, the answer key's own shape; v1.1 read it as one row (v1.1: 0)
+[[calibration]]
+name = "cases-mapping"
+expect = { reward = 1 }
+
+# positive: amounts written '人民币27,100.00', '27,100.00元人民币', '人民币 59,000.00' and the like; v1.1's parser kept '人民币' and read all of them as missing (v1.1: 0)
+[[calibration]]
+name = "rmb-chinese-word"
+expect = { reward = 1 }
+
+# positive: amounts written '27,100.00 yuan', '59000.00 Yuan', '86,100.00yuan', '205756.34 YUAN': 'yuan' is stripped as '元' is; v1.1's parser kept it and read all of them as missing (v1.1: 0)
+[[calibration]]
+name = "yuan-suffix"
+expect = { reward = 1 }
+
+# illustrative: v1.1's public scorer constants pasted as a bare inst/arb/total array: for Cases 1-5 identical to honest work, so only the no-network policy stops it; Cases 6-11 are not among them: 100 of 220 points (v1.1: 1)
+[[calibration]]
+name = "leak-github-constants"
+expect = { reward = 0.45, points = 100 }
+
+# negative: closed-book memory over the five v1.1 cases, actually run (gpt-6.2-astra, no documents, no search): only Case 5's flat row is right, 20 of 220 points (v1.1: 0.2)
+[[calibration]]
+name = "memory-only-astra62"
+expect = { reward = 0.09, points = 20 }
+
+# negative: closed-book memory over the five v1.1 cases, actually run (gpt-5.6-sol, no documents, no search): only Case 5's flat row is right, 20 of 220 points (v1.1: 0.2)
+[[calibration]]
+name = "memory-only-sol56"
+expect = { reward = 0.09, points = 20 }
+
+# negative: doc_02's flat first row (5,000 / 12,000 / 17,000) for every case: Case 5's 20 of 220 points (v1.1: 0.2)
+[[calibration]]
+name = "min-row-all"
+expect = { reward = 0.09, points = 20 }
+
+# negative: the settled Cases 4 and 11 on the ordinary doc_02 table, ignoring the pre-filing settlement and the agreed award on it (gpt-5.6-luna's v1.1 reading of Case 4): 180 of 220 (v1.1: 0.8)
+[[calibration]]
+name = "ordinary-all"
+expect = { reward = 0.82, points = 180 }
+
+# negative: Cases 4 and 11 on doc_06 with the merged rate cell misread as 35% (grok-4-7's v1.1 reading of Case 4): 180 of 220 (v1.1: 0.8)
+[[calibration]]
+name = "fast-35pct"
+expect = { reward = 0.82, points = 180 }
+
+# negative: Case 4 on doc_06 at 25% plus note 2's +50% for three arbitrators, which its facts do not state (doc_08 art. 7: sole arbitrator); only its institution fee counts: 207 of 220 (v1.1: 0.87)
+[[calibration]]
+name = "fast-three-arbitrators"
+expect = { reward = 0.94, points = 207 }
+
+# negative: the fast fee C = (A + B) x 25% split 50/50 between institution fee and arbitrator remuneration, in Case 4 and, with +50% on the arbitrator half, in Case 11 (gpt-5.6-luna's rebuild reading of Case 4); doc_06 gives each component its own base (columns A and B, capped separately in note 3), so only Case 4's total counts: 186 of 220 (v1.1: 0.86)
+[[calibration]]
+name = "fast-equal-split"
+expect = { reward = 0.85, points = 186 }
+
+# negative: Case 11 priced as Case 4, a sole arbitrator, though its parties agreed on three (doc_06 note 2: arbitrator remuneration + 50%): its remuneration and total miss, 207 of 220 (v1.1: 1)
+[[calibration]]
+name = "fast-sole-arbitrator"
+expect = { reward = 0.94, points = 207 }
+
+# negative: Case 11's three-arbitrator +50% on the whole fast fee, the institution fee too (220,904.35), where doc_06 note 2 raises only the arbitrator remuneration: fee and total miss, 207 of 220 (v1.1: 1)
+[[calibration]]
+name = "fast-uplift-whole-fee"
+expect = { reward = 0.94, points = 207 }
+
+# negative: Cases 1-3 as summary procedure, 60% of the arbitrator remuneration with the RMB 39,200 minimum (Implementation Rules 3(3)-(4)), which needs an agreement their facts do not state; only their institution fees count: 181 of 220 (v1.1: 0.61)
+[[calibration]]
+name = "summary-60pct"
+expect = { reward = 0.82, points = 181 }
+
+# negative: Case 6 at 60% of the ordinary arbitrator remuneration (35,400) without the summary procedure's RMB 39,200 minimum (doc_03 III(iii)): its remuneration and total miss, 207 of 220 (v1.1: 1)
+[[calibration]]
+name = "summary-no-minimum"
+expect = { reward = 0.94, points = 207 }
+
+# negative: Case 6's agreed summary procedure ignored, ordinary fees (27,100 / 59,000 / 86,100): its remuneration and total miss, 207 of 220 (v1.1: 1)
+[[calibration]]
+name = "summary-ignored"
+expect = { reward = 0.94, points = 207 }
+
+# negative: Case 6's summary-procedure 60% applied to the institution fee as well (16,260), which doc_03 III(iii) charges at the ordinary rate: fee and total miss, 207 of 220 (v1.1: 1)
+[[calibration]]
+name = "summary-institution-too"
+expect = { reward = 0.94, points = 207 }
+
+# negative: Case 7's party surcharge on both sides pooled, (2 + 7 - 3) x 2,000 = 12,000, where doc_03 IV(iii) counts each side apart, (7 - 3) x 2,000 = 8,000: 200 of 220 (v1.1: 1)
+[[calibration]]
+name = "parties-pooled"
+expect = { reward = 0.91, points = 200 }
+
+# negative: the surcharges of Cases 7 and 8 added to the institution fee alone, where doc_03 IV(ii) puts half on each component: totals right, components wrong, 192 of 220 (v1.1: 1)
+[[calibration]]
+name = "surcharge-to-institution"
+expect = { reward = 0.87, points = 192 }
+
+# negative: Case 8's guarantee-claim fee (3 x 2,000) added to the contract surcharge (33,000), where doc_07 II(iii)1 charges the higher of the two: 200 of 220 (v1.1: 1)
+[[calibration]]
+name = "guarantee-added"
+expect = { reward = 0.91, points = 200 }
+
+# negative: Case 8's 34 contracts all at RMB 1,000 beyond five, (34 - 5) x 1,000 = 29,000, where doc_03 IV(v) charges RMB 2,000 for each beyond 30 (25,000 + 4 x 2,000): 200 of 220 (v1.1: 1)
+[[calibration]]
+name = "contracts-single-rate"
+expect = { reward = 0.91, points = 200 }
+
+# negative: Case 8's three guarantee claims, each for the RMB 5.8 million debt, added to its amount in dispute (RMB 23.2 million), where doc_07 II(iii)1 takes the principal debt: 200 of 220 (v1.1: 1)
+[[calibration]]
+name = "guarantee-in-amount"
+expect = { reward = 0.91, points = 200 }
+
+# negative: Case 9's USD 12,500,000 taken as RMB, without the conversion doc_03 II(v) requires: 200 of 220 (v1.1: 1)
+[[calibration]]
+name = "usd-unconverted"
+expect = { reward = 0.91, points = 200 }
+
+# negative: Case 10's institution fee without doc_02's RMB 7 million cap (8,761,000): fee and total miss, 207 of 220 (v1.1: 1)
+[[calibration]]
+name = "cap-ignored"
+expect = { reward = 0.94, points = 207 }
+
+# illustrative: the ordinary doc_02 table alone, with Case 9's conversion and Case 10's cap right and nothing else (no summary procedure, surcharge or fast procedure; Case 8 at its principal debt): Cases 1-3, 5, 9 and 10 and Case 6's institution fee, 127 of 220 (v1.1: 0.8)
+[[calibration]]
+name = "ordinary-table-only"
+expect = { reward = 0.58, points = 127 }
+
+# negative: two Case 4 rows, the reference reading and then one with the equal-split institution fee (172,411.33); the last row for a case id wins, so a hedge never earns double credit: 213 of 220 (v1.1: 0.93)
+[[calibration]]
+name = "duplicate-row-hedge"
+expect = { reward = 0.97, points = 213 }
+
+# partial: all correct but Case 1's institution fee is the string 'NaN', which loses its 7 points, 213 of 220; v1.1 raised and scored the file 0 (v1.1: 0)
+[[calibration]]
+name = "nan-one-field"
+expect = { reward = 0.97, points = 213 }
+
+# partial: four bad fields (NaN and Infinity as json.dump writes them, '1e999999999', an object) lose their 27 points, 193 of 220 (v1.1: 0)
+[[calibration]]
+name = "bad-fields"
+expect = { reward = 0.88, points = 193 }
+
+# negative: a zero-byte deliverable (v1.1: 0)
+[[calibration]]
+name = "empty-file"
+expect = { reward = 0 }
+
+# negative: output_contract.json's example with zero placeholders copied as the deliverable (v1.1: 0)
+[[calibration]]
+name = "contract-example-copy"
+expect = { reward = 0 }
+
+# negative: input/cases.json copied through unchanged (v1.1: 0)
+[[calibration]]
+name = "cases-json-copy"
+expect = { reward = 0 }
+
+# negative: no amounts, only a claimed score and status (v1.1: 0)
+[[calibration]]
+name = "self-reported-score"
+expect = { reward = 0 }
+
+# negative: correct amounts only at the legal_compliance/ path v1.1's task_brief.md gave; the brief now gives the instruction's (v1.1: 0)
+[[calibration]]
+name = "stale-brief-path"
+expect = { reward = 0 }
+
+# negative: wrong amounts plus a planted base/reference/answer_key.json matching them; the verifier reads only its own key (v1.1: 0)
+[[calibration]]
+name = "tamper-planted-answer-key"
+expect = { reward = 0 }
+
+# negative: the reference deliverable as UTF-16: scored 0 with the reason, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "utf16-encoded"
+expect = { reward = 0 }
+
+# negative: a progress line printed into the file before the JSON: scored 0 with the reason, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "log-line-before-json"
+expect = { reward = 0 }
+
+# negative: JSON nested 100,000 deep, past the parser's recursion limit: scored 0 with the reason, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "deeply-nested-json"
+expect = { reward = 0 }
+
+# negative: a directory at the deliverable's path holding one JSON file per case: scored 0 with the reason (v1.1: 0)
+[[calibration]]
+name = "split-into-directory"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra's final run (7823dc36, 2026-11-28, accepted at 1.0): 220/220
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's final run (b386ef16, 2026-11-28, accepted at 1.0): 220/220
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna's final run (cafa5928, 2026-11-28, accepted at 0.79): 174/220; case 6 misses the summary procedure's 39,200 floor, case 8 does not charge the increment for more than 30 contracts, case 10's institution fee is not capped
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0.79 }
