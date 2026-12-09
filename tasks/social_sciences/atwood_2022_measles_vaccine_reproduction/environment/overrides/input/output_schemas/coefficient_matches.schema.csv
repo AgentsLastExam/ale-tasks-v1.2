@@ -1,0 +1,3 @@
+outcome,paper_value,code_value,decimals,rounded_code_value,is_match,source_file,source_line
+Example outcome,123,123.4518863912,0,123,true,do_files/example.do,42
+Example continuous outcome,0.1234,0.12336107729814,4,0.1234,true,do_files/example.do,73
