@@ -1,0 +1,7 @@
+# The four dependencies of CellProfiler 4.2.8 that have no Python 3.10 wheel, built from their source
+# releases after cellprofiler-requirements.txt is installed (scikit-learn's build imports SciPy):
+# scikit-image 0.18.3 and scikit-learn 0.24.2, as in v1.1, mysqlclient and python-javabridge.
+mysqlclient==1.4.6 --hash=sha256:f3fdaa9a38752a3b214a6fe79d7cae3653731a53e577821f9187e67cbecb2e16
+python-javabridge==4.0.5 --hash=sha256:0cf3292466142468a6134c91c118d453497eaf0e76b59be442bf4985683dcccd
+scikit-image==0.18.3 --hash=sha256:ecae99f93f4c5e9b1bf34959f4dc596c41f2f6b2fc407d9d9ddf85aebd3137ca
+scikit-learn==0.24.2 --hash=sha256:d14701a12417930392cd3898e9646cf5670c190b933625ebe7511b1f7d7b8736
