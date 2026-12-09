@@ -9,4 +9,8 @@ if [ -d "$here/assets/files" ]; then
     dst="/${f#./}"; mkdir -p "$(dirname "$dst")"; cp "$f" "$dst"
   done
 fi
+# KiCad's local history, output/.history/, is a Git repository, which the asset dataset cannot
+# hold as files, so it comes packed.
+base=/media/user/data/agenthle/engineering/kicad_navswitch_library_integration_release_002/base
+tar -xzmf "$here/assets/history.tar.gz" --no-same-owner --no-same-permissions -C "$base/output"
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
