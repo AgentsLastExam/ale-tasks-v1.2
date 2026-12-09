@@ -1,0 +1,53 @@
+{
+  "os": "Ubuntu 22.04",
+  "shell": "bash",
+  "software": [
+    {
+      "name": "Python",
+      "version": "3.12",
+      "entry_point": "python",
+      "packages": {
+        "numpy": "2.5.4",
+        "pandas": "3.1.1",
+        "scipy": "1.18.1",
+        "matplotlib": "3.11.2",
+        "openpyxl": "3.1.5",
+        "pyyaml": "6.0.3",
+        "jsonschema": "4.26.0"
+      },
+      "install_class": "preinstalled"
+    },
+    {
+      "name": "unzip",
+      "version": "6.00",
+      "entry_point": "unzip",
+      "install_class": "preinstalled"
+    },
+    {
+      "name": "Poppler utilities",
+      "version": "22.02.0",
+      "entry_point": "pdftotext, pdftoppm, pdfinfo",
+      "install_class": "preinstalled"
+    },
+    {
+      "name": "Tesseract OCR",
+      "version": "4.1.1",
+      "entry_point": "tesseract",
+      "languages": [
+        "eng"
+      ],
+      "install_class": "preinstalled"
+    },
+    {
+      "name": "Stata",
+      "version": "15",
+      "required": false,
+      "provided": false,
+      "role": "The replication package was written for Stata 15 (README.pdf); Stata is not installed here."
+    }
+  ],
+  "internet_access": false,
+  "dependency_policy": "Everything the task needs is preinstalled. There is no internet access, so packages cannot be installed. No Stata runtime is provided; translate the do-files instead.",
+  "seed_policy": "Deterministic execution; no benchmark-provided random seed is needed.",
+  "filesystem_root": "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base"
+}
