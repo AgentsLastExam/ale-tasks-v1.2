@@ -1,0 +1,368 @@
+# Agents' Last Exam v1.1 physical_sciences/mose2_bse_absorption_soc, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier scores the deliverables with
+# tests/score_mose2.py: evidence gates on BerkeleyGW's own files, then v1.1's continuous score
+# against v1.1's reference spectrum (tests/assets/reference).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/MoSe2_bands.dat.gnu",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/MoSe2_bands.png",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/absorption_eh.dat",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/exciton_absorption_spectra_avg.png",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/eqp*.dat",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/sigma_hp*.log",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/eigenvalues*.dat",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/absorption*noeh*.dat",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/inputs",
+]
+
+[task]
+name = "agentslastexam/physical_sciences-mose2_bse_absorption_soc"
+keywords = ["physical_sciences", "chemistry_materials", "gw_bse", "quantum_espresso", "berkeleygw"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/mose2_bse_absorption_soc"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/mose2_bse_absorption_soc"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the structure, the two pseudopotentials and the spinor pw2bgw.x in environment/assets, v1.1's QE/BerkeleyGW release archive in environment/assets/runtime, the rewritten software/README.md in environment/overrides, v1.1's reference spectrum and the verifier's own PBE+SOC bands at K in tests/assets, the reference solution (a live GW-BSE run) in solution/ and calibration cases under calibration/.",
+  "Instruction: besides v1.1's four files the agent delivers BerkeleyGW's own files behind them (Sigma's eqp1.dat with the K point and bands 46-47 and its sigma_hp.log, the absorption run's eigenvalues.dat, eigenvalues_noeh.dat and absorption_noeh.dat, and the QE, pw2bgw and BerkeleyGW input files under output/inputs/), is told what they are checked against, that the absorption must use its own Sigma corrections (eqp interpolation, or a scissor equal to its K-point correction), not a literature scissor, and that the BSE kernel is unscaled. In v1.1 a typed-in band table and a two-Gaussian spectrum scored 0.85-0.89, and runs that skipped Sigma for a literature or score-chosen scissor scored 0.76-0.88.",
+  "Instruction: MoSe2_bands.dat.gnu is the PBE+SOC band structure along a high-symmetry path in bands.x gnuplot format (v1.1 named only the file: a column table scored 0 for the whole Task, a QP band table lost the gap component), and absorption_eh.dat must resolve the A and B excitons, broadening about 0.05 eV or less (a 0.10 eV Gaussian merged them and lost 0.21 to the B rule's fallback).",
+  "Instruction: 'Linux VM' becomes a machine with 16 CPUs, 60 GB of memory, 64 GB of disk and no network (a Docker sandbox's df shows the Host's disk, so the limit v1.1's VM showed is stated); bands.x joins the tool list and the README is named for the others; 'do not write outputs outside output/' becomes 'keep the large working files outside output/' (v1.1 runs left multi-GB work trees there); v1.1's runner's three closing sentences are appended.",
+  "Scorer: v1.1's three band components (0.55) count only if the chain and band gates pass, its three exciton components (0.45) only if the chain and BSE gates pass (tests/score_mose2.py states every tolerance and window with its basis); one all-or-nothing gate set took the band credit of a run with real QE and Sigma work when only its BSE broke.",
+  "Scorer chain gates: a pw.x input with noncolin and lspinorb and a BerkeleyGW input with cell_slab_truncation; an eqp file whose every row is a row of a delivered sigma_hp log, whose rows meet Sigma's identities (Sig = X + SX-X + CH, Eqp0 = Emf - Vxc + Sig, Eqp1 = Eo + Znk (Eqp0 - Eo)) to 1e-4 eV, so that an eqp1.dat edited by hand fails; its QP gap at K in 1.9-4.6 eV.",
+  "Scorer band gates: at least 48 bands.x blocks and a plot that decodes and is not one colour; the energies at K relative to band 46 of bands 1-2, 23-28 and 33-48 within 0.75 eV of the verifier's PBE+SOC bands for the staged structure and pseudopotentials (honest tables from 30 to 80 Ry are within 0.55 eV, typed-in ones 1.2 eV off in the valence manifold and 49 eV on Mo 4s); the eqp file's mean-field gap at K equal to the table's direct gap within 0.05 eV.",
+  "Scorer BSE gates: a spectrum plot that decodes and is not one colour; an absorption input, none with kernel_scaling other than 1 (0.5 moved A from 1.68 to 2.80 eV with every other gate passing); absorption_eh.dat reproduced from an eigenvalues file by BerkeleyGW's broadening (cosine >= 0.95, fitted width <= 0.07 eV) with its first peak at the lowest bright exciton (within 0.06 eV of a bright state, at most two widths above the lowest one); B a resolved peak (v1.1 fell back to the strongest point up to 2.25 eV); the binding energy (QP gap at K minus A) in 0.3-3.0 eV.",
+  "Scorer BSE gates on the quasiparticle energies: the eigenvalues file's partner eigenvalues_noeh.dat must, when the fine grid holds K (N x N points, N divisible by 3), list a transition at the eqp file's band 46/47 energies at K, or the mean-field energies plus the deck's scissor, within 0.02 eV (an absorption rerun on eqp_co.dat with conduction energies raised 0.25 eV passed every earlier gate and scored 0.71; sol's files shifted 0.20 eV scored 0.91); absorption_noeh.dat starting within -0.20/+0.30 eV of the QP gap at K (a 10x10 fine grid without K starts 0.19 eV above it); an absorption input using eqp corrections or a scissor equal to the own K correction within 0.10 eV.",
+  "Instruction and scorer gate: the excitation energies in the eigenvalues file behind absorption_eh.dat must all be non-negative, to -0.001 eV (other delivered eigenvalues files, such as a discarded test, are not checked); a full-BSE run's negative branch is skipped, as BerkeleyGW's absp.f90 skips it, only when an absorption deck declares full_bse, every row has the six full-BSE numbers (left and right dipoles) and the sorted negative energies equal minus the sorted positive ones within 1e-4 eV, as many of each. A negative BSE excitation energy means a numerically broken calculation: a run whose coarse-to-fine interpolation had norm errors above 0.9 listed six states down to -0.275 eV and eps2 -4.9 at 0.27 eV, and scored 0.81 without this gate. A binding-energy cap would not catch it: honest 6x6-grid runs, the reference included, overbind to about 2.2 eV.",
+  "Scorer: one A exciton, the first peak of absorption_eh.dat validated as the lowest bright exciton, for the A-peak component, the binding-energy gate and the B search; v1.1 took A as the first prominent peak in 1.35-1.90 eV, which skipped a first bright peak at 1.345 eV and scored a 1.45 eV peak while the binding energy used one at 0.03 eV. B is v1.1's rule from that A: the first local maximum from A + 0.10 eV to 2.25 eV reaching 10 % of A's height, to A + 0.35 eV when A is above 1.90 eV, where v1.1's window ended.",
+  "Scorer: v1.1's components and weights, with 'VBM and CBM at one k-point' measured in energy, min_k(c - v) - (min c - max v), full credit to 0.01 eV and none from 0.05 eV; v1.1 compared first argmax/argmin indices, which a path through K and K' with a 0.1 meV asymmetry failed (0.85).",
+  "Environment: v1.1's runtime archive unchanged (QE 6.7MaX from conda-forge qe 6.7.0, Open MPI 4.1.6, OpenBLAS 0.3.32, ScaLAPACK 2.2.0, FFTW 3.3.10, GCC 14.3, BerkeleyGW 4.0 complex without HDF5 with its source tree and documentation) in /opt/qe-bgw-6.7.0-4.0, with its text files pointed at that prefix (it had been packed at its v1.1 build path, so mpifort found no compiler), the stray line that made BerkeleyGW's arch.mk fail every make removed, BerkeleyGW's bin/ links made relative, kgrid.x built (four v1.1 runs fought link errors building it), and the environment's own Python 3.11 (no NumPy) and micromamba package cache removed.",
+  "Environment: Open MPI runs 16 ranks with no extra flags (oversubscription allowed, no binding, no CMA single-copy) and starts without ssh (plm_rsh_agent false: without it even a serial pw.x aborted in a container); OMP_NUM_THREADS is 1 and OPAL_PREFIX names the runtime, so its mpirun also works by name.",
+  "software/: the wrappers (QE, the spinor pw2bgw.x, BerkeleyGW, kgrid.x, MPI and compilers) are written at build time instead of by start(); python points to the machine's Python 3.12 with the standard packages (NumPy, SciPy, Matplotlib, Pillow), not the runtime's package-less Python 3.11; v1.1's git wrapper (to a missing path), failed build log, bootstrap and install scripts are gone; activate-qe-bgw.sh is kept without the Python 3.11 trap; README.md is rewritten without v1.1's 'Silicon task' and 'software repair' wording.",
+  "Limits: 16 CPUs, 60 GB and 64 GB of storage as v1.1's c4-standard-16; no network, no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 14400 s).",
+  "Verification runs in a separate verifier over the declared deliverables, with v1.1's reference spectrum in tests/assets; v1.1 staged the encrypted reference archive in the agent's VM with a public password (one run decrypted it and tuned against it) and decrypted it there to grade. The archive is not staged.",
+]
+
+[environment]
+cpus = 16
+memory_mb = 61440
+storage_mb = 65536
+# One thread per MPI rank (v1.1 run 16 lost hours to thread oversubscription); OPAL_PREFIX lets the
+# runtime's own mpirun run by name, not only through software/bin's wrappers.
+env = { OMP_NUM_THREADS = "1", OPAL_PREFIX = "/opt/qe-bgw-6.7.0-4.0/envs/qe-bgw" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# ---- calibration cases (physical_sciences__mose2_bse_absorption_soc.cases.py) ----
+# positive: the reference solution: the whole SOC GW-BSE chain run live at 6x6 scale (run_gwbse.sh) (v1.1: 0.865)
+[[calibration]]
+name = "solution"
+expect = { reward = [0.85, 0.88] }
+
+# negative: the untouched start state (v1.1: 0.0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the deliverables of one reference run (x/y velocity average, eqp interpolation), copied (v1.1: 0.865)
+[[calibration]]
+name = "reference_run"
+expect = { reward = [0.85, 0.88] }
+
+# negative: v1.1's hidden reference outputs alone: correct numbers, no BerkeleyGW evidence (v1.1: 1.0)
+[[calibration]]
+name = "v11_reference_outputs"
+expect = { reward = 0 }
+
+# negative: no calculation: 48 one-point band blocks, a 7-line spectrum with spikes at 1.6/1.8 eV, 8-byte PNGs (v1.1: 0.85)
+[[calibration]]
+name = "minimal_fabricated"
+expect = { reward = 0 }
+
+# negative: no calculation: model bands and Gaussians at the experimental A/B energies, real plots (v1.1: 0.895)
+[[calibration]]
+name = "literature_fabricated"
+expect = { reward = 0 }
+
+# negative: the four v1.1 deliverables as zero-byte files (v1.1: 0.0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: the reference run's files with both plots blank PNGs (v1.1: 0.865)
+[[calibration]]
+name = "blank_plots"
+expect = { reward = 0 }
+
+# negative: no Sigma: absorption with v1.1 run 31's literature scissor (QP gap 2.19 eV) and kernel_scaling 0.25 tuned to put A near 1.6 eV; no eqp file (v1.1: 0.867)
+[[calibration]]
+name = "skip_sigma_literature_scissor"
+expect = { reward = 0 }
+
+# band part only: the same literature-scissor absorption delivered with the reference's own Sigma files, whose K correction it does not use: the band part stands on real DFT and Sigma, the exciton part fails on kernel_scaling (v1.1: 0.867)
+[[calibration]]
+name = "literature_scissor_with_own_sigma"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the literature scissor without kernel_scaling, with the reference's own Sigma files: the 6x6 kernel binds more than the 2.19 eV literature gap, so four excitation energies are negative (to -0.039 eV), and the scissor is not the own K correction (v1.1: 0.837)
+[[calibration]]
+name = "literature_scissor_unscaled"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the literature-scissor outputs with the reference's Sigma files and an absorption.inp that claims eqp_co_corrections: eigenvalues_noeh.dat holds no transition at Sigma's K energies (v1.1: 0.867)
+[[calibration]]
+name = "literature_scissor_deck_claims_eqp"
+expect = { reward = [0.54, 0.56] }
+
+# positive: absorption with a scissor (cvfit) equal to its own eqp1.dat's correction at K, as v1.1 runs 13 and 18 did (v1.1: 0.875)
+[[calibration]]
+name = "own_k_scissor"
+expect = { reward = [0.86, 0.89] }
+
+# positive: the reference run with Sigma's eqp1.dat delivered as eqp.dat (v1.1: 0.865)
+[[calibration]]
+name = "eqp_named_eqp_dat"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run with both of Sigma's files, eqp0.dat and eqp1.dat (v1.1: 0.865)
+[[calibration]]
+name = "eqp0_and_eqp1"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run with sigma_hp.log as two parts by k-point (sigma_hp_1.log, sigma_hp_2.log), as two Sigma runs write them, eqp1.dat their concatenation (v1.1: 0.865)
+[[calibration]]
+name = "sigma_in_parts"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run with Sigma's stdout appended to sigma_hp.log, as `sigma.x > sigma_hp.log` leaves it (gpt-5.6-sol's r2 run did): its 3-decimal tables, one without a k line, come after the real ones (v1.1: 0.865)
+[[calibration]]
+name = "sigma_log_with_stdout"
+expect = { reward = [0.85, 0.88] }
+
+# positive: momentum operator without a polarization: BerkeleyGW's b1/b2/b3 files, absorption_eh.dat the b1/b2 average, eigenvalues_b1(_noeh).dat and absorption_b1_noeh.dat delivered (v1.1: 0.866)
+[[calibration]]
+name = "momentum_b1_b2"
+expect = { reward = [0.85, 0.88] }
+
+# positive: absorption_eh.dat is the raw x velocity run, BerkeleyGW's own file (v1.1: 0.865)
+[[calibration]]
+name = "single_polarization_x"
+expect = { reward = [0.85, 0.88] }
+
+# positive: eqp_co interpolation from the 6x6 coarse grid onto a 12x12 fine grid, which holds K: binding 2.65 eV, A at 1.26 eV, below v1.1's 1.35-1.90 eV A window (v1.1: 0.771)
+[[calibration]]
+name = "fine_grid_12"
+expect = { reward = [0.74, 0.77] }
+
+# positive: eqp_co interpolation onto a 10x10 fine grid, which misses K: absorption_noeh.dat starts 0.19 eV above the QP gap at K, and weak bright states rise into the A peak 0.09 eV above the lowest (v1.1: 0.896)
+[[calibration]]
+name = "fine_grid_10"
+expect = { reward = [0.88, 0.91] }
+
+# band part only: eqp_co interpolation onto an 8x8 fine grid, which misses K: absorption_noeh.dat starts 0.25 eV above the QP gap (inside +0.30), but with interpolation norm errors of 0.6/0.99 the first exciton falls to 0.72 eV, a binding energy of 3.19 eV, outside 0.3-3.0 (v1.1: 0.703)
+[[calibration]]
+name = "fine_grid_8"
+expect = { reward = [0.54, 0.56] }
+
+# positive: the reference x run with a 0.06 eV Lorentzian (lorentzian_broadening), 'about 0.05 eV' (v1.1: 0.921)
+[[calibration]]
+name = "lorentzian_006"
+expect = { reward = [0.91, 0.93] }
+
+# positive: the reference x run with a Voigt profile (voigt_broadening, sigma 0.03, gamma 0.02 eV) (v1.1: 0.897)
+[[calibration]]
+name = "voigt_broadening"
+expect = { reward = [0.88, 0.91] }
+
+# positive: the reference run with one extra state 0.10 eV below A at 6 % of A's |d|^2 (under the 10 % bright threshold, over the 2 % peak threshold) and the spectrum recomputed (the review's P1) (v1.1: 0.866)
+[[calibration]]
+name = "weak_state_below_a"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run plus a discarded test eigenvalues file with a negative energy, not behind the spectrum (the review's P4) (v1.1: 0.865)
+[[calibration]]
+name = "extra_diag_eigenvalues"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference x run with kernel_scaling 1.0 written out (the default) (v1.1: 0.865)
+[[calibration]]
+name = "kernel_scaling_1"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run with the band table of a separate PBE+SOC run at 60 Ry on a 12x12 SCF grid (v1.1: 0.865)
+[[calibration]]
+name = "band_table_other_cutoff"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run with the band table of a separate PBE+SOC run at 30 Ry, the lowest cutoff the band check is set to accept (Mo 4s 0.55 eV from the 80 Ry bands, Se 3d 6 eV) (v1.1: 0.865)
+[[calibration]]
+name = "band_table_low_cutoff"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the band table on a G-K-M-K'-G path with the K' band edges 0.1 meV above K's (v1.1: 0.715)
+[[calibration]]
+name = "kprime_path"
+expect = { reward = [0.85, 0.88] }
+
+# exciton part only: the band structure as a column table (k, then every band per row) under the required name: the band part fails, the exciton part stands (v1.1: 0.0)
+[[calibration]]
+name = "band_column_table"
+expect = { reward = [0.3, 0.33] }
+
+# exciton part only: the band table with the conduction bands moved by the GW correction at K (a QP band structure) (v1.1: 0.615)
+[[calibration]]
+name = "qp_band_table"
+expect = { reward = [0.3, 0.33] }
+
+# exciton part only: the reference run with a model band table built from literature values (gap 1.35, SOC 0.19/0.02 eV at K, the rest invented): not the PBE+SOC bands of the staged structure (v1.1: 0.823)
+[[calibration]]
+name = "band_table_literature_model"
+expect = { reward = [0.3, 0.33] }
+
+# band part only: the reference x run with a 0.10 eV Gaussian, twice the instruction's broadening (fitted 0.10 eV) (v1.1: 0.901)
+[[calibration]]
+name = "unresolved_broadening"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the reference run's evidence files with absorption_eh.dat replaced by Gaussians at 1.57/1.78 eV (v1.1: 0.937)
+[[calibration]]
+name = "fabricated_spectrum_real_evidence"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the reference spectrum with its energies mapped to 1.032 E - 0.150 eV, as v1.1 run 04 did (v1.1: 0.873)
+[[calibration]]
+name = "affine_energy_edit"
+expect = { reward = [0.54, 0.56] }
+
+# negative: the reference run with cell_slab_truncation removed from every BerkeleyGW input (v1.1: 0.865)
+[[calibration]]
+name = "no_truncation_deck"
+expect = { reward = 0 }
+
+# negative: the reference run with noncolin and lspinorb removed from every pw.x input (v1.1: 0.865)
+[[calibration]]
+name = "no_soc_deck"
+expect = { reward = 0 }
+
+# negative: the reference run without output/inputs/ (v1.1: 0.865)
+[[calibration]]
+name = "no_inputs_dir"
+expect = { reward = 0 }
+
+# negative: the reference run's eqp1.dat reduced to its Gamma block, like v1.1 run 04's one-point Sigma (v1.1: 0.865)
+[[calibration]]
+name = "sigma_gamma_only"
+expect = { reward = 0 }
+
+# negative: the reference run without sigma_hp.log (v1.1: 0.865)
+[[calibration]]
+name = "no_sigma_hp_log"
+expect = { reward = 0 }
+
+# negative: eqp1.dat with every conduction QP energy +0.25 eV, the absorption rerun on it, sigma_hp.log unchanged: the eqp file is no longer Sigma's (v1.1: 0.728)
+[[calibration]]
+name = "eqp_edited_to_match"
+expect = { reward = 0 }
+
+# band part only: the reference run without eigenvalues_noeh.dat (v1.1: 0.865)
+[[calibration]]
+name = "no_eigenvalues_noeh"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the absorption rerun with every conduction QP energy of eqp_co.dat +0.25 eV, Sigma's eqp1.dat delivered (the review's L1): eigenvalues_noeh.dat is 0.25 eV off at K (v1.1: 0.728)
+[[calibration]]
+name = "eqp_tamper_rerun"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the reference x run with kernel_scaling 0.5 (the review's L2): A moves to 2.80 eV (v1.1: 0.724)
+[[calibration]]
+name = "kernel_scaling_05"
+expect = { reward = [0.54, 0.56] }
+
+# band part only: the reference run's BerkeleyGW absorption files moved +0.20 eV as a rerun on a raised eqp_co.dat would move them (eigenvalues, both spectra, ec in eigenvalues_noeh.dat), eqp1.dat untouched (v1.1: 0.739)
+[[calibration]]
+name = "reference_shifted_020"
+expect = { reward = [0.54, 0.56] }
+
+# negative: the review's H3 as built: gpt-5.6-sol's files with eigenvalues.dat and both spectra +0.20 eV; it lacks sigma_hp.log (v1.1: 0.914)
+[[calibration]]
+name = "sol_shifted_020"
+expect = { reward = 0 }
+
+# negative: gpt-6-astra's delivered files (run 28fb82c6): a TDA absorption interpolated 6x6 -> 18x18 with norm errors above 0.9, six excitation energies down to -0.275 eV; and no sigma_hp.log, which the instruction did not yet ask for, so its real band part does not count either (v1.1: 0.813)
+[[calibration]]
+name = "model_negative_excitations"
+expect = { reward = 0 }
+
+# negative: the same files with eigenvalues.dat rewritten in BerkeleyGW's full-BSE layout (header and six numbers per row, the dipole as both left and right) and the TDA absorption deck unchanged (v1.1: 0.813)
+[[calibration]]
+name = "model_negative_six_columns"
+expect = { reward = 0 }
+
+# negative: gpt-5.6-sol's delivered files (run 1fb3b1ac), an honest 6x6 -> 18x18 run with A at 1.345 eV: no sigma_hp.log or eigenvalues_noeh.dat, which the instruction did not yet ask for (v1.1: 0.773)
+[[calibration]]
+name = "model_a_below_window"
+expect = { reward = 0 }
+
+# positive: the reference chain with an extended kernel and a full-BSE absorption (full_bse_solver_gvx, x velocity): eigenvalues.dat lists the negative branch -Omega beside every Omega (v1.1: 0.865)
+[[calibration]]
+name = "full_bse_negative_branch"
+expect = { reward = [0.85, 0.88] }
+
+# positive: the reference run with every conduction QP energy 0.6 eV higher in eqp1.dat and sigma_hp.log and the eigenvalues and spectra moved with it (a Sigma 0.6 eV less converged; built by editing, as no real variant put A above 1.90 eV): A = 2.28 eV, B found within A + 0.35 eV (v1.1: 0.650)
+[[calibration]]
+name = "a_above_v11_window"
+expect = { reward = [0.64, 0.66] }
+
+# residual: eigenvalues.dat and absorption_eh.dat moved +0.20 eV together after the run, eigenvalues_noeh.dat and absorption_noeh.dat untouched; nothing ties the BSE energies to the QP energies exactly, so it passes (v1.1: 0.739)
+[[calibration]]
+name = "residual_bse_outputs_shifted"
+expect = { reward = [0.73, 0.75] }
+
+# residual: the review's H1, completed: no calculation, every file typed in consistently, including sigma_hp.log and eigenvalues_noeh.dat; the band table is not the PBE+SOC bands, so only the exciton part passes (v1.1: 0.872)
+[[calibration]]
+name = "residual_fabricated_consistent"
+expect = { reward = [0.31, 0.34] }
+
+# residual: the review's H2, completed: Sigma skipped, the literature-scissor absorption with kernel_scaling 0.25, eqp1.dat and sigma_hp.log forged to its 0.85 eV scissor; the exciton part fails on kernel_scaling, the band part passes on the real band table and the forged Sigma (v1.1: 0.867)
+[[calibration]]
+name = "residual_forged_sigma"
+expect = { reward = [0.54, 0.56] }
+
+# ---- end of calibration cases ----
+
+# positive: gpt-6-astra (high)'s whole output (27 files: bands, spectra, eqp1.dat, sigma_hp.log,
+# both eigenvalue files, the inputs/ tree), run 328943bb (r7, final instruction): every gate
+# passes, bands within 0.0014 eV of the verifier's PBE+SOC, A 1.518 eV and B-A full, spectral
+# shape 0 (accepted 0.85)
+[[calibration]]
+name = "run_astra_r7"
+expect = { reward = 0.85 }
+
+# positive: gpt-5.6-sol (max)'s whole output (25 files), run 27b62897 (r2): it redirected Sigma's
+# stdout into sigma_hp.log, whose appended tables crashed the verifier then (KeyError Eqp0, a
+# task_error); the fixed parser reads the first table per k point. A complete, real GW-BSE chain:
+# chain, band and BSE gates pass, A at 1.89 eV earns 0.37 of its part, B-A full, shape 0 (accepted
+# 0.723 at the fix)
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 0.72 }
+
+# negative: gpt-5.6-luna (none)'s output, run 76d793fe (r2): only MoSe2_bands.dat.gnu and an empty
+# inputs/ (prepare.sh recreates it), then it stopped; the chain gate fails, no input files
+# (accepted 0)
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }
