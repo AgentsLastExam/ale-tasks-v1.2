@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# `octave` on PATH: the rtplan-matrad environment's GNU Octave 6.4.0, set up as
+# software/run_matrad.sh sets it up (no window system; without adding matRad to the path).
+export OCTAVE_HOME=/opt/rtplan-matrad GSETTINGS_SCHEMA_DIR=/opt/rtplan-matrad/share/glib-2.0/schemas
+export PATH="/opt/rtplan-matrad/bin:${PATH}" QT_QPA_PLATFORM=offscreen
+exec /opt/rtplan-matrad/bin/octave --no-window-system "$@"

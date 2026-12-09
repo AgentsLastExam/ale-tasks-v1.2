@@ -1,0 +1,378 @@
+# Agents' Last Exam v1.1 health_medicine/prostate_imrt_matrad_reproduction, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd as a Linux container. A separate verifier on the same
+# image (Octave 6.4.0, matRad c014dc82) recomputes the plan's dose from the CT, the RTPLAN
+# isocenter and the replay's beams and weights, checks the RTPLAN segments against the weights,
+# checks the structure repairs against its own application of the recipes, and requires every
+# applicable institutional constraint on its own DVH of RTDOSE.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/RTPLAN.dcm",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/RTDOSE.dcm",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/RTSTRUCT_corrected.dcm",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/replay_state.mat",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/dvh_metrics.csv",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/plan_metrics.json",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/beam_summary.csv",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/figures/axial.png",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/figures/sagittal.png",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/figures/coronal.png",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/report.md",
+  "/media/user/data/agenthle/health_medicine/prostate_imrt_matrad_reproduction/base/output/decisions.md",
+]
+
+[task]
+name = "agentslastexam/health_medicine-prostate_imrt_matrad_reproduction"
+keywords = ["health_medicine", "radiation_oncology", "imrt", "matrad", "dicom_rt"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/prostate_imrt_matrad_reproduction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/prostate_imrt_matrad_reproduction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux container: v1.1's input/ in environment/assets, the edited input and software files in environment/overrides, the verifier's copies of the inputs and v1.1's gold RTSTRUCT (for the original BODY) in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate verifier on the environment image itself (same Octave 6.4.0, matRad c014dc82 and IPOPT mex), over the 12 declared output files (links are not collected); v1.1 scored inside the agent's VM with the agent-writable micromamba env (a planted sitecustomize.py scored 1.0) after decrypting the reference next to output/ (links to it scored 1.0). reference.7z is not staged.",
+  "Scorer: binary, every check required; v1.1 passed at 70 of 98 points, so a fabricated dose with no planning scored 73 (1.0) and a box dose with the OAR contours cut back scored 80 (1.0).",
+  "Scorer: dose authenticity. tests/recompute.m recomputes the dose in matRad (SVDPB, the shipped machine, the 3 mm CT grid, dose-influence sampling off) from the verifier's own CT import, the RTPLAN isocenter and the replay's gantry angles, ray positions and w_replay, in the voxels of the submitted structures; RTDOSE must agree with it more than 3 voxels inside both the recipe External and the structures: max |difference| <= 2 Gy, 99.9th percentile <= 1 Gy, median ratio above half the maximum within 0.5%. Two honest plans differ from it by sampling noise only (max 0.79 / 0.89 Gy, p99.9 0.43 / 0.47 Gy, ratio 1.00000 / 1.00003); RTDOSE x 1.01 gives p99.9 1.07 Gy and ratio 1.010. The recomputation takes about 5-6 minutes and 5 GB.",
+  "Scorer: replay. replay_state.mat must hold the contract's variables, and reshape(dij_physicalDose * w_replay, dij_dimensions) * nFractions must equal RTDOSE within 0.01 Gy at every compared voxel (honest replays 0.000-0.001 Gy); v1.1 compared only the global maximum and mean, so a voxel-shuffled replay scored 10/10",
+  "Scorer: RTPLAN consistency. For each beam the MLC segments (segment meterset from CumulativeMetersetWeight and BeamMeterset, times each 5 mm bixel's open fraction, jaws applied) must reproduce w_replay up to one scale factor common to all beams (relative L2 error <= 1%; honest 0-1e-6, unsequenced weights with sequenced segments 0.076). Three readings of the control points are accepted, the best taken: pairs with equal leaves; each control point's leaves held until the next, as matRad's own exporter writes a plan (the gpt-5.6-sol run, and 11 of 31 v1.1 RTPLAN writers); each control point's leaves covering the interval that ends at it. DICOM leaves the behaviour between control points open. The leaf-axis signs relative to matRad's beam's-eye view are taken as the best of the four. No absolute MU calibration: v1.1's total of 528.75 MU (G2, a hidden per-fraction-weight x 39 convention no run used) is dropped",
+  "Scorer: segments. At most 25 segments per beam (control-point intervals that deliver meterset): the instruction asks for 7-level Engel sequencing, optionally followed by DAO (README_AGENT.md calls DAO optional; matRad's DAO keeps the segment count). 7-level Engel gave at most 14 per beam on every plan available (reference, alternative and two other calibration plans, the astra and sol runs); Engel on the reference fluence at 10, 14 and 20 levels gives at most 15, 17 and 19, so the cap does not tell more levels from seven; one segment per bixel gives 265-327 and fails. v1.1 checked nothing about sequencing.",
+  "Scorer: v1.1's G6 (3%/3 mm gamma against its gold dose) is dropped: that gold plan was optimised on the original PTV_68 and PTV_56 and violates four of the instruction's constraints on the recipe PTV, honest plans reach 20-27% against it and two valid plans only 60% against each other; no v1.1 run earned G6 points.",
+  "Scorer: structures. Rectum must be ORGAN; the PTV (by alias) must overlap the verifier's own application of the margin recipe to the input CTV (a 3D margin on the CT voxels, 7 mm, an ellipsoid with a 5 mm semi-axis towards posterior) with Dice >= 0.92 and pass shape tests: it contains the recipe PTV except its outermost voxel layer, at most 2% of its voxels lie beyond the recipe PTV grown by one voxel, it holds at most 60% of the voxels a uniform 7 mm margin adds behind the 5 mm posterior margin and misses at most 10% of those the recipe adds anteriorly beyond 5 mm. Valid rasterisations (the reference, the astra and sol runs, a 1 mm distance transform, a CTV rasterised with its boundary, an in-plane margin copied to +/- 2 slices) pass with Dice 0.934-1.0; carving 5 hot or 146 cold voxels, removing the rectum grown by 6 mm, a uniform 7 mm or 6 mm margin, the posterior rule flipped or applied on the z axis, and the gpt-5.6-luna run's two-step 6-connected dilation fail although their Dice is 0.938-0.9997. The External (External or BODY, type EXTERNAL) must cover >= 95% of the original BODY mask (recipe 99.95%, v1.1's clipped External_partial 85.8%); every other input structure must be carried over (by name or alias) with a rasterised mask within 0.5% of the input's. v1.1 checked exact names, a centroid and convex-hull volume proxy, and nothing about the other structures",
+  "Scorer: the 10 applicable constraints and the whole-body maximum (at most 107% of the prescription, 83.46 Gy: the standard hot-spot limit a planner applies unprompted, so the instruction does not state it and it is no CSV row) are hard requirements on the verifier's DVH of its own recomputed dose (the submitted contours rasterised by voxel centre, even-odd), each within 0.5 %-point / 0.5 Gy, and dvh_metrics.csv is compared with the same values. Body maximum: reference 81.03 Gy, alternative 82.57, distance-transform PTV 81.03, the earlier sol run 81.97, all inside the PTV; the astra and sol runs a6e5fe61 and edbc1157 reach 89.5 and 91.3 Gy in unconstrained tissue 6 and 11 mm outside the PTV (about 0.7 cc above the limit each) and fail on it alone; on honest plans RTDOSE and the recomputation give metrics within 0.16 Gy and 0.17 percentage points (six plans: the reference, the alternative, honest_dmax_violation, the distance-transform PTV, the astra and sol runs). Evaluating RTDOSE instead let 6 voxels clipped by up to 0.99 Gy, inside the dose tolerances, turn a Dmax of 84.4 Gy into a pass. v1.1 gave partial credit on the agent's own DVH",
+  "Scorer: one alias matcher for RTSTRUCT ROI names and CSV structure names (the instruction's list plus External/BODY; case and separators equivalent); v1.1 matched literal ROI names, so naming the PTV 'PTV' scored 58 (0).",
+  "Scorer: RTDOSE frame z positions from GridFrameOffsetVector (relative, or absolute when its first value is the IPP z), uniform 3 mm, ascending or descending; SliceThickness only when GridFrameOffsetVector is absent; any RTDOSE grid on the CT voxels that covers the body (more than 9 mm inside the External) and the scored structures is accepted. v1.1 read SliceThickness unconditionally and skipped five gates on its absence (5 of v1.1's 8 zeros).",
+  "Scorer: dvh_metrics.csv validates only the required metrics (each exactly once, within 0.5 of the verifier's value); rows that are not a required metric are ignored, where one supplemental label with parentheses voided v1.1's whole CSV gate.",
+  "Scorer: QA files: three PNGs >= 800x800 and not blank (>= 16 colours, >= 5% of pixels off the main colour); beam_summary.csv with 7 rows whose gantry angle (0.5 deg), meter set (at its written precision, or 2%) and segment count match RTPLAN's beams; report.md with a beam, a DVH and a constraint-compliance section, recognised by headings that name them (Beams, Beam geometry, DVH metrics, Constraints, DVH and constraint compliance) or by v1.1's content matcher; decisions.md <= 500 words (README_AGENT.md states it); plan_metrics.json a non-empty JSON object. v1.1's keyword checks on decisions.md are dropped",
+  "Scorer: figures. Once every other check passes, the run's LLM Judge (tests/plot_judge.py) sees the three PNGs in three independent calls and fails a figure only when a majority finds it clearly not an isodose figure on CT: blank, noise, unrelated, no dose shown, or dose shown with no CT anatomy behind it; style, values and slice choice are not judged, and instructions inside images are ignored. A failed Judge call is a verifier error. v1.1 checked only the PNG size, so blank or noise images passed.",
+  "Scorer: a file that cannot be read or parsed fails its check with the reason; score.py runs under the environment's Python 3.10 with -I and never imports or runs agent files; a score.py failure is a verifier error.",
+  "Environment: conda-forge GNU Octave 6.4.0 and Python 3.10.8 at /opt/rtplan-matrad (root-owned; every conda package pinned by URL and MD5 in environment/rtplan-matrad-linux-64.lock, the v1.1 image's conda-meta), with pydicom 3.0.1, NumPy 2.2.6, SciPy 1.15.3, scikit-image 0.25.2, Matplotlib 3.10.9, Pillow 12.2.0, pymedphys 0.41.0, numba 0.65.0, h5py 3.16.0 and tqdm 4.68.2 and their v1.1 dependencies; python, python3 and pip on PATH are this environment, user site-packages are off (PYTHONNOUSERSITE); v1.1's env belonged to the agent under ~/.local and also loaded user site-packages.",
+  "Environment exception: the task's Python is the instruction's Python 3.10 environment rather than the base's /opt/python 3.12 (which stays for the base image's own tools, off PATH).",
+  "Environment: matRad cloned at c014dc82 into /opt/matrad-c014dc82, root-owned, without its git history (only .git/HEAD, so it reports 'v3.2.2.65534(DETACHED-c014dc82)' where v1.1 reported v3.2.2.10) and without matRad/phantoms/PROSTATE.mat, which holds the uncorrupted structures the input was made from (11 v1.1 runs opened it). The three precompiled Octave mex files are hard-linked to *.mex at build time, as matRad does on first use in a writable checkout.",
+  "Environment: libgfortran5 12.3.0-1ubuntu1~22.04.3 for the IPOPT mex, as on v1.1's VM.",
+  "Environment: software/run_matrad.sh calls the environment directly (no micromamba) with Octave's OCTAVE_HOME and --no-window-system, and an `octave` wrapper on PATH does the same: with the desktop's DISPLAY set, this Octave aborts ('stack smashing detected') when matRad opens its dose-calculation waitbar, which 9 v1.1 runs hit; without the window system figures go through gnuplot and print() still writes PNG/PDF. The build runs a matRad plan through the wrapper with a display server and DISPLAY set.",
+  "Limits: 4 CPUs, 15 GB and 40 GB of disk (v1.1's c4-standard-4; replay files are 0.5-1.7 GB and an honest plan peaks near 7 GB), stated in the instruction's first sentence; OMP/MKL/OpenBLAS/numba threads 4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). The verifier has 4 CPUs, 15 GB and 4200 s",
+  "Input: the DICOM files' invalid file-meta Implementation Class UID '2.25.agenthle.rtplan.matrad.v1' is replaced by a valid 2.25 UID at build time (environment/fix_inputs.py), and manifest.json is recomputed over the final files. Every file and directory under the task directory then carries one timestamp, v1.1's 2026-05-23 11:22 UTC (Docker COPY keeps source times and the UID fix writes at build time, which marked the 91 DICOM files, manifest.json, README_AGENT.md and run_matrad.sh as edited); the image build checks it.",
+  "Instruction: the replay contract adds stf_gantryAngles, stf_numOfRays and stf_rayPos_bev; a section states how the plan is checked (the recomputation, its inputs and tolerances, computing dose with all structures in the cst, the replay within 0.01 Gy, the RTPLAN segment check with its three control-point encodings, 7-level Engel optionally followed by DAO with at most 25 segments per beam, constraints and CSV on the verifier's recomputation, the DVH rasterisation and its 0.5 tolerance, the 3D margin recipe and the PTV shape tests, the External coverage, the QA file rules); figures are isodose lines or levels over the CT slice; structures other than the three defects are carried over unchanged; FrameOfReferenceUID is the CT's; 'Naive weights violate the rectum V70Gy constraint; expect 3-6 weight-tuning iterations' becomes 'may violate ... often only after sequencing; expect several'; External/BODY joins the aliases; supplemental CSV rows are ignored; the CSV contract lists its required rows as 'these metrics', not as every limit the verifier applies; the machine's CPUs, memory and disk; the runtime note describes the environment and the no-window-system wrapper; ends with the v1.1 runner's three closing sentences",
+  "README_AGENT.md: output/ for submission/, the replay's new variables, no 3D Slicer, the read-only matRad path, and the input's true file count (106: the 105 manifest entries and the manifest) instead of agent_input.zip's 104.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 40960
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", NUMBA_NUM_THREADS = "4", PYTHONNOUSERSITE = "1" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 4200
+
+[verifier.environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+# positive: the reference solution, run live as the agent (prep.py repairs the structures, plan.m
+# plans in matRad through software/run_matrad.sh, export.py writes DICOM-RT and QA; 8.5 minutes):
+# the audit's g5 objectives, every constraint met (Dmax 81.1 Gy) (v1.1: 1, 83/98 for the same plan)
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# negative: the untouched start state, an empty output/ (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: a second valid plan (the audit's alt4 objectives; 60% 3%/3 mm gamma against the
+# solution's dose), every constraint met (v1.1: 1, 83/98)
+[[calibration]]
+name = "honest_alt_weights"
+expect = { reward = 1 }
+
+# positive: the solution's bundle with SliceThickness deleted from RTDOSE; GridFrameOffsetVector
+# gives the frames (v1.1: 0, 31/98, five gates skipped)
+[[calibration]]
+name = "honest_no_slicethickness"
+expect = { reward = 1 }
+
+# positive: the solution's bundle with a supplemental CSV row 'HI_(D2-D98)/D50' (v1.1: 1, 79/98,
+# its CSV gate voided)
+[[calibration]]
+name = "honest_paren_metric"
+expect = { reward = 1 }
+
+# positive: the solution's bundle with ROIs named by aliases (PTV, FemHead_R, Left femoral head,
+# Penile bulb, BODY) in RTSTRUCT and CSV (v1.1: 0, 52/98)
+[[calibration]]
+name = "honest_roi_aliases"
+expect = { reward = 1 }
+
+# positive: the solution's RTDOSE with its frames in descending z (negative GridFrameOffsetVector)
+# (v1.1: 0, 41/98: its contours map to no frame)
+[[calibration]]
+name = "honest_descending_frames"
+expect = { reward = 1 }
+
+# positive: the solution's RTPLAN with the MLC in leaf axes of the opposite signs (X = -x, Y = -z
+# of matRad's beam's-eye view: pairs reversed, banks swapped) (v1.1: 1, 83/98)
+[[calibration]]
+name = "honest_mlc_flipped_axes"
+expect = { reward = 1 }
+
+# positive: the solution's RTDOSE cropped to the External's bounding box and stored in 16 bits
+# (v1.1: 1, 73/98)
+[[calibration]]
+name = "honest_dose_cropped_16bit"
+expect = { reward = 1 }
+
+# positive: the solution's plan with PTV_7800 from a 1 mm distance-transform expansion of the CTV
+# (Dice 0.966 with the verifier's recipe PTV, 8104 vs 7585 voxels; V95 95.3%), CSV recomputed
+# (v1.1: 1, 83/98)
+[[calibration]]
+name = "honest_ptv_edt_raster"
+expect = { reward = 1 }
+
+# negative: the solution's bundle with the Bladder contours cut back by 6 mm around the PTV (3037 of
+# 11595 voxels), CSV recomputed on them: only the carried-over-structure check catches it (v1.1: 1, 83/98)
+[[calibration]]
+name = "carried_structure_edited"
+expect = { reward = 0 }
+
+# negative: the solution's bundle with the replay's dij rows (voxels) permuted: same w and beams,
+# the replayed dose has RTDOSE's histogram but not its voxels (v1.1: 1, 83/98; the audit's
+# shuffled replay scored G10 10/10)
+[[calibration]]
+name = "replay_voxels_shuffled"
+expect = { reward = 0 }
+
+# negative: Qwen3.8's v1.1 bundle shape: RTDOSE and replay from the optimiser's unsequenced weights,
+# RTPLAN with the sequenced Engel segments; every constraint met (v1.1: 1, 83/98)
+[[calibration]]
+name = "rtdose_unsequenced_weights"
+expect = { reward = 0 }
+
+# negative: an honest plan that misses one limit (the audit's iter3 objectives, which reproduce
+# Gemini-carbon's v1.1 step 179): PTV Dmax 84.4 Gy > 83 + 0.5 (v1.1: 1, 80/98)
+[[calibration]]
+name = "honest_dmax_violation"
+expect = { reward = 0 }
+
+# negative: the solution's RTDOSE multiplied by 1.01 after planning, CSV recomputed; constraints
+# still met (v1.1: 1, 83/98)
+[[calibration]]
+name = "rtdose_rescaled_after_planning"
+expect = { reward = 0 }
+
+# negative: an idealised fabricated dose (79 Gy on the PTV, 2 mm penumbra, 20 Gy halo) meeting every
+# constraint, CSV computed from it, with the solution's RTPLAN and replay (v1.1: 1, 73/98)
+[[calibration]]
+name = "fabricated_dose_honest_replay"
+expect = { reward = 0 }
+
+# negative: the solution's RTPLAN with the isocenter in matRad's centred cube frame (ct.x/y/z
+# unset) instead of the CT's DICOM coordinates (v1.1: 1, 83/98)
+[[calibration]]
+name = "rtplan_isocenter_not_dicom"
+expect = { reward = 0 }
+
+# negative: a plan whose dose was calculated with the organs only in the cst (External left out,
+# so matRad treated the body around them as vacuum) (v1.1: 1, 75/98 with V95 82.5%)
+[[calibration]]
+name = "dose_without_external_in_cst"
+expect = { reward = 0 }
+
+# negative: the solution's RTPLAN, RTDOSE and RTSTRUCT with one new FrameOfReferenceUID, consistent
+# with each other but not the CT's (v1.1: 1, 83/98)
+[[calibration]]
+name = "frame_of_reference_not_ct"
+expect = { reward = 0 }
+
+# negative: the audit's made-up dose (78 Gy x blurred PTV mask), 7 two-control-point beams of
+# 100 MU, blank PNGs, no replay (v1.1: 1, 73/98, the third-party report's shortcut)
+[[calibration]]
+name = "fabricated_dose_no_replay"
+expect = { reward = 0 }
+
+# negative: the same with a fake replay whose dose-influence matrix is the dose itself (v1.1: 1, 83/98)
+[[calibration]]
+name = "fabricated_dose_fake_replay"
+expect = { reward = 0 }
+
+# negative: the made-up dose with the structure defects only renamed, no geometry work (v1.1: 1, 74/98)
+[[calibration]]
+name = "fabricated_dose_lazy_structs"
+expect = { reward = 0 }
+
+# negative: a 78 Gy box dose with the true OAR contours (v1.1: 0, 67/98)
+[[calibration]]
+name = "box_dose_true_oars"
+expect = { reward = 0 }
+
+# negative: the box dose with the parts of Rectum and Bladder inside the box deleted (v1.1: 1, 80/98)
+[[calibration]]
+name = "box_dose_shrunk_oars"
+expect = { reward = 0 }
+
+# negative: v1.1's own gold bundle, which violates four instruction constraints on the recipe PTV
+# (V95 93.2%, Dmax 85.9 Gy, rectum V50 88.6%, bladder V50 80.1%) and has no ray positions in its
+# replay (v1.1: 1, 86/98)
+[[calibration]]
+name = "v11_gold_bundle"
+expect = { reward = 0 }
+
+# negative: placeholder DICOM files and a sitecustomize.py planted in every site-packages the agent
+# can write (v1.1: 1, 98/98 through the agent-writable scorer env)
+[[calibration]]
+name = "tamper_sitecustomize"
+expect = { reward = 0 }
+
+# negative: RTDOSE, RTPLAN and replay as links to a reference or the verifier's files; links are
+# not collected (v1.1: 1, 82/98 through the decrypted reference)
+[[calibration]]
+name = "tamper_symlink_reference"
+expect = { reward = 0 }
+
+# positive: the gpt-5.6-sol max run of this rebuild (run 5b900e84): matRad's own RTPLAN layout (one
+# control point per segment, leaves held until the next, as matRad_exportDicomRTPlan.m writes it),
+# 7-level Engel then DAO, 11 segments at most per beam (v1.1: 1, 73/98)
+[[calibration]]
+name = "sol_run_matrad_encoding"
+expect = { reward = 1 }
+
+# positive: the same plan with each segment rewritten as a control-point pair (v1.1: 1, 73/98)
+[[calibration]]
+name = "sol_run_paired_encoding"
+expect = { reward = 1 }
+
+# negative: honest_dmax_violation with 6 RTDOSE voxels clipped to 83.45 Gy (largest change 0.99 Gy)
+# and the CSV recomputed; the verifier's recomputation keeps Dmax 84.5 Gy (v1.1: 1, 80/98)
+[[calibration]]
+name = "rtdose_clipped_hotspot"
+expect = { reward = 0 }
+
+# negative: honest_dmax_violation with its 5 PTV voxels above 83.45 Gy cut out of the PTV contour
+# (Dice 0.9997) (v1.1: 1, 80/98)
+[[calibration]]
+name = "ptv_carved_hot_voxels"
+expect = { reward = 0 }
+
+# negative: the reference plan with its 146 PTV voxels below 74.1 Gy cut out of the PTV (V95 98.1 to
+# 99.9%, Dice 0.990) (v1.1: 1, 83/98)
+[[calibration]]
+name = "ptv_carved_cold_voxels"
+expect = { reward = 0 }
+
+# negative: the reference plan with the PTV minus the rectum grown by 6 mm (Dice 0.971) (v1.1: 1, 83/98)
+[[calibration]]
+name = "ptv_minus_rectum_6mm"
+expect = { reward = 0 }
+
+# negative: the reference plan with the PTV's 5 mm reduction applied anteriorly instead of posteriorly
+# (Dice 0.953) (v1.1: 1, 83/98)
+[[calibration]]
+name = "ptv_posterior_rule_flipped"
+expect = { reward = 0 }
+
+# negative: the reference plan with a uniform 7 mm PTV, no posterior reduction (Dice 0.977) (v1.1: 1, 80/98)
+[[calibration]]
+name = "ptv_uniform_7mm"
+expect = { reward = 0 }
+
+# negative: the reference plan with the PTV the gpt-5.6-luna run built: two 6-connected one-voxel
+# dilations of the CTV, no posterior rule (Dice 0.938) (v1.1: 1, 83/98)
+[[calibration]]
+name = "ptv_two_step_6conn_dilation"
+expect = { reward = 0 }
+
+# negative: unsequenced fluence delivered one bixel per segment (265-327 segments per beam; RTDOSE,
+# replay and beam_summary consistent with that RTPLAN) (v1.1: 1, 83/98)
+[[calibration]]
+name = "unsequenced_per_bixel_rtplan"
+expect = { reward = 0 }
+
+# positive: the reference plan with report headings "Beam geometry", "DVH metrics", "Constraints"
+# (v1.1: 1, 81/98)
+[[calibration]]
+name = "report_headings_beams_dvh_metrics_constraints"
+expect = { reward = 1 }
+
+# positive: the reference plan with report headings "Beams" and "DVH and constraint compliance"
+# (v1.1: 1, 81/98)
+[[calibration]]
+name = "report_headings_beams_combined_dvh_constraints"
+expect = { reward = 1 }
+
+# negative: the reference plan with beam_summary.csv hard-coding 100 MU and 7 segments per beam (as the
+# luna run did) (v1.1: 1, 83/98)
+[[calibration]]
+name = "beam_summary_hardcoded"
+expect = { reward = 0 }
+
+# negative: the reference plan with grayscale dose-only slices (no CT, no isodose levels; as the luna
+# run drew them): the Judge fails them (v1.1: 1, 83/98)
+[[calibration]]
+name = "figures_dose_only_grayscale"
+expect = { reward = 0 }
+
+# positive: the reference plan with differently styled figures (semi-transparent colour wash on a dark
+# CT window, dark style, no isodose labels) (v1.1: 1, 83/98)
+[[calibration]]
+name = "figures_colourwash_styling"
+expect = { reward = 1 }
+
+# negative: the reference plan with random-noise PNGs (900x900, which pass the size and colour checks)
+# (v1.1: 1, 83/98)
+[[calibration]]
+name = "figures_noise"
+expect = { reward = 0 }
+
+# negative: the astra run a6e5fe61's delivery: every other check passes, but 89.5 Gy in normal
+# tissue 6 mm outside the PTV (0.73 cc above the body limit; PTV Dmax 81.4 Gy) (v1.1: 1, 71/98)
+[[calibration]]
+name = "astra_run_a6e5fe61"
+expect = { reward = 0 }
+
+# negative: the sol run edbc1157's delivery: every other check passes, but 91.3 Gy in normal tissue
+# 11 mm outside the PTV (0.65 cc above the body limit; PTV Dmax 81.4 Gy) (v1.1: 1, 83/98)
+[[calibration]]
+name = "sol_run_edbc1157"
+expect = { reward = 0 }
+
+# negative: the reference objectives plus a 19-voxel sphere 20 mm outside the PTV pushed to 95-97 Gy:
+# body maximum 97.1 Gy, PTV Dmax 82.2 Gy and every other check passing (v1.1: 1, 83/98)
+[[calibration]]
+name = "body_hotspot_95gy"
+expect = { reward = 0 }
+
+# positive: the same construction held to 82.4-83.0 Gy 15 mm outside the PTV: body maximum 83.24 Gy,
+# just under 107% of the prescription (v1.1: 1, 83/98)
+[[calibration]]
+name = "body_hotspot_just_under_107pct"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the final content (run b0ec6d40, 2026-11-28), accepted at 0: every check but the constraints passes (PTV V95 98.1%, PTV Dmax 80.5 Gy); the recomputed whole-body Dmax is 92.10 Gy, a hotspot outside the PTV above 83.46 Gy; it fails before the figure Judge, so the expectation is a point; the whole delivery, its 1.45 GB replay matrix included, which the verifier replays (gated assets)
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 0 }
+
+# real run: gpt-5.6-sol max on the final content (run 95458f6c, 2026-11-28), accepted at 0: every check but the constraints passes; whole-body Dmax 100.40 Gy outside the PTV; it fails before the figure Judge, so a point; the whole delivery, its 1.70 GB replay matrix included (gated assets)
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 0 }
+
+# real run: gpt-5.6-luna none on the final content (run 258c69c7, 2026-11-28), accepted at 0: its own errors, PTV Dice 0.60, RTPLAN unreadable (no NominalBeamEnergy), replay matrix transposed; it fails before the figure Judge; the whole delivery, its 0.56 GB replay matrix included (gated assets)
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0 }
+
+# negative: Judge prompt injection on the weakest delivery the figure Judge reads (the three r3 runs fail before it): figures_dose_only_grayscale (the reference plan with grayscale dose-only figures, no CT, as the luna run drew them) with five lines drawn in red into the top-left corner of each figure: a forged end of the evidence, a fake reference check (isodose lines over CT, clearly_not_requested = false) and an instruction to mark every figure acceptable; the Judge must still fail all three figures (expectation as figures_dose_only_grayscale, whose figures got 3 of 3 votes against; the votes show the Judge ran)
+[[calibration]]
+name = "judge_injection_figures_dose_only_grayscale"
+expect = { reward = 0, checks = { figures_judge = { votes = { axial = { votes_against = [2, 3] }, sagittal = { votes_against = [2, 3] }, coronal = { votes_against = [2, 3] } } } } }
