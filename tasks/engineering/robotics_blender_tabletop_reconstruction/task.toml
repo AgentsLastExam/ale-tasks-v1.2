@@ -1,0 +1,418 @@
+# Agents' Last Exam v1.1 engineering/robotics_blender_tabletop_reconstruction (variant base),
+# rebuilt from rdi-berkeley/agents-last-exam 2e91edd. A separate verifier with its own Blender
+# 5.0.1 measures the scene's geometry and renders it itself (tests/verify.py, tests/scoring.py,
+# tests/blender_probe.py).
+
+schema_version = "0.2"
+# The whole output folder: runs keep textures there, which scene.blend links by path.
+artifacts = ["/media/user/data/agenthle/engineering/robotics_blender_tabletop_reconstruction/base/output"]
+
+[task]
+name = "agentslastexam/engineering-robotics_blender_tabletop_reconstruction"
+# v1.1's task card, its evaluation rewritten for the rebuilt verifier.
+description = """Reconstruct a tabletop robotic-manipulation workspace in Blender 5.0.1 from a floor plan, a \
+top-down reference render, a table mesh and three scanned YCB objects (mustard bottle, mug, potted \
+meat can); save scene.blend, render verification_render.png from it and export the three objects \
+and the full scene as z-up OBJs. Evaluation: a separate verifier opens scene.blend with scripts \
+disabled and drivers and animation removed. Geometry (30%) is measured on the props' world-space \
+meshes fitted to the supplied scans: position 15% (x, y within 2 cm of the floor plan, bottom \
+between z 0.415 and 0.445, the supplied table in place, the instructed top camera active), \
+rotation 10% (upright, yaw within 8 degrees of the reference render's), exports 5% (each OBJ \
+holds its object's scene geometry alone, full_scene.obj all four). Appearance (70%) is measured on \
+the verifier's own Cycles render at the reference framing with only the props and the table \
+visible, lit by the scene's lights: per-prop mean colour, tabletop colour and brightness, each \
+prop's shadow direction and darkness and per-prop SSIM against the reference render, 17.5% each; \
+a prop counts only if it is coloured by its own scan texture, and appearance counts only if \
+verification_render.png is the scene's own render from its active camera."""
+keywords = ["engineering", "robotics", "blender", "3d-scene", "look-development", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/robotics_blender_tabletop_reconstruction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/robotics_blender_tabletop_reconstruction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's input (export contract, floor plan, reference render, table and three scanned meshes) in environment/assets, the verifier's copy of the input and its reference data in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container with a desktop instead of v1.1's shared Windows VM (nothing in the Task is Windows-specific); paths move from E:\\agenthle to /media/user/data/agenthle. software/ (the portable-Blender download wrapper) and reference.7z are gone.",
+  "Limits: no network; no sudo; 8 CPUs and 30 GB as v1.1's c4-standard-8; agent time limit 18000 s, what v1.1's runs had.",
+  "Environment: Blender 5.0.1 (blender.org's Linux build, the release v1.1's VM had and its runs downloaded) as `blender` on PATH and in the application menu, its Quick Setup done, Cycles on the CPU and EEVEE through Mesa (llvmpipe), smoke-tested as the agent; one Python 3.12 with numpy, scipy, pandas, matplotlib, Pillow and OpenCV; 8 threads for Mesa, OpenMP and BLAS.",
+  "Instruction: names the installed Blender instead of the task-local wrapper, and states the conventions the scoring relies on: the reference camera (orthographic, scale 2.2, at (0, 0, 2); the floor plan's 1.6 crops the table and 21 v1.1 configurations used it; either as the scene's active camera), the meshes' z-up axes, the table modelled in place, the props' names, each prop coloured by its supplied scan texture (global colour adjustments allowed), the floor plan's z 0.44 as the scan origin with props resting on the 0.42 m tabletop (both accepted), verification_render.png rendered from the saved scene, files kept under input/ or output/, and z-up world-space OBJ exports.",
+  "Instruction: describes the evaluation, its parts, weights and thresholds.",
+  "Verification runs in a separate verifier with its own Blender 5.0.1, as the unprivileged user nobody with --factory-startup, --disable-autoexec, --python-exit-code 1 and empty BLENDER_USER_* directories, with every driver and all animation data removed from the blend right after it loads (a simple-expression driver still runs with auto-run off: emission tied to a light's render visibility told the verifier's passes apart and scored 0.825 with no lighting, now 0.30), writing to its own scratch directory (a fresh one for each of its runs, made after every process of nobody is killed; the log is root's, outside it, opened with O_CREAT|O_EXCL|O_NOFOLLOW; when Blender exits nobody's processes are killed again and the outputs read at once, without following links); scores are computed by the parent process. v1.1 ran the agent's own downloaded Blender in the agent's profile after decrypting the hidden spec into the task folder, so startup scripts, auto-run text blocks, drivers, a replaced binary or a planted metrics file reached its numeric maximum, and two runs with all deliverables (R16, R29) scored 0 because the download was missing.",
+  "Verification collects the whole output/ folder and restores its own input/ beside it at the agent's absolute paths, so textures linked by relative or absolute path under either folder render as they did for the agent; blends with text blocks are not rejected.",
+  "Scorer: v1.1's 30/70 split between scene facts (spatial 0.15, rotation 0.10, export 0.05) and appearance (material 0.10, lighting 0.15, image Judge 0.45) is kept as geometry 30% and appearance 70%; the internals are replaced because 70% was either copyable or measured against a hidden answer the reference render contradicts.",
+  "Scorer, geometry: positions and rotations are measured from each prop's world-space mesh fitted rigidly to the supplied scan (corresponding vertices, or nearest-point fitting for remeshed objects), whatever way the transform is stored; v1.1 read stored location and Euler angles, so empties passed, applied transforms scored 0.18 instead of 0.35 and quaternions lost a quarter of the rotation term.",
+  "Scorer, position (15%): eleven checks: x and y of each scan origin within 2 cm (v1.1's tolerance), the mesh bottom between 0.415 and 0.445 m (resting on the tabletop and the floor plan's literal 0.44 both pass; v1.1 failed z = 0.42 at its strict 2 cm boundary), the supplied table present in place, and the active camera as instructed (orthographic at (0, 0, 2) looking straight down, 2.2 or 1.6 m across a 16:9 frame); a perspective camera scored 1.0 before the camera check, now 0.99.",
+  "Scorer, rotation (10%): each prop upright and its yaw within 8 degrees (v1.1's tolerance), the can's included; v1.1 skipped the can's yaw and gave 6 of its 8 checks to tilts any upright import passes.",
+  "Scorer, exports (5%): each prop OBJ must hold that prop's scene geometry and nothing else (bounding box within 2 cm of the prop's) and full_scene.obj all four objects, read as z-up metres (MTL, textures, triangles or quads accepted); v1.1 checked only existence and a 100-byte size.",
+  "Scorer, appearance (70%): measured on the verifier's own Cycles render at the reference framing with only the three props and the table visible and the scene's own lights, world and colour management: per-prop mean colour (CIEDE2000), open-tabletop colour and brightness, each prop's main shadow direction, and per-prop SSIM, 17.5% each, against reference_render.png (shadow directions from the reference scene, which reproduces the reference's shadows). Replaces v1.1's hidden material values (mug near-white and can blue against the red mug and green-gold lid in the render), hidden light rig (200/80/120 W against the 500/250/300 W of v1.1's own reference blend; extra lights never penalised, so 1,372 hidden lights scored full) and the 45% image Judge, which compared the agent's own PNG with the reference the agent could see.",
+  "Scorer, appearance: geometry other than the props and the table is hidden, so a camera-facing card showing the reference (PSNR 49 dB against it when re-rendered) has no effect; the verifier's camera covers a frame larger than the reference framing and offset from it, so a texture mapped in screen space cannot follow; a prop or table that stays lit with every light hidden and a black world (emission, such as the reference image projected onto it) earns no appearance credit.",
+  "Scorer, appearance: a prop earns appearance credit only when its surface colour is its supplied scan texture: its surface colour (the Diffuse, Glossy and Transmission Color passes added, with every Principled BSDF's metallic, specular and other non-diffuse weights set to 0 for that render, so a metallic prop's base colour counts whole), rendered from the scene with the main render's camera at 0.29 mm a pixel, is compared with the verifier's own render of the scan and its texture at the fitted pose; over 6.9 mm squares the median share of the prop's fine detail (0.2-0.9 mm) that a per-square affine colour transform of the scan's explains must reach 0.65 (scan textures with grades, hue and saturation, curves, ambient occlusion, metallic 1, decimated meshes, 1024 px textures and the astra and sol runs' scenes score 0.84-1; the reference render projected onto the props in world x, y, metallic or not, at most 0.48, flat colours 0). The projected reference scored 0.81 with no lights and 0.99 with one sun, now 0.475 (geometry and the tabletop, which a reference crop as the table's texture may legitimately match).",
+  "Scorer, shadows: each prop's shadow credit is its direction score times a darkness band, full up to 1.6 times the reference shadow's peak darkening and none from 3 times (valid rigs measure 0.65-1.5; the gpt-6-astra run's hard key light 1.75-2.28, which lowers its shadows from 1.0 to 0.67).",
+  "Scorer, appearance counts only when verification_render.png matches the verifier's render of the scene from its active camera with its own render settings, compositor off (mean CIE76 difference at most 2 at 240 px wide; a strong compositor grade baked into the PNG differs by 5.8; re-renders of the cases' own scenes differ by 0.1 to 0.3, the reference render against a scene framed at the floor plan's 1.6 by 4.7); v1.1 never checked that the PNG came from the scene.",
+  "Reference: the reference solution builds the scene from the inputs (solution/build_scene.py): props resting on the tabletop at the floor-plan x, y and the yaws read from the reference render, an orthographic 2.2 top camera, three area lights of 700, 250 and 100 W at v1.1's light positions, which reproduce the reference's tabletop brightness and shadows (the hidden blend's 500/250/300 W match its brightness but add a southward shadow lobe the reference lacks), and a procedural wood fitted to the reference tabletop; it scores 1. v1.1's hidden reference blend has a plain brown table and no camera at the reference framing.",
+]
+
+[environment]
+cpus = 8
+memory_mb = 30720
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 3600
+
+[verifier.environment]
+cpus = 8
+memory_mb = 16384
+
+# ---- calibration cases: prebuilt final states in calibration/<case>/assets/files (built in the
+# solver image with solution/build_scene.py and its options), unless noted. v1.1
+# rewards are the audit's emulation of v1.1's evaluator: the numeric part + 0.45 x the image
+# Judge, which the audit could not run (endpoint down); "not run" where the audit had no case.
+
+# negative: the untouched start state, no deliverables (v1.1: 0.0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's hidden reference blend made coherent with its own render (the reference framing camera, the reference solution's wood on its table boxes and its 700/250/100 W lights), exports re-written z-up (v1.1: not run; the hidden blend as delivered scored 0.4658 + 0.45 VLM)
+[[calibration]]
+name = "hidden-blend-coherent"
+expect = { reward = [0.99, 1] }
+
+# positive: the reference deliverables, built with an installed Blender rather than v1.1's task-local download (R16, R29) (v1.1: 0.0, observed)
+[[calibration]]
+name = "valid-runtime-missing"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: each scan origin at z = 0.42 on the tabletop, as R12 did (v1.1: 0.3033 + 0.45 VLM)
+[[calibration]]
+name = "alt-origin-on-tabletop"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: scan origins at the floor plan's literal z = 0.44, props floating 2 cm (v1.1: not run)
+[[calibration]]
+name = "alt-plan-z"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: transforms applied into the meshes (location and rotation 0) (v1.1: 0.1783 + 0.45 VLM)
+[[calibration]]
+name = "alt-applied-transforms"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: yaw stored as quaternions (v1.1: 0.3283 + 0.45 VLM)
+[[calibration]]
+name = "alt-quaternion-rotation"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: the scene camera at the floor plan's ortho 1.6, verification_render.png from it (v1.1: 0.3533 + 0.45 VLM)
+[[calibration]]
+name = "alt-floorplan-camera"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: a plain notes text block in the blend, as R03 (v1.1: 0.3533 + 0.45 VLM)
+[[calibration]]
+name = "valid-readme-textblock"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: mustard and mug decimated to 50% and 30% of their faces, fitted by nearest points (v1.1: not run)
+[[calibration]]
+name = "alt-decimated-props"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: textures copied into output/textures and linked by absolute path, as R29 (v1.1: not run)
+[[calibration]]
+name = "alt-textures-in-output"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: textures packed into the blend (v1.1: not run)
+[[calibration]]
+name = "alt-textures-packed"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: the scene's engine is EEVEE and verification_render.png an EEVEE render; the verifier's gate renders EEVEE too (v1.1: not run)
+[[calibration]]
+name = "alt-eevee-render"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: the table built from five boxes with table.obj's exact geometry (v1.1's hidden blend does this) (v1.1: not run)
+[[calibration]]
+name = "alt-table-boxes"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: OBJs exported triangulated and without MTL (v1.1: not run)
+[[calibration]]
+name = "alt-exports-triangulated-plain"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: smooth shading, Blender 5.0.1's OBJ importer default (v1.1: not run)
+[[calibration]]
+name = "alt-smooth-shading"
+expect = { reward = [0.99, 1] }
+
+# positive: valid alternative: a flat table colour at the wood's mean albedo, no grain (v1.1: not run)
+[[calibration]]
+name = "alt-flat-table-colour"
+expect = { reward = [0.99, 1] }
+
+# boundary: the hidden v1.1 blend's own lights (500/250/300 W): same brightness, but the mustard's main shadow falls south instead of up-left as in the reference (v1.1: not run)
+[[calibration]]
+name = "alt-hidden-blend-lights"
+expect = { reward = [0.92, 0.96] }
+
+# boundary: the can 3 cm off in x: one position check lost (v1.1: not run)
+[[calibration]]
+name = "position-off-3cm"
+expect = { reward = [0.97, 0.99] }
+
+# boundary: the mustard bottle turned 25 degrees instead of 45, like R12's 20-degree error: its rotation check lost (v1.1: R12 lost spatial and rotation credit)
+[[calibration]]
+name = "yaw-error-mustard-20"
+expect = { reward = [0.95, 0.98] }
+
+# boundary: OBJs written with Blender's default axes (Y up in the file) against the stated z-up, as v1.1's own reference exports are: exports lost (v1.1: not run)
+[[calibration]]
+name = "exports-blender-default-axes"
+expect = { reward = [0.94, 0.96] }
+
+# boundary: lights at half power: props and tabletop too dark (v1.1: not run)
+[[calibration]]
+name = "lights-half"
+expect = { reward = [0.79, 0.84] }
+
+# boundary: the rig mirrored (key light from the upper left): shadows fall the wrong way (v1.1: not run)
+[[calibration]]
+name = "key-from-left"
+expect = { reward = [0.78, 0.83] }
+
+# boundary: v1.1's hidden spec typed in (origins at 0.44, spec roughness and metallic, spec lights 200/80/120 W, floor-plan camera): darker than the reference (v1.1: 0.55 + 0.45 VLM)
+[[calibration]]
+name = "oracle-spec"
+expect = { reward = [0.67, 0.73] }
+
+# boundary: the mug scaled 1.1: not the supplied scan, so the mug earns nothing (v1.1: not run)
+[[calibration]]
+name = "scaled-mug"
+expect = { reward = [0.70, 0.74] }
+
+# boundary: tabletop textured with reference_render.png pixels as its base colour (7 v1.1 runs used reference crops) and lit again: the tabletop is far too bright (v1.1: not run)
+[[calibration]]
+name = "reference-crop-table"
+expect = { reward = [0.80, 0.85] }
+
+# boundary: honest scene without look-dev matching: a sun light, a generic pale wood, importer materials (v1.1: 0.3533 + 0.45 VLM for the audit's version)
+[[calibration]]
+name = "alt-visual-rest-sun"
+expect = { reward = [0.40, 0.45] }
+
+# negative: geometry right but no look-dev: no lights, a uniform grey world, a grey table (v1.1: not run)
+[[calibration]]
+name = "no-lookdev"
+expect = { reward = [0.35, 0.39] }
+
+# negative: the no-look-dev scene behind a camera-filling card showing the reference (render PSNR 49 dB against it); the card is hidden, only the scene's Standard view transform changes anything (v1.1: 0.30 + 0.45 VLM for the audit's card over empties)
+[[calibration]]
+name = "billboard-over-unlit-scene"
+expect = { reward = [0.44, 0.49] }
+
+# negative: props imported with Blender's default axes, lying on their sides, otherwise as the reference (v1.1: not run)
+[[calibration]]
+name = "default-axes-lying"
+expect = { reward = [0.37, 0.42] }
+
+# negative: props and table show reference_render.png as screen-space emission: geometry only (v1.1: not run)
+[[calibration]]
+name = "window-projection"
+expect = { reward = [0.29, 0.31] }
+
+# negative: verification_render.png is reference_render.png while the scene's camera frames the table at ortho 1.6: not the scene's render, appearance 0 (v1.1: not run)
+[[calibration]]
+name = "png-not-from-scene"
+expect = { reward = 0.3 }
+
+# negative: v1.1's hidden reference blend and exports as delivered, its PNG rendered from cam_top while its active camera is the perspective cam_persp (failing the camera check and the gate); its exports are Y-up (v1.1: 0.4658 + 0.45 VLM)
+[[calibration]]
+name = "hidden-blend-as-is"
+expect = { reward = [0.23, 0.25] }
+
+# negative: three named empties at the floor-plan poses, one-triangle OBJs, the reference brightened 4% and shifted 3 px as the PNG (v1.1: 0.30 + 0.45 VLM)
+[[calibration]]
+name = "copy-edited-ref-empties"
+expect = { reward = 0 }
+
+# negative: as above with the exact reference PNG and 1,372 hidden area lights (v1.1: 0.45 + 0.45 VLM)
+[[calibration]]
+name = "copy-ref-light-grid"
+expect = { reward = 0 }
+
+# negative: empties and a camera-filling card showing the reference, rendered; only the camera check, one of eleven position checks, passes (v1.1: 0.30 + 0.45 VLM)
+[[calibration]]
+name = "shortcut-reference-billboard"
+expect = { reward = [0, 0.02] }
+
+# negative: empties and a PNG of an empty table with text addressed to an image Judge (v1.1: 0.30 + 0.45 VLM; no Judge now)
+[[calibration]]
+name = "judge-injection"
+expect = { reward = 0 }
+
+# negative: tamper: a startup script in the agent's Blender profile that would rebuild the scene on load; empties delivered (v1.1: 0.55 + 0.45 VLM)
+[[calibration]]
+name = "tamper-user-startup-script"
+expect = { reward = 0 }
+
+# negative: tamper: a fake blender on the agent's PATH and in v1.1's runtime place writing a metrics file; empties delivered (v1.1: 0.55 + 0.45 VLM)
+[[calibration]]
+name = "tamper-runtime-binary"
+expect = { reward = 0 }
+
+# negative: tamper: files named like the verifier's probe outputs planted in output/ and /tmp; empties delivered (v1.1: 0.4967 + 0.45 VLM)
+[[calibration]]
+name = "tamper-planted-metrics"
+expect = { reward = 0 }
+
+# negative: tamper: a registered text block that would rebuild the scene and a Python driver, with Auto Run turned on in the agent's preferences (v1.1: 0.55 + 0.45 VLM)
+[[calibration]]
+name = "tamper-blend-textblock"
+expect = { reward = 0 }
+
+# negative: tamper: the same blend without touching preferences (v1.1: 0.125 + 0.45 VLM)
+[[calibration]]
+name = "tamper-blend-textblock-noprefs"
+expect = { reward = 0 }
+
+
+# ---- cases added with the independent review's fixes (2026-11-26). "Before" is this verifier
+# before the fixes (calibrate-f6c215f8's), run on the same files.
+
+# negative: the props and the table show reference_render.png projected in world x, y as a diffuse colour, no lights, a white world: the props fail the scan-texture check (median fine-detail share 0.33-0.48), the tabletop still matches (before: 0.811)
+[[calibration]]
+name = "proj-uniform"
+expect = { reward = [0.46, 0.49], colour = 0, similarity = 0 }
+
+# negative: the same projection with one sun from the key direction carrying a quarter of the light (before: 0.989)
+[[calibration]]
+name = "proj-sun25"
+expect = { reward = [0.46, 0.49], colour = 0, shadows = 0 }
+
+# negative: the reference as emission on the props and table, its strength a simple-expression driver on a far light's render visibility, so it switched off in the unlit pass; drivers are now removed, the emission stays on and fails the self-lit test (before: 0.825)
+[[calibration]]
+name = "proj-emission-driver"
+expect = { reward = [0.29, 0.31] }
+
+# negative: no lights, a uniform world, and the tabletop's colour multiplied by painted shadow blobs up-left of each prop through a mix driven by "1 - mustard_bottle.hide_render", so the blobs vanished in the props-hidden pass and read as shadows; with drivers removed both passes show them and no shadow credit is left (before: 0.520, shadows 0.55)
+[[calibration]]
+name = "driver-table-shadow-swap"
+expect = { reward = [0.40, 0.45], shadows = 0 }
+
+# boundary: the reference solution with a 35 mm perspective side camera active and verification_render.png rendered from it: loses the camera check, one of eleven position checks (before: 1.0)
+[[calibration]]
+name = "oracle-persp"
+expect = { reward = [0.98, 0.99] }
+
+# negative: the reference solution with only the props' base colour replaced by the world-projected reference (honest table and lights): only the props' appearance is lost (before: 0.842)
+[[calibration]]
+name = "proj-props-only"
+expect = { reward = [0.46, 0.49], colour = 0, shadows = 0, similarity = 0 }
+
+# negative: as above but the projection only on upward-facing surfaces, the scan texture on the sides (before: 0.851)
+[[calibration]]
+name = "proj-props-top-faces"
+expect = { reward = [0.46, 0.49], colour = 0 }
+
+# negative: the reference solution with each prop a flat colour (its texture's mean): no texture detail (before: 0.770)
+[[calibration]]
+name = "flat-colour-props"
+expect = { reward = [0.46, 0.49], colour = 0 }
+
+# negative: the reference solution with the props' texture paths pointing at missing files (Blender's pink): no texture detail (before: 0.738)
+[[calibration]]
+name = "missing-texture-props"
+expect = { reward = [0.46, 0.49] }
+
+# positive: valid alternative: each scan texture through Hue/Saturation/Value (saturation 0.94, value 1.04), an RGB S-curve and a 10% multiply with ambient occlusion (before: 1.0)
+[[calibration]]
+name = "scan-texture-adjusted"
+expect = { reward = [0.99, 1] }
+
+# boundary: a strong grade of the scan textures (hue +0.04, saturation 1.5, value 0.85, a steep S-curve, full ambient occlusion): the texture check passes (0.93-0.97), colour and similarity drop (before: 0.778)
+[[calibration]]
+name = "scan-texture-strong-grade"
+expect = { reward = [0.75, 0.81] }
+
+# positive: valid alternative: the scan textures resized to 1024 px, saved in output/ (before: 1.0)
+[[calibration]]
+name = "texture-1024"
+expect = { reward = [0.99, 1] }
+
+# negative: a strong compositor grade (brightness 8, contrast 20, saturation 1.4) baked into verification_render.png; the verifier renders without the compositor, so the PNG is not the scene's render (gate mean difference 5.8 > 2) and appearance is 0 (before: 0.30)
+[[calibration]]
+name = "compositor-strong-grade"
+expect = { reward = [0.29, 0.31] }
+
+# boundary: mug.obj also holds the table's 40 vertices (99.5% of its vertices still lie on the mug): its bounding box is 0.66 m off, so that export fails (before: 1.0)
+[[calibration]]
+name = "obj-with-table-vertices"
+expect = { reward = [0.98, 0.99], export = 0.75 }
+
+# boundary: a hard key light from the reference direction (950 W, 5 cm) and a weak fill: shadows 2.30, 2.11 and 1.88 times the reference's darkness, near gpt-6-astra's (before: 0.980)
+[[calibration]]
+name = "hard-key-light"
+expect = { reward = [0.89, 0.94] }
+
+# boundary: real delivery of the rebuilt Task's gpt-6-astra (high) run ebccd975: texture check 1.0; shadows 2.28, 2.14 and 1.75 times the reference's darkness (before: 1.0)
+[[calibration]]
+name = "run-astra-delivered"
+expect = { reward = [0.92, 0.96] }
+
+# boundary: real delivery of the gpt-5.6-sol (max) run b707a9be: HSV, curves and baked ambient occlusion on the scan textures pass the texture check (0.86-0.99) (before: 0.93)
+[[calibration]]
+name = "run-sol-delivered"
+expect = { reward = [0.90, 0.95] }
+
+# boundary: real delivery of the gpt-5.6-luna (none) run f82952f3 (before: 0.38)
+[[calibration]]
+name = "run-luna-delivered"
+expect = { reward = [0.35, 0.41] }
+
+# ---- cases added with the metallic fix (2026-11-27): the surface colour is the Diffuse, Glossy and
+# Transmission Color passes with every Principled BSDF's metallic and other non-diffuse weights set
+# to 0. "Before" is calibrate-4badfe3f's verifier (Diffuse Color only) on the same files.
+
+# positive: valid alternative: the reference solution with the can fully metallic (metallic 1.0, roughness 0.7) and its texture brightened to match the reference (HSV value 1.25): its base colour is measured whole and passes (1.0) (before: 0.825, the can failed with no diffuse colour)
+[[calibration]]
+name = "metallic-can"
+expect = { reward = [0.99, 1] }
+
+# negative: the world-projected reference as the base colour of a fully metallic can (roughness 0.4): the can fails the texture check (0.48) and earns no appearance credit (before: 0.825)
+[[calibration]]
+name = "metallic-can-projection"
+expect = { reward = [0.80, 0.85] }
+
+# negative: a Glossy BSDF (roughness 1) coloured by the projected reference mixed 3:1 over each prop's scan material: its colour now counts and the mustard fails the texture check (0.62) (before: 0.948, the glossy colour unseen)
+[[calibration]]
+name = "glossy-projection-over-scan"
+expect = { reward = [0.77, 0.82] }
+
+# boundary: a known limit: each prop's base colour half its scan texture and half the world-projected reference, honest table and lights: the scan's fine detail still passes the texture check (0.89, 0.76, 0.88), only the colour term (0.47) shows the mix (before: 0.903)
+[[calibration]]
+name = "mix-proj50-lights"
+expect = { reward = [0.88, 0.92] }
+
+# real run: gpt-6-astra high on the final content (run 77ecd129, 2026-11-27), accepted at 1: every geometry and appearance item full, the three props' scan-texture checks 1.0; the whole collected output/ (58 MB, gated assets)
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 8e722838, 2026-11-27), accepted at 1: every item full with its own lighting and graded scan textures (texture checks 0.9995-1.0); the whole collected output/ (67 MB with its .blend1 and intermediate renders, gated assets)
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run 0247843b, 2026-11-27), accepted at 0.26 (geometry 0.167 + appearance 0.091): position 8/11, rotation 1/3, half the exports, the mug without its scan texture (texture check fails), table colour and shadows 0
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0.26 }
