@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export KUBECONFIG=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/.kube/config
+if [[ ! -x /opt/kubectl-1.29.0/bin/kubectl ]]; then
+  echo "Missing kubectl at /opt/kubectl-1.29.0/bin/kubectl." >&2
+  exit 1
+fi
+mkdir -p "$(dirname "$KUBECONFIG")"
+exec /opt/kubectl-1.29.0/bin/kubectl "$@"

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export KUBECONFIG=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/.kube/config
+export HELM_CACHE_HOME=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/helm/cache
+export HELM_CONFIG_HOME=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/helm/config
+export HELM_DATA_HOME=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/helm/data
+if [[ ! -x /opt/helm-3.14.0/bin/helm ]]; then
+  echo "Missing Helm at /opt/helm-3.14.0/bin/helm." >&2
+  exit 1
+fi
+mkdir -p "$HELM_CACHE_HOME" "$HELM_CONFIG_HOME" "$HELM_DATA_HOME" "$(dirname "$KUBECONFIG")"
+exec /opt/helm-3.14.0/bin/helm "$@"

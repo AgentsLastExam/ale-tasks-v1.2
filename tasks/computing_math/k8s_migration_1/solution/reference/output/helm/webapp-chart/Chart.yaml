@@ -1,0 +1,6 @@
+apiVersion: v2
+name: webapp
+description: A 3-tier web application (React + Flask + PostgreSQL) Helm chart
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

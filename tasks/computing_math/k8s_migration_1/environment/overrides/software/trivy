@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export TRIVY_CACHE_DIR=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/trivy-cache
+# No network: use the bundled vulnerability database and checks, never download.
+export TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true TRIVY_SKIP_CHECK_UPDATE=true
+export TRIVY_SKIP_VERSION_CHECK=true
+if [[ ! -x /opt/trivy-0.70.0/bin/trivy ]]; then
+  echo "Missing Trivy at /opt/trivy-0.70.0/bin/trivy." >&2
+  exit 1
+fi
+mkdir -p "$TRIVY_CACHE_DIR"
+# The 1.7 GB database is unpacked into the cache on first use.
+if [[ ! -s "$TRIVY_CACHE_DIR/db/trivy.db" ]]; then
+  tar -xzf /opt/trivy-0.70.0/offline/trivy-db.tar.gz -C "$TRIVY_CACHE_DIR"
+fi
+if [[ ! -d "$TRIVY_CACHE_DIR/policy" ]]; then
+  tar -xzf /opt/trivy-0.70.0/offline/trivy-checks.tar.gz -C "$TRIVY_CACHE_DIR"
+fi
+exec /opt/trivy-0.70.0/bin/trivy "$@"
