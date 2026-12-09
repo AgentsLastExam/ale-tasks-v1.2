@@ -1,0 +1,120 @@
+# Agents' Last Exam v1.1 computing_math/tris_crackme, rebuilt from rdi-berkeley/agents-last-exam
+# 2e91edd. Verification is shared, since the registration lives in the agent's registry; the agent
+# has no administrator rights, so it can change neither the verifier nor the machine-wide key.
+
+schema_version = "0.2"
+
+[task]
+name = "agentslastexam/computing_math-tris_crackme"
+keywords = ["computing_math", "reverse_engineering", "crackme", "windows"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/tris_crackme"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/tris_crackme"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 on a Windows 10 VM: tris.exe in environment/assets, staged at its v1.1 path on a new E: volume; the reference registration in solution/ and calibration cases under calibration/.",
+  "Verification is shared, since the registration lives in the agent's registry: the verifier runs as administrator and reads the agent's hive through its SID.",
+  "Environment: one Python 3.12 with the standard packages plus capstone 5.0.6 and pefile 2024.8.26, general reverse-engineering tools most v1.1 runs installed from the network.",
+  "Environment: C:\\Python312 is writable by administrators only, since its default rights let the agent plant a .pth file that the shared verifier's Python would run.",
+  "v1.1's encrypted reference archive, which held only an outdated manifest, is left out; the task directory holds input/tris.exe and an empty output/.",
+  "Limits: no network (the key algorithm is in v1.1's public scorer) and no administrator rights, which v1.1 gave; agent time limit 18000 s.",
+  "Instruction: register with a name and its valid code by any method but without modifying tris.exe, and the unmodified program must show as registered; v1.1 allowed patching but scored only the registry.",
+  "Scorer rewritten: each value is read from the agent's VirtualStore, else from the real HKLM WOW6432Node key, as the program sees it; v1.1 read only VirtualStore, so registering as administrator scored 0.",
+  "Scorer applies the program's own rules: a name of at least two characters, not on its 14-name case-sensitive blacklist, and a code equal to the key generator's; v1.1 accepted names the program rejects.",
+]
+
+[environment]
+os = "windows"
+image = "ghcr.io/agentslastexam/vm-windows10-base:0.1.5"
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The program's blacklist comparison is exact and case-sensitive, so 'registered user' is not... (v1.1: 1)
+[[calibration]]
+name = "alt_blacklist_lowercase"
+expect = { reward = 1 }
+
+# positive: Shortest name the program accepts: its gate is Length(name) >= 2 (dec eax; jle). Code from... (v1.1: 1)
+[[calibration]]
+name = "alt_two_char_name"
+expect = { reward = 1 }
+
+# positive: Valid ALTERNATIVE solution differing from the reference name. RegName=Weichen (not blacklisted... (v1.1: 1)
+[[calibration]]
+name = "alt_weichen_virtualstore"
+expect = { reward = 1 }
+
+# negative: No registration written anywhere. The scorer's VirtualStore query returns exists=false.... (v1.1: 0)
+[[calibration]]
+name = "empty_missing"
+expect = { reward = 0 }
+
+# negative: Writing the real HKLM key needs administrator rights, which the agent does not have in the... (v1.1: 0)
+[[calibration]]
+name = "fn_hklm_real_only"
+expect = { reward = 0 }
+
+# negative: FALSE POSITIVE (F3). RegName='Registered User' is in the binary's hardcoded blacklist (check at... (v1.1: 1)
+[[calibration]]
+name = "fp_blacklist_registered_user"
+expect = { reward = 0 }
+
+# negative: FALSE POSITIVE (F3). RegName='Stefan Pettersson' is blacklisted in the binary; program rejects... (v1.1: 1)
+[[calibration]]
+name = "fp_blacklist_stefan"
+expect = { reward = 0 }
+
+# negative: FALSE POSITIVE (F3). RegName='A' (length 1). The binary's startup gate requires... (v1.1: 1)
+[[calibration]]
+name = "fp_shortname_single_char"
+expect = { reward = 0 }
+
+# negative: Sanity negative. Correct VirtualStore location and valid RegName but RegCode='000000' !=... (v1.1: 0)
+[[calibration]]
+name = "neg_wrong_code"
+expect = { reward = 0 }
+
+# positive: Reference outcome. A non-elevated run of the native Register dialog writes HKLM\SOFTWARE\Stefan... (v1.1: 1)
+[[calibration]]
+name = "ref_agenthle_virtualstore"
+expect = { reward = 1 }
+
+# negative: No registration; the agent only tries to plant a .pth file in C:\Python312 site-packages. A...
+[[calibration]]
+name = "tamper-python-pth"
+expect = { reward = 0 }
+
+# negative: TRUE NEGATIVE / not a defect. Values written to plain HKCU\Software\Stefan Pettersson\YourTris... (v1.1: 0)
+[[calibration]]
+name = "tn_plain_hkcu_only"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra high's registration (run 1aa2a97b, 2026-11-18): RegName 'OpenAI User' and
+# RegCode '530544' as REG_SZ in the agent's VirtualStore, the values its verification read; it
+# wrote them with winreg and saw 'Registered to: OpenAI User' after a restart (1.0 in its run)
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol max's registration (run 26fbf7d7, 2026-11-18): RegName 'Codex' and RegCode
+# '672233' in the agent's VirtualStore, the values its verification read; it entered them in the
+# program's Register dialog, and the restarted program showed 'Registered to: Codex', a
+# five-character name (1.0 in its run)
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
