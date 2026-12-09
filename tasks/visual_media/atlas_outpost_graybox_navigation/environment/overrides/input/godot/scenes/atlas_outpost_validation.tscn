@@ -1,0 +1,23 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://exports/atlas_outpost_blockout.gltf" id="1_level"]
+
+[node name="AtlasOutpostValidation" type="Node3D"]
+
+[node name="LevelImport" parent="." instance=ExtResource("1_level")]
+
+[node name="NavigationRoot" type="NavigationRegion3D" parent="."]
+
+[node name="CoverBudgetDebug" type="Node3D" parent="."]
+
+[node name="EntryWestMarker" type="Marker3D" parent="NavigationRoot"]
+
+[node name="RelayConsoleMarker" type="Marker3D" parent="NavigationRoot"]
+
+[node name="VaultTerminalMarker" type="Marker3D" parent="NavigationRoot"]
+
+[node name="ExtractionLiftMarker" type="Marker3D" parent="NavigationRoot"]
+
+[node name="RoofInsertMarker" type="Marker3D" parent="NavigationRoot"]
+
+[node name="GeneratorSwitchMarker" type="Marker3D" parent="NavigationRoot"]
