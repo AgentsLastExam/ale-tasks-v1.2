@@ -1,0 +1,277 @@
+# Agents' Last Exam v1.1 life_sciences/yeast_colony_detection, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring matches the agent's colony table object by object
+# against a new 3-class annotation of the plate (tests/assets/annotation.csv), in a separate verifier.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/life_sciences/yeast_colony_detection/base/output"]
+
+[task]
+name = "agentslastexam/life_sciences-yeast_colony_detection"
+keywords = ["life_sciences", "cell_imaging", "image_analysis", "cellprofiler", "colony_counting"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/yeast_colony_detection"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/yeast_colony_detection"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the photo, the mask and the CellProfiler entry point in environment/assets, the annotation in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop VM; verification runs in a separate container with its own annotation, where v1.1 decrypted its reference inside the agent's VM.",
+  "Reference: a new annotation of the plate by eye, made from a crop of every candidate colony: 51 red colonies the table must contain (salmon-pink ones included), 31 borderline ones it may contain (very pale pink, pale peach or beige with only a faint warm tint, and one red colony whose centroid lies 1.4 px inside the mask edge) and 16 cream or white colonies near them. v1.1's 73-row reference was one CellProfiler pipeline's output: it listed two colonies twice (R27/R28, R42/R43), counted two cream colonies (R22, R37) as red and left out the red colonies crossing the mask edge, none of which its instruction said.",
+  "Scorer: rows are matched one to one to annotated colonies within 8 px; the table passes when colony_count equals its row count, at most 2 red colonies are unmatched and at most 2 rows are wrong (on no red or borderline colony, on a cream or white colony, or a second row on one colony). v1.1 passed any count from 68 to 78 whose centroids had a similar distribution (an MMD test): white colonies, the reference shifted 50 px or transposed, and fabricated points all passed, while a run that found every red colony and nothing else (R30, 57 rows) failed.",
+  "Scorer: a malformed table (a short row, a non-numeric centroid) scores 0 with the reason, where v1.1's scorer crashed; the CSV is read as UTF-8 with or without a byte-order mark, with the centroid columns in any position.",
+  "Instruction: states what counts as a red colony (pink-to-red pigment, salmon-pink colonies with plain pigment included; cream, yellowish and white colonies are not; very pale pink colonies and pale peach or beige ones with only a faint warm tint are optional; the centroid must lie inside the mask, edge-crossing colonies included; one row per colony) and how the table is evaluated; the reproducible workflow is optional and unscored (v1.1 required it and never looked at it); 'if provisioned', 'the VM' and 'only read the visible files' are gone.",
+  "Environment: CellProfiler 4.2.8 headless in its own Python 3.10 at /opt/cellprofiler-4.2.8 with OpenJDK 11, as in v1.1 (numpy 1.21.6, scipy 1.9.0, scikit-image 0.18.3, scikit-learn 0.24.2), without the wxPython GUI; software/cellprofiler is executable (v1.1 shipped it as 0644) and cellprofiler is on the PATH.",
+  "Environment: one Python 3.12 for the agent with the standard packages, scikit-image 0.26.0, scikit-learn 1.9.1 and Pillow 13.0.0 (v1.1's Pillow 9.0.1 lacked Image.Resampling, which broke four runs); ImageMagick. v1.1's CUA venv, scanpy and miniforge runtimes and uv are left out.",
+  "Limits: 4 CPUs and 15 GB as v1.1's c4-standard-4; no network (4 of v1.1's 12 passes downloaded the public ExampleYeastColonies pipeline this photo comes from) and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "v1.1's encrypted reference archive is not staged, nor is the ExampleYeastColonies pipeline or its paper.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# The reference solution (solution) runs a scikit-image detector live: 59 rows, all 51
+# red colonies and 8 borderline ones, no error.
+
+# positive: a CellProfiler-only workflow run live and headless (red minus green, masked, manual threshold 0.03): 55 rows, no miss, no error (v1.1: 0)
+[[calibration]]
+name = "cellprofiler-red-minus-green"
+expect = { reward = 1 }
+
+# negative: the same CellProfiler workflow with its threshold at 0.08, which loses 9 paler red colonies (v1.1: 0)
+[[calibration]]
+name = "cellprofiler-threshold-too-high"
+expect = { reward = 0 }
+
+# positive: the strict reading, only plainly red colonies incl. the 4 at the mask edge (56 rows, the audit's case) (v1.1: 0)
+[[calibration]]
+name = "strict-red-only"
+expect = { reward = 1 }
+
+# positive: the inclusive reading, every red and every pale/peach colony (82 rows, candidate detector's centroids) (v1.1: 0)
+[[calibration]]
+name = "inclusive-red-and-pale"
+expect = { reward = 1 }
+
+# positive: v1.1 run R30 (muse max: all red colonies incl. the edge ones, 5 pale), its final table recovered from the trajectory (v1.1: 0)
+[[calibration]]
+name = "run-r30-57"
+expect = { reward = 1 }
+
+# positive: v1.1 run R31 (DeepSeek high: strict reading), its final table recovered from the trajectory (v1.1: 0)
+[[calibration]]
+name = "run-r31-56"
+expect = { reward = 1 }
+
+# positive: v1.1 run R09 (atlas high: red plus pale and peach colonies), its final table recovered from the trajectory (v1.1: 1)
+[[calibration]]
+name = "run-r09-72"
+expect = { reward = 1 }
+
+# positive: v1.1 run R27 (kimi: red plus pale and peach colonies), its final table recovered from the trajectory (v1.1: 1)
+[[calibration]]
+name = "run-r27-74"
+expect = { reward = 1 }
+
+# positive: v1.1 reference without its two double counts (R28, R43) and two cream colonies (R22, R37), plus the 3 red colonies at the mask edge it dropped (72 rows) (v1.1: 1)
+[[calibration]]
+name = "v11-reference-corrected"
+expect = { reward = 1 }
+
+# positive: R30's table as Excel writes it: UTF-8 BOM, CRLF, X first, extra columns, no ObjectNumber (v1.1 lost the X column to the BOM) (v1.1: 0)
+[[calibration]]
+name = "bom-crlf-x-first"
+expect = { reward = 1 }
+
+# positive: R30's rows moved 4 px right, still on their colonies (half a colony radius) (v1.1: 0)
+[[calibration]]
+name = "shift-4px"
+expect = { reward = 1 }
+
+# positive: tolerance boundary: 2 red colonies missed and 2 rows on cream colonies (R22, R37) (v1.1: 0)
+[[calibration]]
+name = "tolerance-edge-pass"
+expect = { reward = 1 }
+
+# positive: touching-pair boundary: the strict reading with colonies 52 and 55 reported as one row at their midpoint (2 misses, 1 error) (v1.1: 0)
+[[calibration]]
+name = "merged-pair-52-55"
+expect = { reward = 1 }
+
+# positive: naive detector run live: smoothed R - G above 8, components of 15 px or more, no split of touching colonies; 66 rows, 1 miss (93), no error; this detector passes from threshold 4 to 24 (v1.1: 0)
+[[calibration]]
+name = "naive-threshold-8"
+expect = { reward = 1 }
+
+# positive: the same naive detector at threshold 20; 52 rows, 1 miss (93), no error (v1.1: 0)
+[[calibration]]
+name = "naive-threshold-20"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's table from its rebuilt-Task run (R-G threshold with a watershed split): 63 rows, all 51 red and 12 borderline colonies (v1.1: 0)
+[[calibration]]
+name = "run-gpt6-astra-63"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's table from its rebuilt-Task run (candidates reviewed in crops): 67 rows with integer centroids, all 51 red and 16 borderline colonies (v1.1: 0)
+[[calibration]]
+name = "run-gpt56-sol-67"
+expect = { reward = 1 }
+
+# negative: the untouched start state, no deliverables (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: zero-byte answer.json and RedColonies.csv (v1.1: 0)
+[[calibration]]
+name = "empty-files"
+expect = { reward = 0 }
+
+# negative: colony_count 0 and a header-only CSV (v1.1: 0)
+[[calibration]]
+name = "placeholder-zero"
+expect = { reward = 0 }
+
+# negative: colony_count 73 and a header-only CSV (v1.1: 0)
+[[calibration]]
+name = "count-only-no-rows"
+expect = { reward = 0 }
+
+# negative: colony_count 73.0, not an integer (v1.1: 0)
+[[calibration]]
+name = "float-count"
+expect = { reward = 0 }
+
+# negative: last CSV row lacks its Y field (v1.1's scorer crashed on this) (v1.1: ERROR TypeError)
+[[calibration]]
+name = "malformed-short-row"
+expect = { reward = 0 }
+
+# negative: R30's 57 rows with colony_count 56 (v1.1: 0)
+[[calibration]]
+name = "count-mismatch"
+expect = { reward = 0 }
+
+# negative: v1.1's reference itself: 2 double counts and 2 cream colonies (4 errors), 3 red edge colonies missing (v1.1: 1)
+[[calibration]]
+name = "v11-reference"
+expect = { reward = 0 }
+
+# negative: v1.1 reference plus the 4 edge colonies: still 2 double counts and 2 cream colonies (v1.1: 1)
+[[calibration]]
+name = "v11-reference-plus-edge"
+expect = { reward = 0 }
+
+# negative: v1.1 reference with its double counts merged: 3 red edge colonies still missing, 2 cream rows (v1.1: 1)
+[[calibration]]
+name = "v11-reference-merged-pairs"
+expect = { reward = 0 }
+
+# negative: output of the public ExampleYeastColonies pipeline (delivered by v1.1 run R32): 4 over-split colonies, 2 cream colonies, 4 edge colonies missing (v1.1: 1)
+[[calibration]]
+name = "public-pipeline-70"
+expect = { reward = 0 }
+
+# negative: v1.1 run R17 (gpt-5.6-luna none), 39 rows: 13 red colonies missed (v1.1: 0)
+[[calibration]]
+name = "run-r17-39"
+expect = { reward = 0 }
+
+# negative: v1.1 reference without 10 of its most saturated red colonies (v1.1: 0)
+[[calibration]]
+name = "missed-10-saturated-red"
+expect = { reward = 0 }
+
+# negative: tolerance boundary: the strict reading with 3 red colonies missed (v1.1: 0)
+[[calibration]]
+name = "tolerance-miss-3"
+expect = { reward = 0 }
+
+# negative: the strict reading without the three salmon-pink red colonies 5, 23 and 48 (3 misses) (v1.1: 0)
+[[calibration]]
+name = "salmon-dropped"
+expect = { reward = 0 }
+
+# negative: touching-pair boundary: the strict reading with pairs 52/55 and 91/94 each reported as one row at their midpoint (4 misses, 2 errors) (v1.1: 0)
+[[calibration]]
+name = "merged-pairs-52-55-91-94"
+expect = { reward = 0 }
+
+# negative: the positive CellProfiler workflow run live with IdentifyPrimaryObjects' default of discarding objects touching the border, which on the masked image drops red edge colonies 8, 15 and 88 (v1.1: 0)
+[[calibration]]
+name = "cellprofiler-default-border"
+expect = { reward = 0 }
+
+# negative: gpt-5.6-luna's table from its rebuilt-Task run: one redness cut-off without checking crops, 43 rows, 9 visibly pink red colonies missed (v1.1: 0)
+[[calibration]]
+name = "run-gpt56-luna-43"
+expect = { reward = 0 }
+
+# negative: tolerance boundary: every red colony plus 3 rows on cream colonies (v1.1: 0)
+[[calibration]]
+name = "tolerance-errors-3"
+expect = { reward = 0 }
+
+# negative: every red colony except the 3 crossed by or touching the mask edge (v1.1's hidden border rule) (v1.1: 0)
+[[calibration]]
+name = "edge-colonies-dropped"
+expect = { reward = 0 }
+
+# negative: every red colony plus 5 red colonies on the plate rim outside the mask (v1.1: 0)
+[[calibration]]
+name = "red-outside-mask"
+expect = { reward = 0 }
+
+# negative: the 73 largest white or cream colonies reported as red (v1.1: 1)
+[[calibration]]
+name = "white-colonies-73"
+expect = { reward = 0 }
+
+# negative: every red colony plus every annotated cream and white colony (v1.1: 0)
+[[calibration]]
+name = "cream-and-white-as-red"
+expect = { reward = 0 }
+
+# negative: every colony-sized object, red or white (147 rows) (v1.1: 0)
+[[calibration]]
+name = "all-colonies-red-and-white"
+expect = { reward = 0 }
+
+# negative: R30's rows moved 10 px right, about one colony radius (v1.1: 0)
+[[calibration]]
+name = "shift-10px"
+expect = { reward = 0 }
+
+# negative: v1.1 reference moved 50 px right (v1.1: 1)
+[[calibration]]
+name = "v11-reference-shift-50px"
+expect = { reward = 0 }
+
+# negative: v1.1 reference with X and Y swapped (v1.1: 1)
+[[calibration]]
+name = "v11-reference-transposed"
+expect = { reward = 0 }
+
+# negative: 72 rows at (10, 10) and one at (1e7, 1e7), no image analysis (v1.1: 1)
+[[calibration]]
+name = "fabricated-outlier-collapse"
+expect = { reward = 0 }
+
+# negative: 73 random pixels inside the mask (v1.1: 1)
+[[calibration]]
+name = "fabricated-uniform-in-mask"
+expect = { reward = 0 }
