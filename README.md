@@ -33,12 +33,12 @@ tasks/<domain>/<task>/
 
 Large files live in `assets/` directories: `environment/assets/`, `tests/assets/`,
 `solution/assets/` and `calibration/<case>/assets/`. Git ignores them; the gated Hugging Face
-dataset [`agents-last-exam/ale-tasks-152`](https://huggingface.co/datasets/agents-last-exam/ale-tasks-152)
+dataset [`agents-last-exam/ale-tasks-v1.2`](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2)
 holds them under the same paths. Request access on its page, then pull them from an Orbit
 checkout whose `.env` sets `ORBIT_HF_TOKEN`:
 
 ```bash
-uv run orbit assets pull /path/to/ale-tasks-152
+uv run orbit assets pull /path/to/ale-tasks-v1.2
 ```
 
 ## Commands
@@ -46,9 +46,9 @@ uv run orbit assets pull /path/to/ale-tasks-152
 From an Orbit checkout:
 
 ```bash
-uv run orbit lint /path/to/ale-tasks-152
-uv run orbit calibrate /path/to/ale-tasks-152/tasks/<domain>/<task>
-uv run orbit run /path/to/ale-tasks-152/tasks/<domain>/<task> --agent <harness> --model <model>
+uv run orbit lint /path/to/ale-tasks-v1.2
+uv run orbit calibrate /path/to/ale-tasks-v1.2/tasks/<domain>/<task>
+uv run orbit run /path/to/ale-tasks-v1.2/tasks/<domain>/<task> --agent <harness> --model <model>
 ```
 
 With Orbit checked out beside this repository as `../orbit`, `just lint`, `just calibrate` and
