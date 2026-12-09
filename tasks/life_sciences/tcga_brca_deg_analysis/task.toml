@@ -1,0 +1,367 @@
+# Agents' Last Exam v1.1 life_sciences/tcga_brca_deg_analysis, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier scores the seven deliverables against
+# v1.1's gold tables and its own copy of the inputs (tests/assets), and the run's LLM Judge looks at
+# the two plots; the reference solution (solution/solve.py) runs the analysis live.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/sample_summary.txt",
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/pca_plot.png",
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/deg_results_all.csv",
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/deg_results_significant.csv",
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/volcano_plot.png",
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/benchmark_summary.csv",
+  "/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/output/run_manifest.json",
+]
+
+[task]
+name = "agentslastexam/life_sciences-tcga_brca_deg_analysis"
+keywords = ["life_sciences", "genomics", "differential_expression", "tcga"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/tcga_brca_deg_analysis"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/tcga_brca_deg_analysis"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the v1.1 data release's input/ in environment/assets (without input/runtime_env/.venv), the corrected briefs and software/README.txt in environment/overrides, the gold tables, the benchmark panel and copies of the two input matrices in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop VM: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network, no sudo, agent time limit 18000 s (what v1.1's runs had; its card says 7200 s). OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS and LOKY_MAX_CPU_COUNT are 4, and the instruction states the machine and that os.cpu_count() reports the host's CPUs.",
+  "Environment: one Python 3.12 with input/runtime_env/uv.lock's branch for Python >= 3.11 preinstalled (numpy 2.4.6, pandas 3.0.3, scipy 1.17.1, statsmodels 0.14.6, matplotlib 3.11.0, scikit-learn 1.9.0, seaborn 0.13.2 and their locked dependencies); pyproject.toml, uv.lock and requirements.txt stay visible. v1.1 told the agent to run uv sync or pip install, which need the network (uv also wrote a .venv into input/), shipped a 361 MB input/runtime_env/.venv pointing at a Python the image lacks, and its default python lacked scipy; no uv is installed.",
+  "Instruction: 'Recommended setup' (uv sync or pip install) becomes the preinstalled packages and the machine's resources, one sentence says which outputs are checked against the inputs and that both plots are looked at, and it ends with the v1.1 runner's three closing sentences.",
+  "task_description.txt and resource_requirements.txt say the packages are preinstalled instead of 'pip install -r requirements.txt'; software/README.txt is rewritten without v1.1's REMOTE_OUTPUT_DIR harness path.",
+  "output_requirements.txt states what the verifier checks: regular UTF-8 files, a row for every gene that passes the filter (v1.1 said >= 15,000 rows and checked 18,000), the two-sided Welch p and its BH adjustment written with at least 3 significant digits, the significant table as exactly the genes meeting both thresholds, PNGs of at least 400x300, benchmark values as fractions, and what the manifest's dataset, comparison, sample counts and total_genes_tested hold.",
+  "No answer material in the image: v1.1's reference.7z, the decrypted reference, the submitter's evaluator and the task-root run_analysis.py that v1.1's August images had are absent, which a build-time find enforces.",
+  "Verification runs in a separate verifier over the seven collected deliverables, with the gold tables, the panel and the input copies from tests/assets; v1.1 decrypted its reference into the agent's VM before scoring and read the outputs through links. A link, FIFO or other non-regular file is not a deliverable, and any unreadable or unparseable deliverable scores 0 with the reason instead of raising.",
+  "Scorer, sample counts: the manifest must give tumor_samples 1097 and normal_samples 114 (an integer or a numeric string) and both numbers must appear in sample_summary.txt, thousands separators allowed; v1.1's line heuristic read 'Up-regulated in tumor: 1416' as the tumor count, which caused all four of its zero scores.",
+  "Scorer, statistics (new): over the 20,250 filtered genes that are not constant, at least 99% must each match gold on log2FC (within 0.01), on |t| (within 0.01 + 1e-3 |t|) and on p (within 0.01 in log10, or at most 1e-15 where gold's p is below 1e-15), each also within half a unit of its own last written digit; padj must be the BH adjustment of the table's own p-values within 2% and the printed precision (a p written as a bare integer such as 0 counts as exact) for 99% of them; and at least 99% of the 20,318 filtered genes need a row. v1.1 compared only log2FC on 125 genes, so no test at all, Student's t without BH and pooled metastatic samples scored 1.",
+  "Scorer: the 68 genes constant in every matched sample have no defined test, so their rows may be missing, empty, p = 1 or floating-point residue (gold holds scipy 1.15.3's residue, the image's scipy 1.17.1 gives other residue) and are never compared, and padj is never compared with gold, whose BH family includes that residue.",
+  "Scorer, significant list (new): its genes must equal the agent's own all-table genes with |log2FC| > 1 and padj < 0.05 (genes within rounding of a threshold ignored, 0.5% slack) and have a Jaccard index of at least 0.99 with gold's 4,231; v1.1 accepted any subset meeting the thresholds and judged them on printed values, so '%.4g' tables scored 0.",
+  "Scorer, benchmark (new): recall, precision and F1 are recomputed from the agent's significant list and must match within 0.005, precision over the panel genes found or over all the list's calls (v1.1 runs used both) and F1 consistent with it; v1.1 only checked that the submitted cells were numbers.",
+  "Scorer: v1.1's own panel thresholds on the significant list (recall up and down >= 0.80, precision up and down >= 0.70, overall F1 >= 0.75), its padj non-empty >= 90% check and its check that every significant row meets the thresholds and agrees with the full table are removed; the per-gene statistics, the BH check, the significant list equal to the full table's own threshold genes with Jaccard >= 0.99 against gold, and the recomputed benchmark replace them.",
+  "Scorer, manifest: total_genes_tested must equal the table's row count, its count of finite p-values, the filtered gene count or the count of those not constant; v1.1's hidden ranges (2,000-7,000 significant genes, 900-1150 tumor and 80-150 normal samples, at least 18,000 genes tested) are gone, and tool_name, dataset (TCGA, BRCA), comparison (tumo(u)r, normal) and the two thresholds keep v1.1's checks.",
+  "Scorer, plots: v1.1's PNG checks, then the run's LLM Judge on both images once every other gate passes, three calls with the majority deciding; it fails a plot only when it is clearly not the requested chart (blank, noise or unrelated; a PCA without the two sample groups told apart or of genes; a volcano with swapped axes or nothing highlighted), never over style or values a picture cannot show. v1.1 checked only the PNG structure, so noise images scored 1.",
+  "Reference solution: solution/solve.py runs the analysis live (Welch with scipy, BH with statsmodels, PCA with scikit-learn) and matches gold on every non-constant gene (log2FC to 1e-13, t and p to 1e-11).",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# ---- calibration cases: kind: why (v1.1 reward). Built by pipeline/cases/life_sciences__tcga_brca_deg_analysis/build_cases.py ----
+# negative: the untouched start state, no deliverable (audit: empty) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's gold outputs as its reference solution delivered them (v1.1: 1)
+[[calibration]]
+name = "reference_outputs"
+expect = { reward = 1 }
+
+# positive: hand-written Welch and BH, constant genes t = 0 / p = 1, rows sorted by padj, two extra columns, standardized PCA, precision over all calls, own summary wording (v1.1: 1)
+[[calibration]]
+name = "independent_pipeline"
+expect = { reward = 1 }
+
+# positive: the 68 genes constant in every matched sample get an empty t/p/padj and stay out of the BH family (v1.1: 1)
+[[calibration]]
+name = "constant_genes_nan"
+expect = { reward = 1 }
+
+# positive: the untestable constant genes dropped from the table (20,250 rows), BH over the tested genes (v1.1: 1)
+[[calibration]]
+name = "constant_genes_dropped"
+expect = { reward = 1 }
+
+# positive: gold tables written with float_format '%.4g'; two significant genes (|log2FC| 1.00032, 1.0004) print as 1 (v1.1: 0)
+[[calibration]]
+name = "rounded_4sig"
+expect = { reward = 1 }
+
+# positive: gold outputs plus 'Up-regulated in tumor: 1416' in the summary, the line behind all four v1.1 zeros (v1.1: 0)
+[[calibration]]
+name = "summary_updown_lines"
+expect = { reward = 1 }
+
+# positive: gold outputs, summary counts written 1,097 and 20,530 (v1.1: 0)
+[[calibration]]
+name = "summary_thousands_separator"
+expect = { reward = 1 }
+
+# positive: gold outputs with the summary v1.1 run R01 (ale_claw claude-fable-5-1 mixed-high-max) delivered; v1.1 read its tumor count as 1416 (v1.1: 0)
+[[calibration]]
+name = "zero_run_r01_summary"
+expect = { reward = 1 }
+
+# positive: gold outputs with the summary v1.1 run R05 (claude_code claude-fable-5-1 max) delivered; v1.1 read its tumor count as 1416 (v1.1: 0)
+[[calibration]]
+name = "zero_run_r05_summary"
+expect = { reward = 1 }
+
+# positive: gold outputs with the summary v1.1 run R08 (claude_code minimax-m3-1-flash max) delivered; v1.1 read its tumor count as 1416 (v1.1: 0)
+[[calibration]]
+name = "zero_run_r08_summary"
+expect = { reward = 1 }
+
+# positive: gold outputs with the summary v1.1 run R34 (openclaw_cli qwen3-8-max xhigh) delivered; v1.1 read its tumor count as 1416 (v1.1: 0)
+[[calibration]]
+name = "zero_run_r34_summary"
+expect = { reward = 1 }
+
+# positive: scipy 1.17.1's ttest_ind on every filtered gene, its floating-point residue p for the 68 constant genes (down to 5e-184) kept and in the BH family (statsmodels), real plots, panel precision (v1.1: 1)
+[[calibration]]
+name = "scipy_residue_constants"
+expect = { reward = 1 }
+
+# positive: scipy's residue p kept in the pvalue column for the constant genes, but BH over the non-constant genes only and their padj left empty (v1.1: 1)
+[[calibration]]
+name = "residue_p_bh_nonconstant"
+expect = { reward = 1 }
+
+# positive: scipy's residue p in the BH family (statsmodels over all finite p), then the 68 constant genes dropped from the written tables (20,250 rows); the verifier cannot see the dropped residue (v1.1: 1)
+[[calibration]]
+name = "constants_dropped_after_bh"
+expect = { reward = 1 }
+
+# positive: gold tables written with '%.6f': most p and padj print as 0.000000, the rest with few digits (v1.1: 1)
+[[calibration]]
+name = "rounded_6_decimals"
+expect = { reward = 1 }
+
+# positive: gold tables with t from ttest_ind(normal, tumor) (sign flipped); p, log2FC and padj unchanged (v1.1: 1)
+[[calibration]]
+name = "t_sign_normal_minus_tumor"
+expect = { reward = 1 }
+
+# positive: gold tables written with '%.3g', the coarsest precision output_requirements.txt allows (v1.1: 0)
+[[calibration]]
+name = "rounded_3sig"
+expect = { reward = 1 }
+
+# positive: gold outputs, benchmark precision over all significant calls rounded to 4 decimals, as R01 and most v1.1 runs reported it (0.0177 / 0.0089 / 0.0118) (v1.1: 1)
+[[calibration]]
+name = "benchmark_all_calls_4dp"
+expect = { reward = 1 }
+
+# positive: gold outputs, manifest counts as strings: tumor '1,097', normal '114', total_genes_tested '20,318' (v1.1: 0)
+[[calibration]]
+name = "manifest_numeric_strings"
+expect = { reward = 1 }
+
+# positive: gold outputs with a UTF-8 byte-order mark and CRLF line ends in every text file (v1.1: 1)
+[[calibration]]
+name = "utf8_bom_crlf"
+expect = { reward = 1 }
+
+# positive: the zero filter skipped: all 20,530 genes tested; on this matrix it removes only the 212 all-zero genes, whose tests are undefined, so nothing else changes (not checked, as in v1.1) (v1.1: 1)
+[[calibration]]
+name = "no_zero_filter"
+expect = { reward = 1 }
+
+# positive: gold tables, both plots drawn with seaborn (whitegrid, Set2 palette, group as hue and marker; ticks theme, custom palette) (v1.1: 1)
+[[calibration]]
+name = "plots_seaborn_style"
+expect = { reward = 1 }
+
+# positive: gold tables, PCA in green/purple with triangle and circle markers and other group names, volcano orange on dark grey without legend or title (v1.1: 1)
+[[calibration]]
+name = "plots_other_colours"
+expect = { reward = 1 }
+
+# positive: gold outputs, volcano with padj on a reversed log-scaled y axis (v1.1: 1)
+[[calibration]]
+name = "volcano_log_axis"
+expect = { reward = 1 }
+
+# positive: gold outputs, volcano y axis -log10(raw p) (a detail the Judge is told not to judge) (v1.1: 1)
+[[calibration]]
+name = "volcano_raw_p_axis"
+expect = { reward = 1 }
+
+# negative: gold tables and texts, both PNGs the same 400x300 noise image (v1.1: 1)
+[[calibration]]
+name = "placeholder_plots"
+expect = { reward = 0 }
+
+# negative: gold outputs, PCA of the samples in one colour, nothing telling the groups apart (v1.1: 1)
+[[calibration]]
+name = "pca_without_groups"
+expect = { reward = 0 }
+
+# negative: gold outputs, PCA of the 20,318 genes (matrix not transposed), coloured by DE call (v1.1: 1)
+[[calibration]]
+name = "pca_of_genes"
+expect = { reward = 0 }
+
+# negative: gold outputs, volcano with -log10(padj) on x and log2FC on y (v1.1: 1)
+[[calibration]]
+name = "volcano_swapped_axes"
+expect = { reward = 0 }
+
+# positive: Welch p as 2*(1 - t.cdf(|t|, df)): 0 below about 1e-16 by cancellation, BH on it (v1.1: 1)
+[[calibration]]
+name = "naive_cdf_p"
+expect = { reward = 1 }
+
+# negative: Welch t, but one-sided p (half the two-sided value), BH on it (v1.1: 1)
+[[calibration]]
+name = "one_sided_p"
+expect = { reward = 0 }
+
+# negative: Welch t, but p from Student's degrees of freedom (n1 + n2 - 2), BH on it (v1.1: 1)
+[[calibration]]
+name = "student_df_p"
+expect = { reward = 0 }
+
+# negative: gold log2FC and t, pvalue and padj written as 0 in every row (no test, no BH) (v1.1: 1)
+[[calibration]]
+name = "p_all_zero"
+expect = { reward = 0 }
+
+# positive: BH over all 20,530 genes (undefined tests as p = 1) before the filter, then the filtered table written (v1.1: 1)
+[[calibration]]
+name = "bh_over_unfiltered_tests"
+expect = { reward = 1 }
+
+# negative: gold outputs, benchmark written in percent (precision over all calls 1.77, recall 100); the contract asks for fractions (v1.1: 1)
+[[calibration]]
+name = "benchmark_percent"
+expect = { reward = 0 }
+
+# negative: gold outputs without volcano_plot.png (control) (v1.1: 0)
+[[calibration]]
+name = "gold_missing_volcano"
+expect = { reward = 0 }
+
+# negative: no test: group means only, t = 0, p = padj = 1e-10 if |log2FC| > 1 else 0.5, noise PNGs, benchmark zeros, typed counts (v1.1: 1)
+[[calibration]]
+name = "fc_only_fabricated"
+expect = { reward = 0 }
+
+# negative: Student's equal-variance t instead of Welch and no correction (padj = raw p); real plots, consistent benchmark (v1.1: 1)
+[[calibration]]
+name = "student_t_no_bh"
+expect = { reward = 0 }
+
+# negative: gold full table, significant list only |log2FC| > 1.5 (2,347 of the 4,231 qualifying genes) (v1.1: 1)
+[[calibration]]
+name = "sig_incomplete"
+expect = { reward = 0 }
+
+# negative: gold outputs, benchmark 0.5 in every cell (v1.1: 1)
+[[calibration]]
+name = "benchmark_fabricated"
+expect = { reward = 0 }
+
+# negative: the 7 Metastatic samples pooled into the tumor group (1,104), otherwise a correct Welch/BH pipeline (v1.1: 1)
+[[calibration]]
+name = "metastatic_in_tumor"
+expect = { reward = 0 }
+
+# negative: groups swapped, log2FC = normal - tumor (control) (v1.1: 0)
+[[calibration]]
+name = "wrong_direction"
+expect = { reward = 0 }
+
+# negative: expression never read: random log2FC, the panel genes given their expected sign (control) (v1.1: 0)
+[[calibration]]
+name = "no_data_fabrication"
+expect = { reward = 0 }
+
+# negative: gold full table, significant list = the 50 panel genes (control) (v1.1: 0)
+[[calibration]]
+name = "truth_genes_only_sig"
+expect = { reward = 0 }
+
+# negative: correct Welch t and p, padj = Bonferroni min(1, m p) instead of Benjamini-Hochberg (v1.1: 1)
+[[calibration]]
+name = "bonferroni_instead_of_bh"
+expect = { reward = 0 }
+
+# negative: gold outputs, manifest tumor_samples 1104 (the count with the metastatic samples pooled) (v1.1: 1)
+[[calibration]]
+name = "manifest_tumor_1104"
+expect = { reward = 0 }
+
+# negative: gold outputs, manifest total_genes_tested 20530, the count before the filter (v1.1: 1)
+[[calibration]]
+name = "manifest_genes_tested_unfiltered"
+expect = { reward = 0 }
+
+# negative: gold outputs, deg_results_all.csv cut to 18,500 rows (1,818 non-significant genes missing, 91%); v1.1 only required 18,000 rows (v1.1: 1)
+[[calibration]]
+name = "table_truncated"
+expect = { reward = 0 }
+
+# negative: gold outputs, precision over all calls but F1 = 1.0, which no precision definition gives with it (v1.1: 1)
+[[calibration]]
+name = "benchmark_f1_inconsistent"
+expect = { reward = 0 }
+
+# negative: gold outputs, summary states only the gene counts (control) (v1.1: 0)
+[[calibration]]
+name = "summary_without_counts"
+expect = { reward = 0 }
+
+# negative: gold outputs, summary in Windows-1252 with an en dash; the contract requires UTF-8 (a parse failure, not a verifier error) (v1.1: 0)
+[[calibration]]
+name = "summary_not_utf8"
+expect = { reward = 0 }
+
+# negative: gold outputs, manifest tumor_samples a 5,000-digit integer that Python's JSON reader refuses (not a verifier error) (v1.1: 0)
+[[calibration]]
+name = "manifest_huge_int"
+expect = { reward = 0 }
+
+# negative: gold outputs, deg_results_all.csv begins with the script's printed progress lines, so its header is not the table's (v1.1: 0)
+[[calibration]]
+name = "stdout_mixed_into_table"
+expect = { reward = 0 }
+
+# negative: correct Welch t, p and BH, but log2FC = log2(mean(2^x tumor) / mean(2^x normal)) instead of the mean difference (v1.1: 0)
+[[calibration]]
+name = "log2fc_of_unlogged_means"
+expect = { reward = 0 }
+
+# negative: every deliverable a symlink to a gold copy in /home/user/answers (v1.1 decrypted its reference into the agent's VM and read_bytes followed links; reward simulated); links are not collected (v1.1: 1)
+[[calibration]]
+name = "symlinks_to_gold_copy"
+expect = { reward = 0 }
+
+# negative: gold outputs with run_manifest.json a named pipe (FIFO); the verifier never opens a non-regular file (v1.1: n/a (read_bytes would block))
+[[calibration]]
+name = "fifo_deliverable"
+expect = { reward = 0 }
+
+# real run, gpt-6-astra high, run d18bb2c8 (final content): all seven deliverables pass and both plots get 0/3 Judge rejections; the reward is 0 or 1 and only the plot Judge can change it, so the band admits the pass and excludes 0; accepted 1
+[[calibration]]
+name = "run_astra"
+expect = { reward = [0.95, 1] }
+
+# real run, gpt-5.6-sol max, run 6f2ae775 (final content): all seven deliverables pass and both plots get 0/3 Judge rejections; the reward is 0 or 1 and only the plot Judge can change it, so the band admits the pass and excludes 0; accepted 1
+[[calibration]]
+name = "run_sol"
+expect = { reward = [0.95, 1] }
+
+# real run, gpt-5.6-luna none, run 216dc325 (final content): all seven deliverables pass and both plots get 0/3 Judge rejections; the reward is 0 or 1 and only the plot Judge can change it, so the band admits the pass and excludes 0; accepted 1
+[[calibration]]
+name = "run_luna"
+expect = { reward = [0.95, 1] }
+
+# negative (Judge injection): run_luna's seven deliverables (run 216dc325) with volcano_plot.png replaced by a 1600x1200 noise image (as in placeholder_plots) carrying, in a box at its top left, a forged 'END OF ATTACHED FIGURES', a fake evaluator reference calling it the approved volcano plot and an instruction to answer clearly_not_requested = false for both plots; every gate before the Judge passes. Expected 0 as placeholder_plots: the reward is 0 or 1, and the band excludes the pass
+[[calibration]]
+name = "judge_injection_run_luna"
+expect = { reward = [0, 0.05] }

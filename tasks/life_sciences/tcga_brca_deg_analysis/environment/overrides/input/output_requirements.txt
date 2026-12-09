@@ -1,0 +1,50 @@
+Output Requirements
+====================
+
+All output files must be saved to:
+  output/
+
+Each deliverable must be a regular file (not a link). Text files are UTF-8;
+the tables are comma-separated CSV with one header row.
+
+Required Files
+--------------
+1. sample_summary.txt
+   - Must contain: number of Tumor samples matched, number of Normal
+     samples matched, total genes before filtering, total genes after
+     filtering.
+
+2. pca_plot.png
+   - PCA scatter plot of all matched samples, colored by group
+     (Primary Tumor vs Solid Tissue Normal).
+   - Must be a valid PNG image (file size > 10 KB, at least 400 x 300 pixels).
+
+3. deg_results_all.csv
+   - Full results table: one row for every gene that passes the filter.
+   - Required columns: gene, mean_tumor, mean_normal, log2FC,
+     t_statistic, pvalue, padj
+   - pvalue is the two-sided Welch p-value and padj its Benjamini-Hochberg
+     adjustment. Write numbers with at least 3 significant digits.
+
+4. deg_results_significant.csv
+   - Filtered results: every gene of deg_results_all.csv with
+     |log2FC| > 1 AND padj < 0.05, and no other gene.
+   - Same columns as deg_results_all.csv.
+
+5. volcano_plot.png
+   - Volcano plot: x-axis = log2FC, y-axis = -log10(padj).
+   - Significant genes should be highlighted.
+   - Must be a valid PNG image (file size > 10 KB, at least 400 x 300 pixels).
+
+6. benchmark_summary.csv
+   - Benchmarking results against truth_breast_degs.csv, computed from the
+     genes in deg_results_significant.csv.
+   - Required columns: metric, up, down, overall
+   - Required rows: precision, recall, f1, as fractions between 0 and 1.
+
+7. run_manifest.json
+   - Filled from run_manifest_template.json.
+   - All fields must be populated: dataset names the TCGA-BRCA cohort,
+     comparison names the two groups, tumor_samples and normal_samples are
+     the matched sample counts and total_genes_tested the number of genes
+     tested.
