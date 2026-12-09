@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# No network: no version check; providers come from the local mirror in /usr/share/terraform/plugins.
+export CHECKPOINT_DISABLE=1
+if [[ ! -x /opt/terraform-1.7.0/bin/terraform ]]; then
+  echo "Missing Terraform at /opt/terraform-1.7.0/bin/terraform." >&2
+  exit 1
+fi
+exec /opt/terraform-1.7.0/bin/terraform "$@"

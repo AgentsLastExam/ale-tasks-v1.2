@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export MINIKUBE_HOME=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/.minikube
+export KUBECONFIG=/media/user/data/agenthle/computing_math/k8s_migration_1/base/eval_data/_runtime_state/.kube/config
+# Minikube 1.32 knows Kubernetes only up to v1.28.3 and looks v1.29.0 up on GitHub before it
+# starts, which fails without network; forced, it starts v1.29.0 from the local cache anyway.
+export MINIKUBE_FORCE=true
+if [[ ! -x /opt/minikube-1.32.0/bin/minikube ]]; then
+  echo "Missing Minikube at /opt/minikube-1.32.0/bin/minikube." >&2
+  exit 1
+fi
+mkdir -p "$MINIKUBE_HOME" "$(dirname "$KUBECONFIG")"
+exec /opt/minikube-1.32.0/bin/minikube "$@"

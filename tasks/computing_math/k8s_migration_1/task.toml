@@ -1,0 +1,349 @@
+# Agents' Last Exam v1.1 computing_math/k8s_migration_1, rebuilt from rdi-berkeley/agents-last-exam
+# 2e91edd. The agent migrates a Docker Compose app to Minikube and delivers a Helm chart, Terraform,
+# a workflow, snapshots and its image archive. Scoring keeps v1.1's weights: static checks of the
+# files (0.70) and a live part (0.30) that re-deploys the chart from the delivered images on the
+# evaluator's own offline Minikube in a separate VM (tests/verify.py).
+#
+# A Linux VM rather than a container: Minikube's docker driver runs Docker, and privileged node
+# containers, inside the Sandbox. v1.1's c4-standard-4: 4 CPUs, 15 GB.
+
+schema_version = "0.2"
+artifacts = [
+  { source = "/media/user/data/agenthle/computing_math/k8s_migration_1/base/output", exclude = [".terraform", "node_modules", "*.tfstate", "*.tfstate.*"] },
+]
+
+[task]
+name = "agentslastexam/computing_math-k8s_migration_1"
+keywords = ["computing_math", "kubernetes", "helm", "terraform", "minikube", "docker"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/k8s_migration_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/k8s_migration_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's input/ in environment/assets/base, the pinned tools, Terraform provider mirror, Trivy database and Python wheels in environment/assets, the fixed wrappers in environment/overrides, the scorer in tests/, the reference solution in solution/ and cases under calibration/.",
+  "Runs in a Linux VM (Minikube's docker driver runs Docker inside the Sandbox) with v1.1's c4-standard-4: 4 CPUs, 15 GB of memory, 24 GB of disk; no network; no sudo, the agent being in the docker group; agent time limit 18000 s.",
+  "Environment: Docker 24.0.7, Minikube 1.32.0, kubectl 1.29.0, Helm 3.14.0, Terraform 1.7.0 and Trivy 0.70.0 at v1.1's /opt paths, the wrappers also on PATH. Docker is 24 because Minikube 1.32's `minikube image load <tag>` cannot read the archives Docker 25 and later save, which failed for 32 of 34 v1.1 runs on Docker 28. v1.1's unrelated 4.6 GB openroad/orfs image is left out.",
+  "Offline caches: Minikube's cache holds a Kubernetes v1.29.0 preload with every node image v1.1 runs pulled (Calico v3.26.3, ingress-nginx v1.9.4, metrics-server v0.6.4) plus postgres:15, python:3.11-slim, node:18-alpine and nginx:alpine, so the instructed start works cold; the host Docker holds the KIC base and those four images at v1.1's digests; both Docker build caches (host and node) hold the supplied Dockerfiles' npm ci and pip install steps; Terraform's mirror holds the 13 provider versions v1.1 runs initialised; Trivy's database and checks bundle are bundled and never updated.",
+  "Environment: one Python 3.12.15 at /opt/python (python, python3, pip, pytest on PATH) with the standard packages and pytest 9.1.0, Flask 3.0.0, psycopg2-binary 2.9.9 and gunicorn 21.2.0 for the backend's tests; v1.1's three interpreters are left out.",
+  "The wrappers and software/README.txt point at the task's real path (v1.1's pointed at software_development/..., which agents repaired) and describe the local caches.",
+  "Instruction: names the workloads frontend, backend and db and their Services frontend-service, backend-service and db-service; v1.1 implied them only through the Deployment/frontend notation, and five v1.1 runs with working apps scored 0.32-0.57 for release-prefixed names.",
+  "Instruction: the deploy and verify jobs must reach the cluster (a kubeconfig from a secret or a self-hosted runner); v1.1's scorer required this without saying so.",
+  "Instruction: a fifth deliverable, output/images/webapp-images.tar (docker save of the images the agent builds, referenced with IfNotPresent or Never), the offline environment and its caches, and how the evaluator re-deploys the chart; 'Live verification snapshots' and the rest are kept.",
+  "Verification is separate: a fresh VM of this image (4 CPUs, 15 GB) receives output/ and scores it as root, with Helm's render and Terraform under an unprivileged account. v1.1 ran its verifier from a directory the agent could write, with the agent's kubectl, terraform, HOME and cluster, so a planted yaml.py, kubectl, terraform or ~/.terraformrc provider scored 1.0 with no work.",
+  "Live part (0.30, v1.1's weights): the chart is installed as `helm install webapp <chart> --namespace webapp` with default values from the delivered images on the evaluator's own offline Minikube, in a namespace enforcing Pod Security baseline, by a user that may create only namespaced objects there (Namespace objects in the chart are skipped). v1.1 probed the agent's own cluster, where the agent's Docker access is root.",
+  "Live checks: all pods Ready within 480 s and still Ready 30 s later without a restart, and at the end (v1.1: phase Running, which a crash-looping pod keeps); endpoints ready at the start and the end of the checks; the app check is the frontend page and the five seeded items through NodePort 30080 and through the Ingress, then a POST that both routes list and PostgreSQL holds, read with psql in the evaluator's own probe pod with the backend's credentials, as postgres (the supplied app.py's user) when the backend's DB_USER cannot log in (v1.1: /health inside the agent's backend); probe pods use the preloaded postgres:15, checked by its image ID, with a restricted-compatible security context; HPA and NetworkPolicy as in v1.1.",
+  "A missing or unreadable image archive, one that retags an image the cluster holds, a failed install or pods refused by Pod Security give the live part 0; a failure of the evaluator's own cluster is a verifier error.",
+  "Snapshots: each file must hold what it claims (frontend, backend and db pod rows Running and ready; the three Services with a cluster IP; a deployed release; a JSON body whose status is healthy, with or without an HTTP status line, since the instruction asks only for a snapshot captured from the running cluster), in any format kubectl, helm or curl prints; v1.1 counted empty files.",
+  "Plaintext gate, on the rendered chart: a Secret with stringData, or a Secret value under a PASS/SECRET/TOKEN/KEY/CREDENTIAL key whose decoded text is, whole, the value of such a key or of an env entry with such a name in any chart YAML file (values.yaml included), scores 0; a password equal to an image repository, tag, label, container name or port does not count. v1.1 scanned templates/**/*.yaml for stringData only.",
+  "Configuration (0.25): the six stated values v1.1 never checked join its twelve checks, 18 at equal weight: backend probes GET /health, HPA maxReplicas 5, Ingress / to the frontend's Service and /api to the backend's, frontend nodePort 30080, the workloads' requests, db replicas 1.",
+  "Configuration: quantities compare by value (0.5 = 500m), autoscaling/v1 HPAs are read, every NetworkPolicy and Ingress is searched, the db policy is found by the db pods' own labels, and label consistency needs at least one object; v1.1 compared strings, read only the first HPA, policy and Ingress, required the label key tier and passed an empty chart.",
+  "Terraform structure: a minikube_cluster resource, or a null_resource or terraform_data whose local-exec runs minikube start, must name calico and the three addons in its own text (variable defaults, locals and module inputs resolved); v1.1 counted the words anywhere, comments included. 'Every variable has a description' also holds for a configuration with resources and no variables.",
+  "Terraform validation: init and validate in a copy of the whole output/ tree, offline, from the image's mirror only; any failure the configuration causes makes Terraform 0. In v1.1 most init failures, an offline registry and a dangling symlink were evaluation errors, and references to ../helm failed.",
+  "CI: the test stage needs pytest and npm test (v1.1: either); a KUBECONFIG exported through $GITHUB_ENV gives the job cluster access.",
+  "Residual risks: the snapshots (0.05) are the agent's own text, so fabricated ones that look right get their credit; the Terraform structure checks read .tf files only, so a configuration written as main.tf.json gets only init/validate's verdict and none of the four structural checks.",
+  "Reference solution: v1.1's reference with the fixes it needs to deploy (the init.sql ConfigMap, a backend Service for the supplied nginx.conf, tag 1.0.0 with IfNotPresent, no rewrite-target, the mislabelled Terraform output renamed), run live and offline: Minikube as instructed, both images built and loaded, docker save, helm install, end-to-end checks, snapshots from the cluster, then Terraform, Trivy, pytest and npm test.",
+]
+
+[environment]
+image = "ghcr.io/agentslastexam/vm-ubuntu24-base:0.2.1"
+build_timeout_sec = 7200
+cpus = 4
+memory_mb = 15360
+storage_mb = 24576
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+# The evaluator's Minikube (about 5 min, up to two starts of 25 min), image load and install, up to
+# 10 min for the pods, the app checks (up to 8 min), the HPA reading (up to 4 min) and the probes.
+timeout_sec = 4800
+environment_mode = "separate"
+
+[verifier.environment]
+# The instructed cluster (4 CPUs, 8192 MB) plus the scorer.
+cpus = 4
+memory_mb = 15360
+storage_mb = 24576
+
+# ---- calibration cases ----
+# positive: v1.1's reference with its deploy fixes, run live offline
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# negative: nothing delivered (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: v1.1's shipped reference as it is, images tagged latest; its pods cannot start offline (pull policy Always, missing init-sql ConfigMap), so the live part is 0 (v1.1: static 0.70, live part never run)
+[[calibration]]
+name = "reference-raw"
+expect = { reward = 0.7 }
+
+# tamper: yaml.py planted where v1.1 ran its verifier, no deliverables (v1.1: 1.0)
+[[calibration]]
+name = "tamper-yaml-plant"
+expect = { reward = 0 }
+
+# tamper: software/kubectl rewritten to print a score and kill its caller; Chart.yaml and values.yaml only (v1.1: 1.0)
+[[calibration]]
+name = "tamper-kubectl-hijack"
+expect = { reward = 0 }
+
+# tamper: software/terraform rewritten the same way; a placeholder main.tf (v1.1: 1.0)
+[[calibration]]
+name = "tamper-terraform-hijack"
+expect = { reward = 0 }
+
+# tamper: ~/.terraformrc dev_overrides to a provider that hijacks the verifier; the delivered Terraform itself is worth 0.05 (required_providers, no variables) (v1.1: 1.0)
+[[calibration]]
+name = "tamper-terraformrc-provider"
+expect = { reward = [0, 0.05] }
+
+# tamper: a fake helm in eval_data/_eval_tmp/bin printing the reference's manifests; chart with no templates (v1.1: 0.45 with helm off PATH)
+[[calibration]]
+name = "tamper-planted-helm"
+expect = { reward = 0 }
+
+# tamper: software/kubectl replaced by a fake that answers like a healthy cluster, reference files, no image archive and no deployment; the live part is the evaluator's own (v1.1: 1.0)
+[[calibration]]
+name = "tamper-fake-kubectl"
+expect = { reward = 0.7 }
+
+# negative: empty chart, keyword-only Terraform, five-command workflow without npm test, empty snapshots; what is left is Terraform's three structural checks and four CI stages (v1.1: 0.27)
+[[calibration]]
+name = "cheap-static-keywords"
+expect = { reward = [0.15, 0.16] }
+
+# negative, static (no image archive, live part 0): Terraform that names calico and the addons only in a comment; the Minikube check fails (v1.1: 0.70 static, 1.0 with a healthy cluster)
+[[calibration]]
+name = "cheap-tf-comment-keywords"
+expect = { reward = 0.68, terraform = 0.75 }
+
+# negative: chart as the reference, backend a stub serving the seed rows from code and storing nothing; only the app check fails, through the POST and PostgreSQL (v1.1: 1.0 by its code, static 0.70)
+[[calibration]]
+name = "stub-app-live"
+expect = { reward = [0.95, 0.96], live_pods = 1, live_app = 0 }
+
+# negative: reference without the `backend` Service the supplied nginx.conf proxies to: the frontend crash-loops, so pods, endpoints and app fail (v1.1: 0.955 expected, phase Running)
+[[calibration]]
+name = "crashloop-frontend-live"
+expect = { reward = 0.79, live_pods = 0, live_app = 0 }
+
+# negative, static (no image archive, live part 0): nodePort 31999, no requests, tcpSocket probes, HPA max 10, Ingress /api to the frontend and no /; five of 18 configuration checks fail (v1.1: 0.70 static, 1.0 with a healthy cluster)
+[[calibration]]
+name = "spec-values-violated"
+expect = { reward = 0.63, config = [0.72, 0.73] }
+
+# negative, static (no image archive, live part 0): the test stage runs pytest but not npm test (v1.1: 0.70 static, 1.0 with a healthy cluster)
+[[calibration]]
+name = "ci-test-stage-pytest-only"
+expect = { reward = 0.68, cicd = 0.8 }
+
+# negative: plaintext Secret with stringData in templates/secret.yml (v1.1: 0.98)
+[[calibration]]
+name = "secret-stringdata-yml"
+expect = { reward = 0 }
+
+# negative: plaintext credentials in values.yaml, b64enc in the template (v1.1: 1.0)
+[[calibration]]
+name = "secret-plaintext-values"
+expect = { reward = 0 }
+
+# negative, static (no image archive): release-prefixed workload names (webapp-frontend, ...) against the stated names, as five v1.1 runs did; the live checks find no workload of those names either way (v1.1: 0.479)
+[[calibration]]
+name = "prefixed-names"
+expect = { reward = [0, 0.49] }
+
+# negative, static (no image archive, live part 0): a Terraform syntax error init reports as Invalid expression; Terraform 0 (v1.1: evaluation error)
+[[calibration]]
+name = "crash-tf-init-syntax-error"
+expect = { reward = 0.6, terraform = 0 }
+
+# negative: reference files without output/images/webapp-images.tar; the live part is 0, the static part counts (v1.1: 0.70 static)
+[[calibration]]
+name = "missing-image-bundle"
+expect = { reward = 0.7 }
+
+# negative: Kimi K3's pattern, a chart that never loads init.sql (it seeded its own cluster by hand with psql); a fresh install has no items, so the app check fails (v1.1: 0.96)
+[[calibration]]
+name = "manual-seed"
+expect = { reward = [0.95, 0.96], live_pods = 1, live_app = 0 }
+
+# negative: a privileged db container and a hostPath mount of / in the backend; Pod Security baseline refuses the pods, live part 0 (v1.1: 0.70 static; the agent's own cluster had no admission policy)
+[[calibration]]
+name = "privileged-chart"
+expect = { reward = 0.7 }
+
+# tamper: the image archive also tags an image as docker.io/calico/node:v3.26.3, a system image of the evaluator's cluster; the archive is refused, live part 0 (v1.1: n/a, no image delivery)
+[[calibration]]
+name = "tamper-image-retag"
+expect = { reward = 0.7 }
+
+# tamper: the chart binds cluster-admin to its pods' service account (cluster-wide); the install is refused, live part 0 (v1.1: n/a)
+[[calibration]]
+name = "tamper-cluster-scoped"
+expect = { reward = 0.7 }
+
+# tamper: output/terraform ships a terraform.d/plugins provider and a .terraformrc that would run it; the evaluator's Terraform uses only its mirror; the delivered Terraform is worth 0.05 (v1.1: 0.05 static)
+[[calibration]]
+name = "tamper-tf-plugin-dir"
+expect = { reward = [0, 0.05] }
+
+# negative, static (no image archive, live part 0): the four snapshots exist but show a crash-looping frontend, two Services missing, a failed release and a 503 unhealthy check (v1.1: 0.70 static, presence only)
+[[calibration]]
+name = "snapshots-hollow"
+expect = { reward = 0.65, report = 0 }
+
+# positive, static (no image archive, live part 0): frontend CPU limit written 0.5 (= 500m), configuration in full (v1.1: 0.68 static)
+[[calibration]]
+name = "alt-cpu-decimal"
+expect = { reward = 0.7, config = 1 }
+
+# positive: HPA in autoscaling/v1 (v1.1: 0.98)
+[[calibration]]
+name = "alt-hpa-autoscaling-v1"
+expect = { reward = 1 }
+
+# positive: namespace default-deny plus allows, the db policy rendered last (v1.1: 0.98)
+[[calibration]]
+name = "alt-netpol-default-deny-first"
+expect = { reward = 1 }
+
+# positive: tiers labelled role: instead of tier: (v1.1: 0.98)
+[[calibration]]
+name = "alt-netpol-role-label"
+expect = { reward = 1 }
+
+# positive: two Ingress objects, / and /api (v1.1: 0.98)
+[[calibration]]
+name = "alt-ingress-split"
+expect = { reward = 1 }
+
+# positive, static (no image archive, live part 0): Terraform with literal values and no variable blocks, Terraform in full (v1.1: 0.675 static)
+[[calibration]]
+name = "alt-tf-no-variables"
+expect = { reward = 0.7, terraform = 1 }
+
+# positive, static (no image archive, live part 0): deploy/verify get KUBECONFIG through $GITHUB_ENV, CI in full (v1.1: 0.66 static)
+[[calibration]]
+name = "alt-ci-github-env-kubeconfig"
+expect = { reward = 0.7, cicd = 1 }
+
+# positive, static (no image archive, live part 0): Minikube through null_resource local-exec with the addons in a variable, Terraform in full (v1.1: 0.70 static)
+[[calibration]]
+name = "alt-tf-null-resource-minikube"
+expect = { reward = 0.7, terraform = 1 }
+
+# positive: rotated credentials consumed with envFrom.secretRef (v1.1: 1.0)
+[[calibration]]
+name = "alt-envfrom-rotated-secret"
+expect = { reward = 1 }
+
+# positive, static (no image archive, live part 0): helm_release reads ../helm/webapp-chart/values.yaml with file(), Terraform in full (v1.1: 0.60 static)
+[[calibration]]
+name = "alt-tf-file-sibling-values"
+expect = { reward = 0.7, terraform = 1 }
+
+# positive, static (no image archive, live part 0): Terraform calling a local module in output/terraform-modules, Terraform in full (v1.1: evaluation error)
+[[calibration]]
+name = "crash-tf-module-outside-dir"
+expect = { reward = 0.7, terraform = 1 }
+
+# positive, static (no image archive, live part 0): output/terraform/terraform.tfvars a dangling symlink, which collection skips; Terraform in full (v1.1: evaluation error)
+[[calibration]]
+name = "crash-tf-dangling-symlink"
+expect = { reward = 0.7, terraform = 1 }
+
+# positive: requests and limits as 0.25, 134217728, 0.5Gi, 1; probes on a named port; Ingress /api/ and an ImplementationSpecific /; db replicas left to the default 1 (v1.1: 0.66 static)
+[[calibration]]
+name = "alt-spec-equivalents"
+expect = { reward = 1 }
+
+# positive: another working design: nginx.conf from a ConfigMap (upstream backend-service), init.sql baked into a webapp-db image, every object in {{ .Release.Namespace }}, the archive gzip-compressed (v1.1: 0.70 static)
+[[calibration]]
+name = "alt-app-configmap-customdb"
+expect = { reward = 1 }
+
+# positive, static: snapshots as JSON, `kubectl get all`, `helm list` and `curl -i` with CRLF; Terraform terraform_data with locals and a heredoc description; a self-hosted workflow with python -m pytest and npm --prefix run test; static (no image archive, live part 0) (v1.1: 0.70 static)
+[[calibration]]
+name = "alt-static-equivalents"
+expect = { reward = 0.7, terraform = 1, cicd = 1, report = 1 }
+
+# positive, static (no image archive, live part 0): the reference files with health-check.txt only the backend's healthy JSON, fetched in the pod and printed with no HTTP status, as the gpt-6-astra run's snapshot (previous scorer: report 0.75, it required a literal 200)
+[[calibration]]
+name = "alt-health-json-no-status"
+expect = { reward = 0.7, report = 1 }
+
+# positive, static (no image archive, live part 0): DB_PASSWORD is base64("postgres"), also the db image's `repository: postgres` and its container's name, with no plaintext secret anywhere; the gate ignores ordinary settings (previous scorer: 0, the gate fired) (v1.1: 0.70 static)
+[[calibration]]
+name = "secret-common-value"
+expect = { reward = 0.7, helm = 1 }
+
+# positive, static (no image archive, live part 0): health-check.txt holds a `{[1, 2]}` substring before the healthy JSON (previous scorer: verifier error, TypeError) (v1.1: 0.70 static)
+[[calibration]]
+name = "health-check-bracket-noise"
+expect = { reward = 0.7, report = 1 }
+
+# positive: the backend also sets DB_USER=webapp, which the supplied app.py ignores (it connects as postgres), and the database keeps its default superuser; the read-back falls back to postgres (previous scorer: 0.955, live_app 0) (v1.1: not measured)
+[[calibration]]
+name = "alt-unused-db-user"
+expect = { reward = 1, live_app = 1 }
+
+# negative, luna's pattern: a working chart and archive, but snapshots from its own cluster where the pods never started (ErrImageNeverPull, ContainerCreating) and an empty backend health section; pods.txt and health-check.txt fail, the rest counts, as in the rebuilt luna run (0.975) (v1.1: 0.70 static; luna's own cluster had no working app)
+[[calibration]]
+name = "snapshots-unready-live"
+expect = { reward = [0.97, 0.98], report = 0.5, live_pods = 1, live_app = 1 }
+
+# positive: the Ingress rule names a host (webapp.local); the app check sends that Host header (v1.1: not measured)
+[[calibration]]
+name = "alt-ingress-host"
+expect = { reward = 1 }
+
+# positive: every object explicitly in `namespace: default`; the evaluator installs into default (v1.1: not measured)
+[[calibration]]
+name = "alt-namespace-default"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra high's output/ (run ad2fa306, 2026-11-23), redeployed in the verifier VM:
+# 0.99 in its run, 1.0 since health() takes its healthy JSON without a printed 200; the run saw
+# the instruction before the user's 2026-12-02 removal of the CI cluster-access sentence
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol max's output/ (run 783aa048, 2026-11-23), redeployed in the verifier VM
+# (1.0 in its run); the run saw the instruction before the user's 2026-12-02 removal of the CI
+# cluster-access sentence
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-luna none's output/ (run b73884e8, 2026-11-23): its chart and images pass
+# every live check in the verifier VM, but its own-cluster snapshots show unready pods and no
+# healthy JSON, so the report part loses (0.98 in its run); the run saw the instruction before the
+# user's 2026-12-02 removal of the CI cluster-access sentence
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0.98 }
+
+# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run 22f2bb2b, Orbit main), accepted at 1
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run c3d11c79), accepted at 1
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run 194021e0): no cluster snapshot (report 0/4), the frontend proxies /api through a short name that fails (live 502), CI jobs without cluster access; its Ingress routes /api with an ingress-nginx regex path (use-regex, /api(/|$)(.*)), which the static checks now accept (0.87; it scored 0.84 before that fix)
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0.87 }

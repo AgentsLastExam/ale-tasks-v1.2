@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ! -x /usr/bin/docker ]]; then
+  echo "Missing Docker at /usr/bin/docker." >&2
+  exit 1
+fi
+exec /usr/bin/docker "$@"

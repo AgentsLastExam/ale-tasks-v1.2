@@ -1,0 +1,13 @@
+88644260090aa621e7e8083585c468c8dd5e09a3c01a432fb05da5c4623af940  ./registry.terraform.io/hashicorp/helm/terraform-provider-helm_2.17.0_linux_amd64.zip
+24a942352667cf49bed467c51a951f17a6c13e0cdf1c505b01b41f75a1a60d0f  ./registry.terraform.io/hashicorp/helm/terraform-provider-helm_3.3.0_linux_amd64.zip
+d39861aa21077f1bc899bc53e7233262e530ba8a3a2d737449b100daeb303e4d  ./registry.terraform.io/hashicorp/kubernetes/terraform-provider-kubernetes_2.38.0_linux_amd64.zip
+3152d82f36512eada40daa35939b2908f0d43f92e6df5d0ea3fb0be77c3b3af1  ./registry.terraform.io/hashicorp/kubernetes/terraform-provider-kubernetes_3.3.0_linux_amd64.zip
+a8ea1c155bd5e0d695a28d3c0e2f542de8844e1791ea021f015a3f08e1c059e1  ./registry.terraform.io/hashicorp/local/terraform-provider-local_2.9.1_linux_amd64.zip
+d2855b922ea345dbd89ea287e4c6c4757e38bc0aaffeb2b79aa0b8004f9c53ff  ./registry.terraform.io/hashicorp/null/terraform-provider-null_3.3.2_linux_amd64.zip
+beda23f5da497f7cdc911a4908a4df90ab163be773b27b9c55aced5f751705dd  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.3.10_linux_amd64.zip
+fd4a95de5a35db43848cbadf42e907c18358bb77a7399e7773da67854e47c7e5  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.4.0_linux_amd64.zip
+bb97c8e6e50ef924cc3ca668d5488a0056e4c26e8bdae5a6a5de6165dc27e71e  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.5.0_linux_amd64.zip
+f37a774b0f5d3c43b9e0bf627309e5db378363e180c868894329a832dd802023  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.5.5_linux_amd64.zip
+354893a90285a9f8fe59bb14ee91df6eefb9bf83efafedef48b6965d1a454213  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.6.0_linux_amd64.zip
+b95a37b01bbe229f79500619bb6d99411622664565717b1a8108fd9189fdca2e  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.7.1_linux_amd64.zip
+9b13b193f0e8a5b90f51e482b297ac5b548cb28a502e0e3186acf6c43b9414a2  ./registry.terraform.io/scott-the-programmer/minikube/terraform-provider-minikube_0.8.0_linux_amd64.zip

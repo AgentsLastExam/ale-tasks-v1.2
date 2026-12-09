@@ -1,0 +1,141 @@
+name: Build, Test & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build frontend image
+        run: docker build -t webapp-frontend:${{ github.sha }} ./app/frontend
+
+      - name: Build backend image
+        run: docker build -t webapp-backend:${{ github.sha }} ./app/backend
+
+      - name: Save images as artifacts
+        run: |
+          docker save webapp-frontend:${{ github.sha }} -o frontend.tar
+          docker save webapp-backend:${{ github.sha }} -o backend.tar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-images
+          path: |
+            frontend.tar
+            backend.tar
+
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run backend tests (pytest)
+        working-directory: ./app/backend
+        run: |
+          pip install -r requirements.txt
+          pip install pytest
+          pytest tests/ -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - name: Run frontend tests (npm test)
+        working-directory: ./app/frontend
+        run: |
+          npm ci
+          npm test
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docker-images
+
+      - name: Load images
+        run: |
+          docker load -i frontend.tar
+          docker load -i backend.tar
+
+      - name: Run Trivy scan on frontend
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: webapp-frontend:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+
+      - name: Run Trivy scan on backend
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: webapp-backend:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+
+  deploy:
+    name: Deploy to Kubernetes
+    runs-on: ubuntu-latest
+    needs: [test, security]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: "3.14.0"
+
+      - name: Configure kubectl
+        uses: azure/k8s-set-context@v3
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install webapp ./output/helm/webapp-chart \
+            --set frontend.tag=${{ github.sha }} \
+            --set backend.tag=${{ github.sha }} \
+            --wait --timeout=300s
+
+  verify:
+    name: Verify Deployment
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Configure kubectl
+        uses: azure/k8s-set-context@v3
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+
+      - name: Check rollout status
+        run: |
+          kubectl rollout status deployment/frontend --timeout=120s
+          kubectl rollout status deployment/backend --timeout=120s
+
+      - name: Verify pods are running
+        run: kubectl get pods -o wide
+
+      - name: Verify services
+        run: kubectl get svc
+
+      - name: Health check
+        run: |
+          kubectl run curl-test --image=curlimages/curl --restart=Never --rm -i -- \
+            curl -sf http://backend-service:5000/health
