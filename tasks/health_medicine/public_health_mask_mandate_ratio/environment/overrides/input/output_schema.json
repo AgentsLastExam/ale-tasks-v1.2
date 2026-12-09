@@ -1,0 +1,24 @@
+{
+  "required_keys": [
+    "n_pairs",
+    "n_unique_counties",
+    "ratio_week2",
+    "ratio_week4",
+    "ratio_week6",
+    "ratio_avg_6wk",
+    "ci_week2",
+    "ci_week4",
+    "ci_week6"
+  ],
+  "types": {
+    "n_pairs": "integer",
+    "n_unique_counties": "integer",
+    "ratio_avg_6wk": "float",
+    "ratio_week2": "float",
+    "ratio_week4": "float",
+    "ratio_week6": "float",
+    "ci_week2": "[float, float]",
+    "ci_week4": "[float, float]",
+    "ci_week6": "[float, float]"
+  }
+}
