@@ -1,0 +1,10 @@
+The public TCGA-LUAD data this task uses are staged in input/gdc_dr46/ (GDC Data Release 46.0,
+2026-08-10, as the GDC API returned them; README.txt there lists the queries). The machine has no
+network access.
+
+- The machine has 4 CPUs, 15 GB of memory and 20 GB of disk. parallel::detectCores() and
+  os.cpu_count() report the host's CPUs; OMP_NUM_THREADS, MC_CORES and the other thread variables
+  are set to 4.
+- Write the required outputs under output/. Scratch files may go elsewhere (for example under your
+  home directory), but analysis.R must not depend on them: it is rerun on a fresh copy of this
+  machine where only the staged inputs, altered, and your four output files exist.

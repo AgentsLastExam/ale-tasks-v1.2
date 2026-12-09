@@ -1,0 +1,73 @@
+{
+  "task": "Survival Analysis on TCGA-LUAD",
+  "dataset": "TCGA-LUAD",
+  "source": "GDC Data Portal (https://portal.gdc.cancer.gov), Data Release 46.0 (2026-08-10), staged in input/gdc_dr46",
+  "data": {
+    "project": "TCGA-LUAD",
+    "data_category": "Transcriptome Profiling",
+    "data_type": "Gene Expression Quantification",
+    "workflow_type": "STAR - Counts",
+    "files_metadata": "input/gdc_dr46/files_star_counts.json",
+    "clinical": "input/gdc_dr46/cases_clinical.json",
+    "expression_files": "input/gdc_dr46/star_counts/<file_id>/<file_name>"
+  },
+  "gene": {
+    "symbol": "KRAS",
+    "ensembl_id": "ENSG00000133703",
+    "expression_metric": "tpm_unstranded"
+  },
+  "sample_selection": {
+    "sample_type": "Primary Tumor",
+    "deduplication": "When a patient has multiple primary-tumor samples, keep only the one whose sample submitter_id is lexicographically smallest; when that sample has several files, keep the one whose file_id is lexicographically smallest."
+  },
+  "stratification": "median_split: values greater than or equal to the cohort median are high",
+  "outcome": {
+    "name": "Overall Survival (OS)",
+    "clinical_record": "the patient's diagnosis record of the primary disease",
+    "event": "death (status 1); otherwise censored (status 0)",
+    "time": "time to death for patients who died; otherwise time to the last known contact anywhere in the case's clinical record (diagnoses and follow-ups)",
+    "exclusions": "survival time unknown or not greater than 0 days"
+  },
+  "covariates": {
+    "age_at_diagnosis_years": "age at diagnosis in years of 365.25 days; when the diagnosis gives no age, the case's age at index",
+    "stage_group": "from the AJCC pathologic stage of the primary-disease diagnosis (raw_stage)"
+  },
+  "stage_mapping": {
+    "early": [
+      "Stage I",
+      "Stage IA",
+      "Stage IB",
+      "Stage II",
+      "Stage IIA",
+      "Stage IIB"
+    ],
+    "advanced": [
+      "Stage III",
+      "Stage IIIA",
+      "Stage IIIB",
+      "Stage IV"
+    ],
+    "other": "excluded"
+  },
+  "analysis": {
+    "kaplan_meier": {
+      "strata": "kras_group (high/low)",
+      "test": "log-rank: survival::survdiff"
+    },
+    "cox_model": {
+      "formula": "Surv(time_days, status) ~ kras_group + age_at_diagnosis_years + stage_group",
+      "reference_levels": {
+        "kras_group": "low",
+        "stage_group": "early"
+      },
+      "ph_test": "survival::cox.zph(fit) with its default transform \"km\""
+    }
+  },
+  "outputs": {
+    "cohort_csv": "cohort.csv",
+    "km_plot": "km_plot.png",
+    "cox_results": "cox_results.json",
+    "analysis_script": "analysis.R"
+  },
+  "note": "The GDC data are staged in input/gdc_dr46 and the machine has no network access. analysis.R must regenerate the outputs offline from these inputs alone; it is also rerun on an altered copy of them."
+}
