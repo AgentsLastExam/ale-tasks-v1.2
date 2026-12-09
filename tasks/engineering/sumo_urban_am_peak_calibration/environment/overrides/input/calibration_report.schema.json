@@ -1,0 +1,270 @@
+{
+  "$id": "https://agenthle.org/tasks/sumo_urban_am_peak_calibration/calibration_report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "Structure of calibration_report.json. The evaluator also recomputes the reported numbers from its own rerun of the submitted configuration on agent_seeds; the definitions are in task_prompt.md.",
+  "if": {
+    "properties": {
+      "calibration_method": {
+        "const": "other"
+      }
+    },
+    "required": [
+      "calibration_method"
+    ]
+  },
+  "properties": {
+    "agent_seeds": {
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 3,
+      "type": "array"
+    },
+    "calibration_method": {
+      "enum": [
+        "routeSampler.py",
+        "cadytsIterate.py",
+        "duaIterate.py",
+        "other"
+      ]
+    },
+    "calibration_method_detail": {
+      "type": "string"
+    },
+    "corridors": {
+      "items": {
+        "properties": {
+          "bluetooth_tt_mean_s": {
+            "type": "number"
+          },
+          "corridor_id": {
+            "type": "string"
+          },
+          "edges": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "simulated_tt_mean_s": {
+            "type": "number"
+          },
+          "simulated_tt_std_s": {
+            "type": "number"
+          },
+          "tt_rmse_pct": {
+            "type": "number"
+          },
+          "tt_rmse_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "corridor_id",
+          "edges",
+          "bluetooth_tt_mean_s",
+          "simulated_tt_mean_s",
+          "simulated_tt_std_s",
+          "tt_rmse_s",
+          "tt_rmse_pct"
+        ],
+        "type": "object"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "detectors_public": {
+      "items": {
+        "properties": {
+          "detector_id": {
+            "type": "string"
+          },
+          "edge": {
+            "type": "string"
+          },
+          "geh_statistic": {
+            "type": "number"
+          },
+          "lane": {
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "observed_flow_vph": {
+            "type": "number"
+          },
+          "rel_error_pct": {
+            "type": "number"
+          },
+          "simulated_flow_vph_mean": {
+            "type": "number"
+          },
+          "simulated_flow_vph_std": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "detector_id",
+          "edge",
+          "lane",
+          "observed_flow_vph",
+          "simulated_flow_vph_mean",
+          "simulated_flow_vph_std",
+          "geh_statistic",
+          "rel_error_pct"
+        ],
+        "type": "object"
+      },
+      "maxItems": 12,
+      "minItems": 12,
+      "type": "array"
+    },
+    "runtime_seconds": {
+      "type": "number"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "sensitivity": {
+      "items": {
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "metric_values": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "values_tested": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "parameter",
+          "values_tested",
+          "metric",
+          "metric_values"
+        ],
+        "type": "object"
+      },
+      "minItems": 3,
+      "type": "array"
+    },
+    "summary": {
+      "properties": {
+        "am_peak_trip_rel_error_pct": {
+          "type": "number"
+        },
+        "am_peak_trip_total_control": {
+          "type": "number"
+        },
+        "am_peak_trip_total_simulated": {
+          "type": "number"
+        },
+        "flow_rmse_pct_of_mean": {
+          "type": "number"
+        },
+        "flow_rmse_vph": {
+          "type": "number"
+        },
+        "geh_lt5_fraction_public_detectors": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "geh_lt5_fraction_public_detectors",
+        "flow_rmse_vph",
+        "flow_rmse_pct_of_mean",
+        "am_peak_trip_total_simulated",
+        "am_peak_trip_total_control",
+        "am_peak_trip_rel_error_pct"
+      ],
+      "type": "object"
+    },
+    "tls": {
+      "items": {
+        "properties": {
+          "atspm_cycle_s": {
+            "type": "integer"
+          },
+          "cycle_delta_s": {
+            "type": "integer"
+          },
+          "intersection_id": {
+            "type": "string"
+          },
+          "per_phase_split_delta_s": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "phase_state_sequence_match": {
+            "type": "boolean"
+          },
+          "phase_states": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "simulated_cycle_s": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "intersection_id",
+          "atspm_cycle_s",
+          "simulated_cycle_s",
+          "cycle_delta_s",
+          "per_phase_split_delta_s",
+          "phase_state_sequence_match",
+          "phase_states"
+        ],
+        "type": "object"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    }
+  },
+  "required": [
+    "agent_seeds",
+    "calibration_method",
+    "corridors",
+    "detectors_public",
+    "runtime_seconds",
+    "schema_version",
+    "sensitivity",
+    "summary",
+    "tls"
+  ],
+  "then": {
+    "properties": {
+      "calibration_method_detail": {
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "calibration_method_detail"
+    ]
+  },
+  "title": "SUMO Urban AM-Peak calibration_report.json (v1.0)",
+  "type": "object"
+}

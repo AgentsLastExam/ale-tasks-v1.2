@@ -1,0 +1,13 @@
+<additional>
+  <!-- BUG: these vType parameters were imported from a freeway-library preset
+       (sigma=0.5, accel=2.6, tau=1.0) instead of being chosen for a signalized
+       arterial. -->
+  <vType id="passenger" vClass="passenger"
+         accel="2.6" decel="4.5" sigma="0.5" tau="1.0"
+         length="5.0" minGap="2.5" maxSpeed="13.89"
+         lcStrategic="1.0" lcCooperative="1.0" lcSpeedGain="0.7" lcKeepRight="0.8"/>
+  <vType id="hgv" vClass="truck"
+         accel="1.5" decel="3.5" sigma="0.4" tau="1.2"
+         length="10.0" minGap="3.0" maxSpeed="11.11"
+         lcStrategic="1.0" lcCooperative="1.0" lcSpeedGain="0.3" lcKeepRight="0.9"/>
+</additional>
