@@ -1,0 +1,23 @@
+--- a/src/mjlab/scripts/play.py
++++ b/src/mjlab/scripts/play.py
+@@ -39,6 +39,8 @@
+   viewer: Literal["auto", "native", "viser"] = "auto"
+   no_terminations: bool = False
+   """Disable all termination conditions (useful for viewing motions with dummy agents)."""
++  seed: int | None = None
++  """Environment seed (env_cfg.seed); a fixed seed makes the playback reproducible."""
+ 
+   # Internal flag used by demo script.
+   _demo_mode: tyro.conf.Suppress[bool] = False
+@@ -51,6 +53,11 @@
+ 
+   env_cfg = load_env_cfg(task_id, play=True)
+   agent_cfg = load_rl_cfg(task_id)
++  if cfg.seed is not None:
++    env_cfg.seed = cfg.seed
++    # PyTorch's CPU results change with its thread count, so a seeded playback is
++    # reproducible only at one: fix it at 4.
++    torch.set_num_threads(4)
+ 
+   DUMMY_MODE = cfg.agent in {"zero", "random"}
+   TRAINED_MODE = not DUMMY_MODE

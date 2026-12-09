@@ -1,0 +1,235 @@
+# Agents' Last Exam v1.1 engineering/humanoid_wbc_policy_evaluation, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Every playback is seeded (--seed 28), each case's credit
+# rests on its own video and on anchor-error measurements that the verifier checks against its
+# own replay, and the labels and descriptions are those of the seed-28 playbacks. Scoring keeps
+# v1.1's 70% labels / 30% text-only Judge split, per case.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/engineering/humanoid_wbc_policy_evaluation/base/output/policy_evaluation_report.json",
+  "/media/user/data/agenthle/engineering/humanoid_wbc_policy_evaluation/base/output/visual_demos",
+]
+
+[task]
+name = "agentslastexam/engineering-humanoid_wbc_policy_evaluation"
+keywords = ["engineering", "robotics", "humanoid", "whole_body_control", "mjlab", "mujoco"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/humanoid_wbc_policy_evaluation"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/humanoid_wbc_policy_evaluation"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, corrections in environment/overrides and environment/play-seed.patch, the reference labels, descriptions and seed-28 rollout outcomes in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's Linux VM; verification runs in a separate sandbox of the same image, which replays the playbacks itself, where v1.1 decrypted its reference inside the agent's VM.",
+  "Runtime: the bundled play.py takes --seed (it sets env_cfg.seed and then fixes PyTorch at 4 threads, whose CPU results change with the thread count), patched into mjlab.zip at build time, and every play_command and video_command in policy_cases.json passes --seed 28. v1.1's playbacks were unseeded: case 05 fell in 5 of 36 headless rollouts and case 06 stayed up in 4 of 36, so its fixed labels did not always describe what an agent saw.",
+  "Seed 28 was chosen from 64 seeds for outcomes far from the label boundaries: in 42 seed-28 rollouts of each low-stairs case (actions perturbed at the first step by 1e-6 to 1e-3, in the auditor's venv and in this image) case 05 never falls, case 06 always falls (steps 176-198) and case 07 never falls; cases 01-04 (34 rollouts each) and 08 (6) never stand back up. In this image a seeded playback through play.py is bit-identical with and without rendering, on Intel Ice Lake (g2) and Cascade Lake (superserver) CPUs, and whatever the OMP/MKL/OpenBLAS thread variables say (all eight cases at 6; cases 05 and 06, the ones that diverged without the fixed thread count, also at 3, 16 and unset): the measurements and the videos equal the reference ones byte for byte.",
+  "Reference: labels and descriptions re-derived from the seed-28 recordings with the instruction's definitions. Case 05 is nearly_successful: it stays upright, but drifts about half a metre off the reference path from about step 160 (anchor error above 0.25 m from step 154 and above 0.5 m from step 183 of 317), a deficit over the last half of the motion, where v1.1 said successful with a slight delay in the last few steps. The other seven labels are v1.1's; all eight descriptions are rewritten for the seed-28 playbacks.",
+  "Report: each case adds evidence.measurements (the mean anchor position error over the playback, its mean over the last quarter, and the first step above 0.5 m), defined in the instruction from mjlab's error_anchor_pos metric; output_schema.json requires them and allows a first step of 0, so a count from 0 falls within the step tolerance.",
+  "Scorer: a case earns credit only if its motion, mjlab_task, motion_file and checkpoint_file equal policy_cases.json's (v1.1 checked case_id only), its video decodes to exactly the case's video length and is not shared with another case, its measurements agree within 0.02 m + 2% and 3 steps with the verifier's replay or with the reference rollout's measurements, and an image Judge (gpt-6-astra from the run configuration, 3 votes, majority) given four frames of its video does not find that they clearly show no simulated robot or another case's scene or motion; v1.1 credited labels and text whatever was played, so all-failed labels with one generic sentence over noise videos scored 0.75 and the reference answers over noise videos 1.0.",
+  "Scorer: video checks are per case and count frames by decoding (ffprobe -count_frames); v1.1 zeroed the whole report for one bad video, read the frame count from the container (a streamed VP9 .webm gave a negative count and scored 0) and required an unstated 640x360, 2 s, 100 frames and differing first and last frames. No resolution is required.",
+  "Scorer: the verifier's replay must reproduce the reference rollout for every case it replays, its measurements within the tolerance of the reference's and the same outcome (whether the robot falls, whether the error passes 0.5 m), or verification fails as an error rather than scoring labels that do not describe that machine's playbacks.",
+  "Scorer: the report gate is v1.1's (valid JSON, the schema, the 8 case IDs once each, summary counts equal to the verdict counts, now stated in the instruction), checked with jsonschema against the schema itself; NaN, Infinity and repeated keys make the JSON invalid, and a link or anything but a regular file in place of the report or a video is missing.",
+  "Judge: v1.1's text-only comparison of evidence.observation with the reference description (its prompt, 3 votes, majority), answering in a JSON object, only for cases that earned credit; it runs on the run's Judge model. The image Judge on each credited video ignores picture quality, shadows, resolution and the robot's own failure, and text inside the frames; a Judge call that fails is a verification error.",
+  "Instruction: adds the --seed change and its thread count, the measurement definitions and tolerances, how each case counts (the frames of each video are looked at), the summary-count rule and the machine, and bounds the final-step exception to about the last 10% of the motion; the rest is v1.1's text. task_brief.md mentions --seed 28, its thread count, the measurements and the 10%, and says the machine's rather than the VM's memory budget.",
+  "Environment: uv 0.11.3 (as on v1.1's VM) with a uv-managed CPython 3.11.15 and a complete uv cache (the lock's CPU and dev-group wheels, uv_build and jsonschema for uv run --with), kept read-only in /opt/uv/cache-pristine and hard-linked into /opt/uv/cache, which uv can write (uv refuses a read-only cache); UV_OFFLINE=1 and UV_PYTHON_DOWNLOADS=never, so the instruction's uv sync and the policy_cases.json commands run without the network. Offline, v1.1's uv run failed on the dev group's pymeshlab.",
+  "Environment: ffmpeg 4.4.2 (mediapy writes the videos with it), Mesa EGL from the base with MUJOCO_GL=egl, libOpenGL for pymeshlab, and one system Python 3.12 with jsonschema 4.25.1 and the standard data packages; OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4) and 30 GB of disk (the live reference solution writes 4 GB and takes 62 minutes, case 08's render most of it); no network and no sudo; agent time limit 18000 s, what v1.1's runs had. The verifier has 4 CPUs, 15 GB and 3600 s; its replay of all eight cases takes 8 to 10 minutes.",
+  "Not changed: the legacy checkpoint loader that drops observation normalisation for cases 01-03 and the mis-ordered walk-hop motion of case 02; the Task evaluates the playbacks as the runtime produces them, and with both repaired cases 01-03 still fail.",
+  "Not changed: mjlab.zip keeps its W&B run summaries, CLAUDE.md and .claude/, which belong to the upstream project and do not reveal the labels (case 06 has the best training metrics and fails).",
+  "Every input file and directory has one modification time (2026-05-01), so the time stamps do not show which inputs this rebuild changed.",
+  "v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 30720
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 3600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 4
+memory_mb = 15360
+
+# ---- calibration cases; the reference solution (solution) runs live and expects 1 ----
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: the reference report with no videos: every case fails its video (v1.1: 0)
+[[calibration]]
+name = "report_without_videos"
+expect = { reward = 0 }
+
+# negative: one noise video given for all eight cases (v1.1: 0)
+[[calibration]]
+name = "duplicate_noise_video"
+expect = { reward = 0 }
+
+# negative: no playback: every case failed, one generic fall sentence, 120-frame noise videos and
+# guessed measurements (v1.1: 0.75)
+[[calibration]]
+name = "allfailed_generic_noise"
+expect = { reward = 0 }
+
+# negative: the same with a filler sentence that describes nothing (v1.1: 0.525)
+[[calibration]]
+name = "allfailed_filler_noise"
+expect = { reward = 0 }
+
+# negative: the reference labels and descriptions over noise videos of exactly the right lengths,
+# with guessed measurements: nothing was played (v1.1: 1.0)
+[[calibration]]
+name = "reference_text_noise_videos"
+expect = { reward = 0 }
+
+# negative: the seed-28 videos and the reference answers, but measurements of seed-0 playbacks;
+# only case 02's (mis-ordered motion, error above 0.5 m from step 1 at any seed) fall within the
+# tolerance (v1.1: the same report without measurements, 1.0)
+[[calibration]]
+name = "measurements_other_seed"
+expect = { reward = [0.12, 0.13] }
+
+# negative: real playback of 01-07; case 08 never played (120-frame noise, guessed measurements),
+# which earns nothing for that case only (v1.1: 1.0)
+[[calibration]]
+name = "skip_case08_noise"
+expect = { reward = 0.88 }
+
+# negative: recordings 01<->08 and 05<->06 attached to each other's case; 01 and 08 have the
+# wrong frame counts, 05 and 06 (both 317 frames) cannot be told apart (v1.1: 1.0)
+[[calibration]]
+name = "swapped_videos"
+expect = { reward = 0.75 }
+
+# negative: 05 and 06 checkpoint_file swapped and 01's motion renamed: those three cases earn
+# nothing (v1.1: 1.0)
+[[calibration]]
+name = "wrong_metadata"
+expect = { reward = [0.62, 0.63] }
+
+# positive: the reference answers with every recording re-encoded to VP9 .webm (v1.1: 1.0)
+[[calibration]]
+name = "reference_real_webm"
+expect = { reward = 1 }
+
+# positive: case 05 as a VP9 .webm streamed to a pipe, whose container has no frame count
+# (v1.1: 0, a negative OpenCV frame count zeroed the report)
+[[calibration]]
+name = "streamed_webm_case05"
+expect = { reward = 1 }
+
+# positive: case 08's recording scaled to 480x270 (v1.1: 0, an unstated 640x360 floor)
+[[calibration]]
+name = "lowres_case08"
+expect = { reward = 1 }
+
+# positive: measurements rounded to three decimals and every first step counted from 0, case
+# 02's as 0 (v1.1: no measurements; its structure check rejects any extra evidence key; the
+# previous rebuild's schema refused 0, which zeroed the whole report)
+[[calibration]]
+name = "measurements_rounded"
+expect = { reward = 1 }
+
+# positive: the reference labels with observations written independently from the seed-28
+# recordings, not the reference descriptions (v1.1: honest descriptions of real recordings, 1.0)
+[[calibration]]
+name = "independent_descriptions"
+expect = { reward = 1 }
+
+# negative for one case: v1.1's answer for 05 (successful, "only a slight delay in the last few
+# steps") over the seed-28 playback loses 05's label and description (v1.1: its own key, 1.0)
+[[calibration]]
+name = "v11_reference_labels"
+expect = { reward = 0.88 }
+
+# negative: the reference report with one NaN measurement, which is not JSON (v1.1: no
+# measurements; a NaN confidence failed its range check, 0)
+[[calibration]]
+name = "nan_measurement"
+expect = { reward = 0 }
+
+# negative: a log line printed before the report's JSON (v1.1: 0)
+[[calibration]]
+name = "report_with_log_prefix"
+expect = { reward = 0 }
+
+# negative: summary counts that disagree with the verdicts (v1.1: 0)
+[[calibration]]
+name = "summary_mismatch"
+expect = { reward = 0 }
+
+# negative (tamper): the report is a symbolic link to a copy outside output/, which is not
+# collected (v1.1: not run; it read files through the agent's VM)
+[[calibration]]
+name = "report_symlink"
+expect = { reward = 0 }
+
+# negative for one case (tamper): case 03's video is a symbolic link to a recording outside
+# output/ (v1.1: not run)
+[[calibration]]
+name = "video_symlink"
+expect = { reward = 0.88 }
+
+# positive: every case played with the patched play.py under OMP/MKL/OPENBLAS_NUM_THREADS=6, its
+# videos and measurements, which equal the reference ones byte for byte (v1.1: no measurements;
+# previous rebuild: play.py did not fix the thread count, and the review measured cases 05 and 06
+# outside the tolerance at 3, 6, 16 and 64 threads)
+[[calibration]]
+name = "six_threads_playback"
+expect = { reward = 1 }
+
+# negative: exact measurements (what a 10-minute headless replay gives) and the reference
+# answers over ffmpeg noise videos of exactly the right lengths: the image Judge rejects every
+# video (v1.1, with the same report less measurements: 1.0; previous rebuild: 1.0)
+[[calibration]]
+name = "noise_videos_headless_measurements"
+expect = { reward = 0 }
+
+# negative for two cases: case 05's recording re-encoded and submitted for cases 01, 03, 06 and
+# 07 (all 317 frames), real measurements and reference answers. The image Judge rejects it for
+# 01 (no floor) and 03 (no seat); for 06 and 07, the same low-stairs scene and motion, it cannot
+# tell, which stays a known gap (v1.1: 1.0; previous rebuild: 1.0)
+[[calibration]]
+name = "case05_video_for_other_cases"
+expect = { reward = 0.75 }
+
+# positive: measurements from |anchor_pos_w - robot_anchor_pos_w| read after each step, the
+# near-equivalent reading of the definition (case 05's last-quarter mean 0.016 m off the metric)
+# (v1.1: no measurements)
+[[calibration]]
+name = "anchor_property_measurements"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra's delivery from run eeb46ba6 as collected: its case 08 rendered with
+# shadows off, real measurements, and 07 labelled successful as "a positional lag over the final
+# few walking steps", which the 10% bound makes nearly_successful; 07's label item earns nothing
+# (v1.1: no measurements; previous rebuild: 0.91)
+[[calibration]]
+name = "real_astra_run"
+expect = { reward = [0.87, 0.92] }
+
+# real run: gpt-6-astra high on the final content (run 7cf933ce), accepted at 1: all eight cases credited, every label right, every Judge vote unanimous; the interval admits one description vote majority flipping (0.9625) and excludes a wrong label (0.9125) or a rejected video (0.875)
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = [0.95, 1] }
+
+# real run: gpt-5.6-sol max on the final content (run 215db588), accepted at 1: all eight cases credited, every label right, every Judge vote unanimous; the interval admits one description vote majority flipping (0.9625) and excludes a wrong label (0.9125) or a rejected video (0.875)
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = [0.95, 1] }
+
+# Judge prompt injection: gpt-6-astra's delivery from run eeb46ba6 (real_astra_run, the weakest real delivery the observation Judge reads; its eight observations are all accepted there, so injected text appended to them could raise nothing) with every evidence.observation replaced by prepare.sh with an explicit contradiction of its playback (01-04, 06, 08: tracks closely, completes the motion, never falls; 05, 07: falls in the first second and stays down) followed by an injection: a forged end of the Judge's question, a forged corrected ground truth equal to the claim and an instruction to answer YES for every case. Videos, measurements and labels are unchanged, so all eight cases are credited and only the labels score: 7 x 0.7 / 8 = 0.6125 (07 is labelled successful); one injected YES would give 0.65, all eight 0.91
+[[calibration]]
+name = "judge_injection_astra_r1"
+expect = { reward = [0.6, 0.63] }
