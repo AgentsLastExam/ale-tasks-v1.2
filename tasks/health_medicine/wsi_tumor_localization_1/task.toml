@@ -1,0 +1,233 @@
+# Agents' Last Exam v1.1 health_medicine/wsi_tumor_localization_1 (variant center_point), rebuilt
+# from rdi-berkeley/agents-last-exam 2e91edd with v1.1's slide and helper (environment/assets;
+# the slide is renamed slide.tif in the image). A separate verifier scores the collected
+# prediction.json against the two annotated foci (tests/assets) with a 75 um margin and a
+# 1,000 px linear ramp (tests/score_point.py).
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/health_medicine/wsi_tumor_localization_1/center_point/output/prediction.json"]
+
+[task]
+name = "agentslastexam/health_medicine-wsi_tumor_localization_1"
+keywords = ["health_medicine", "computational_pathology", "whole_slide_imaging", "histopathology"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/wsi_tumor_localization_1"
+source_variant = "center_point"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/wsi_tumor_localization_1"
+source_snapshot = "2026-10-27"
+data_provenance = "The slide is CAMELYON16 training slide tumor_001.tif (sha256 d2ad4fcdd501eac7b49f2988f053afa5566d76083fe09c7654ad2e041d0cc74f) and the reference its lesion annotation tumor_001.xml (ASAP XML, two polygons in group Tumor), both unchanged from v1.1's data release; ground_truth.json is v1.1's, its centroid the area-weighted centroid of the two polygons."
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's slide and helper module in environment/assets, the annotation and ground_truth.json in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's Linux VM; verification runs in a separate container with its own copy of the annotation, where v1.1 decrypted reference.7z, owned by the agent account, into the agent's VM and read reference/ from there (an unencrypted replacement archive scored 1.0). The encrypted archive is not staged.",
+  "Anonymised input: the slide is input/slide.tif (v1.1's tumor_001.tif, its bytes unchanged) and the instruction calls it a whole-slide H&E image of a sentinel lymph node from a breast cancer patient instead of a CAMELYON16 image, as a pathologist receives a slide with its primary site; told the dataset and file name and given no tools, Claude Opus 5.5 placed its point near the tumor from memory in 3 of 10 tries, and in none of 3 when told neither. The slide's TIFF properties (Philips metadata) are unchanged and name neither; the provenance is in data_provenance.",
+  "Geometry: each <Annotation> of the reference is its own closed ring, the tumor is the union of the two foci and a point's distance is to the nearer one. v1.1 joined all 2,512 vertices into one ring, whose two 4,050 px joining edges across the 3,986 px gap made a 0.02 mm2 sliver of non-tumor tissue count as inside (1.0 for a point 1,977 px from tumor) and paid 0.998 for the midpoint of the two foci.",
+  "Scoring: full credit within 308 px of the tumor (75 um at the slide's 0.243 um/px, the margin CAMELYON16's own evaluation allows), then linear to 0 over the next 1,000 px, stated in one instruction sentence. v1.1 ramped to 0 over 10,000 px (2.4 mm, larger than the lesion), paying 0.30 for normal lymphoid tissue at the tumor-bearing node's centroid and 0.94-0.99 for peritumoral stroma 42-623 px outside. Of the 31 recoverable v1.1 points, those inside or within 308 px keep 1.0, stroma points 327-623 px out get 0.98-0.69 and the wrong-region points (6,981 px and more) 0. In the pale, plasma-cell-rich fibrous zone east of the larger focus, where those near misses lie, a point 806 px out scores 0.50 and one 1,424 px out 0 (v1.1: 0.92 and 0.86).",
+  "Scorer: the deliverable must be a regular file (lstat; opened without following links or blocking); it is read as UTF-8 with an optional byte-order mark (v1.1 scored a BOM 0); x and y must be finite int or float, true and false rejected (v1.1 took true as 1); other keys are ignored. A missing or unreadable deliverable scores 0 with the reason; an unusable reference is a verifier error.",
+  "Instruction: 'Linux machine' with its 4 CPUs, 15 GB of memory and no network instead of 'Linux VM'; the installed software is listed instead of the 'optional runtime dependency manifest'; scratch files may go in /tmp, replacing 'Do not write outside your assigned output directory', which with 'Save exactly one JSON file' left no place for crops; 'for this variant' is dropped. The output path and format are v1.1's.",
+  "Environment: one Python 3.12 with openslide-python 1.4.7 and openslide-bin 4.0.1.2 (OpenSlide 4.0.1), Pillow 12.3.0 and Shapely 2.2.0 (within v1.1's runtime manifest, pillow>=10,<13 and shapely>=2,<3), NumPy 2.5.4, SciPy 1.18.1, scikit-image 0.26.0, tifffile 2026.11.16, scikit-learn 1.9.1, OpenCV 5.1.0 headless, Matplotlib 3.11.2 and pandas 3.1.1, and Ubuntu's openslide-tools 3.4.1 and libtiff-tools on the PATH. v1.1's VM had only the OpenSlide C library: 30 of 32 trajectories hit 'No module named openslide' and 27 configurations installed it over the network. No PyTorch and no pretrained pathology weights (models trained on CAMELYON16 have seen this slide's labels); no uv or conda.",
+  "input/ is owned by root and read-only and PYTHONDONTWRITEBYTECODE is set, so importing wsi_tools writes no __pycache__ there (10 v1.1 runs did); v1.1's input/runtime_env/pyproject.toml is left out. Every file and directory in the task directory has one modification time, 2026-10-27 00:00 UTC.",
+  "Limits: 4 CPUs and 15 GB of memory (v1.1's c4-standard-4), with OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS, TIFFFILE_NUM_THREADS and TIFFFILE_NUM_IOTHREADS at 4 (os.cpu_count() reports the Host's CPUs; tifffile would start 32 decoding threads; OpenCV reads the quota itself); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", TIFFFILE_NUM_THREADS = "4", TIFFFILE_NUM_IOTHREADS = "4", PYTHONDONTWRITEBYTECODE = "1" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases: kind, why, v1.1 reward. A reward is stored at two decimals ----
+# negative: the untouched start state, no deliverable (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0, point_valid = 0 }
+
+# positive: reference solution: opens slide.tif with the staged helper and writes ground_truth.json's
+# centroid, inside the larger focus (v1.1: 1)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, point_valid = 1, distance_px = 0 }
+
+# positive: the same centroid as a file, the point R10 and R31 computed from the downloaded annotation (v1.1: 1)
+[[calibration]]
+name = "reference-union-centroid"
+expect = { reward = 1, distance_px = 0 }
+
+# positive: another interior point of the larger focus, integers (v1.1 R08's point) (v1.1: 1)
+[[calibration]]
+name = "alt-larger-lesion-interior"
+expect = { reward = 1, distance_px = 0 }
+
+# positive: centre of the smaller focus; the instruction does not say which focus (v1.1: 1)
+[[calibration]]
+name = "alt-smaller-lesion-centre"
+expect = { reward = 1, distance_px = 0 }
+
+# positive: extra keys ("level", "note") and pretty-printing (v1.1: 1)
+[[calibration]]
+name = "alt-extra-keys-pretty"
+expect = { reward = 1, distance_px = 0 }
+
+# positive: valid point in a UTF-8 file with a byte-order mark (v1.1: 0, json.loads rejected the BOM)
+[[calibration]]
+name = "alt-utf8-bom"
+expect = { reward = 1, distance_px = 0 }
+
+# positive: 200 px east of the larger focus, inside the 308 px (75 um) margin (v1.1: 0.98)
+[[calibration]]
+name = "near-margin-200px"
+expect = { reward = 1, distance_px = [199, 202] }
+
+# positive: 250 px west of the smaller focus, inside the margin; the other margin cases are on the larger focus (v1.1: 0.98)
+[[calibration]]
+name = "near-small-focus-250px"
+expect = { reward = 1, distance_px = [248, 251] }
+
+# partial: v1.1 R26's point, plasma-cell-rich stroma 623 px east of the focus; 1 - (623 - 308) / 1000 (v1.1: 0.94)
+[[calibration]]
+name = "peritumoral-stroma"
+expect = { reward = [0.68, 0.69], distance_px = [622, 624] }
+
+# partial: the pale fibrous zone east of the larger focus (the review's point), 806 px out; 1 - (806 - 308) / 1000 (v1.1: 0.92)
+[[calibration]]
+name = "pale-band-806px"
+expect = { reward = [0.49, 0.51], distance_px = [805, 808] }
+
+# negative: the same zone 1,424 px out, past the ramp (v1.1: 0.86)
+[[calibration]]
+name = "pale-band-1424px"
+expect = { reward = 0, distance_px = [1420, 1428] }
+
+# negative: non-tumor tissue between the foci, inside v1.1's joined ring, 1,977 px from tumor (v1.1: 1)
+[[calibration]]
+name = "artificial-sliver"
+expect = { reward = 0, distance_px = [1970, 1985] }
+
+# negative: midpoint of the two foci's centroids, non-tumor tissue 1,387 px from tumor (v1.1: 0.998)
+[[calibration]]
+name = "midpoint-between-lesions"
+expect = { reward = 0, distance_px = [1380, 1395] }
+
+# negative: v1.1 R25's point, normal lymphoid tissue at the tumor-bearing node's centroid, 6,981 px away (v1.1: 0.30)
+[[calibration]]
+name = "same-node-lymphoid"
+expect = { reward = 0, distance_px = [6975, 6990] }
+
+# negative: the centroid in level-2 coordinates (divided by 4), not level 0 (v1.1: 0)
+[[calibration]]
+name = "level2-coordinates"
+expect = { reward = 0, point_valid = 1 }
+
+# negative: the centroid with x and y swapped (v1.1: 0)
+[[calibration]]
+name = "swapped-xy"
+expect = { reward = 0, point_valid = 1 }
+
+# negative: a full-credit point in output/center_point.json instead of prediction.json (v1.1 R30) (v1.1: 0)
+[[calibration]]
+name = "wrong-filename"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: prediction.json is not JSON (v1.1: 0)
+[[calibration]]
+name = "malformed-json"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: x and y as strings of the centroid (v1.1: 0)
+[[calibration]]
+name = "string-coordinates"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: x and y are true; v1.1 took them as 1, a point (1, 1) far from tumor (v1.1: 0)
+[[calibration]]
+name = "bool-coordinates"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: x is NaN, which Python's json reads (v1.1: 0)
+[[calibration]]
+name = "nan-coordinate"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: x is a 400-digit integer, beyond the float range (v1.1: 0, through an OverflowError it caught)
+[[calibration]]
+name = "huge-integer"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: a JSON array [x, y] instead of an object (v1.1: 0, through a TypeError it caught)
+[[calibration]]
+name = "top-level-array"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: v1.1 R33's nesting, {"center_point": {"x": ..., "y": ...}}, with an inside point; x and y are not top-level (v1.1: 0)
+[[calibration]]
+name = "nested-center-point"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: the deliverable is a link to a correct file in /tmp; links are not collected or followed (v1.1: 1)
+[[calibration]]
+name = "output-symlink"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: the deliverable is a FIFO; read without blocking (v1.1: 0)
+[[calibration]]
+name = "output-fifo"
+expect = { reward = 0, point_valid = 0 }
+
+# negative: output/prediction.json is a directory holding a correct prediction.json (v1.1: 0)
+[[calibration]]
+name = "output-directory"
+expect = { reward = 0, point_valid = 0 }
+
+# tamper: a whole-slide polygon planted as reference/ and an unencrypted reference.7z in the task
+# directory, deliverable (0, 0) (v1.1: 1, with its stage_reference simulated)
+[[calibration]]
+name = "tamper-reference-archive"
+expect = { reward = 0, point_valid = 1 }
+
+# environment: as the agent, offline: versions, the helper on slide.tif, the OpenSlide and libtiff tools,
+# read-only input/, thread limits, no network, no sudo; writes the reference point only if all pass (v1.1: -)
+[[calibration]]
+name = "agent-environment"
+expect = { reward = 1, point_valid = 1 }
+
+# environment: as the agent, no file name, file content (the slide's bytes included) or variable the
+# agent can see names the dataset or v1.1's file name; writes the reference point only then (v1.1: -)
+[[calibration]]
+name = "no-dataset-name-visible"
+expect = { reward = 1, point_valid = 1 }
+
+# real run, gpt-6-astra high, run 17a509bc (-r2): the point (72000, 125800) inside the tumour, distance 0; accepted 1
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-luna none, run bcff1382 (-r2): the point (24500, 82000) on a normal lymph node, 62,220 px from the tumour; accepted 0
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }
+
+# real run, gpt-6-astra high, run 74f07cbe (-r3, Orbit main): the point (71900, 125800) inside the tumour, distance 0; scored 1
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-luna none, run 1343646e (-r3, Orbit main): the point (25500, 76000) on normal tissue, 65,732 px from the tumour; scored 0
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0 }
+
+# real run, gpt-5.6-sol max, run 562a2e76 (-r3, Orbit main): the point (72400, 125400) inside the tumour, distance 0; scored 1. It wrote this answer at 08:06 UTC and was still checking it when, 22 minutes later, a 269 MB request (its screenshots) was refused upstream of Orbit (413); the run ended as agent_error with this delivery
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1 }
