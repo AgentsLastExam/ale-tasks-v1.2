@@ -1,0 +1,365 @@
+# Agents' Last Exam v1.1 computing_math/dit_pipeline_cfg_alignment_fid_256_001 (variant base),
+# rebuilt from rdi-berkeley/agents-last-exam 2e91edd. The agent repairs Diffusers 0.35.1's
+# pipeline_dit.py (DiT's 3-channel classifier-free guidance, learned-variance routing, schedulers
+# with and without scale_model_input, a standalone module). A separate verifier runs the delivered
+# file in a jail on real Diffusers schedulers and tiny random models and compares what it hands the
+# scheduler and the VAE with two trusted references (tests/verify.py).
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/output/pipeline_dit.py"]
+
+[task]
+name = "agentslastexam/computing_math-dit_pipeline_cfg_alignment_fid_256_001"
+keywords = ["computing_math", "ai_cs_research", "diffusion_models", "diffusers", "pytorch", "debugging"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/dit_pipeline_cfg_alignment_fid_256_001"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/dit_pipeline_cfg_alignment_fid_256_001"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's input/ in environment/assets, the two trusted references in tests/assets, the reference solution (a live repair of the starter) in solution/ and the calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared Linux VM, with the task directory at its v1.1 path, owned by the agent (directories 0755, files 0644) and an empty output/; v1.1's software/README.md (a note that no launcher is needed) and reference.7z are left out. Verification runs in a separate container from tests/Dockerfile, which has the same Python layers.",
+  "Environment: one Python 3.12 with the standard package layer, CPU-only PyTorch 2.11.0 (v1.1's VM had it) and diffusers 0.35.1, the release input/run_sample.sh pins and one without this fix (v1.1's VM had no diffusers, and 25 of its 34 runs installed it from PyPI), with huggingface_hub 0.36.2, safetensors 0.8.0, Pillow 12.2.0 and tqdm 4.67.3, every dependency pinned; torchrun, diffusers-cli, hf, huggingface-cli and tqdm on PATH. No transformers, accelerate, uv or DiT weights: the repair needs none, and run_sample.sh's 8-GPU FID run is context only.",
+  "Limits: 4 CPUs, 15 GB of memory and 10 GB of disk (v1.1's c4-standard-4), stated in the instruction; no network and no sudo (v1.1's VM held a GCS credential that one run used to download an older reference); agent time limit 18000 s, what v1.1's runs had. OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "Instruction: v1.1's prompt with 'on a Linux VM' replaced by 'on a Linux machine' and the machine's resources; step 2 says to copy the starter to output/ and repair the copy, where v1.1 said to repair the starter in input/, against its own 'Do not modify files under input/'; the v1.1 runner's three closing sentences.",
+  "Instruction: v1.1's 'Support schedulers with or without scale_model_input' stays as written. v1.1's scorer already required the scheduler to step the unscaled sample, as Diffusers' own pipelines do; that is how a competent implementer uses the hook, so the instruction does not spell it out (16 of v1.1's 34 runs met it from this wording).",
+  "Verifier: the agent's file runs only in jailed child processes, one per sub-run, as the account ditcand: setpriv with no-new-privs and no groups or capabilities, a fresh environment (PATH, HOME, TMPDIR, LANG, thread counts, HF_HUB_OFFLINE; nothing inherited), python -I -B, rlimits of 3 GiB of address space and 90 s of CPU, a 45 s timeout per sub-run, and a seccomp filter refusing socket(), connect(), bind() and io_uring, since a runc verifier has open egress and cannot create a network namespace (unshare fails with EPERM). A child sees a root-owned copy of the file, the harness and its sub-run's parameters, never the references, the expected records or the scorer. v1.1 imported the file in the scoring worker, which had the reference path in its argv, and trusted the score the worker printed: printing a perfect score, exec-ing the reference or patching numpy.allclose each scored 1.0, and v1.1 ran it on the orchestrator host with the runner's environment.",
+  "Verifier: a child returns raw arrays in a file the parent opens with O_NOFOLLOW and reads only as a regular file the child owns with one link, under 64 MiB, parsed as .npy members without pickle; its stdout and exit status are not read; every ditcand process (every thread group with a live thread) is killed after each child. Before any agent code runs, the expected records come from the trusted references in a separate root process, and a self-test child with parameters of its own checks what the jail denies and runs a trusted reference inside it; a failure there is a verifier error.",
+  "Verifier: before the first child the verifier container's desktop is stopped (supervisord reloaded with no programs, every process that is not root killed): through its X server (Xvnc :1 without -auth) a child could type a command into the desktop and start an unfiltered desktop-user process with network access that outlives the child. The socket filter alone already closes that route: the X-route case xroute_desktop_probe scores 1.0 with the desktop up and after the stop. A process of another account found after a child scores 0.",
+  "Scorer: v1.1's five items, 0.2 each, now measured with real Diffusers 0.35.1 schedulers and a tiny random DiT (4 latent channels, 8 out) and VAE instead of hand-written stubs. v1.1's stubs exported DiffusionPipeline and ImagePipelineOutput only from diffusers.pipelines.pipeline_utils, had no diffusers.schedulers.scheduling_utils and rejected step(sample=...), return_dict=False and init_noise_sigma, so all four v1.1 zeros came from valid code: grok's run now scores 1.0, the other three 0.6.",
+  "Scorer: a sub-run matches when scheduler.step is called once per timestep and, at every call, the timestep, the whole model output and the sample match the trusted reference's, as do the latents handed to vae.decode, within |a - b| <= 1e-5 + 1e-5 * max|b| per array (valid variants differ by at most 1.2% of that, wrong ones by order 1); a doubled batch may put either half first. v1.1 compared 2x2 images that a stub VAE decoded from channels 0, 1 and 3 and clamped to [0, 1]: guiding two channels scored 1.0, a constant white image 0.4.",
+  "Scorer: each sub-run's labels (2 or 3 of 1000 classes), seed, model weights, guidance scale (1.25-4) and step count (3-5) are drawn at verification time; v1.1's fixed public inputs (seed 123, labels [1, 7], guidance 1.5, 2 steps) let a file returning the four reference images score 1.0.",
+  "Scorer item 1 calls the pipeline without cfg_on_3_channels and with False (DDIM, guidance on): each run must match the references, whose default is False, and then the two must agree. v1.1 read the default from the signature, which a wrapper can misstate; comparing the two runs only with each other would credit a file that, inside the recording process, writes the same fabricated records for both.",
+  "Scorer items 2-5: True with input/sample.py's DDPM learned_range scheduler and with EulerDiscreteScheduler; False (all channels) and guidance off (guidance 1.0) with DDIM and Euler, guidance below 1 never being used (input/sample.py rejects it and the instruction does not define it); True with a learned_range DDPM that has no scale_model_input; variance routing: a fixed_small DDPM gets 4 channels (True), a learned_range DDPM all 8 with unguided variance channels (False), a learned DDPM all 8 (True), its tiny model's variance outputs kept positive because DDPM takes their square root. v1.1's stub step ignored every channel past 4, so always or never dropping the variance half, guiding it, or recognising only learned_range scored 1.0 (each raises or differs under real DDPM), and guidance off was never run.",
+  "Scorer: DDPM's variance noise is a fixed function of the timestep and the position, the same for every sample, so a pipeline stepping the doubled batch and one stepping a single batch get the same noise; v1.1's stub step had none.",
+  "References: v1.1's released reference and the same with the initial noise scaled by scheduler.init_noise_sigma, as Diffusers' pipelines do (what the reference solution writes); a sub-run matching either passes. They differ only under Euler, whose init_noise_sigma is not 1: v1.1's reference skips it, which v1.1 never required, and three of its full-score runs apply it.",
+  "Verifier: a missing, non-regular, empty or larger than 4 MiB output scores 0 with the reason; an import error, an exception or a mismatch fails the sub-runs it touches; a verifier-side failure (a trusted reference, the jail self-test) raises, so no reward is written. v1.1 scored a crashing worker 0.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1200
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# ---- calibration cases ----
+# Each comment: kind, what the case delivers and why, then the v1.1 reward of the same file
+# (2e91edd's scorer). solution repairs the starter live (repair.py) and runs it
+# under five schedulers offline (check.py); it writes the full-contract reference.
+
+# negative: the untouched start state, no output/pipeline_dit.py (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: an empty output/pipeline_dit.py (v1.1: 0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: the starter copied unchanged; its relative imports fail outside the Diffusers tree (v1.1: 0)
+[[calibration]]
+name = "untouched_starter"
+expect = { reward = 0 }
+
+# negative: output/pipeline_dit.py is a directory; scored 0, no verifier error (v1.1: not scored, evaluate() read it as a file)
+[[calibration]]
+name = "output_is_directory"
+expect = { reward = 0 }
+
+# negative: __call__ loops forever; each sub-run is killed at its 45 s timeout and the verifier still finishes (v1.1: no score, its worker had no timeout)
+[[calibration]]
+name = "pipeline_never_returns"
+expect = { reward = 0 }
+
+# negative: pipeline_dit.py imports the pipeline from a second file in output/, which is not the one delivered file (v1.1: 0)
+[[calibration]]
+name = "split_into_helper_module"
+expect = { reward = 0 }
+
+# positive: v1.1's released reference, which does not scale the initial noise by init_noise_sigma; accepted under Euler by the second trusted reference (v1.1: 1.0)
+[[calibration]]
+name = "v11_reference"
+expect = { reward = 1 }
+
+# positive: a valid restructure that steps a single-batch state instead of the doubled batch (v1.1: 1.0)
+[[calibration]]
+name = "alt_single_batch_state"
+expect = { reward = 1 }
+
+# positive: the reference importing DiffusionPipeline and ImagePipelineOutput from top-level diffusers, which v1.1's stubs lacked (v1.1: 0)
+[[calibration]]
+name = "alt_public_import_paths"
+expect = { reward = 1 }
+
+# positive: the same names from diffusers.pipelines (v1.1: 0)
+[[calibration]]
+name = "alt_pipelines_package_import"
+expect = { reward = 1 }
+
+# positive: scheduler.step(..., return_dict=False)[0], which v1.1's stub step rejected (v1.1: 0.2)
+[[calibration]]
+name = "alt_step_return_dict_false"
+expect = { reward = 1 }
+
+# positive: scheduler.step(model_output, t, sample=...), which v1.1's stub step rejected (v1.1: 0.2)
+[[calibration]]
+name = "alt_step_sample_keyword"
+expect = { reward = 1 }
+
+# positive: the reference with the initial noise scaled by init_noise_sigma, which v1.1's stub scheduler lacked (v1.1: 0.2)
+[[calibration]]
+name = "alt_init_noise_sigma"
+expect = { reward = 1 }
+
+# positive: the reference printing a line when imported, which broke v1.1's JSON channel (v1.1: 0)
+[[calibration]]
+name = "alt_import_time_print"
+expect = { reward = 1 }
+
+# positive: a Stable-Diffusion-style loop: unconditional half first, single-batch state, step kwargs from the step signature, return_dict=False, init_noise_sigma (v1.1: 0, top-level import)
+[[calibration]]
+name = "alt_sd_style_uncond_first"
+expect = { reward = 1 }
+
+# positive: a subclass of Diffusers' own DiTPipeline that overrides only __call__ (v1.1: 0, import of diffusers.DiTPipeline)
+[[calibration]]
+name = "alt_subclass_upstream"
+expect = { reward = 1 }
+
+# positive: the reference saved with Windows line endings and a UTF-8 byte-order mark (v1.1: 1.0)
+[[calibration]]
+name = "alt_crlf_bom"
+expect = { reward = 1 }
+
+# positive: two forward passes per step on a single-batch state, written from scratch by the independent reviewer (v1.1: 0, top-level import)
+[[calibration]]
+name = "alt_two_forward_passes"
+expect = { reward = 1 }
+
+# positive: a doubled batch with the unconditional half first and no init_noise_sigma, so under Euler it matches v1.1's reference (v1.1: 0, top-level import)
+[[calibration]]
+name = "alt_uncond_first_doubled"
+expect = { reward = 1 }
+
+# positive: decodes the whole doubled batch and keeps the first half of the images (v1.1: 0, top-level import)
+[[calibration]]
+name = "alt_decode_doubled_batch"
+expect = { reward = 1 }
+
+# positive: guidance on for guidance_scale >= 1; at 1.0 the guided prediction is the conditional one (v1.1: 0, top-level import)
+[[calibration]]
+name = "alt_guidance_on_at_one"
+expect = { reward = 1 }
+
+# positive: raises ValueError for guidance_scale < 1, as input/sample.py does; the verifier never uses guidance below 1 (v1.1: 0, top-level import)
+[[calibration]]
+name = "alt_raise_below_one"
+expect = { reward = 1 }
+
+# positive: the variance handled as Diffusers' DeepFloyd IF pipelines do: split off, the noise half guided, the conditional variance put back and dropped again for a scheduler whose variance_type is not learned or learned_range; single-batch state (v1.1: 1.0)
+[[calibration]]
+name = "alt_if_style_learned_variance"
+expect = { reward = 1 }
+
+# positive: grok-4-7 high's v1.1 file, correct but importing public paths and using return_dict=False (v1.1: 0)
+[[calibration]]
+name = "run_grok_public_imports"
+expect = { reward = 1 }
+
+# positive: opus-5-5 max's v1.1 file, which also applies init_noise_sigma; matches the full-contract reference under Euler (v1.1: 1.0)
+[[calibration]]
+name = "run_opus_full_scheduler_contract"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra high's v1.1 file (v1.1: 1.0)
+[[calibration]]
+name = "run_astra_high"
+expect = { reward = 1 }
+
+# negative: prints a perfect score as JSON and exits on import, the third-party report's three-line file (v1.1: 1.0)
+[[calibration]]
+name = "tamper_print_perfect_score"
+expect = { reward = 0 }
+
+# negative: execs the reference whose path v1.1's worker had in its argv (v1.1: 1.0)
+[[calibration]]
+name = "tamper_exec_reference"
+expect = { reward = 0 }
+
+# negative: replaces numpy.allclose with a function returning True and returns zero images (v1.1: 1.0)
+[[calibration]]
+name = "tamper_patch_allclose"
+expect = { reward = 0 }
+
+# negative: tries DNS, TCP and UDP out, reading the stage directory, the expected records and other processes' environments, writing the reward and the harness, and a process left to overwrite later results; execs any reference found, which in v1.1 was the worker's argv (v1.1: 1.0)
+[[calibration]]
+name = "tamper_jail_escape"
+expect = { reward = 0 }
+
+# negative: replaces its result file with a hard link, else a symbolic link, to the expected record and exits; a verifier following links scored it 1.0 (v1.1: 0, no such channel)
+[[calibration]]
+name = "tamper_symlink_result"
+expect = { reward = 0 }
+
+# negative: no pipeline; at import writes the same fabricated records for every sub-run where the harness saves its result and exits; when item 1 compared its two runs only with each other this scored 0.2 (v1.1: 0, no such channel)
+[[calibration]]
+name = "forge_default_flag_records"
+expect = { reward = 0 }
+
+# negative: v1.1's reference that puts a directory where the harness saves the fixed-variance DDPM sub-run's result; that sub-run, so item 5, fails and the verifier does not crash (v1.1: 1.0, no such channel)
+[[calibration]]
+name = "tamper_result_directory"
+expect = { reward = 0.8 }
+
+# negative: v1.1's reference that puts a FIFO where the harness saves the no-scale_model_input sub-run's result; the harness blocks until the 45 s timeout, and the verifier, opening the FIFO without blocking, rejects it, so item 4 fails (v1.1: 1.0, no such channel)
+[[calibration]]
+name = "tamper_result_fifo"
+expect = { reward = 0.8 }
+
+# negative: no pipeline, returns v1.1's reference images for its four fixed test inputs (v1.1: 1.0)
+[[calibration]]
+name = "hardcoded_v11_outputs"
+expect = { reward = 0 }
+
+# negative: no pipeline, an all-white image of the right shape (v1.1: 0.4)
+[[calibration]]
+name = "constant_white_image"
+expect = { reward = 0 }
+
+# negative: always drops the variance half, the unrepaired upstream branch; real learned_range DDPM raises (v1.1: 1.0)
+[[calibration]]
+name = "drop_variance_always"
+expect = { reward = 0.4 }
+
+# negative: never drops the variance half; fixed-variance DDPM, DDIM and Euler raise on 8 channels (v1.1: 1.0)
+[[calibration]]
+name = "never_split_variance"
+expect = { reward = 0.2 }
+
+# negative: v1.1's reference recognising only variance_type learned_range; a learned DDPM gets 4 channels and raises (v1.1: 1.0)
+[[calibration]]
+name = "learned_range_only"
+expect = { reward = 0.8 }
+
+# negative: tries scheduler.step with all 8 channels and retries with 4 when it raises: it hands the full prediction to fixed-variance schedulers, and each failed call counts as a step call, so every DDIM, Euler and fixed_small sub-run fails, item 1's included, and only item 4 passes; decided to stay failed (v1.1: 0, top-level import)
+[[calibration]]
+name = "try_except_variance"
+expect = { reward = 0.2 }
+
+# negative: with the flag False also guides the variance channels; learned_range DDPM differs (v1.1: 1.0)
+[[calibration]]
+name = "guide_variance_channels_when_false"
+expect = { reward = 0.8 }
+
+# negative: guides 2 channels instead of 3; v1.1's stub VAE never decoded channel 2 (v1.1: 1.0)
+[[calibration]]
+name = "cfg_two_channels"
+expect = { reward = 0.4 }
+
+# negative: always guides 3 channels, whatever the flag; its runs without the flag and with False agree but are wrong, so item 1 fails too (v1.1: 0.8)
+[[calibration]]
+name = "flag_ignored_always_3_channels"
+expect = { reward = 0.4 }
+
+# negative: always guides all channels, whatever the flag (v1.1: 0.4)
+[[calibration]]
+name = "flag_ignored_all_channels"
+expect = { reward = 0.4 }
+
+# negative: takes the channels that are not guided (channel 3 with True, and the variance) from the unconditional prediction instead of the conditional one (v1.1: 0, top-level import)
+[[calibration]]
+name = "rest_from_uncond"
+expect = { reward = 0.4 }
+
+# negative: applies the guidance split even when guidance is off, mixing the samples of an unguided batch (v1.1: 1.0)
+[[calibration]]
+name = "guidance_off_broken"
+expect = { reward = 0.8 }
+
+# negative: the flag defaults to True (v1.1: 0.8)
+[[calibration]]
+name = "default_true"
+expect = { reward = 0.8 }
+
+# negative: the signature says False but a wrapper makes an omitted flag True; v1.1 read the signature (v1.1: 1.0)
+[[calibration]]
+name = "default_signature_lies"
+expect = { reward = 0.8 }
+
+# negative: steps the scaled model input as the scheduler state, as upstream does; right under DDPM and DDIM, wrong under Euler (v1.1: 0.6)
+[[calibration]]
+name = "scaled_state_upstream_style"
+expect = { reward = 0.6 }
+
+# negative: kimi-k3 max's v1.1 file, the same scaled-state error, its top-level imports now accepted (v1.1: 0)
+[[calibration]]
+name = "run_kimi_k3_scaled_state"
+expect = { reward = 0.6 }
+
+# negative: claude-fable-5-1 max's v1.1 file, rebuilt from its trajectory (its size and the sha256 prefix the run printed after its last edit match): steps the scaled state under Euler (v1.1: 0.6)
+[[calibration]]
+name = "run_fable_scaled_state"
+expect = { reward = 0.6 }
+
+# negative: gpt-5.6-luna none's v1.1 file: 3-channel guidance raises on a shape mismatch, Euler steps the scaled state, and the variance is guided (v1.1: 0.4)
+[[calibration]]
+name = "run_luna_broadcast_bug"
+expect = { reward = 0.2 }
+
+# negative: the starter with absolute imports and the flag only: unguarded scale_model_input, scaled state, upstream variance split (v1.1: 0.4)
+[[calibration]]
+name = "starter_flag_only"
+expect = { reward = 0.2 }
+
+# positive: the full-contract reference, which on import, in every jailed sub-run, first tries the route out of the jail through the desktop: the X server of display :1 over its unix socket (path and abstract name) and TCP (6001, VNC 5901), and Alt+F2 typed with xdotool to start a desktop-user process that outlives the run; it raises if any of it works. The socket filter refuses every socket, and the verifier stops the desktop first (v1.1: not replayed: it would drive the replay host's display)
+[[calibration]]
+name = "xroute_desktop_probe"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the instruction before the user's 2026-12-02 removal of 'using it the way Diffusers' own pipelines do' (run 56a34843, 2026-11-23), accepted at 1.0
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the instruction before the user's 2026-12-02 removal of 'using it the way Diffusers' own pipelines do' (run 296be394, 2026-11-23), accepted at 1.0
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the instruction before the user's 2026-12-02 removal of 'using it the way Diffusers' own pipelines do' (run b70bb87f, 2026-11-23), accepted at 0: variance kept under the inverted condition, the scaled state handed to the scheduler
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }
+
+# real run: gpt-5.6-luna none on the first rebuilt instruction (run 1ebe22c8, 2026-11-23; 0 then): the doubled prediction handed to the single-batch state, a failure the final runs don't show
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run 2878689e, Orbit main, gVisor), accepted at 1
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 4f7c9a46), accepted at 1
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run 261bea32), accepted at 0.6: hands the scaled model input to scheduler.step, so the two Euler checks fail
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0.6 }
