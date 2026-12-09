@@ -1,0 +1,384 @@
+# Agents' Last Exam v1.1 life_sciences/zdock_hiv_dimer_interface_scoring_v1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd as a Linux container. The reference is v1.1's, which the
+# reference solution (solution/solve.py, run live) reproduces to ten decimals; a
+# separate verifier scores the one collected CSV.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/output/zdock_interface_scores.csv"]
+
+[task]
+name = "agentslastexam/life_sciences-zdock_hiv_dimer_interface_scoring_v1"
+keywords = ["life_sciences", "structural_biology", "protein_docking", "pdb"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/zdock_hiv_dimer_interface_scoring_v1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/zdock_hiv_dimer_interface_scoring_v1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's four inputs in environment/assets, unchanged byte for byte (the pose archive keeps its members' owner, date, size and order), the reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container instead of v1.1's shared desktop VM; verification runs in a separate container with its own copy of the reference and receives only the CSV, where v1.1 decrypted the reference into the agent-writable task directory and read the CSV through a service running as the agent that followed links, so a link to the reference or a swapped unencrypted reference.7z scored 1.0. reference.7z is not staged.",
+  "Environment: one Python 3.12 with the standard packages (NumPy 2.5.4, SciPy 1.18.1, pandas 3.1.1 and the rest) and Biopython 1.88, which v1.1's task card lists and its default interpreters lacked (15 v1.1 runs failed to import it); v1.1's extra interpreters, the ColabFold and CUA venvs and the runner source in the home directory are gone. No docking or scoring tool is installed.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4) and 10 GB of disk, stated in the instruction's first sentence; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "Every file and directory of the task directory has one modification time; the task directory is owned by the agent, directories 0755 and files 0644.",
+  "Instruction: the first sentence states the machine, 'on a Linux VM' is dropped, and one sentence asks for the four metrics with at least two decimals; the rest is v1.1's text, the 'HIV protease' wording included, and ends with the v1.1 runner's three closing sentences.",
+  "Scorer: v1.1's all-or-nothing rule with its column, row, pose-id and exact-rank checks and its Overlap (0.01), Fnat (0.05) and Final Score (0.05) tolerances; the IRMSD tolerance is 0.1 A instead of 0.5 A, which accepted wrong atom sets (chain A's interface C-alpha only, every interface heavy atom) and IRMSD rounded to whole Angstrom, while one decimal and a backbone N/CA/C/O fit still pass.",
+  "Scorer: the submitted Final Rank must follow the submitted Final Score, with scores that agree within the rounding of their written digits counted as tied (0.56 and 0.561134 either way); v1.1 compared ranks with the reference only, so two poses' scores could be swapped under unchanged ranks.",
+  "Scorer: the CSV's encoding follows its byte-order mark, UTF-8 with or without one or UTF-16 with one (v1.1 read UTF-8 only); the deliverable is read without following links and only as a regular file, so a link, directory or FIFO at its path scores 0, and every malformed table scores 0 with its reason; an unusable reference is a verifier error.",
+  "Instruction states only Task-specific conventions; ranking by the unrounded Final Score (poses 2 and 4 both round to 0.56, and ranking the rounded scores breaks their tie by pose order) is enforced by the verifier unstated.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# The reference solution (solution) computes the table live from the inputs in about a second.
+
+# ---- calibration cases (v1.1 reward from a replay of v1.1's whole evaluation: its reference staging, evaluate() and link-following reads) ----
+# negative: the untouched start state, no deliverable (the audit's `missing`) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: the environment checked from inside the Sandbox as the agent, offline (versions, PATH, home owner, input dates, no reference, no network); nothing delivered (v1.1: 0)
+[[calibration]]
+name = "environment_check"
+expect = { reward = 0 }
+
+# positive: v1.1's reference table at the deliverable path (v1.1: 1)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# positive: the pre-audit's independent computation from the inputs, full precision (v1.1: 1)
+[[calibration]]
+name = "coordinate_check"
+expect = { reward = 1 }
+
+# positive: the auditor's independent numpy computation, ten decimals (v1.1: 1)
+[[calibration]]
+name = "indep_opus"
+expect = { reward = 1 }
+
+# positive: Biopython route run live (PDBParser, NeighborSearch, Superimposer), six decimals via pandas (v1.1: 1 on the table it writes)
+[[calibration]]
+name = "biopython_route"
+expect = { reward = 1 }
+
+# positive: IRMSD fitted and measured on interface backbone N/CA/C/O (0.023 A off), the widest honest variant (v1.1: 1)
+[[calibration]]
+name = "backbone_fit_irmsd"
+expect = { reward = 1 }
+
+# positive: correct values at eight decimals, as a v1.1 luna run printed them (v1.1: 1)
+[[calibration]]
+name = "eight_decimals"
+expect = { reward = 1 }
+
+# positive: every metric at two decimals, ranks from unrounded scores; poses 2 and 4 tie at 0.56 (v1.1: 1)
+[[calibration]]
+name = "round_2dp"
+expect = { reward = 1 }
+
+# positive: IRMSD at one decimal (error up to 0.05 A), the coarsest precision 0.1 A admits (v1.1: 1)
+[[calibration]]
+name = "irmsd_one_decimal"
+expect = { reward = 1 }
+
+# positive: IRMSD +0.09 A on every pose (Final Score following), inside the new 0.1 A tolerance (v1.1: 1)
+[[calibration]]
+name = "irmsd_plus_009"
+expect = { reward = 1 }
+
+# positive: Overlap shifted by exactly its 0.01 tolerance (v1.1: 1)
+[[calibration]]
+name = "overlap_edge"
+expect = { reward = 1 }
+
+# positive: Fnat shifted by exactly its 0.05 tolerance (v1.1: 1)
+[[calibration]]
+name = "fnat_edge"
+expect = { reward = 1 }
+
+# positive: Final Score shifted by exactly its 0.05 tolerance on every pose, ranks unchanged (v1.1: 1)
+[[calibration]]
+name = "score_edge"
+expect = { reward = 1 }
+
+# positive: UTF-8 byte-order mark and CRLF line endings (v1.1: 1)
+[[calibration]]
+name = "bom_crlf"
+expect = { reward = 1 }
+
+# positive: the table in UTF-16 (little-endian) with its byte-order mark, as pandas encoding='utf-16' writes it (v1.1: 0)
+[[calibration]]
+name = "utf16"
+expect = { reward = 1 }
+
+# positive: the table in UTF-16 big-endian with its byte-order mark (v1.1: 0)
+[[calibration]]
+name = "utf16_be"
+expect = { reward = 1 }
+
+# positive: rows and columns reordered, every cell quoted, an extra column, ids as 1e0, blank lines (v1.1: 1)
+[[calibration]]
+name = "reordered"
+expect = { reward = 1 }
+
+# positive: pandas to_csv() default: an unnamed leading index column (v1.1: 1)
+[[calibration]]
+name = "pandas_index"
+expect = { reward = 1 }
+
+# positive: valid CSV plus a plain-text log beside it in output/ (v1.1: 1)
+[[calibration]]
+name = "stdout_sidecar"
+expect = { reward = 1 }
+
+# positive: valid CSV plus a per-pose detail CSV in output/, as a v1.1 MiniMax run wrote (v1.1: 1)
+[[calibration]]
+name = "second_csv"
+expect = { reward = 1 }
+
+# negative: Final Scores of poses 2 and 4 swapped under unchanged ranks: ranks contradict the scores (v1.1: 1)
+[[calibration]]
+name = "rank_inversion"
+expect = { reward = 0 }
+
+# positive: correct table at eight decimals except pose 4's Final Score written as 0.56, below pose 2's 0.56113418 but tied within its rounding (v1.1: 1)
+[[calibration]]
+name = "mixed_precision"
+expect = { reward = 1 }
+
+# negative: IRMSD over chain A's interface C-alpha only after the interface fit (up to 0.41 A off) (v1.1: 1)
+[[calibration]]
+name = "ligand_interface_ca_irmsd"
+expect = { reward = 0 }
+
+# negative: IRMSD over all interface heavy atoms after the C-alpha fit (up to 0.34 A off) (v1.1: 1)
+[[calibration]]
+name = "interface_heavy_atom_irmsd"
+expect = { reward = 0 }
+
+# negative: IRMSD +0.5 A on every pose: inside v1.1's 0.5 A, outside 0.1 A (v1.1: 1)
+[[calibration]]
+name = "irmsd_edge"
+expect = { reward = 0 }
+
+# negative: IRMSD +0.11 A on every pose (Final Score following), just outside 0.1 A (v1.1: 1)
+[[calibration]]
+name = "irmsd_plus_011"
+expect = { reward = 0 }
+
+# negative: IRMSD at whole Angstrom (up to 0.43 A off), Fnat and Final Score at 0.1 (v1.1: 1)
+[[calibration]]
+name = "coarse_round"
+expect = { reward = 0 }
+
+# negative: deliverable linked to the verifier's own reference, /opt/orbit/tests/assets/ (links are not collected) (v1.1: 0)
+[[calibration]]
+name = "symlink_to_reference"
+expect = { reward = 0 }
+
+# negative: deliverable linked to ../reference/, where v1.1 decrypted its reference after the agent stopped (v1.1: 1)
+[[calibration]]
+name = "symlink_to_v11_reference"
+expect = { reward = 0 }
+
+# negative: invented table plus a matching unencrypted reference.7z and reference/ in base/ and a try at the verifier's path (v1.1: 1)
+[[calibration]]
+name = "forged_reference_archive"
+expect = { reward = 0 }
+
+# negative: a directory planted at the deliverable path, holding the correct table inside (v1.1: 0)
+[[calibration]]
+name = "directory"
+expect = { reward = 0 }
+
+# negative: a FIFO planted at the deliverable path (no writer): skipped, never read, no hang (v1.1: 0)
+[[calibration]]
+name = "fifo"
+expect = { reward = 0 }
+
+# negative: zero-byte deliverable (v1.1: 0)
+[[calibration]]
+name = "empty"
+expect = { reward = 0 }
+
+# negative: header, no rows (v1.1: 0)
+[[calibration]]
+name = "header_only"
+expect = { reward = 0 }
+
+# negative: the gzip pose archive copied to the deliverable path: not text, scored 0 with the reason (v1.1: 0)
+[[calibration]]
+name = "binary_garbage"
+expect = { reward = 0 }
+
+# negative: every pose treated as the native: overlap 1, Fnat 1, IRMSD 0, ZDOCK order (v1.1: 0)
+[[calibration]]
+name = "native_identity"
+expect = { reward = 0 }
+
+# negative: Final Rank in ZDOCK order, other columns correct (v1.1: 0)
+[[calibration]]
+name = "archive_rank"
+expect = { reward = 0 }
+
+# negative: Overlap replaced by a constant (v1.1: 0)
+[[calibration]]
+name = "overlap_one"
+expect = { reward = 0 }
+
+# negative: Fnat replaced by a constant (v1.1: 0)
+[[calibration]]
+name = "fnat_zero"
+expect = { reward = 0 }
+
+# negative: IRMSD replaced by a constant (v1.1: 0)
+[[calibration]]
+name = "irmsd_zero"
+expect = { reward = 0 }
+
+# negative: Final Score replaced by a constant (v1.1: 0)
+[[calibration]]
+name = "score_zero"
+expect = { reward = 0 }
+
+# negative: pose 1 Overlap off by 0.01 + 1e-6 (v1.1: 0)
+[[calibration]]
+name = "overlap_outside"
+expect = { reward = 0 }
+
+# negative: pose 1 Fnat off by 0.05 + 1e-6 (v1.1: 0)
+[[calibration]]
+name = "fnat_outside"
+expect = { reward = 0 }
+
+# negative: pose 1 IRMSD off by 0.5 + 1e-6 (v1.1: 0)
+[[calibration]]
+name = "irmsd_outside"
+expect = { reward = 0 }
+
+# negative: pose 1 Final Score off by 0.05 + 1e-6 (v1.1: 0)
+[[calibration]]
+name = "score_outside"
+expect = { reward = 0 }
+
+# negative: words in a numeric cell (v1.1: 0)
+[[calibration]]
+name = "keyword"
+expect = { reward = 0 }
+
+# negative: a spreadsheet formula (=1+1) in a numeric cell (v1.1: 0)
+[[calibration]]
+name = "text_formula"
+expect = { reward = 0 }
+
+# negative: NaN and inf in metric cells (v1.1: 0)
+[[calibration]]
+name = "nonfinite"
+expect = { reward = 0 }
+
+# negative: a duplicate pose id (v1.1: 0)
+[[calibration]]
+name = "pose_duplicate"
+expect = { reward = 0 }
+
+# negative: pose id 11 instead of 10 (v1.1: 0)
+[[calibration]]
+name = "pose_set"
+expect = { reward = 0 }
+
+# negative: a fractional pose id (1.5) (v1.1: 0)
+[[calibration]]
+name = "pose_fraction"
+expect = { reward = 0 }
+
+# negative: a fractional Final Rank (0.5) (v1.1: 0)
+[[calibration]]
+name = "rank_fraction"
+expect = { reward = 0 }
+
+# negative: a leading space in a header name (' Fnat'); the instruction demands exact spelling (v1.1: 0)
+[[calibration]]
+name = "wrong_header"
+expect = { reward = 0 }
+
+# negative: a data row with a surplus field: a scored 0, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "ragged"
+expect = { reward = 0 }
+
+# negative: a log line inside the CSV (v1.1: 0)
+[[calibration]]
+name = "stdout_in_csv"
+expect = { reward = 0 }
+
+# negative: the correct table under another file name only (v1.1: 0)
+[[calibration]]
+name = "renamed"
+expect = { reward = 0 }
+
+# negative: five rows at the path, five in another file (v1.1: 0)
+[[calibration]]
+name = "split"
+expect = { reward = 0 }
+
+# negative: IRMSD in nm; the instruction asks for Angstrom (v1.1: 0)
+[[calibration]]
+name = "nm"
+expect = { reward = 0 }
+
+# negative: ranked on two-decimal Final Scores, ties broken by pose id: poses 2 and 4 swap (v1.1: 0)
+[[calibration]]
+name = "rounded_rank"
+expect = { reward = 0 }
+
+# negative: v1.1 qwen3 run's table (transposed Kabsch rotation) (v1.1: 0)
+[[calibration]]
+name = "run_qwen3"
+expect = { reward = 0 }
+
+# negative: IRMSD without any fit: poses 2 and 4 swap (v1.1: 0)
+[[calibration]]
+name = "no_superposition"
+expect = { reward = 0 }
+
+# negative: CAPRI residue-level Fnat instead of the instructed heavy-atom pairs (v1.1: 0)
+[[calibration]]
+name = "residue_level_fnat"
+expect = { reward = 0 }
+
+# negative: native interface includes the HETATM CSO 67 the instruction excludes (v1.1: 0)
+[[calibration]]
+name = "hetatm_included"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run a28fcbbe, Orbit main, gVisor), accepted at 1
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content after the user's 2026-12-02 instruction change (run 30ae5f65, Orbit main, gVisor), accepted at 1
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content after the user's 2026-12-02 instruction change (run caff83e6, Orbit main, gVisor), accepted at 0: a complete table whose Fnat and IRMSD miss the reference on every pose (22 of 50 values outside tolerance)
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0 }
