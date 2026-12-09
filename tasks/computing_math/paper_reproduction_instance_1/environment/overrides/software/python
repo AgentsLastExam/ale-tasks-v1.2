@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The Task's Python 3 entry point: the machine's one Python (/opt/python, 3.12) with the
+# correlation pipeline's packages installed.
+exec /opt/python/bin/python3 "$@"
