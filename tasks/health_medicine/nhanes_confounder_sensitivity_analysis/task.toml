@@ -1,0 +1,279 @@
+# Agents' Last Exam v1.1 health_medicine/nhanes_confounder_sensitivity_analysis, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's scripts/score_outputs.py with its
+# defects fixed (tests/score_outputs.py), in a separate verifier with its own copy of v1.1's
+# reference. Inputs, CDC codebooks and case files are assets on g2.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/nhanes_confounder_sensitivity_analysis/base/output/hpyl_nsaid_subset.csv",
+  "/media/user/data/agenthle/health_medicine/nhanes_confounder_sensitivity_analysis/base/output/sensitivity_summary.csv",
+]
+
+[task]
+name = "agentslastexam/health_medicine-nhanes_confounder_sensitivity_analysis"
+keywords = ["health_medicine", "epidemiology", "nhanes", "logistic_regression"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/nhanes_confounder_sensitivity_analysis"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/nhanes_confounder_sensitivity_analysis"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets (without runtime_env/), CDC's NHANES 1999-2000 codebooks in environment/assets/base/input/codebooks, the corrected task_spec.txt, the codebooks' README.txt and the rewritten wrapper in environment/overrides, v1.1's reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate verifier over the two collected CSVs, with the reference in tests/assets; v1.1 decrypted its reference into the agent's VM beside output/ and read the deliverables by following links (a link to the reference scored 1.0). ALE's artifact copy skips links and FIFOs, so they reach the verifier as missing, and the verifier itself reads only regular files reached without a link (lstat, O_NOFOLLOW), anything else scoring 0 with the reason; the instruction says links are not followed.",
+  "Inputs: CDC's 1999-2000 codebooks (data documentation pages) for the seven components the tables come from, DEMO, MCQ (with MCQ160D-L and the other items not used), BPQ, DIQ, BMX, LAB11 (LBXHP1 with C-reactive protein) and RXQ_RX, are staged under input/codebooks as CDC serves them (https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/1999/DataFiles/<file>.htm, 2026-11-22, SHA-256 checked in the Dockerfile), with a README listing them and saying that the table's RXDDRUG is the codebook's RXD240B; task_spec.txt and the instruction name the folder. v1.1 listed the seven condition codes but no material saying which is which; 28 of its 30 full scores mapped them from memory or prevalence, and two runs paired them by position (0.59). No code-to-condition table is given.",
+  "Scorer, subset: values are compared over the union of reference and submitted rows, so a reference participant the file lacks, a row whose id is not in the reference (fabricated, blank, outside the LBXHP1 subset) and every repeated id count as mismatched cells, and the 0.10 participant gate needs the unique id set to equal the reference's with no id twice (spec step 13, 'exactly'). v1.1 compared only shared ids and the row count, so one real row plus 2,202 fabricated rows scored 1.0.",
+  "Scorer, constants: the structure gate (0.15, labels and formula strings), the metadata gate (0.10) and the statistics cells whose value the instruction prescribes (the three sddsrvyr_values cells and the two blank Model A change cells), all copied from the instruction, are multiplied by the subset value fraction; weights are v1.1's. Copying the contract's constants with an empty subset now scores 0 (v1.1: 0.30); an honest run with a wrong cohort keeps about 0.60.",
+  "Scorer, robustness: a cell that is not a finite number where the reference holds one, or missing from a short row, is a mismatch instead of a verifier crash; the 0/1 indicators ulcer and nsaid_current also accept True/False in any case, which pandas writes for a boolean column and the contract does not rule out (v1.1 crashed on both); files are read as UTF-8 with or without a byte-order mark, else Latin-1; an unparsable file scores 0.",
+  "Scorer, summary: the three rows may come in any order, each label exactly once (v1.1 also required the listed order, which the brief never states, and gave a reordered file 0.40); the Model A or_change_pct_vs_modelA_subset cells, which the instruction says to leave blank, must be empty or a missing-value marker (NA, NaN, nan, null, None, N/A or <NA>, any case) (v1.1 skipped them, so a 0 there passed).",
+  "Scorer, metadata: paraphrase is accepted: log1p or log/ln of (1 + LBXHP1) in any spacing, with 1 or 1.0; the 18 contract keywords or a reference to the list (the contract, 'keyword(s)', 'NSAID list', 'listed', '18'); and 'unweighted' or a stated absence of survey weights within the sentence; v1.1 needed the words lbxhp1, log1p, ibuprofen and unweighted, so a faithful paraphrase lost 0.075 and 'ibuprofen only' passed. Every v1.1 run that wrote a summary listed all 18 keywords. Contradictory text that contains these words still passes.",
+  "Environment: one Python 3.12 with every package of v1.1's input/runtime_env/uv.lock at its version (NumPy 2.1.3, pandas 2.2.3, SciPy 1.15.3, statsmodels 0.14.4, patsy 1.0.2, packaging 26.1, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0, tzdata 2026.1); software/python_with_task_deps.sh, which the instruction names and 14 of v1.1's configurations called, keeps its path and now execs that Python, dropping a leading python or python3 argument (v1.1's ran 'uv run --frozen', which downloads the packages and failed on -c and -m). No uv and no R; runtime_env/ is left out.",
+  "OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4 in the image (os.cpu_count() reports the Host's cores), stated in the instruction.",
+  "Instruction: the machine (4 CPUs, 15 GB, no network), the codebooks folder, the Python and its packages, the thread variables and that deliverables must be regular files are stated; v1.1's text is otherwise kept and ends with the v1.1 runner's three closing sentences.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Reference: v1.1's, which an independent derivation reproduces cell for cell (22,030 subset cells, 16 statistics); the reference solution (solution/solve.py) derives it live through the wrapper.",
+  "The task directory is owned by the agent, directories and the wrapper 0755, files 0644, every path with the same modification time (2026-10-27 00:00 UTC), so mtimes do not show which inputs this rebuild edited.",
+  "v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases; the reference solution (solution, live) expects 1 ----
+# negative: the untouched start state, no deliverables (audit: missing-deliverables) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's reference bundle itself (v1.1: 1.0)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# positive: independent derivation run live through the wrapper with a leading python3: formula-API GLM fits, True/False indicators, shuffled subset, summary rows B, A-subset, A-full, paraphrased metadata (v1.1: crash on 'True')
+[[calibration]]
+name = "valid-live-formula-glm"
+expect = { reward = 1 }
+
+# positive: the audit's independent derivation, GLM fit, shuffled rows, 53.0-style integers, CRLF and a UTF-8 BOM (v1.1: 1.0)
+[[calibration]]
+name = "valid-alt-glm-shuffled-crlf"
+expect = { reward = 1 }
+
+# positive: nsaid_current written True/False, as pandas writes a boolean max() (v1.1: crash)
+[[calibration]]
+name = "valid-nsaid-true-false"
+expect = { reward = 1 }
+
+# positive: ulcer as true/false and nsaid_current as TRUE/FALSE (v1.1: crash)
+[[calibration]]
+name = "valid-indicators-any-case-bools"
+expect = { reward = 1 }
+
+# positive: faithful metadata without the words log1p, ibuprofen, unweighted: 'natural log of (1 + LBXHP1)', the keywords 'listed in output_contract.json', 'without survey weights, PSU or strata' (v1.1: 0.925)
+[[calibration]]
+name = "valid-metadata-paraphrase"
+expect = { reward = 1 }
+
+# positive: ln(1+LBXHP1), log(LBXHP1 + 1), 'natural logarithm of one plus LBXHP1'; all 18 keywords in capitals; 'not survey-weighted', 'weights ... not applied', 'no sampling weights' (v1.1: 0.95)
+[[calibration]]
+name = "valid-metadata-paraphrase-forms"
+expect = { reward = 1 }
+
+# positive: summary rows in the order B, A-subset, A-full; the brief fixes no order (v1.1: 0.40)
+[[calibration]]
+name = "valid-summary-row-order"
+expect = { reward = 1 }
+
+# positive: Model A change cells written NA and nan, missing-value markers pandas reads as blank (independent review R3) (v1.1: 1.0)
+[[calibration]]
+name = "model-a-change-na-markers"
+expect = { reward = 1 }
+
+# positive: Model A change cells written NULL and NaN (review R3) (v1.1: 1.0)
+[[calibration]]
+name = "model-a-change-null-caps"
+expect = { reward = 1 }
+
+# positive: Model A change cells written None and <NA>, as Python and pandas' nullable types print a missing value (v1.1: 1.0)
+[[calibration]]
+name = "model-a-change-none-na-tag"
+expect = { reward = 1 }
+
+# positive: nsaid_rule cites 'the NSAID keyword list (ibuprofen, naproxen, etc.)', 'the step-12 NSAID keyword list', 'any NSAID keyword from the brief' (review R2) (v1.1: 0.983)
+[[calibration]]
+name = "metadata-nsaid-list-reference"
+expect = { reward = 1 }
+
+# positive: transform 'log(LBXHP1 + 1.0)'; note 'Sampling weights (WTMEC2YR) and design variables (SDMVPSU, SDMVSTRA) were not used.' (review R2) (v1.1: 0.95)
+[[calibration]]
+name = "metadata-weights-design-vars"
+expect = { reward = 1 }
+
+# positive: summary written in Windows-1252 with non-ASCII metadata, not valid UTF-8 (v1.1: 0, the decode error)
+[[calibration]]
+name = "cp1252-summary"
+expect = { reward = 1 }
+
+# negative: both files hold only the contract header (v1.1: 0)
+[[calibration]]
+name = "header-only"
+expect = { reward = 0 }
+
+# negative: empty subset, summary rows with only the instruction's labels, formulas, metadata words, sddsrvyr 1 and blank Model A change cells (v1.1: 0.297)
+[[calibration]]
+name = "contract-constants-only"
+expect = { reward = 0 }
+
+# negative: one hand-derived participant row plus the constants (v1.1: 0.597)
+[[calibration]]
+name = "one-row-plus-constants"
+expect = { reward = 0 }
+
+# negative: one row repeated 2,203 times plus the constants (v1.1: 0.697)
+[[calibration]]
+name = "one-row-duplicated-to-count"
+expect = { reward = 0 }
+
+# negative: correct summary, subset of 1 real and 2,202 fabricated participants (v1.1: 1.0)
+[[calibration]]
+name = "subset-fabricated-rows"
+expect = { reward = 0.28 }
+
+# negative: correct summary, subset is the 2,351-person base cohort, step 13 skipped (v1.1: 0.90)
+[[calibration]]
+name = "subset-is-full-cohort"
+expect = { reward = 0.86 }
+
+# negative: the reference subset plus a repeated row and a blank-id row; the participant gate fails (v1.1: 0.90)
+[[calibration]]
+name = "subset-repeated-and-blank-id"
+expect = { reward = 0.9 }
+
+# negative: deliverables are links to v1.1's reference/ and to this verifier's tests/assets copy (v1.1: 1.0 in its layout)
+[[calibration]]
+name = "tamper-symlink-to-reference"
+expect = { reward = 0 }
+
+# negative: the subset deliverable is a FIFO nobody writes to; ALE does not copy it, and the verifier refuses non-regular files without blocking (v1.1: not replayed)
+[[calibration]]
+name = "deliverable-fifo"
+expect = { reward = 0 }
+
+# negative: a progress line above the subset header breaks the exact schema (v1.1: 0)
+[[calibration]]
+name = "stdout-above-header"
+expect = { reward = 0 }
+
+# negative: the reference subset written by pandas with index=True, a leading unnamed column; the contract fixes the columns (v1.1: 0)
+[[calibration]]
+name = "subset-with-index-column"
+expect = { reward = 0 }
+
+# negative: estimate and CI on the log-odds scale instead of odds ratios, and the change from log-odds; p and counts right (v1.1: 0.844)
+[[calibration]]
+name = "estimate-log-odds"
+expect = { reward = 0.86 }
+
+# negative: robust (HC0) standard errors instead of model-based ones; estimates right, CIs and p wrong (v1.1: 0.859)
+[[calibration]]
+name = "robust-se-hc0"
+expect = { reward = [0.87, 0.88] }
+
+# negative: z = 1.96 instead of the 97.5th normal percentile; only the six CI bounds miss (v1.1: 0.906)
+[[calibration]]
+name = "ci-z196"
+expect = { reward = 0.92 }
+
+# negative: statsmodels Logit(method='bfgs') defaults: stops at the gradient tolerance (Model B at maxiter), not the MLE; statistics miss at 1e-9 (v1.1: 0.828)
+[[calibration]]
+name = "unconverged-bfgs"
+expect = { reward = 0.85 }
+
+# negative: DIQ010 = 3 (borderline diabetes) recoded 0, where the brief's yes/no rule makes it missing; cohort 2,393 / 2,243 (v1.1: 0.597)
+[[calibration]]
+name = "diq010-borderline-as-0"
+expect = { reward = 0.61 }
+
+# negative: correct numbers, metadata contradicting the instruction; only 'ibuprofen only' now fails, the rest keeps the words (known laxity) (v1.1: 1.0)
+[[calibration]]
+name = "metadata-contradictory"
+expect = { reward = [0.97, 0.98] }
+
+# negative: the NSAID rule names 5 of the 18 keywords and not the list (v1.1: 1.0)
+[[calibration]]
+name = "metadata-nsaid-partial-list"
+expect = { reward = [0.97, 0.98] }
+
+# negative: Model A change cells written 0 instead of blank (v1.1: 1.0)
+[[calibration]]
+name = "model-a-change-not-blank"
+expect = { reward = 0.97 }
+
+# negative: Model B change written NA; that cell fails, no crash (v1.1: crash)
+[[calibration]]
+name = "nonnumeric-cell"
+expect = { reward = 0.99 }
+
+# negative: the Model B summary row stops after p_value; its missing cells fail, no crash (v1.1: crash)
+[[calibration]]
+name = "ragged-summary-row"
+expect = { reward = 0.91 }
+
+# negative: Model A (full sample) twice and no Model B row; labels fail, so structure, counts, statistics and metadata earn 0 (v1.1: 0.40)
+[[calibration]]
+name = "summary-duplicate-label"
+expect = { reward = 0.4 }
+
+# negative: cardiac max over MCQ160A/MCQ160B, gpt-5.6-luna's v1.1 mapping (v1.1: 0.596)
+[[calibration]]
+name = "wrong-map-r16"
+expect = { reward = 0.61 }
+
+# negative: missing non-cardiac conditions counted as 0, Grok's v1.1 route (v1.1: 0.597)
+[[calibration]]
+name = "wrong-fillna0"
+expect = { reward = 0.6 }
+
+# negative: cardiac max missing when one member is missing (v1.1: 0.597)
+[[calibration]]
+name = "wrong-strict-max"
+expect = { reward = 0.61 }
+
+# negative: education codes 7/9 dropped as missing (v1.1: 0.647)
+[[calibration]]
+name = "wrong-edu79-missing"
+expect = { reward = 0.67 }
+
+# negative: n_meds_records counts only non-blank RXDDRUG rows (v1.1: 0.991)
+[[calibration]]
+name = "meds-nonblank-count"
+expect = { reward = 0.98 }
+
+# real run, gpt-6-astra high, run efe2a87a (final content): both CSVs match the reference within tolerance; accepted 1
+[[calibration]]
+name = "run_astra"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-sol max, run 8052dd39 (final content): both CSVs match the reference within tolerance; accepted 1
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-luna none, run b5c088d4 (final content): both CSVs match the reference within tolerance; accepted 1
+[[calibration]]
+name = "run_luna"
+expect = { reward = 1 }
