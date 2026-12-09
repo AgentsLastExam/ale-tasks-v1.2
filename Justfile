@@ -1,26 +1,19 @@
 # Task authoring surface.
 #
-# Run these recipes with a sibling ALE engine checkout.
-ENGINE := "../ale"
+# Run these recipes with a sibling Orbit engine checkout.
+ENGINE := "../orbit"
 
 _default:
     @just --list
 
-# Scaffold a new task folder that already passes lint.
-new-task path:
-    @uv run --project {{ ENGINE }} ale new-task tasks/{{ path }}
-
-# Structural checks: manifests, layout, references, visibility rules.
+# Structural checks for every Task, without starting a container.
 lint:
-    @uv run --project {{ ENGINE }} ale lint .
+    @uv run --project {{ ENGINE }} orbit lint .
 
-# Build and run every Task twice: untouched must score 0 and the oracle 1.
-validate:
-    @uv run --project {{ ENGINE }} ale validate tasks
+# Score every calibration case of one Task against its expectation.
+calibrate path:
+    @uv run --project {{ ENGINE }} orbit calibrate tasks/{{ path }}
 
-# Lint, then validate.
-check: lint validate
-
-# Run one task with a real agent, from this checkout.
+# Run one Task with an agent.
 run path *args:
-    @uv run --project {{ ENGINE }} ale run tasks/{{ path }} {{ args }}
+    @uv run --project {{ ENGINE }} orbit run tasks/{{ path }} {{ args }}
