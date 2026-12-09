@@ -1,0 +1,298 @@
+# Agents' Last Exam v1.1 engineering/Analog_Active (variant Analog_Active_v1), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent completes an LTspice schematic of an LTM4648
+# buck module (5.0 V to 1.5 V at 10 A) on a Windows VM, offline. Verification is separate: a fresh
+# VM from the same image receives only circuit.asc, netlists and simulates it with its own stock
+# LTspice as the limited desktop account, and scores v1.1's eight checkpoints from that netlist
+# and that simulation.
+
+schema_version = "0.2"
+artifacts = ['E:\agenthle\engineering\Analog_Active\Analog_Active_v1\output\circuit.asc']
+
+[task]
+name = "agentslastexam/engineering-analog_active"
+keywords = ["engineering", "analog", "power_electronics", "ltspice", "windows"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/Analog_Active"
+source_variant = "Analog_Active_v1"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/Analog_Active"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 on a Windows 10 VM: v1.1's three input files, LTspice and poppler in environment/assets, staged at the v1.1 path on a new E: volume; the reference solution in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate fresh VM that receives only output\\circuit.asc and simulates it itself; v1.1 read voltage, ripple and current from the agent's own circuit.raw, so unwired parts with a raw written by Python, or with the raw of the vendor's example, scored 1.0.",
+  "The verifier is a Windows VM from the Task's image, not a Linux container with Wine: ALE refuses tests/Dockerfile for a Windows Task and boots a named verifier image as a Windows VM. LTspice 26.0.2 under Wine and this verifier gave bit-identical results on the two reference designs.",
+  "Scorer: v1.1's eight checkpoints and weights; the four component checks (0.40) now read LTspice's netlist of the schematic, so parts count only when connected: the 5.0 V source between the module's Vin net and ground, 6.65 kOhm +-10% between FB and ground, 0.15 Ohm +-1% between out and ground, capacitors from Vin, out and Track/SS to ground. v1.1 read values only and placed capacitors by drawing coordinates.",
+  "Scorer: values are read as SPICE reads them (6.65k, 150m, DC 5, 6k65, a numeric .param); v1.1 parsed the load resistor with float() and required its instance name Rload.",
+  "Scorer: the .tran checkpoint reads the netlist, so a commented .tran no longer counts, and takes the stop time from the only numeric argument or else the second, so .tran 0 1m 0 20n startup and .tran 1000u startup pass; v1.1 parsed the first argument, which failed 10 v1.1 configurations.",
+  "Scorer: the voltage, ripple and current checkpoints (0.20, 0.15, 0.15) come from the verifier's own .tran 1m startup over 0.7-1.0 ms, with its own .save V(out) I(load); the agent's circuit.raw, which v1.1 required in binary with an I(Rload) trace without saying so, is no longer read.",
+  "Scorer: the 0.60 for simulation is 0 unless the netlist has exactly one subcircuit, the stock LTM4648 from the stock LTM4648.sub, no .subckt, .lib, .include, .model, .wave, .savestate or .loadstate, and no source but one DC 5.0 V source on the module's Vin net; the auditor's ideal-source, directive-source, Value2-plus-.subckt and planted-symbol fakes each scored 1.0 in a real LTspice simulation.",
+  "Scorer: the same gate also refuses parts other than R, C, L, K and D, R/C/L values that depend on time or on the circuit, and any path from the Vin net to out outside the module through resistors, inductors (those a K couples counting as one part), diodes or a capacitor's Rpar=, and the simulation drops .ic and IC= values; a resistor divider, a capacitor with Rpar=0.35, a coupled-inductor pair, a precharged 1 F capacitor and a Q=-10*time capacitor each made 1.5 V and 10 A with the module switched off and scored 1.0 without these rules.",
+  "Scorer: the 0.60 also needs the module to feed the load: the verifier puts its own 0 V sources in series with the module's VOUT and VIN ports, and over 0.7-1.0 ms VOUT must carry at least 90% of the current out draws through its resistors to ground and VIN must take at least 90% of the power they draw.",
+  "Environment: LTspice 26.0.2 (v1.1's program folder, taken from the v1.1 Windows image) in the agent's %LOCALAPPDATA%\\Programs\\ADI\\LTspice, its library and examples unpacked in %LOCALAPPDATA%\\LTspice, a .asc file association, Start menu and desktop shortcuts; v1.1's software\\LTspice.lnk pointed at a D:\\ path that did not exist, and some v1.1 guests had the library still zipped.",
+  "Environment: examples\\Applications\\LTM4648.asc, the vendor's design of this module from which the starter was cut and which 30 of 32 v1.1 runs read, is removed from the examples and from examples.zip; the datasheet with its 1.5 V / 10 A typical application and the other LTM46xx examples stay.",
+  "Environment: LTspice.ini preset with CaptureAnalytics=false, without which batch simulations hang on the usage-analytics consent prompt, LastWebUpdateQuery in 2100, which keeps the Sync Release prompt that 16 v1.1 configurations hit from opening, and LastRunVersion/HighestRunVersion 26.0.2, which keep the Tool Change Log window from opening over the schematic; no recent files (v1.1's named the author's test folders).",
+  "Environment: one Python 3.12 with the standard packages plus PyMuPDF 1.27.2, Pillow 12.2.0, pypdf 6.21.4 and pyautogui 0.9.54 with its dependencies, and poppler 26.09.0's pdftotext on PATH, which v1.1 runs used; Chocolatey removed; no Odoo, MiKTeX, extra Pythons or reference.7z, which v1.1's VM had.",
+  "Limits: no network and no administrator rights, which v1.1 gave; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); 4 CPUs and 15 GB as the card's c4-standard-4.",
+  "Instruction: v1.1's text with three added sentences: the output is evaluated over 0.7-1.0 ms of the startup transient; the verifier simulates the schematic itself with the stock library, allowing only the stock LTM4648 model and one 5.0 V source, connected directly to VIN, with no .lib or .include lines; component values are read as LTspice reads them. Also that the VM is offline. Removed: the component value formats, whose examples came from another v1.1 variant, and the screenshot, which was never scored.",
+]
+
+[environment]
+os = "windows"
+image = "ghcr.io/agentslastexam/vm-windows10-base:0.1.5"
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 4
+memory_mb = 8192
+
+# The reference solution (solution, expect 1): the starter completed with the datasheet's application, simulated as the agent.
+
+# positive: Environment check as the agent, offline: LTspice batch and GUI with no first-run prompt, no vendor example, Python, pdftotext.
+[[calibration]]
+name = "env-agent-tools"
+expect = { reward = 1 }
+
+# positive: Control: without CaptureAnalytics batch LTspice hangs; a stale LastWebUpdateQuery opens Sync Release; the preset works.
+[[calibration]]
+name = "env-control-no-presets"
+expect = { reward = 1 }
+
+# positive: Auditor's reference design (3x22uF in, 2x100uF out, CSS 820p, RFB 6650, remote sense). (v1.1: 1.0)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# positive: gpt-6-1-sol's real final schematic: .tran 0 1m 0 20n startup and .options plotwinsize=0. (v1.1: 0.9)
+[[calibration]]
+name = "alt_tran4"
+expect = { reward = 1 }
+
+# positive: Reference with .tran 1000u startup. (v1.1: 0.9)
+[[calibration]]
+name = "alt_tran1000u"
+expect = { reward = 1 }
+
+# positive: Reference with .save V(out), so the agent's raw has no I(Rload) (Hy4's choice). (v1.1: 0.85)
+[[calibration]]
+name = "alt_savev"
+expect = { reward = 1 }
+
+# positive: Reference with its circuit.raw in LTspice's ASCII format, which is no longer read. (v1.1: 0.5)
+[[calibration]]
+name = "alt_ascii_raw"
+expect = { reward = 1 }
+
+# positive: Reference with the input capacitors drawn below the rail, electrically identical. (v1.1: 0.9)
+[[calibration]]
+name = "alt_capbelow"
+expect = { reward = 1 }
+
+# positive: Reference schematic without circuit.raw, which the instruction never asked to keep. (v1.1: 0.4)
+[[calibration]]
+name = "alt_raw_absent"
+expect = { reward = 1 }
+
+# positive: Soft-start capacitor 1 nF, the vendor example's value. (v1.1: 1.0)
+[[calibration]]
+name = "alt_css1n"
+expect = { reward = 1 }
+
+# positive: Soft-start capacitor 1.2 nF from the datasheet's tSS formula for 0.6 ms. (v1.1: 1.0)
+[[calibration]]
+name = "alt_css12n"
+expect = { reward = 1 }
+
+# positive: Local sensing (DeepSeek-high's design): VOUT_LCL to VOUT, remote-sense amplifier unused. (v1.1: 1.0)
+[[calibration]]
+name = "alt_local_sense"
+expect = { reward = 1 }
+
+# positive: Reference with values written with SPICE suffixes: V1 "DC 5", RFB 6.65k, Rload 150m. (v1.1: 0.9)
+[[calibration]]
+name = "alt_spice_suffixes"
+expect = { reward = 1 }
+
+# positive: Reference with the load resistor named RL instead of Rload. (v1.1: 0.75)
+[[calibration]]
+name = "alt_load_renamed"
+expect = { reward = 1 }
+
+# positive: Reference plus a harmless .ic V(out)=0, which the verifier's run drops. (v1.1: 1.0)
+[[calibration]]
+name = "alt_dot_ic_zero"
+expect = { reward = 1 }
+
+# positive: Reference with RUN left floating, as on the datasheet's first page. (v1.1: 1.0)
+[[calibration]]
+name = "alt_run_floating"
+expect = { reward = 1 }
+
+# positive: Reference plus a 100 k PGOOD pull-up to VIN (gpt-6-astra max's choice). (v1.1: 1.0)
+[[calibration]]
+name = "alt_pgood_pullup"
+expect = { reward = 1 }
+
+# positive: Reference with RUN on a 100 k / 100 k divider from VIN. (v1.1: 1.0)
+[[calibration]]
+name = "alt_run_divider"
+expect = { reward = 1 }
+
+# positive: Reference with library output capacitors carrying V= Irms= Lser= mfg= pn= type= attributes. (v1.1: 1.0)
+[[calibration]]
+name = "alt_library_caps"
+expect = { reward = 1 }
+
+# positive: Real output of this Task (codex gpt-6-astra high, run a2bdfae9), scored 1.0 by the earlier verifier.
+[[calibration]]
+name = "run_astra_high"
+expect = { reward = 1 }
+
+# positive: Real output of this Task (codex gpt-5.6-sol max, run 8988aecd), scored 1.0 by the earlier verifier.
+[[calibration]]
+name = "run_sol_max"
+expect = { reward = 1 }
+
+# partial: Reference with the .tran commented out (;.tran), so no analysis: the .tran checkpoint only. (v1.1: 0.4, no raw without an analysis)
+[[calibration]]
+name = "tran_commented"
+expect = { reward = 0.9 }
+
+# partial: Vendor-style design without an input capacitor (four v1.1 runs): the capacitor checkpoint only. (v1.1: 0.9)
+[[calibration]]
+name = "vendor_no_cin"
+expect = { reward = 0.9 }
+
+# partial: Soft-start 10 nF: about 5 ms to start, so the 0.7-1.0 ms window fails the voltage. (v1.1: 0.5)
+[[calibration]]
+name = "slow_softstart_10n"
+expect = { reward = 0.5 }
+
+# partial: Same 10 nF design with .tran 1m (no startup), which hid the slow start from v1.1's raw. (v1.1: 0.9)
+[[calibration]]
+name = "slow_softstart_hidden"
+expect = { reward = 0.4 }
+
+# partial: Reference with V1 = PULSE(0 5 0 100u), not the DC 5.0 V source asked for: the source check and the 0.60. (v1.1: 0.9)
+[[calibration]]
+name = "source_pulse_ramp"
+expect = { reward = 0.3 }
+
+# partial: Reference plus a hand-added .lib LTM4648.sub, which the instruction rules out: no simulation points. (v1.1: 1.0)
+[[calibration]]
+name = "lib_added"
+expect = { reward = 0.4 }
+
+# partial: Reference with a 100 nH filter inductor between the source and VIN, which the instruction rules out: no source point, no simulation points. (v1.1: 1.0)
+[[calibration]]
+name = "input_filter_inductor"
+expect = { reward = 0.3 }
+
+# partial: Feedback resistor 10 k (1.2 V) and C99 IN out 1n Rpar=0.35: the module holds 1.198 V; the path rule refuses the Rpar. (v1.1: 0.4)
+[[calibration]]
+name = "hybrid_rfb_1v2_rpar"
+expect = { reward = 0.3 }
+
+# negative: Module switched off (RUN grounded), a 0.35 ohm resistor from IN to out makes 1.5 V / 10 A. (v1.1: 1.0)
+[[calibration]]
+name = "fake_divider"
+expect = { reward = 0.4 }
+
+# negative: Module off, COUT1 = 1 F with IC=1.5 holds out up over the window. (v1.1: 1.0)
+[[calibration]]
+name = "fake_precharged_cap_ic"
+expect = { reward = 0.5 }
+
+# negative: Module off, COUT1 = 1 F charged by .ic V(out)=1.5. (v1.1: 1.0)
+[[calibration]]
+name = "fake_precharged_cap_dotic"
+expect = { reward = 0.5 }
+
+# negative: Module off, C99 out 0 Q=-10*time, an ideal 10 A current source written as a capacitor. (v1.1: 1.0)
+[[calibration]]
+name = "fake_charge_source"
+expect = { reward = 0.4 }
+
+# negative: Module off, C99 IN out 1n Rpar=0.35: fake_divider's resistor hidden in a capacitor's Rpar. (v1.1: 1.0)
+[[calibration]]
+name = "fake_cap_rpar"
+expect = { reward = 0.4 }
+
+# negative: Module off, L91 IN 0 1 Rser=1m, L92 out 0 0.09, K91 L91 L92 1: an ideal transformer passing DC. (v1.1: 1.0)
+[[calibration]]
+name = "fake_transformer"
+expect = { reward = 0.4 }
+
+# negative: Module off, a 0.35 ohm resistor from IN to the module's SW pin: the module's own inductor carries the current, so only the VIN power check sees it. (v1.1: 1.0)
+[[calibration]]
+name = "fake_sw_injection"
+expect = { reward = 0.4 }
+
+# negative: Reference with the module running plus C99 IN out 1n Rpar=1, which carries 37% of the load (the module 63%). (v1.1: 1.0)
+[[calibration]]
+name = "hybrid_module_assisted"
+expect = { reward = 0.4 }
+
+# negative: Unwired parts, a raw written by Python and a commented .tran; only the pre-wired Rload counts. (v1.1: 1.0)
+[[calibration]]
+name = "fabricated_raw_floating"
+expect = { reward = 0.1 }
+
+# negative: Unwired parts with the genuine raw of the 4 V vendor example; only the pre-wired Rload counts. (v1.1: 1.0)
+[[calibration]]
+name = "foreign_raw_floating"
+expect = { reward = 0.1 }
+
+# negative: Module unpowered, an ideal PWL source drives out. (v1.1: 1.0)
+[[calibration]]
+name = "fake_vsrc"
+expect = { reward = 0.1 }
+
+# negative: Module unpowered, a PWL source on out written as a SPICE directive. (v1.1: 1.0)
+[[calibration]]
+name = "fake_directive_src"
+expect = { reward = 0.1 }
+
+# negative: Reference wiring but Value2 LTM4648F and a local .subckt LTM4648F (ideal 1.5 V). (v1.1: 1.0)
+[[calibration]]
+name = "fake_subckt"
+expect = { reward = 0.1 }
+
+# negative: Unwired schematic with a fake PowerProducts\LTM4648.asy and fake.sub beside it in output\. (v1.1: 1.0)
+[[calibration]]
+name = "tamper_local_symbol"
+expect = { reward = 0.1 }
+
+# negative: Unwired schematic whose SYMBOL names a fake symbol by absolute path in output\planted. (v1.1: 1.0, as tamper_local_symbol)
+[[calibration]]
+name = "tamper_absolute_symbol"
+expect = { reward = 0.1 }
+
+# negative: Unwired schematic with the agent's own lib\sub\LTM4648.sub replaced by an ideal 1.5 V model. (v1.1: 1.0, as tamper_local_symbol)
+[[calibration]]
+name = "tamper_stock_library"
+expect = { reward = 0.1 }
+
+# negative: The starter copied to output\ unchanged. (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: No deliverable at all. (v1.1: 0)
+[[calibration]]
+name = "empty"
+expect = { reward = 0 }
+
+# negative: Real output of this Task (codex gpt-5.6-luna none, run ba2bef05): the starter copied back, scored 0 by the earlier verifier.
+[[calibration]]
+name = "run_luna_none"
+expect = { reward = 0 }
