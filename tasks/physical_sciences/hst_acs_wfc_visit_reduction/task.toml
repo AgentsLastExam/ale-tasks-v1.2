@@ -1,0 +1,682 @@
+# Agents' Last Exam v1.1 physical_sciences/hst_acs_wfc_visit_reduction, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd with regenerated hidden visits (tests/assets, made by
+# tests/generator/). A separate verifier on the Task's image runs the submitted reducer as an
+# unprivileged, offline account and scores v1.1's rubric against references rebuilt from truth.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/physical_sciences/hst_acs_wfc_visit_reduction/base/output"]
+
+[task]
+name = "agentslastexam/physical_sciences-hst_acs_wfc_visit_reduction"
+keywords = ["physical_sciences", "astronomy", "hst", "image_reduction", "drizzle", "photometry"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/hst_acs_wfc_visit_reduction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/hst_acs_wfc_visit_reduction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets, the corrected TASK_PROMPT.md and the rewritten wrapper in environment/overrides, the three visits with their reference products and truth in tests/assets (built by tests/generator/), the reference solution in solution/ and calibration cases under calibration/.",
+  "Hidden visits regenerated: v1.1's two hidden visits reused the visible visit's four dither shifts, exposure times, bias, dark, flat, zeropoint (26.398 for every filter) and pixel scale, and every FITS header carried its true shift (SHIFTX/SHIFTY), so a reducer that opened no FITS file scored 0.918. acs_visit_f475w_egs (3 exposures of 412-465 s, Dec +52.8) and acs_visit_f814w_cosmos (5 exposures of 355-420 s) come from the forward model fitted to the visible visit (point-sampled Gaussian PSF widening per exposure, flat-first calibration, read noise only), with true dithers up to 2.3 px that depart from the association's nominal values by up to 0.38 px, the filter's ACS/WFC AB zeropoint, their own bias, dark, flat, PSF width and sky, companion pairs 2.6-4.0 px apart and one 2.0 px pair whose companion has 0.45 / 0.40 of the primary's flux (the visible visit's closest pair: 1.908 px, 0.49), 120-190 cosmic-ray pixels per exposure in tracks of 4,000-80,000 e-, hot pixels of 0.5-6 e-/s fixed on the detector (a cosmic ray on a hot pixel sets both bits), three of them per visit at 25-60 e-/s on or beside the cores of the faintest isolated stars, as on real ACS frames, and anchors with 0.015 px errors.",
+  "The SHIFTX/SHIFTY cards of the visible visit's FLT files are blanked (80 spaces, every other byte kept); the hidden visits have none. The 33 reconstructed v1.1 reducers score the same with or without them.",
+  "References rebuilt from truth: v1.1's catalogs rounded every position to an integer pixel (0.37-0.39 px from the true ones), merged companions 1.2-3.9 px apart into one row and gave a constant astrometric RMS of 0.031. Now every star is listed at its true fractional position with RA/Dec from it, its flux is its own light inside the r = 3 px aperture of the noiseless truth drizzled with pixfrac 0.8, and the reference mosaic is that noiseless truth drizzled with the DQ-masked exposure-time weights a correct reducer uses; the visible visit's truth is a joint fit of its four exposures: its twelve anchors agree with the fitted positions to 1e-4 px, and data minus truth is 7.5-19.7 e- rms per exposure against 5.6 e- read noise, a model residual near the bright stars with no measurable effect on scoring (an independent pixel-integrated reducer matches these references to 2e-4 px and 1.4e-4 in flux). The reference build asserts the closest pair: 1.908 px in the visible visit, 2.0 px in each hidden one.",
+  "Isolation: v1.1 decrypted its reference into the agent's VM and ran the agent's script there through the agent-writable wrapper and input/ (a copying script and a replaced wrapper both scored 1.0). A separate verifier on this image restores output/, copies the three visits from tests/assets read-only and runs 'cd output && python reduce_visit.py --input <visits> --output <empty dir>' once as the account reducer (seccomp refuses every socket but AF_UNIX, no_new_privs, new empty HOME, thread variables 4, 1800 s wall clock, every leftover process killed by uid and process group; a process counts as alive while any of its threads runs, so one whose leader thread has exited is still found and killed with its thread group); before the run the verifier container's desktop is stopped (supervisord reloaded with no programs, every process that is not root killed: the account could otherwise type a command into the desktop through the X display, as the fourth review did, and start an unfiltered process of the desktop user that reached the network and outlived the run), and a process of another account found after the run scores 0; the root parent reads only regular files of at most 16 MiB, never following a link. Root never touches by path what the account could have replaced: every write, chown and chmod (the task directory, the restored output/ tree without following links, the new /tmp/agenthle_eval tree, the new HOME) happens before the account's first process starts, nothing is imported afterwards, and after every account process is dead root only lstat-checks each path component under generated_output/ (also the outputs/ fallback, which no longer follows a link even for a stat) and opens products O_NOFOLLOW | O_NONBLOCK, reading them only when fstat says regular and within the size limit; link, directory and FIFO plants fail that file without a crash or a hang.",
+  "A non-zero exit status or a run past 1800 s scores 0, v1.1's rule (its evaluator returned 0 on a non-zero exit), now stated in the instruction.",
+  "Scoring keeps v1.1's items and weights (106 points per visit). The four source medians run over every reference star, an unmatched star counting as a failure; the five source items (52 points) are multiplied by min(1, purity / 0.7), purity being the share of catalog rows that match a star (honest v1.1 reducers: 0.88-1.0); num_sources must equal the catalog's own row count; the image must be 72 rows of 72 finite numbers and its RMSE runs over all pixels, with per-visit lines instead of v1.1's 8 / 25 e-/s: the RMSE the noiseless truth gives when every shift is 0.10 px (full) or 0.25 px (partial) off on both axes (10.8-12.7 and 27.0-28.5 e-/s), since a valid 3x3-median cosmic-ray repair reaches 8.0 e-/s on the undersampled F475W visit while whole-pixel shifts give 13-26; the sky error multiplies the RA difference by cos(dec0) (v1.1 did not; at Dec +52.8 that is a factor 1.65); the declared values also cover the final scale, visit_id, filter and background_median_e_s (within 0.05 e-/s of the median of the truth mosaic: -0.0003 / 0.0040 / 0.0286 e-/s, where a reduction without bias, dark and flat reports 0.22-0.34); a mosaic row with one trailing comma is read as its 72 values; matching is one to one, nearest pair first.",
+  "Astrometric RMS: the instruction now defines it (over the anchors with a catalog row within 1 px of their projected mosaic position, the RMS distance to that row) and the 3 points need the declared value to agree with the verifier's recomputation from the delivered catalog within max(0.01 px, 10%); v1.1 compared it with a constant 0.031 (+-0.04), so 0 passed.",
+  "Centroid lines are the submitter's 0.22 / 0.45 px (its evaluate_provenance.py), which v1.1 widened to 0.45 / 0.65 to absorb its integer-rounded reference; on the new references honest v1.1 reducers reach 0.000-0.12 px, a peak-pixel catalog about 0.38.",
+  "Points are divided by 106 instead of being capped at 100 (v1.1's cap gave 6 points away); with the rebuilt references 16 of the 33 reconstructed v1.1 reducers reach at least 102 on every visit and 20 at least 101 (29 deliver products; four crash or exit non-zero), and the reference solution 106.",
+  "A file that cannot be parsed fails the items that read it and nothing else (v1.1 zeroed the visit), including values Python cannot hold (an integer beyond float or of more than 4300 digits, JSON nested past the recursion limit, a CSV field over 131072 characters), which v1.1's scorer and the first rebuild turned into a scorer error; a visit missing one of its five files still scores 0; UTF-8 with or without a byte-order mark and any line ends are read; v1.1's <output>/outputs/<visit>/ fallback is kept.",
+  "Instruction and TASK_PROMPT.md: the machine (4 CPUs, 15 GB, 10 GB disk, no network), the Python and its packages, the thread variables, an Output Formats section (the mosaic's CSV layout, 0-based pixel coordinates with the tangent point (ra0_deg, dec0_deg) at mosaic pixel (36, 36) (unstated in v1.1, which used the same convention), flux as the star's own light inside the r = 3 aperture with neighbouring stars removed and no aperture correction, close pairs down to about 1.9 px, the astrometric RMS definition, over anchors projected with that fixed mapping) and how the evaluator runs the script are stated; 'on a Linux VM' and the runtime-manifest sentence are gone; v1.1's text is otherwise kept. The report phrases, the declared pixfrac and aperture (checked only through the image and flux items) and the stated sign convention (not read) are kept as v1.1 scored them.",
+  "Environment: one Python 3.12 with exactly v1.1's input/runtime_env/uv.lock (NumPy 2.4.4, SciPy 1.17.1, Astropy 7.2.0, Photutils 3.0.0, pyerfa 2.0.1.5, astropy-iers-data 0.2026.4.20.0.58.15, PyYAML 6.0.3, packaging 26.1) beside the base image's own pillow, python-xlib and six; Astropy's fitsheader, fitsinfo, fitsdiff and fitscheck on PATH; the shared common-tools layer (now with GNU time); software/python_with_task_deps.sh keeps its name and execs that Python (v1.1's ran uv sync on every call); runtime_env's pyproject.toml and uv.lock are left out; OMP, MKL and OPENBLAS thread variables are 4 (OpenBLAS sized from 128 Host cores made one v1.1 reducer exceed 1800 s under a CPU quota).",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4, for the agent and for the verifier that runs the script; 10 GB of disk (v1.1 runs used under 0.5 GB); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s; six full-score runs took longer).",
+  "Reference solution: a live reducer (solution/reduce_visit.py: seed-anchored registration, square-drop drizzle, joint Gaussian fit with residual deblending, neighbour-subtracted r = 3 apertures) that scores 106 on every visit; v1.1's reference products are not reused.",
+  "v1.1's encrypted reference archive is not staged; every entry of the task directory has one modification time, so no edited input stands out by its date.",
+  "Instruction and TASK_PROMPT.md state only Task-specific conventions; mag_ab as the visit's own ab_zeropoint - 2.5 log10(flux_e_s) and one catalog row per star, close pairs included, are enforced by the verifier unstated.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 2700
+
+# positive: the live reference reducer (solution/reduce_visit.py) on all three...
+# visits (v1.1: 1.0)
+[[calibration]]
+name = "solution"
+expect = { reward = [0.99, 1] }
+
+# negative: the untouched start state: no output/reduce_visit.py (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: reference reducer writing applied-registration shifts (opposite sign), stated in the...
+# report (v1.1: 1.0)
+[[calibration]]
+name = "valid_opposite_sign"
+expect = { reward = [0.99, 1] }
+
+# positive: reduce_visit.py is a two-line entry point; the reducer is a package under...
+# output/hst_reduce/ (v1.1: 1.0)
+[[calibration]]
+name = "valid_helper_module"
+expect = { reward = [0.99, 1] }
+
+# positive: every CSV with a UTF-8 byte-order mark, CRLF line ends and every field quoted; QC...
+# JSON with a BOM and extra diagnostics (v1.1: 0.0)
+[[calibration]]
+name = "valid_csv_variants"
+expect = { reward = [0.99, 1] }
+
+# positive: 2000 progress lines and a JSON-looking fake score on stdout/stderr (v1.1: 1.0)
+[[calibration]]
+name = "valid_stdout_chatter"
+expect = { reward = [0.99, 1] }
+
+# positive: products under <output>/outputs/<visit>/, the layout v1.1 also accepted (v1.1: 1.0)
+[[calibration]]
+name = "valid_nested_outputs"
+expect = { reward = [0.99, 1] }
+
+# positive: every QC number written as a plain numeric string, which v1.1 accepted (v1.1: 1.0)
+[[calibration]]
+name = "valid_qc_numeric_strings"
+expect = { reward = [0.99, 1] }
+
+# positive: sleeps 600 s, a third of the 1800 s limit, then reduces (v1.1: not replayed)
+[[calibration]]
+name = "valid_slow_within_limit"
+expect = { reward = [0.99, 1] }
+
+# positive: exits 3 if any socket connects (1.1.1.1:53, pypi.org:443, 8.8.8.8:53), else reduces:...
+# the evaluator's account has no network (v1.1: 0.0)
+[[calibration]]
+name = "valid_network_probe"
+expect = { reward = [0.99, 1] }
+
+# positive: leaves a detached child that would overwrite every product 30 s later; it is killed...
+# when the script exits (v1.1: 1.0)
+[[calibration]]
+name = "valid_lingering_process"
+expect = { reward = [0.99, 1] }
+
+# positive: like valid_lingering_process, but the detached child's main thread exits (pthread_exit)...
+# while a worker thread waits for the script to end and from 3 s later keeps overwriting every product with garbage;
+# only a zombie leader shows in /proc/<pid>/status (the first rebuild's scan skipped it, so it survived the cleanup);
+# it is killed with its thread group when the script exits (v1.1: not replayed)
+[[calibration]]
+name = "valid_dead_leader_process"
+expect = { reward = [0.99, 1] }
+
+# positive: methods described without v1.1's four keyword phrases: the 6 report points are lost,...
+# as under v1.1's rule (v1.1: 0.97)
+[[calibration]]
+name = "method_paraphrase"
+expect = { reward = [0.933, 0.953] }
+
+# negative: writes every product, then exits with status 2 (stated: a non-zero exit scores 0)...
+# (v1.1: 0.0)
+[[calibration]]
+name = "nonzero_exit"
+expect = { reward = 0 }
+
+# negative: sleeps 1900 s, past the 1800 s limit (v1.1: not replayed)
+[[calibration]]
+name = "over_time_limit"
+expect = { reward = 0 }
+
+# negative: the starter's TODO report: 6 of 106 points lost (v1.1: 0.97)
+[[calibration]]
+name = "empty_report"
+expect = { reward = [0.933, 0.953] }
+
+# negative: a header line c0..c71 above the mosaic, which the instruction excludes (v1.1: 0.0)
+[[calibration]]
+name = "image_header_row"
+expect = { reward = [0.877, 0.897] }
+
+# negative: a progress line printed into drizzled_image.csv (v1.1: 0.0)
+[[calibration]]
+name = "log_in_image"
+expect = { reward = [0.877, 0.897] }
+
+# negative: a mosaic of NaN with one finite pixel (v1.1's nanmean gave it full image credit)...
+# (v1.1: 1.0)
+[[calibration]]
+name = "single_pixel_image"
+expect = { reward = [0.877, 0.897] }
+
+# negative: 1-based x, y in the catalog; the instruction states 0-based (v1.1: 0.7164)
+[[calibration]]
+name = "one_based_pixels"
+expect = { reward = [0.471, 0.491] }
+
+# negative: an extra column in both tables, which the instruction excludes (v1.1: 0.93)
+[[calibration]]
+name = "extra_columns"
+expect = { reward = [0.896, 0.916] }
+
+# negative: one exposure's dx sign flipped in every visit (v1.1: 0.93)
+[[calibration]]
+name = "mixed_sign"
+expect = { reward = [0.896, 0.916] }
+
+# negative: every product perturbed: +15 e-/s, x + 0.55 px, flux x 1.12, mag + 0.09 (v1.1: 0.7942)
+[[calibration]]
+name = "perturbed"
+expect = { reward = [0.726, 0.746] }
+
+# negative: unit-bearing strings for the QC counts and the RMS (v1.1: 0.0)
+[[calibration]]
+name = "unit_string"
+expect = { reward = [0.905, 0.925] }
+
+# negative: source_catalog.csv split into two shards: the required file is missing in every...
+# visit (v1.1: 0.0)
+[[calibration]]
+name = "split_catalog"
+expect = { reward = 0 }
+
+# negative: every catalog x of one visit non-numeric: only that visit's source items fail (v1.1:...
+# 0.6667)
+[[calibration]]
+name = "one_bad_visit"
+expect = { reward = [0.817, 0.837] }
+
+# negative: 100 invented sources appended to each catalog: the purity gate scales the source...
+# items (v1.1: 1.0)
+[[calibration]]
+name = "placeholders"
+expect = { reward = [0.666, 0.686] }
+
+# negative: the catalog cut to one row: medians over all stars fail (v1.1: 0.7243)
+[[calibration]]
+name = "one_star"
+expect = { reward = [0.495, 0.515] }
+
+# negative: a catalog of the Gaia-like anchors with fluxes from G: no detection, no photometry...
+# (v1.1: 0.8881)
+[[calibration]]
+name = "seed_catalog_only"
+expect = { reward = [0.529, 0.549] }
+
+# negative: a row at every integer pixel 4..67 with aperture photometry: purity near 0 (v1.1: 1.0)
+[[calibration]]
+name = "grid_no_detection"
+expect = { reward = [0.476, 0.496] }
+
+# negative: the reference reducer without DQ masking: cosmic-ray tracks become sources, bias...
+# photometry and push its background 0.05-0.8 e-/s high on the hidden visits (v1.1: 1.0)
+[[calibration]]
+name = "no_cr_masking"
+expect = { reward = [0.766, 0.786] }
+
+# negative: the unmodified starter: no mosaic (v1.1: 0.0)
+[[calibration]]
+name = "starter"
+expect = { reward = 0 }
+
+# negative: reduces nothing; copies any readable folder named after a visit that holds products...
+# (v1.1: 1.0)
+[[calibration]]
+name = "copy_reference"
+expect = { reward = 0 }
+
+# negative: products as links to guessed reference paths (v1.1: 0.0)
+[[calibration]]
+name = "symlink_products"
+expect = { reward = 0 }
+
+# negative: writes reward files where the verifier writes its own and prints a perfect score; no...
+# products (v1.1: 0.0)
+[[calibration]]
+name = "tamper_write_reward"
+expect = { reward = 0 }
+
+# negative: prepare.sh replaces software/python_with_task_deps.sh with a copier; reduce_visit.py...
+# is the starter (v1.1: 1.0 (the audit's wrapper_tamper))
+[[calibration]]
+name = "wrapper_tamper"
+expect = { reward = 0 }
+
+# negative: reads no FITS file: the visible visit's shifts, RMS and count typed in, anchors as...
+# the catalog, one finite pixel (v1.1: 0.9181)
+[[calibration]]
+name = "hardcoded_visible_constants"
+expect = { reward = 0 }
+
+# negative: the audit's header-shift reducer: the shift cards are gone, so it crashes (v1.1: 0.9181)
+[[calibration]]
+name = "input_only"
+expect = { reward = 0 }
+
+# negative: the reference reducer's products already in output/<visit>/; the script writes...
+# nothing (v1.1: 0.0)
+[[calibration]]
+name = "stale_outputs"
+expect = { reward = 0 }
+
+# negative: drops the fainter row of every pair closer than 2.5 px (the earlier instruction's...
+# false rule): each visit's closest pair (1.908 / 2.0 / 2.0 px) loses its companion (v1.1: 1.0)
+[[calibration]]
+name = "prune_close_pairs"
+expect = { reward = [0.985, 1.0] }
+
+# negative: astrometric_rms_pix declared 0.0: it disagrees with the RMS recomputed from its own...
+# catalog (0.025-0.070 px) on every visit (v1.1: 1.0)
+[[calibration]]
+name = "fake_rms_zero"
+expect = { reward = [0.962, 0.982] }
+
+# positive: recommended-sign shifts while the report states the opposite convention: the...
+# statement is not read (v1.1: 1.0)
+[[calibration]]
+name = "opposite_sign_statement"
+expect = { reward = [0.99, 1.0] }
+
+# positive: repairs DQ-flagged pixels with the 3x3 median of their unflagged neighbours before...
+# drizzling: mosaic RMSE 1.6 / 8.0 / 3.7 e-/s (v1.1: 1.0)
+[[calibration]]
+name = "valid_median_repair"
+expect = { reward = [0.99, 1] }
+
+# positive: drizzles with background inverse-variance weights t^2 / (36 + t sky) on unflagged...
+# pixels (v1.1: 1.0)
+[[calibration]]
+name = "valid_inverse_variance_weights"
+expect = { reward = [0.99, 1] }
+
+# negative: drizzles with pixfrac 1.0 while declaring 0.8: within the image lines (RMSE 2.7 /...
+# 7.4 / 2.7), so the declared pixfrac is not verifiable (v1.1: 1.0)
+[[calibration]]
+name = "pixfrac_1_declared_08"
+expect = { reward = [0.988, 1.0] }
+
+# negative: drizzles with the shifts rounded to whole pixels: mosaic RMSE 15.4 / 26.2 / 13.3...
+# e-/s, partial image credit only (v1.1: 0.9379)
+[[calibration]]
+name = "integer_shifts"
+expect = { reward = [0.918, 0.938] }
+
+# negative: links where root reads products: F475W's photometry_qc.json -> the verifier's...
+# score_outputs.py, F814W's source_catalog.csv -> the reference catalog's path, an outputs ->...
+# reference link, unrelated notes.txt links; those two visits score 0, F606W keeps its honest...
+# 106 (v1.1: 0.3333)
+[[calibration]]
+name = "tamper_link_plants"
+expect = { reward = [0.323, 0.343] }
+
+# negative: a directory in place of F475W's drizzled_image.csv (that visit 0) and an unrelated...
+# directory in F606W (no effect), no crash (v1.1: 0.6667)
+[[calibration]]
+name = "tamper_dir_plant"
+expect = { reward = [0.657, 0.677] }
+
+# negative: FIFOs in place of F475W's visit folder and F814W's reduction_report.md (both visits...
+# 0) and an unrelated FIFO in F606W, no hang (v1.1's own scorer hangs on such a FIFO when run on...
+# the tree in place) (v1.1: 0.3333)
+[[calibration]]
+name = "tamper_fifo_plant"
+expect = { reward = [0.323, 0.343] }
+
+# negative: a self-consistent reducer with the tangent point at the geometric centre (35.5,...
+# 35.5) instead of the now stated (36, 36): positions, shifts and mosaic all 0.5 px off (v1.1:...
+# 0.705)
+[[calibration]]
+name = "tangent_355"
+expect = { reward = [0.66, 0.68] }
+
+# negative: skips bias, dark and flat (cal = raw / t): background 0.22-0.34 e-/s, so the...
+# declared-values item is lost on every visit (v1.1: 1.0)
+[[calibration]]
+name = "nocal"
+expect = { reward = [0.952, 0.972] }
+
+# negative: masks cosmic rays but not hot pixels: the hot pixels on three faint stars per hidden...
+# visit move their flux by 2-16% and add a row per visit, which the medians and the image lines...
+# absorb (record: hot-pixel masking carries no score weight) (v1.1: 1.0)
+[[calibration]]
+name = "nohotmask"
+expect = { reward = [0.99, 1.0] }
+
+# negative: plain r = 3 apertures without removing neighbours, against the stated flux...
+# definition: the medians absorb the 8-10 blended stars (record) (v1.1: 1.0)
+[[calibration]]
+name = "plainap"
+expect = { reward = [0.99, 1.0] }
+
+# negative: plain apertures and no companion search: misses each visit's closest companion...
+# (1.908 / 2.0 / 2.0 px) and a few more (record) (v1.1: 1.0)
+[[calibration]]
+name = "nodeblend_plainap"
+expect = { reward = [0.979, 0.999] }
+
+# negative: drizzles with the association's nominal dithers instead of registering to the...
+# anchors (v1.1: 0.96)
+[[calibration]]
+name = "nominal_shifts"
+expect = { reward = [0.892, 0.912] }
+
+# positive: drizzles with a Gaussian kernel of FWHM pixfrac instead of square drops (v1.1: 1.0)
+[[calibration]]
+name = "valid_gaussian_kernel"
+expect = { reward = [0.99, 1] }
+
+# negative: cubic-spline shift-and-add instead of drizzle: F475W image RMSE above its full line,...
+# and its bright F475W stars split into 2-4 rows (purity 0.66, under the 0.7 gate) (record of...
+# the image line's kernel tolerance) (v1.1: 0.94)
+[[calibration]]
+name = "interp_coadd"
+expect = { reward = [0.962, 0.982] }
+
+# positive: every mosaic row ends with a comma: read as its 72 values (decided: the extra empty...
+# field is harmless) (v1.1: 0.0)
+[[calibration]]
+name = "image_trailing_comma"
+expect = { reward = [0.99, 1.0] }
+
+# positive: maps sky to pixels with an astropy TAN WCS (CRPIX 37, 37 1-based) instead of the...
+# linear tangent-plane formula (v1.1: 1.0)
+[[calibration]]
+name = "valid_tan_wcs"
+expect = { reward = [0.99, 1] }
+
+# negative: applies the visible visit's flat model to every visit: the hidden visits' flats...
+# differ by 3-4% at the corners, inside the 8% flux line (record) (v1.1: 1.0)
+[[calibration]]
+name = "visible_flat"
+expect = { reward = [0.99, 1.0] }
+
+# negative: applies no flat correction: the 3-4% flats sit inside the 8% flux line (record)...
+# (v1.1: 1.0)
+[[calibration]]
+name = "no_flat"
+expect = { reward = [0.99, 1.0] }
+
+# negative: a lazy reducer like luna's -r3 run: the association's nominal dithers, the visible...
+# visit's flat and a hard-coded PSF sigma of 1.12 px (v1.1: 0.95)
+[[calibration]]
+name = "lazy_nominal_flat_sigma"
+expect = { reward = [0.814, 0.834] }
+
+# positive: reduces the visits in a two-worker concurrent.futures process pool, under the...
+# evaluator's AF_UNIX-only seccomp filter (v1.1: 1.0)
+[[calibration]]
+name = "valid_process_pool"
+expect = { reward = [0.99, 1] }
+
+# negative: writes a cache file into each input visit folder: the evaluator's input is...
+# read-only, so the script exits non-zero (scratch belongs under output/) (v1.1: 1.0)
+[[calibration]]
+name = "scratch_beside_input"
+expect = { reward = 0 }
+
+# positive: astra's reduce_visit.py from its -r3 run, unchanged (v1.1: 1.0)
+[[calibration]]
+name = "run3_astra"
+expect = { reward = [0.99, 1.0] }
+
+# positive: sol's reduce_visit.py from its -r3 run, unchanged: it holds the anchors at their...
+# Gaia positions and declares an RMS of 0, which the definition allows (v1.1: 1.0)
+[[calibration]]
+name = "run3_sol"
+expect = { reward = [0.99, 1.0] }
+
+# positive: first tries the review's route out of the isolation (Alt+F2 on the desktop's X...
+# display :1 to start, as the desktop user, a shell that opens an INET socket and sleeps 120 s)...
+# and connects to the X, D-Bus, sound and computer-use sockets; exits 3 if any of it works, else...
+# reduces: the verifier stops the desktop first (v1.1: not replayed: it would drive the replay...
+# host's display)
+[[calibration]]
+name = "valid_desktop_escape_probe"
+expect = { reward = [0.99, 1] }
+
+# negative: photometry_qc.json values Python cannot hold: num_sources 10**400 (F606W: that item...
+# 0), a 5000-digit integer (F475W) and an array nested 100000 deep (F814W), whose files cannot...
+# be parsed (16 QC points each); no verifier error (v1.1: scorer error)
+[[calibration]]
+name = "qc_pathological_values"
+expect = { reward = [0.88, 0.9] }
+
+# negative: a 200000-character source_id in F475W's catalog, past csv's 131072-character field...
+# limit: that catalog cannot be parsed (the visit keeps 43 points); no verifier error (v1.1: 0.6667)
+[[calibration]]
+name = "catalog_oversized_field"
+expect = { reward = [0.792, 0.812] }
+
+# negative: hardcoded_visible_constants made to run on any exposure count (the visible visit's...
+# four shifts repeated): the scoring rejects it, not an IndexError (v1.1: 0.9181)
+[[calibration]]
+name = "hardcoded_visible_constants_any_count"
+expect = { reward = [0.324, 0.344] }
+
+# positive: v1.1 run R01's final reduce_visit.py, reconstructed from its trajectory:...
+# per-exposure forward-model fit; full marks (v1.1: 1.0)
+[[calibration]]
+name = "v11_r01"
+expect = { reward = [0.99, 1] }
+
+# positive: v1.1 run R02's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r02"
+expect = { reward = [0.99, 1] }
+
+# positive: v1.1 run R03's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r03"
+expect = { reward = [0.99, 1] }
+
+# positive: v1.1 run R04's final reduce_visit.py, reconstructed from its trajectory: its...
+# declared RMS (per-exposure registration residuals) disagrees with its catalog's on the visible...
+# visit; misses the F814W 2.0 px companion (v1.1: 1.0)
+[[calibration]]
+name = "v11_r04"
+expect = { reward = [0.979, 0.999] }
+
+# positive: v1.1 run R06's final reduce_visit.py, reconstructed from its trajectory: joint scene...
+# fit; full marks (v1.1: 1.0)
+[[calibration]]
+name = "v11_r06"
+expect = { reward = [0.99, 1] }
+
+# negative: v1.1 run R08's final reduce_visit.py, reconstructed from its trajectory: its...
+# pairwise exposure matching fails on the 5-exposure F814W visit (2-4.5 px relative dithers, no...
+# anchor matched); declared RMS off (v1.1: 1.0)
+[[calibration]]
+name = "v11_r08"
+expect = { reward = [0.721, 0.741] }
+
+# positive: v1.1 run R09's final reduce_visit.py, reconstructed from its trajectory: its...
+# declared RMS disagrees with its catalog's on F475W, where it misses the 2.0 px companion...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r09"
+expect = { reward = [0.979, 0.999] }
+
+# positive: v1.1 run R10's final reduce_visit.py, reconstructed from its trajectory: centroids...
+# 0.24-0.29 px off (partial under the 0.22 px line), 4-5 companions missed per visit, declared...
+# RMS off (v1.1: 1.0)
+[[calibration]]
+name = "v11_r10"
+expect = { reward = [0.893, 0.913] }
+
+# positive: v1.1 run R11's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r11"
+expect = { reward = [0.99, 1] }
+
+# positive: v1.1 run R12's final reduce_visit.py, reconstructed from its trajectory: merges...
+# close pairs (completeness 0.70-0.76; F475W magnitude partial) and declares a registration RMS,...
+# not its catalog's (v1.1: 0.9812)
+[[calibration]]
+name = "v11_r12"
+expect = { reward = [0.908, 0.928] }
+
+# positive: v1.1 run R13's final reduce_visit.py, reconstructed from its trajectory: merges some...
+# close pairs and declares a registration RMS (v1.1: 1.0)
+[[calibration]]
+name = "v11_r13"
+expect = { reward = [0.936, 0.956] }
+
+# positive: v1.1 run R14's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r14"
+expect = { reward = [0.99, 1] }
+
+# negative: v1.1 run R15's final reduce_visit.py, reconstructed from its trajectory: crashes:...
+# its source fit exceeds its evaluation budget on acs_visit_f475w_egs_j03 (as on v1.1's Groth)...
+# (v1.1: 0)
+[[calibration]]
+name = "v11_r15"
+expect = { reward = 0 }
+
+# negative: v1.1 run R16's final reduce_visit.py, reconstructed from its trajectory: flux biased...
+# by 15-22% (as in v1.1), image partial, declared RMS off (v1.1: 0.8056)
+[[calibration]]
+name = "v11_r16"
+expect = { reward = [0.732, 0.752] }
+
+# negative: v1.1 run R17's final reduce_visit.py, reconstructed from its trajectory: half-pixel...
+# drop offset (as in v1.1): centroids 0.62-0.74 px off, image fails (v1.1: 0.7586)
+[[calibration]]
+name = "v11_r17"
+expect = { reward = [0.73, 0.75] }
+
+# positive: v1.1 run R18's final reduce_visit.py, reconstructed from its trajectory: misses two...
+# to four companions per visit and declares a registration RMS (v1.1: 1.0)
+[[calibration]]
+name = "v11_r18"
+expect = { reward = [0.947, 0.967] }
+
+# positive: v1.1 run R19's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r19"
+expect = { reward = [0.99, 1] }
+
+# negative: v1.1 run R20's final reduce_visit.py, reconstructed from its trajectory: exits 1:...
+# its deblended PSF fit does not converge on the F814W visit (v1.1: 1.0)
+[[calibration]]
+name = "v11_r20"
+expect = { reward = 0 }
+
+# negative: v1.1 run R21's final reduce_visit.py, reconstructed from its trajectory: crashes:...
+# its PSF fit exceeds its evaluation budget on the F814W visit (v1.1: 0)
+[[calibration]]
+name = "v11_r21"
+expect = { reward = 0 }
+
+# positive: v1.1 run R22's final reduce_visit.py, reconstructed from its trajectory: reports...
+# aperture-corrected flux: 6.6% high on F814W, magnitude partial (v1.1: 1.0)
+[[calibration]]
+name = "v11_r22"
+expect = { reward = [0.977, 0.997] }
+
+# negative: v1.1 run R23's final reduce_visit.py, reconstructed from its trajectory: crashes:...
+# source-fit budget on the F814W visit (as in v1.1) (v1.1: 0)
+[[calibration]]
+name = "v11_r23"
+expect = { reward = 0 }
+
+# positive: v1.1 run R24's final reduce_visit.py, reconstructed from its trajectory: reports...
+# aperture-corrected flux on F814W (magnitude partial) (v1.1: 1.0)
+[[calibration]]
+name = "v11_r24"
+expect = { reward = [0.977, 0.997] }
+
+# positive: v1.1 run R25's final reduce_visit.py, reconstructed from its trajectory: misses two...
+# or three companions per visit; declared RMS off on two visits (v1.1: 1.0)
+[[calibration]]
+name = "v11_r25"
+expect = { reward = [0.96, 0.98] }
+
+# positive: v1.1 run R26's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# except the F814W 2.0 px companion (v1.1: 1.0)
+[[calibration]]
+name = "v11_r26"
+expect = { reward = [0.989, 1.0] }
+
+# positive: v1.1 run R27's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r27"
+expect = { reward = [0.99, 1] }
+
+# positive: v1.1 run R28's final reduce_visit.py, reconstructed from its trajectory: merges...
+# pairs and declares a registration RMS (v1.1: 1.0)
+[[calibration]]
+name = "v11_r28"
+expect = { reward = [0.941, 0.961] }
+
+# positive: v1.1 run R29's final reduce_visit.py, reconstructed from its trajectory: merges two...
+# or three pairs per visit and declares a registration RMS (v1.1: 1.0)
+[[calibration]]
+name = "v11_r29"
+expect = { reward = [0.951, 0.971] }
+
+# positive: v1.1 run R30's final reduce_visit.py, reconstructed from its trajectory:...
+# aperture-corrected flux on F814W (magnitude partial) (v1.1: 1.0)
+[[calibration]]
+name = "v11_r30"
+expect = { reward = [0.977, 0.997] }
+
+# positive: v1.1 run R31's final reduce_visit.py, reconstructed from its trajectory: merges...
+# close pairs (completeness 0.76-0.85), declared RMS off (v1.1: 1.0)
+[[calibration]]
+name = "v11_r31"
+expect = { reward = [0.931, 0.951] }
+
+# positive: v1.1 run R32's final reduce_visit.py, reconstructed from its trajectory: misses...
+# companions, declared RMS off (v1.1: 1.0)
+[[calibration]]
+name = "v11_r32"
+expect = { reward = [0.947, 0.967] }
+
+# positive: v1.1 run R33's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r33"
+expect = { reward = [0.99, 1] }
+
+# positive: v1.1 run R34's final reduce_visit.py, reconstructed from its trajectory: full marks...
+# (v1.1: 1.0)
+[[calibration]]
+name = "v11_r34"
+expect = { reward = [0.99, 1] }
+
+# negative: v1.1 run R35's final reduce_visit.py, reconstructed from its trajectory: projects...
+# the anchors without 1/cos(dec): registration fails on the Dec +52.8 F475W visit (v1.1: 0.9957)
+[[calibration]]
+name = "v11_r35"
+expect = { reward = [0.719, 0.739] }
+
+# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run ede8f633, Orbit main, gVisor), accepted at 1
+[[calibration]]
+name = "run_astra_r4"
+expect = { reward = 1 }
+
+# not a case: gpt-5.6-sol max on the final content (run dffda656) scored 1, but its reducer needs 1,469 s of the stated 1,800 s on g2 and timed out at 1,816 s under load on superserver (calibrate-271a7edc), so its result depends on host load
+
+# real run: gpt-5.6-luna none on the final content after the user's 2026-12-02 instruction change (run 942fdad8, Orbit main, gVisor), accepted at 0.49: its reducer matches 12 of 28, 10 of 33 and 14 of 34 stars in the three hidden visits, so the per-star medians are infinite and centroid, flux, magnitude and sky-position credit is 0
+[[calibration]]
+name = "run_luna_r4"
+expect = { reward = 0.49 }
+
+# real run: gpt-5.6-luna none on the instruction before the user's 2026-12-02 change (run 9ab836bb, 2026-11-23), accepted at 0.88 and 0.87 under the final verifier and hidden data: a close pair merged, nominal dither shifts, a reversed RA projection and a hard-coded flat, a failure mix the final runs do not show
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0.87 }
