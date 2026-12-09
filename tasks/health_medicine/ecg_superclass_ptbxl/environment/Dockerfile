@@ -54,14 +54,15 @@ ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 LOKY_MAX_CPU_COUN
 # that is 17,418 records of 15,023 patients, none of whom has a test record (the test records are
 # all from folds 9 and 10, which are left out), at 100 Hz and 500 Hz in PTB-XL's own layout, with
 # scp_statements.csv, LICENSE.txt and ptbxl_database.csv cut to those records' rows (each
-# byte-identical to the public file's). No reference and no software/ helpers. The inputs are copied
-# from a bind mount in the same RUN that sets owners, modes and one fixed modification time for
-# every entry of the task directory, so no file stands out by its date and the 2.6 GB of records are
-# not copied into a second layer. Owned by the agent; directories 0755 and files 0644.
+# byte-identical to the public file's). No reference and no software/ helpers. The inputs come
+# packed in input.tar.gz, one file in the asset dataset instead of 72,000, and are unpacked from a
+# bind mount in the same RUN that sets owners, modes and one fixed modification time for every
+# entry of the task directory, so no file stands out by its date and the 2.6 GB of records are not
+# copied into a second layer. Owned by the agent; directories 0755 and files 0644.
 ARG BASE=/media/user/data/agenthle/health_medicine/ecg_superclass_ptbxl/ptbxl_1386
-RUN --mount=type=bind,source=assets/ptbxl_1386/input,target=/tmp/stage \
-    install -d -m 0755 ${BASE} \
-    && cp -r /tmp/stage ${BASE}/input \
+RUN --mount=type=bind,source=assets/ptbxl_1386/input.tar.gz,target=/tmp/input.tar.gz \
+    install -d -m 0755 ${BASE} ${BASE}/input \
+    && tar -C ${BASE}/input -xzf /tmp/input.tar.gz \
     && printf '%s\n' \
         "6e89952cb75e5c19e87d99c252c0ab024873cff6f0219d7470910b110eed6de7  ${BASE}/input/record_ids.csv" \
         "8b4229ba7d37d37172d2c3dde3eb4d2df6d2478fecd0635e000cb5b79cc0f0a0  ${BASE}/input/template_output.csv" \

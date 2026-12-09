@@ -54,15 +54,16 @@ ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 LOKY_MAX_CPU_COUN
 # (CC BY 4.0) without any record of those patients, that is 20,486 records at 100 Hz and 500 Hz in
 # PTB-XL's own layout (v1.1's other 1,146 test records among them), scp_statements.csv, LICENSE.txt
 # and ptbxl_database.csv with only those records' rows (each byte-identical to the public file's).
-# No reference and no software/ helpers. The inputs are copied from bind mounts in the same RUN
-# that sets owners, modes and one fixed modification time for every entry of the task directory,
-# so the rewritten files do not stand out by their date and the 2.8 GB of records are not copied
-# into a second layer. Owned by the agent; directories 0755 and files 0644.
+# No reference and no software/ helpers. The inputs come packed in input.tar.gz, one file in the
+# asset dataset instead of 84,000, and are unpacked from a bind mount in the same RUN that sets
+# owners, modes and one fixed modification time for every entry of the task directory, so the
+# rewritten files do not stand out by their date and the 2.8 GB of records are not copied into a
+# second layer. Owned by the agent; directories 0755 and files 0644.
 ARG BASE=/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263
-RUN --mount=type=bind,source=assets/ptbxl_2263/input,target=/tmp/stage \
+RUN --mount=type=bind,source=assets/ptbxl_2263/input.tar.gz,target=/tmp/input.tar.gz \
     --mount=type=bind,source=overrides/input,target=/tmp/overrides \
-    install -d -m 0755 ${BASE} \
-    && cp -r /tmp/stage ${BASE}/input \
+    install -d -m 0755 ${BASE} ${BASE}/input \
+    && tar -C ${BASE}/input -xzf /tmp/input.tar.gz \
     && cp /tmp/overrides/record_ids.csv /tmp/overrides/template_output.csv /tmp/overrides/label_codebook.csv ${BASE}/input/ \
     && printf '%s\n' \
         "02b34e0f6c8ccdbf34d5d1308ded16d4a372936285e7fbcee6bafda31de38da0  ${BASE}/input/record_ids.csv" \

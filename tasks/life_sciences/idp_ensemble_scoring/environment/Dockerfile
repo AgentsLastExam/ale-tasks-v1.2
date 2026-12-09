@@ -51,15 +51,15 @@ ENV OMP_NUM_THREADS=16 MKL_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16
 # empty output/. Owned by the agent, directories 0755 and files 0644; mkdssp stays 0644, as in
 # v1.1, since the instruction has the agent copy it and make the copy executable. Every path gets
 # one modification time, the one v1.1's VM showed for its inputs (2026-06-23 14:48 UTC), where
-# Ensembles/ and Model4/ (the reference winner) had another. The inputs are staged from a bind
+# Ensembles/ and Model4/ (the reference winner) had another. The inputs come packed in
+# input.tar.gz, one file in the asset dataset instead of 40,000, and are unpacked from a bind
 # mount in the RUN that sets owners, modes and the date, since changing 12 GB of files in a
 # later step would copy them into a second layer. v1.1's encrypted reference archive is not
 # staged.
 ARG BASE=/media/user/data/agenthle/life_sciences/idp_ensemble_scoring/default
-RUN --mount=type=bind,source=assets/default/input,target=/tmp/idp-input \
+RUN --mount=type=bind,source=assets/default/input.tar.gz,target=/tmp/input.tar.gz \
     install -d -m 0755 ${BASE}/input ${BASE}/output \
-    && tar -C /tmp/idp-input --exclude=./CSpred/.git --exclude='./Ensembles/*/nul%00' -cf - . \
-        | tar -C ${BASE}/input --no-same-owner --no-same-permissions -xf - \
+    && tar -C ${BASE}/input --no-same-owner --no-same-permissions -xzf /tmp/input.tar.gz \
     && chown -R user:user ${BASE} \
     && chmod -R u=rwX,go=rX ${BASE} \
     && chown user:user /media/user/data/agenthle /media/user/data/agenthle/life_sciences \
