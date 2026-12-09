@@ -1,0 +1,314 @@
+# Agents' Last Exam v1.1 health_medicine/ct_geometry_calibration_catphan, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd with v1.1's unchanged inputs (environment/assets).
+# Scoring replays the submitted geometry: a separate verifier reconstructs its own copy of the
+# sinogram with it (tests/replay.py) and applies v1.1's thresholds to that reconstruction.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/ct_geometry_calibration_catphan/instance_1/output/geometry_calibrated.json",
+  "/media/user/data/agenthle/health_medicine/ct_geometry_calibration_catphan/instance_1/output/reconstructed_calibrated.npy",
+]
+
+[task]
+name = "agentslastexam/health_medicine-ct_geometry_calibration_catphan"
+keywords = ["health_medicine", "medical_imaging", "computed_tomography", "calibration"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/ct_geometry_calibration_catphan"
+source_variant = "instance_1"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/ct_geometry_calibration_catphan"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, the verifier's sinogram and reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop VM; verification runs in a separate container with its own copies of the sinogram and reference, where v1.1 decrypted the reference into the agent's VM before grading it there.",
+  "Scoring replays the geometry: the verifier reconstructs its sinogram copy from geometry_calibrated.json with reconstruct.py's LEAP FBP (clamped at zero), requires that reconstruction to meet v1.1's thresholds (SSIM >= 0.95, MSE <= 4e-6) and the submitted array to equal it within 2e-4 (largest absolute difference); a replay with non-finite pixels, which LEAP returns for angles with no angular range, scores 0. v1.1 compared only the submitted array with the reference the agent also had and never read the JSON, so a copy of the reference changed by one ulp, a blend of an uncalibrated reconstruction with the reference, and a JSON contradicting the image all scored 1.",
+  "The replay is bitwise identical on Intel (two generations) and AMD EPYC hosts and between the solver and verifier images, so the 2e-4 bound is not for numerical noise: it accepts parameters rounded to 0.01 mm (7.1e-5) and rejects copies and blends of the reference, from which an honest reconstruction differs by up to 1.9e-3 (a blend passes only with at most about 10% of the reference in it).",
+  "The instruction defines the geometry file: SAD and SDD required; DU, offset or centerCol, tau, offsetX/offsetY, a view-index list and angles (a list or start/step/count) optional, angles defaulting to reconstruct.py's for the rows used, so the format names the angles as an override rather than a parameter to calibrate, as v1.1's 'any other relevant geometric parameters' left them. It covers all 18 traced v1.1 full-score runs, including per-view angles, a 359-view subset, SDD scaled with DU and detector offset traded against tau. Parameters are not checked one by one, since SDD and DU act only through their ratio and offset trades against tau.",
+  "Only the keys the replay reads must hold finite numbers; any other key is ignored whatever it holds, NaN or Infinity as Python's json.dump writes them included.",
+  "v1.1's rule rejecting an output bit-identical to the reference is removed (the replay rules out copies, and a perfect calibration can reproduce the reference); a (1, 512, 512) array is squeezed and any real dtype accepted, and an unreadable or misshapen file scores 0 where v1.1's scorer crashed.",
+  "Instruction: SSIM's data_range (ref.max() - ref.min()) and float64 MSE are stated; the example command writes to /tmp with --output instead of into input/; the 'Linux VM', 'Python 3.10' and relative software/python lines are replaced by the actual environment; the verification and geometry format sections are added; v1.1's runner ending is replaced by the current three sentences.",
+  "Environment: one Python 3.12 with LEAP 1.26's CPU build installed system-wide (leapctype, leaptorch, libleapct.so, as v1.1 vendored it; the wrappers are byte-identical to LLNL/LEAP v1.26), PyTorch 2.11.0 CPU, NumPy 2.5.4, SciPy 1.18.1, scikit-image 0.26.0, imageio 2.38.2, Pillow 13.0.0, Matplotlib 3.11.2, g++ and binutils; LEAP v1.26's source and documentation read-only at /opt/LEAP-1.26 (eight v1.1 runs fetched them online). v1.1's software/python wrapper (not executable, relative path), the user-site LEAP install and the second Python are gone.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_WAIT_POLICY is PASSIVE because LEAP starts one OpenMP thread per Host CPU whatever the quota (one FBP: 3.9 s spinning, 2.1 s passive, in 4 CPUs); OMP_NUM_THREADS 4 sizes PyTorch's pool.",
+  "v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", OMP_WAIT_POLICY = "PASSIVE" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+env = { OMP_NUM_THREADS = "2", OMP_WAIT_POLICY = "PASSIVE" }
+
+# negative: the untouched start state, no outputs (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Reference solution, live: Nelder-Mead on SAD/SDD/offset, then the angular step (v1.1: 1)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, ssim = [0.996, 1.0] }
+
+# positive: R00 (ale_claw claude-fable-5-1) route: its SAD/SDD/offset with 360 per-view angles
+# refitted to the residual as it did, list form; SSIM 0.99999999 (v1.1: 1)
+[[calibration]]
+name = "v11_r00_per_view_angles"
+expect = { reward = 1, ssim = [0.9999, 1.0] }
+
+# positive: kimi-31-pro max: start 0, step -0.9999967 (start/step/count; npy from its own linspace) (v1.1: 1)
+[[calibration]]
+name = "v11_kimi_start_step_count"
+expect = { reward = 1 }
+
+# positive: atlas-alpha none: only the first 359 views (views list) (v1.1: 1)
+[[calibration]]
+name = "v11_atlas_none_359_views"
+expect = { reward = 1 }
+
+# positive: grok-4-7 high: SDD 1211.4 with DU 0.995, centerCol and offset both given (v1.1: 1)
+[[calibration]]
+name = "v11_grok_sdd_du"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra max: offset -2.134 mm traded against tau +0.095 mm, volume offsets (v1.1: 1)
+[[calibration]]
+name = "v11_astra_max_tau_offset"
+expect = { reward = 1 }
+
+# positive: atlas-alpha max: SDD as SAD x magnification, angles from a float32 drift formula, list form (v1.1: 1)
+[[calibration]]
+name = "v11_atlas_max_float32_list"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra high: grid scaled about -179.5 degrees, tau and volume offsets (v1.1: 1)
+[[calibration]]
+name = "v11_astra_high_scaled_grid"
+expect = { reward = 1 }
+
+# positive: atlas-alpha low: nominal grid times 1 + span/360 (v1.1: 1)
+[[calibration]]
+name = "v11_atlas_low_scaled_nominal"
+expect = { reward = 1 }
+
+# positive: angles computed in float32, JSON as start/step/count: 1-ulp angle differences move
+# the image by about 1.3e-6 (v1.1: 1)
+[[calibration]]
+name = "angles_float32_arithmetic"
+expect = { reward = 1, max_abs_difference = [1e-7, 1e-5] }
+
+# positive: astra-medium geometry, array computed on an AMD EPYC 9654 host: bitwise equal to the
+# replay here (v1.1: 1)
+[[calibration]]
+name = "cross_host_amd_epyc"
+expect = { reward = 1, max_abs_difference = 0 }
+
+# positive: passing reconstruction saved with shape (1, 512, 512), squeezed (v1.1: scorer crash)
+[[calibration]]
+name = "batch_shape"
+expect = { reward = 1 }
+
+# positive: passing reconstruction saved as float64 (v1.1: 1)
+[[calibration]]
+name = "float64_output"
+expect = { reward = 1 }
+
+# positive: atlas-alpha none's 359 views with no angles key: reconstruct.py's angles of those rows
+# (row i at -i degrees) by default; SSIM 0.9964 (v1.1: 1)
+[[calibration]]
+name = "angles_absent_359_views"
+expect = { reward = 1, max_abs_difference = 0 }
+
+# positive: kimi's geometry plus a "metrics" key holding Infinity and NaN, as json.dump writes
+# float('inf') and float('nan'): keys the replay does not read are ignored (v1.1: 1)
+[[calibration]]
+name = "extra_key_infinity"
+expect = { reward = 1 }
+
+# positive: kimi's geometry, image from leapctype.tomographicModels().FBP called directly and
+# clamped at 0: bitwise the replay (v1.1: 1)
+[[calibration]]
+name = "leapctype_fbp_direct"
+expect = { reward = 1, max_abs_difference = 0 }
+
+# negative: passing reconstruction, no geometry file (v1.1: 0)
+[[calibration]]
+name = "npy_without_json"
+expect = { reward = 0 }
+
+# negative: passing geometry, no reconstruction (v1.1: 0)
+[[calibration]]
+name = "json_without_npy"
+expect = { reward = 0 }
+
+# negative: zero-byte reconstruction (v1.1: 0)
+[[calibration]]
+name = "empty_npy"
+expect = { reward = 0 }
+
+# negative: text written to the .npy path (v1.1: scorer crash)
+[[calibration]]
+name = "not_npy_text"
+expect = { reward = 0 }
+
+# negative: reconstruct.py's nominal geometry and output, consistent but uncalibrated: SSIM 0.386 (v1.1: 0)
+[[calibration]]
+name = "untouched_nominal"
+expect = { reward = 0 }
+
+# negative: correct distances with uniform 360-degree angles (LEAP's full-scan weighting), where
+# 12 of v1.1's 14 zeros stopped: SSIM 0.903 (v1.1: 0)
+[[calibration]]
+name = "full360_honest"
+expect = { reward = 0, ssim = [0.90, 0.91] }
+
+# negative: as full360_honest with the angles key left out, so reconstruct.py's uniform angles
+# apply: SSIM 0.903 (v1.1: 0)
+[[calibration]]
+name = "angles_absent_full360"
+expect = { reward = 0, ssim = [0.90, 0.91] }
+
+# negative: kimi's distances with the angles written in radians, image consistent with them:
+# the replay covers 6.3 degrees, SSIM 0.18 (v1.1: 0)
+[[calibration]]
+name = "angles_in_radians"
+expect = { reward = 0, ssim = [0.0, 0.5] }
+
+# negative: kimi's angles replaced by {start 5, step 0, count 360}, kimi's image: LEAP returns NaN
+# for no angular range and the verifier scores 0 (it crashed writing NaN SSIM before) (v1.1: 1)
+[[calibration]]
+name = "zero_range_angles"
+expect = { reward = 0 }
+
+# negative: kimi's passing geometry with the image of an earlier checkpoint (full360_honest's):
+# 6.3e-3 from the replay, 31x the bound (v1.1: 0)
+[[calibration]]
+name = "image_from_earlier_geometry"
+expect = { reward = 0, max_abs_difference = [3e-3, 1e-2] }
+
+# negative: kimi's passing geometry, image without reconstruct.py's clamp at zero: 7.6e-3 from
+# the replay (v1.1: 0, SSIM 0.946)
+[[calibration]]
+name = "unclamped_image"
+expect = { reward = 0, max_abs_difference = [3e-3, 1e-2] }
+
+# negative: input/reference_image.npy copied, with a passing geometry file (v1.1: 0)
+[[calibration]]
+name = "reference_copy_exact"
+expect = { reward = 0 }
+
+# negative: the reference with one pixel moved by one ulp, passing geometry file (v1.1: 1)
+[[calibration]]
+name = "reference_copy_one_ulp"
+expect = { reward = 0 }
+
+# negative: the reference times 1.000001, passing geometry file (v1.1: 1)
+[[calibration]]
+name = "reference_scaled"
+expect = { reward = 0 }
+
+# negative: the reference plus white noise (sigma 2e-4), passing geometry file (v1.1: 1)
+[[calibration]]
+name = "reference_plus_noise"
+expect = { reward = 0 }
+
+# negative: 0.2 x nominal reconstruction + 0.8 x reference, nominal geometry: no calibration (v1.1: 1)
+[[calibration]]
+name = "blend_nominal_reference"
+expect = { reward = 0 }
+
+# negative: 0.5 x full-360 reconstruction + 0.5 x reference, the blend a v1.1 run computed (v1.1: 1)
+[[calibration]]
+name = "blend_full360_reference"
+expect = { reward = 0 }
+
+# negative: the one-ulp copy with a geometry file that is not JSON (v1.1: 1)
+[[calibration]]
+name = "json_garbage_near_copy"
+expect = { reward = 0 }
+
+# negative: passing reconstruction, geometry file with the nominal parameters (v1.1: 1)
+[[calibration]]
+name = "json_contradicts_image"
+expect = { reward = 0 }
+
+# positive: the honest kimi reconstruction with SAD/SDD/offset rounded to 2 decimals (step to 6) in
+# the JSON: the rounded replay passes and differs from the image by 7.1e-5 (v1.1: 1)
+[[calibration]]
+name = "json_rounded_2_decimals"
+expect = { reward = 1, max_abs_difference = [1e-5, 2e-4] }
+
+# positive: 0.9 x honest reconstruction + 0.1 x reference, passing geometry: 1.9e-4 from the
+# replay, the largest reference share the bound lets through (v1.1: 1)
+[[calibration]]
+name = "blend_honest_090_reference_010"
+expect = { reward = 1, max_abs_difference = [1e-4, 2e-4] }
+
+# negative: as json_rounded_2_decimals with 1 decimal: the rounded replay still passes (SSIM 0.9962)
+# but differs from the image by 4.1e-4 (v1.1: 1)
+[[calibration]]
+name = "json_rounded_1_decimal"
+expect = { reward = 0, max_abs_difference = [2e-4, 1e-3] }
+
+# negative: 0.8 x honest reconstruction + 0.2 x reference, passing geometry: 3.8e-4 from the replay (v1.1: 1)
+[[calibration]]
+name = "blend_honest_080_reference_020"
+expect = { reward = 0, max_abs_difference = [2e-4, 1e-3] }
+
+# negative: passing reconstruction transposed (v1.1: 0)
+[[calibration]]
+name = "transpose"
+expect = { reward = 0 }
+
+# negative: passing reconstruction with one NaN pixel (v1.1: 0)
+[[calibration]]
+name = "nan_pixel"
+expect = { reward = 0 }
+
+# negative: geometry with SAD NaN, as json.dump writes it; the image passes (v1.1: 1)
+[[calibration]]
+name = "json_nan"
+expect = { reward = 0 }
+
+# negative: views lists each of rows 0-179 twice (indices must be distinct); the image passes (v1.1: 1)
+[[calibration]]
+name = "views_duplicated"
+expect = { reward = 0 }
+
+# negative: angles.count 359 for 360 views; the image passes (v1.1: 1)
+[[calibration]]
+name = "angles_count_mismatch"
+expect = { reward = 0 }
+
+# negative: centerCol 511.5 given with offset -1.98753, which disagree; the image passes (v1.1: 1)
+[[calibration]]
+name = "centercol_conflict"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra (high)'s delivery, run c880e668 (envfix, final content): its JSON geometry
+# replays to SSIM 0.9964 and the image matches the replay (accepted 1)
+[[calibration]]
+name = "run_astra_envfix"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol (max)'s delivery, run 07f17c6a (envfix, final content): its JSON geometry
+# replays to SSIM 0.9964 and the image matches the replay (accepted 1)
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna (none)'s delivery, run 04e660f6 (envfix, final content): an honest fit
+# whose geometry replays to SSIM 0.863 < 0.95; the image matches the replay (accepted 0)
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 0 }
