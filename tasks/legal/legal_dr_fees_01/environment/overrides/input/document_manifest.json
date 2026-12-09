@@ -1,0 +1,60 @@
+{
+  "documents": [
+    {
+      "document_id": "doc_01",
+      "filename": "《北京仲裁委员会北京国际仲裁院关于小时费率计收仲裁员报酬的操作指引》.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会北京国际仲裁院关于小时费率计收仲裁员报酬的操作指引》.pdf",
+      "sha256": "51b88884d51d25a0f93422bcb79b2ee154a878aef510f5325d9102404d3f0ea2"
+    },
+    {
+      "document_id": "doc_02",
+      "filename": "《北京仲裁委员会案件收费标准》.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会案件收费标准》.pdf",
+      "sha256": "01bc834ad8ed24344c086bd0bb25f8b4a12fe608fb422c2e702b8b09721b5621"
+    },
+    {
+      "document_id": "doc_03",
+      "filename": "《北京仲裁委员会案件收费标准》实施细则.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会案件收费标准》实施细则.pdf",
+      "sha256": "bc01d11a3376dcd678c464f8ef4c5dc1c78546f65e5a997817e6a409ede84e07"
+    },
+    {
+      "document_id": "doc_04",
+      "filename": "《北京仲裁委员会案件退费标准》.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会案件退费标准》.pdf",
+      "sha256": "c326174dc2c5e0f5a20fc575194dd508e105c04f2132573eb42d79ff0ddf0bfe"
+    },
+    {
+      "document_id": "doc_05",
+      "filename": "《北京仲裁委员会调仲对接快速程序规则撤案退费标准》.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会调仲对接快速程序规则撤案退费标准》.pdf",
+      "sha256": "dc7a4591ac5cfac7d226cd0c4b9eb47a9ee2d17866f34b07906cc2fe02e35131"
+    },
+    {
+      "document_id": "doc_06",
+      "filename": "《北京仲裁委员会调仲对接快速程序规则案件收费标准》.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会调仲对接快速程序规则案件收费标准》.pdf",
+      "sha256": "da19d588f802c22de9ecb5ec5616a6448baa53af06e63abd0a4b30e1a11e9c26"
+    },
+    {
+      "document_id": "doc_07",
+      "filename": "北京仲裁委员会收费标准及细则操作指引.pdf",
+      "format": "PDF",
+      "relative_path": "documents/北京仲裁委员会收费标准及细则操作指引.pdf",
+      "sha256": "9237dcc32377b1fca922f3450b75a0f293c14bbdeca6c2ba47b671aa3aff3f43"
+    },
+    {
+      "document_id": "doc_08",
+      "filename": "《北京仲裁委员会调仲对接快速程序规则》.pdf",
+      "format": "PDF",
+      "relative_path": "documents/《北京仲裁委员会调仲对接快速程序规则》.pdf",
+      "sha256": "e0627d9c6284edad75357a79bf7f46c3696c2fd26e5621cf7ce6f5660a599833"
+    }
+  ]
+}
