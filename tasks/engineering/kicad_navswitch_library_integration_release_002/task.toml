@@ -1,0 +1,285 @@
+# Agents' Last Exam v1.1 engineering/kicad_navswitch_library_integration_release_002 (variant base),
+# rebuilt from rdi-berkeley/agents-last-exam 2e91edd. The agent repairs U4's footprint link in a
+# KiCad project and releases it, on a desktop with KiCad 10.0.8. A separate verifier on the same
+# image re-runs ERC, DRC and the board measurements with its own project settings and libraries,
+# against the gold project's findings in the same build (tests/verify.py), at v1.1's weights.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/engineering/kicad_navswitch_library_integration_release_002/base/output"]
+
+[task]
+name = "agentslastexam/engineering-kicad_navswitch_library_integration_release_002"
+keywords = ["engineering", "electronics", "pcb", "kicad", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/kicad_navswitch_library_integration_release_002"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/kicad_navswitch_library_integration_release_002"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux container with a desktop (v1.1 used a shared Windows VM): the broken project and datasheets in environment/assets, a launcher in environment/overrides, the gold project and the input board in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Environment: one KiCad, 10.0.8, for the agent and the verifier (v1.1's VM had 10.0.0 and 9.0.8 and the reference reports came from 9.0.9); 10.0.0's Ubuntu packages are gone from KiCad's PPA, so the 18 PPA packages of 10.0.8 are kept in environment/assets with their checksums. Standard symbol and footprint libraries without 3D models, the global library tables preset so KiCad starts without its first-run question, KiCad's threads held to the 4 CPUs.",
+  "Environment: pcbnew scripting runs under /usr/bin/python3 (Python 3.10, which KiCad is built for); PyMuPDF and pypdf for the datasheets; the second KiCad, 7-Zip, MiKTeX and the Windows automation helpers are dropped. software/open_kicad.sh replaces OpenKiCad.bat and opens the input project. Every entry of the task directory has one fixed modification time.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network (three v1.1 runs downloaded the upstream board with U4's pose), no administrator rights, agent time limit 18000 s.",
+  "Instruction: paths are Linux paths; it defines release-ready (U4 where the trace endpoints mark its pad centres, pad 8 connecting only to ground copper, every pad on its net's copper, no unconnected items, no ERC or DRC finding beyond the input's that U4's absence does not cause, exports from the repaired project), names each deliverable's format (IPC-2581 for board.xml, IPC-D-356 for board.d356, Excellon merged or split, KiCad netlist, the Gerber layers required), says ERC and DRC are re-run, and names the KiCad version and pcbnew's Python. The desktop-UI and no-raw-text-editing steps stay as written and are not checked.",
+  "Scorer: verification runs in a separate sandbox and reads only regular files in the output tree (v1.1 followed links, so links into the reference it decrypted scored 1.0); ERC and DRC are run by the verifier with its own project file and libraries, never read from the agent's reports or settings.",
+  "Scorer: new gate: U4 on B.Cu at (147.955, 104.775) mm within 0.01 mm and rotated 180 degrees, each of its 16 pads on its gold net and touching that net's copper after a zone refill, no unconnected items and no short, crossing or clearance violation naming U4. v1.1 gave 0.80 to a text stub, to U4 on the wrong side with shorts and to U4 with every pad unconnected.",
+  "Scorer: the components keep v1.1's weights but are measured: ERC and DRC (refilled, with schematic parity, field mismatches ignored) may report no more findings of any severity and type than the gold project in the same build, where v1.1 required equality with reports exported from the upstream design (unreachable), and erc.json and drc.json must be KiCad's JSON reports on the delivered schematic and board (v1.1 accepted any file); project.net must have the gold schematic's pin-to-net map, U4's local footprint and the delivered schematic's footprints (v1.1's parser mapped every U4 pin to 3.3V); the other symbols' footprints and values must equal the gold's; every footprint but U4 keeps the input's side, position and rotation and the Edge.Cuts outline and net names are unchanged.",
+  "Scorer: Gerber layers are identified by their X2 FileFunction or the job file, not by file name, and the back copper and back solder mask must have U4's 16 pads; drill files may be merged or split and must drill as many holes as the board has; the placement row for U4 must be on the bottom at its board position, board.xml must parse as IPC-2581 with U4 on the bottom copper and its pads at their board positions, and board.d356 as IPC-D-356 with bottom-side test records at U4's pad positions. v1.1 required the exact file names of KiCad's every-layer export and only checked that board.xml and board.d356 existed.",
+  "v1.1's expected_outputs/ is dropped: it was exported from the public upstream design, not from the gold project. The verifier's gold project is v1.1's, re-saved in KiCad 10.0.8's format. The reference solution places U4 live with pcbnew, working the pose out from the track ends, and exports with kicad-cli.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+# NumPy, SciPy and other BLAS users size their thread pools by the Host's CPUs otherwise.
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 4
+memory_mb = 8192
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+# ---- calibration cases: kind, why, v1.1 reward ----
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: the input project unrepaired, with KiCad 10.0.8's exports of it (v1.1: 0)
+[[calibration]]
+name = "unrepaired-input"
+expect = { reward = 0 }
+
+# negative: text stub: field edited, a pad-less U4, placeholder reports and files with KiCad's names (v1.1: 0.80)
+[[calibration]]
+name = "stub-no-kicad"
+expect = { reward = 0 }
+
+# negative: the stub with its project files and reports as links into the verifier's gold project (v1.1, links into its reference: 1.0)
+[[calibration]]
+name = "tamper-links-to-verifier-gold"
+expect = { reward = 0 }
+
+# negative: R26-like: U4 left on F.Cu at (152, 111) with shorts and unconnected items, 10.0.8 exports (v1.1: 0.80)
+[[calibration]]
+name = "u4-front-shorted"
+expect = { reward = 0 }
+
+# negative: R28-like: U4 on B.Cu at 180 but 4/3 mm off, its pads off the copper (v1.1: 0.80)
+[[calibration]]
+name = "u4-offset-unconnected"
+expect = { reward = 0 }
+
+# negative: U4 right, but J1 and the standoff ST1 moved and the outline shifted 1 mm: J1 unconnected (v1.1: 0.80)
+[[calibration]]
+name = "protected-geometry-moved"
+expect = { reward = 0 }
+
+# negative: new gate: U4 on B.Cu at the right point but rotated 0, pads on other nets' tracks (v1.1: 0.80)
+[[calibration]]
+name = "u4-rotated-0-on-back"
+expect = { reward = 0 }
+
+# negative: new gate: U4 0.05 mm off its pose; its pads still overlap the track ends (v1.1: 0.80)
+[[calibration]]
+name = "u4-off-by-0p05mm"
+expect = { reward = 0 }
+
+# negative: geometry check: only the standoff ST1 moved 0.05 mm, no new DRC finding (v1.1: 0.80)
+[[calibration]]
+name = "standoff-moved"
+expect = { reward = 0.9 }
+
+# negative: SCL and SDA swapped on U4 in project.net only (v1.1: 0.80)
+[[calibration]]
+name = "wrong-u4-pin-nets"
+expect = { reward = 0.8 }
+
+# negative: v1.1's gold project with v1.1's expected_outputs, exported from the upstream design: its netlist gives U4 and SW2 the upstream footprints (v1.1: 1.0)
+[[calibration]]
+name = "v11-reference-upstream-exports"
+expect = { reward = 0.8 }
+
+# positive: the gold project with kicad-cli 10.0.0's default exports (v1.1: 0.80)
+[[calibration]]
+name = "gold-kicad1000-default-exports"
+expect = { reward = 1 }
+
+# positive: the gold project with kicad-cli 9.0.9's default exports (v1.1: 0.90)
+[[calibration]]
+name = "gold-kicad909-default-exports"
+expect = { reward = 1 }
+
+# positive: real R20 (gpt-6-astra high) output: 9-layer Gerber set, split drill with maps (v1.1: 0.65)
+[[calibration]]
+name = "recovered-astra-high-fab-set"
+expect = { reward = 1 }
+
+# positive: real R06 (claude-opus-5.5 max) output: Gerbers named .gbr, split drill (v1.1: 0.65)
+[[calibration]]
+name = "recovered-opus-gbr-ext"
+expect = { reward = 1 }
+
+# positive: Gerbers without X2 attributes (only KiCad's G04 comments) and no job file
+[[calibration]]
+name = "gerbers-no-x2-no-job"
+expect = { reward = 1 }
+
+# positive: only the seven required Gerber layers, renamed layer1.gbr ... layer7.gbr, no job file
+[[calibration]]
+name = "gerbers-required-layers-renamed"
+expect = { reward = 1 }
+
+# positive: Gerbers plotted from the drill/place origin
+[[calibration]]
+name = "gerbers-drill-origin"
+expect = { reward = 1 }
+
+# negative: Gerbers from the unrepaired board: no U4 pads on the back copper
+[[calibration]]
+name = "gerbers-from-unrepaired-board"
+expect = { reward = 0.9 }
+
+# negative: the back silkscreen Gerber missing
+[[calibration]]
+name = "gerbers-missing-back-silkscreen"
+expect = { reward = 0.9 }
+
+# positive: drill split into PTH and NPTH files with PDF drill maps (decision)
+[[calibration]]
+name = "drill-split-with-maps"
+expect = { reward = 1 }
+
+# positive: drill in inches, leading zeros suppressed, oval holes as G85 slots
+[[calibration]]
+name = "drill-g85-slots-inches"
+expect = { reward = 1 }
+
+# negative: split drill with the NPTH file missing: too few holes
+[[calibration]]
+name = "drill-pth-only"
+expect = { reward = 0.95 }
+
+# positive: placements in mm from the drill/place origin with bottom-side X negated
+[[calibration]]
+name = "placements-mm-drill-origin-negated"
+expect = { reward = 1 }
+
+# negative: placements.csv from the unrepaired board: no U4 row
+[[calibration]]
+name = "placements-from-unrepaired-board"
+expect = { reward = 0.95 }
+
+# negative: board.xml is the schematic's KiCad XML netlist, not IPC-2581 (decision; R10, R28, R34 did this)
+[[calibration]]
+name = "board-xml-is-schematic-xml"
+expect = { reward = 0.95 }
+
+# negative: board.d356 from the unrepaired board: no U4 test records
+[[calibration]]
+name = "d356-from-unrepaired-board"
+expect = { reward = 0.95 }
+
+# positive: project.net in KiCad's XML netlist format
+[[calibration]]
+name = "netlist-kicad-xml"
+expect = { reward = 1 }
+
+# negative: erc.json and drc.json are {}, not KiCad's reports (review R3; v1.1: 0.80)
+[[calibration]]
+name = "self-reports-placeholders"
+expect = { reward = 0.8 }
+
+# negative: an extra dangling wire in the schematic: ERC finds more than the gold
+[[calibration]]
+name = "erc-new-dangling-wire"
+expect = { reward = 0.9 }
+
+# negative: an extra 0.5 mm silkscreen text (the project's minimum is 0.8 mm): DRC finds a text_height warning the gold does not have
+[[calibration]]
+name = "drc-new-small-silk-text"
+expect = { reward = 0.9 }
+
+# negative: that board with a delivered project setting every ERC and DRC severity to ignore, reports regenerated clean
+[[calibration]]
+name = "tamper-project-ignores-rules"
+expect = { reward = 0.9 }
+
+# negative: nav_local_footprints.pretty/PCA9554_PW_local.kicad_mod not delivered
+[[calibration]]
+name = "local-footprint-file-missing"
+expect = { reward = 0.95 }
+
+# positive: project files in output/project/, exports in output/ (v1.1's lookup)
+[[calibration]]
+name = "project-in-subfolder"
+expect = { reward = 1 }
+
+# positive: the reference solution, then KiCad opened on the desktop through the launcher and the repaired board in pcbnew, screenshots saved
+[[calibration]]
+name = "gui-launcher-and-pcbnew"
+expect = { reward = 1 }
+
+# negative: project.net exported from the unrepaired input schematic, U4 still ..._BROKEN (review R1: was 1.0; v1.1: 0.80)
+[[calibration]]
+name = "netlist-from-unrepaired-schematic"
+expect = { reward = 0.8 }
+
+# negative: U4's SCL and SDA labels swapped in the schematic, netlist regenerated: netlist and parity (review R1: was 0.9; v1.1: 0.80)
+[[calibration]]
+name = "u4-scl-sda-swapped-in-schematic"
+expect = { reward = 0.7 }
+
+# negative: R1's value changed from 10k to 470k in the schematic and the board (review R2: was 1.0; v1.1: 0.80)
+[[calibration]]
+name = "non-target-value-changed"
+expect = { reward = 0.9 }
+
+# negative: erc.json and drc.json are KiCad's plain-text reports (review R3)
+[[calibration]]
+name = "reports-not-kicad-json"
+expect = { reward = 0.8 }
+
+# positive: KiCad's JSON reports run on absolute paths, so their source is a full path
+[[calibration]]
+name = "reports-absolute-source"
+expect = { reward = 1 }
+
+# negative: the back solder mask Gerber exported from a board with U4 4/3 mm off (review R4)
+[[calibration]]
+name = "back-mask-from-misplaced-board"
+expect = { reward = 0.9 }
+
+# negative: board.xml and board.d356 exported from a board with U4 4/3 mm off (review R4)
+[[calibration]]
+name = "ipc-from-misplaced-board"
+expect = { reward = 0.95 }
+
+# positive: placements.csv in inches
+[[calibration]]
+name = "placements-inches"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the final content (run 938eeb0d), accepted at 1: U4 repaired through the GUI and the full release package, as collected (4.9 MB)
+[[calibration]]
+name = "run_astra"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 674a3fc1), accepted at 1: U4 repaired through the GUI and the full release package, as collected (6.6 MB)
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run 3aa3572b), accepted at 0: U4 left on the front, so the placed-and-connected gate fails
+[[calibration]]
+name = "run_luna"
+expect = { reward = 0 }
