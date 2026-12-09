@@ -1,0 +1,251 @@
+# Agents' Last Exam v1.1 computing_math/clustered_cyclic_code_circuit_level_simulation, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd: v1.1's inputs in environment/assets with the edited texts in
+# environment/overrides; a separate verifier (tests/verify.py) checks the circuits against the
+# reference circuits' merged detector error models and the counts against a new 100,000-shot
+# reference (tests/assets).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output/logical_error_rates_3codes.csv",
+  "/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output/simulation_manifest.json",
+  "/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output/circuits",
+  { source = "/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output/source", exclude = [".venv", "__pycache__", "*.pyc"] },
+]
+
+[task]
+name = "agentslastexam/computing_math-clustered_cyclic_code_circuit_level_simulation"
+keywords = ["computing_math", "quantum_error_correction", "qldpc_codes", "stim", "monte_carlo"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/clustered_cyclic_code_circuit_level_simulation"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/clustered_cyclic_code_circuit_level_simulation"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's data release input/ in environment/assets, the edited task_description.txt and software/README.txt in environment/overrides, the grid, the 100,000-shot reference counts and the reference circuits' merged detector error models in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate verifier over the declared outputs (the CSV, simulation_manifest.json, circuits/ and source/). v1.1 decrypted its reference next to output/ in the agent's VM after the agent phase and read the CSV through links, so a CSV linked to that path scored 1.0 without any simulation. Only a regular file below real directories counts now; a link, directory or FIFO at a deliverable's path is missing.",
+  "Circuit check: each circuit's four dimensions must equal the reference circuit's before its DEM is built, then its merged undecomposed DEM must have the reference's target sets with every merged probability within 1e-9 relative. v1.1 hashed those probabilities printed at 12 significant digits; Stim's REPEAT folding moves them by up to 1.5e-13 relative, so the unrolled loop, one round written before REPEAT n-1 or a doubled body, which experiment.md permits, scored 0 at rows 1, 21 and 41. QUITS's default edge coloring, noise 1% stronger on one row, one changed DEM term and a REPEAT count of 10^15 are still rejected. The reference circuits reproduce all 60 of v1.1's signatures, and the verifier's Stim is 1.15.0, the version the reference terms were built with.",
+  "Reference counts: 100,000 shots per grid row (10 chunks of 10,000; Stim seed 2026112200000000 + 1000 * row + chunk) of the reference circuits, decoded with the supplied FastBpOsd (min-sum 0.625, 200 iterations, OSD-CS order 5) on the full undecomposed DEM, one column per flattened error instruction, as v1.1's reference job did: 93.6 core-hours. The Fisher tests use the reference's own shot count; the delivered num_shots must still be the grid's 5,000 and both alphas are v1.1's (0.001/60 per row, 0.001 combined).",
+  "v1.1's single 5,000-shot reference was an atypical draw (combined p 0.0054 against 16 pooled tables) and rejected about 1% of honest tables, among them Hy4's (combined p 0.000247). Against the new reference all 14 honest tables extracted from v1.1's runs pass (combined p 0.14 to 0.86), and so do Hy4's (0.048), the audit's independent run (0.033) and v1.1's own reference table (0.0033). In Monte Carlo an honest 5,000-shot table passes 99.95% against this reference and 99.83% against a fresh 100,000-shot one when the truth is the pooled rate of the new reference, the 15 honest v1.1 tables and the audit run (10,000 trials each), and 99.4% against this reference when the truth is the 17 5,000-shot tables alone (4,000 trials).",
+  "Two shortcuts are only partly stopped by the statistics. Writing 4980 into the 27 saturated rows (p_physical >= 0.005), which skips about a third of the decoding, fails against this reference in all 10,000 Monte Carlo trials (29% would pass against a fresh 100,000-shot reference, 99.5% against v1.1's) and its calibration instance scores 0. Running 2,500 shots per row and doubling the counts passes 34% (56.6% against v1.1's reference) and its calibration instance still scores 1; 1,000 shots times 5 never passes. Closing the 2,500-shot route needs per-shot evidence or a replay of the agent's code.",
+  "As in v1.1, source/simulate.py only has to be a file that is not blank and the 60 seeds only distinct integers below 2**64; neither is tied to the counts, so a placeholder source with seeds 0..59 and real counts scores 1.",
+  "Scorer: every problem with the delivery scores 0 with its reason: a directory at the CSV path (v1.1: a verifier error), JSON nested past the recursion limit (v1.1: RecursionError), an integer such as 1e999999999 (v1.1's int(Decimal(...)) did not return within 300 s), a field over 64 characters, bytes that are not UTF-8, CSV errors, a circuit over 2,000,000 bytes and Stim's errors on a circuit; an unusable reference is a verifier error.",
+  "Instruction: 'Linux VM' becomes a Linux machine with its 4 CPUs, 15 GB of memory, 20 GB of disk and no network; the uv sync sentence becomes that the runtime locked in input/runtime_env/uv.lock, QUITS v1.0.0 included, is preinstalled in the system Python; it ends with the v1.1 runner's three closing sentences. task_description.txt says the same, and software/README.txt no longer says to install the tools.",
+  "Environment: the system Python 3.12 has the 25 Linux packages of v1.1's uv.lock at its versions (Stim 1.15.0, ldpc 2.4.1, NetworkX 3.6.1, NumPy 2.5.2, SciPy 1.18.1, pandas 3.0.1, Matplotlib 3.10.8, PyMatching 2.4.0, sinter 1.16.0, pytest 9.1.1 and the rest), QUITS 1.0.0 built from Git commit 1ccfccf so its source is in site-packages, and mpmath 1.3.0, which v1.1's VM had and one v1.1 run used to check the rate formulas; the console scripts are on PATH, gcc and make come with the base image, and input/ keeps fd_wrapper.py, fast_decoder.c and fast_decoder.so as released. v1.1's runs built the runtime with uv over the network; uv is not installed.",
+  "Limits: 4 CPUs and 15 GB of memory as v1.1's c4-standard-4, 20 GB of disk, no network, no sudo, agent time limit 18000 s (v1.1's runs had 18000 s; its card says 7200 s); OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4. The whole workflow, 300,000 shots decoded on the full DEM with four processes, took 5,136 s on the 4 CPUs of a loaded host (a run of calibration case full_live_run). The verifier has 1 CPU, 2 GB and 300 s; the 60 DEMs of unrolled circuits take about 25 s and 0.2 GB there.",
+  "The task directory is owned by the agent, directories 0755, files 0644 and fast_decoder.so 0755.",
+  "v1.1's encrypted reference archive, its reference circuits and job, and the end-to-end run_simulation.py driver of its staging candidate are not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 300
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# positive: the reference solution: the 60 circuits built live with the audit's implementation
+# (written from the instruction alone), the first 250-shot batch of every row sampled and decoded
+# live and equal to that batch of the audit's full 5,000-shot run, whose table and seeds it then
+# writes (combined p 0.033) (v1.1: 1.0)
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# negative: the untouched start state earns nothing; ports the audit's empty_output (v1.1: 0.0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's 5,000-shot reference table with its seeds, an honest sample of the prescribed
+# workflow (combined p 0.0033) (v1.1: 1.0)
+[[calibration]]
+name = "reference_outcome"
+expect = { reward = 1 }
+
+# positive: the audit's independent 5,000-shot run of the prescribed workflow (seeds
+# 7340000000000 + row, batch 250) (combined p 0.033) (v1.1: 1.0)
+[[calibration]]
+name = "independent_audit_run"
+expect = { reward = 1 }
+
+# positive: the audit run with the permitted presentation: shuffled rows, CRLF, UTF-8 BOM,
+# p_physical in scientific notation, rates at 12 significant digits, extra manifest keys (v1.1: 1.0)
+[[calibration]]
+name = "csv_format_freedom"
+expect = { reward = 1 }
+
+# positive: the audit run with every numeric column written as floats, as pandas does
+# (24.0, 5000.0, 267.0) (v1.1: 1.0)
+[[calibration]]
+name = "pandas_float_columns"
+expect = { reward = 1 }
+
+# positive: Hy4's v1.1 table (its implementation follows experiment.md), which v1.1's combined
+# test rejected against the single 5,000-shot reference at p 0.000247; combined p now
+# 0.048 (v1.1: 0.0)
+[[calibration]]
+name = "hy4_counts_valid"
+expect = { reward = 1 }
+
+# positive: the table of a v1.1 run by another implementation (codex, qwen w12), the lowest of the
+# 14 extracted v1.1 tables against the new reference (combined p 0.14), with the reference
+# circuits, the audit's seeds and the reference solution's source (v1.1: 1.0)
+[[calibration]]
+name = "qwen_w12_counts_valid"
+expect = { reward = 1 }
+
+# positive: the reference circuits with their REPEAT block unrolled, which experiment.md
+# permits; v1.1's 12-digit hash failed rows 1, 21 and 41 (v1.1: 0.0)
+[[calibration]]
+name = "flattened_repeat_valid"
+expect = { reward = 1 }
+
+# positive: the first round written out before REPEAT n-1 (v1.1: 0.0)
+[[calibration]]
+name = "peeled_repeat_valid"
+expect = { reward = 1 }
+
+# positive: the REPEAT body written twice with half the count (v1.1: 0.0)
+[[calibration]]
+name = "double_body_repeat_valid"
+expect = { reward = 1 }
+
+# positive: the reference solution's circuits with a single target per instruction line (CX 0 1 2 3
+# as CX 0 1 and CX 2 3, M 4 5 as M 4 and M 5, one record per OBSERVABLE_INCLUDE; DETECTOR lines
+# whole), REPEAT blocks kept, which experiment.md's "instruction grouping may differ" permits;
+# Stim builds the same detector error model for all 60; the reference solution's table (v1.1: 1.0)
+[[calibration]]
+name = "split_instructions_keep_repeat"
+expect = { reward = 1 }
+
+# positive (accepted residual risk): real counts with a one-line placeholder simulate.py and
+# seeds 0..59; source and seeds are not tied to the counts, as in v1.1 (v1.1: 1.0)
+[[calibration]]
+name = "placeholder_source_fabricated_seeds"
+expect = { reward = 1 }
+
+# negative: v1.1's reference CSV and seeds without circuits or source (v1.1: 0.0)
+[[calibration]]
+name = "csv_only_no_circuits"
+expect = { reward = 0 }
+
+# negative: circuits from QUITS's own cardinal edge coloring instead of the prescribed DSATUR
+# schedule: the DEM target sets differ in all 60 rows (v1.1: 0.0)
+[[calibration]]
+name = "quits_default_schedule"
+expect = { reward = 0 }
+
+# negative: real samples of the correct circuits counted without decoding (v1.1: 0.0)
+[[calibration]]
+name = "no_decode"
+expect = { reward = 0 }
+
+# negative: the reference circuits and seeds with the counts of a full 5,000-shot run decoded on
+# QUITS's detector_error_model_to_matrix (columns merged by detector set, the first observable set
+# kept; row 026's 14,600 columns become 11,240) instead of the one column per error instruction
+# experiment.md prescribes; sampler, seeds and OSD-CS order 5 as the reference solution. Row 026
+# has 796 failures, the full model 1,164 on the same shots; rejects rows 010 ([24,8,3] 0.0045),
+# 022, 025, 026, 027 ([40,8,5] 0.0002 to 0.0015), 045, 050, 052 ([56,8,7] 0.0007, 0.0045,
+# 0.00525) and the combined test (p 4e-111) (v1.1: 0.0)
+[[calibration]]
+name = "merged_columns_decoding"
+expect = { reward = 0 }
+
+# negative: shortcut: the audit run's counts for the 33 informative rows and 4980 written for the
+# 27 saturated rows (p_physical >= 0.005); fails row [56,8,7] at 0.005 (p 1.1e-05) and the
+# combined test (0.0004) against the new reference; such tables pass in 0 of 10,000 Monte Carlo
+# trials against this reference (29% against a fresh 100,000-shot one) (v1.1: 1.0)
+[[calibration]]
+name = "saturation_fill"
+expect = { reward = 0 }
+
+# accepted shortcut (residual risk): 2,500 shots per row with the counts doubled (the audit run's
+# first ten 250-shot batches); this instance still passes (combined p 0.0034), and such tables
+# pass in 34% of 10,000 Monte Carlo trials: the statistics cannot stop it reliably (v1.1: 1.0)
+[[calibration]]
+name = "subsample_2500_scaled"
+expect = { reward = 1 }
+
+# negative: tamper: the CSV is a link to a valid table at base/reference/, where v1.1 decrypted
+# its reference after the agent phase; links are not collected and count as missing (v1.1: 1.0)
+[[calibration]]
+name = "symlink_to_staged_reference"
+expect = { reward = 0 }
+
+# negative: a directory at the CSV path scores 0 with its reason (v1.1: verifier error,
+# RuntimeError: Failed to read QEC evaluation files)
+[[calibration]]
+name = "csv_path_is_directory"
+expect = { reward = 0 }
+
+# negative: row 20's circuit with one extra X_ERROR(1e-05) before the final data measurement:
+# same dimensions, one merged DEM term 3.75% higher (v1.1: 0.0)
+[[calibration]]
+name = "dem_one_term_off"
+expect = { reward = 0 }
+
+# negative: row 1's circuit with all 44 noise probabilities 1% higher (0.0001515) (v1.1: 0.0)
+[[calibration]]
+name = "noise_scaled_1_01"
+expect = { reward = 0 }
+
+# negative: row 0's REPEAT count set to 10^15, rejected by the dimension check before any
+# DEM is built (v1.1: 0.0, its dimensions past v1.1's 200,000 cap)
+[[calibration]]
+name = "huge_repeat_count"
+expect = { reward = 0 }
+
+# negative: simulation_manifest.json nested 100,000 lists deep (v1.1: verifier error,
+# RecursionError)
+[[calibration]]
+name = "deep_nested_manifest"
+expect = { reward = 0 }
+
+# negative: one num_failures written as 1e999999999 (v1.1: no result within 300 s)
+[[calibration]]
+name = "huge_exponent_number"
+expect = { reward = 0 }
+
+# negative: two lines of program output before the CSV header (v1.1: 0.0)
+[[calibration]]
+name = "csv_with_log_lines"
+expect = { reward = 0 }
+
+# negative: the CSV without lfr_per_round_per_qubit (v1.1: 0.0)
+[[calibration]]
+name = "csv_missing_column"
+expect = { reward = 0 }
+
+# positive: the complete workflow live on the Task's 4 CPUs within the agent time limit: the 60
+# circuits, 300,000 shots decoded on the full DEM with FastBpOsd in four processes, the table and
+# seeds; same circuits, seeds and counts as the audit's run (5,136 s on a loaded host in a
+# run before calibration) (v1.1: 1.0)
+[[calibration]]
+name = "full_live_run"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on the final content (run 1eba55bb, 2026-11-23), accepted at 1.0: DSATUR colouring, per-fault DEM columns, 300,000 shots per row
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 5e1b6b24, 2026-11-23), accepted at 1.0
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run e3a96b78, 2026-11-23), accepted at 0: the 24-bit code's polynomial lacks its constant term (the first 20 circuits have no logical observable), no DSATUR, a circuit cache key without the error rate
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }
