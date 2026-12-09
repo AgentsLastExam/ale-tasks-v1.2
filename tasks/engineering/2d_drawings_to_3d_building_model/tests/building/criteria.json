@@ -1,0 +1,66 @@
+{
+  "task_description": "The building under reconstruction is the Betonwerk Katzenberger — a Bavarian concrete-plant facility with two main parts: a wide low workshop Hall and a tall narrow Tower attached at the NE end. The Hall houses three prefabricated workshop modules (one of them the Hostel) and a Foodcourt, and has mezzanine floors. The Tower has multiple floors with a glass curtain wall facade.",
+  "criteria": [
+    {
+      "question": "Does the candidate's overall building massing — relative proportions of the workshop Hall and the Tower — match the reference?",
+      "views": [
+        "axon_NE",
+        "axon_SW"
+      ]
+    },
+    {
+      "question": "Does the candidate have approximately the same number of distinct horizontal floor levels (slabs) as the reference, especially within the Tower zone?",
+      "views": [
+        "section_NS",
+        "section_EW",
+        "elevation_east",
+        "elevation_west"
+      ]
+    },
+    {
+      "question": "Is the Tower in the candidate located at the correct position (one end of the building) with a similar narrow footprint and tall extrusion?",
+      "views": [
+        "plan_hall_ground",
+        "plan_tower_typical",
+        "axon_NE"
+      ]
+    },
+    {
+      "question": "Does the candidate's north Hall facade show a continuous solid wall (with vertical metal-panel cladding), rather than an open structural framework?",
+      "views": [
+        "elevation_north",
+        "axon_NW"
+      ]
+    },
+    {
+      "question": "Does the candidate's south Hall facade show an open structural framework (steel members with the interior visible through), rather than a solid wall?",
+      "views": [
+        "elevation_south",
+        "axon_SE"
+      ]
+    },
+    {
+      "question": "Does the Tower facade in the candidate show a glass curtain wall with a visible mullion grid (vertical posts plus per-floor horizontal divisions), rather than a featureless solid block?",
+      "views": [
+        "elevation_east",
+        "elevation_west",
+        "axon_NE"
+      ]
+    },
+    {
+      "question": "Are the workshop module structures inside the Hall ground floor at approximately the same positions and orientations as in the reference?",
+      "views": [
+        "plan_hall_ground"
+      ]
+    },
+    {
+      "question": "Do the overall elevation silhouettes of the candidate building match the reference reasonably well across the four cardinal directions?",
+      "views": [
+        "elevation_north",
+        "elevation_south",
+        "elevation_east",
+        "elevation_west"
+      ]
+    }
+  ]
+}
