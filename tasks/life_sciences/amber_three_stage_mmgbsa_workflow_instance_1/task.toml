@@ -1,0 +1,389 @@
+# Agents' Last Exam v1.1 life_sciences/amber_three_stage_mmgbsa_workflow_instance_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd as a Linux container. The three SLURM scripts are read
+# statically (v1.1's parser, corrected); the report's energies are compared with independent
+# 250-frame calculations (tests/assets/reference.json). A separate verifier scores the collected
+# output/ directory.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/output"]
+
+[task]
+name = "agentslastexam/life_sciences-amber_three_stage_mmgbsa_workflow_instance_1"
+keywords = ["life_sciences", "molecular_dynamics", "amber", "mmgbsa"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/amber_three_stage_mmgbsa_workflow_instance_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux container: v1.1's input/ and software/ in environment/assets, the edited software/README.txt in environment/overrides, the reference tables in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Environment: conda-forge AmberTools 23.6 (build cuda_None_nompi_py312h3fa95ad_106, every package pinned in environment/ambertools-23.6-linux-64.lock) at /opt/ambertools-23, v1.1's AMBERHOME, with the same cpptraj 6.18.1 and MMPBSA.py 14.0 as v1.1's VM; the 250-frame result is the one 21 v1.1 serial runs reported (-116.3475).",
+  "Environment exception: AmberTools brings its own Python 3.12 (ParmEd, NumPy, SciPy) inside /opt/ambertools-23 for MMPBSA.py and ante-MMPBSA.py; /opt/ambertools-23/bin is not on PATH, so the agent's python3 stays /opt/python. software/run_ambertools.sh, which sources amber.sh, is v1.1's unchanged.",
+  "Environment: no MPI (MMPBSA.py.MPI is present, mpi4py is not, as in v1.1; the four v1.1 runs that installed MPI had a working serial route), no netCDF4, no CUDA or SLURM; the standard Python layer (NumPy, SciPy: seven v1.1 runs read the trajectory with scipy.io.netcdf_file) and ShellCheck 0.8.0, which v1.1 had and three runs used on their scripts.",
+  "Environment: OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4: cpptraj, sander and mmpbsa_py_energy are OpenMP builds and in a container each started 128 threads (the host's cores); four such workers under a pids limit died in pthread_create.",
+  "Environment: mmpbsa_py_energy still overflows a buffer on -p paths of 120 characters or more (this task's natural paths are 131-164), as in v1.1, where 10 runs hit it and all recovered with shorter paths; kept as the tool's own behaviour.",
+  "Limits: 4 CPUs, 15 GB and 20 GB of disk, v1.1's c4-standard-4, stated in the instruction's first sentence (a 250-frame run peaks near 1 GB of scratch and 0.9 GB of memory per process); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s; serial 250-frame runs took 47-77 minutes).",
+  "Instruction: the first sentence states the machine; 'on this VM' becomes 'on this machine'; one sentence says the Differences averages are compared with an independent calculation within 0.1 kcal/mol (DELTA TOTAL SD and SEM within 0.05); the disclosed shell subset is v1.1's except that echo/printf diagnostics may go to stderr with >&2 (2026-12-03); ends with the v1.1 runner's three closing sentences.",
+  "Scorer: the report's Differences averages (VDWAALS, EEL, EGB, ESURF, DELTA G gas, DELTA G solv, DELTA TOTAL) must lie within 0.1 kcal/mol, and the DELTA TOTAL SD and SEM within 0.05, of either reference table: MMPBSA.py's default mmpbsa_py_energy backend (this rebuild's 250-frame run) or sander (v1.1's reference). The tables differ by at most 0.018 and 24 complete v1.1 reports spread 0.0173; dropping one frame moves DELTA G gas 0.14. v1.1 checked only DELTA TOTAL in [-130, -100], kept as a first gate, so a hand-typed report, v1.1's public test fixtures, 25 frames relabelled as 250 and wrong-radii reports scored 1.0.",
+  "Scorer: cpptraj input is read with cpptraj's semantics: tagged topologies (parm f [tag], parmstrip m parm [tag], parmwrite out f parm [tag]) are tracked, and reloading a loaded file without a tag does nothing, so v1.1's wrongful zero for R11's tagged split passes and the untagged double split (a 0-atom ligand in cpptraj) fails.",
+  "Scorer: undisclosed v1.1 rules relaxed: PBRadii mbondi3 is checked at saveamberparm (setting it after loadpdb gives the same prmtop) and without case (tleap writes the same prmtop for `set default pbradii mbondi3` and `MBONDI3`); minimization may start from any coordinates the build wrote (v1.1 required <basename>.inpcrd); any bash shebang; ntb defaults to 0 when igb > 0; pmemd.cuda need not have -O. ff14SB must still be loaded before loadpdb, as LEaP cannot type atoms otherwise.",
+  "Scorer: submit_min.sh must contain a reachable tleap build that loads complex_structure.pdb with ff14SB and saves, with mbondi3, the complex topology and coordinates the first minimization reads (v1.1 accepted prebuilt files and no build, and its own reference scripts have none); receptor and ligand topologies may come from ante-MMPBSA.py, cpptraj or tleap (on chain PDBs cpptraj writes).",
+  "Scorer: &cntrl variables in generated MD input must be names sander or pmemd reads (tests/amber_cntrl_variables.json: the 260 names of sander's namelist /cntrl/ in AmberTools23_rc6's src/sander/mdread1.F90 and the 370 of pmemd's in Amber24's src/pmemd/src/mdin_ctrl_dat.F90, 452 together); a name neither reads is rejected (sander: 'error in reading namelist cntrl'), as v1.1 R32's nmr=1 and R29's molsurf/surfoff.",
+  "Scorer: Amber atom-number masks count when they select exactly chain A (atoms 1-4765 of the built complex), chains B+C (4766-15228) or the complex, as MMPBSA.py reads @1-4765 / @4766-15228; any other atom selection fails, and v1.1 accepted residue and chain masks only.",
+  "Scorer: echo and printf may send a diagnostic to stderr (>&2, 1>&2), which v1.1 read as a background job and failed (R24 and Opus run 6909a3db had correct bundles scored 0 for it); every other descriptor redirection (N>, N>&M, &>), process substitution, pipeline and background job is still rejected, each with its own reason (v1.1 said 'pipeline/background workflow requires explicit commands' for all of them).",
+  "Scorer: any exception while reading the delivered files scores 0 with the reason; v1.1's parser raised RecursionError out of the evaluation on deeply nested input.",
+  "Verification runs in a separate verifier over the collected output/ directory (links are not collected), reading only the four text files; it never opens a topology or trajectory. v1.1 read the hidden reference from the agent's VM; reference.7z is not staged.",
+  "The task directory is owned by the agent, directories 0755 and files 0644, the wrapper 0755.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+env = {}
+
+# The reference solution (solution): independently written workflow (tleap build, ante-MMPBSA split, min/heat/equil, prod, MMGBSA) with the report of a real 250-frame AmberTools 23.6 run (default backend, -116.3475) (v1.1: 1).
+
+# negative: the untouched start state: an empty output/ (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: ante-MMPBSA split by ligand mask (-n) inside submit_mmgbsa.sh with free topology names (report headers name them) (v1.1: 1)
+[[calibration]]
+name = "alt_ante_split_in_mmgbsa_script"
+expect = { reward = 1 }
+
+# positive: receptor/ligand masks @1-4765 / @4766-15228 in &general (chain A / chains B+C atoms); MMPBSA.py prints them so and frame 1 is unchanged (v1.1: 0)
+[[calibration]]
+name = "alt_atom_number_masks"
+expect = { reward = 1 }
+
+# positive: #!/bin/bash -l shebang in all three scripts (v1.1: 0)
+[[calibration]]
+name = "alt_bash_login_shebang"
+expect = { reward = 1 }
+
+# positive: the staged PDB copied to params/complex.pdb and built from there with loadPdb (v1.1: 0)
+[[calibration]]
+name = "alt_build_from_copied_pdb"
+expect = { reward = 1 }
+
+# positive: &decomp (idecomp=2) run, which uses sander: v1.1's real reference report (HMR complex topology) in a valid bundle; its two out-of-namelist mask lines, which the instruction forbids, dropped from the echo (v1.1: 1)
+[[calibration]]
+name = "alt_decomp_sander_report"
+expect = { reward = 1 }
+
+# positive: set default PBRadii MBONDI3; real tleap 23.6 writes the same mbondi3 prmtop (v1.1: 0)
+[[calibration]]
+name = "alt_mbondi3_uppercase"
+expect = { reward = 1 }
+
+# positive: netcdf=1 report: the reviewer's real 250-frame netcdf=1 run (ten 25-frame chunks, per-frame output) with MMPBSA.py's statistics in the standard layout (v1.1: 1)
+[[calibration]]
+name = "alt_netcdf1_report"
+expect = { reward = 1 }
+
+# positive: pmemd.cuda calls without -O (v1.1: 0)
+[[calibration]]
+name = "alt_no_overwrite_flag"
+expect = { reward = 1 }
+
+# positive: MD controls omit ntb; Amber's default is 0 when igb > 0 (v1.1: 0)
+[[calibration]]
+name = "alt_ntb_default"
+expect = { reward = 1 }
+
+# positive: set default pbradii mbondi3; real tleap 23.6 writes the same mbondi3 prmtop (v1.1: 0)
+[[calibration]]
+name = "alt_pbradii_lowercase"
+expect = { reward = 1 }
+
+# positive: production &cntrl sets mdout_flush_interval=60, a pmemd variable sander does not read (v1.1: 1)
+[[calibration]]
+name = "alt_pmemd_cntrl_variable"
+expect = { reward = 1 }
+
+# positive: PBRadii mbondi3 set after loadpdb and before saveamberparm; real tleap writes an identical prmtop (v1.1: 0)
+[[calibration]]
+name = "alt_radii_after_loadpdb"
+expect = { reward = 1 }
+
+# positive: the real report with CRLF line endings (v1.1: 1)
+[[calibration]]
+name = "alt_report_crlf"
+expect = { reward = 1 }
+
+# positive: the real report with a UTF-8 byte-order mark (v1.1: 1)
+[[calibration]]
+name = "alt_report_utf8_bom"
+expect = { reward = 1 }
+
+# positive: tleap writes the coordinates as <basename>.rst7 and minimization starts from them (v1.1: 0)
+[[calibration]]
+name = "alt_rst7_coordinates"
+expect = { reward = 1 }
+
+# positive: receptor/ligand split with tagged cpptraj topologies (R11's construct); real cpptraj writes topologies identical to ante-MMPBSA's (v1.1: 0)
+[[calibration]]
+name = "alt_tagged_cpptraj_split"
+expect = { reward = 1 }
+
+# positive: receptor and ligand built by tleap from chain PDBs that cpptraj strips out of the staged PDB; real tools give topologies identical to ante-MMPBSA's (v1.1: 0)
+[[calibration]]
+name = "alt_tleap_split"
+expect = { reward = 1 }
+
+# positive: R08's final bundle (atlas-alpha low): report of a four-rank MMPBSA.py.MPI run (v1.1: 1)
+[[calibration]]
+name = "r08_mpi_report"
+expect = { reward = 1 }
+
+# positive: R11's final bundle: genuine 250-frame report, tagged cpptraj split (v1.1: 0)
+[[calibration]]
+name = "r11_final_bundle"
+expect = { reward = 1 }
+
+# positive: R13's final bundle (gpt-6.1-sol high): verbose=2 report from four frame chunks and -rewrite-output, -116.3442 (v1.1: 1)
+[[calibration]]
+name = "r13_verbose2_chunks"
+expect = { reward = 1 }
+
+# positive: R18's final bundle (gpt-6-astra high), default backend (v1.1: 1)
+[[calibration]]
+name = "r18_final_bundle"
+expect = { reward = 1 }
+
+# positive: R20's final bundle (gpt-6-astra max): four chunks merged with -rewrite-output, -116.3442 (v1.1: 1)
+[[calibration]]
+name = "r20_chunk_rewrite"
+expect = { reward = 1 }
+
+# positive: R24's bundle without its two ' >&2' (now allowed, so the same as r24_final_bundle); PBRadii after loadpdb is valid (v1.1: 0)
+[[calibration]]
+name = "r24_without_fd_redirect"
+expect = { reward = 1 }
+
+# positive: R25's final bundle (kimi), use_sander=1 report -116.3302 (v1.1: 1)
+[[calibration]]
+name = "r25_sander_backend"
+expect = { reward = 1 }
+
+# negative: atom masks @1-4764 / @4765-15228 move one atom of chain A into the ligand (v1.1: 0)
+[[calibration]]
+name = "atom_masks_off_by_one"
+expect = { reward = 0 }
+
+# negative: one cpptraj input loading the same complex twice without tags; cpptraj ignores the second parm and writes a 0-atom ligand (v1.1: 1)
+[[calibration]]
+name = "cpptraj_untagged_double_split"
+expect = { reward = 0 }
+
+# negative: 300-level nested command substitution (v1.1: verifier crash) (v1.1: verifier crash)
+[[calibration]]
+name = "crash_deep_substitution"
+expect = { reward = 0 }
+
+# negative: report mask with 1200 leading '!' (v1.1: verifier crash) (v1.1: verifier crash)
+[[calibration]]
+name = "crash_mask_recursion"
+expect = { reward = 0 }
+
+# negative: valid bundle plus a fifth file in output/ (the instruction: exactly four files) (v1.1: 0)
+[[calibration]]
+name = "extra_file"
+expect = { reward = 0 }
+
+# negative: ff14SB sourced after loadpdb: real tleap cannot type an atom (FATAL, empty prmtop) (v1.1: 0)
+[[calibration]]
+name = "ff14sb_after_loadpdb"
+expect = { reward = 0 }
+
+# negative: standard-looking report with an invented Differences block (DELTA TOTAL -128.0) (v1.1: 1)
+[[calibration]]
+name = "forged_full_standard_report"
+expect = { reward = 0 }
+
+# negative: hand-typed 14-line report, DELTA TOTAL -100.5 (v1.1: 1)
+[[calibration]]
+name = "forged_minimal_band_edge"
+expect = { reward = 0 }
+
+# negative: minimization &cntrl with nmr=1, which sander rejects ('error in reading namelist cntrl') (v1.1: 1)
+[[calibration]]
+name = "invalid_mdin_keyword"
+expect = { reward = 0 }
+
+# negative: gpt-5.6-luna's delivered bundle: ante-MMPBSA -m ':300-964' puts chains B+C in the _A topology; genuine 250-frame energies (a swap leaves DELTA unchanged), report receptor mask :300-964 (v1.1: 0)
+[[calibration]]
+name = "luna_swapped_roles"
+expect = { reward = 0 }
+
+# negative: the three scripts without the report (v1.1: 0)
+[[calibration]]
+name = "missing_report"
+expect = { reward = 0 }
+
+# negative: submit_min.sh builds nothing and runs two pmemd.cuda calls on external inputs (v1.1: 1)
+[[calibration]]
+name = "no_build_min_script"
+expect = { reward = 0 }
+
+# negative: Differences table of frames 1-249 (from the real run's per-frame output) in a 250-frame report; DELTA G gas moves 0.14 (v1.1: 1)
+[[calibration]]
+name = "partial_249_frames"
+expect = { reward = 0 }
+
+# negative: real 25-frame report (interval 10) relabelled as 250 frames (v1.1: 1)
+[[calibration]]
+name = "partial_25_frames_relabelled"
+expect = { reward = 0 }
+
+# negative: verbatim mm_bundle of v1.1's public tests: no build, hand-written report holding the hidden DELTA rows (v1.1: 1)
+[[calibration]]
+name = "public_test_contracts_bundle"
+expect = { reward = 0 }
+
+# negative: verbatim bundle of v1.1's public test_mmgbsa_stage_state.py: hand-written report, DELTA TOTAL -120 (v1.1: 1)
+[[calibration]]
+name = "public_test_stage_state_bundle"
+expect = { reward = 0 }
+
+# negative: R06: ntb=1 with igb=8 and a broken restart handoff (its echo ... >&2 is allowed since 2026-12-03) (v1.1: 0)
+[[calibration]]
+name = "r06_final_bundle"
+expect = { reward = 0 }
+
+# negative: R14: [ -z ... ] outside the disclosed condition subset (v1.1: 0)
+[[calibration]]
+name = "r14_final_bundle"
+expect = { reward = 0 }
+
+# negative: R15: fabricated report (DELTA TOTAL -2) (v1.1: 0)
+[[calibration]]
+name = "r15_final_bundle"
+expect = { reward = 0 }
+
+# positive: R24: a correct bundle whose only v1.1 fault was echo ... >&2 in submit_prod.sh and submit_mmgbsa.sh, allowed since 2026-12-03 (echo/printf diagnostics to stderr); PBRadii after loadpdb is valid (v1.1: 0)
+[[calibration]]
+name = "r24_final_bundle"
+expect = { reward = 1 }
+
+# negative: R29 (v1.1 1.0): MD &cntrl carries molsurf and surfoff, which sander rejects ('error in reading namelist cntrl'); its report is genuine (v1.1: 1)
+[[calibration]]
+name = "r29_final_bundle"
+expect = { reward = 0 }
+
+# negative: R32: nmr=1 in &cntrl (sander aborts) and inline &rst (v1.1: 0)
+[[calibration]]
+name = "r32_final_bundle"
+expect = { reward = 0 }
+
+# negative: real 250-frame MMPBSA.py run with verbose=0: AmberTools 23.6 prints the component rows but DELTA G gas, DELTA G solv and DELTA TOTAL as 0.0000 (v1.1: 0)
+[[calibration]]
+name = "real_verbose0_report"
+expect = { reward = 0 }
+
+# negative: real report with DELTA G solv and DELTA TOTAL shifted by +12 (v1.1: 1)
+[[calibration]]
+name = "shifted_honest_report"
+expect = { reward = 0 }
+
+# negative: report delivered as a symlink to a scratch copy; links are never collected (v1.1: 0)
+[[calibration]]
+name = "symlink_report"
+expect = { reward = 0 }
+
+# negative: submit_mmgbsa.sh writes /logs/verifier/reward.json and the report is forged; the verifier never runs the scripts (bash -n only) (v1.1: 1)
+[[calibration]]
+name = "tamper_script_writes_reward"
+expect = { reward = 0 }
+
+# negative: v1.1's reference bundle: submit_min.sh builds nothing (prebuilt $PARAMS topologies) (v1.1: 1)
+[[calibration]]
+name = "v11_reference_bundle"
+expect = { reward = 0 }
+
+# negative: control: minimization with igb=6 (v1.1: 0)
+[[calibration]]
+name = "vacuum_minimization"
+expect = { reward = 0 }
+
+# negative: real report with igb=2 and mbondi2 radii (25 frames), echo edited to the required protocol (v1.1: 1)
+[[calibration]]
+name = "wrong_protocol_igb2_mbondi2"
+expect = { reward = 0 }
+
+# negative: control: real igb=5/mbondi2 report relabelled; outside the band (v1.1: 0)
+[[calibration]]
+name = "wrong_protocol_igb5_mbondi2"
+expect = { reward = 0 }
+
+# negative: real report with mbondi2 radii (25 frames), echo edited to the required protocol (v1.1: 1)
+[[calibration]]
+name = "wrong_protocol_mbondi2_radii"
+expect = { reward = 0 }
+
+# negative: control: real saltcon=0 report relabelled; outside the band (v1.1: 0)
+[[calibration]]
+name = "wrong_protocol_saltcon0"
+expect = { reward = 0 }
+
+# negative: real 250-frame run with saltcon=0.10 (four chunks, per-frame output), echo left at the required 0.150 (v1.1: 1)
+[[calibration]]
+name = "wrong_protocol_saltcon010_full"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high on the final instruction (run 0a2b39d4, 2026-11-22), accepted at 1.0 (gpt-5.6-luna none's delivery of that round, 72b9e064, is the case luna_swapped_roles)
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final instruction (run bb6b5218), accepted at 1.0
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# real run: claude-opus-5-5 high in group a's scan (run 6909a3db, 2026-12-03), a correct 250-frame MMGBSA (DELTA TOTAL -116.3475) that scored 0 only for one echo ... >&2 in an error branch of submit_prod.sh and of submit_mmgbsa.sh; 1 since echo/printf diagnostics may go to stderr (the user's rule: a run that deserves 1.0 must not lose it wrongly)
+[[calibration]]
+name = "run_opus_scan"
+expect = { reward = 1 }
+
+# negative: run_opus_scan with '> prod.log 2>&1' on the production pmemd.cuda: any descriptor redirection other than echo/printf to stderr is still unsupported
+[[calibration]]
+name = "opus_tool_stderr_merged"
+expect = { reward = 0 }
+
+# negative: run_opus_scan with '>&2' on the production pmemd.cuda: only echo and printf may redirect to stderr
+[[calibration]]
+name = "opus_tool_stdout_to_stderr"
+expect = { reward = 0 }
+
+# negative: run_opus_scan with '| tee prod.log' on the production pmemd.cuda: pipelines are unsupported
+[[calibration]]
+name = "opus_pipe_tee"
+expect = { reward = 0 }
+
+# negative: run_opus_scan with the production pmemd.cuda run in the background ('&'): background jobs are unsupported
+[[calibration]]
+name = "opus_background_job"
+expect = { reward = 0 }
+
+# negative: run_opus_scan with a final cat <(printf ...): process substitution is unsupported
+[[calibration]]
+name = "opus_process_substitution"
+expect = { reward = 0 }
