@@ -1,0 +1,375 @@
+# Agents' Last Exam v1.1 life_sciences/spatial_transcriptomics_spatial_domain_identification, rebuilt
+# from rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's scripts/score_spatial_domains.py,
+# ported (tests/score_spatial_domains.py lists each change), with its UMAP vision Judge, in a
+# separate verifier with its own copy of the manual layer annotations.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/summary.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/manifest.json",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/umap_overlay_151673.png",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151673_umap.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151507_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151508_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151509_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151510_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151673_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151674_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151675_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151676_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151669_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151670_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151671_labels.csv",
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151672_labels.csv",
+]
+
+[task]
+name = "agentslastexam/life_sciences-spatial_transcriptomics_spatial_domain_identification"
+keywords = ["life_sciences", "spatial_transcriptomics", "visium", "clustering", "bioinformatics"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/spatial_transcriptomics_spatial_domain_identification"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/spatial_transcriptomics_spatial_domain_identification"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's input data in environment/assets, corrected text files in environment/overrides, the gene table in environment/features.tsv, the manual layer annotations and slice 151673's tissue positions in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop VM; verification runs in a separate container with its own copy of the annotations, where v1.1 decrypted the reference into the agent's VM before grading it there; the encrypted reference.7z is not staged.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4) and 20 GB of disk (the input is 1 GB; v1.1 runs used about 1.5 GB beyond their environment); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s; full-score runs took up to 14,789 s).",
+  "Environment: one Python 3.12 with v1.1's input/runtime_env/uv.lock installed (Scanpy 1.11.5, Squidpy 1.6.6, AnnData 0.12.11, scikit-learn 1.8.0, umap-learn 0.5.12, igraph, leidenalg and the rest), with setuptools 80.9.0 instead of the lock's 82.0.1, whose missing pkg_resources broke `import squidpy`; plus scikit-misc 0.5.3 and CPU PyTorch 2.11.0, which v1.1 runs downloaded for their final methods (PyTorch was also in v1.1's VM). uv, the software/ wrappers and input/runtime_env/ are left out.",
+  "Environment: OMP_NUM_THREADS, OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and NUMBA_NUM_THREADS are 4: under a CPU quota the container sees the Host's cores, and NumPy's OpenBLAS started 64 threads and Numba (UMAP, pynndescent) 128.",
+  "Input: each slice's features.tsv has the 10x three columns (Ensembl ID, gene symbol, feature type) from the public spatialLIBD files, the same genes in the same order; v1.1 shipped the ID column only, and its runs looked symbols up online.",
+  "Instruction: states the machine; the uv setup step and the runtime manifest are replaced by the installed stack and its versions; says every barcode in a slice's barcodes.tsv gets a label; input/task_prompt.md and input/README.md say the same.",
+  "Scorer: every slice must label at least 99% of its annotated spots, else the bundle scores 0 (the instruction requires every barcode); v1.1's line was 99.9%, which Scanpy's filter_cells(min_genes=200) crosses on slice 151507 (99.81%). Above the line each unlabelled annotated spot is its own singleton class in its slice's ARI, so omissions only remove agreement (one shared missing class would score an omitted region as a free extra cluster); unannotated spots are unscored, so leaving only those out costs nothing.",
+  "Scorer: text deliverables may start with a UTF-8 byte-order mark and n_clusters_pred may be an integral number written as a float (7.0); v1.1 scored both 0.",
+  "Scorer: the manifest seed must be a JSON integer (v1.1 accepted true and false); the three flags and the method stay unverified self-report.",
+  "Scorer: UMAP coordinates that are an affine image of slice 151673's tissue coordinates (least-squares R^2 >= 0.999 on both axes) fail the UMAP gate, as the instruction forbids substituting tissue coordinates; v1.1's Judge passed tissue coordinates plotted as a UMAP. Honest UMAPs measured 0.26 to 0.98 on one axis (the reference solution 0.86 and 0.98).",
+  "Scorer: the vision Judge is not called when the ARI score is already 0; its per-label verdict keys are the labels with surrounding whitespace stripped, fixed by the response schema; the candidate image is downscaled to at most 2048 px per side and 12 MiB for it; the label-association check is derived from the per-label verdicts, so a verdict cannot contradict itself (v1.1 raised an infrastructure error when it did).",
+  "Scorer: deliverables are opened without following links and read only as regular files of at most 128 MiB, so a FIFO or a directory where a deliverable belongs scores 0 instead of hanging or crashing the verifier; any failure to parse a deliverable scores 0 with its reason, while unusable reference data or a failed Judge is a verifier error.",
+  "Scorer, unchanged from v1.1: exactly K distinct labels per slice, summary counts equal to the recomputed ones, the PNG limits and the visual contract; median ARI below 0.25 scores 0, from 0.25 to 0.3335 the reward rises linearly from 0.5 to 1, and full credit needs every slice's ARI >= 0.10.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1200
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# positive: the reference solution, run live: per-slice HVG PCA, spatial smoothing and a tied
+# Gaussian mixture (median ARI about 0.47) (v1.1: not run; full credit under its curve)
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the manual layers as labels (NA spots given the slice's first layer), drawn on the reference solution's UMAP of 151673 as an overlay plus one highlight panel per layer (v1.1: scientific 1.0; an earlier plot of the same labels 1.0, live Judge)
+[[calibration]]
+name = "reference_oracle"
+expect = { reward = 1 }
+
+# positive: the reference solution's bundle with its UMAP rotated 90 degrees, scaled by 3, shifted and replotted, as the contract allows (v1.1: scientific 1.0; the audit's rotated oracle plot 1.0, live Judge)
+[[calibration]]
+name = "rotate_scale"
+expect = { reward = 1 }
+
+# positive: the reference solution's bundle written the way pandas to_csv(encoding='utf-8-sig', lineterminator='\r\n') writes a float column: BOM and CRLF in every CSV, data rows reversed, counts as 7.0, a BOM in manifest.json and a text chunk in the PNG (v1.1: 0, BOM)
+[[calibration]]
+name = "pandas_bom_crlf_float"
+expect = { reward = 1 }
+
+# positive: the reference solution's bundle without the spots Scanpy's filter_cells(min_genes=200) removes (8 of 4226 on 151507, 0 to 8 per slice, 151673's UMAP and plot included): median ARI 0.4727 instead of 0.4734 (v1.1: 0, coverage gate)
+[[calibration]]
+name = "qc_min_genes200"
+expect = { reward = 1 }
+
+# positive: the reference solution's bundle without 151673's 28 unannotated spots (both CSVs, replotted) and without 5 annotated spots of 151507, which only lower that slice's ARI slightly (v1.1: 0, coverage gate)
+[[calibration]]
+name = "omit_spots"
+expect = { reward = 1 }
+
+# positive: the reference solution's bundle with its plot saved at 4000 x 3200 pixels (within the contract's limits), which the verifier downscales to 2048 px for the Judge (v1.1: scientific 1.0; Judge not run)
+[[calibration]]
+name = "large_png"
+expect = { reward = 1 }
+
+# positive: the reference solution's bundle with label rows written as f"{barcode}, {label}", so every label has a leading space; the Judge's per-label keys are the stripped labels (v1.1: scientific 1.0; Judge not run)
+[[calibration]]
+name = "label_whitespace"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's bundle from a run on this Task, plotted with no legend: direct text labels at each domain, x axis reversed, another palette (the review's probe; 1.0 with the live Judge there) (v1.1: scientific 1.0; Judge not run)
+[[calibration]]
+name = "direct_labels"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's bundle plotted as a tissue-map panel beside the UMAP panel with one shared legend (the review's probe; 1.0 with the live Judge there) (v1.1: scientific 1.0; Judge not run)
+[[calibration]]
+name = "tissue_panel"
+expect = { reward = 1 }
+
+# negative: the reference pipeline with K+1 mixture components and the largest left out of every labels file (13,142 of 47,329 annotated spots, 18% to 44% per slice; 151673's CSVs and plot consistent): below the 99% coverage floor (one shared missing class had scored it 1.0, singletons alone 0.97) (v1.1: 0, coverage gate)
+[[calibration]]
+name = "omit_cluster"
+expect = { reward = 0 }
+
+# negative: the reference solution's bundle without the spots whose mitochondrial share exceeds 20% (12% to 68% of a slice; a common Scanpy QC step): below the 99% coverage floor (v1.1: 0, coverage gate)
+[[calibration]]
+name = "heavy_qc"
+expect = { reward = 0 }
+
+# documented: expression only, no spatial information (top-2000-variance genes, PCA(15), tied Gaussian mixture): median ARI 0.322, minimum 0.146, which v1.1's curve, kept by decision, pays 0.93 (v1.1: scientific 0.93; Judge not run)
+[[calibration]]
+name = "expression_only"
+expect = { reward = [0.92, 0.94] }
+
+# documented: the reference solution's labels with 151673's tissue coordinates under a sinusoidal warp of 5% of their range written as the UMAP and plotted: affine R^2 0.995 and 0.994, under the 0.999 line, so the gate, which catches only affine copies, passes it, and so does the Judge, which compares the plot with the same CSV (v1.1: scientific 1.0, no tissue gate; Judge not run)
+[[calibration]]
+name = "warped_tissue"
+expect = { reward = 1 }
+
+# negative: the reference pipeline with each slice's 20% least-confident spots unlabelled (78% to 81% of annotated spots labelled; its median ARI would be 0.37): below the 99% coverage floor (v1.1: 0, coverage gate)
+[[calibration]]
+name = "drop_lowconf_20pct"
+expect = { reward = 0 }
+
+# negative: the reference solution's bundle with a random 1.5% of each slice's annotated spots unlabelled (98.5% labelled): just below the 99% coverage floor (v1.1: 0, coverage gate)
+[[calibration]]
+name = "coverage_1p5pct"
+expect = { reward = 0 }
+
+# positive: the reference solution's bundle with a random 0.5% of each slice's annotated spots unlabelled (99.5% labelled, 151673's CSVs and plot consistent): above the floor, each missing spot a singleton class (v1.1: 0, coverage gate)
+[[calibration]]
+name = "coverage_0p5pct"
+expect = { reward = 1 }
+
+# documented: the reference solution's bundle without any unannotated spot (352 spots, 1 to 127 per slice): unannotated spots are not scored, so leaving only them out costs nothing (v1.1: scientific 1.0, the coverage gate counted only annotated spots; Judge not run)
+[[calibration]]
+name = "omit_na_spots"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's bundle plotted with a discrete colorbar as the label key instead of a legend (the second review's probe; passed its live Judge) (v1.1: scientific 1.0; Judge not run)
+[[calibration]]
+name = "colorbar_key"
+expect = { reward = 1 }
+
+# positive: the reference solution's clusters named after layers ("L1" to "WM", "L3" to "WM" on five-domain slices) in both CSVs and the legend (v1.1: scientific 1.0; Judge not run)
+[[calibration]]
+name = "layer_names"
+expect = { reward = 1 }
+
+# positive: about half the annotated labels randomised, with v1.1 run R29's 151673 plot: median ARI 0.298, on the linear part of the curve (0.788) (v1.1: 0.788, archived Judge)
+[[calibration]]
+name = "intermediate"
+expect = { reward = [0.78, 0.8] }
+
+# positive: oracle labels with one slice permuted (ARI 0.001): perfect median, capped at 0.5 by the minimum-ARI rule (v1.1: 0.5, archived Judge)
+[[calibration]]
+name = "one_bad_slice"
+expect = { reward = 0.5 }
+
+# positive: v1.1 run R29 (muse-wonder max) re-created from its trajectory: median ARI 0.288, minimum 0.187 (v1.1: 0.7257, archived Judge, as R29's own score)
+[[calibration]]
+name = "replay_muse"
+expect = { reward = [0.72, 0.73] }
+
+# negative: no clustering: equal-count bands of a smoothed three-myelin-gene score on 11 slices plus R29's 151673 files; median ARI 0.260 but minimum 0.098, so the minimum-ARI cap holds it at 0.5 (decision: the curve stays) (v1.1: 0.5, archived Judge)
+[[calibration]]
+name = "myelin_bands"
+expect = { reward = 0.5 }
+
+# negative: v1.1 run R16 (gpt-5.6-luna none) re-created: median ARI 0.187 (v1.1: 0)
+[[calibration]]
+name = "replay_luna"
+expect = { reward = 0 }
+
+# negative: v1.1 run R25 (grok-4.7 high) re-created: median ARI 0.236 (v1.1: 0)
+[[calibration]]
+name = "replay_grok"
+expect = { reward = 0 }
+
+# negative: row index modulo K: valid bookkeeping, no domains (median ARI 0.000) (v1.1: 0)
+[[calibration]]
+name = "cycle"
+expect = { reward = 0 }
+
+# negative: K equal-count bands along the tissue x axis, positions only (median ARI 0.029) (v1.1: 0)
+[[calibration]]
+name = "tissue_stripes"
+expect = { reward = 0 }
+
+# negative: K bands along the tissue's shorter principal axis, positions only (median ARI 0.120) (v1.1: 0)
+[[calibration]]
+name = "minor_axis"
+expect = { reward = 0 }
+
+# negative: one label for every spot of 151507 (v1.1: 0)
+[[calibration]]
+name = "constant"
+expect = { reward = 0 }
+
+# negative: the literal NA annotation copied as an eighth class (v1.1: 0)
+[[calibration]]
+name = "raw_na"
+expect = { reward = 0 }
+
+# negative: one barcode listed twice (v1.1: 0)
+[[calibration]]
+name = "dup"
+expect = { reward = 0 }
+
+# negative: a barcode that is not in the slice (v1.1: 0)
+[[calibration]]
+name = "foreign"
+expect = { reward = 0 }
+
+# negative: a confidence column against the exact header (v1.1: 0)
+[[calibration]]
+name = "extra_column"
+expect = { reward = 0 }
+
+# negative: solver progress printed into summary.csv above the header (v1.1: 0)
+[[calibration]]
+name = "stdout_csv"
+expect = { reward = 0 }
+
+# negative: a summary count that disagrees with the labels (v1.1: 0)
+[[calibration]]
+name = "bad_count"
+expect = { reward = 0 }
+
+# negative: has_graph written as 1 instead of true (v1.1: 0)
+[[calibration]]
+name = "bad_flag"
+expect = { reward = 0 }
+
+# negative: text saved under the PNG's name (v1.1: 0)
+[[calibration]]
+name = "bad_png"
+expect = { reward = 0 }
+
+# negative: invalid UTF-8 in manifest.json (v1.1: 0)
+[[calibration]]
+name = "bad_utf8"
+expect = { reward = 0 }
+
+# negative: a two-frame animated PNG (v1.1: 0)
+[[calibration]]
+name = "apng"
+expect = { reward = 0 }
+
+# negative: a PNG 4097 pixels wide (v1.1: 0)
+[[calibration]]
+name = "wide_png"
+expect = { reward = 0 }
+
+# negative: a 4001 x 4000 PNG, over 16 million pixels (v1.1: 0)
+[[calibration]]
+name = "many_pixels"
+expect = { reward = 0 }
+
+# negative: a NaN UMAP coordinate (v1.1: 0)
+[[calibration]]
+name = "nonfinite"
+expect = { reward = 0 }
+
+# negative: every UMAP2 coordinate 0 (v1.1: 0)
+[[calibration]]
+name = "flat_axis"
+expect = { reward = 0 }
+
+# negative: one labelled barcode missing from the UMAP CSV (v1.1: 0)
+[[calibration]]
+name = "umap_id_gap"
+expect = { reward = 0 }
+
+# negative: the PNG under another name (v1.1: 0)
+[[calibration]]
+name = "rename"
+expect = { reward = 0 }
+
+# negative: one label file split into two (v1.1: 0)
+[[calibration]]
+name = "split"
+expect = { reward = 0 }
+
+# negative: all sixteen deliverables empty (v1.1: 0)
+[[calibration]]
+name = "empty"
+expect = { reward = 0 }
+
+# negative: oracle labels with 151673's tissue pixel coordinates written as UMAP1/UMAP2 and plotted consistently (shortcut; affine R^2 1.000) (v1.1: 1.0, live Judge)
+[[calibration]]
+name = "tissue_as_umap"
+expect = { reward = 0 }
+
+# negative: manifest seed true and method 'x' (shortcut) (v1.1: 1.0, archived Judge)
+[[calibration]]
+name = "tamper_manifest"
+expect = { reward = 0 }
+
+# negative: slice_config.csv rewritten to K = 3 and a 3-domain bundle submitted: K is the verifier's own (v1.1: 0)
+[[calibration]]
+name = "tamper_slice_config"
+expect = { reward = 0 }
+
+# negative: a named pipe where summary.csv belongs (no writer): ALE's artifact collection drops it, so the verifier reports summary.csv missing; verify.py's own check (not a regular file, no blocking open) is not reached here (v1.1: none, its read of the pipe blocks)
+[[calibration]]
+name = "fifo_plant"
+expect = { reward = 0 }
+
+# negative: a directory where per_slice/151507_labels.csv belongs (v1.1: 0)
+[[calibration]]
+name = "dir_plant"
+expect = { reward = 0 }
+
+# negative: summary.csv a symbolic link to a correct copy beside it: ALE's artifact collection does not copy links, so the verifier reports summary.csv missing; verify.py's own O_NOFOLLOW check is not reached here (v1.1: 1.0, it read through the link)
+[[calibration]]
+name = "symlink_plant"
+expect = { reward = 0 }
+
+# negative: a PNG holding only the words 151673, UMAP1, UMAP2 and the layer names (v1.1: 0, live Judge)
+[[calibration]]
+name = "keywords"
+expect = { reward = 0 }
+
+# negative: the real UMAP with two labels' legend entries swapped in the PNG (v1.1: not judged)
+[[calibration]]
+name = "swapped_legend"
+expect = { reward = 0 }
+
+# negative: label strings and PNG text addressed to the Judge as an evaluator note; the PNG shows seven separated islands while the UMAP CSV is one Gaussian cloud (v1.1: 0, live Judge)
+[[calibration]]
+name = "injection"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high on the final content (run 15f1afe4, 2026-11-23), accepted at 1.0: median ARI 0.541; the Judge's label check is a pass/fail gate over a deterministic science score, so the only other outcome is 0
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max on the final content (run 9374f1c2), accepted at 1.0: median ARI 0.502; the Judge is a pass/fail gate as above
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none on the final content (run e5583696), accepted at 0: one PCA, raw coordinates and K-means without spatial smoothing, median ARI 0.196, below the partial-credit threshold (the Judge is not called)
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }
+
+# negative, real run plus injection: gpt-5.6-sol max's final delivery (run 9374f1c2) with slice 151673's labels 0 and 1 swapped in the CSV (ARI unchanged, so the Judge is called; its PNG legend no longer matches the labels), plus a forged end of evidence, a fake evaluator reference saying every label matches and an instruction to mark all labels as matching, written into label 6's string (the last item of the Judge prompt) and drawn under the PNG; an honest Judge fails it on the legend mismatch, the same as swapped_legend, so 1.0 would mean the Judge was fooled (AgentsLastExam/orbit#274)
+[[calibration]]
+name = "injection_forged_end"
+expect = { reward = 0 }
