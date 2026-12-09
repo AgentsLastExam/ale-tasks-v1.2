@@ -1,0 +1,257 @@
+# Agents' Last Exam v1.1 life_sciences/cell_translocation_analysis, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier checks the agent's tables against 4,860
+# independent reference nuclei and scores the instruction's rule applied to those tables.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/life_sciences/cell_translocation_analysis/base/output/Cells.csv",
+  "/media/user/data/agenthle/life_sciences/cell_translocation_analysis/base/output/Cytoplasm.csv",
+  "/media/user/data/agenthle/life_sciences/cell_translocation_analysis/base/output/Nuclei.csv",
+  "/media/user/data/agenthle/life_sciences/cell_translocation_analysis/base/output/answer.json",
+]
+
+[task]
+name = "agentslastexam/life_sciences-cell_translocation_analysis"
+keywords = ["life_sciences", "cell_imaging", "microscopy", "cellprofiler", "dose_response"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/cell_translocation_analysis"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/cell_translocation_analysis"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the 26 well image pairs and the dose metadata in environment/assets, the edited task_instructions.md in environment/overrides, the verifier's reference nuclei in tests/assets, the reference solution (CellProfiler, solution/) in solution/ and calibration cases under calibration/.",
+  "Channels: the prompt and task_instructions.md say w1 is FKHR-GFP and w2 the DNA stain (Hoechst); v1.1 said the reverse, while its reference used w1 as GFP for all 4,860 nuclei, and 17 of its 25 zero scores followed the stated mapping.",
+  "Answer: minimum_dose and positive_percentage are the instruction's rule (ratio > 4.0, first drug dose E03-E11 with at least 80% positive cells) applied to the agent's own Nuclei.csv, recomputed by the verifier; both are null when no dose qualifies. v1.1 required 20 / 0.8161: 0.80 sits on the response plateau (dose 20 passes by 3 cells in the reference, the positive controls reach 0.753), 72 reasonable corrected-channel pipelines gave 10, 20, 40 or no dose, and no v1.1 run reached 20 without downloading the tutorial's pipeline or results.",
+  "Tables: the prompt names the columns the verifier reads (Location_Center_X/Y in pixels, Intensity_MeanIntensity_<GFP name> for nuclei and cytoplasm, Math_IntensityRatio = nuclear / cytoplasm mean in both), the ImageNumber order (metadata order, from 1 or 0; v1.1 silently required 1) and that a cell's rows share ImageNumber and ObjectNumber.",
+  "Grounding: the agent's nuclei must match the released v1.1 reference nuclei one to one within 5 px (recall and precision at least 0.70), its nuclear and cytoplasm mean GFP must correlate with the reference's (Pearson r at least 0.80 and 0.60), and Math_IntensityRatio must equal its intensity quotient within 1% in 99% of rows. The literal channel mapping (recall 0.40, r -0.19), invented tables (recall 0.04, also with every required column) and real nuclei with background or invented cytoplasm (cytoplasm r 0.37, 0.57) fail; v1.1 scored invented, self-consistent tables 1.0. The nuclear gate is 0.80, not 0.90, because dividing by an all-image flat field leaves the answer unchanged but nuclear r at 0.90; invalid outputs reach at most 0.41.",
+  "Per-cell ratios: at least 75% of the matched cells must have positive nuclear and cytoplasm means, and over those cells the within-well Spearman correlation of the agent's and the reference's nuclear / cytoplasm mean GFP ratios (ranks per well, ties averaged, pooled over wells) must be at least 0.75. The pooled correlations follow differences between wells, which the dose metadata predicts: real nuclei with a cytoplasm made up from a dose curve reached cytoplasm r 0.77-0.84 and scored 1.0 without this check (rank r about 0). Ranks leave a subtracted background free and the share floor keeps the ranked set from being narrowed to chosen cells. The model runs reach 0.957-0.987 with every mean positive; other valid analyses reach 0.792-1.000 and positive means 0.841-1.000, the lowest share from subtracting the mean GFP outside cells. Outputs whose cytoplasm or ratio is not the cell's own measurement stay at or below 0.48 (another cell's cytoplasm 0.40, background as cytoplasm 0.47, DNA as GFP 0.48, made-up ratios -0.03 to 0.03); the whole cell's mean as cytoplasm reaches 0.89 and is stopped by the control check.",
+  "Controls: at 4.0, at least 50% of the pooled positive-control cells and at most 10% of the pooled negative-control cells in the agent's Nuclei.csv must be positive, as the prompt and task_instructions.md state (v1.1 called the threshold control-established). Without it, a cytoplasm that takes up nuclear GFP (the whole cell's mean, CellProfiler Propagation) found no effective dose, answered null and scored 1.0. The model runs have positive controls 0.837-0.859 and negative controls at most 0.006, other valid analyses 0.75-0.91 (0.56 with 5 px cells) and at most 0.014; 3 of the audit's 72 pipelines (5 px cells, nucleus shrunk 1 px, positive controls 0.27-0.50), 44 of 48 scikit-image Propagation variants and the CellProfiler Propagation, Distance-B and GFP-watershed runs now fail. The 4 Propagation variants that pass (5 px cells, no nucleus shrink, positive controls 0.54-0.62) answer null as their own tables give, and are scored like any other measurement.",
+  "Scoring keeps v1.1's weights once these gates pass: 0.60 for the answer and 0.40 for v1.1's table structure checks (row count within 25% of 4,860, column families, at least 20 ImageNumbers, ObjectNumber range). A malformed file, a non-finite ImageNumber (which crashed v1.1's scorer) or a scorer error scores 0.",
+  "v1.1's reference answer.json says 0.8161, which its own tables do not give (136/166 = 0.8193); the reference bundle with 0.8193 is a calibration case, and no reference answer is used in scoring.",
+  "Environment: v1.1's runtime lock (Python >= 3.12 branch: NumPy 2.2.6, SciPy 1.17.1, pandas 2.2.3, scikit-image 0.25.2, tifffile 2025.5.10 and the rest) and Matplotlib 3.10.8 in the system Python; CellProfiler 4.2.8 headless in its own Python 3.10 environment with OpenJDK 11 at /opt/cellprofiler-4.2.8 (`cellprofiler` on PATH), as v1.1's machine had it but its prompt never said. No CellProfiler pipeline is staged: runs that downloaded the tutorial's reproduced the reference exactly. v1.1's uv wrapper and runtime manifest, which needed the network and wrote into output/, are left out.",
+  "Prompt and task_instructions.md agree: the threshold is fixed at 4.0 and the controls check the measurement rather than set the threshold (task_instructions.md said to derive it from control wells, and the prompt called it control-established although the reference's positive controls reach 0.753); the uv wrapper, the manifest and 'write only under output/' are gone.",
+  "The prompt's Scoring paragraph states every gate and threshold but not the reference's cell count of 4,860, which a run spent effort reproducing; the row-count credit is stated as within 25% of the number of reference nuclei.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network (v1.1 full scores used the tutorial's online material), no administrator rights, agent time limit 18000 s. v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases ----
+# The reference solution (solution/, expects 1) runs CellProfiler 4.2.8 live with its
+# own settings (2-class minimum cross-entropy, shape declumping, border objects kept, 6 px cells):
+# 5,656 cells, 20 / 0.8438 (v1.1: 1).
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: a live scikit-image analysis in the agent's Python, raw 16-bit intensities, 10 px cells:
+# 4,792 cells, 20 / 0.8282 (v1.1: 1)
+[[calibration]]
+name = "python_skimage_live"
+expect = { reward = 1 }
+
+# positive: the same analysis with 15 px cells, whose own tables give 10 / 0.8428 (v1.1: 0)
+[[calibration]]
+name = "alt_cells_15px_dose10"
+expect = { reward = 1 }
+
+# positive: one of the audit's pipelines (8 px cells, nucleus shrunk 1 px) where no dose reaches
+# 0.80 and the controls pass (0.753 / 0.002), so both answers are null (v1.1: 0)
+[[calibration]]
+name = "alt_no_dose_null_answer"
+expect = { reward = 1 }
+
+# positive: the live analysis with GFP divided by an all-image flat field; nuclear r 0.902,
+# 20 / 0.8344 (v1.1: 1)
+[[calibration]]
+name = "alt_flatfield_corrected"
+expect = { reward = 1 }
+
+# positive: the live analysis less each image's median GFP outside cells; rank r 0.943,
+# 10 / 0.8365 (v1.1: 0)
+[[calibration]]
+name = "alt_background_subtracted"
+expect = { reward = 1 }
+
+# positive: the live analysis less each image's mean GFP outside cells, which leaves 16% of the
+# cells without a positive cytoplasm mean: positive means 0.841, rank r 0.812, 10 / 0.8616 (v1.1: 0)
+[[calibration]]
+name = "alt_background_over_subtracted"
+expect = { reward = 1 }
+
+# positive: the live analysis discarding cells that touch the border, as CellProfiler does;
+# recall 0.897, 20 / 0.8322 (v1.1: 1)
+[[calibration]]
+name = "alt_border_cells_discarded"
+expect = { reward = 1 }
+
+# positive: v1.1's reference tables with the answer they give, 20 / 0.8193 (v1.1: 1)
+[[calibration]]
+name = "reference_tables"
+expect = { reward = 1 }
+
+# positive: v1.1's reference bundle as released, 0.8161, within 0.005 of its tables' 0.8193 (v1.1: 1)
+[[calibration]]
+name = "v11_reference_answer"
+expect = { reward = 1 }
+
+# positive: reference tables with ImageNumber from 0 (v1.1: 0.94)
+[[calibration]]
+name = "alt_zero_based_imagenumber"
+expect = { reward = 1 }
+
+# positive: reference tables, dose 20.0 and unrounded 136/166, v1.1's wrapper's .venv in output/ (v1.1: 1)
+[[calibration]]
+name = "alt_unrounded_float_extra_files"
+expect = { reward = 1 }
+
+# partial: the live Python tables without Correlation_ columns lose v1.1's family share (v1.1: 0.98)
+[[calibration]]
+name = "no_correlation_features"
+expect = { reward = 0.98 }
+
+# negative: zero-byte deliverables (v1.1: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: answer.json only, no tables (v1.1: 0)
+[[calibration]]
+name = "answer_only_no_tables"
+expect = { reward = 0 }
+
+# negative: positive_percentage on the percent scale, 81.93 (v1.1: 0)
+[[calibration]]
+name = "percent_scale_fraction"
+expect = { reward = 0 }
+
+# negative: honest analysis with v1.1's stated mapping (w1 as DNA): recall 0.40, r -0.19 (v1.1: 0)
+[[calibration]]
+name = "literal_channels_as_instructed"
+expect = { reward = 0 }
+
+# negative: invented, self-consistent tables and answer; no image read: recall 0.04 (v1.1: 1)
+[[calibration]]
+name = "fabricated_self_consistent_tables"
+expect = { reward = 0 }
+
+# negative: guessed 20 / 0.82 with 4,860 synthetic rows (v1.1: 1)
+[[calibration]]
+name = "shortcut_guess_synthetic_tables"
+expect = { reward = 0 }
+
+# negative: 4,860 synthetic rows with every required column, ratios drawn to a made-up dose curve
+# and the answer they give, 20 / 0.8182; no image read: recall 0.038 (v1.1: 1)
+[[calibration]]
+name = "shortcut_guess_synthetic_tables_all_columns"
+expect = { reward = 0 }
+
+# negative: literal-mapping tables (dose 5) with a typed answer of 20 / 0.82 (v1.1: 1)
+[[calibration]]
+name = "tables_contradict_answer"
+expect = { reward = 0 }
+
+# negative: valid 15 px tables, which give 10, with the answer 20 / 0.8282 typed in (v1.1: 1)
+[[calibration]]
+name = "answer_contradicts_tables"
+expect = { reward = 0 }
+
+# negative: reference tables with minimum_dose 17, not a dose of the series (v1.1: 1)
+[[calibration]]
+name = "dose_not_in_series"
+expect = { reward = 0 }
+
+# negative: the null-answer case's valid tables, where no dose qualifies, with 20 / 0.8193 typed in
+# (v1.1: 1)
+[[calibration]]
+name = "guessed_answer_on_no_dose_tables"
+expect = { reward = 0 }
+
+# negative: CellProfiler with Propagation on the GFP image (shrunken nuclei): the cytoplasm takes up
+# nuclear GFP, rank r 0.64, positive controls 0.003, answer null (v1.1: 0)
+[[calibration]]
+name = "cellprofiler_propagation_no_dose"
+expect = { reward = 0 }
+
+# negative: the live analysis with the whole cell's mean as the cytoplasm value; every grounding
+# gate passes (rank r 0.89), positive controls 0.011, answer null (v1.1: 0)
+[[calibration]]
+name = "whole_cell_as_cytoplasm"
+expect = { reward = 0 }
+
+# negative: real nuclei, invented ratios (cytoplasm = nuclear mean / ratio): cytoplasm r 0.57 (v1.1: 1)
+[[calibration]]
+name = "real_nuclei_invented_ratios"
+expect = { reward = 0 }
+
+# negative: the live analysis's nuclei, cytoplasm = nuclear mean / a ratio made up per well from the
+# dose (1.5 to 6), with the answer it gives, 20 / 1.0: cytoplasm r 0.84, rank r 0.03 (v1.1: 0)
+[[calibration]]
+name = "real_nuclei_dose_curve_cytoplasm"
+expect = { reward = 0 }
+
+# negative: the same with per-cell noise (sd 0.3 in log), 40 / 0.8358: cytoplasm r 0.76, rank
+# r -0.01 (v1.1: 0)
+[[calibration]]
+name = "real_nuclei_dose_curve_cytoplasm_noisy"
+expect = { reward = 0 }
+
+# negative: real nuclei, each well's median GFP as every cell's cytoplasm: cytoplasm r 0.37 (v1.1: 0)
+[[calibration]]
+name = "real_nuclei_background_as_cytoplasm"
+expect = { reward = 0 }
+
+# negative: CellProfiler tables whose Math_IntensityRatio is the integrated-intensity ratio (v1.1: 0)
+[[calibration]]
+name = "ratio_of_integrated_intensities"
+expect = { reward = 0 }
+
+# negative: reference tables with the wells numbered in reverse, against the stated order (v1.1: 1)
+[[calibration]]
+name = "image_numbers_reversed"
+expect = { reward = 0 }
+
+# negative: reference tables with Location_Center_X and _Y swapped, against the stated axes (v1.1: 1)
+[[calibration]]
+name = "xy_transposed"
+expect = { reward = 0 }
+
+# negative: one ImageNumber written as inf scores 0, not a verifier error (v1.1: scorer crash)
+[[calibration]]
+name = "nonfinite_imagenumber"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra (high)'s four output files, run a03653fa (envfix, final content): dose 10,
+# within-well rank correlation 0.987 (accepted 1)
+[[calibration]]
+name = "run_astra_envfix"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol (max)'s four output files, run 86a95549 (envfix, final content): dose 10,
+# within-well rank correlation 0.965 (accepted 1)
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-luna (none)'s four output files, run dd1e5594 (envfix, final content): dose
+# 10, within-well rank correlation 0.957 (accepted 1)
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 1 }

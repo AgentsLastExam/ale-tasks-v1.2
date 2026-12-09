@@ -1,0 +1,9 @@
+# Installed first in CellProfiler's environment: the packaging tools and the build dependencies of
+# the four source releases in cellprofiler-requirements.txt, with packaging, which wheel needs
+# (pinned with their PyPI hashes; packaging is listed in both files).
+pip==24.3.1 --hash=sha256:3790624780082365f47549d032f3770eeb2b1e8bd1f7b2e02dace1afa361b4ed
+setuptools==59.8.0 --hash=sha256:608a7885b664342ae9fafc43840b29d219c5a578876f6f7e00c4e2612160587f
+wheel==0.46.3 --hash=sha256:4b399d56c9d9338230118d705d9737a2a468ccca63d5e813e2a4fc7815d8bc4d
+numpy==1.21.6 --hash=sha256:5f30427731561ce75d7048ac254dbe47a2ba576229250fb60f0fb74db96501a1
+Cython==0.29.37 --hash=sha256:12192ab269e7185720f2d2f8894587bf1da4276db1b9b869e4622a093f18cae6
+packaging==26.1 --hash=sha256:5d9c0669c6285e491e0ced2eee587eaf67b670d94a19e94e3984a481aba6802f
