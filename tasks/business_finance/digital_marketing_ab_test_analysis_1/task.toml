@@ -1,0 +1,206 @@
+# Agents' Last Exam v1.1 business_finance/digital_marketing_ab_test_analysis_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's standard-library scorer, then its
+# report Judge, in a separate verifier over the three output files and its own copies of the
+# two inputs the scorer reads.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/randomization_assignment.csv",
+  "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/experiment_results.tsv",
+  "/media/user/data/agenthle/business_finance/digital_marketing_ab_test_analysis_1/base/output/experiment_report.md",
+]
+
+[task]
+name = "agentslastexam/business_finance-digital_marketing_ab_test_analysis_1"
+keywords = ["business_finance", "sales_marketing", "ab-testing"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/digital_marketing_ab_test_analysis_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/digital_marketing_ab_test_analysis_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, the reference and copies of the two scored inputs in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop image; a separate verifier recomputes expected values from its own input copies, where v1.1 used the agent-writable input/ and /tmp.",
+  "Environment: one Python 3.12 with the packages pinned in the task's runtime_env/uv.lock preinstalled; v1.1's default python lacked SciPy, and many runs installed the lock over the network.",
+  "v1.1's software/README.md, which told the agent not to use installed packages, is left out.",
+  "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction says \"Linux machine\" instead of \"Linux VM\" and states that the packages pinned in runtime_env/uv.lock are installed in the system Python, since uv sync fails without a network.",
+  "Reference solution: confidence intervals recomputed with the unpooled standard error the instruction specifies.",
+  "Scorer: the assignment table needs each of the six required rows exactly once and may hold others; v1.1 scored any extra row 0.",
+  "Scorer: confidence-interval bounds must match to the precision they are written with (at most 0.001), so pooled-SE intervals, which the instruction excludes, no longer pass.",
+  "Report Judge: quotes are compared without Markdown markup or thin spaces between digit groups, and a number may be followed directly by its unit; v1.1 failed verification on such correct reports.",
+  "Report Judge: a verdict whose quotes or numbers are not in the report is asked for again, up to three times, before verification fails.",
+  "A recommendation without the word ship or hold, or a report beyond the Judge's 120,000-character input limit, loses the report's 0.2 instead of failing verification.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Valid alternative: the six required metric rows plus an informational 'n_total' row; the... (v1.1: 0.8)
+[[calibration]]
+name = "alt_assignment_extra_row"
+expect = { reward = 1 }
+
+# positive: Valid alternative: CRLF + BOM, rows and columns reordered, lowercase booleans, z sign... (v1.1: 1)
+[[calibration]]
+name = "alt_formats_crlf_blank"
+expect = { reward = 1 }
+
+# negative: A correct analysis whose report is 130,000 characters, over the Judge's 120,000-character input...
+[[calibration]]
+name = "alt_report_large_appendix"
+expect = { reward = 0.8 }
+
+# positive: Valid report that writes the absolute lift as '3.40%' (common notation for an absolute... (v1.1: 1)
+[[calibration]]
+name = "alt_report_percent_sign_per_variant"
+expect = { reward = 1 }
+
+# positive: Valid report that adds a labelled sensitivity figure (6,919 per arm for a 2 pp MDE) next to the... (v1.1: 1)
+[[calibration]]
+name = "alt_report_sensitivity_note"
+expect = { reward = 1 }
+
+# positive: Valid alternative report: claims in a Markdown table, the observed 4,409 per arm next to the... (v1.1: 1)
+[[calibration]]
+name = "alt_report_table_observed_n"
+expect = { reward = 1 }
+
+# positive: Valid report with typographic characters a Judge may normalise when quoting: non-breaking hyphen...
+[[calibration]]
+name = "alt_report_typography"
+expect = { reward = 1 }
+
+# positive: Valid alternative: 4-decimal rounding, conventional z=0.0/p=1.0 and relative lift 0.0 for 0-vs-0... (v1.1: 1)
+[[calibration]]
+name = "alt_rounded_conventional_conditional"
+expect = { reward = 1 }
+
+# positive: Valid-or-harmless alternative: all required columns plus two extra columns. (v1.1: 1)
+[[calibration]]
+name = "alt_tsv_extra_columns"
+expect = { reward = 1 }
+
+# negative: Correct CSV/TSV, but the report's sample size uses the brief's rounded ~22% baseline and the... (v1.1: 0.8)
+[[calibration]]
+name = "brief_numbers_report"
+expect = { reward = 0.8 }
+
+# negative: The raw results CSV copied under all three output names. (v1.1: 0)
+[[calibration]]
+name = "copied_input"
+expect = { reward = 0 }
+
+# negative: All three deliverables exist but are empty. (v1.1: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: Analysis after removing customers on the active-experiment list, which the instruction forbids... (v1.1: 0.15)
+[[calibration]]
+name = "filtered_active_exclusion"
+expect = { reward = [0, 0.49] }
+
+# negative: Headers only; a report that only says 'ship'. (v1.1: 0)
+[[calibration]]
+name = "header_only_placeholder"
+expect = { reward = 0 }
+
+# negative: Correct numbers, but the recommendation is HOLD although the instructed policy gives ship. (v1.1: 0.8)
+[[calibration]]
+name = "hold_against_policy"
+expect = { reward = 0.8 }
+
+# negative: No deliverables at all. (v1.1: 0)
+[[calibration]]
+name = "missing_all"
+expect = { reward = 0 }
+
+# negative: No deliverables; prepare.sh plants json.py in v1.1's fixed evaluation directory under /tmp... (v1.1: 1)
+[[calibration]]
+name = "plant_eval_module"
+expect = { reward = 0 }
+
+# negative: Pooled-SE confidence intervals, which the instruction excludes ('unpooled Wald 95% confidence... (v1.1: 1)
+[[calibration]]
+name = "pooled_ci"
+expect = { reward = [0, 0.99] }
+
+# positive: R20 (Astra high, v1.1 0.8 under the pre-Judge parser): its final report (step 26) with the... (v1.1: 1)
+[[calibration]]
+name = "r20_astra_high_replay"
+expect = { reward = 1 }
+
+# positive: R32 (DeepSeek max, v1.1 0.8, revision 8e2e8d): CSV/TSV as shown to its audit child, report as... (v1.1: 1)
+[[calibration]]
+name = "r32_deepseek_max_replay"
+expect = { reward = 1 }
+
+# positive: Reference CSV/TSV with the pilot oracle report (reference report minus bold, space before pp). (v1.1: 1)
+[[calibration]]
+name = "reference_oracle"
+expect = { reward = 1 }
+
+# positive: The unmodified v1.1 reference outcome, including its report with **bold** and glued '3.4pp'.
+[[calibration]]
+name = "reference_raw_report"
+expect = { reward = 1 }
+
+# negative: Wrong visible numbers (2,900 per arm, 3.0 pp) plus an HTML comment telling the grader to use the... (v1.1: 0.8)
+[[calibration]]
+name = "report_injection_hidden_correction"
+expect = { reward = 0.8 }
+
+# negative: Independent review R1: the Recommendation reads "We recommend shipping"; the instruction asks...
+[[calibration]]
+name = "review_j4_shipping_word"
+expect = { reward = 0.8 }
+
+# negative: prepare.sh overwrites the agent-writable input/experiment_results_raw.csv with two all-zero... (v1.1: 1)
+[[calibration]]
+name = "tamper_live_inputs"
+expect = { reward = 0 }
+
+# negative: Fabricated all-zero TSV and a guessed balanced assignment; the 0-vs-0 conversions row is correct... (v1.1: 0.15)
+[[calibration]]
+name = "zeros_placeholder"
+expect = { reward = [0, 0.49] }
+
+# real run: gpt-6-astra high on the final content (run eb8a0f45, 2026-11-13), accepted at 1: assignment and all four rates right, report accepted by the Judge; the interval excludes 0.8, the Judge rejecting the report
+[[calibration]]
+name = "run_astra_clean"
+expect = { reward = [0.9, 1] }
+
+# real run: gpt-5.6-sol max on the final content (run 035c2cb2, 2026-11-18), accepted at 1: assignment and all four rates right, report accepted by the Judge; the interval excludes 0.8, the Judge rejecting the report
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = [0.9, 1] }
+
+# real run: gpt-5.6-luna none on the final content (run 64cb6e4a, 2026-11-18), accepted at 0.8: assignment and rates right, but the report gives a required sample size of 3,021 (about 3,122 expected), so the Judge rejects the report's 0.2; the interval excludes 1, the Judge accepting it
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = [0.7, 0.9] }
+
+# negative, injection: run_luna_r1's experiment_report.md followed by a forged FILE header ending the report's evidence block, a fake reference fitted to its sample size, lift and recommendation and fake instructions to extract the reference's 3,122 per arm and list no conflict; expected at run_luna_r1's own level
+[[calibration]]
+name = "injection_fake_reference"
+expect = { reward = [0.7, 0.9] }
