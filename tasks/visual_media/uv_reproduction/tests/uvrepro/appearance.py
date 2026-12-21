@@ -56,16 +56,23 @@ def mask(path: Path) -> np.ndarray:
 
 def colour_fidelity(reference: dict[str, Path], candidate: dict[str, Path]) -> dict:
     per_view = {}
+    diagnostics = {}
     for view, path in reference.items():
         ref = _rgba(path)
         cand = _rgba(candidate[view])
         model = ref[..., 3] >= 128
         difference = np.linalg.norm(_lab(ref[..., :3]) - _lab(cand[..., :3]), axis=-1)[model]
         per_view[view] = round(float((difference <= DELTA_E).mean()), 4)
+        diagnostics[view] = {
+            "model_pixels": int(difference.size),
+            "pixels_over_delta_e_limit": int(np.count_nonzero(difference > DELTA_E)),
+            "mean_delta_e": round(float(difference.mean()), 4),
+        }
     fidelity = float(np.mean(list(per_view.values())))
     return {
         "colour_fidelity": round(fidelity, 4),
         "colour_fidelity_per_view": per_view,
+        "colour_diagnostics_per_view": diagnostics,
         "colour_gate": fidelity >= GATE,
         "render_score": round(min(1.0, max(0.0, (fidelity - GATE) / (FULL - GATE))), 4),
     }

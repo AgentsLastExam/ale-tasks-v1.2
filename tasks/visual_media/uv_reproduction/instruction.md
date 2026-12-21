@@ -5,13 +5,15 @@ Your task is to reproduce the UV unwrap and textured material appearance of the 
 Official input, in `/media/user/data/agenthle/visual_media/uv_reproduction/uv_reproduction_anime_singing_girl/input`:
 - White model OBJ: `singing_raw.obj` (no texture coordinates, no materials)
 - Target UV layout: `reference_images/target_uv_layout.png`, every face's edges drawn on a 1024 × 1024
-  image, a texture coordinate (u, v) at pixel (u × 1023, (1 − v) × 1023), so v points up as in OBJ
+  image, a texture coordinate (u, v) at pixel (u × 1023, (1 − v) × 1023), so v points up as in OBJ.
+  Expect stacked charts: different faces can share the same UVs. The drawing does not label the
+  faces or show how many edges coincide.
 - Reference renders of the textured target model, with a transparent background:
   `reference_images/front.png`, `back.png`, `left.png`, `right.png`, `top_front.png`, `bottom_front.png`
 
 Required submission:
 - `/media/user/data/agenthle/visual_media/uv_reproduction/uv_reproduction_anime_singing_girl/output/submission/singing.obj`,
-  naming its material library with `mtllib` and its material with `usemtl`
+  linking to the library with `mtllib material.mtl` and assigning materials to faces with `usemtl`
 - `/media/user/data/agenthle/visual_media/uv_reproduction/uv_reproduction_anime_singing_girl/output/submission/material.mtl`,
   whose `map_Kd` names the base colour texture
 - textures referenced by your material under
@@ -26,21 +28,28 @@ Blender 5.0.1 is installed and on PATH as `blender`. The machine has no network.
 
 How the evaluator scores the submission (0 to 1):
 - If `singing.obj` is missing, has no texture coordinates or is not the input mesh, the score is 0.
-  If the material library it names or a readable `map_Kd` texture is missing, appearance scores 0
-  and the UV layout is still scored.
+  Appearance requires an explicit `mtllib`, defined `usemtl` names and at least one UV-bearing
+  face using a `map_Kd` texture. The library and all base colour maps referenced by used materials
+  must be readable through relative paths inside `submission` after it is moved. A broken link
+  or an absolute path is not repaired: appearance scores 0, but the UV layout is still scored.
 - UV layout, half of the score: the share of face corners whose texture coordinate lies within 2
-  pixels of the 1024-pixel layout image (2/1024 in UV units) of its target coordinate. Where the
-  layout cannot tell corners apart, every matching assignment counts: the six-sided face, an island
-  of its own, may have its corners' coordinates turned or mirrored around it.
+  pixels of the 1024-pixel layout image (2/1024 in UV units) of its target coordinate. Identical
+  wire coverage alone is not enough: the coordinates must belong to the corresponding mesh corners.
+  The evaluator allows rotations and reflections that map an island's UV vertices and faces onto
+  themselves, not arbitrary swaps between islands. For the six-sided face, an island of its own,
+  any cyclic shift or reversal of its corner coordinates counts.
 - Appearance, the other half. The evaluator draws your texture coordinates and `map_Kd` texture on
-  the input mesh and renders the six views exactly as the reference renders were made; the MTL's
-  colours, illumination model and other statements do not change the render. A model pixel (one
+  the input mesh with its original normals. Retain those normals when previewing; the submitted
+  normals and MTL lighting parameters are not graded separately. The evaluator applies `map_Kd`
+  offset and scale and uses the fixed lighting below. Only the six supplied views are compared;
+  surfaces not visible in them are not independently assessed for appearance. A model pixel (one
   the reference render covers) matches when its colour is within 15 (CIE76 ΔE) of the reference
   render's. If, averaged over the six views, fewer than 75% of the model pixels match, appearance
   scores 0. Otherwise appearance is 0.3 × a render score (0 at 75% matching, 1 from 95%) plus 0.7
   × the share of YES from a visual reviewer who compares the six views side by side: is the
   texture placement and orientation correct, are the reference material appearance and colour
-  palette preserved, and are obvious UV seams, stretching and texture artifacts absent.
+  palette preserved, and are obvious UV seams, stretching and texture artifacts absent? These are
+  separate judgments; minor lighting differences and tiny seams are acceptable.
 
 The renders are made with Blender 5.0.1's Workbench engine, its default view transform (AgX),
 studio lighting, colour from the texture, shadows at intensity 0.2, no cavity or outline, FXAA,
