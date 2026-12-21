@@ -55,12 +55,16 @@ def measure(source: str, mark) -> dict:
         for pad in fp.Pads():
             pos = pad.GetPosition()
             drill = pad.GetDrillSize()
+            layer = p.B_Cu if fp.IsFlipped() else p.F_Cu
+            size = pad.GetSize(layer)
             links = 0
             if pad.GetNetCode() > 0:
                 links = sum(1 for item in conn.GetConnectedItems(pad) if item.GetClass() in copper)
             entry = {
                 "number": str(pad.GetNumber()), "net": str(pad.GetNetname()),
                 "x": mm(pos.x), "y": mm(pos.y),
+                "size_x": mm(size.x), "size_y": mm(size.y), "shape": int(pad.GetShape(layer)),
+                "rot": float(pad.GetOrientationDegrees()),
                 "front": bool(pad.IsOnLayer(p.F_Cu)), "back": bool(pad.IsOnLayer(p.B_Cu)),
                 "drill_x": mm(drill.x), "drill_y": mm(drill.y),
                 "round_drill": bool(drill.x > 0 and drill.x == drill.y
@@ -71,7 +75,8 @@ def measure(source: str, mark) -> dict:
             pads.append(entry)
             if drill.x > 0:
                 holes.append({"ref": str(fp.GetReference()), "pad": entry["number"], "x": entry["x"],
-                              "y": entry["y"], "drill": entry["drill_x"], "round": entry["round_drill"],
+                              "y": entry["y"], "drill": entry["drill_x"], "drill_y": entry["drill_y"],
+                              "rot": entry["rot"], "round": entry["round_drill"],
                               "plated": entry["plated"]})
         pos = fp.GetPosition()
         footprints.append({
@@ -194,7 +199,7 @@ def saved_zones(p, board) -> dict:
             if zone.GetIsRuleArea() or str(zone.GetNetname()) != "GND" or not zone.GetLayerSet().Contains(layer):
                 continue
             fill = zone.GetFilledPolysList(layer)
-            filled += fill.Area() if fill is not None and zone.IsFilled() else 0.0
+            filled += fill.Area() if fill is not None else 0.0
             unfilled += 0 if zone.IsFilled() else 1
             cover.BooleanAdd(zone.Outline())
         if closed and cover.OutlineCount():

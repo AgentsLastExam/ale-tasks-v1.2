@@ -10,3 +10,6 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+cd /media/user/data/agenthle/engineering/kicad_navswitch_library_integration_release_002/base/output
+kicad-cli pcb export pos --format csv -o placements.csv SparkFun_Qwiic_Navigation.kicad_pcb
+kicad-cli pcb export ipc2581 -o board.xml SparkFun_Qwiic_Navigation.kicad_pcb
