@@ -1,1 +1,1 @@
-No preinstalled GUI entry point is required. The open-source Python tools of input/runtime_env are preinstalled in the system Python; write the CSV to ../output/logical_error_rates_3codes.csv.
+The open-source tools of ../input/runtime_env are preinstalled in the system Python. See ../input/output_requirements.txt for the CSV, sampler metadata, circuits, shot corrections and implementation to deliver under ../output/.

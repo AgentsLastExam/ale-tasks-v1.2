@@ -57,6 +57,7 @@ class TableScore:
     reasons: list[str]
     row_p_values: dict[str, float] = field(default_factory=dict)
     combined_p: float | None = None
+    failures: dict[tuple[str, Decimal], int] = field(default_factory=dict)
 
 
 def parse_csv(
@@ -141,12 +142,18 @@ def _row_key(row: dict[str, Any], reasons: list[str], label: str) -> tuple[str, 
     return code, p_physical
 
 
-def index_rows(rows: list[dict[str, Any]], label: str, reasons: list[str]) -> dict[tuple[str, Decimal], dict[str, Any]]:
+def index_rows(rows: list[dict[str, Any]], label: str, reasons: list[str], grid=None):
+    canonical = {}
+    if grid is not None:
+        canonical = {(code, float(noise)): (code, noise) for code, noise in grid}
+        if len(canonical) != len(grid):
+            raise RuntimeError("ambiguous binary64 grid keys")
     indexed: dict[tuple[str, Decimal], dict[str, Any]] = {}
     for number, row in enumerate(rows, start=1):
         key = _row_key(row, reasons, f"{label}:row{number}")
         if key is None:
             continue
+        key = canonical.get((key[0], float(key[1])), key)
         if key in indexed:
             reasons.append(f"{label}:duplicate_row:{key[0]}:{key[1]}")
             continue
@@ -197,7 +204,7 @@ def score_table(agent_bytes: bytes, parameters: dict, reference_counts: dict) ->
     _, agent_rows, problems = parse_csv(agent_bytes, "agent")
     if problems:
         return TableScore(False, problems)
-    agent = index_rows(agent_rows, "agent", reasons)
+    agent = index_rows(agent_rows, "agent", reasons, parameters)
     if reasons:
         return TableScore(False, reasons[:50])
 
@@ -211,6 +218,7 @@ def score_table(agent_bytes: bytes, parameters: dict, reference_counts: dict) ->
         return TableScore(False, reasons)
 
     p_values: dict[str, float] = {}
+    observations = {}
     for key in sorted(parameters):
         row_key = f"{key[0]}:{key[1]}"
         got = agent[key]
@@ -234,6 +242,7 @@ def score_table(agent_bytes: bytes, parameters: dict, reference_counts: dict) ->
             if not 0 <= failures <= shots:
                 reasons.append(f"num_failures_out_of_range:{row_key}")
             else:
+                observations[key] = failures
                 if p_logical is not None and not _close_numeric(p_logical, failures / shots):
                     reasons.append(f"p_logical_inconsistent:{row_key}")
                 reference_shots, reference_failures = reference_counts[key]
@@ -264,4 +273,4 @@ def score_table(agent_bytes: bytes, parameters: dict, reference_counts: dict) ->
         combined = float(chi2.sf(statistic, 2 * len(p_values)))
         if combined < TABLE_ALPHA:
             reasons.append("table_failure_distribution_mismatch")
-    return TableScore(not reasons, reasons[:50], p_values, combined)
+    return TableScore(not reasons, reasons[:50], p_values, combined, observations)
