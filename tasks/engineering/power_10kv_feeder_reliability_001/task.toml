@@ -17,6 +17,7 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/power_10kv_feeder_reliability_001"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Local revision: after the mandatory affine gate, cap imperfect leaf scores at 0.99 before Orbit rounds the reward. Preserve the unrounded leaf score and report missed scalars, per-table leaf and whole-row matches, and the gate issue count. Numeric cells require JSON numbers, not strings or booleans. No change to tolerances, row matching or weights.",
   "Converted to Orbit Task format 0.2 in a container: v1.1's input/ (CIM/RDF XML, SVG, params.json, pyproject.toml, uv.lock) unchanged in environment/assets, v1.1's reference (reliability_indices.normal-affine-v2.1.0.json) in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Reference solution: computes the answer from the staged XML with the standard library (solution/solve.py, after the audit's independent solver written from the contract); it matches v1.1's reference to 1.7e-14 relative and copies nothing.",
   "Scorer tolerances: counts (N_T, perm_users, users, affected_users, device_count, missing_length_count) must be exact, an integral float such as 117.0 counting; other leaves within a relative 1e-4 (absolute 1e-9 where the reference is 0), ASAI within an absolute 1e-6, and the gate's coefficients and recorded lengths within a relative 1e-3, so that rounding to 6 decimal places (3 significant digits on the smallest coefficient) does not zero an otherwise correct file. v1.1 used a relative 5% for every number, which gave full credit to a population of 112 instead of 117, to cable charged at overhead rates in mixed sections and to every value scaled by 1.049; the inputs are integer metres and exact decimals, so honest results agree to about 1e-12.",
@@ -71,7 +72,7 @@ expect = { reward = 1 }
 # positive: Integer section ids used consistently in all three tables, rows and keys shuffled, 7 significant digits, N_T 117.0, names padded with spaces (v1.1: 1)
 [[calibration]]
 name = "valid-alt-representation"
-expect = { reward = 1 }
+expect = { reward = 1, correct_leaves = 1577, total_leaves = 1577 }
 
 # positive: Every float rounded to 6 significant digits, the precision the instruction asks for (v1.1: 1)
 [[calibration]]
@@ -191,7 +192,7 @@ expect = { reward = 0.96 }
 # boundary: Every float at 5 significant digits, below the instructed 6; only ASAI misses (0.9994) (v1.1: 1)
 [[calibration]]
 name = "rounded-5-significant-digits"
-expect = { reward = 1 }
+expect = { reward = 0.99, correct_leaves = 1576, total_leaves = 1577 }
 
 # boundary: Every float rounded to 6 decimal places, so the smallest coefficients (1.9e-4) keep 3 significant digits against the instructed 6; every leaf matches and the gate's 1e-3 takes the 5.9e-4 error (v1.1: 1)
 [[calibration]]
