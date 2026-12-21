@@ -20,6 +20,11 @@ def pedal_spans(part):
     active = {}
     spans = []
     events = {(mark.position, mark.value, mark.number) for mark in part.marks if mark.kind == "pedal"}
+    for mark in part.marks:
+        if mark.kind == "words":
+            symbol = mark.value.strip().casefold().rstrip(".")
+            if symbol in {"ped", "𝆮", "*", "𝆯"}:
+                events.add((mark.position, "stop" if symbol in {"*", "𝆯"} else "start", mark.number))
     for position, value, number in sorted(events, key=lambda event: (event[0], event[1] != "stop")):
         if value in {"stop", "discontinue", "change"} and number in active:
             beginning = active.pop(number)
@@ -41,7 +46,7 @@ def expressive_notes(part, notes):
     active = {}
     slurs = []
     directions = defaultdict(list)
-    for mark in sorted(part.marks, key=lambda mark: (mark.position, mark.kind == "slur" and mark.value == "stop")):
+    for mark in sorted(part.marks, key=lambda mark: (mark.position, mark.kind == "slur" and mark.value == "start")):
         if mark.kind == "slur":
             key = mark.staff, mark.number
             if mark.value == "start":
@@ -53,26 +58,26 @@ def expressive_notes(part, notes):
                         continue
                     key = alternatives[0]
                 beginning = active.pop(key)
-                slurs.append((beginning.position, mark.position, {beginning.staff, mark.staff}))
+                slurs.append((beginning.position, mark.position, {beginning.staff, mark.staff}, {beginning.voice, mark.voice}))
         elif mark.kind in {"words", "technique"}:
             value = unicodedata.normalize("NFKD", mark.value.lower())
             value = " ".join(re.sub(r"[^a-z\s]", "", value).split())
-            directions[mark.staff].append((mark.position, value))
+            directions[mark.staff].append((mark.position, value, mark.voice))
     pedals = pedal_spans(part)
     glissandi = [mark for mark in part.marks if mark.kind in {"glissando", "slide"} and mark.value in {"start", "stop"}]
     result = []
     for note in notes:
         effects = set()
-        if any(start <= note.start <= end and note.staff in staves for start, end, staves in slurs):
-            effects.add("legato")
         if any(start < note.end and note.start < end for start, end in pedals):
             effects.add("pedal")
         for mark in glissandi:
             if mark.position == note.start and mark.staff == note.staff and (mark.note_pitch is None or mark.note_pitch == note.pitch):
                 effects.add(f"glissando:{mark.value}")
-        for position, value in directions[note.staff]:
+        for position, value, voice in directions[note.staff]:
             if position > note.start:
                 break
+            if voice is not None and note.voice != voice:
+                continue
             if value in {"pizz", "pizzicato", "plucked"}:
                 effects.add("tech:pizzicato")
             elif value in {"arco", "bowed"}:
@@ -95,6 +100,9 @@ def expressive_notes(part, notes):
                 effects.difference_update({"tech:pizzicato", "tech:flautando", "tech:spiccato", "legato"})
             elif position == note.start and value in {"harm", "harmonic", "harmonics", "natural harmonic", "natural harmonics"}:
                 effects.add("tech:harmonic")
+        if any(start <= note.start <= end and note.staff in staves and (None in voices or note.voice in voices)
+               for start, end, staves, voices in slurs):
+            effects.add("legato")
         intervals = tuple((max(start, note.start), end) for start, end in pedals if start < note.end and note.start < end)
         result.append(replace(note, articulations=note.articulations | effects, pedals=intervals) if effects or intervals else note)
     return result

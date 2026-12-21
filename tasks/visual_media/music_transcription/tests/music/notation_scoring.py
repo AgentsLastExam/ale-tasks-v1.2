@@ -25,9 +25,11 @@ from scipy.stats import rankdata, spearmanr
 
 from .notation import Mark, dynamic_values
 from .expression import TECHNIQUES, expressive_notes
+from .roles import player
 
 
 TIMING_TOLERANCE_SECONDS = 0.040
+PHRASING_SHARE = 0.10
 # A tremolo span's mark. It cannot be a MusicXML element name, so no submitted articulation
 # element can pose as a roll.
 ROLL = "ornament:tremolo"
@@ -57,23 +59,28 @@ def paired_tremolos(part):
     return spans
 
 
+def paired_strikes(first, second, beams):
+    start = first[0].start
+    end = max(note.end for note in second)
+    step = Fraction(1, 2 ** beams)
+    instant = start
+    strike = 0
+    while instant < end:
+        for note in first if strike % 2 == 0 else second:
+            yield replace(note, start=instant, end=min(instant + step, end), tremolo=0, free_until=None)
+        instant += step
+        strike += 1
+
+
 def expanded_notes(part):
-    """Notes with each tremolo expanded into strikes at its written rate (playback routing)."""
+    """Notes with each tremolo expanded into strikes at its written rate (size check)."""
     spans = paired_tremolos(part)
     consumed = set()
     result = []
     for first, second, beams in spans:
         consumed.update(id(note) for note in first + second)
-        start = first[0].start
-        end = max(note.end for note in second)
-        step = Fraction(1, 2 ** beams)
-        instant = start
-        strike = 0
-        while instant < end:
-            for note in first if strike % 2 == 0 else second:
-                result.append(replace(note, start=instant, end=min(instant + step, end), tremolo=0))
-            instant += step
-            strike += 1
+        for note in paired_strikes(first, second, beams):
+            result.append(note)
             if len(result) > MAX_NOTES:
                 raise ValueError("Expanded part exceeds 100,000 notes")
     for note in part.notes:
@@ -106,7 +113,7 @@ def check_size(score, tracks):
         raise ValueError("MIDI track exceeds 100,000 notes")
 
 
-def notation_events(part):
+def notation_events(part, expand_pair=None):
     """Notes with each tremolo span as one event per pitch, marked ROLL (notation comparison).
 
     Slurs, pedals, glissandi and techniques attach to the written notes first, so a mark on
@@ -116,15 +123,24 @@ def notation_events(part):
     expressive = dict(zip((id(note) for note in part.notes), expressive_notes(part, part.notes), strict=True))
     consumed = set()
     result = []
-    for first, second, _ in paired_tremolos(part):
+    for first, second, beams in paired_tremolos(part):
         consumed.update(id(note) for note in first + second)
         start = first[0].start
         end = max(note.end for note in second)
+        if expand_pair and expand_pair(first, second, start, end):
+            phases = [[replace(note, articulations=note.articulations | (expressive[id(note)].articulations & {'legato'}))
+                       for note in phase] for phase in (first, second)]
+            result.extend(expressive_notes(part, paired_strikes(*phases, beams)))
+            continue
         pitches = defaultdict(list)
         for note in first + second:
             pitches[note.pitch, note.percussion].append(expressive[id(note)])
-        for members in pitches.values():
-            articulations = frozenset().union(*(note.articulations for note in members)) | {ROLL}
+        techniques = defaultdict(set)
+        if any(mark.kind in {'words', 'technique'} and start < mark.position < end for mark in part.marks):
+            for strike in expressive_notes(part, paired_strikes(first, second, beams)):
+                techniques[strike.pitch, strike.percussion].update(strike.articulations & TECHNIQUES)
+        for key, members in pitches.items():
+            articulations = frozenset().union(*(note.articulations for note in members)) | techniques[key] | {ROLL}
             pedals = tuple(sorted({interval for note in members for interval in note.pedals}))
             result.append(replace(members[0], start=start, end=end, tremolo=0, articulations=articulations, pedals=pedals))
     for note in part.notes:
@@ -212,7 +228,7 @@ def collapse_written_tremolos(agent_score, candidate, reference_score, reference
     return entries
 
 
-def match_notes(agent_score, agent_notes, reference_score, reference_notes, *, rhythm=False, preference=None):
+def match_notes(agent_score, agent_notes, reference_score, reference_notes, *, rhythm=False, preference=None, ignore_slurs=False):
     if not agent_notes or not reference_notes:
         return []
     tolerance = TIMING_TOLERANCE_SECONDS
@@ -230,8 +246,10 @@ def match_notes(agent_score, agent_notes, reference_score, reference_notes, *, r
         def identity(value):
             return identities.setdefault(value, len(identities))
 
+        duration_marks = DURATION_MARKS - {"legato"} if ignore_slurs else DURATION_MARKS
+
         def marks(note):
-            return (note.articulations & DURATION_MARKS, note.arpeggio[1] if note.arpeggio else None, note.grace_order, note.trill_pitch - note.pitch if note.trill_pitch is not None else None)
+            return (note.articulations & duration_marks, note.arpeggio[1] if note.arpeggio else None, note.grace_order, note.trill_pitch - note.pitch if note.trill_pitch is not None else None)
 
         reference_marks = [marks(note) for note in reference_notes]
         agent_marks = [marks(note) for note in agent_notes]
@@ -296,23 +314,39 @@ def match_notes(agent_score, agent_notes, reference_score, reference_notes, *, r
     return [(int(column), int(row)) for row, column in zip(rows, columns, strict=True) if eligible[row, column]]
 
 
-def assign_parts(agent_score, reference_score, events=expanded_notes):
-    references = [events(part) for part in reference_score.parts]
+def assign_parts(agent_score, reference_score):
+    references = [notation_events(part) for part in reference_score.parts]
+    marked_pairs = [(phases, reference_score.seconds(start), reference_score.seconds(end), percussion)
+                    for part in reference_score.parts for phases, start, end, percussion in reference_tremolo_spans(part)
+                    if len(phases) == 2]
+
+    def expand_pair(first, second, start, end):
+        phases = [frozenset(note.pitch for note in members) for members in (first, second)]
+        return not any(phases == expected and first[0].percussion == percussion
+                       and abs(agent_score.seconds(start) - beginning) <= TIMING_TOLERANCE_SECONDS
+                       and abs(agent_score.seconds(end) - ending) <= TIMING_TOLERANCE_SECONDS
+                       for expected, beginning, ending, percussion in marked_pairs)
+
     fragments = []
     for part_index, part in enumerate(agent_score.parts):
         voices = defaultdict(list)
-        for note in events(part):
-            voices[note.staff, note.voice].append(note)
+        for note in notation_events(part, expand_pair):
+            voices[note.staff, note.voice, note.role].append(note)
         fragments.extend((part_index, notes) for notes in voices.values())
     similarities = np.zeros((len(references), len(fragments)))
     for reference_index, notes in enumerate(references):
-        for fragment_index, (_, candidate) in enumerate(fragments):
+        for fragment_index, (part_index, candidate) in enumerate(fragments):
             matches = match_notes(agent_score, candidate, reference_score, notes)
-            program_matches = sum(candidate[agent_index].program == notes[source_index].program for agent_index, source_index in matches)
-            similarities[reference_index, fragment_index] = len(matches) + program_matches / (len(candidate) + len(notes) + 1)
+            role_matches = sum(role_of(agent_score.parts[part_index], candidate[actual]) == role_of(reference_score.parts[reference_index], notes[expected]) for actual, expected in matches)
+            similarities[reference_index, fragment_index] = len(matches) + role_matches / (len(candidate) + len(notes) + 1)
             if not matches:
-                rhythm_matches = match_notes(agent_score, candidate, reference_score, notes, rhythm=True)
+                rhythm_matches = match_notes(agent_score, candidate, reference_score, notes, rhythm=True, ignore_slurs=True)
                 similarities[reference_index, fragment_index] = len(rhythm_matches) / (2 * (len(candidate) + len(notes) + 1))
+    for index, (_, fragment) in enumerate(fragments):
+        column = similarities[:, index]
+        complete_with_role = column > len(fragment)
+        if complete_with_role.any():
+            column[~complete_with_role] = 0
     rows, columns = linear_sum_assignment(similarities, maximize=True)
     selected = defaultdict(list)
     assigned = set()
@@ -325,10 +359,10 @@ def assign_parts(agent_score, reference_score, events=expanded_notes):
         candidates = [note for fragment_index in selected[reference_index] for note in fragments[fragment_index][1]]
         matches = match_notes(agent_score, candidates, reference_score, notes)
         if not matches:
-            matches = match_notes(agent_score, candidates, reference_score, notes, rhythm=True)
+            matches = match_notes(agent_score, candidates, reference_score, notes, rhythm=True, ignore_slurs=True)
         matched = {source_index for _, source_index in matches}
         remaining[reference_index] = [note for source_index, note in enumerate(notes) if source_index not in matched]
-    for fragment_index, (_, candidate) in enumerate(fragments):
+    for fragment_index, (part_index, candidate) in enumerate(fragments):
         if fragment_index in assigned:
             continue
         alternatives = []
@@ -336,9 +370,9 @@ def assign_parts(agent_score, reference_score, events=expanded_notes):
             matches = match_notes(agent_score, candidate, reference_score, notes)
             pitch_count = len(matches)
             if not matches:
-                matches = match_notes(agent_score, candidate, reference_score, notes, rhythm=True)
-            program_matches = sum(candidate[agent_index].program == notes[source_index].program for agent_index, source_index in matches)
-            alternatives.append((pitch_count, len(matches), program_matches, reference_index, matches))
+                matches = match_notes(agent_score, candidate, reference_score, notes, rhythm=True, ignore_slurs=True)
+            role_matches = sum(role_of(agent_score.parts[part_index], candidate[actual]) == role_of(reference_score.parts[reference_index], notes[expected]) for actual, expected in matches)
+            alternatives.append((pitch_count, len(matches), role_matches, reference_index, matches))
         if not alternatives:
             continue
         _, count, _, reference_index, matches = max(alternatives, key=lambda entry: entry[:4])
@@ -492,27 +526,30 @@ def normalize_ornaments(agent_score, reference_score):
     return collapse_explicit_glissandi(agent_score, reference_score)
 
 
+def role_of(part, note):
+    return "percussion" if note.percussion else note.role or player(part.name)
+
+
 def compare_notation(agent_score, reference_score):
     agent_score = normalize_ornaments(agent_score, reference_score)
-    groups, extras = assign_parts(agent_score, reference_score, events=notation_events)
+    groups, extras = assign_parts(agent_score, reference_score)
     details = []
     for reference_part, (notes, candidate) in zip(reference_score.parts, groups, strict=True):
         candidate = collapse_written_tremolos(agent_score, candidate, reference_score, reference_part)
         agent_notes = [note for _, note in candidate]
         pitch_matches = match_notes(agent_score, agent_notes, reference_score, notes)
         rhythm_matches = match_notes(agent_score, agent_notes, reference_score, notes, rhythm=True)
+        without_slurs = len(rhythm_matches)
+        if without_slurs < min(len(notes), len(agent_notes)) and any('legato' in note.articulations for note in notes + agent_notes):
+            without_slurs = len(match_notes(agent_score, agent_notes, reference_score, notes, rhythm=True, ignore_slurs=True))
+        rhythm_credit = without_slurs - PHRASING_SHARE * (without_slurs - len(rhythm_matches))
         denominator = len(notes) + len(agent_notes)
-        instrument_preference = np.array([
-            [expected.program == actual.program and expected.articulations & TECHNIQUES == actual.articulations & TECHNIQUES for actual in agent_notes]
-            for expected in notes
-        ], dtype=float).reshape((len(notes), len(agent_notes)))
+        expected_roles = [(role_of(reference_part, note), note.articulations & TECHNIQUES) for note in notes]
+        actual_roles = [(role_of(agent_score.parts[index], note), note.articulations & TECHNIQUES) for index, note in candidate]
+        instrument_preference = np.array([[expected == actual and actual[0] is not None for actual in actual_roles]
+                                          for expected in expected_roles], dtype=float).reshape((len(notes), len(agent_notes)))
         instrument_pairs = match_notes(agent_score, agent_notes, reference_score, notes, preference=instrument_preference)
-        program_matches = sum(
-            notes[source_index].program == agent_notes[agent_index].program
-            and notes[source_index].percussion == agent_notes[agent_index].percussion
-            and notes[source_index].articulations & TECHNIQUES == agent_notes[agent_index].articulations & TECHNIQUES
-            for agent_index, source_index in instrument_pairs
-        )
+        role_matches = sum(int(instrument_preference[source, actual]) for actual, source in instrument_pairs)
         force_marks = {"accent", "strong-accent", "soft-accent", "stress", "unstress"}
         reference_forces = sum(len(note.articulations & force_marks) for note in notes)
         agent_forces = sum(len(note.articulations & force_marks) for note in agent_notes)
@@ -523,20 +560,26 @@ def compare_notation(agent_score, reference_score):
         details.append({
             "reference_part": reference_part.name,
             "candidate_parts": sorted({agent_score.parts[part_index].name for part_index, _ in candidate}),
+            "candidate_roles": sorted({role or 'unidentified' for role, _ in actual_roles}),
             "reference_notes": len(notes),
             "candidate_notes": len(candidate),
+            "pitch_matches": len(pitch_matches),
+            "rhythm_matches": len(rhythm_matches),
+            "rhythm_without_slurs_matches": without_slurs,
             "pitch": 2 * len(pitch_matches) / denominator if denominator else 0.0,
-            "rhythm": 2 * len(rhythm_matches) / denominator if denominator else 0.0,
+            "rhythm": 2 * rhythm_credit / denominator if denominator else 0.0,
             "dynamics": expressive_dynamics,
             "dynamic_profile": dynamics,
             "force_articulations": force_score,
-            "instruments": 2 * program_matches / denominator if denominator else 0.0,
+            "instruments": 2 * role_matches / denominator if denominator else 0.0,
         })
     reference_count = sum(len(notes) for notes, _ in groups)
     extra_penalty = reference_count / (reference_count + extras)
     return {
         **{metric: float(np.mean([detail[metric] for detail in details])) * extra_penalty for metric in ("pitch", "rhythm", "dynamics", "instruments")},
         "extra_note_penalty": extra_penalty,
+        "event_coverage": {metric: sum(entry[metric + "_matches"] for entry in details) / reference_count
+                           for metric in ("pitch", "rhythm", "rhythm_without_slurs")},
         "unassigned_extra_notes": extras,
         "parts": details,
     }
