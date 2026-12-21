@@ -186,8 +186,17 @@ put("Trailing P/E (x)", f"={c('Trailing P/E')}", fmt=MULTIPLE)
 put("ROE", f"={c('Net Income')}/{c('Total Equity')}", fmt=PERCENT)
 put("Free Cash Flow Yield", f"={c('Free Cash Flow')}/({c('Market Cap ($B)')}*1000)", fmt=PERCENT)
 put("Debt / Total Assets", f"={c('Total Debt')}/{c('Total Assets')}", fmt=PERCENT)
-sheet.getColumns().getByIndex(0).Width = 9000  # 1/100 mm
-sheet.getColumns().getByIndex(1).Width = 3500
+sheet.getColumns().getByIndex(0).Width = 11500
+sheet.getColumns().getByIndex(1).Width = 4500
+sheet.getCellRangeByName("A1:B1").merge(True)
+source_line = sheet.getCellRangeByName("A2:B2")
+source_line.merge(True)
+source_line.IsTextWrapped = True
+sheet.Rows.getByIndex(1).Height = 1300
+page = doc.StyleFamilies.getByName("PageStyles").getByName(sheet.PageStyle)
+page.ScaleToPagesX = 1
+page.ScaleToPagesY = 1
+sheet.setPrintAreas((sheet.getCellRangeByName(f"A1:B{row}").RangeAddress,))
 doc.calculateAll()
 errors = [label for label, ref in cells.items() if sheet.getCellRangeByName(ref).getError()]
 assert not errors, f"Calc reports errors in {errors}"

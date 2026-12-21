@@ -117,7 +117,10 @@ for label, value in fixed.items():
     ws.cell(at[label], 2, value)
 for label, formula in formulas.items():
     ws.cell(at[label], 2, formula.format(**{k: f"B{v}" for k, v in at.items()}))
-ws.column_dimensions["A"].width = 34
+ws.column_dimensions["A"].width = 42
+ws.column_dimensions["B"].width = 17
+ws.sheet_properties.pageSetUpPr.fitToPage = True
+ws.page_setup.fitToHeight = ws.page_setup.fitToWidth = 1
 wb.save(sys.argv[1])
 print(" ".join(f"{at[label]}:{value}" for label, value in live.items()))
 PY

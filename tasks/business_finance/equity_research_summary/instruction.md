@@ -7,10 +7,17 @@ You are an equity research analyst preparing a one-page Tesla workbook in LibreO
 - Read the staged instructions: `/media/user/data/agenthle/business_finance/equity_research_summary/tsla_fy2023/input/instruction.md`
 - Read the FY2023 financial data: `/media/user/data/agenthle/business_finance/equity_research_summary/tsla_fy2023/input/tsla_fy2023_financials.md`
 - Read the staged Yahoo Finance pages: `/media/user/data/agenthle/business_finance/equity_research_summary/tsla_fy2023/input/yahoo_snapshot/` (its `README.txt` says what they are)
-- Launch LibreOffice Calc with `libreoffice --calc`
+- Use LibreOffice Calc. Launch it with `libreoffice --calc` or use headless Calc.
 
 ## Your Task
-Create a single worksheet for a Tesla financial summary workbook.
+Create a single worksheet for the Tesla report and leave it active. Put the complete
+summary on this sheet, not across tabs. The saved report must print on one page
+in Calc, in either orientation. Keep each section's fields under its own header.
+All required header text, labels and values must be visible without clipping or
+overflow marks; use readable type (at least 6 pt after print scaling).
+Other tabs may contain supporting material such as sources, raw inputs or
+calculation notes, but not another summary or dashboard. The one-page limit
+applies to the active report, not the supporting material.
 
 Use the staged Yahoo Finance pages in `/media/user/data/agenthle/business_finance/equity_research_summary/tsla_fy2023/input/yahoo_snapshot/`
 (captured 2026-10-27, about 04:00 UTC) for the live market-data / valuation fields, entering each
@@ -27,7 +34,8 @@ exact label text, and which fields must be formulas.
 - The worksheet name must contain `TSLA`, for example `TSLA Summary`
 - Use spreadsheet formulas (starting with `=`) for all calculated fields
 - Section headers should be bold with a colored background fill
-- Keep the live Yahoo Finance cells populated with actual numeric values
+- Enter Yahoo Finance inputs as numeric constants, not text or formulas; number formats are fine.
+- Use an immediately adjacent value cell on either side of each label. See the staged brief for merged cells and multi-panel layouts.
 
 The machine has no network. LibreOffice Calc 7.3, Firefox, and Python 3.12 (`python3`) with
 openpyxl, XlsxWriter, pandas, lxml, Beautiful Soup and PyMuPDF are installed. LibreOffice's
