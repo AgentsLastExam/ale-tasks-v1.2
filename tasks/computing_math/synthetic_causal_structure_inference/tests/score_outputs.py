@@ -4,41 +4,37 @@ v1.1's scripts/score_outputs.py with the same gates and weights (scenario 0.30, 
 identifiability 0.10, directed-edge F1 0.20, latent-pair F1 0.10, role accuracy 0.10, averaged
 over the datasets). Changes:
 
-- Hidden confounding with a T-only parent. In a dataset whose key family is
-  unobserved_confounder or instrumental_variable, whose key has the latent pair [T, Y] and whose
-  key graph has at least one observed parent of T that is neither a parent of Y nor in a latent
-  pair, the data cannot tell the two families apart: such a parent is a valid instrument. The
-  family fields are then scored against whichever of {unobserved_confounder, none, false} and
-  {instrumental_variable, iv, true} matches better as a whole (a mixed triple gets the better
-  partial credit, not both), and each such parent's role may be covariate or instrument.
-  Front-door datasets keep their own key.
-- latent_confounders: the "both empty" credit needs the field in the prediction; a prediction
-  without it scores 0 on that part (v1.1 paid it to placeholders).
-- A directed_edges or latent_confounders value that is not a list counts as empty, and
-  variable_roles that is not an object as no roles (v1.1 crashed on a non-iterable value).
+- Where the two hidden families overlap, retain structural aliases but do not infer
+  population mean effect identification from a potential instrument. Exclude strategy and
+  identifiability from both the earned and available weight on those tables, independently
+  of the submission. Tables still contribute equally to the final mean.
+- Only an explicit [] can match an empty latent set. Unreadable latent fields get zero
+  on that component; a non-list of directed edges or non-object of roles counts as empty.
+- Both directions of a reciprocal edge count as predictions but neither as a directed hit.
+  Undirected adjacency and cycles are diagnostics.
 """
 
 from __future__ import annotations
 
+from graphlib import CycleError, TopologicalSorter
 from typing import Any
 
 WEIGHTS = {"scenario": 0.30, "strategy": 0.20, "identifiable": 0.10, "edges": 0.20, "latent": 0.10, "roles": 0.10}
-HIDDEN_FAMILIES = {
-    "unobserved_confounder": ("unobserved_confounder", "none", False),
-    "instrumental_variable": ("instrumental_variable", "iv", True),
-}
+HIDDEN_FAMILIES = ("unobserved_confounder", "instrumental_variable")
 INSTRUMENT_ROLES = {"covariate", "instrument"}
 
 
 def zero_report(
     truth_map: dict[str, dict[str, Any]], *, schema_errors: list[str] | None = None
 ) -> dict[str, Any]:
+    excluded = {identifier for identifier, truth in truth_map.items() if ambiguous_parents(truth)}
+    assessed = len(truth_map) - len(excluded)
     dataset_results = [
         {
             "dataset_id": dataset_id,
             "scenario_correct": 0.0,
-            "strategy_correct": 0.0,
-            "identifiable_correct": 0.0,
+            "strategy_correct": None if dataset_id in excluded else 0.0,
+            "identifiable_correct": None if dataset_id in excluded else 0.0,
             "edge_f1": 0.0,
             "latent_confounder_f1": 0.0,
             "role_accuracy": 0.0,
@@ -49,8 +45,9 @@ def zero_report(
     aggregate = {
         "num_datasets": len(dataset_results),
         "scenario_accuracy": 0.0,
-        "strategy_accuracy": 0.0,
-        "identifiable_accuracy": 0.0,
+        "identification_scored_datasets": assessed,
+        "strategy_accuracy": 0.0 if assessed else None,
+        "identifiable_accuracy": 0.0 if assessed else None,
         "edge_f1_macro": 0.0,
         "latent_confounder_f1_macro": 0.0,
         "role_accuracy_macro": 0.0,
@@ -72,15 +69,26 @@ def normalize_edge_list(edges: Any) -> set[tuple[str, str]]:
     return normalized
 
 
-def normalize_pair_list(pairs: Any) -> set[tuple[str, str]]:
-    if not isinstance(pairs, list):
-        return set()
-    normalized: set[tuple[str, str]] = set()
-    for pair in pairs:
-        if not isinstance(pair, list) or len(pair) != 2:
-            continue
-        normalized.add(tuple(sorted((str(pair[0]), str(pair[1])))))
-    return normalized
+def readable_pairs(pairs: Any) -> bool:
+    return isinstance(pairs, list) and all(
+        isinstance(pair, list) and len(pair) == 2 and all(isinstance(node, str) for node in pair)
+        for pair in pairs
+    )
+
+
+def unordered_pairs(edges: set[tuple[str, str]]) -> set[tuple[str, str]]:
+    return {(min(source, target), max(source, target)) for source, target in edges}
+
+
+def has_cycle(edges: set[tuple[str, str]]) -> bool:
+    graph = TopologicalSorter()
+    for source, target in edges:
+        graph.add(target, source)
+    try:
+        graph.prepare()
+    except CycleError:
+        return True
+    return False
 
 
 def safe_div(numerator: float, denominator: float) -> float:
@@ -89,10 +97,13 @@ def safe_div(numerator: float, denominator: float) -> float:
     return numerator / denominator
 
 
-def f1_from_sets(predicted: set[tuple[str, str]], truth: set[tuple[str, str]]) -> float:
+def f1_from_sets(predicted: set[tuple[str, str]], truth: set[tuple[str, str]], *, directed: bool = False) -> float:
     if not predicted and not truth:
         return 1.0
-    true_positive = len(predicted & truth)
+    matches = predicted & truth
+    if directed:
+        matches = {(source, target) for source, target in matches if (target, source) not in predicted}
+    true_positive = len(matches)
     precision = safe_div(true_positive, len(predicted))
     recall = safe_div(true_positive, len(truth))
     if precision + recall == 0:
@@ -114,36 +125,18 @@ def role_accuracy(predicted_roles: dict[str, Any], truth_roles: dict[str, str], 
     return correct / len(truth_roles)
 
 
-def unidentified_instruments(truth: dict[str, Any]) -> set[str]:
-    """The key's T-only observed parents when the dataset is one whose unobserved-confounder and
-    instrumental-variable readings are both accepted (see the module docstring), else empty."""
+def ambiguous_parents(truth: dict[str, Any]) -> set[str]:
+    """Locate the overlapping hidden-family motif, not proof of a valid instrument."""
     if truth["scenario"] not in HIDDEN_FAMILIES:
         return set()
-    latent = normalize_pair_list(truth.get("latent_confounders"))
+    latent = unordered_pairs(normalize_edge_list(truth["latent_confounders"]))
     if ("T", "Y") not in latent:
         return set()
     edges = normalize_edge_list(truth.get("directed_edges"))
-    in_latent = {v for pair in latent for v in pair}
-    parents_t = {a for a, b in edges if b == "T"}
-    parents_y = {a for a, b in edges if b == "Y"}
-    return {v for v in parents_t - parents_y if v not in ("T", "Y") and v not in in_latent}
-
-
-def family_scores(predicted: dict[str, Any], truth: dict[str, Any], alternative: bool) -> tuple[float, float, float]:
-    keys = list(HIDDEN_FAMILIES.values()) if alternative else [
-        (truth["scenario"], truth["identification_strategy"], truth["identifiable_effect"])
-    ]
-    best = None
-    for scenario, strategy, identifiable in keys:
-        marks = (
-            float(predicted.get("scenario") == scenario),
-            float(predicted.get("identification_strategy") == strategy),
-            float(predicted.get("identifiable_effect") == identifiable),
-        )
-        value = WEIGHTS["scenario"] * marks[0] + WEIGHTS["strategy"] * marks[1] + WEIGHTS["identifiable"] * marks[2]
-        if best is None or value > best[0]:
-            best = (value, marks)
-    return best[1]
+    in_latent = {node for pair in latent for node in pair}
+    parents_t = {source for source, target in edges if target == "T"}
+    parents_y = {source for source, target in edges if target == "Y"}
+    return parents_t - parents_y - in_latent
 
 
 def validate_submission_schema(
@@ -215,37 +208,42 @@ def evaluate_submission_json(submission: Any, reference: dict[str, Any]) -> dict
 
     dataset_results: list[dict[str, Any]] = []
     for dataset_id, truth in sorted(truth_map.items()):
-        predicted = predictions.get(dataset_id, {})
-        either = unidentified_instruments(truth)
-        scenario_correct, strategy_correct, identifiable_correct = family_scores(predicted, truth, bool(either))
-        edge_f1 = f1_from_sets(
-            normalize_edge_list(predicted.get("directed_edges")),
-            normalize_edge_list(truth.get("directed_edges")),
-        )
-        if "latent_confounders" in predicted:
+        predicted = predictions[dataset_id]
+        either = ambiguous_parents(truth)
+        scenarios = HIDDEN_FAMILIES if either else (truth["scenario"],)
+        scenario_correct = float(predicted.get("scenario") in scenarios)
+        edges = normalize_edge_list(predicted.get("directed_edges"))
+        truth_edges = normalize_edge_list(truth["directed_edges"])
+        edge_f1 = f1_from_sets(edges, truth_edges, directed=True)
+        adjacency_f1 = f1_from_sets(unordered_pairs(edges), unordered_pairs(truth_edges))
+        latent = predicted.get("latent_confounders")
+        latent_readable = readable_pairs(latent)
+        if latent_readable:
             latent_f1 = f1_from_sets(
-                normalize_pair_list(predicted.get("latent_confounders")),
-                normalize_pair_list(truth.get("latent_confounders")),
+                unordered_pairs(normalize_edge_list(latent)),
+                unordered_pairs(normalize_edge_list(truth["latent_confounders"])),
             )
         else:
             latent_f1 = 0.0
         roles = predicted.get("variable_roles", {})
         roles_score = role_accuracy(roles if isinstance(roles, dict) else {}, truth.get("variable_roles", {}), either)
-        combined = (
-            WEIGHTS["scenario"] * scenario_correct
-            + WEIGHTS["strategy"] * strategy_correct
-            + WEIGHTS["identifiable"] * identifiable_correct
-            + WEIGHTS["edges"] * edge_f1
-            + WEIGHTS["latent"] * latent_f1
-            + WEIGHTS["roles"] * roles_score
-        )
+        marks = {"scenario": scenario_correct, "edges": edge_f1, "latent": latent_f1, "roles": roles_score}
+        if not either:
+            marks["strategy"] = float(predicted.get("identification_strategy") == truth["identification_strategy"])
+            marks["identifiable"] = float(predicted.get("identifiable_effect") == truth["identifiable_effect"])
+        available_weight = sum(WEIGHTS[field] for field in marks)
+        combined = sum(WEIGHTS[field] * mark for field, mark in marks.items()) / available_weight
         dataset_results.append(
             {
                 "dataset_id": dataset_id,
                 "scenario_correct": scenario_correct,
-                "strategy_correct": strategy_correct,
-                "identifiable_correct": identifiable_correct,
+                "strategy_correct": marks.get("strategy"),
+                "identifiable_correct": marks.get("identifiable"),
+                "available_weight": available_weight,
                 "edge_f1": edge_f1,
+                "adjacency_f1": adjacency_f1,
+                "has_directed_cycle": has_cycle(edges),
+                "latent_field_readable": latent_readable,
                 "latent_confounder_f1": latent_f1,
                 "role_accuracy": roles_score,
                 "combined_score": combined,
@@ -254,14 +252,37 @@ def evaluate_submission_json(submission: Any, reference: dict[str, Any]) -> dict
         )
 
     n = len(dataset_results)
+    assessed = [item for item in dataset_results if item["strategy_correct"] is not None]
     aggregate = {
         "num_datasets": n,
+        "identification_scored_datasets": len(assessed),
         "scenario_accuracy": safe_div(sum(item["scenario_correct"] for item in dataset_results), n),
-        "strategy_accuracy": safe_div(sum(item["strategy_correct"] for item in dataset_results), n),
-        "identifiable_accuracy": safe_div(sum(item["identifiable_correct"] for item in dataset_results), n),
+        "strategy_accuracy": sum(item["strategy_correct"] for item in assessed) / len(assessed) if assessed else None,
+        "identifiable_accuracy": sum(item["identifiable_correct"] for item in assessed) / len(assessed) if assessed else None,
         "edge_f1_macro": safe_div(sum(item["edge_f1"] for item in dataset_results), n),
+        "adjacency_f1_macro": safe_div(sum(item["adjacency_f1"] for item in dataset_results), n),
+        "cyclic_datasets": sum(item["has_directed_cycle"] for item in dataset_results),
         "latent_confounder_f1_macro": safe_div(sum(item["latent_confounder_f1"] for item in dataset_results), n),
         "role_accuracy_macro": safe_div(sum(item["role_accuracy"] for item in dataset_results), n),
         "overall_score": min(1.0, max(0.0, safe_div(sum(item["combined_score"] for item in dataset_results), n))),
     }
     return {"aggregate": aggregate, "per_dataset": dataset_results}
+
+
+def constant_guess_scores(reference: dict[str, Any]) -> dict[str, Any]:
+    """Score the constant_guess calibration rule using only IDs and observed column names."""
+    predictions = []
+    for entry in reference["predictions"]:
+        roles = dict.fromkeys(entry["variable_roles"], "covariate")
+        roles.update(T="treatment", Y="outcome")
+        predictions.append({
+            "dataset_id": entry["dataset_id"],
+            "scenario": "backdoor_criterion",
+            "identification_strategy": "backdoor",
+            "identifiable_effect": True,
+            "variable_roles": roles,
+            "directed_edges": [["T", "Y"]],
+            "latent_confounders": [],
+        })
+    guess = {"benchmark_name": reference["benchmark_name"], "predictions": predictions}
+    return evaluate_submission_json(guess, reference)["aggregate"]
