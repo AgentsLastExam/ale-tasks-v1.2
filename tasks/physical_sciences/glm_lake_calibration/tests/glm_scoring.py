@@ -28,10 +28,6 @@ from netCDF4 import Dataset
 # ---------------------------------------------------------------------------------------------
 # The namelist
 
-# Keys the rerun sets whatever the delivery says (group -> key -> value as GLM reads it):
-# output cadence and location (nsave = 24 gives one profile per day at 12:00, the observation
-# time, so every observation date is compared; out_dir and out_fn put the file where this
-# verifier reads it) and the staged forcing files with the staged inflow count and names.
 FORCED = {
     "output": {"nsave": "24", "out_dir": "'output'", "out_fn": "'output'"},
     "meteorology": {"meteo_fl": "'bcs/meteo.csv'"},
@@ -48,7 +44,7 @@ _GROUP_END = re.compile(r"[ \t]*/")
 _ASSIGNMENT = re.compile(r"([ \t]*)([A-Za-z_]\w*)[ \t]*=")
 
 
-def rerun_namelist(data: bytes) -> tuple[bytes, dict[str, str]]:
+def rerun_namelist(data: bytes, *, keep_cadence: bool = False) -> tuple[bytes, dict[str, str]]:
     """The delivered namelist's bytes with the forced keys set, and what they replaced.
 
     GLM 3.1.9 reads a namelist line by line: '&name' opens a group, a line starting with '/'
@@ -59,6 +55,9 @@ def rerun_namelist(data: bytes) -> tuple[bytes, dict[str, str]]:
     a missing group is appended. Every other byte, comments and non-UTF-8 bytes included, stays
     as delivered for GLM to read, or refuse, as it would in the agent's own run.
     """
+    overrides = {name: keys.copy() for name, keys in FORCED.items()}
+    if keep_cadence:
+        del overrides["output"]["nsave"]
     text = data.decode("latin-1")  # one character per byte, so the other bytes go back unchanged
     out: list[str] = []
     replaced: dict[str, str] = {}
@@ -74,7 +73,7 @@ def rerun_namelist(data: bytes) -> tuple[bytes, dict[str, str]]:
                 group, present, in_forced_value = match.group(1).lower(), set(), False
             out.append(line)
             continue
-        forced = FORCED.get(group, {})
+        forced = overrides.get(group, {})
         if _GROUP_END.match(line):
             for key, value in forced.items():
                 if key not in present:
@@ -101,7 +100,7 @@ def rerun_namelist(data: bytes) -> tuple[bytes, dict[str, str]]:
         seen.add(group)
     if out and not out[-1].endswith(("\n", "\r")):
         out.append("\n")
-    for name, forced in FORCED.items():
+    for name, forced in overrides.items():
         if name not in seen:
             out.append(f"&{name}\n")
             out.extend(f"   {key} = {value}\n" for key, value in forced.items())
@@ -279,6 +278,24 @@ class Profiles:
     ns: np.ndarray  # active layer count per time
     z: np.ndarray  # (time, layer) layer top heights above the bottom, float64, NaN where unused
     temp: np.ndarray  # (time, layer) temperatures, float64, NaN where unused
+    layout: dict
+
+    def __post_init__(self):
+        if not len(self.times) or self.times.hasnans or not self.times.is_monotonic_increasing or not self.times.is_unique:
+            raise OutputError("output times must be nonempty, finite and strictly increasing")
+        if self.z.ndim != 2 or self.z.shape != self.temp.shape or len(self.z) != len(self.times):
+            raise OutputError("z and temp must have the same time and layer dimensions")
+        if self.ns.shape != (len(self.times),) or not np.issubdtype(self.ns.dtype, np.integer):
+            raise OutputError("NS must contain one integer count per time")
+        if np.any(self.ns < 1) or np.any(self.ns > self.z.shape[1]):
+            raise OutputError("NS is outside the available layer range")
+        active = self.active_layers()
+        for name in ("z", "temp"):
+            if not np.all(np.isfinite(getattr(self, name)), where=active):
+                raise OutputError(f"missing or non-finite {name} in an active layer")
+
+    def active_layers(self) -> np.ndarray:
+        return np.arange(self.z.shape[1]) < self.ns[:, None]
 
 
 _UNITS = re.compile(r"^\s*hours\s+since\s+(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?)\s*$")
@@ -312,7 +329,11 @@ def _read_profiles_fd(fd: int) -> Profiles:
                 raise OutputError(f"time units {units!r} are not 'hours since <start>'")
             start = pd.Timestamp(match.group(1))
             hours = np.ma.filled(np.ma.asarray(nc.variables["time"][:], dtype=np.float64), np.nan)
-            ns = np.ma.filled(np.ma.asarray(nc.variables["NS"][:]), -1).astype(np.int64).reshape(-1)
+            if hours.ndim != 1 or not np.isfinite(hours).all():
+                raise OutputError("time is not a finite 1-D axis")
+            times = start + pd.to_timedelta(np.round(hours * 3600.0), unit="s")
+            ns = np.ma.filled(nc.variables["NS"][:], 0)
+            layout = {name: (var.dimensions, var.shape) for name, var in nc.variables.items()}
             arrays = {}
             for name in ("z", "temp"):
                 var = nc.variables[name]
@@ -324,20 +345,14 @@ def _read_profiles_fd(fd: int) -> Profiles:
         raise
     except Exception as exc:  # unreadable or malformed file: a scored failure, with the reason
         raise OutputError(f"cannot read it as NetCDF: {type(exc).__name__}: {exc}") from None
-    if hours.ndim != 1 or not np.isfinite(hours).all():
-        raise OutputError("time is not a finite 1-D axis")
-    if ns.size != hours.size:
-        raise OutputError("NS does not have one value per time")
-    times = start + pd.to_timedelta(np.round(hours * 3600.0), unit="s")
-    return Profiles(start, pd.DatetimeIndex(times), ns, arrays["z"], arrays["temp"])
+    return Profiles(start, pd.DatetimeIndex(times), ns, arrays["z"], arrays["temp"], layout)
 
 
 def simulated_table(p: Profiles) -> pd.DataFrame:
-    """v1.1's simulated profile table: for every time and unmasked layer, depth = 25 - z kept
+    """v1.1's simulated profile table: for every time and active layer, depth = 25 - z kept
     within [0, 25] and rounded to whole metres (half to even, as Python's round), then the
     mean temperature of the layers sharing a (time, depth)."""
-    keep = np.isfinite(p.z) & np.isfinite(p.temp)
-    ti, li = np.nonzero(keep)
+    ti, li = np.nonzero(p.active_layers())
     depth = LAKE_DEPTH - p.z[ti, li]
     inside = (depth >= 0) & (depth <= LAKE_DEPTH)
     table = pd.DataFrame({
@@ -367,29 +382,16 @@ def profile_rmse(sim: pd.DataFrame, obs: pd.DataFrame) -> tuple[float, int]:
 
 
 def compare(delivered: Profiles, rerun: Profiles) -> dict:
-    """Layer-by-layer agreement at the times both files hold."""
-    common, d_idx, r_idx = np.intersect1d(
-        delivered.times.asi8, rerun.times.asi8, assume_unique=False, return_indices=True
-    )
-    out = {"common_times": int(common.size)}
-    if common.size == 0:
-        return out
-    ns_d, ns_r = delivered.ns[d_idx], rerun.ns[r_idx]
-    out["layer_count_mismatches"] = int(np.count_nonzero(ns_d != ns_r))
-    width = min(delivered.z.shape[1], rerun.z.shape[1])
-    worst_t = worst_z = 0.0
-    active = np.arange(width)[None, :] < np.minimum(ns_d, ns_r)[:, None]
-    for name, worst in (("temp", "t"), ("z", "z")):
-        a = getattr(delivered, name)[d_idx, :width]
-        b = getattr(rerun, name)[r_idx, :width]
-        diff = np.abs(a - b)[active]
-        value = float(np.nanmax(diff)) if diff.size else 0.0
-        if np.isnan(diff).any():
-            value = math.inf
-        if worst == "t":
-            worst_t = value
-        else:
-            worst_z = value
-    out["max_temp_difference"] = worst_t
-    out["max_height_difference"] = worst_z
-    return out
+    """Compare complete profiles with GLM's own output at the submitted cadence."""
+    if delivered.start != rerun.start or not delivered.times.equals(rerun.times):
+        raise OutputError("time axis differs from the complete save schedule of glm3.nml")
+    if delivered.z.shape != rerun.z.shape or delivered.layout != rerun.layout:
+        raise OutputError("variable or dimension layout differs from GLM's output")
+    mismatches = int(np.count_nonzero(delivered.ns != rerun.ns))
+    result = {"common_times": len(rerun.times), "layer_count_mismatches": mismatches}
+    if not mismatches:
+        active = rerun.active_layers()
+        for name, label in (("temp", "temp"), ("z", "height")):
+            diff = np.abs(getattr(delivered, name)[active] - getattr(rerun, name)[active])
+            result[f"max_{label}_difference"] = float(diff.max())
+    return result

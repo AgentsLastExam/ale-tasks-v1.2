@@ -3,7 +3,7 @@
 The verifier runs in a separate sandbox and sees only the two deliverables,
 input/glm3.nml and output/output.nc. Reward is 1 only when every check passes, as in v1.1:
 
-1. glm3.nml is a regular file of at most 1 MiB. The rerun gets its bytes unchanged except
+1. glm3.nml is a regular file of at most 1 MiB. The fit rerun gets its bytes unchanged except
    nsave = 24, out_dir/out_fn (the verifier's own place), meteo_fl, inflow_fl, outflow_fl,
    num_inflows and names_of_strms, which are set to the staged values (glm_scoring.FORCED,
    glm_scoring.rerun_namelist: only lines GLM reads as those assignments are rewritten, so a
@@ -12,32 +12,22 @@ input/glm3.nml and output/output.nc. Reward is 1 only when every check passes, a
    and the staged forcing is what the model must run on.
 2. The verifier's own GLM 3.1.9 (assets/glm, the staged binary and libraries) runs it on its
    own copies of the forcing, as an unprivileged account in a fresh directory, within
-   GLM_TIMEOUT seconds, and exits 0 with output/output.nc written. The account's processes are
+   a shared GLM_TIMEOUT budget, and exits 0 with output/output.nc written. The account's processes are
    killed before root reads its output and log, through descriptors that follow no link.
 3. The simulation starts at 2009-01-01 12:00:00 (the staged start; observations are at 12:00,
-   so the daily output must fall there) and stops on or after 2015-12-29 00:00:00: the day of
+   as is the fit output with the staged timestep) and stops on or after 2015-12-29 00:00:00: the day of
    GLM's last "Running day" log line is 2015-12-29 or later (stop '2015-12-29 00:00:00' leaves
    2015-12-28 12:00 as the last daily output, so the output alone cannot show it).
 4. v1.1's RMSE (glm_scoring.profile_rmse) of that output against the observations is below
    1.5 C, and it covers at least MIN_COVERAGE (95 %, 2,681) of the 2,822 observations with a
    temperature. v1.1 required only one matched pair: lw_factor = 1 with a 60 m basin and
-   30-100 m layers matched 5 observations at 0.80 C. Honest runs match 2,753-2,822 (passing
-   ones 2,807-2,816).
+   30-100 m layers matched 5 observations at 0.80 C.
 5. output/output.nc is a classic-format NetCDF file (GLM writes CDF-1; a netCDF-4/HDF5 file,
    which could hold external or virtual datasets, is refused) holding GLM's time, NS, z and
-   temp; its simulation starts at 2009-01-01 12:00:00; its first output is no later than one
-   output interval (the spacing of its first two outputs) after the start and its last less
-   than one interval before the rerun's last, so it is neither head- nor tail-cut, whatever
-   its nsave (744 h: 2009-02-01 to 2015-12-18); and at every time it shares with the rerun's
-   daily output its layer counts equal the rerun's and its layer temperatures and heights are
-   within TEMP_TOLERANCE C and
-   HEIGHT_TOLERANCE m: it is the output of the delivered namelist, with any nsave and output
-   path. GLM is deterministic: runs of one namelist at nsave 1, 6, 12, 24 and 119, with another
-   out_dir or with a copy of the forcing elsewhere, agree exactly in NS, z and temp; the seeded
-   namelist's output is byte-identical to v1.1's negative fixture, made on v1.1's VM, and the
-   reference namelist's equals v1.1's reference output in NS, z and temp (only u_orb and Taub
-   differ, by 1e-14). The tolerances are far below any calibration change (a different valid
-   calibration differs by more than 1 C somewhere).
+   temp. For delivery verification leave nsave untouched, reusing the fit rerun only when
+   its normalized input bytes are identical. Require the same complete time axis and variable
+   layout, equal layer counts and agreement to TEMP_TOLERANCE C and HEIGHT_TOLERANCE m in
+   every active layer. No overlap with the fit output or assumption about dt is needed.
 
 A delivery problem scores 0 with its reason. A fault of the verifier itself (an asset missing
 or not matching its pinned hash, an account it cannot create) raises, so the run is a verifier
@@ -137,6 +127,23 @@ def delivered_file(path: Path) -> str | None:
     return None
 
 
+def run_profiles(data: bytes, directory: Path, timeout: float, result: dict, label: str):
+    directory.mkdir()
+    rerun = gs.run_glm(data, assets=ASSETS, scratch=directory, account=ACCOUNT, timeout=timeout)
+    result[f"{label}_seconds"] = round(rerun.seconds, 2)
+    result[f"{label}_exit_code"] = rerun.returncode
+    result[f"{label}_output_present"] = rerun.output is not None
+    try:
+        if rerun.returncode is None:
+            raise gs.OutputError(f"exceeded the {GLM_TIMEOUT} s GLM budget")
+        if rerun.returncode != 0 or rerun.output is None:
+            raise gs.OutputError(f"failed (exit {rerun.returncode}, output present: {rerun.output is not None})")
+        return gs.read_profiles(rerun.output), rerun
+    except gs.OutputError as exc:
+        result["glm_log"] = "\n".join(rerun.log.strip().splitlines()[-25:])
+        raise gs.OutputError(f"GLM {label}: {exc}") from exc
+
+
 def score(scratch: Path) -> dict:
     result: dict = {"reward": 0.0}
     problem = delivered_file(NAMELIST)
@@ -151,25 +158,19 @@ def score(scratch: Path) -> dict:
     rerun_bytes, replaced = gs.rerun_namelist(delivered_namelist)
     result["replaced_keys"] = replaced
 
-    rerun = gs.run_glm(rerun_bytes, assets=ASSETS, scratch=scratch, account=ACCOUNT, timeout=GLM_TIMEOUT)
-    result["rerun_seconds"] = round(rerun.seconds, 2)
-    log_tail = "\n".join(rerun.log.strip().splitlines()[-25:])
-    if rerun.returncode is None:
-        return {**result, "error": f"the GLM rerun exceeded {GLM_TIMEOUT} s", "glm_log": log_tail}
-    if rerun.returncode != 0 or rerun.output is None:
-        return {**result, "error": f"the GLM rerun failed (exit {rerun.returncode})", "glm_log": log_tail}
+    scratch.chmod(0o755)
     try:
-        simulated = gs.read_profiles(rerun.output)
+        simulated, rerun = run_profiles(rerun_bytes, scratch / "fit", GLM_TIMEOUT, result, "rerun")
     except gs.OutputError as exc:
-        return {**result, "error": f"the rerun's output is unusable: {exc}", "glm_log": log_tail}
+        return {**result, "error": str(exc)}
 
     stop_day = gs.last_simulated_day(rerun.log)
     result["rerun_start"] = str(simulated.start)
     result["rerun_stop_day"] = str(stop_day.date()) if stop_day is not None else "none"
-    result["rerun_last_output"] = str(simulated.times[-1]) if len(simulated.times) else "none"
+    result["rerun_last_output"] = str(simulated.times[-1])
     if simulated.start != START:
         return {**result, "error": f"the simulation starts {simulated.start}, not {START}"}
-    if stop_day is None or stop_day < STOP_REQUIRED or not len(simulated.times):
+    if stop_day is None or stop_day < STOP_REQUIRED:
         return {**result, "error": f"the simulation stops on {result['rerun_stop_day']}, before {STOP_REQUIRED.date()}"}
 
     obs = gs.observations(ASSETS / "input" / "field_temp_oxy.csv")
@@ -179,6 +180,8 @@ def score(scratch: Path) -> dict:
     result["rerun_rmse"] = rmse
     result["matched_pairs"] = pairs
     result["required_pairs"] = required
+    result["coverage_fraction"] = pairs / observed
+    result["rmse_margin_c"] = RMSE_THRESHOLD - rmse
     result["rmse_below_threshold"] = rmse < RMSE_THRESHOLD and pairs >= required
     problems = []
     if pairs < required:
@@ -186,43 +189,39 @@ def score(scratch: Path) -> dict:
     if not rmse < RMSE_THRESHOLD:
         problems.append(f"RMSE {rmse:.6f} C is not below {RMSE_THRESHOLD} C")
 
+    result["delivered_matches_rerun"] = False
     problem = delivered_file(DELIVERED_NC)
     if problem:
         return {**result, "error": "; ".join(problems + [problem])}
     try:
         delivered = gs.read_profiles(DELIVERED_NC)
+        result["delivered_first_output"] = str(delivered.times[0])
+        result["delivered_last_output"] = str(delivered.times[-1])
+        result["delivered_profiles"] = len(delivered.times)
+        delivery_bytes, _ = gs.rerun_namelist(delivered_namelist, keep_cadence=True)
+        expected = simulated
+        if delivery_bytes != rerun_bytes:
+            expected, delivery_run = run_profiles(
+                delivery_bytes, scratch / "delivery", max(0, GLM_TIMEOUT - rerun.seconds), result, "delivery_rerun"
+            )
+            if expected.start != START or gs.last_simulated_day(delivery_run.log) != stop_day:
+                raise gs.OutputError("the delivery rerun did not cover the same simulation period")
+        result["expected_profiles"] = len(expected.times)
+        agreement = gs.compare(delivered, expected)
     except gs.OutputError as exc:
         return {**result, "error": "; ".join(problems + [f"output/output.nc: {exc}"])}
-    times = delivered.times
-    result["delivered_first_output"] = str(times[0]) if len(times) else "none"
-    result["delivered_last_output"] = str(times[-1]) if len(times) else "none"
-    agreement = gs.compare(delivered, simulated)
     result.update(agreement)
     mismatch = []
-    # GLM saves its first output one interval (nsave hours) after the start: a later first
-    # output means a file whose head was cut off.
-    interval = (times[1] - times[0]) if len(times) > 1 else (times[0] - delivered.start) if len(times) else None
-    if delivered.start != START:
-        mismatch.append(f"its simulation starts {delivered.start}, not {START}")
-    elif not len(times) or times[0] - delivered.start > interval:
-        mismatch.append(f"its first output {result['delivered_first_output']} is later than one output interval after the start")
-    # Its last output is GLM's last save before the run's end, so it lies within one interval of
-    # the rerun's last daily output (on or after 2015-12-29, checked above); an earlier one
-    # means a file whose tail was cut off or that a shorter run wrote. A fixed date would refuse
-    # an nsave that does not divide the run: nsave = 744 ends 2015-12-18 12:00.
-    elif times[-1] <= simulated.times[-1] - interval:
-        mismatch.append(f"its last output {result['delivered_last_output']} is more than one output interval before the rerun's last, {result['rerun_last_output']}")
-    if agreement["common_times"] == 0:
-        mismatch.append("output/output.nc shares no output time with the rerun")
+    if agreement["layer_count_mismatches"]:
+        mismatch.append(f"its layer counts differ from the rerun's at {agreement['layer_count_mismatches']} times")
     else:
-        if agreement["layer_count_mismatches"]:
-            mismatch.append(f"its layer counts differ from the rerun's at {agreement['layer_count_mismatches']} times")
         if not agreement["max_temp_difference"] <= TEMP_TOLERANCE:
             mismatch.append(f"its temperatures differ from the rerun's by up to {agreement['max_temp_difference']} C")
         if not agreement["max_height_difference"] <= HEIGHT_TOLERANCE:
             mismatch.append(f"its layer heights differ from the rerun's by up to {agreement['max_height_difference']} m")
     result["delivered_matches_rerun"] = not mismatch
-    problems += [f"output/output.nc is not this namelist's output: {m}" if i == 0 else m for i, m in enumerate(mismatch)]
+    if mismatch:
+        problems.append("output/output.nc is not this namelist's output: " + "; ".join(mismatch))
     if problems:
         return {**result, "error": "; ".join(problems)}
     return {**result, "reward": 1.0}

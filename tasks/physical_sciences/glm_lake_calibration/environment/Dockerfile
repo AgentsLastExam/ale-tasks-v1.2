@@ -34,18 +34,20 @@ RUN apt-get update \
 # The v1.1 task directory: input/ (the seeded namelist, observations and forcing) and
 # software/ (GLM 3.1.9's binary, MD5 229bd7302c118f377cb54c28178424d7, with the NetCDF/HDF5
 # libraries it was built against, v1.1's glm wrapper, and the run wrapper rewritten to run in a
-# temporary directory), owned by the agent; the wrappers and the binary are executable
+# temporary directory); the wrappers and the binary are executable
 # (v1.1's August staging had dropped those bits). python_glm_env.sh, python_pkgs/,
 # requirements.txt and reference.7z are not staged.
 ARG BASE=/media/user/data/agenthle/physical_sciences/glm_lake_calibration/base
-COPY --chown=user:user assets/base/input/ ${BASE}/input/
-COPY --chown=user:user assets/base/software/ ${BASE}/software/
-COPY --chown=user:user glm run_glm_from_input.sh ${BASE}/software/
-RUN chmod -R u=rwX,go=rX ${BASE}/input ${BASE}/software \
+COPY assets/base/input/ ${BASE}/input/
+COPY assets/base/software/ ${BASE}/software/
+COPY glm run_glm_from_input.sh ${BASE}/software/
+RUN chown -R root:root ${BASE} \
+    && chmod -R u=rwX,go=rX ${BASE} \
     && chmod 0755 ${BASE}/software/glm ${BASE}/software/run_glm_from_input.sh ${BASE}/software/bin/glm.bin \
-    && install -d -o user -g user ${BASE}/output \
-    && chown user:user /media/user/data/agenthle /media/user/data/agenthle/physical_sciences \
-        /media/user/data/agenthle/physical_sciences/glm_lake_calibration ${BASE}
+    && chown user:user ${BASE}/input/glm3.nml \
+    && chgrp user ${BASE}/input \
+    && chmod 1775 ${BASE}/input \
+    && install -d -o user -g user ${BASE}/output
 
 COPY smoke_test.sh /tmp/smoke_test.sh
 RUN su user -s /bin/bash -c "HOME=/tmp/smoke-home bash /tmp/smoke_test.sh ${BASE}" \
