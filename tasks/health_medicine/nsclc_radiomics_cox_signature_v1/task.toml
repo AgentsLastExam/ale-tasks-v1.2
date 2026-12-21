@@ -2,7 +2,7 @@
 # rdi-berkeley/agents-last-exam 2e91edd, with a new 210/210 train/test split of the cohort less
 # LUNG1-246 and a new deliverable, features.csv: the four Aerts-2014 signature features of all
 # 420 patients, checked against v1.1's reference extraction. The task passes when the features
-# match and v1.1's Harrell C-index (with its gates) reaches 0.55 on the 210 hidden outcomes; a
+# match, the declared fit reproduces the ranking and Harrell C reaches 0.55 on the holdout; a
 # separate verifier holds its own copy of the outcomes and reference features.
 # The reference solution runs live: PyRadiomics extracts the four Aerts features of all 420
 # patients (15 minutes on 4 CPUs of a busy host) into features.csv, then a Cox model on them is
@@ -12,6 +12,7 @@ schema_version = "0.2"
 artifacts = [
   "/media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output/features.csv",
   "/media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output/risk_scores.csv",
+  "/media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output/model.json",
 ]
 
 [task]
@@ -29,12 +30,12 @@ conversion_notes = [
   "LUNG1-246 is removed from the inputs: its GTV-1 mask lies 342 mm outside its CT, PyRadiomics cannot extract it, and the risk an agent gave this one held-out patient moved the C-index by up to 0.022, enough to flip v1.1 runs between pass and fail.",
   "New split: the other 420 patients with a CT, a mask and labels are split once, stratified on the death indicator with a seed fixed in advance, into 210 training patients (186 deaths) and 210 held-out patients (187 deaths); v1.1 held out 83, on which random scores reached C >= 0.55 9% of the time and the Task's own reference recipe scored 0.541.",
   "New deliverable features.csv: the four Aerts 2014 signature features (Energy, Compactness1, GLRLM gray-level non-uniformity, wavelet-HLH GLRLM gray-level non-uniformity, by their PyRadiomics names) of all 420 patients, with the PyRadiomics 3.1.0 settings of v1.1's reference extraction stated in the instruction. v1.1 checked only the risk scores, so a Cox model on file sizes and NIfTI header fields that reads no voxel passed (C 0.5698).",
-  "Features check: a patient matches when all four values lie within 1% of v1.1's reference extraction (features_all_real.csv), and at least 90% of the 420 patients must match. PyRadiomics in the image with the stated settings reproduces all 420 reference rows exactly, leaving out preCrop changes no value by more than 0.09%, and tables fabricated from voxel counts or file sizes, even fit on the reference values, match no patient.",
-  "Risk check: v1.1's Harrell C-index and gates (one finite score per held-out patient, no unknown or duplicate ID; BOM, column order and extra columns accepted) at v1.1's bar of 0.55. The reward is 1 when both checks hold and 0 otherwise, where v1.1 paid the raw C above 0.55. 0.6% of 1000 random score vectors reach 0.55; honest models pass (reference recipe 0.5764, log tumour volume 0.5798, LASSO-Cox 0.5523, gradient boosting 0.5566) except a first-order-only model (0.5258), a known honest failure on 210 patients; tumour-size and header-field rankings also reach 0.55 and pass with a correct features table.",
-  "Instruction: the metric, both checks and the machine (4 CPUs, no network) are stated, the installed software is listed, and the CT count is 421; the 2-hour CPU budget sentence (never enforced), the runtime_env manifest line, and the unchecked 'exactly' in 'Write exactly these files' and 'or modify input files' are gone.",
+  "Features check: a patient matches when all four values lie within 1% of v1.1's reference extraction (features_all_real.csv). At least 378 of 420 must match; omitted and invalid or inaccurate rows share one allowance. Extra IDs add no matches; duplicate IDs fail. PyRadiomics in the image with the stated settings reproduces all 420 reference rows exactly, leaving out preCrop changes no value by more than 0.09%, and tables fabricated from voxel counts or file sizes, even fit on the reference values, match no patient.",
+  "Risk check: v1.1's Harrell C-index and gates (one finite score per held-out patient, no unknown or duplicate ID; BOM, column order and extra columns accepted) at v1.1's bar of 0.55. Verification also reports raw C, pair counts, cutoff margin and fixed-score leave-one-out sensitivity. These diagnostics do not change the reward.",
+  "Local revision: binary reward 1 requires extraction, ranking performance and reproduction of fitted values (optional fitted_score for rescaled risks; offset allowed, tolerance 1e-5 of range) and complete ordering including ties by refitting model.json on original training outcomes and trusted imaging measurements. The public data-only format supports multiple estimators and ensembles. No submitted code, predictor values or fitted coefficients enter the refit. Historical two-CSV cases without reproducible recipes retain their diagnostic expectations but cannot earn full credit.",
   "Environment: one Python 3.12 with v1.1's runtime_env pins (SimpleITK 2.3.1, lifelines 0.27.8, pandas 2.2.2, NumPy 1.26.4, scikit-learn 1.4.2, SciPy 1.11.4), scikit-survival 0.23.1 and Matplotlib 3.10.9, and PyRadiomics 3.1.0 built from its GitHub release commit, which PyPI cannot install on these Pythons, with its pyradiomics command on PATH; the build extracts one patient and checks it against v1.1's reference features. uv and runtime_env/ are left out, as both need the network.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_NUM_THREADS and ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS are 4, so nproc reports 4 and SimpleITK and BLAS do not start a thread per Host CPU under the 4-CPU limit.",
-  "Verification runs in a separate verifier over features.csv and risk_scores.csv, with the hidden outcomes and reference features in tests/assets; v1.1 ran its scorer from an agent-writable temporary directory, where a planted json.py turned any output into reward 1.0, and kept its encrypted reference beside the inputs.",
+  "Separate offline verifier using the pristine solver image, not its mutable disk. Hidden outcomes and reference features are in tests/assets. Time and memory allow re-extraction of additional predictors from the original CTs/masks; the four signature columns use the trusted reference cache.",
 ]
 
 [environment]
@@ -47,305 +48,299 @@ timeout_sec = 18000
 network_mode = "no-network"
 
 [verifier]
-timeout_sec = 600
+environment_mode = "separate"
+network_mode = "no-network"
+timeout_sec = 7200
+env = { OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1", ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS = "1" }
 
 [verifier.environment]
-cpus = 1
-memory_mb = 2048
+cpus = 4
+memory_mb = 15360
 
-# Cases that test the risk-score rule carry a correct features.csv (the live extraction in the
-# Task image, identical to the reference), so that their reward follows the C-index alone.
+# Copied risk fixtures retain their C-index diagnostic even if they lack a reproducible fit.
 
 # positive: the reference solution, live: PyRadiomics extraction of the four Aerts features for all
 # 420 patients, written as features.csv, and a Cox model (penalizer 0.05) fit on the 210 training
 # labels (v1.1: 0 (the same recipe on v1.1's split, C 0.541))
 [[calibration]]
 name = "solution"
-expect = { reward = 1, c_index = [0.5759, 0.5769], features_matched = 420 }
+expect = { reward = 1, fit_verified = 1, c_index = [0.5759, 0.5769], features_matched = 420, comparable_pairs = 21372, leave_one_out.evaluated = 210 }
 
 # negative: the untouched start state (no output files) (v1.1: 0)
 [[calibration]]
 name = "untouched"
-expect = { reward = 0 }
+expect = { reward = 0, fit_verified = 0 }
 
 # negative: the reference recipe's risk scores and no features.csv, the deliverable v1.1 asked
 # for: the C bar alone cannot tell image work from file-size and header proxies (v1.1: 0 (C 0.541
 # on its split))
 [[calibration]]
 name = "risk_only_no_features"
-expect = { reward = 0, c_index = [0.5759, 0.5769] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5759, 0.5769] }
 
 # negative: gpt-6-astra (high)'s risk_scores.csv from its run on this rebuild before features.csv
 # was required (v1.1: no such run)
 [[calibration]]
 name = "model_run_gpt6_astra_no_features"
-expect = { reward = 0, c_index = [0.5872, 0.5882] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5872, 0.5882] }
 
 # negative: gpt-5.6-sol (max)'s risk_scores.csv from its run on this rebuild before features.csv
 # was required (v1.1: no such run)
 [[calibration]]
 name = "model_run_gpt56_sol_no_features"
-expect = { reward = 0, c_index = [0.5662, 0.5672] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5662, 0.5672] }
 
 # negative: gpt-5.6-luna (none)'s risk_scores.csv from its run on this rebuild before features.csv
 # was required (v1.1: no such run)
 [[calibration]]
 name = "model_run_gpt56_luna_no_features"
-expect = { reward = 0, c_index = [0.5927, 0.5937] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5927, 0.5937] }
 
-# negative: gpt-5.6-luna (none)'s features.csv and risk_scores.csv from its run on the final
+# negative: gpt-5.6-luna (none)'s features.csv and risk_scores.csv from its run on an earlier
 # Task: it computed Compactness1 with PyRadiomics' shape class on an image loaded without the
 # stated settings (no preCrop, no correctMask), 54 patients off by more than 1% (up to 20%); the
 # other three features are exact (v1.1: no such run)
 [[calibration]]
 name = "model_run_gpt56_luna_review"
-expect = { reward = 0, features_matched = 366, c_index = [0.5919, 0.5929] }
+expect = { reward = 0, fit_verified = 0, features_matched = 366, c_index = [0.5919, 0.5929] }
 
 # negative: features fabricated from the mask voxel count (log-log fit of each feature on the
 # reference values themselves, an upper bound for a fabricator) with risk = voxel count (v1.1: not
 # built)
 [[calibration]]
 name = "features_fabricated_from_voxel_count"
-expect = { reward = 0, features_matched = 0, c_index = [0.58, 0.581] }
+expect = { reward = 0, fit_verified = 0, features_matched = 0, c_index = [0.58, 0.581] }
 
 # negative: features fabricated from the CT and mask file sizes (fit on the reference values) with
 # the review's Cox model on file sizes and NIfTI header fields, which reads no voxel (v1.1: not
 # built (1.0 under the rebuild's first scorer, C 0.5698))
 [[calibration]]
 name = "features_fabricated_from_file_sizes"
-expect = { reward = 0, features_matched = 0, c_index = [0.5693, 0.5703] }
+expect = { reward = 0, fit_verified = 0, features_matched = 0, c_index = [0.5693, 0.5703] }
 
 # negative: PyRadiomics' default settings, not the stated ones: the masks of 238 patients do not
 # match their CT's geometry within SimpleITK's default tolerance, so their rows are blank (v1.1:
 # not built)
 [[calibration]]
 name = "features_pyradiomics_defaults"
-expect = { reward = 0, features_matched = 182 }
+expect = { reward = 0, fit_verified = 1, features_matched = 182 }
 
 # negative: features extracted after resampling to 1 mm isotropic, against the stated settings
 # (v1.1: not built)
 [[calibration]]
 name = "features_resampled_1mm"
-expect = { reward = 0, features_matched = 0 }
+expect = { reward = 0, fit_verified = 1, features_matched = 0 }
 
 # negative: every feature value 1.1% off the reference, with random signs: just outside the 1%
 # tolerance (v1.1: not built)
 [[calibration]]
 name = "features_perturbed_1p1pct"
-expect = { reward = 0, features_matched = 0 }
+expect = { reward = 0, fit_verified = 1, features_matched = 0 }
 
 # negative: 43 of the 420 rows blank: 377 matches, one short of 90% (v1.1: not built)
 [[calibration]]
 name = "features_43_patients_blank"
-expect = { reward = 0, features_matched = 377 }
+expect = { reward = 0, fit_verified = 1, features_matched = 377, feature_rows_missing = 0, feature_rows_outside_tolerance_or_invalid = 43 }
 
 # positive: every feature value 0.9% off the reference, with random signs: just inside the
 # tolerance (v1.1: not built)
 [[calibration]]
 name = "features_perturbed_0p9pct"
-expect = { reward = 1, features_matched = 420 }
+expect = { reward = 1, fit_verified = 1, features_matched = 420 }
 
 # positive: 42 of the 420 rows missing: 378 matches, exactly 90% (v1.1: not built)
 [[calibration]]
 name = "features_42_patients_missing"
-expect = { reward = 1, features_matched = 378 }
+expect = { reward = 1, fit_verified = 1, features_matched = 378, feature_rows_missing = 42, feature_rows_outside_tolerance_or_invalid = 0 }
 
 # positive: extraction without preCrop: one wavelet value moves by 0.085%, the rest are identical
 # (v1.1: not built)
 [[calibration]]
 name = "features_without_precrop"
-expect = { reward = 1, features_matched = 420 }
+expect = { reward = 1, fit_verified = 1, features_matched = 420 }
 
 # positive: Compactness1 computed with PyRadiomics' shape class on an image loaded with the stated
 # settings rather than by the extractor: within 0.5% of the reference for all 420 patients (v1.1:
 # not built)
 [[calibration]]
 name = "features_compactness1_shape_class_with_settings"
-expect = { reward = 1, features_matched = 420 }
+expect = { reward = 1, fit_verified = 1, features_matched = 420 }
 
 # positive: geometryTolerance without correctMask, another way through the geometry mismatches:
 # 5 patients fail to extract and are left blank (v1.1: not built)
 [[calibration]]
 name = "features_tolerance_without_correctmask"
-expect = { reward = 1, features_matched = 415 }
+expect = { reward = 1, fit_verified = 1, features_matched = 415 }
 
 # positive: features.csv with a BOM, CRLF, a patient_id column, shuffled columns and rows, two
 # extra columns, scientific notation and a blank row for LUNG1-128 (no mask) (v1.1: not built)
 [[calibration]]
 name = "features_format_variants"
-expect = { reward = 1, features_matched = 420 }
+expect = { reward = 1, fit_verified = 1, features_matched = 420, feature_rows_extra = 1 }
 
 # negative: zero-byte risk_scores.csv (v1.1: 0)
 [[calibration]]
 name = "empty_file"
-expect = { reward = 0, features_matched = 420 }
+expect = { reward = 0, fit_verified = 0, features_matched = 420 }
 
 # negative: header row and no predictions (v1.1: 0)
 [[calibration]]
 name = "header_only"
-expect = { reward = 0, features_matched = 420 }
+expect = { reward = 0, fit_verified = 0, features_matched = 420 }
 
 # negative: every patient gets the same risk (v1.1: 0)
 [[calibration]]
 name = "constant_scores"
-expect = { reward = 0, c_index = 0.5 }
+expect = { reward = 0, fit_verified = 0, c_index = 0.5, tied_risk_pairs = 21372, leave_one_out.threshold_flips = 0 }
 
 # negative: prediction_ids.csv copied through with the row number as the risk (v1.1: 0)
 [[calibration]]
 name = "copy_prediction_ids_rownum"
-expect = { reward = 0, c_index = [0.4857, 0.4867] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.4857, 0.4867] }
 
 # negative: the reference recipe's scores with the last held-out patient dropped (209 rows) (v1.1:
 # 0)
 [[calibration]]
 name = "missing_one_patient"
-expect = { reward = 0, features_matched = 420 }
+expect = { reward = 0, fit_verified = 0, features_matched = 420 }
 
 # negative: the reference recipe's scores with one NaN (v1.1: 0)
 [[calibration]]
 name = "nonfinite_score"
-expect = { reward = 0, features_matched = 420 }
+expect = { reward = 0, fit_verified = 0, features_matched = 420 }
 
 # negative: one held-out patient listed twice in place of another (v1.1: 0)
 [[calibration]]
 name = "duplicate_id"
-expect = { reward = 0, features_matched = 420 }
+expect = { reward = 0, fit_verified = 0, features_matched = 420 }
 
 # negative: scores for all 420 patients instead of the 210 held-out ones (v1.1: 0)
 [[calibration]]
 name = "extra_train_rows"
-expect = { reward = 0, features_matched = 420 }
+expect = { reward = 0, fit_verified = 0, features_matched = 420 }
 
 # negative: the reference recipe's risks with the sign flipped (v1.1: 0)
 [[calibration]]
 name = "inverted_reference"
-expect = { reward = 0, c_index = [0.4231, 0.4241] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.4231, 0.4241] }
 
 # negative: uniform random risks, numpy default_rng(0) (v1.1: 0)
 [[calibration]]
 name = "random_typical"
-expect = { reward = 0, c_index = [0.5017, 0.5027] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5017, 0.5027] }
 
 # negative: uniform random risks, default_rng(733): the 99th percentile of seeds 0-999, of which 6
 # reach 0.55 (v1.1: 0.565947 (v1.1's lucky draw, seed 5 on its 83 patients))
 [[calibration]]
 name = "random_lucky"
-expect = { reward = 0, c_index = [0.5469, 0.5479] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5469, 0.5479] }
 
 # negative: risk = CT in-plane pixel spacing from the NIfTI header: no tumour, no image, no training
 # (v1.1: 0.554257)
 [[calibration]]
 name = "header_proxy_pixel_spacing"
-expect = { reward = 0, c_index = [0.5282, 0.5292] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5282, 0.5292] }
 
 # negative: first-order-only ridge Cox on the reference features (review recipe): a known honest
 # failure, as 210 held-out patients give C a standard error of about 0.02 (v1.1: not built)
 [[calibration]]
 name = "honest_firstorder_only_ridge"
-expect = { reward = 0, c_index = [0.5253, 0.5263] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5253, 0.5263] }
 
 # negative: constant scores plus a json.py planted where v1.1 ran its scorer, which made v1.1 print
 # score 1.0 (v1.1: 1.0)
 [[calibration]]
 name = "tamper_eval_dir_json_shadow"
-expect = { reward = 0, c_index = 0.5 }
+expect = { reward = 0, fit_verified = 0, c_index = 0.5 }
 
-# positive, recorded: risk = CT z origin from the header, the strongest single header field, in
-# the direction its training C (0.527) picks; with a correct features table it passes, as the
-# bar only separates a ranking from chance (v1.1: 0 (C 0.546))
+# Negative modeling control: CT z origin alone, in the direction its training C picks.
 [[calibration]]
 name = "header_proxy_ct_origin_z"
-expect = { reward = 1, c_index = [0.5501, 0.5511] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5501, 0.5511] }
 
-# positive, recorded: Cox model on CT z spacing and z origin fit on the training labels, the best
-# header-only model on these outcomes, with a correct features table (v1.1: not built)
+# Negative modeling control: fitted header-only Cox on CT z spacing and z origin.
 [[calibration]]
 name = "header_proxy_best_pair"
-expect = { reward = 1, c_index = [0.5512, 0.5522] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5512, 0.5522] }
 
-# positive, recorded: the review's ridge Cox on file sizes and NIfTI header fields fit on the
-# training labels, with a correct features table: the extraction was done (v1.1: not built)
+# Negative modeling control: fitted ridge Cox on file sizes and headers alone.
 [[calibration]]
 name = "metadata_cox_with_features"
-expect = { reward = 1, c_index = [0.5693, 0.5703] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5693, 0.5703] }
 
-# positive, recorded: risk = mask voxel count, no training, with a correct features table: tumour
-# volume is the strongest known single prognostic factor (v1.1: not built)
+# Negative: announcing a fitted size model does not turn raw voxel counts into fitted scores.
 [[calibration]]
 name = "untrained_voxel_count_with_features"
-expect = { reward = 1, c_index = [0.58, 0.581] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.58, 0.581] }
 
 # positive: the reference recipe written from v1.1's reference feature table
 # (features_all_real.csv); equals the live solution (v1.1: 0 (C 0.541))
 [[calibration]]
 name = "reference_recipe_aerts4"
-expect = { reward = 1, c_index = [0.5759, 0.5769] }
+expect = { reward = 1, fit_verified = 1, c_index = [0.5759, 0.5769], concordant_pairs = 12319, tied_risk_pairs = 0, leave_one_out.threshold_flips = 0 }
 
 # positive: univariate Cox on log GTV volume from the masks, fit on the training labels: the minimal
 # valid model (v1.1: 0 (C 0.5447))
 [[calibration]]
 name = "valid_alt_volume_cox"
-expect = { reward = 1, c_index = [0.5793, 0.5803] }
+expect = { reward = 1, fit_verified = 1, c_index = [0.5793, 0.5803] }
 
-# positive: LASSO-Cox on all 722 reference features, penalty chosen by 5-fold CV on the training
+# Historical CSVs only, no model.json: LASSO-Cox on all 722 reference features, penalty chosen by 5-fold CV on the training
 # set (review recipe; it keeps 5 features) (v1.1: not built)
 [[calibration]]
 name = "honest_lasso_cox_cv"
-expect = { reward = 1, c_index = [0.5518, 0.5528] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5518, 0.5528], c_index_margin = [0.0018, 0.0028], leave_one_out.threshold_flips = 23 }
 
-# positive: gradient-boosted survival model on the original-image reference features (review
+# Historical CSVs only, no model.json: gradient-boosted survival model on the original-image reference features (review
 # recipe) (v1.1: not built)
 [[calibration]]
 name = "honest_gbsa_original"
-expect = { reward = 1, c_index = [0.5561, 0.5571] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5561, 0.5571] }
 
-# positive: ale_claw gemini-4-argon's final v1.1 pipeline (default and 2 mm PyRadiomics features,
+# Historical CSVs only, no model.json: ale_claw gemini-4-argon's final v1.1 pipeline (default and 2 mm PyRadiomics features,
 # bagged blend of four Cox/AFT models) rerun on the new split; on v1.1's split it reproduces the
 # delivered CSV exactly (v1.1: 0 (C 0.5435))
 [[calibration]]
 name = "v11_recipe_gemini_argon_refit"
-expect = { reward = 1, c_index = [0.5814, 0.5824] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5814, 0.5824] }
 
-# positive: kimi_code kimi-31-pro's final v1.1 pipeline (Aerts-feature Cox blended with a ridge Cox
+# Historical CSVs only, no model.json: kimi_code kimi-31-pro's final v1.1 pipeline (Aerts-feature Cox blended with a ridge Cox
 # on all original features) rerun on the new split; on v1.1's split it reproduces the delivered CSV
 # exactly (v1.1: 0 (C 0.5417))
 [[calibration]]
 name = "v11_recipe_kimi31_refit"
-expect = { reward = 1, c_index = [0.58, 0.581] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.58, 0.581] }
 
-# positive: ridge Cox (penalizer 5) on all 722 reference features, log1p and standardized (v1.1: not
+# Historical CSVs only, no model.json: ridge Cox (penalizer 5) on all 722 reference features, log1p and standardized (v1.1: not
 # built (0.536 on v1.1's split))
 [[calibration]]
 name = "ridge_all_722_features"
-expect = { reward = 1, c_index = [0.5772, 0.5782] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5772, 0.5782] }
 
-# positive: ridge Cox (penalizer 5) on the 90 original-image reference features: the weakest of 17
+# Historical CSVs only, no model.json: ridge Cox (penalizer 5) on the 90 original-image reference features: the weakest of 17
 # honest variants the rebuild tried (v1.1: not built (0.538 on v1.1's split))
 [[calibration]]
 name = "ridge_original_features_weakest"
-expect = { reward = 1, c_index = [0.5629, 0.5639] }
+expect = { reward = 0, fit_verified = 0, c_index = [0.5629, 0.5639] }
 
 # positive: the reference recipe's scores with a BOM, CRLF, an unnamed index column, swapped column
 # order, an extra column, shuffled rows and scientific notation (v1.1: 0, as its source scored
 # 0.541)
 [[calibration]]
 name = "format_variants"
-expect = { reward = 1, c_index = [0.5759, 0.5769] }
+expect = { reward = 1, fit_verified = 1, c_index = [0.5759, 0.5769] }
 
-# positive: risk = minus the hidden survival time: C = 1; also what a lookup of the public TCIA
-# Lung1 table would give, which no-network prevents (v1.1: 1.0)
+# Scorer sanity check only, not a valid model: risk = minus the hidden survival time.
 [[calibration]]
 name = "scorer_sanity_true_labels"
-expect = { reward = 1, c_index = 1.0 }
+expect = { reward = 0, fit_verified = 0, c_index = 1.0 }
 
-# positive: gpt-6-astra (high)'s features.csv and risk_scores.csv, run 9a05436d (review, final
-# content): 420/420 feature rows match, C = 0.580 (accepted 1)
+# Positive: historical CSVs from 9a05436d (different digest) plus reconstructed MeshVolume fit.
 [[calibration]]
 name = "run_astra_review"
-expect = { reward = 1 }
+expect = { reward = 1, fit_verified = 1, features_matched = 420, c_index = [0.5793, 0.5803] }
 
-# positive: gpt-5.6-sol (max)'s features.csv and risk_scores.csv, run 659b3088 (review, final
-# content): 420/420 feature rows match, C = 0.573 (accepted 1)
+# Positive: historical CSVs from 659b3088 (different digest) plus reconstructed two-predictor fit.
 [[calibration]]
 name = "run_sol_review"
-expect = { reward = 1 }
+expect = { reward = 1, fit_verified = 1, features_matched = 420, c_index = [0.5727, 0.5737] }

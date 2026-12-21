@@ -10,3 +10,4 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+printf '%s\n' '{"models":[{"estimator":"residual_ridge","features":["mask_voxel_count"],"transform":"log"}]}' > /media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output/model.json

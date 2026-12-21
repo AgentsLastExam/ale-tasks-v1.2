@@ -10,3 +10,4 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+printf '%s\n' '{"models":[{"features":["original_firstorder_Energy","original_shape_Compactness1","original_glrlm_GrayLevelNonUniformity","wavelet-HLH_glrlm_GrayLevelNonUniformity"],"transform":"log1p","estimator":"cox","penalty":0.05}]}' > /media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output/model.json
