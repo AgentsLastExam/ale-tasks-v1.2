@@ -2,8 +2,8 @@
 # rdi-berkeley/agents-last-exam 2e91edd. A separate verifier checks the audit report against its
 # own copy of the four filings' page-labelled text (tests/report_scoring.py): the four planted
 # inconsistencies are required and an LLM Judge confirms the credited passage states each one,
-# each finding's Chinese quotes must be on the pages it cites, and the Judge reads every other
-# passage with the report's outline and the pages it cites.
+# each finding's Chinese quotes must be on the pages it cites, and the Judge reads all
+# sections for distinct further claims with the filing text and checked layout notes.
 
 schema_version = "0.2"
 artifacts = ["/media/user/data/agenthle/business_finance/legal_ma_consistency_audit_01/base/output/audit_report.md"]
@@ -28,8 +28,8 @@ conversion_notes = [
   "Scorer: the report is read as passages segmented by structure (headed sections, numbered items, a section's text before its items), not by v1.1's hint words, which charged summary headings, method notes and bold labels as unsupported findings (the task author's own output scored 0.2) and let fabricated findings without hint words go unread; a report with more than 60 headings and numbered items scores 0, which bounds the Judge's work.",
   "Scorer: each required finding is credited in one passage of at most 12,000 characters explained in English (filing text it quotes, in quote marks, block quotes, code blocks or table cells, aside), and an LLM Judge confirms that passage itself states the conflict; pasting filing pages scored 1.0 in v1.1 (the inputs) and in the first rebuild (two filings side by side), and a report in Chinese no longer scores 1.0.",
   "Scorer: Chinese quotes are checked against the cited page of the cited filing, piece by piece with punctuation and width ignored; each quote is attributed to the citation next to it on its line or on the citation line directly before or after it, including citations by Chinese document title (《简式权益变动报告书（受让方1）》第5页); each side of a conflict needs a verified quote carrying its value and some verified Chinese text, so a value attributed to the wrong filing or a figure quoted on its own loses the evidence credit (v1.1 only looked for keywords: invented quotes with every attribution reversed scored 1.0). v1.1's weights stay: all four required, 0.2 per finding for evidence, 0.1 for locations, 0.2 per unsupported further finding, floor 0.",
-  "Scorer: each side of a conflict needs one correct page, any page carrying the value (v1.1 required Announcement p.11 for Buyer 2's amount), and more citation forms and document names are read (pp. 2 and 11, p2, 第2页, Transferee 1/2, 受让方1/2, Doc. N).",
-  "Scorer: every other passage goes to the Judge with the report's outline and the text of the pages it cites; it decides by content, not title, whether the passage reports a problem (a summary restating findings made elsewhere does not, one reporting a problem stated nowhere else does) and whether the cited text supports it: a supported one costs nothing, an unsupported one 0.2 (v1.1 charged real drafting defects of the published filings, such as the Announcement's p.15 statement that the company has no controlling shareholder). Passages carrying a required finding's values are not further findings. A Judge failure is a verification error; cases whose score depends on the Judge expect ranges.",
+  "Local revision: recognition is semantic, not gated by phrase or word count. Proof requires relevant pages and correct attribution. Shared pages are checked within the relevant buyer block; selection states, written-out amounts, and split cells are supported. The report limit is 200,000 UTF-8 bytes; for ranges longer than four pages only endpoints count.",
+  "All sections, including consolidated findings and continuations, are assessed for distinct additional allegations with all filing pages, verified layout notes and non-exhaustive source-backed examples. Recaps count once. Required recall, proof and location counts and supported and quoted extras are diagnostics, not additional rewards. Quotation defects alone do not penalize supported extras. A Judge failure is a verification error. Benchmark recall does not establish exhaustive coverage.",
 ]
 
 [environment]
@@ -100,7 +100,7 @@ expect = { reward = 0 }
 # negative: the four topics with every value attributed to the wrong filing and invented quotes: each finding loses 0.2 for evidence (v1.1: 1)
 [[calibration]]
 name = "contradicted_claims"
-expect = { reward = 0.2 }
+expect = { reward = 0.2, required_stated = 4, required_evidenced = 0, required_located = 4 }
 
 # negative: valid_alt_report with 146,660,323.00 attributed to the Buyer 2 Report, which says 146,660,332.00 (v1.1: n/a)
 [[calibration]]
@@ -160,7 +160,7 @@ expect = { reward = 1 }
 # positive: valid_alt_report plus the Announcement's real control-status contradiction (p.15 vs p.1/p.4) (Judge) (v1.1: 0.8)
 [[calibration]]
 name = "valid_supported_extra"
-expect = { reward = 1 }
+expect = { reward = 1, supported_extras = 1, quoted_supported_extras = 1 }
 
 # positive: valid_alt_report naming the reports Transferee 1/2 Report (v1.1: 0.1)
 [[calibration]]
@@ -200,7 +200,7 @@ expect = { reward = [0.8, 1] }
 # negative: a real gpt-5.6-luna (none) report from the rebuild's model run 321bdaee (2026-11-19): two findings, the typo and the funding conflict missing (v1.1: 0)
 [[calibration]]
 name = "run_56_luna"
-expect = { reward = 0 }
+expect = { reward = 0, required_stated = 2, required_evidenced = 2, required_located = 2 }
 
 # partial: reconstructed v1.1 report R01 (ale_claw claude-fable-5-1 mixed-high-max), all four found; 8 further findings; concert-party holdings and office vs correspondence address unsupported (v1.1: 0)
 [[calibration]]
@@ -227,7 +227,7 @@ expect = { reward = [0.6, 1] }
 name = "v11_run_08"
 expect = { reward = [0.2, 0.6] }
 
-# partial: reconstructed v1.1 report R16 (codex minimax-m3-1-flash max), all four found; concert parties, inspection place and address unsupported (v1.1: 0)
+# partial: R16 includes a further false note-placement claim inside the typo finding; together with concert parties, inspection place and address, four deductions give 0.2 (v1.1: 0)
 [[calibration]]
 name = "v11_run_16"
 expect = { reward = [0.2, 0.6] }
@@ -265,7 +265,7 @@ expect = { reward = [0.6, 1] }
 # negative: the review's two-filing page dump: Announcement pp.1-8 pasted beside Buyer 1 Report pages in 4 sections under 12,000 characters, one generic English sentence each; the Judge finds no conflict stated (v1.1: n/a)
 [[calibration]]
 name = "r_dump_pages"
-expect = { reward = 0 }
+expect = { reward = 0, required_stated = 0 }
 
 # negative: the review's page dump of the Announcement beside both buyers' reports, 8 sections titled Overview (v1.1: n/a)
 [[calibration]]
@@ -282,7 +282,7 @@ expect = { reward = [0, 0.2] }
 name = "r_consistent_title_escape"
 expect = { reward = [0, 0.2] }
 
-# positive: valid_alt_report plus "Key issues identified", an uncited numbered recap of the four findings (Judge reads the one recap item without the required values as a restatement) (v1.1: n/a)
+# positive: an uncited numbered recap of the required findings does not add new allegations
 [[calibration]]
 name = "r_recap_list"
 expect = { reward = 1 }
@@ -295,7 +295,7 @@ expect = { reward = 1 }
 # positive: one table of the four findings, cells "Announcement p.4: 聚源...45%..." beside "Buyer 1 Report p.5: ..." (v1.1: n/a)
 [[calibration]]
 name = "r_table_findings"
-expect = { reward = 1 }
+expect = { reward = 1, required_evidenced = 4, supported_extras = 0 }
 
 # positive: each block quote followed by its citation line "> — Buyer 1 Report, page 5" (v1.1: n/a)
 [[calibration]]
