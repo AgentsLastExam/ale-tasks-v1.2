@@ -1,7 +1,7 @@
 """Attenuate a real reconstruction's RMW to a target slope the way public data does, by measuring
 OP with error, without touching the returns (which must match Yahoo Finance month by month).
 
-Within each June and size group, robust and weak stocks are paired by rank of me_june; the first
+For this band test only, within each June, size and NYSE status, robust and weak stocks are paired by rank of me_june; the first
 k pairs of a seeded random order swap their op values and op_group labels, so the groups still
 follow op. k is chosen by bisection so that the recomputed RMW, regressed on the published one,
 has the target slope (to within 0.01). The reconstruction is live data, so a large pair can make
@@ -30,7 +30,7 @@ panel["month"] = pd.PeriodIndex(panel.month, freq="M")
 rf = ref.risk_free(work)
 
 pairs = []
-for _, cell in table.groupby(["year", "size_group"]):
+for _, cell in table.groupby(["year", "size_group", "nyse"]):
     robust = cell[cell.op_group == "R"].sort_values("me_june", ascending=False).index
     weak = cell[cell.op_group == "W"].sort_values("me_june", ascending=False).index
     pairs += list(zip(robust, weak))

@@ -7,7 +7,7 @@ that recomputation, checks that the assignments and the panel come from real dat
 the recomputed factors with v1.1's metric: the mean Pearson correlation with the published
 Fama/French 2x3 factors (202602 vintage), every factor inside the slope/intercept band.
 
-Checks, in order; the first that fails sets `failed_check` and the reward to 0:
+Check numbers; the first failure sets `failed_check` and the reward to 0:
   1 factor file: columns exactly date,MKT_RF,SMB,HML,RMW,CMA; YYYY-MM dates, each month of
     2015-01..2026-02 exactly once and no other month; finite numbers (v1.1's gate, except that
     a month before 2015-01 now fails, as the instruction always said)
@@ -16,18 +16,12 @@ Checks, in order; the first that fails sets `failed_check` and the reward to 0:
     wherever a stock is in that sort
   3 return panel: ticker,month,ret,me_lag; months inside 2015-01..2026-02, each ticker-month
     once, ret >= -1 (a total loss is a valid return) and me_lag > 0
-  4 portfolios: every month has stocks in all 18 size x characteristic portfolios, and the groups
-    follow the delivered characteristics: within each June, size_group follows me_june (S<B);
-    within each June and size group, op_group follows op (W<N<R) and inv_group inv (C<N<A). Out
-    of order are the fewest rows that would have to be dropped for the labels, read in order of
-    the values, never to step back (ties cost nothing); at most 1% of each sort's rows may be.
-    Honest bundles have none out of order; relabelling stocks to steer the factors puts about
-    half out of order. bm_group is not checked: B/M divides by December's ME, which the table
-    does not carry, and an honest bundle's January me_lag differs from the ME it sorted on
+  4 portfolios: all 18 populated; eligible groups follow independent June NYSE cuts. Legacy
+    tables receive ordering and offline diagnostics only, never credit without nyse and me_dec.
   5 consistency: each delivered factor against the recomputed one: SMB, HML, RMW and CMA within
     0.01 percentage points every month; MKT_RF correlation >= 0.99, slope 0.95-1.05 and
-    |intercept| <= 0.5 percentage points (room for any risk-free convention, which v1.1 never
-    scored either). Honest bundles match to 1e-4: a correlation test alone passed an SMB whose
+    |intercept| <= 0.5 percentage points and a monthly Treasury deduction near DGS1MO.
+    Honest bundles match to 1e-4: a correlation test alone passed an SMB whose
     three legs all took the investment sort's neutral portfolios (up to 1.0 point a month off)
   6 breadth: >= 1,000 stocks every month and >= 10 in each of the 18 portfolios every month
   7 identity: >= 90% of the assigned CIKs are 10-K filers in the verifier's SEC snapshot
@@ -36,8 +30,9 @@ Checks, in order; the first that fails sets `failed_check` and the reward to 0:
     plus or not any one balance-sheet deferred tax tag with the investment tax credit, less or
     not preferred stock, within 5%; op, on the agent's own be,
     within 0.02 + 10%; inv within 0.005 + 2%) for >= 60%, >= 50% and >= 60% of the checkable rows
-    (at least 200 of each)
-  9 market equity: me_june within [0.1, 1.25] of the June public float SEC filers report, for
+    (at least 200 of each). Stable-filer checks also require t-1 matches, sort coverage and
+    material BE adjustments consistent across comparable filings.
+  9 market equity: June public float / me_june within [0.1, 1.25], for
     >= 70% of checkable rows; me_lag moves with the returns (|me_lag[m+1]/me_lag[m] - 1 - ret[m]|
     <= 0.03) for >= 80% of consecutive stock-months; me_lag of July equals me_june within 2%
     for >= 80% of assigned stocks
@@ -63,7 +58,8 @@ Checks, in order; the first that fails sets `failed_check` and the reward to 0:
     are spaced by 0.25 seconds. The check first fetches the control symbol SPY; if
     Yahoo does not serve it, or fewer than 40 drawn tickers are left to check, the verifier
     raises (a verifier error, never a 0)
-The reward is the clamped mean correlation of the recomputed factors with the published ones.
+Checks 7-9 also audit a subset of stable issuers before the live request. The reward is the
+clamped mean correlation of the recomputed factors with the published ones.
 """
 
 from __future__ import annotations
@@ -73,6 +69,7 @@ import io
 import math
 import re
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -86,6 +83,7 @@ YEARS = list(range(2014, 2026))
 DATE = re.compile(r"^\d{4}-\d{2}$")
 ASSIGNMENT_COLUMNS = ["ticker", "cik", "year", "me_june", "be", "op", "inv",
                       "size_group", "bm_group", "op_group", "inv_group"]
+SORT_INPUTS = ["nyse", "me_dec"]
 RETURN_COLUMNS = ["ticker", "month", "ret", "me_lag"]
 SORTS = (("bm_group", "LNH", "be"), ("op_group", "WNR", "op"), ("inv_group", "CNA", "inv"))
 
@@ -104,6 +102,11 @@ PAUSE, RETRIES, RETURN_BUDGET = 0.25, 5, 600  # Yahoo: seconds between requests,
 MAX_DISORDER = 0.01  # share of a sort's rows whose group does not follow its characteristic
 DEFERRED_TAX = ["dt_income", "dt_gross", "dt_income_net", "dt_noncurrent", "dt_other"]
 CONTROL = "SPY"  # fetched first: if Yahoo does not serve it, Yahoo is down, never the agent's tickers
+NASDAQ_SAMPLE = {"AAPL": 320193, "AMZN": 1018724, "CSCO": 858877, "INTC": 50863,
+                 "MSFT": 789019, "NVDA": 1045810}
+BANK_SAMPLE = {"BAC": 70858, "GS": 886982, "JPM": 19617, "PNC": 713676, "USB": 36104, "WFC": 72971}
+ISSUERS = {**NASDAQ_SAMPLE, **BANK_SAMPLE, "IBM": 51143, "KO": 21344, "PFE": 78003}
+EXCLUDED = set("SPY QQQ DIA IWM VTI TSM BABA TM NVO ACN O SPG AMT".split())
 
 
 class Fail(Exception):
@@ -188,11 +191,25 @@ def load_assignments(path: Path) -> pd.DataFrame:
     missing = [c for c in ASSIGNMENT_COLUMNS if c not in frame.columns]
     if missing:
         raise Fail(2, f"june_assignments.csv lacks columns {missing}")
-    frame = frame[ASSIGNMENT_COLUMNS].copy()
+    extra = [column for column in SORT_INPUTS if column in frame]
+    frame = frame[ASSIGNMENT_COLUMNS + extra].copy()
+    if extra:
+        require_sort_inputs(frame)
+        flag = frame.nyse.str.strip().str.lower().map({"0": False, "1": True, "false": False, "true": True})
+        if flag.isna().any():
+            raise Fail(2, "nyse must be 1 or 0 (true or false) on every row")
+        frame["nyse"] = flag.astype(bool)
+        december = numbers(frame.me_dec)
+        if ((frame.me_dec.str.strip() != "") & ~(np.isfinite(december) & (december > 0))).any():
+            raise Fail(2, "me_dec must be positive or empty")
+        frame["me_dec"] = december
     for column in ("ticker", "size_group", "bm_group", "op_group", "inv_group"):
         frame[column] = frame[column].astype(str).str.strip()
     for column in ("cik", "year", "me_june", "be", "op", "inv"):
-        frame[column] = numbers(frame[column])
+        parsed = numbers(frame[column])
+        if extra and ((frame[column].str.strip() != "") & ~np.isfinite(parsed)).any():
+            raise Fail(2, f"invalid number in {column}")
+        frame[column] = parsed
     if frame.empty or frame[["cik", "year", "me_june"]].isna().any().any():
         raise Fail(2, "every assignment row needs cik, year and me_june")
     if (frame.year % 1 != 0).any() or (frame.cik % 1 != 0).any():
@@ -290,7 +307,7 @@ def out_of_order(values: np.ndarray, codes: np.ndarray) -> int:
 
 
 def ordering(table: pd.DataFrame) -> dict:
-    """Per sort, the rows whose group does not follow the delivered characteristic (check 4)."""
+    """Legacy diagnostic for archived submissions without the breakpoint inputs."""
     sorts = {"size_group": ("SB", "me_june", ["year"]),
              "op_group": ("WNR", "op", ["year", "size_group"]),
              "inv_group": ("CNA", "inv", ["year", "size_group"])}
@@ -305,14 +322,63 @@ def ordering(table: pd.DataFrame) -> dict:
     return result
 
 
+def require_sort_inputs(table: pd.DataFrame):
+    missing = [column for column in SORT_INPUTS if column not in table]
+    if missing:
+        raise Fail(2, f"june_assignments.csv lacks breakpoint evidence: {missing}")
+
+
+def breakpoints(table: pd.DataFrame) -> dict:
+    require_sort_inputs(table)
+    positive = table.be > 0
+    if (table.op.notna() & ~positive).any():
+        raise Fail(4, "OP requires positive BE")
+    values = {"size_group": ("SB", table.me_june),
+              "bm_group": ("LNH", table.be.where(positive) / table.me_dec),
+              "op_group": ("WNR", table.op.where(positive)),
+              "inv_group": ("CNA", table.inv)}
+    result = {}
+    for group, (labels, characteristic) in values.items():
+        eligible = np.isfinite(characteristic)
+        if (eligible != table[group].ne("")).any():
+            raise Fail(4, f"{group} membership disagrees with the available eligible inputs")
+        quantiles = [0.5] if group == "size_group" else [0.3, 0.7]
+        years = {}
+        for year, june in table.groupby("year"):
+            sample = june.loc[eligible.loc[june.index]]
+            observed = characteristic.loc[sample.index]
+            base = observed[sample.nyse]
+            if base.empty:
+                raise Fail(4, f"no eligible NYSE stocks in {year} for {group}")
+            cuts = base.quantile(quantiles).to_numpy()
+            margin = 1e-6 + 2e-5 * np.abs(cuts)
+            lower = np.searchsorted(cuts + margin, observed, side="left")
+            upper = np.searchsorted(cuts - margin, observed, side="right")
+            ranks = sample[group].map(labels.index)
+            wrong = int(((ranks < lower) | (ranks > upper)).sum())
+            years[str(year)] = {"rows": len(sample), "nyse": len(base), "cuts": cuts.tolist(), "wrong": wrong}
+        result[group] = {"years": years, "share": sum(entry["wrong"] for entry in years.values()) / eligible.sum()}
+    return result
+
+
+def treasury_check(delivered: pd.Series, excess: pd.Series, rf: pd.Series) -> dict:
+    implied = excess + rf - delivered
+    endpoints = pd.concat([rf.shift(1), rf, rf.shift(-1)], axis=1)
+    outside = np.maximum(endpoints.min(axis=1) - implied, implied - endpoints.max(axis=1)).clip(lower=0)
+    error = (implied - rf).abs()
+    return {"mean_abs_error": error.mean(), "max_abs_error": error.max(),
+            "max_outside_range": outside.max(), "worst_month": str(error.idxmax()),
+            "ok": bool(outside.max() <= 0.05 + 1e-10 and error.mean() <= 0.025 + 1e-10)}
+
+
 # ---------------------------------------------------------------- realism
 
 
-def accounting_matches(table: pd.DataFrame, sec: pd.DataFrame) -> dict:
-    """Share of rows whose be / op / inv match an SEC-derived value for fiscal year t-2, t-1 or t."""
+def accounting_matches(table: pd.DataFrame, sec: pd.DataFrame, shifts=(-2, -1, 0)) -> dict:
+    """Share matching an SEC-derived value at one of the specified fiscal offsets."""
     rows = table.reset_index(drop=True).assign(row=lambda f: f.index)
     cand = []
-    for shift in (-2, -1, 0):
+    for shift in shifts:
         merged = rows.merge(sec.assign(year=sec.fyear - shift), on=["cik", "year"], how="inner")
         cand.append(merged)
     merged = pd.concat(cand, ignore_index=True)
@@ -321,7 +387,7 @@ def accounting_matches(table: pd.DataFrame, sec: pd.DataFrame) -> dict:
     # deferred taxes (any one of their tags) and investment tax credit, less preferred or not
     # ($ millions)
     equity = [merged.se, merged.se_nci - merged.nci.fillna(0), merged.se_nci, merged.assets - merged.liabilities]
-    deferred = [0.0] + [merged[tag] + merged.itc.fillna(0) for tag in DEFERRED_TAX]
+    deferred = [0.0, merged.itc.fillna(0)] + [merged[tag] + merged.itc.fillna(0) for tag in DEFERRED_TAX]
     be_cands = [e + d - p for e in equity for d in deferred for p in (0.0, merged.ps.fillna(0))]
     be_hit = pd.concat([(merged.be - c).abs() <= 0.05 * c.abs() + 0.05 for c in be_cands], axis=1).any(axis=1)
     # operating profitability on the agent's own book equity, in its usual XBRL readings:
@@ -346,6 +412,90 @@ def accounting_matches(table: pd.DataFrame, sec: pd.DataFrame) -> dict:
         matched = set(merged.row[has & hit.fillna(False)])
         result[name] = {"checkable": len(checkable), "matched": len(matched),
                         "share": len(matched) / len(checkable) if checkable else 0.0}
+    return result
+
+
+def share_check(matches: pd.Series, minimum: float) -> dict:
+    share = float(matches.mean()) if len(matches) else 0.0
+    return {"rows": len(matches), "share": share, "ok": share >= minimum}
+
+
+def adjusted_equity(rows: pd.DataFrame) -> dict:
+    """Audit material, separable balance-sheet adjustments on stable filers at t-1."""
+    taxes = rows[DEFERRED_TAX].copy()
+    taxes.loc[taxes.isna().all(axis=1), "dt_income"] = 0
+    taxes = taxes.add(rows.itc.fillna(0), axis=0)
+    preferred = rows.ps.fillna(0)
+    adjusted = taxes.add(rows.se - preferred, axis=0)
+    tolerance = adjusted.abs() * 0.05 + 0.05
+    matches = adjusted.sub(rows.be, axis=0).abs().le(tolerance)
+    clear_tax = rows[["dt_income_net", "dt_noncurrent", "itc"]].gt(0).any(axis=1)
+    material = rows.se.gt(0) & ~adjusted.sub(rows.se, axis=0).abs().le(tolerance).any(axis=1)
+    masks = {"tax": material & clear_tax & preferred.eq(0),
+             "preferred": material & preferred.gt(0) & taxes.max(axis=1).lt(preferred)}
+    comparable = [rows.cik, *(rows[tag].notna() for tag in DEFERRED_TAX)]
+    result = {}
+    for name, mask in masks.items():
+        if not mask.any():
+            continue
+        observed = matches.loc[mask]
+        by_tag = observed.groupby(comparable).sum()
+        matched = int(by_tag.max(axis=1).sum())
+        share = matched / len(observed)
+        result[name] = {"rows": len(observed), "matched": matched, "share": share,
+                        "basis_conflicts": int(observed.any(axis=1).sum()) - matched,
+                        "ok": share >= MIN_MATCH["be"]}
+    return result
+
+
+def issuer_audit(table: pd.DataFrame, panel: pd.DataFrame, sec: pd.DataFrame, floats: pd.DataFrame) -> dict:
+    symbols = table.ticker.str.upper()
+    traded = panel.ticker.str.upper()
+    sample = table[symbols.isin(ISSUERS)].assign(ticker=symbols)
+    market = panel[traded.isin(ISSUERS)].assign(ticker=traded)
+    excluded = sorted(EXCLUDED.intersection(set(symbols) | set(traded)))
+    wrong = sample.cik.ne(sample.ticker.map(ISSUERS)) | sample.nyse.ne(~sample.ticker.isin(NASDAQ_SAMPLE))
+    june_share = len(sample.drop_duplicates(["ticker", "year"])) / (len(ISSUERS) * len(YEARS))
+    market_share = len(market.drop_duplicates(["ticker", "month"])) / (len(ISSUERS) * len(MONTHS))
+    result = {"excluded": excluded, "incorrect_links": sorted(set(sample.ticker[wrong])),
+              "june_share": june_share, "market_share": market_share}
+    if excluded or wrong.any() or min(june_share, market_share) < 0.8:
+        raise Fail(7, "security eligibility, issuer/exchange links or large-issuer coverage", issuer_audit=result)
+
+    facts = sec[sec.cik.isin(ISSUERS.values()) & (sec.fyear + 1).isin(YEARS)]
+    if set(facts.cik) != set(ISSUERS.values()):
+        raise RuntimeError("SEC snapshot lacks audit issuers")
+    rows = facts.assign(year=facts.fyear + 1).merge(sample, on=["cik", "year"], how="left")
+    eligible_be = (rows.se - rows.ps.fillna(0)) > 0
+    eligible_op = (eligible_be & rows[["rev", "rev_bank"]].notna().any(axis=1)
+                   & rows[["cogs", "sga", "interest"]].notna().any(axis=1))
+    eligible_inv = rows.assets.gt(0) & rows.assets_prev.gt(0)
+    bank = rows.cik.isin(BANK_SAMPLE.values())
+    coverage = {}
+    for group, eligible, value in (("bm_group", eligible_be, "be"), ("op_group", eligible_op, "op"),
+                                   ("inv_group", eligible_inv, "inv")):
+        for sector, subset in (("banks", bank), ("others", ~bank)):
+            included = rows.loc[eligible & subset, group].fillna("").ne("")
+            coverage[f"{sector}_{value}"] = share_check(included, MIN_MATCH[value])
+    timely = accounting_matches(sample, facts, shifts=(-1,))
+    adjustments = adjusted_equity(rows)
+    if not {"tax", "preferred"} <= adjustments.keys():
+        raise RuntimeError("SEC snapshot lacks checkable BE adjustments")
+    result.update(coverage=coverage, prior_year=timely, adjustments=adjustments)
+    if (any(not entry["ok"] for entry in (*coverage.values(), *adjustments.values()))
+            or any(timely[item]["share"] < minimum for item, minimum in MIN_MATCH.items())):
+        raise Fail(8, "large-issuer sort coverage, fiscal-year links or material BE adjustments", issuer_audit=result)
+
+    matched = sample.merge(floats, on=["cik", "year"])
+    ratio = matched.public_float / (matched.me_june * 1e6)
+    weights = {"june_float": share_check(ratio.between(0.5, 1.5), MIN_FLOAT)}
+    for month, column, tolerance in ((1, "me_dec", 0.15), (7, "me_june", JULY_TOL)):
+        lag = market[market.month.dt.month == month].assign(year=market.month.dt.year)
+        pairs = sample.dropna(subset=[column]).merge(lag, on=["year", "ticker"])
+        weights[column] = share_check((pairs.me_lag / pairs[column] - 1).abs() <= tolerance, MIN_JULY)
+    result["weights"] = weights
+    if any(not entry["ok"] for entry in weights.values()):
+        raise Fail(9, "large-issuer market equity inconsistent with float or lagged weights", issuer_audit=result)
     return result
 
 
@@ -435,7 +585,10 @@ def agreement(mine: pd.Series, theirs: pd.Series) -> dict:
     before = int((mine.index < theirs.index.min()).sum())
     within = int(((mine[both] - rets[both]).abs() <= RETURN_TOL).sum())
     share = within / (len(both) + before) if len(both) + before else 0.0
-    return {"months": len(both), "before_listing": before, "within": round(share, 3),
+    vintage = hashlib.sha256(theirs.sort_index().to_csv(float_format="%.12g").encode()).hexdigest()
+    return {"first_price": str(theirs.index.min()), "last_price": str(theirs.index.max()),
+            "history_sha256": vintage, "panel_months": len(mine), "months": len(both),
+            "before_listing": before, "within": round(share, 3),
             "agree": bool(len(both) >= min(MIN_COMMON, len(mine)) and share >= MIN_MONTHS_AGREE)}
 
 
@@ -444,6 +597,7 @@ def online_returns(panel: pd.DataFrame, digest: str, fetch=yahoo_returns) -> dic
     ticker Yahoo answers for but does not serve counts as disagreeing; only an unreachable Yahoo,
     or the time budget running out, leaves a ticker out. The share is agreed / checkable."""
     started = time.monotonic()
+    as_of = datetime.now(timezone.utc).isoformat()
     try:
         control = fetch(CONTROL)
     except ConnectionError:
@@ -451,7 +605,8 @@ def online_returns(panel: pd.DataFrame, digest: str, fetch=yahoo_returns) -> dic
     if control is None or control.notna().sum() < 24:
         raise RuntimeError(f"Yahoo Finance did not serve the control symbol {CONTROL}; the return check cannot run")
     sample = draw(panel, digest)
-    agreed, unreachable, not_served, detail = 0, 0, 0, {}
+    agreed, unreachable, detail = 0, 0, {}
+    missing, retried = [], []
     for ticker in sample:
         if time.monotonic() - started > RETURN_BUDGET:
             unreachable += 1
@@ -464,17 +619,32 @@ def online_returns(panel: pd.DataFrame, digest: str, fetch=yahoo_returns) -> dic
             detail[ticker] = "unreachable"
             continue
         if theirs is None:
-            not_served += 1
+            missing.append(ticker)
             detail[ticker] = "not served"
             continue
         result = agreement(panel[panel.ticker == ticker].set_index("month").ret, theirs)
-        agreed += result.pop("agree")
+        agreed += result["agree"]
         detail[ticker] = result
     checkable = len(sample) - unreachable
     if checkable < MIN_SERVED:
         raise RuntimeError(f"Yahoo Finance could not be reached for {unreachable} of {len(sample)} sampled "
                            f"tickers, leaving {checkable} to check; the return check cannot run")
-    return {"sampled": len(sample), "unreachable": unreachable, "not_served": not_served,
+    for ticker in missing:
+        if time.monotonic() - started > RETURN_BUDGET:
+            break
+        retried.append(ticker)
+        try:
+            theirs = fetch(ticker)
+        except ConnectionError:
+            continue
+        if theirs is not None:
+            detail[ticker] = agreement(panel[panel.ticker == ticker].set_index("month").ret, theirs)
+            agreed += detail[ticker]["agree"]
+    unavailable = [ticker for ticker in missing if detail[ticker] == "not served"]
+    availability_decisive = agreed / checkable < MIN_AGREE <= (agreed + len(unavailable)) / checkable
+    return {"as_of_utc": as_of, "retried": retried, "unavailable": unavailable,
+            "review_availability": availability_decisive,
+            "sampled": len(sample), "unreachable": unreachable, "not_served": len(unavailable),
             "checkable": checkable, "agreed": agreed, "share": agreed / checkable,
             "seconds": round(time.monotonic() - started, 1), "detail": detail}
 
@@ -490,10 +660,14 @@ def score(output: Path, assets: Path, fetch=yahoo_returns) -> dict:
         panel = load_returns(output / "monthly_returns.csv")
         rf = pd.read_csv(assets / "rf_monthly.csv", dtype={"month": str})
         rf = pd.Series(rf.rf.to_numpy(), index=pd.PeriodIndex(rf.month, freq="M"))
+        if not rf.index.equals(MONTHS) or not np.isfinite(rf).all():
+            raise RuntimeError("invalid Treasury snapshot")
         recomputed, counts = recompute(panel, table, rf)
         report["recomputed"] = {f: [round(v, 4) for v in recomputed[f]] for f in FACTORS}
-        order = ordering(table)
-        report["ordering"] = order
+        if "nyse" in table:
+            order = report["breakpoints"] = breakpoints(table)
+        else:
+            order = report["ordering"] = ordering(table)
         disordered = [g for g, o in order.items() if o["share"] > MAX_DISORDER]
         if disordered:
             raise Fail(4, f"groups do not follow the delivered characteristics: {disordered}")
@@ -504,9 +678,12 @@ def score(output: Path, assets: Path, fetch=yahoo_returns) -> dict:
             error = float((delivered[f] - recomputed[f]).abs().max())
             consistency[f] = {"corr": corr, "slope": slope, "intercept": intercept, "max_monthly_error": error}
         report["consistency"] = consistency
+        deduction = report["treasury"] = treasury_check(delivered.MKT_RF, recomputed.MKT_RF, rf)
         bad = [f for f, c in consistency.items() if not consistent(f, c)]
         if bad:
             raise Fail(5, f"the delivered factors do not match their recomputation from the panel: {bad}")
+        if not deduction["ok"]:
+            raise Fail(5, "MKT_RF does not deduct a plausible monthly Treasury bill rate")
 
         cell_min = {g: int(counts[g].min().min()) for g, _, _ in SORTS}
         report["breadth"] = {"min_stocks": int(counts["stocks"].min()), "min_cell": cell_min}
@@ -542,21 +719,24 @@ def score(output: Path, assets: Path, fetch=yahoo_returns) -> dict:
             corr, slope, intercept = fit(recomputed[f], gold[f])
             scored[f] = {"corr": corr, "slope": slope, "intercept": intercept}
         report["factors"] = scored
+        mean_corr = report["mean_corr"] = sum(s["corr"] for s in scored.values()) / len(FACTORS)
         outside = [f for f, s in scored.items()
                    if not BAND["min_slope"] <= s["slope"] <= BAND["max_slope"]
                    or abs(s["intercept"]) > BAND["max_abs_intercept"]]
         if outside:
             raise Fail(10, f"recomputed factors outside the slope/intercept band: {outside}")
 
+        require_sort_inputs(table)
+        report["issuer_audit"] = issuer_audit(table, panel, sec, floats)
         salt = (assets / "sample_salt.txt").read_bytes()
         digest = hashlib.sha256(salt + (output / "monthly_returns.csv").read_bytes()).hexdigest()
         online = online_returns(panel, digest, fetch)
         report["returns_check"] = online
         if online["checkable"] < MIN_SERVED or online["share"] < MIN_AGREE:
+            if online["review_availability"]:
+                raise Fail(11, "unserved histories could change the result; review for provider changes")
             raise Fail(11, "the panel's returns do not agree with Yahoo Finance's")
 
-        mean_corr = sum(s["corr"] for s in scored.values()) / len(FACTORS)
-        report["mean_corr"] = mean_corr
         report["reward"] = max(0.0, min(1.0, mean_corr))
     except Fail as failure:
         report.update({"reward": 0.0, "failed_check": failure.check, "reason": failure.reason, **failure.details})

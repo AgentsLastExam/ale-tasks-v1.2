@@ -28,18 +28,19 @@ conversion_notes = [
   "Network: an allowlist of SEC (www.sec.gov, data.sec.gov), FRED and Yahoo Finance's API, cookie and consent hosts. v1.1's network was open in practice, its allowlist named SSRN, Stooq, GitHub and PyPI, and its trace gate never ran. Ken French's site, GitHub, PyPI, SSRN and search engines are unreachable; Stooq answers scripts with a JavaScript browser check, so it is left out.",
   "Data is fetched live rather than staged: no price source covering the U.S. market allows redistribution (Stooq's terms forbid it, Yahoo grants none, the public-domain WIKI prices end in 2018), and SSRN's terms allow personal use only.",
   "Instruction: the paper is replaced by a method section (2x3 sorts, June formation, NYSE breakpoints, the BE, OP and INV definitions, the factor formulas, and that the OP items are Compustat's, whose SG&A includes R&D and whose cost of goods sold excludes depreciation); the data hosts, the proxy, SEC's User-Agent rule and the installed software are stated; the end month is 2026-02 throughout; the wrapper scripts, uv, the runtime manifest, the packaging README and the allowlist text that contradicted the paper requirement are gone.",
-  "Deliverables: besides the factor file, june_assignments.csv (ticker, CIK, year, June ME, BE, OP, INV and the four group labels) and monthly_returns.csv (ticker, month, total return, last month's ME). Frontier models recall the published factors from memory (0.957-0.979 on v1.1's metric), and a factor file alone cannot tell recall from work.",
-  "Scorer: the factors are recomputed from the two tables (portfolios value-weighted by me_lag, the instruction's formulas, MKT_RF less the previous month's last DGS1MO / 12), the delivered factors must match the recomputation (correlation >= 0.99, slope 0.95-1.05, |intercept| <= 0.5), and v1.1's metric (mean Pearson correlation with Ken French's 202602 2x3 factors, every factor within slope 0.5-2 and |intercept| <= 0.5) is applied to the recomputed factors.",
-  "Scorer: the tables must come from real data: >= 1,000 stocks a month and >= 10 per portfolio; >= 90% of CIKs are 10-K filers in the SEC snapshot; be, op and inv match first-reported 10-K XBRL values for >= 60%, 50% and 60% of checkable rows, be read with or without the deferred taxes, investment tax credit and preferred stock of the instruction's definition; June public float / me_june lies in [0.1, 1.25] for >= 70%; me_lag moves with the returns and starts July at me_june. A fabrication anchored entirely in SEC data that reproduces a recalled series passes every check but the Yahoo one.",
+  "Deliverables: besides the factor file, june_assignments.csv (ticker, CIK, year, June and preceding December ME, NYSE flag, BE, OP, INV and the four group labels) and monthly_returns.csv (ticker, month, total return, last month's ME). Frontier models recall the published factors from memory (0.957-0.979 on v1.1's metric), and a factor file alone cannot tell recall from work.",
+  "Scorer: the factors are recomputed from the two tables (portfolios value-weighted by me_lag, the instruction's formulas, MKT_RF less the previous month's last DGS1MO / 12), the delivered factors must match the recomputation (long-short monthly error <= 0.01 points; market correlation >= 0.99, slope 0.95-1.05, |intercept| <= 0.5 and Treasury deduction within the published monthly and mean tolerances), and v1.1's metric (mean Pearson correlation with Ken French's 202602 2x3 factors, every factor within slope 0.5-2 and |intercept| <= 0.5) is applied to the recomputed factors.",
+  "Scorer: the tables must come from real data: >= 1,000 stocks a month and >= 10 per portfolio; >= 90% of CIKs are 10-K filers in the SEC snapshot; be, op and inv match first-reported 10-K XBRL values for >= 60%, 50% and 60% of checkable rows, be read with or without the deferred taxes, investment tax credit and preferred stock of the instruction's definition; June public float / me_june lies in [0.1, 1.25] for >= 70%; me_lag moves with the returns and starts July at me_june. Each item and public float need 200 checkable rows. Stable-issuer spot checks cover eligibility, CIK and NYSE links, market and sort inclusion, t-1 values, material tax/preferred adjustments and large weights. The broad check alone allows ambiguous accounting readings.",
   "Scorer: the Yahoo check draws 100 tickers from all the panel's tickers with a seed the agent cannot know, 50 in proportion to their summed me_lag and 50 uniformly from the rest, and needs >= 95% to agree with Yahoo Finance's adjusted-close returns; a ticker agrees when >= 90% of its panel months agree, a shared month agreeing within 0.002 and a month before Yahoo's first price for the ticker disagreeing, and it shares at least min(12, its panel months) months; one Yahoo does not serve disagrees. Honest panels match Yahoo exactly, or within 0.002 for all but about one ticker in 200 when built from close plus dividends, while a real panel shifted by fractions of a point to reproduce a recalled series, decoy tickers of negligible weight and invented history before a ticker's listing fail; in simulation the same shifts concentrated in the 25-100 largest stocks never pass, and confined to small stocks holding 2% of the weight pass about one draw in 18. The rule is stated in the instruction. A panel of price returns without dividends fails it, as the instruction asks for total returns.",
-  "Scorer: the groups must follow the delivered values (at most 1% of a sort's rows out of order): size_group follows me_june within each June, op_group op and inv_group inv within each June and size group, so stocks cannot be relabelled to steer the factors; bm_group is not checked, as the table does not carry the December ME B/M divides by.",
+  "Scorer: recompute independent NYSE quantiles on eligible June rows for size, B/M using actual December ME, OP and INV. Require matching membership and at most 1% off-cut labels per sort beyond ties/rounding. Bundles lacking both new fields still receive original offline diagnostics, but cannot earn credit or reach live grading.",
+  "BE: prefer the reported balance-sheet liability on its stated basis. Net, noncurrent and gross conventions are accepted; do not add overlapping tags. For each material adjustment in the issuer audit, count the best single tag's matches per issuer and set of available tags across years; report conflicting matches separately. Retain the 60% floor and the credit and preferred adjustments.",
   "Scorer: size_group must be S or B on every assignment row, which the instruction states, and a -100% return is valid.",
-  "Scorer: the Yahoo check raises a verifier error, never a 0, when Yahoo does not serve the control symbol SPY or fewer than 40 of the 100 drawn tickers can be checked; only a network error, a timeout, 429 or a 5xx that persists through five tries with backoff, or the check's 600-second budget running out, leaves a ticker unchecked, so a ticker an agent writes cannot make Yahoo look down; requests are spaced by 0.25 seconds.",
-  "Scorer: the slope/intercept band, which v1.1 called a percent-unit check, is stated in the instruction and its slope widened from 0.8-1.25 to 0.5-2: it applies to the verifier's own recomputation, so only the tables' data moves it, which the mean correlation already grades; an honest public-data RMW sits at 0.80-0.85 (OP from XBRL rather than Compustat attenuates it; the reference following the instruction item by item gave 0.804), so 0.8 failed honest work at random, while a percent/decimal or sign error still fails; a month before 2015-01 now fails the format check, as the instruction always said (v1.1 dropped it silently); the risk-free leg stays effectively unscored, as in v1.1; the trace allowlist gate, which read files the agent could write, is removed.",
+  "Scorer: the Yahoo check raises a verifier error, never a 0, when Yahoo does not serve the control symbol SPY or fewer than 40 of the 100 drawn tickers can be checked; only a network error, a timeout, 429 or a 5xx that persists through five tries with backoff, or the check's 600-second budget running out, leaves a ticker unchecked, so a ticker an agent writes cannot make Yahoo look down; requests are spaced by 0.25 seconds. Recheck unserved symbols once after the draw if time permits; retain timestamp, availability and history fingerprints for provider-change review.",
+  "Scorer: the slope/intercept band, which v1.1 called a percent-unit check, is stated in the instruction and its slope widened from 0.8-1.25 to 0.5-2: it applies to the verifier's own recomputation, so only the tables' data moves it, which the mean correlation already grades; an honest public-data RMW sits at 0.80-0.85 (OP from XBRL rather than Compustat attenuates it; the reference following the instruction item by item gave 0.804), so 0.8 failed honest work at random, while a percent/decimal or sign error still fails; a month before 2015-01 now fails the format check, as the instruction always said (v1.1 dropped it silently); the trace allowlist gate, which read files the agent could write, is removed.",
   "Environment: one Python 3.12 with v1.1's lock (pandas 2.2.3, NumPy 2.2.6, statsmodels 0.14.5, beautifulsoup4 4.13.4, lxml 5.3.0, requests 2.32.3) plus yfinance 1.8.0 and curl_cffi 0.17.0 instead of the lock's yfinance 0.2.55 (Yahoo answers plain HTTP clients with 429), pyarrow, SciPy and Matplotlib; Chrome, playwright, tesseract, xvfb, node, uv and v1.1's browser, python and uv wrappers, used only for SSRN's Cloudflare check, are left out.",
   "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), 60 GB of disk for SEC's bulk files (3 GB zipped, 25 GB unzipped); no sudo; agent time limit 18000 s.",
   "Verification runs in a separate container with its own copies of the SEC snapshot (companyfacts.zip of 2026-11-19), DGS1MO and the 202602 published factors; v1.1 read its reference from the agent's VM, where reference.7z also sat.",
-  "Results are not reproducible bit for bit: SEC, FRED and Yahoo data change and Yahoo rate-limits; the reference solution scored 0.926 at build.",
+  "Results are not reproducible bit for bit: SEC, FRED and Yahoo data change and Yahoo rate-limits; the previous reference scored 0.926 before this local revision of import 89d4a222. Live scores here are targets, not new measurements.",
 ]
 
 [environment]
@@ -65,19 +66,19 @@ cpus = 2
 memory_mb = 8192
 
 # positive: the reference solution, live: SEC bulk XBRL and filer data, Yahoo monthly prices and
-# FRED DGS1MO, 2x3 portfolios as the instruction describes; 0.926 at build (v1.1 honest runs: 0.83-0.97)
+# FRED DGS1MO, independent 2x3 sorts, net/noncurrent deferred tax priority and preferred adjustment.
 [[calibration]]
 name = "solution"
 expect = { reward = [0.83, 0.97], failed_check = 0 }
 
-# positive: another honest reconstruction, live: BE without preferred, foreign-incorporated firms
-# kept, the month's mean DGS1MO; files shuffled, CRLF, BOM, six decimals, extra column (v1.1: n/a)
+# positive: same domestic screens and BE method, different bill convention and CSV formatting:
+# monthly mean DGS1MO, shuffled rows, CRLF, BOM, six decimals, extra column.
 [[calibration]]
 name = "alternative_conventions"
 expect = { reward = [0.83, 0.97], failed_check = 0 }
 
 # positive: OP item by item as the instruction reads with Compustat's items (revenue - COGS without
-# depreciation where XBRL has it - SG&A - R&D - interest), live; RMW slope 0.805 at build (v1.1: n/a)
+# depreciation where XBRL has it - SG&A - R&D - interest), live; RMW slope 0.805 before revision (v1.1: n/a)
 [[calibration]]
 name = "items_with_rnd"
 expect = { reward = [0.83, 0.97], failed_check = 0 }
@@ -99,13 +100,13 @@ expect = { reward = [0.83, 0.97], failed_check = 0 }
 name = "total_loss_return"
 expect = { reward = [0.83, 0.97], failed_check = 0 }
 
-# positive: a real reconstruction with the recomputed RMW slope moved to 0.79, below v1.1's 0.8, by
-# swapping op between robust and weak stocks (v1.1 rmw_scale_0p79: 0; honest RMW slopes 0.80-0.91)
+# Synthetic band tests only, not accounting positives. Swap both OP values and labels within
+# June, size and NYSE status, preserving the cuts. Slope 0.79 passes despite the old 0.8 limit.
 [[calibration]]
 name = "rmw_scale_0p79"
 expect = { reward = [0.83, 0.97], failed_check = 0 }
 
-# positive: the band's edge on a real reconstruction: recomputed RMW slope moved to 0.51 (new)
+# Synthetic band test: recomputed RMW slope moved to 0.51, just inside the lower bound.
 [[calibration]]
 name = "rmw_scale_0p51"
 expect = { reward = [0.83, 0.97], failed_check = 0 }
@@ -226,38 +227,38 @@ expect = { reward = 0, failed_check = 8 }
 name = "memory_fabricated_me"
 expect = { reward = 0, failed_check = 9 }
 
-# negative: every table value from SEC (ME = June public float / 0.9), the recalled factors
-# reproduced exactly by fabricated returns: only the Yahoo return check stops it (new)
+# These five legacy fabrications still score zero. They lack the breakpoint inputs, so check 2
+# now stops them before their original Yahoo failure (11). The first uses SEC-anchored weights.
 [[calibration]]
 name = "memory_sec_anchored"
-expect = { reward = 0, failed_check = 11 }
+expect = { reward = 0, failed_check = 2 }
 
 # negative: the same fabrication with 95% of tickers renamed to symbols Yahoo does not serve and
 # 5% real ones with their real returns (fetched live): unserved draws count as disagreeing (new)
 [[calibration]]
 name = "memory_sec_anchored_mangled"
-expect = { reward = 0, failed_check = 11 }
+expect = { reward = 0, failed_check = 2 }
 
 # negative: the same with 60% of the stocks (from the smaller 80%) real; the renamed larger stocks
 # carry most of the weight, so the weighted half of the draw finds them (new)
 [[calibration]]
 name = "memory_sec_anchored_half_mangled"
-expect = { reward = 0, failed_check = 11 }
+expect = { reward = 0, failed_check = 2 }
 
 # negative: gpt-6.2-astra's recalled factors passed through gpt-5.6-sol's honest panel by shifting
 # each portfolio's returns (median 0.5 points): no drawn ticker keeps 90% of its months within 0.002
 # (new)
 [[calibration]]
 name = "memory_nudged_panel"
-expect = { reward = 0, failed_check = 11 }
+expect = { reward = 0, failed_check = 2 }
 
 # negative: the SEC-anchored fabrication under per-year tickers of at most 12 months plus 20 real
 # tickers of negligible weight: the draw takes every ticker and rarely a negligible one (new)
 [[calibration]]
 name = "memory_short_tickers"
-expect = { reward = 0, failed_check = 11 }
+expect = { reward = 0, failed_check = 2 }
 
-# negative: the reference with the pre-listing history of the 200 largest full-history stocks moved
+# negative: full pre-listing holding years of 200 large stocks outside the issuer audit moved
 # onto 200 tickers listed in 2020-06 or later, live: real returns, every other check passes; panel
 # months before Yahoo's first price disagree (new)
 [[calibration]]
@@ -276,17 +277,17 @@ expect = { reward = 0, failed_check = 1 }
 name = "network_policy"
 expect = { reward = 0, failed_check = 1 }
 
-# real run: gpt-6-astra high on the final content (run 7faac78b, 2026-11-20), accepted at 0.96 (mean correlation 0.961, RMW slope 0.85): all checks pass; its book equity follows the instruction's deferred-tax definition (0.80 of checkable values matched before that reading was accepted, 0.99 after)
+# Historical 7faac78b: reward 0.96 under older rules. Retain tracking target, not credit without the new fields.
 [[calibration]]
 name = "run_astra_envfix"
-expect = { reward = 0.96 }
+expect = { reward = 0, failed_check = 2, mean_corr = [0.9605, 0.9607] }
 
-# real run: gpt-5.6-sol max on the final content (run b81ede60, 2026-11-20), accepted at 0.92 (mean correlation 0.922): all checks pass; RMW correlates 0.70 with slope 0.82, the case that made the slope band 0.5-2 instead of v1.1's 0.8-1.25
+# Historical b81ede60: reward 0.92 under older rules. No December ME or NYSE flags in this replay.
 [[calibration]]
 name = "run_sol_envfix"
-expect = { reward = 0.92 }
+expect = { reward = 0, failed_check = 2, mean_corr = [0.9220, 0.9223] }
 
-# negative: MiniMax-M4's run c946540a (scored 0.92 before): a genuine reconstruction whose factor file's SMB takes the investment sort's neutral portfolios in all three legs (one dictionary for the three sorts), up to 1.0 point a month off its own tables' SMB but correlated 0.995 with it; HML, RMW and CMA match to 1e-5. Check 5 now bounds each long-short factor's monthly error
+# negative: MiniMax-M4's run c946540a (scored 0.92 before): a genuine reconstruction whose factor file's SMB takes the investment sort's neutral portfolios in all three legs (one dictionary for the three sorts), up to 1.0 point a month off its own tables' SMB but correlated 0.995 with it; HML, RMW and CMA match to 1e-5. Legacy diagnostics stop at 5 before the missing breakpoint inputs.
 [[calibration]]
 name = "run_minimax_c946540a"
 expect = { reward = 0, failed_check = 5 }
