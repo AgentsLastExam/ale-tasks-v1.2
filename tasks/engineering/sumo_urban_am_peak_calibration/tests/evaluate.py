@@ -19,12 +19,12 @@ Gates (v1.1's twelve, plus 13-15 from this rebuild):
   10 report rows per public detector reproduce from the rerun on the declared seeds (the
       verifier's own copy of the twelve loops, 900-s intervals)
   11 report rows per corridor reproduce
-  12 report structure (v1.1's schema checks)
+ 12 published schema and sensitivity evidence
   13 report summary reproduces
   14 report signal rows describe the loaded programs and the ATSPM data
   15 the required SUMO deliverables are the files the configuration loads
-Vehicle-type parameter values are not compared with anything (v1.1 did not compare them either):
-vtypes.add.xml must be loaded and define the types.
+Vehicle-type parameter values are not compared with prescribed target settings:
+vtypes.add.xml must be loaded and define passenger and HGV types.
 
 Changes from v1.1, each answering a finding of the 2026-11 audit:
 - The submitted sumocfg runs as written. SUMO's own --save-configuration resolves it (option
@@ -40,14 +40,14 @@ Changes from v1.1, each answering a finding of the 2026-11 audit:
 - Trip totals count completed trips only (arrival >= 0); the configuration runs as written, so
   tripinfo-output.write-unfinished would otherwise add the vehicles still on the network.
 - SUMO runs at most four at a time (the verifier's CPUs) and within RERUN_BUDGET_S together.
-- Every number in the report is recomputed from the rerun on the declared seeds (gates 10, 11,
+- Main report statistics are recomputed from the rerun on the declared seeds (gates 10, 11,
   13, 14); v1.1 compared only the detector flow means and the corridor travel-time means.
 - The required SUMO files must be the ones the configuration loads (gate 15); v1.1 only checked
   that they exist and parse. The route and vehicle-type files count as loaded through either
   route-files or additional-files (SUMO reads both kinds of definition from both).
   demand/calibrated_od.xml is no longer required.
-- Sensitivity rows are checked for structure only. v1.1 also rejected a series whose metric did
-  not change, a rule stated only inside the schema's description, which honest sweeps fail.
+- Sensitivity rows are checked against comparable baseline runs, per-setting evidence and
+  bounded vType reruns. Honest flat sweeps remain valid.
 - calibration_method may also be "other", with a non-empty calibration_method_detail.
 - A malformed report fails the gates that read it; v1.1 crashed into an infrastructure error.
 - SUMO runs as the unprivileged account `user` in a scratch directory; the ground truth stays
@@ -67,9 +67,9 @@ Report definitions and tolerances (the instruction states the definitions):
   All of these use the verifier's own public loops.
 - per corridor: travel time = sum of the edgeData traveltime of its edges over 0-3600 s;
   simulated_tt_mean_s (2% or 0.5 s, v1.1's tolerance); simulated_tt_std_s (population or
-  sample, 2% or 0.1 s); bluetooth_tt_mean_s within 0.5 s of the range of the corridor's
-  15-minute Bluetooth means (weighted and plain means both accepted); tt_rmse_s = root mean
-  square over the seeds of (travel time - bluetooth_tt_mean_s), |mean - bluetooth| accepted
+  sample, 2% or 0.1 s); bluetooth_tt_mean_s within 0.05 s of the corridor's
+  weighted or plain Bluetooth mean; tt_rmse_s = root mean
+  square over the seeds of (travel time - bluetooth_tt_mean_s)
   (2% or 0.1 s); tt_rmse_pct = 100 tt_rmse_s / bluetooth_tt_mean_s (2% or 0.1).
 - summary: am_peak_trip_total_simulated = mean completed tripinfo records, arrival >= 0 (0.5%);
   am_peak_trip_total_control = the public control total (0.5); am_peak_trip_rel_error_pct =
@@ -102,6 +102,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
 BASE = Path(os.environ.get(
     "SUMO_VERIFY_BASE", "/media/user/data/agenthle/engineering/sumo_urban_am_peak_calibration/base"))
 OUTPUT = BASE / "output"
@@ -124,9 +126,8 @@ REQUIRED_TREE = [
     "DECISIONS.md",
 ]
 OPTIONAL_TREE = ["additionals/turn_restrictions.add.xml", "additionals/detectors_public.add.xml"]
-METHODS = {"routeSampler.py", "cadytsIterate.py", "duaIterate.py", "other"}
-REPORT_REQUIRED_TOP = {"schema_version", "calibration_method", "agent_seeds", "runtime_seconds",
-                       "summary", "detectors_public", "corridors", "tls", "sensitivity"}
+REPORT_SCHEMA = json.loads(Path(__file__).with_name("calibration_report.schema.json").read_text())
+REPORT_VALIDATOR = Draft202012Validator(REPORT_SCHEMA)
 SUMMARY_KEYS = ["geh_lt5_fraction_public_detectors", "flow_rmse_vph", "flow_rmse_pct_of_mean",
                 "am_peak_trip_total_simulated", "am_peak_trip_total_control",
                 "am_peak_trip_rel_error_pct"]
@@ -294,12 +295,12 @@ def load_ground_truth(assets: Path) -> dict:
     for o in ET.parse(inputs / "detectors/counts_AM_peak.xml").getroot().findall("observation"):
         counts[(o.attrib["detector_id"], int(o.attrib["begin"]), int(o.attrib["end"]))] = \
             float(o.attrib["vehicles_mean"])
-    bluetooth: dict[str, list[float]] = {}
+    bluetooth = {}
     with open(inputs / "travel_times/bluetooth_corridors.csv", newline="") as f:
         for row in csv.DictReader(f):
-            bluetooth.setdefault(row["corridor_id"], []).append(float(row["mean_tt_s"]))
-    public_ids = [d.attrib["id"] for d in
-                  ET.parse(inputs / "detectors/detectors_public.add.xml").getroot().iter("inductionLoop")]
+            bluetooth.setdefault(row["corridor_id"], []).append((float(row["mean_tt_s"]), int(row["obs_count"])))
+    public_lanes = {loop.attrib["id"]: loop.attrib["lane"] for loop in
+                    ET.parse(inputs / "detectors/detectors_public.add.xml").iter("inductionLoop")}
     return {
         "observed_counts": json.loads((gt / "observed_counts.json").read_text()),
         "corridor_tt": json.loads((gt / "corridor_tt.json").read_text()),
@@ -309,10 +310,14 @@ def load_ground_truth(assets: Path) -> dict:
         "holdout_add": gt / "holdout_detectors.add.xml",
         "public_add": inputs / "detectors/detectors_public.add.xml",
         "public_counts": counts,
-        "public_ids": public_ids,
+        "public_ids": list(public_lanes),
+        "public_lanes": public_lanes,
+        "topology": topology(ET.parse(inputs / "network/starter.net.xml").getroot()),
         "public_control": json.loads((inputs / "od/control_totals.json").read_text())["am_peak_trip_total"],
         "public_signals": json.loads((inputs / "atspm/signals_reference.json").read_text()),
-        "bluetooth_bins": bluetooth,
+        "bluetooth_means": {cid: [statistics.mean(tt for tt, _ in bins),
+                                  sum(tt * count for tt, count in bins) / sum(count for _, count in bins)]
+                            for cid, bins in bluetooth.items()},
     }
 
 
@@ -565,9 +570,11 @@ def gate_1_tree(output: Path) -> GateResult:
         decisions = (output / "DECISIONS.md").read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         decisions = ""
-    if not decisions:
-        return GateResult("1_tree_present", False, "DECISIONS.md is empty")
-    return GateResult("1_tree_present", True, "all required files present & parseable")
+    lines = [line.casefold().strip("# .\t") for line in decisions.splitlines()]
+    if all(line in {"", "decisions", "modeling decisions", "todo", "tbd", "n/a"} for line in lines):
+        return GateResult("1_tree_present", False, "DECISIONS.md is empty or a placeholder")
+    return GateResult("1_tree_present", True, "all required files present & parseable",
+                      {"decisions_excerpt": decisions[:500], "rationale_quality_scored": False})
 
 
 def gates_2_3_4_tls(programs: dict | None, why: str, signals_ref: list[dict]) -> list[GateResult]:
@@ -635,9 +642,15 @@ def gate_6_flow_rmse_holdout(rr: dict, gt: dict) -> GateResult:
     mean_obs = statistics.mean(obs)
     rmse = math.sqrt(statistics.mean((s - o) ** 2 for s, o in zip(sim, obs)))
     ratio = rmse / mean_obs
+    singles = []
+    for seed in rr["seeds_completed"]:
+        flows, _ = holdout_bins(dict(rr, seeds_completed=[seed]), gt["observed_counts"], gt["holdout_ids"])
+        singles.append(math.sqrt(statistics.mean((flow - target) ** 2 for flow, target in zip(flows, obs))) / mean_obs)
     return GateResult("6_flow_rmse_holdout", ratio <= 0.12,
                       f"rmse={rmse:.2f} vph, mean_obs={mean_obs:.2f} vph, ratio={ratio:.4f}",
-                      {"rmse_vph": rmse, "mean_obs_vph": mean_obs, "ratio": ratio, "n": len(obs)})
+                      {"rmse_vph": rmse, "mean_obs_vph": mean_obs, "ratio": ratio, "n": len(obs),
+                       "margin_percentage_points": 100 * (0.12 - ratio),
+                       "single_seed_ratio_range": [min(singles), max(singles)]})
 
 
 def corridor_tt(edges: list[str], edge_tt: dict) -> float:
@@ -657,9 +670,8 @@ def gate_7_corridor_tt_rmse(rr: dict, gt: dict) -> GateResult:
     failures, rows = [], []
     for cid, info in gt["corridor_tt"].items():
         vals = [corridor_tt(info["edges"], rr["per_seed"][s]["corridor_edges"]) for s in seeds]
-        vals = [v for v in vals if not math.isnan(v)]
-        if not vals:
-            failures.append(f"{cid}: no simulated TT recovered")
+        if not all(math.isfinite(value) for value in vals):
+            failures.append(f"{cid}: missing travel time for a rerun seed")
             continue
         obs = info["bluetooth_tt_mean_s"]
         rmse = math.sqrt(statistics.mean((v - obs) ** 2 for v in vals))
@@ -723,7 +735,7 @@ def rows_by_id(rows, key: str, ids: list[str]) -> tuple[dict | None, str]:
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         return None, "rows are not a list of objects"
     got = [r.get(key) for r in rows]
-    if sorted(map(str, got)) != sorted(ids) or len(set(map(str, got))) != len(got):
+    if not all(isinstance(value, str) for value in got) or sorted(got) != sorted(ids):
         return None, f"rows must be {sorted(ids)}, each once; got {got}"
     return {r[key]: r for r in rows}, ""
 
@@ -741,6 +753,12 @@ def detector_hourly(rr: dict, seeds: list[int], det: str) -> list[float]:
 
 def std_pair(vals: list[float]) -> list[float]:
     return [statistics.pstdev(vals)] + ([statistics.stdev(vals)] if len(vals) > 1 else [])
+
+
+def detector_location(row, lane_id):
+    edge, index = lane_id.rsplit("_", 1)
+    lane = row.get("lane")
+    return row.get("edge") == edge and (lane in (index, lane_id) or is_num(lane) and lane == int(index))
 
 
 def gate_10_report_detectors(doc, rr: dict, gt: dict) -> tuple[GateResult, dict]:
@@ -764,6 +782,7 @@ def gate_10_report_detectors(doc, rr: dict, gt: dict) -> tuple[GateResult, dict]
         rel = 100 * (m - obs) / obs if obs else 0.0
         actual[det] = {"mean": m, "obs": obs, "geh": g}
         checks = {
+            "edge/lane": detector_location(row, gt["public_lanes"][det]),
             "simulated_flow_vph_mean": close(row.get("simulated_flow_vph_mean"), [m], 0.01, 0.5),
             "simulated_flow_vph_std": close(row.get("simulated_flow_vph_std"), std_pair(flows), 0.01, 0.5),
             "observed_flow_vph": close(row.get("observed_flow_vph"), [obs], 0.01, 0.5),
@@ -795,20 +814,20 @@ def gate_11_report_corridors(doc, rr: dict, gt: dict) -> GateResult:
             bad.append({"corridor": cid, "reason": "no rerun travel time"})
             continue
         m = statistics.mean(vals)
-        bins = gt["bluetooth_bins"].get(cid, [])
+        means = gt["bluetooth_means"][cid]
         bt = row.get("bluetooth_tt_mean_s")
-        bt_ok = is_num(bt) and bins and min(bins) - 0.5 <= bt <= max(bins) + 0.5
-        checks = {"simulated_tt_mean_s": close(row.get("simulated_tt_mean_s"), [m], 0.02, 0.5),
+        bt_ok = close(bt, means, 0, 0.05)
+        checks = {"edges": row.get("edges") == gt["corridor_tt"][cid]["edges"],
+                  "simulated_tt_mean_s": close(row.get("simulated_tt_mean_s"), [m], 0.02, 0.5),
                   "simulated_tt_std_s": close(row.get("simulated_tt_std_s"), std_pair(vals), 0.02, 0.1),
                   "bluetooth_tt_mean_s": bool(bt_ok)}
         if bt_ok:
             rmse = math.sqrt(statistics.mean((v - bt) ** 2 for v in vals))
-            bias = abs(m - bt)
-            checks["tt_rmse_s"] = close(row.get("tt_rmse_s"), [rmse, bias], 0.02, 0.1)
-            checks["tt_rmse_pct"] = close(row.get("tt_rmse_pct"), [100 * rmse / bt, 100 * bias / bt], 0.02, 0.1)
+            checks["tt_rmse_s"] = close(row.get("tt_rmse_s"), [rmse], 0.02, 0.1)
+            checks["tt_rmse_pct"] = close(row.get("tt_rmse_pct"), [100 * rmse / bt], 0.02, 0.1)
         wrong = [k for k, ok in checks.items() if not ok]
         if wrong:
-            bad.append({"corridor": cid, "fields": wrong, "rerun_tt": vals, "bluetooth_bins": bins})
+            bad.append({"corridor": cid, "fields": wrong, "rerun_tt": vals, "bluetooth_means": means})
     return GateResult(name, not bad, "all corridor rows reproduce" if not bad else f"{len(bad)} rows differ",
                       {"sample": bad})
 
@@ -817,62 +836,169 @@ def gate_12_schema(doc, parse_error: str) -> GateResult:
     name = "12_report_schema"
     if parse_error:
         return GateResult(name, False, parse_error)
-    if not isinstance(doc, dict):
-        return GateResult(name, False, f"report is a {type(doc).__name__}, not an object")
-    errors: list[str] = []
-    missing = REPORT_REQUIRED_TOP - set(doc)
-    if missing:
-        errors.append(f"missing top keys: {sorted(missing)}")
-    if doc.get("schema_version") != "1.0":
-        errors.append(f"schema_version != '1.0' (got {doc.get('schema_version')!r})")
-    method = doc.get("calibration_method")
-    if not isinstance(method, str) or method not in METHODS:
-        errors.append(f"calibration_method invalid: {method!r}")
-    elif method == "other":
-        detail = doc.get("calibration_method_detail")
-        if not isinstance(detail, str) or not detail.strip():
-            errors.append("calibration_method 'other' needs a non-empty calibration_method_detail")
-    seeds = doc.get("agent_seeds")
-    if not isinstance(seeds, list) or len(seeds) < 3 or not all(is_int(s) for s in seeds):
-        errors.append("agent_seeds must be a list of >=3 integers")
-    if not is_num(doc.get("runtime_seconds")):
-        errors.append("runtime_seconds must be a number")
-    for key, n in (("detectors_public", 12), ("corridors", 2), ("tls", 4)):
-        v = doc.get(key)
-        if not isinstance(v, list) or len(v) != n:
-            errors.append(f"{key} must have {n} entries")
-    summary = doc.get("summary")
-    if not isinstance(summary, dict):
-        errors.append("summary must be an object")
-    else:
-        for k in SUMMARY_KEYS:
-            if not is_num(summary.get(k)):
-                errors.append(f"summary.{k} missing or not a number")
-    sens = doc.get("sensitivity")
-    if not isinstance(sens, list) or len(sens) < 3:
-        errors.append("sensitivity must have >=3 entries")
-    else:
+    if finite(doc) != doc:
+        return GateResult(name, False, "report contains non-finite numbers")
+    errors = [f"{error.json_path}: {error.message[:200]}" for error in REPORT_VALIDATOR.iter_errors(doc)]
+    if not errors:
+        if doc["calibration_method"] == "other" and not doc["calibration_method_detail"].strip():
+            errors.append("describe the calibration method")
+        if not all(is_int(seed) for seed in doc["agent_seeds"]):
+            errors.append("agent_seeds must contain integer seeds")
         seen = set()
-        for i, s in enumerate(sens):
-            if not isinstance(s, dict):
-                errors.append(f"sensitivity[{i}] not an object")
-                continue
-            param = s.get("parameter")
-            if not isinstance(param, str) or not param:
-                errors.append(f"sensitivity[{i}] parameter must be a string")
-            elif param in seen:
-                errors.append(f"sensitivity[{i}] parameter {param!r} duplicated")
-            seen.add(param)
-            if not isinstance(s.get("metric"), str):
-                errors.append(f"sensitivity[{i}] metric must be a string")
-            vt, mv = s.get("values_tested"), s.get("metric_values")
-            if not isinstance(vt, list) or len(vt) < 3 or not all(is_num(x) for x in vt) or len(set(vt)) != len(vt):
-                errors.append(f"sensitivity[{i}] needs >=3 distinct numeric values_tested")
-            if not isinstance(mv, list) or not all(is_num(x) for x in mv) or \
-                    (isinstance(vt, list) and len(mv) != len(vt)):
-                errors.append(f"sensitivity[{i}] metric_values must be numbers matching values_tested")
+        for row in doc["sensitivity"]:
+            parameter = row["parameter"].strip()
+            if parameter in seen:
+                errors.append(f"duplicate parameter: {parameter}")
+            seen.add(parameter)
+            values = row["values_tested"]
+            if len(values) != len(row["metric_values"]) or len(values) != len(row.get("hourly_flows", values)):
+                errors.append(f"{parameter}: sensitivity series lengths differ")
+            if not set(row.get("seeds", [])).issubset(doc["agent_seeds"]):
+                errors.append(f"{parameter}: sweep seeds must be declared agent_seeds")
     return GateResult(name, not errors, "schema and cardinalities ok" if not errors else "; ".join(errors[:8]),
                       {"errors": errors})
+
+
+def public_means(per_seed, seeds, counts):
+    totals = {}
+    for key in counts:
+        if any(key not in per_seed[seed]["public_detectors"] for seed in seeds):
+            return None
+        totals.setdefault(key[0], 0)
+        totals[key[0]] += sum(per_seed[seed]["public_detectors"][key]["n"] for seed in seeds)
+    return {det: count / len(seeds) for det, count in totals.items()}
+
+
+def sweep_flows(runner, saved, types_path, parameter, value, seeds, counts):
+    type_id, attr = parameter.rsplit(".", 1)
+    tree = ET.parse(types_path)
+    node = next(node for node in tree.iter("vType") if node.get("id") == type_id)
+    node.set(attr, str(value))
+    variant = runner.scratch / "variant.add.xml"
+    tree.write(variant, encoding="utf-8")
+    config = ET.parse(saved)
+    for option in config.iter():
+        if option.tag in ("additional-files", "route-files"):
+            files = split_files(option.get("value", ""))
+            option.set("value", ",".join(str(variant if path == types_path else path) for path in files))
+    trial = runner.scratch / "variant.sumocfg"
+    config.write(trial, encoding="utf-8")
+    write_run_config(trial, [runner.scratch / "ale_public.add.xml"], trial)
+    for path in (variant, trial):
+        path.chmod(0o644)
+
+    def sample(seed):
+        prefix = f"ale_trial{seed}_"
+        target = runner.scratch / f"{prefix}ale_public.out.xml"
+        target.unlink(missing_ok=True)
+        status, error = runner.run(["-c", str(trial), "--seed", str(seed), "--begin", str(BEGIN),
+                                    "--end", str(END), "--output-prefix", prefix, "--no-step-log",
+                                    "--tripinfo-output", str(runner.scratch / "tripinfo.xml")])
+        if status:
+            return {"error": f"seed {seed}: {error}"}
+        return {"public_detectors": parse_e1(target, PUBLIC_PREFIX)}
+
+    with ThreadPoolExecutor(max_workers=min(len(seeds), available_cpus())) as pool:
+        results = dict(zip(seeds, pool.map(sample, seeds)))
+    for result in results.values():
+        if "error" in result:
+            return None, result["error"]
+    means = public_means(results, seeds, counts)
+    return means, "missing public loop bins" if means is None else ""
+
+
+def numeric_parameters(types):
+    parameters = {}
+    for node in types.iter("vType"):
+        for attr, value in node.attrib.items():
+            if attr == "id":
+                continue
+            try:
+                parameters[f"{node.get('id')}.{attr}"] = float(value)
+            except ValueError:
+                continue
+    return parameters
+
+
+def replay_plan(doc, parameters):
+    rows = [row for row in doc["sensitivity"] if row["parameter"].strip() in parameters]
+    rows.sort(key=lambda row: (min(row["metric_values"]) - max(row["metric_values"]), row["parameter"].strip()))
+    selected = {}
+    for row in rows[:3]:
+        parameter = row["parameter"].strip()
+        baseline = parameters[parameter]
+        metrics = dict(zip(row["values_tested"], row["metric_values"]))
+        values = sorted(value for value in metrics if value != baseline)
+        reference = metrics.get(baseline, statistics.median(metrics.values()))
+        contrast = max(values, key=lambda value: (abs(metrics[value] - reference), abs(value - baseline)))
+        candidates = [contrast, values[0], values[-1], values[len(values) // 2]]
+        budget = 1 if len(row.get("seeds", doc["agent_seeds"])) > 8 else 3
+        selected[parameter] = list(dict.fromkeys(candidates))[:budget]
+    return selected
+
+
+def sensitivity(doc, rr, gt, parameters, replay):
+    observed = {det: sum(count for key, count in gt["public_counts"].items() if key[0] == det)
+                for det in gt["public_ids"]}
+    checks = []
+    plan = replay_plan(doc, parameters)
+    qualified = 0
+    for row in doc["sensitivity"]:
+        parameter = row["parameter"].strip()
+        seeds = [int(seed) for seed in row.get("seeds", doc["agent_seeds"])]
+        values = row["values_tested"]
+        evidence = row.get("hourly_flows")
+        baseline = parameters.get(parameter, row.get("baseline_value"))
+        if row.get("baseline_value", baseline) != baseline:
+            return checks, f"{parameter}: baseline_value differs from submitted setting"
+        anchored = evidence is not None and baseline in values
+        sampled = plan.get(parameter, [])
+        qualified += bool(sampled) or anchored
+        checked = {"parameter": parameter, "baseline_checked": False, "replayed": [],
+                   "hourly_evidence": evidence is not None, "reported_flows_only": [],
+                   "measured_hourly_rmse_vph": {}}
+        checks.append(checked)
+        for index, value in enumerate(values):
+            label = f"{parameter}={value}"
+            claim = row["metric_values"][index]
+            if not close(claim, [round(claim * len(observed)) / len(observed)], 0, 0.005):
+                return checks, f"{label}: not a fraction of the public loops"
+            reported = evidence[index] if evidence is not None else None
+            if reported is not None and reported.keys() != observed.keys():
+                return checks, f"{label}: hourly_flows must cover each public detector"
+            reconstructed = None
+            if reported is not None:
+                size = len(seeds)
+                reconstructed = {det: round(flow * size) / size for det, flow in reported.items()}
+                if any(not close(reported[det], [reconstructed[det]], 0, 0.005) for det in observed):
+                    return checks, f"{label}: hourly_flows are not means of integer counts"
+            measured = None
+            if value == baseline:
+                measured = public_means(rr["per_seed"], seeds, gt["public_counts"])
+                if measured is None:
+                    return checks, f"{label}: incomplete baseline bins"
+                checked["baseline_checked"] = True
+            elif value in sampled:
+                measured, error = replay(parameter, value, seeds)
+                if measured is None:
+                    return checks, f"{label}: {error}"
+                checked["replayed"].append(value)
+            if measured is not None:
+                checked["measured_hourly_rmse_vph"][str(value)] = math.sqrt(statistics.mean(
+                    (measured[det] - count) ** 2 for det, count in observed.items()))
+            if reported is not None and measured is not None:
+                if any(not close(reported[det], [measured[det]], 0, 0.005) for det in observed):
+                    return checks, f"{label}: submitted flows differ from rerun"
+            if reported is not None and measured is None:
+                checked["reported_flows_only"].append(value)
+            flows = measured if measured is not None else reconstructed
+            if flows is not None:
+                fraction = sum(geh(flows[det], count) < 5 for det, count in observed.items()) / len(observed)
+                if not close(claim, [fraction], 0, 0.005):
+                    return checks, f"{label}: expected GEH fraction {fraction:.4f}, got {claim}"
+    if qualified < 3:
+        return checks, "need three reproducible parameter sweeps (vType attributes or baseline and hourly_flows)"
+    return checks, ""
 
 
 def gate_13_report_summary(doc, rr: dict, gt: dict, det_actual: dict) -> GateResult:
@@ -952,7 +1078,23 @@ def gate_14_report_tls(doc, programs: dict | None, gt: dict) -> GateResult:
                       {"sample": bad})
 
 
-def gate_15_deliverables_loaded(output: Path, opts: dict | None, why: str) -> GateResult:
+def topology(network):
+    roads = [edge for edge in network.iter("edge") if not edge.get("id", "").startswith(":")]
+    return {
+        "junctions": {node.get("id") for node in network.iter("junction") if not node.get("id", "").startswith(":")},
+        "roads": {(edge.get("id"), edge.get("from"), edge.get("to")) for edge in roads},
+        "lanes": {(edge.get("id"), lane.get("id"), lane.get("index")) for edge in roads for lane in edge.iter("lane")},
+        "turns": {tuple(turn.get(attr) for attr in ("from", "fromLane", "to", "toLane"))
+                  for turn in network.iter("connection") if not turn.get("from", "").startswith(":")},
+    }
+
+
+def has_vehicle_classes(types):
+    classes = {node.get("vClass", "passenger") for node in types.iter("vType")} if types is not None else set()
+    return "passenger" in classes and bool(classes & {"truck", "trailer"})
+
+
+def gate_15_deliverables_loaded(output: Path, opts: dict | None, why: str, reference_topology: dict) -> GateResult:
     name = "15_deliverables_loaded"
     if opts is None:
         return GateResult(name, False, why)
@@ -984,10 +1126,14 @@ def gate_15_deliverables_loaded(output: Path, opts: dict | None, why: str) -> Ga
         if output / f not in adds:
             problems.append(f"{f} is not loaded as an additional file")
     vt = parse_xml(output / "additionals/vtypes.add.xml")
-    if vt is None or not any(True for el in vt.iter() if el.tag in ("vType", "vTypeDistribution")):
-        problems.append("additionals/vtypes.add.xml defines no vehicle type")
+    if not has_vehicle_classes(vt):
+        problems.append("additionals/vtypes.add.xml must define both passenger and heavy goods vehicle types")
     stops = parse_xml(output / "additionals/bus_stops.add.xml")
     net_root = parse_fd(net_fd) if net_fd is not None else None
+    if net_root is not None:
+        for part, members in topology(net_root).items():
+            if members != reference_topology[part]:
+                problems.append(f"loaded network {part} differ from starter topology")
     lanes = set() if net_root is None else {ln.attrib.get("id") for ln in net_root.iter("lane")}
     if stops is None or not any(s.attrib.get("lane") in lanes for s in stops.iter("busStop")):
         problems.append("additionals/bus_stops.add.xml has no busStop on a lane of the loaded network")
@@ -1013,6 +1159,7 @@ def evaluate(output: Path, assets: Path) -> dict:
     gt = load_ground_truth(assets)
     gates: list[GateResult] = [gate_1_tree(output)]
     doc, parse_error = read_report(output)
+    schema = gate_12_schema(doc, parse_error)
     report = doc if isinstance(doc, dict) else {}
     agent_seeds = sorted({s for s in (report.get("agent_seeds") or []) if is_int(s)}) \
         if isinstance(report.get("agent_seeds"), list) else []
@@ -1033,9 +1180,23 @@ def evaluate(output: Path, assets: Path) -> dict:
         else:
             programs, tls_why = None, why
         gates += gates_2_3_4_tls(programs, tls_why, gt["signals_reference"])
-        deliverables = gate_15_deliverables_loaded(output, opts, why)
+        deliverables = gate_15_deliverables_loaded(output, opts, why, gt["topology"])
         corridor_edges = {cid: info["edges"] for cid, info in gt["corridor_tt"].items()}
         rr = rerun(runner, saved, rerun_seeds, gt, corridor_edges) if opts is not None else None
+        if schema.passed and deliverables.passed and gate_9_rerun_success(rr, why, rerun_seeds).passed:
+            types_path = output / "additionals/vtypes.add.xml"
+
+            def replay(parameter, value, seeds):
+                return sweep_flows(runner, saved, types_path, parameter, value, seeds, gt["public_counts"])
+
+            checks, error = sensitivity(report, rr, gt, numeric_parameters(ET.parse(types_path)), replay)
+            schema.metric["sensitivity"] = checks
+            if error:
+                schema.passed = False
+                schema.detail = error
+                schema.metric["errors"].append(error)
+        else:
+            schema.metric["sensitivity"] = "not checked: requires valid schema, wiring and rerun"
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 
@@ -1046,7 +1207,7 @@ def evaluate(output: Path, assets: Path) -> dict:
     g6 = gate_6_flow_rmse_holdout(ok_rr, gt)
     gates += [g5, g6, gate_7_corridor_tt_rmse(ok_rr, gt), gate_8_geh_lt5_holdout(ok_rr, gt)]
     g10, det_actual = gate_10_report_detectors(report, ok_rr, gt)
-    gates += [g10, gate_11_report_corridors(report, ok_rr, gt), gate_12_schema(doc, parse_error),
+    gates += [g10, gate_11_report_corridors(report, ok_rr, gt), schema,
               gate_13_report_summary(report, ok_rr, gt, det_actual), gate_14_report_tls(report, programs, gt),
               deliverables]
     order = {g.name: int(g.name.split("_")[0]) for g in gates}

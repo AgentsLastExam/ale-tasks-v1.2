@@ -275,9 +275,11 @@ def geh(m: float, c: float) -> float:
 def public_metrics(runs: list[dict]) -> dict:
     obs = public_counts()
     rows = []
+    passing = 0
     for d, lane, _ in DETS:
         flows = [sum(n for (i, _, _), n in r["counts"].items() if i == d) for r in runs]  # veh in one hour
         m, c = statistics.mean(flows), sum(v for (i, _, _), v in obs.items() if i == d)
+        passing += geh(m, c) < 5
         rows.append({"detector_id": d, "edge": lane.rsplit("_", 1)[0], "lane": lane.rsplit("_", 1)[1],
                      "observed_flow_vph": round(c, 3), "simulated_flow_vph_mean": round(m, 3),
                      "simulated_flow_vph_std": round(statistics.pstdev(flows), 3),
@@ -288,7 +290,7 @@ def public_metrics(runs: list[dict]) -> dict:
         sq.append((sim - c * 3600 / (e - b)) ** 2)
         ob.append(c * 3600 / (e - b))
     rmse = math.sqrt(statistics.mean(sq))
-    return {"rows": rows, "geh_frac": sum(r["geh_statistic"] < 5 for r in rows) / len(rows),
+    return {"rows": rows, "geh_frac": passing / len(rows),
             "rmse": rmse, "rmse_pct": 100 * rmse / statistics.mean(ob)}
 
 
@@ -330,7 +332,7 @@ def tls_rows() -> list[dict]:
     return rows
 
 
-def sens_point(args) -> float:
+def sens_point(args) -> tuple[float, dict]:
     vtype, attr, value = args
     t = ET.parse(OUT / "additionals/vtypes.add.xml")
     for v in t.getroot().iter("vType"):
@@ -339,7 +341,9 @@ def sens_point(args) -> float:
     path = WORK / f"vt_{vtype}_{attr}_{value}.add.xml"
     t.write(path, encoding="utf-8", xml_declaration=True)
     runs = [simulate(OUT / "demand/routes.rou.xml", s, f"sens_{vtype}_{attr}_{value}", path) for s in SEEDS]
-    return round(public_metrics(runs)["geh_frac"], 4)
+    metrics = public_metrics(runs)
+    flows = {row["detector_id"]: row["simulated_flow_vph_mean"] for row in metrics["rows"]}
+    return round(metrics["geh_frac"], 4), flows
 
 
 def report(demand: dict) -> None:
@@ -354,9 +358,11 @@ def report(demand: dict) -> None:
         res = list(ex.map(sens_point, jobs))
     sens = []
     for vt, at, vals in specs:
+        points = [point for job, point in zip(jobs, res) if job[:2] == (vt, at)]
         sens.append({"parameter": f"{vt}.{at}", "values_tested": vals,
                      "metric": "geh_lt5_fraction_public_detectors",
-                     "metric_values": [r for (a, b, _), r in zip(jobs, res) if (a, b) == (vt, at)]})
+                     "metric_values": [point[0] for point in points],
+                     "hourly_flows": [point[1] for point in points]})
     doc = {
         "schema_version": "1.0",
         "calibration_method": "other",
