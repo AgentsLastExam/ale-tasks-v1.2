@@ -4,7 +4,7 @@ Follows problem_spec.md from scratch with NumPy and SciPy: the 12,870 ascending 
 a sparse Hamiltonian over the 32 + 32 bonds, ARPACK for E0, E1 and E_max, all 256 pair correlations,
 S(q) on the 16 momenta, and per momentum 200 Lanczos steps on H - E0 from S_q^z|psi_0> with full
 modified Gram-Schmidt reorthogonalization, evaluated as the continued fraction at omega + i*eta.
-Writes the four deliverables. About a minute on 4 CPUs.
+Writes the four deliverables, including the basis used for each active response.
 """
 
 import argparse
@@ -87,6 +87,7 @@ def main():
     Hs = (H - E0 * sp.identity(dim, format="csr")).tocsr()
     Sqw = np.zeros((len(qs), NW))
     A, B = {}, {}
+    evidence = {}
     for qi, q in enumerate(qs):
         phi = (sz @ np.exp(-1j * pos @ q)) * psi / np.sqrt(N)
         Iq = float(np.vdot(phi, phi).real)
@@ -98,13 +99,18 @@ def main():
         for n in range(STEPS):
             r = Hs @ V[n]
             a.append(float(np.vdot(V[n], r).real))
-            for u in V:                                   # modified Gram-Schmidt against every vector
-                r = r - np.vdot(u, r) * u
+            for sweep in range(2):
+                for previous in V:
+                    r -= np.vdot(previous, r) * previous
             if n < STEPS - 1:
                 bn = float(np.linalg.norm(r))
+                if bn < 1e-12:
+                    break
                 b.append(bn)
                 V.append(r / bn)
-        a, b = np.array(a), np.array(b)
+        evidence[f"basis_{qi}"] = np.asarray(V, dtype=np.complex64)
+        a = np.pad(a, (0, STEPS - len(a)))
+        b = np.pad(b, (0, STEPS - 1 - len(b)))
         tail = np.zeros_like(z)
         for n in range(STEPS - 1, 0, -1):
             tail = b[n - 1] ** 2 / (z - a[n] - tail)
@@ -126,7 +132,7 @@ def main():
         lc[qi]["a_len"], lc[qi]["b_len"] = len(A[qi]), len(B[qi])
         flat[f"a_{qi}"], flat[f"b_{qi}"] = A[qi], B[qi]
     np.savez(out_dir / "dynamical_sf.npz", q_points=qs, omega_grid=omega, S_q_omega=Sqw, eta=ETA,
-             omega_max=omega_max, lanczos_coefficients=lc, **flat)
+             omega_max=omega_max, lanczos_coefficients=lc, **flat, **evidence)
     pi_pi = int(np.argmin(np.abs(qs - np.pi).sum(axis=1)))
     results = {
         "tier1": {"E0": E0, "E1": E1, "spin_gap": E1 - E0, "E0_per_site": E0 / N, "hilbert_dim": dim, "num_sites": N},
