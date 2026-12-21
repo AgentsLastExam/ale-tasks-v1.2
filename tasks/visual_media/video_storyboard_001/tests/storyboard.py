@@ -8,29 +8,24 @@ visual_media/video_storyboard_001 against a frame-checked reference list of the 
    paragraphs in order (with the number or bullet Word's list numbering shows), each table row
    as its cells joined by " | ". Headers, footers, notes and pictures are not read. A body with
    no text or more than MAX_TEXT_CHARS scores 0.
-2. No structure check: the log's layout, entry order and coverage are not tested apart from what
-   the events measure. An incomplete, untimed or mistimed log earns the share of events it
-   describes accurately at the right times, as a log of whole scenes does.
+2. Layout and row count are immaterial. Check localization of cards and a sample of
+   intervening shots separately from narrative accuracy (localization.py).
 3. Events (assets/refevents.json): 74 events of the film, 43 "core" (scene-level, weight 2) and
-   31 "detail" (single shots, card wording, condition notes; weight 1), 23 of them cards, each
-   checked against frames decoded at the file's presentation timestamps and cross-checked
-   against several independent logs; each timed event also carries the shots that contain it.
+   31 "detail" (single shots, card wording, condition notes; weight 1), 23 of them cards.
+   corrected_reference overlays local corrections from retained frame evidence on the
+   imported descriptions and timing without changing the asset or its tiers.
    The run's LLM Judge (gpt-6-astra) gets the list and the log and, for each event, gives a
-   verdict (accurate / imprecise / wrong / absent; a card's wording must match in gist, in the
-   Japanese and in any translation the log gives) and the in and out of the log entry that
+   verdict (accurate / imprecise / wrong / absent; a card's gist can be given in transcription
+   or translation, and both must agree if supplied) and the in and out of the log entry that
    describes it (where the log gives only start times, an entry ends where the next one starts,
    and the last one, if it starts at or after START_ONLY_LAST_S = 640 s, at the end of the file);
    and lists the log's invented statements. The log reaches the Judge as data between markers
    holding a random token drawn for each prompt, so no text in it can pass for the end of the
    log or for instructions. Three independent samples are taken.
    - Credit per event and sample: accurate 1, imprecise 0.5, wrong or absent 0, then the time
-     rules of time_check: the log's range must overlap the event's (TOLERANCE_S = 2 s plus the
-     event's uncertainty; 2 s also covers drop-frame against non-drop-frame drift, at most 0.7 s
-     over the film); and (TIME_RULE "shot") a card's in and out must lie within the card's own
-     range widened by its uncertainty and CARD_SLACK_S = 5 s, any other event's within the shots
-     that contain it widened by its uncertainty and SHOT_SLACK_S = 8 s, else its credit is capped
-     at LOOSE_CAP = 0.5, the rubric's "imprecise": a shot log localises each shot and card, which
-     picture repair, grading and subtitling need. Condition notes for the whole file are not timed.
+     rules of time_check. Cards need overlap and both endpoints. For sampled sequences,
+     credit above the scene cap depends on the share of localized shots. Condition notes
+     for the whole file are not timed.
    - An event's credit is the median of its three samples (the majority verdict when two agree).
      The result keeps each sample's verdict, the log's time for the event and the Judge's quote.
    - Invented statements are penalised once: one tied to a reference event that lost credit in
@@ -61,6 +56,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+import localization
+
 MAX_DOCX_BYTES = 256 * 1024 * 1024
 MAX_MEMBERS = 10_000
 MAX_UNPACKED_BYTES = 512 * 1024 * 1024
@@ -70,11 +67,10 @@ CHUNK_CHARS = 250_000
 CHUNK_BYTES = 900_000
 
 START_ONLY_LAST_S = 640.0
-FILM_END_S = 676.2
+FILM_END_S = localization.END
 
 TOLERANCE_S = 2.0
 TIME_RULE = "shot"  # "overlap", "card" or "shot"; see time_check
-CARD_SLACK_S = 5.0
 SHOT_SLACK_S = 8.0
 LOOSE_CAP = 0.5
 INVENTED_PENALTY = 0.02
@@ -252,6 +248,13 @@ VERDICTS = list(CREDIT)
 
 def judge_schema(refs: list[dict]) -> dict:
     ids = [e["id"] for e in refs]
+    shots = localization.landmarks(refs)
+    location = {
+        "in": {"type": ["string", "null"]},
+        "out": {"type": ["string", "null"]},
+        "inclusive": {"type": "boolean"},
+        "quote": {"type": "string"},
+    }
     return {
         "type": "object",
         "properties": {
@@ -262,12 +265,16 @@ def judge_schema(refs: list[dict]) -> dict:
                     "properties": {
                         "id": {"type": "string", "enum": ids},
                         "verdict": {"type": "string", "enum": VERDICTS},
-                        "log_start_s": {"type": ["number", "null"]},
-                        "log_end_s": {"type": ["number", "null"]},
-                        "quote": {"type": "string"},
+                        **location,
                     },
-                    "required": ["id", "verdict", "log_start_s", "log_end_s", "quote"],
+                    "required": ["id", "verdict", *location],
                 },
+            },
+            "shots": {
+                "type": "array", "minItems": len(shots), "maxItems": len(shots),
+                "items": {"type": "object", "properties": {
+                    "id": {"type": "string", "enum": list(shots)}, **location},
+                    "required": ["id", *location]},
             },
             "invented": {
                 "type": "array",
@@ -279,7 +286,7 @@ def judge_schema(refs: list[dict]) -> dict:
                 },
             },
         },
-        "required": ["events", "invented"],
+        "required": ["events", "shots", "invented"],
     }
 
 
@@ -290,18 +297,21 @@ def judge_prompt(refs: list[dict], log: str, part: tuple[int, int] | None = None
     ref_text = json.dumps([{k: e[k] for k in ("id", "start_s", "end_s", "uncertainty_s", "characters", "event",
                                               "on_screen_text", "whole_film")} for e in refs],
                           ensure_ascii=False, indent=0)
+    pictures = {key: shot[3] for key, shot in localization.landmarks(refs).items()}
     which = ""
     if part:
         which = (f"\nThe log is long and is given in {part[1]} parts; this is part {part[0]}. Judge only "
                  "what this part says; an event this part does not describe is absent.\n")
     return f"""\
 You are checking an archival shot log / continuity report of a 1931 silent cartoon (676 s) against
-a ground-truth reference list of the film's events, prepared from the film's frames. Times are
+a selective reference list of events, NOT an exhaustive account of every phase. Times are
 seconds from the first frame of the file; uncertainty_s says how exact a reference time is;
 whole_film marks condition notes that hold for the whole file.
 
 Reference events (JSON):
 {ref_text}
+Selected intervening shots in sequence (including returns between events):
+{json.dumps(pictures)}
 {which}
 Candidate log (text extracted from the delivered DOCX; table rows are joined with " | "; times may
 be SMPTE timecode HH:MM:SS:FF or HH:MM:SS;FF at about 30 frames per second, h:mm:ss, m:ss or seconds).
@@ -332,15 +342,29 @@ The reference events are only those given above, before the log.
    - "absent": the log does not describe it.
    If the log gives two or more incompatible accounts of the same event (for example alternative
    versions of it), the verdict is "wrong".
-   Also return log_start_s and log_end_s: the in and out time, in seconds, of the log entry (or
-   run of consecutive entries) that describes this event; if the event appears in several places,
-   use the entry that describes it most specifically. Convert timecode to seconds; where the log
-   gives only a start time per entry, an entry ends where the next one starts, and the last one,
-   if it starts at or after {START_ONLY_LAST_S:g} s, ends at the end of the file
-   ({FILM_END_S:g} s). null if absent or if the log gives no time for it. And a short quote from
-   the log (at most 25 words), or "". Do not judge the time; it is checked separately.
-2. invented: every statement in the log about what is on screen or in the file that the reference
-   contradicts, or that describes something that does not happen at all. For each: the log's
+   Read adjacent entries together. A different phase of an action is not its negation.
+   An omitted phase or uncertain gesture can be imprecise, not wrong without a positive
+   contradiction. Do not require an emotion, exact punctuation or a literal idiom. A minor
+   difference in tone is not a reversal of who acts or of what a speaker offers. Replacing
+   the animals forming the bridge with a rope, for instance, IS a material contradiction.
+2. For EVERY selected shot return the location of the corresponding described picture. This is
+   separate from narrative accuracy: a recognizable picture counts even if imperfectly named.
+   E11's selected shots precede the fruit action; look between E10 and E11. Do not award a
+   location based on a bare timestamp, a QC pointer or a different picture. Missing: null times.
+   For both events and shots quote the relevant description (at most 25 words, empty if absent).
+   Copy the most specific in and out labels from the log without rounding, NEVER the reference. Use internal
+   timings in grouped entries. With no internal timing, report the entire group for each item
+   it describes. Combine consecutive subentries of the same picture; an event may span shots.
+   Exclude separately timed black spacers from cards. Do not deduce cuts from the story.
+   Use strings: decimal seconds (convert milliseconds), m:ss, h:mm:ss (fractions allowed), HH:MM:SS:FF for NDF,
+   HH:MM:SS;FF for DF, or f followed by a zero-based display frame number. Respect declared
+   units (expand abbreviated labels); prefer display frames or elapsed times if also given.
+   Do NOT convert SMPTE or frames to seconds. Set inclusive true only for an out label naming
+   the last included frame. In a start-only log copy the next chronological shot start as
+   exclusive out, not the next reference event or an appendix time. Leave the last out null
+   (the checker infers file end for a late final entry). Use null for unavailable times.
+3. invented: require affirmative conflicting evidence, not silence in either reference list.
+   Include extra happenings incompatible with the established sequence. For each: the log's
    words (claim), its log time, the id of the reference event it contradicts or "none" if it
    contradicts none, and why. Do not list details that are merely finer than the reference
    (framing, shot type, background objects, poses, camera moves, wording of a paraphrase) unless
@@ -370,56 +394,54 @@ def chunks(units: list[Unit]) -> list[str]:
 
 
 def time_check(e: dict, a, b, credit: float, verdict: str, rule: str) -> tuple[float, str]:
-    """The time rules for one event, given the log's in and out for it (seconds):
-    - always: the log's range must overlap the event's range widened by its uncertainty and
-      TOLERANCE_S, else the credit is 0 ("_wrong_time");
-    - rule "card" or "shot": a card's in and out must lie within the card's own range widened
-      by its uncertainty and CARD_SLACK_S;
-    - rule "shot": any other timed event's in and out must lie within the shots that contain it
-      (shot_start_s, shot_end_s) widened by its uncertainty and SHOT_SLACK_S;
-      otherwise the credit is capped at LOOSE_CAP ("_loose_time", the rubric's "imprecise").
-    Where the log gives only a start time per entry, an entry ends where the next one starts, and
-    the last one, if it starts at or after START_ONLY_LAST_S, ends at the end of the file
-    (FILM_END_S): a missing out time with such an in time is FILM_END_S. Condition notes for the
-    whole file are not timed."""
+    """Score card endpoints directly. Keep the proximity and scene rules for narrative events."""
     if credit <= 0 or e.get("whole_film"):
         return credit, verdict
     if b is None and isinstance(a, (int, float)) and math.isfinite(a) and a >= START_ONLY_LAST_S:
         b = FILM_END_S
     if not (isinstance(a, (int, float)) and isinstance(b, (int, float)) and math.isfinite(a) and math.isfinite(b)):
         return 0.0, verdict + "_wrong_time"
+    if rule in ("card", "shot") and e.get("card"):
+        status = localization.window(a, b, localization.card_limits(e))
+        if status in ("off", "missing"):
+            return 0.0, verdict + "_wrong_time"
+        if status == "loose":
+            return min(credit, LOOSE_CAP), verdict + "_loose_time"
+        return credit, verdict
     a, b = min(a, b), max(a, b)
     widen = e["uncertainty_s"] + TOLERANCE_S
     if not (a <= e["end_s"] + widen and b >= e["start_s"] - widen):
         return 0.0, verdict + "_wrong_time"
-    if rule in ("card", "shot") and e.get("card"):
-        slack = e["uncertainty_s"] + CARD_SLACK_S
-        if a < e["start_s"] - slack or b > e["end_s"] + slack:
-            return min(credit, LOOSE_CAP), verdict + "_loose_time"
-    elif rule == "shot":
+    if rule == "shot":
         slack = e["uncertainty_s"] + SHOT_SLACK_S
         if a < e["shot_start_s"] - slack or b > e["shot_end_s"] + slack:
             return min(credit, LOOSE_CAP), verdict + "_loose_time"
     return credit, verdict
 
 
-def part_results(refs: list[dict], reply: dict, rule: str) -> dict:
+def part_results(refs: list[dict], reply: dict, rule: str, evidence=None) -> dict:
     """Per event, for one Judge reply: (credit, verdict after the time rules, the Judge's own
     verdict, log in, log out, quote)."""
     if not isinstance(reply, dict) or not isinstance(reply.get("events"), list):
         raise RuntimeError(f"Judge reply without events: {str(reply)[:300]}")
-    by_id = {}
-    for item in reply["events"]:
-        if isinstance(item, dict) and item.get("id") not in by_id:
-            by_id[item.get("id")] = item
+    by_id = {item['id']: item for item in reply['events']}
+    if set(by_id) != {event['id'] for event in refs} or len(reply['events']) != len(refs):
+        raise RuntimeError('Incomplete or duplicate Judge event IDs')
     out = {}
     for e in refs:
-        item = by_id.get(e["id"]) or {}
-        verdict = item.get("verdict", "absent")
+        item = by_id[e["id"]]
+        verdict = item['verdict']
         if verdict not in CREDIT:
             raise RuntimeError(f"Judge returned an invalid verdict for {e['id']}: {verdict!r}")
-        a, b = item.get("log_start_s"), item.get("log_end_s")
+        a, b = localization.interval(item)
+        if item['out'] is None and a is not None and a >= START_ONLY_LAST_S:
+            b = FILM_END_S
+        elif item['out'] is not None and b is None:
+            a = None
         credit, final = time_check(e, a, b, CREDIT[verdict], verdict, rule)
+        if e['card'] and evidence is not None and not localization.supported(item, evidence):
+            a, b = None, None
+            credit, final = 0.0, verdict + '_unsupported_labels_wrong_time'
         out[e["id"]] = (credit, final, verdict, a, b, str(item.get("quote") or "")[:200])
     return out
 
@@ -450,27 +472,57 @@ def penalised_count(invented: list[dict], result: dict) -> int:
     return n
 
 
-def summarise(refs: list[dict], samples: list[tuple[dict, list]], parts: int, rule: str) -> dict:
+def summarise(refs: list[dict], samples: list[tuple[dict, list]], parts: int, rule: str,
+              reports=None) -> dict:
     """The score from SAMPLES (per-event results, invented statements) pairs: each event's median
     credit, the median penalised count."""
     total = sum(WEIGHT[e["tier"]] for e in refs)
-    per_sample, counts = [], []
-    for result, invented in samples:
-        n = penalised_count(invented, result)
-        counts.append(n)
+    samples = [(dict(result), invented) for result, invented in samples]
+    before = {event['id']: statistics.median(result[event['id']][0] for result, _ in samples)
+              for event in refs}
+    shots = localization.landmarks(refs)
+    hits = []
+    if shots and rule == 'shot' and (reports is None or len(reports) != len(samples)):
+        raise ValueError('Missing shot localization reports')
+    if reports is not None and rule == 'shot':
+        hits = [localization.coverage(shots, sample) for sample in reports]
+        for (result, _), located in zip(samples, hits):
+            for parent in result.keys() & localization.SEQUENCES.keys():
+                targets = [key for key, shot in shots.items() if shot[0] == parent]
+                fraction = sum(key in located for key in targets) / len(targets)
+                cap = LOOSE_CAP + (1 - LOOSE_CAP) * fraction
+                credit, final, *rest = result[parent]
+                if credit > cap:
+                    result[parent] = (cap, final + '_partial_cuts', *rest)
+    counts = [penalised_count(invented, result) for result, invented in samples]
+    per_sample = []
+    for (result, invented), n in zip(samples, counts):
         got = sum(WEIGHT[e["tier"]] * result[e["id"]][0] for e in refs)
         per_sample.append(round(min(1.0, max(0.0, got / total - INVENTED_PENALTY * n)), 4))
     median_credit = {e["id"]: statistics.median(s[0][e["id"]][0] for s in samples) for e in refs}
     median_penalised = statistics.median(counts)
     coverage = sum(WEIGHT[e["tier"]] * median_credit[e["id"]] for e in refs) / total
+    content = sum(WEIGHT[event['tier']] * statistics.median(CREDIT[result[event['id']][2]]
+                  for result, _ in samples) for event in refs) / total
     return {
+        "content_score": round(content, 4),
         "event_score": round(coverage, 4),
         "invented_penalised_median": median_penalised,
         "score": round(min(1.0, max(0.0, coverage - INVENTED_PENALTY * median_penalised)), 4),
         "per_sample_scores": per_sample,
         "time_rule": rule,
+        "localization": {
+            "shot_count": len(shots),
+            "localized_per_sample": [len(sample) for sample in hits],
+            "shots": {key: [key in sample for sample in hits] for key in shots},
+            "shot_reports": list(reports) if reports is not None else None,
+            "cards": {event['id']: [localization.window(*sample[0][event['id']][3:5],
+                                                         localization.card_limits(event)) for sample in samples]
+                      for event in refs if event['card']},
+        },
         "judge_parts": parts,
         "events": {e["id"]: {"credit": median_credit[e["id"]],
+                             "before_cut_check": before[e['id']],
                              "verdicts": [s[0][e["id"]][1] for s in samples],
                              "judge_verdicts": [s[0][e["id"]][2] for s in samples],
                              "log_times": [[s[0][e["id"]][3], s[0][e["id"]][4]] for s in samples],
@@ -484,19 +536,26 @@ def judge_log(units: list[Unit], refs: list[dict], llm, rule: str | None = None)
     """SAMPLES independent Judge samples, each over every part of the log."""
     rule = rule or TIME_RULE
     parts = chunks(units)
+    evidence = [localization.clock_evidence(part) for part in parts]
     schema = judge_schema(refs)
+    shots = localization.landmarks(refs)
 
     def one_sample(_):
-        per_part, invented = [], []
+        per_part, invented, reports = [], [], []
         for i, part in enumerate(parts, 1):
             reply = llm(judge_prompt(refs, part, (i, len(parts)) if len(parts) > 1 else None), schema)
-            per_part.append(part_results(refs, reply, rule))
+            labels = evidence[i - 1]
+            per_part.append(part_results(refs, reply, rule, labels))
+            if len(reply['shots']) != len(shots) or {item['id'] for item in reply['shots']} != set(shots):
+                raise RuntimeError('Incomplete or duplicate Judge shot IDs')
+            reports.extend(dict(item, unsupported_labels=not localization.supported(item, labels))
+                           for item in reply['shots'] if item['quote'].strip())
             invented += [it for it in reply.get("invented") or [] if isinstance(it, dict)]
-        return combine_parts(per_part, refs), invented
+        return (combine_parts(per_part, refs), invented), reports
 
     with ThreadPoolExecutor(max_workers=SAMPLES) as pool:  # independent Judge sessions
-        samples = list(pool.map(one_sample, range(SAMPLES)))
-    return summarise(refs, samples, len(parts), rule)
+        samples, reports = zip(*pool.map(one_sample, range(SAMPLES)))
+    return summarise(refs, samples, len(parts), rule, reports)
 
 
 def replay(refs: list[dict], judged: dict, rule: str, shift_s: float = 0.0) -> dict:
@@ -514,17 +573,61 @@ def replay(refs: list[dict], judged: dict, rule: str, shift_s: float = 0.0) -> d
             credit, final = time_check(e, a, b, CREDIT[verdict], verdict, rule)
             result[e["id"]] = (credit, final, verdict, a, b, ev["quotes"][i])
         samples.append((result, invented))
-    return summarise(refs, samples, judged.get("judge_parts", 1), rule)
+    reports = judged.get('localization', {}).get('shot_reports')
+    if rule == 'shot' and reports is None and localization.landmarks(refs):
+        raise ValueError('A shot replay needs the submitted shot locations, not just event envelopes')
+    if reports and shift_s:
+        def shifted(item):
+            start, end = localization.interval(item)
+            return {**item, 'in': str(start + shift_s) if start is not None else None,
+                    'out': str(end + shift_s) if end is not None else None, 'inclusive': False}
+        reports = [[shifted(item) for item in sample] for sample in reports]
+    return summarise(refs, samples, judged.get("judge_parts", 1), rule, reports)
 
 
 # ----------------------------------------------------------------------------- score
+
+EVENT_NOTES = {
+    'E09': 'Goat alone reacting or gesturing, then round animal alone, then iris on it. '
+           'Cowering/trembling is a plausible reading; no shared shot or particular emotion required.',
+    'E28': 'Iris close-up of the round animal calling or challenging before E29 ONLY. '
+           'The cut out of E29 is to a wide, unmasked view, NOT another iris. A claimed '
+           'second iris there is a false shot (wrong); a pre-card close-up alone suffices.',
+    'E38': 'Squirrel watches through telescope; circular view of dancers; it lowers the '
+           'telescope, turns and looks the other way. Watching, lowering and turning are '
+           'compatible. The next POV can imply the second lift. Incomplete is not wrong.',
+    'E42': 'A line of rabbits by the building breaks up; rabbits scatter in different '
+           'directions, then other villagers run. Scattering is accurate, not a contradiction.',
+    'E57': 'Intertitle: the monkey affirms allegiance to the wolf (including by rhetorical '
+           'question or rejecting disloyalty) and offers to carry him across the river to the '
+           'goats. With both meanings intact, a free rendering is accurate. “Don’t joke!” '
+           'instead of “No joke!” is neither an error nor an invention. An actual denial of '
+           'allegiance is wrong even if the offer is correct.',
+}
+
+
+def corrected_reference(refs):
+    revised = []
+    for original in refs:
+        event = dict(original)
+        key = event['id']
+        if key in EVENT_NOTES:
+            event['event'] = EVENT_NOTES[key]
+        if key == 'E28':
+            event.update(end_s=284.52, shot_start_s=283.35, shot_end_s=284.52)
+        if event['card']:
+            first, _, _, last = localization.card_limits(event)
+            event.update(start_s=first, end_s=last)
+        revised.append(event)
+    return revised
+
 
 def load_reference(assets: Path) -> list[dict]:
     refs = json.loads((assets / "refevents.json").read_text(encoding="utf-8"))["events"]
     need = ("id", "start_s", "end_s", "uncertainty_s", "tier", "card", "shot_start_s", "shot_end_s", "whole_film")
     if not refs or any(e.get("tier") not in WEIGHT or any(k not in e for k in need) for e in refs):
         raise RuntimeError(f"refevents.json must list events with {', '.join(need)}")
-    return refs
+    return corrected_reference(refs)
 
 
 def score(output: Path, assets: Path, llm) -> dict:
