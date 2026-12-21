@@ -9,4 +9,7 @@ if [ -d "$here/assets/files" ]; then
     dst="/${f#./}"; mkdir -p "$(dirname "$dst")"; cp "$f" "$dst"
   done
 fi
+fixture=/media/user/data/agenthle/health_medicine/causal_ihdp_ite_estimation_6a_v1/base/output/.lib/fixture.py
+printf '%s\n' "$IHDP_FIXTURE" > "$fixture"
+python3 "$fixture"
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi

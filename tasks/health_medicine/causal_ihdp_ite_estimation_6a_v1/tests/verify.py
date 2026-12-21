@@ -3,7 +3,7 @@
 This separate verifier runs on the Task's own image, so input/ and software/ are the image's
 originals and the Python is the one the agent had. ALE restores the agent's output/ (the whole
 tree: dot-files and modes included, links never) at its path. Then, as v1.1's evaluate() did,
-this script deletes output/output.csv and the four required artifacts, creates
+this script deletes output/output.csv and the scored artifacts, creates
 output/artifacts/ and runs, from the task directory,
 
     bash -lc 'cd <task dir> && bash output/predict.sh reference/hidden_test output/output.csv'
@@ -42,6 +42,7 @@ import sysconfig
 import tempfile
 from pathlib import Path
 
+import pandas as pd
 from orbit_verify import write
 
 import isolation
@@ -55,11 +56,14 @@ HIDDEN_DIR = BASE / "reference" / "hidden_test"
 COMMAND = f"cd '{BASE}' && bash output/predict.sh reference/hidden_test output/output.csv"
 PREDICT_LIMIT_S = 3300.0
 MAX_FILE_BYTES = 64 * 1024 * 1024
-REQUIRED = {
+SCORED_FILES = {
     "output_csv": ("output", "output.csv"),
     "model_selection": ("output", "artifacts", "model_selection.csv"),
+    "validation": ("output", "artifacts", "validation.csv"),
     "overlap": ("output", "artifacts", "overlap_diagnostics.csv"),
+    "overlap_units": ("output", "artifacts", "overlap_units.csv"),
     "subgroup": ("output", "artifacts", "subgroup_ite.csv"),
+    "subgroup_members": ("output", "artifacts", "subgroup_members.csv"),
     "run_notes": ("output", "artifacts", "run_notes.txt"),
 }
 
@@ -98,7 +102,7 @@ def _prepare(account) -> Path | None:
     if os.path.lexists(artifacts) and not _is(artifacts, stat.S_ISDIR):
         artifacts.unlink()
     artifacts.mkdir(exist_ok=True)
-    for parts in REQUIRED.values():
+    for parts in SCORED_FILES.values():
         path = BASE.joinpath(*parts)
         if os.path.lexists(path) and not _is(path, stat.S_ISDIR):
             path.unlink()
@@ -126,6 +130,8 @@ def _prepare(account) -> Path | None:
 def main() -> None:
     _check_verifier_paths()
     gold = score_outputs.load_gold((ASSETS / "gold_output.csv").read_bytes())
+    train = pd.read_csv(BASE / 'input/train.csv', usecols=score_outputs.KEYS + ['treatment', 'y_factual'])
+    test = pd.read_csv(ASSETS / 'hidden_test/test.csv')
     account = isolation.account()
     home = _prepare(account)
     if home is None:
@@ -147,15 +153,17 @@ def main() -> None:
         return
 
     files, problems = {}, {}
-    for key, parts in REQUIRED.items():
+    for key, parts in SCORED_FILES.items():
         files[key], why = isolation.read_regular(BASE, parts, MAX_FILE_BYTES)
-        if why:
+        if why and key != 'subgroup_members':
             problems[key] = why
-    result = score_outputs.score_output_bundle(gold=gold, **files)
+    result = score_outputs.score_output_bundle(gold=gold, train=train, test=test, **files)
     write({
         "reward": result.reward,
         "reason": result.reason,
-        **({"raw_pehe": result.metric} if result.metric is not None else {}),
+        **({"raw_pehe": result.metric, "prediction_reward_unrounded": result.prediction_reward,
+            "artifacts_valid": int(not result.invalidators)} if result.metric is not None else {}),
+        "diagnostics": result.diagnostics,
         "invalidators": result.invalidators,
         "constant_effect_flags": result.constant_effect_flags,
         "file_problems": problems,
