@@ -114,8 +114,10 @@ def rmse(model, truth):
 # ---- model selection on the validation slice
 shrink_grid = [0.0, 5.0, 20.0]
 ranking = {}
+validation_orders = {}
 for shrink in shrink_grid:
     order, _ = top_items(knn_scores(train, shrink), K)
+    validation_orders[shrink] = order.copy()
     ranking[shrink] = ranking_metrics(order, val)
 shrink = max(shrink_grid, key=lambda s: ranking[s][0])
 rating_grid = [(lu, li) for lu in (2.0, 5.0, 10.0) for li in (5.0, 10.0, 25.0)]
@@ -123,6 +125,12 @@ rating_rmse = {lams: rmse(bias_model(train, *lams), val) for lams in rating_grid
 lam_user, lam_item = min(rating_grid, key=rating_rmse.get)
 val_ndcg, val_hit = ranking[shrink]
 val_rmse = rating_rmse[(lam_user, lam_item)]
+validation_predictions = predict(bias_model(train, lam_user, lam_item), val.user_id.to_numpy(), val.item_id.to_numpy())
+validation_records = [
+    {'user_id': int(user), 'ratings': group.prediction.tolist(),
+     'ranking': warm_items[validation_orders[shrink][user_col[user]]].tolist()}
+    for user, group in val.assign(prediction=validation_predictions).groupby('user_id')
+]
 mean_rmse = float(np.sqrt(np.mean((train["rating"].mean() - val["rating"]) ** 2)))
 print(f"validation: shrink {shrink} NDCG@10 {val_ndcg:.4f} HitRate@10 {val_hit:.4f}; "
       f"bias model lambdas {lam_user}/{lam_item} RMSE {val_rmse:.4f} (mean rating {mean_rmse:.4f})")
@@ -149,7 +157,8 @@ profile = (emb.loc[inter["item_id"]].to_numpy() * weights.to_numpy()[:, None])
 profile = pd.DataFrame(profile).groupby(inter["user_id"].to_numpy()).sum().reindex(users).to_numpy()
 profile -= emb.loc[warm_items].to_numpy().mean(axis=0) * weights.groupby(inter["user_id"]).sum().reindex(users).to_numpy()[:, None]
 cold_emb = emb.loc[cold_items].to_numpy()
-cold_emb = cold_emb - cold_emb.mean(axis=0)
+cold_mean = cold_emb.mean(axis=0)
+cold_emb = cold_emb - cold_mean
 cosine = (profile / np.linalg.norm(profile, axis=1, keepdims=True)) @ \
     (cold_emb / np.linalg.norm(cold_emb, axis=1, keepdims=True)).T
 cold_order, cold_scores = top_items(cosine, COLD_DEPTH)
@@ -185,14 +194,26 @@ warm.drop(columns="_score").to_csv(OUTPUT / "predictions_warm.csv", index=False)
 cold.to_csv(OUTPUT / "predictions_cold.csv", index=False)
 combined.to_csv(OUTPUT / "predictions_combined.csv", index=False)
 top10 = combined[combined["rank"] <= K]
+examples = []
+for index, user in enumerate(users[:3]):
+    best = cold_order[index, 0]
+    examples.append({'user_id': int(user), 'item_id': int(cold_items[best]),
+                     'predicted_score': round(float(cosine[index, best]), 6),
+                     'calculation': {'weighted_profile': profile[index].tolist(),
+                                     'cold_mean': cold_mean.tolist(),
+                                     'dot': float(profile[index] @ cold_emb[best]),
+                                     'norm_product': float(np.linalg.norm(profile[index]) * np.linalg.norm(cold_emb[best])),
+                                     'rule': 'dot / norm_product, with centered features'}})
 report = {
     "warm_items": {
         "NDCG@10": round(val_ndcg, 6), "HitRate@10": round(val_hit, 6), "RMSE": round(val_rmse, 6),
+        'validation': {'gain': 'product', 'rmse_population': 'all', 'users': validation_records},
         "RMSE_mean_rating_baseline": round(mean_rmse, 6), "users": int(len(users)),
         "protocol": "validation = each user's last eighth of visible interactions (timestamp, then item_id); "
                     "models fitted on the rest; NDCG gain = rating x watch_percentage; RMSE over all validation pairs",
     },
     "cold_items": {
+        'examples': examples,
         "Coverage@10": round(cold.loc[cold["rank"] <= K, "item_id"].nunique() / len(cold_items), 4),
         "note": "cold items have no interactions, so no accuracy metric can be computed",
     },
@@ -202,6 +223,7 @@ report = {
     },
 }
 config = {
+    'pipeline': Path(__file__).read_text(),
     "warm_model": {
         "type": "item-based kNN on rating x watch_percentage with a biased rating model",
         "similarity": "cosine of item co-occurrence", "shrinkage": shrink, "depth": WARM_DEPTH,
@@ -209,7 +231,7 @@ config = {
                          "lambda_user": lam_user, "lambda_item": lam_item},
     },
     "cold_model": {
-        "type": "cosine between the user's engagement-weighted item-embedding profile and cold-item embeddings",
+        "type": "metadata catalog mask; cosine between the user's rating x watch weighted profile and cold embeddings, centered by catalog group",
         "embedding_dim": int(emb.shape[1]), "depth": COLD_DEPTH,
     },
     "hybrid": {
@@ -219,7 +241,7 @@ config = {
     "data_split": {
         "method": "temporal per-user (timestamp, then item_id)", "train_ratio": 0.7, "val_ratio": 0.1,
         "test_ratio": 0.2,
-        "note": "the visible history is the first 80%; validation is its last eighth; the final models are refitted on all of it",
+        "note": "all users, last round(visible count / 8) rows each (minimum one); refit on all visible rows",
     },
 }
 (OUTPUT / "evaluation_report.json").write_text(json.dumps(report, indent=2) + "\n")

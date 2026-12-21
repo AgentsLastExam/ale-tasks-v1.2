@@ -1,44 +1,4 @@
-"""Scorer for recsys_cold_start_instance_1: six equally weighted checks (v1.1's main.py, revised).
-
-The agent sees each user's first 80% of interactions (time order, ties by item_id); the last
-round(0.2 n), v1.1's canonical test part, is held out in assets/holdout.csv. Every check is
-stated in the instruction and scored on its own, so a malformed file loses only the checks that
-read it:
-
-1. files: the five files parse; each CSV header, with surrounding spaces stripped, has exactly
-   the instructed columns and the file has rows; evaluation_report.json is an object whose
-   warm_items, cold_items and combined are objects, warm_items holding NDCG@10, HitRate@10 and
-   RMSE as finite numbers within their ranges, NDCG@10 and HitRate@10 from 0 to 1 and RMSE at
-   least 0 (a numeric string counts, as in v1.1; they are the agent's own validation figures,
-   not compared with anything else); and model_config.json is an object. Extra report keys are
-   allowed (v1.1 required the exact set).
-2. model_config: the instructed keys only, scored once (v1.1 also required warm_model.type,
-   cold_model.type and a dimensionality key it never named, and failed two checks on them).
-3. warm ranking on the held-out period: NDCG@10 >= 0.03 and HitRate@10 >= 0.15 over all users.
-   A user's list is read in rank order (then predicted_rating descending, then item_id), each
-   item counted once; gain = rating x watch_percentage of the held-out interaction, 0 for an
-   item the user has none with. A cold item in the warm file fails the check.
-4. warm ratings: over the warm file's (user, item) pairs that are held-out interactions (each
-   pair once, its best-ranked row; at least 30 of them), the RMSE of predicted_rating must not
-   exceed that of the visible interactions.csv's mean rating on the same pairs, and its Pearson
-   correlation with the held-out ratings must be at least 0.1 (0 when either side is constant).
-   v1.1's bound, RMSE <= 5 on a 1-5 scale, passed predicted_rating = 0. The RMSE rule alone
-   passed any constant from 3.96 to 5.35: held-out pairs that appear in an item-kNN top-20 list
-   average 4.66 against 3.95 overall, so a high constant beats the mean, and also the item-mean
-   and user-mean baselines. The correlation floor rejects exact constants and noise around one;
-   honest rating models reach r = 0.22-0.24 on those pairs. It does not reject a near-constant
-   that steps down with rank (4.0 - 0.001 x rank on the reference list: r = 0.16): a good
-   ranking makes rank itself correlate with the held-out ratings, and an honest model ranked by
-   its own predicted ratings looks the same, so no cheap rule tells them apart.
-5. cold ranking: every user has at least 10 distinct cold items, predicted_score finite and
-   non-increasing in rank; the union of every user's first 10 distinct cold items covers at
-   least 40% of the cold catalog. Cold items have no interactions anywhere, so no accuracy is
-   measured (v1.1 scored NDCG against its own reference's scores, which random lists passed).
-6. combined ranking: every user of the warm and cold files has a combined list holding both
-   warm and cold items, each item_type equal to the catalog's label and each pair present in
-   that user's rows of the matching file, predicted_score finite and non-increasing in rank.
-   v1.1 checked both types only across the whole file, so two rows for one user passed.
-"""
+"""Six independent checks against protected data and the submitted modeling evidence."""
 
 from __future__ import annotations
 
@@ -50,6 +10,8 @@ from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
+
+from model_audit import audit
 
 WARM_COLUMNS = ("user_id", "item_id", "predicted_rating", "rank")
 COLD_COLUMNS = ("user_id", "item_id", "predicted_score", "rank")
@@ -74,6 +36,7 @@ SCORE_SLACK = 1e-9  # non-increasing allows float noise only
 RMSE_SLACK = 1e-12
 RATING_PAIRS_MIN = 30
 RATING_PEARSON_MIN = 0.1
+RATING_SLACK = 1e-6
 
 
 class Fail(Exception):
@@ -112,7 +75,7 @@ class Submission:
             text = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig",
                                skipinitialspace=True, index_col=False,
                                usecols=lambda column: str(column).strip() in known)
-        except Exception as exc:  # noqa: BLE001 - any parse failure is the file's, not the scorer's
+        except (csv.Error, UnicodeError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
             self.errors[name] = f"unreadable CSV: {type(exc).__name__}: {str(exc)[:200]}"
             return
         self.headers[name] = [column.strip() for column in header]
@@ -139,7 +102,7 @@ class Submission:
             return
         try:
             self.json[name] = json.loads(path.read_bytes().decode("utf-8-sig"))
-        except Exception as exc:  # noqa: BLE001
+        except (ValueError, RecursionError) as exc:
             self.errors[name] = f"unreadable JSON: {type(exc).__name__}: {str(exc)[:200]}"
 
     def frame(self, name: str, columns: tuple[str, ...]) -> pd.DataFrame:
@@ -160,12 +123,10 @@ def _number(value: Any) -> float | None:
     """A JSON number, or a string holding one; None otherwise."""
     if isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        number = float(value)
-    elif isinstance(value, str):
+    if isinstance(value, (int, float, str)):
         try:
-            number = float(value.strip())
-        except ValueError:
+            number = float(value)
+        except (ValueError, OverflowError):
             return None
     else:
         return None
@@ -174,10 +135,32 @@ def _number(value: Any) -> float | None:
 
 def _filled(value: Any) -> bool:
     if isinstance(value, str):
-        return bool(value.strip())
-    if isinstance(value, (dict, list)):
-        return bool(value)
-    return value is not None and not isinstance(value, bool)
+        return value.strip().casefold() not in ('', 'x', '-', '?', '...', 'n/a', 'none', 'todo', 'tbd', 'placeholder')
+    if isinstance(value, dict):
+        return any(_filled(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_filled(item) for item in value)
+    return False
+
+
+def _check_ranks(ranks: pd.Series, kind: str) -> None:
+    if not (np.isfinite(ranks) & (ranks >= 1) & (ranks == np.floor(ranks))).all():
+        raise Fail(f'{kind}: rank must be a positive integer')
+
+
+def _eligible(frame: pd.DataFrame, truth: Truth, kind: str) -> None:
+    if not frame['user_id'].isin(truth.users).all():
+        raise Fail(f'{kind}: unknown or invalid user_id')
+    _check_ranks(frame['rank'], kind)
+    if not frame.groupby('user_id')['rank'].min().eq(1).all():
+        raise Fail(f'{kind}: ranks must start at 1 for each user')
+    if kind != 'combined' and not frame['item_id'].map(truth.item_type).eq(kind).all():
+        raise Fail(f'{kind}: unknown or wrong-catalog item_id')
+    if kind != 'cold':
+        pairs = pd.MultiIndex.from_frame(frame[['user_id', 'item_id']])
+        seen = truth.seen.get_indexer(pairs) >= 0
+        if seen.any():
+            raise Fail(f'{kind}: {seen.sum()} rows repeat visible interactions', {'seen_rows': int(seen.sum())})
 
 
 def _in_rank_order(frame: pd.DataFrame, score: str) -> pd.DataFrame:
@@ -201,6 +184,91 @@ def _scores_non_increasing(frame: pd.DataFrame, score: str, label: str) -> None:
         user = ordered.loc[rises[rises].index[0], "user_id"]
         raise Fail(f"{label}: {score} increases with rank for {int(rises.sum())} rows "
                    f"(first user_id={int(user)})")
+
+
+def check_validation(report: dict, truth: Truth) -> dict:
+    warm = report['warm_items']
+    trace = warm.get('validation')
+    if not isinstance(trace, dict) or not isinstance(trace.get('users'), list) or not trace['users']:
+        raise Fail('missing per-user temporal validation predictions')
+    gain, population = trace.get('gain'), trace.get('rmse_population')
+    if gain not in ('product', 'binary') or population not in ('all', 'listed'):
+        raise Fail('validation needs gain (product/binary) and rmse_population (all/listed)')
+    catalog = set(truth.item_type.index[truth.item_type == 'warm'])
+    histories = truth.visible.groupby('user_id')
+    evaluated = set()
+    discounts = 1 / np.log2(np.arange(2, K + 2))
+    ndcg, hits, squared_errors = [], [], []
+    n_train = n_val = n_later = 0
+    for record in trace['users']:
+        if not isinstance(record, dict):
+            raise Fail('invalid validation user record')
+        user = _number(record.get('user_id'))
+        if user not in truth.users or user in evaluated:
+            raise Fail('unknown or duplicate validation user')
+        evaluated.add(user)
+        history = histories.get_group(user)
+        end = _number(record.get('end', len(history)))
+        if end is None or not end.is_integer() or not 1 < end <= len(history):
+            raise Fail(f'validation user {user:g}: invalid end of validation window')
+        n_later += len(history) - int(end)
+        history = history.iloc[:int(end)]
+        ratings, ranking = record.get('ratings'), record.get('ranking')
+        if not isinstance(ratings, list) or not 0 < len(ratings) < len(history):
+            raise Fail(f'validation user {user:g}: ratings must describe a nonempty proper history suffix')
+        if not isinstance(ranking, list) or not ranking:
+            raise Fail(f'validation user {user:g}: missing ranked items')
+        ranked = [_number(item) for item in ranking]
+        listed = set(ranked)
+        cutoff = len(history) - len(ratings)
+        if len(listed) != len(ranked) or not listed <= catalog or listed.intersection(history.item_id.iloc[:cutoff]):
+            raise Fail(f'validation user {user:g}: duplicate, ineligible or training item in ranking')
+        n_train += cutoff
+        n_val += len(ratings)
+        gains = {}
+        for row, estimate in zip(history.iloc[cutoff:].itertuples(), ratings):
+            gains[row.item_id] = row.rating * row.watch_percentage if gain == 'product' else 1.0
+            if population == 'all' or row.item_id in listed:
+                value = _number(estimate)
+                if value is None or not 1 - RATING_SLACK <= value <= 5 + RATING_SLACK:
+                    raise Fail(f'validation user {user:g}: missing or invalid rating prediction')
+                squared_errors.append((value - row.rating) ** 2)
+        dcg = sum(gains.get(item, 0) * weight for item, weight in zip(ranked, discounts))
+        ideal = sum(value * weight for value, weight in zip(sorted(gains.values(), reverse=True), discounts))
+        ndcg.append(dcg / ideal if ideal else 0.0)
+        hits.append(any(item in gains for item in ranked[:K]))
+    if not squared_errors:
+        raise Fail('no validation rating predictions matched')
+    measured = {'NDCG@10': float(np.mean(ndcg)), 'HitRate@10': float(np.mean(hits)),
+                'RMSE': math.sqrt(np.mean(squared_errors))}
+    result = {'validation_users': len(evaluated), 'train_rows_evaluated_users': n_train,
+              'validation_rows': n_val, 'later_visible_rows': n_later,
+              'validation_share_of_evaluated_history': n_val / (n_train + n_val + n_later),
+              'rating_pairs': len(squared_errors), 'measured': measured}
+    for metric, value in measured.items():
+        if abs(value - _number(warm[metric])) > 0.00051:
+            raise Fail(f'{metric} disagrees with temporal validation predictions', result)
+    return result
+
+
+def check_cold_examples(sub: Submission, ordered: pd.DataFrame) -> None:
+    report = sub.json.get('evaluation_report.json')
+    cold = report.get('cold_items') if isinstance(report, dict) else None
+    examples = cold.get('examples') if isinstance(cold, dict) else None
+    if not isinstance(examples, list) or not examples:
+        raise Fail('missing worked cold score examples')
+    scores = ordered.set_index(['user_id', 'item_id'])['predicted_score']
+    users = set()
+    for example in examples:
+        if not isinstance(example, dict) or not example.get('calculation'):
+            raise Fail('missing cold score calculation')
+        user, item, value = (_number(example.get(key)) for key in ('user_id', 'item_id', 'predicted_score'))
+        actual = scores.get((user, item))
+        if value is None or actual is None or not math.isclose(value, actual, rel_tol=1e-6, abs_tol=1e-6):
+            raise Fail('worked cold score does not match the exported user, item and score')
+        users.add(user)
+    if len(users) < min(3, ordered.user_id.nunique()):
+        raise Fail('provide worked cold scores for at least three different users')
 
 
 # ---------------------------------------------------------------- the six checks
@@ -238,7 +306,7 @@ def check_files(sub: Submission, truth: "Truth") -> dict[str, Any]:
                     problems.append(f"evaluation_report.json: warm_items.{metric} = {value:g} is not {bound}")
     if problems:
         raise Fail("; ".join(problems))
-    return {"reason": "all five files parse with the instructed columns and report sections"}
+    return {"reason": "files parse and validation metrics agree", **check_validation(report, truth)}
 
 
 def check_model_config(sub: Submission, truth: "Truth") -> dict[str, Any]:
@@ -259,12 +327,18 @@ def check_model_config(sub: Submission, truth: "Truth") -> dict[str, Any]:
     if not isinstance(split, dict):
         problems.append("data_split is not an object")
     else:
-        if "temporal" not in str(split.get("method", "")).lower():
+        if not isinstance(split.get('method'), str) or 'temporal' not in split['method'].lower():
             problems.append("data_split.method does not contain 'temporal'")
         for key in SPLIT_RATIOS:
             value = _number(split.get(key))
             if value is None or not 0 <= value <= 1:
                 problems.append(f"data_split.{key} is not a number from 0 to 1")
+        if not problems:
+            train, validation, test = (_number(split[key]) for key in SPLIT_RATIOS)
+            if min(train, validation) <= 0 or abs(train + validation + test - 1) > 0.001:
+                problems.append('train and validation must be positive and ratios must sum to one')
+            if test != 0 and abs(test - 0.2) > 0.001:
+                problems.append('test_ratio must represent the protected 20% or be zero for visible-only ratios')
     if problems:
         raise Fail("model_config.json: " + "; ".join(problems))
     return {"reason": "model_config.json documents the four parts"}
@@ -272,10 +346,7 @@ def check_model_config(sub: Submission, truth: "Truth") -> dict[str, Any]:
 
 def check_warm_ranking(sub: Submission, truth: "Truth") -> dict[str, Any]:
     warm = sub.frame("predictions_warm.csv", WARM_COLUMNS)
-    warm = warm.dropna(subset=["user_id", "item_id"])
-    cold_rows = warm["item_id"].isin(truth.cold_items)
-    if cold_rows.any():
-        raise Fail(f"predictions_warm.csv holds {int(cold_rows.sum())} rows of cold items")
+    _eligible(warm, truth, 'warm')
     ordered = _in_rank_order(warm, "predicted_rating").drop_duplicates(["user_id", "item_id"])
     top = ordered[ordered.groupby("user_id", sort=False).cumcount() < K]
     top = top.assign(position=top.groupby("user_id", sort=False).cumcount() + 1)
@@ -288,7 +359,11 @@ def check_warm_ranking(sub: Submission, truth: "Truth") -> dict[str, Any]:
         "hit_rate_at_10": float(hit.mean()),
         "users_listed": int(pd.Index(top["user_id"].unique()).isin(truth.idcg.index).sum()),
         "users_evaluated": int(len(truth.idcg)),
+        'ndcg_margin': float(ndcg.mean()) - WARM_NDCG_MIN,
+        'hit_rate_margin': float(hit.mean()) - WARM_HITRATE_MIN,
     }
+    if result['users_listed'] != len(truth.users):
+        raise Fail('warm: missing recommendations for task users', result)
     if result["ndcg_at_10"] < WARM_NDCG_MIN or result["hit_rate_at_10"] < WARM_HITRATE_MIN:
         raise Fail(f"NDCG@10 {result['ndcg_at_10']:.4f} (needs {WARM_NDCG_MIN}), HitRate@10 "
                    f"{result['hit_rate_at_10']:.4f} (needs {WARM_HITRATE_MIN}) on the held-out period", result)
@@ -297,16 +372,21 @@ def check_warm_ranking(sub: Submission, truth: "Truth") -> dict[str, Any]:
 
 def check_warm_ratings(sub: Submission, truth: "Truth") -> dict[str, Any]:
     warm = sub.frame("predictions_warm.csv", WARM_COLUMNS)
-    warm = warm.dropna(subset=["user_id", "item_id"])
+    bad = ~warm['predicted_rating'].between(1 - RATING_SLACK, 5 + RATING_SLACK)
+    if bad.any():
+        raise Fail(f'{bad.sum()} warm rows lack a finite 1–5 rating', {'invalid_ratings': int(bad.sum())})
+    valid = warm['item_id'].map(truth.item_type).eq('warm') & warm['user_id'].isin(truth.users)
+    valid &= truth.seen.get_indexer(pd.MultiIndex.from_frame(warm[['user_id', 'item_id']])) < 0
+    warm = warm.loc[valid]
+    missing = len(truth.users) - warm.user_id.nunique()
+    if missing:
+        raise Fail(f'{missing} users lack a rating for any unseen warm item', {'users_missing': missing})
+    _check_ranks(warm['rank'], 'listed warm ratings')
     pairs = _in_rank_order(warm, "predicted_rating").drop_duplicates(["user_id", "item_id"])
     pairs = pairs.merge(truth.holdout[["user_id", "item_id", "rating"]], on=["user_id", "item_id"])
     if len(pairs) < RATING_PAIRS_MIN:
         raise Fail(f"{len(pairs)} listed (user, item) pairs are held-out interactions; at least "
                    f"{RATING_PAIRS_MIN} are needed", {"pairs": int(len(pairs))})
-    bad = ~np.isfinite(pairs["predicted_rating"])
-    if bad.any():
-        raise Fail(f"predicted_rating is not a finite number for {int(bad.sum())} held-out pairs",
-                   {"pairs": int(len(pairs))})
     predicted, actual = pairs["predicted_rating"].to_numpy(), pairs["rating"].to_numpy()
     rmse = float(np.sqrt(np.mean((predicted - actual) ** 2)))
     baseline = float(np.sqrt(np.mean((truth.global_mean - actual) ** 2)))
@@ -315,7 +395,10 @@ def check_warm_ratings(sub: Submission, truth: "Truth") -> dict[str, Any]:
     if not math.isfinite(pearson):
         pearson = 0.0
     result = {"rmse": rmse, "baseline_rmse": baseline, "global_mean": truth.global_mean,
-              "pearson_r": pearson, "pairs": int(len(pairs))}
+              "pearson_r": pearson, "pairs": int(len(pairs)),
+              'holdout_fraction': len(pairs) / len(truth.holdout), 'rmse_improvement': baseline - rmse,
+              'matched_rating_mean': float(actual.mean()), 'prediction_mean': float(predicted.mean()),
+              'prediction_sd': float(predicted.std()), 'matched_rating_sd': float(actual.std())}
     problems = []
     if rmse > baseline + RMSE_SLACK:
         problems.append(f"RMSE {rmse:.4f} exceeds {baseline:.4f}, the RMSE of the mean rating "
@@ -329,12 +412,12 @@ def check_warm_ratings(sub: Submission, truth: "Truth") -> dict[str, Any]:
 
 def check_cold_ranking(sub: Submission, truth: "Truth") -> dict[str, Any]:
     cold = sub.frame("predictions_cold.csv", COLD_COLUMNS)
-    cold = cold[cold["user_id"].isin(truth.users)]
+    _eligible(cold, truth, 'cold')
     if cold.empty:
         raise Fail("predictions_cold.csv has no rows for the task's users")
     _scores_non_increasing(cold, "predicted_score", "predictions_cold.csv")
     ordered = _in_rank_order(cold, "predicted_score")
-    ordered = ordered[ordered["item_id"].isin(truth.cold_items)].drop_duplicates(["user_id", "item_id"])
+    ordered = ordered.drop_duplicates(["user_id", "item_id"])
     per_user = ordered.groupby("user_id").size().reindex(truth.users, fill_value=0)
     short = per_user[per_user < COLD_PER_USER_MIN]
     top = ordered[ordered.groupby("user_id", sort=False).cumcount() < K]
@@ -347,7 +430,11 @@ def check_cold_ranking(sub: Submission, truth: "Truth") -> dict[str, Any]:
     if result["cold_coverage_at_10"] < COLD_COVERAGE_MIN:
         raise Fail(f"the users' top-10 cold lists cover {covered} of {len(truth.cold_items)} cold "
                    f"items, under {COLD_COVERAGE_MIN:.0%}", result)
-    return {"reason": "every user has a ranked cold list and the top-10s cover the catalog", **result}
+    try:
+        check_cold_examples(sub, ordered)
+    except Fail as failure:
+        raise Fail(str(failure), result) from failure
+    return {"reason": "cold eligibility, coverage and score examples agree", **result}
 
 
 def check_combined(sub: Submission, truth: "Truth") -> dict[str, Any]:
@@ -356,6 +443,7 @@ def check_combined(sub: Submission, truth: "Truth") -> dict[str, Any]:
     cold = sub.frame("predictions_cold.csv", ("user_id", "item_id")).dropna(subset=["user_id", "item_id"])
     if combined.empty:
         raise Fail("predictions_combined.csv has no rows")
+    _eligible(combined, truth, 'combined')
     problems = []
     invalid = combined["user_id"].isna() | combined["item_id"].isna()
     if invalid.any():
@@ -383,10 +471,9 @@ def check_combined(sub: Submission, truth: "Truth") -> dict[str, Any]:
                             f"predictions_{kind}.csv (first user_id={int(row['user_id'])}, item_id={int(row['item_id'])})")
     kinds = combined.groupby("user_id")["item_type"].apply(lambda t: {"warm", "cold"} <= set(t))
     one_kind = kinds[~kinds]
-    users = pd.Index(pd.concat([warm["user_id"], cold["user_id"]]).unique())
-    missing = users.difference(kinds.index)
+    missing = truth.users.difference(kinds.index)
     if len(missing):
-        problems.append(f"{len(missing)} users of the warm and cold files have no combined list "
+        problems.append(f"{len(missing)} task users have no combined list "
                         f"(first user_id={int(missing[0])})")
     if len(one_kind):
         problems.append(f"{len(one_kind)} users' lists lack warm or cold items (first user_id={int(one_kind.index[0])})")
@@ -419,6 +506,9 @@ class Truth:
         self.cold_items = pd.Index(meta.loc[cold, "item_id"].astype(float))
         self.item_type = pd.Series(np.where(cold, "cold", "warm"), index=meta["item_id"].astype(float))
         visible = pd.read_csv(assets / "interactions.csv")
+        self.visible = visible.sort_values(['user_id', 'timestamp', 'item_id'])
+        self.seen = pd.MultiIndex.from_frame(visible[['user_id', 'item_id']])
+        self.metadata = meta
         holdout = pd.read_csv(assets / "holdout.csv")
         self.users = pd.Index(np.sort(visible["user_id"].unique()).astype(float))
         self.global_mean = float(visible["rating"].mean())
@@ -443,7 +533,6 @@ def score(output_dir: Path, assets: Path) -> dict[str, Any]:
         except Fail as failure:
             detail = failure.args[1] if len(failure.args) > 1 else {}
             checks[name] = {"passed": False, "reason": str(failure.args[0]), **detail}
-        except Exception as exc:  # noqa: BLE001 - one check's failure must not zero the others
-            checks[name] = {"passed": False, "reason": f"could not be checked: {type(exc).__name__}: {exc}"}
+    audit(sub, truth, checks)
     passed = sum(1 for result in checks.values() if result["passed"])
     return {"reward": passed / len(CHECKS), "passed": passed, "checks": checks}
