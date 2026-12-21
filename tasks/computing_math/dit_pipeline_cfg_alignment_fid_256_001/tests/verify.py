@@ -1,5 +1,5 @@
 """Score output/pipeline_dit.py by running it on real Diffusers 0.35.1 schedulers and tiny random
-models, and comparing what it hands the scheduler and the VAE with two trusted references.
+models, and comparing what it hands the scheduler, VAE and caller with two trusted references.
 
 The five items of v1.1's scorer, 0.2 each, each now measured:
 1. default_flag_false: called without cfg_on_3_channels and called with False (DDIM, guidance on),
@@ -13,15 +13,16 @@ The five items of v1.1's scorer, 0.2 each, each now measured:
 4. no_scale_model_input: a DDPM learned_range scheduler that has no scale_model_input.
 5. variance_routing: a fixed-variance DDPM gets only the four denoising channels of the 8-channel
    prediction; a learned_range DDPM (flag False) and a learned DDPM (flag True) get all eight, the
-   variance channels unguided.
+   variance channels unguided. Learned_range also receives all eight at guidance_scale 1.0.
 
 Every sub-run draws its own parameters at verification time (labels, seed, model seed, guidance,
 steps), so outputs for fixed inputs cannot be hard-coded. An item passes when each of its sub-runs
 matches: scheduler.step is called once per timestep, and at every call the timestep, the model
 output (all channels) and the sample match, as does every latent handed to vae.decode, within
 |candidate - expected| <= 1e-5 + 1e-5 * max|expected| per array. Pipelines may run the conditional
-and unconditional halves as one doubled batch or not; with a doubled batch either half, used
-consistently, is the one compared. Item 1's two runs are compared with each other only after each
+and unconditional branches as one doubled batch or not; a consistent contiguous or alternating
+selection is compared. The complete returned batch must match the same reference in label order
+to one byte level after the sampler's normalization. Item 1's two runs are compared only after each
 has matched the references: the agent's file runs in the process that writes the records, so two
 runs agreeing proves nothing by itself.
 
@@ -80,9 +81,9 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
-from orbit_verify import write
 
 OUTPUT = Path("/media/user/data/agenthle/computing_math/dit_pipeline_cfg_alignment_fid_256_001/base/output/pipeline_dit.py")
 STAGE = Path.cwd()
@@ -91,12 +92,11 @@ HARNESS = STAGE / "dit_harness.py"
 REFERENCES = {"full": STAGE / "assets" / "reference_full.py", "v11": STAGE / "assets" / "reference_v11.py"}
 PUBLIC = Path("/opt/dit-verify")       # what the jailed children may read
 PRIVATE = Path("/var/lib/dit-verify")  # root-only: expected records, trusted logs
-ACCOUNT = pwd.getpwnam("ditcand")
-UID, GID = ACCOUNT.pw_uid, ACCOUNT.pw_gid
 ATOL = RTOL = 1e-5
+PIXEL_ATOL = 1 / 255 + 1e-5
 MAX_SOURCE = 4 << 20
 MAX_RESULT = 64 << 20
-CHILD_TIMEOUT = 45  # an honest child takes about 4 s; 12 of them must fit [verifier].timeout_sec
+CHILD_TIMEOUT = 45
 SUPERVISOR_PROGRAMS = Path("/etc/supervisor/conf.d")  # the base image's desktop programs
 QUIET_S = 3.0  # no process of another account for this long counts as stopped
 WEIGHT = 0.2
@@ -106,7 +106,8 @@ ITEMS = {
     "cfg_3_channels": ["three_ddpm_learned_range", "three_euler"],
     "cfg_all_channels_and_guidance_off": ["all_ddim", "all_euler", "off_ddim", "off_euler"],
     "no_scale_model_input": ["three_ddpm_no_scale"],
-    "variance_routing": ["three_ddpm_fixed_small", "all_ddpm_learned_range", "three_ddpm_learned"],
+    "variance_routing": ["three_ddpm_fixed_small", "all_ddpm_learned_range", "three_ddpm_learned",
+                         "off_ddpm_learned_range"],
 }
 SUBRUNS = {  # name: (scheduler, cfg_on_3_channels (None: not passed), guidance: "on" or "one" (1.0))
     "default_omitted": ("ddim", None, "on"),
@@ -121,6 +122,7 @@ SUBRUNS = {  # name: (scheduler, cfg_on_3_channels (None: not passed), guidance:
     "three_ddpm_fixed_small": ("ddpm_fixed_small", True, "on"),
     "all_ddpm_learned_range": ("ddpm_learned_range", False, "on"),
     "three_ddpm_learned": ("ddpm_learned", True, "on"),
+    "off_ddpm_learned_range": ("ddpm_learned_range", True, "one"),
 }
 
 
@@ -321,27 +323,48 @@ def read_npz(path, owner):
         return None, f"unreadable result ({type(exc).__name__})"
 
 
-def records(arrays):
-    """(steps [(t, model_output, sample)], decodes [latent], error text) or (None, None, why)."""
+class Trace(NamedTuple):
+    steps: list
+    decoded: np.ndarray
+    images: np.ndarray
+
+
+def records(arrays, batch):
+    """Read the recorded trace and images, or return a sub-run failure reason."""
     try:
         error = str(arrays["error"].item())[:2000]
+        if error:
+            return None, f"pipeline raised {error}"
         n_steps, n_decodes = int(arrays["n_steps"]), int(arrays["n_decodes"])
         if not (0 <= n_steps <= 100 and 0 <= n_decodes <= 100):
-            return None, None, "implausible record counts"
+            return None, "implausible record counts"
         steps, decodes = [], []
         for i in range(n_steps):
             if not bool(arrays[f"step{i}_ok"]):
-                steps.append(None)
-                continue
+                return None, "scheduler.step called with unusable arguments"
             t = float(arrays[f"step{i}_t"])
             model_output = arrays[f"step{i}_model_output"].astype(np.float64)
             sample = arrays[f"step{i}_sample"].astype(np.float64)
             steps.append((t, model_output, sample))
         for i in range(n_decodes):
             decodes.append(arrays[f"decode{i}"].astype(np.float64) if bool(arrays[f"decode{i}_ok"]) else None)
-        return (steps, decodes, error)
+        if not decodes or any(latent is None for latent in decodes):
+            return None, "vae.decode not called with a latent tensor"
+        images = arrays.get("images")
+        if images is None:
+            return None, "missing output.images"
+        shape = (batch, 8, 8, 3)
+        if images.shape != shape:
+            return None, f"output.images shape {images.shape}, expected {shape}"
+        if images.dtype.kind not in "fiu" or not np.isfinite(images).all():
+            return None, "output.images are not finite numeric pixels"
+        if images.dtype == np.uint8:
+            images = images.astype(np.float64) / 255
+        else:
+            images = np.clip(images, 0, 1).astype(np.float64)
+        return Trace(steps, np.concatenate(decodes, axis=0), images), None
     except Exception as exc:  # malformed records from the child
-        return None, None, f"malformed records ({type(exc).__name__})"
+        return None, f"malformed records ({type(exc).__name__})"
 
 
 def close(candidate, expected, worst=None):
@@ -360,81 +383,99 @@ def close(candidate, expected, worst=None):
     return None
 
 
-def half(array, batch, which):
-    if array.ndim < 1:
-        return None
-    if array.shape[0] == batch:
-        return array
-    if array.shape[0] == 2 * batch:
-        return array[:batch] if which == 0 else array[batch:]
-    return None
+def select_rows(trace, batch, rows):
+    """Only internal doubled batches have a second branch. Never slice caller images."""
+    def select(array):
+        return array[rows] if array.ndim and array.shape[0] == 2 * batch else array
+
+    return Trace([(time, select(output), select(sample)) for time, output, sample in trace.steps],
+                 select(trace.decoded), trace.images)
 
 
-def compare_half(steps, decoded, exp_steps, expected_decoded, batch, which, worst):
-    for i, ((t, model_output, sample), (et, emo, es)) in enumerate(zip(steps, exp_steps)):
+def compare_trace(candidate, expected, worst):
+    for i, ((t, model_output, sample), (et, emo, es)) in enumerate(zip(candidate.steps, expected.steps)):
         if not abs(t - et) <= 1e-6 * max(1.0, abs(et)):
             return f"step {i}: timestep {t}, expected {et}"
         for label, value, want in (("model_output", model_output, emo), ("sample", sample, es)):
-            picked = half(value, batch, which)
-            if picked is None:
-                return f"step {i}: {label} of shape {tuple(value.shape)} for {batch} samples"
-            problem = close(picked, want, worst)
+            problem = close(value, want, worst)
             if problem:
                 return f"step {i}: {label} {problem}"
-    picked = half(decoded, batch, which)
-    if picked is None:
-        return f"vae.decode latents of shape {tuple(decoded.shape)} for {batch} samples"
-    problem = close(picked, expected_decoded, worst)
+    problem = close(candidate.decoded, expected.decoded, worst)
     return f"decoded latents {problem}" if problem else None
 
 
 def compare(candidate, expected, batch):
-    """(None, largest difference as a fraction of the tolerance) when the candidate's records match
-    the expected ones, else (the first difference, None)."""
-    steps, decodes, error = candidate
-    exp_steps, exp_decodes, _ = expected
-    if error:
-        return f"pipeline raised {error}", None
-    if len(steps) != len(exp_steps):
-        return f"scheduler.step called {len(steps)} times, expected {len(exp_steps)}", None
-    if any(step is None for step in steps):
-        return "scheduler.step called with unusable arguments", None
-    if not decodes or any(latent is None for latent in decodes):
-        return "vae.decode not called with a latent tensor", None
-    try:
-        decoded = np.concatenate(decodes, axis=0)
-    except ValueError:
-        return "vae.decode latents of different shapes", None
-    expected_decoded = np.concatenate(exp_decodes, axis=0)
-    for which in (0, 1):
+    """Return the mismatch, or the tolerance fraction and matched label-ordered trace."""
+    if len(candidate.steps) != len(expected.steps):
+        return f"scheduler.step called {len(candidate.steps)} times, expected {len(expected.steps)}", None, None
+    first = None
+    for rows in (slice(batch), slice(batch, None), slice(0, None, 2), slice(1, None, 2)):
+        picked = select_rows(candidate, batch, rows)
         worst = [0.0]
-        problem = compare_half(steps, decoded, exp_steps, expected_decoded, batch, which, worst)
+        problem = compare_trace(picked, expected, worst)
         if problem is None:
-            return None, worst[0]
-        first = first if which else problem
-    return first, None
+            delta = float(np.max(np.abs(picked.images - expected.images)))
+            if delta > PIXEL_ATOL:
+                return f"output.images differ by {delta:.3g} in label order", None, None
+            return None, max(worst[0], delta / PIXEL_ATOL), picked
+        first = first or problem
+    return first, None, None
 
 
-def same_runs(a, b):
-    """Item 1, once both runs match the references: the run without the argument against the run
-    with False, record by record."""
-    for label, run in (("without the argument", a), ("with False", b)):
-        if run[2]:
-            return f"pipeline raised {run[2]} {label}"
-        if not run[0] or any(step is None for step in run[0]) or not run[1] or any(d is None for d in run[1]):
-            return f"no complete scheduler.step and vae.decode records {label}"
-    if len(a[0]) != len(b[0]) or len(a[1]) != len(b[1]):
-        return "different numbers of scheduler.step or vae.decode calls"
-    for i, (x, y) in enumerate(zip(a[0], b[0])):
-        for label, p, q in (("model_output", x[1], y[1]), ("sample", x[2], y[2])):
-            problem = close(p, q)
-            if problem or x[0] != y[0]:
-                return f"step {i}: {label} {problem or 'timestep'} between the two calls"
-    for i, (x, y) in enumerate(zip(a[1], b[1])):
-        problem = close(x, y)
+def reference_trace(arrays, run, variant):
+    batch = len(run["labels"])
+    trace, problem = records(arrays, batch)
+    if problem:
+        raise RuntimeError(f"trusted record {run['name']}/{variant} unusable: {problem}")
+    expected = select_rows(trace, batch, slice(batch))
+    latent_shape = (batch, 4, 8, 8)
+    channels = 8 if run["scheduler"].startswith("ddpm_learned") else 4
+    if (len(expected.steps) != run["steps"] or expected.decoded.shape != latent_shape
+            or any(output.shape != (batch, channels, 8, 8) or sample.shape != latent_shape
+                   for _, output, sample in expected.steps)):
+        raise RuntimeError(f"trusted record {run['name']}/{variant} has unexpected steps or tensor shapes")
+    return expected
+
+
+def score(runs, outcomes, expected):
+    matched_traces = {}
+
+    def check(name):
+        outcome, problem = outcomes[name]
         if problem:
-            return f"decoded latents {problem} between the two calls"
-    return None
+            return False, problem
+        matches, reasons = {}, {}
+        for variant in REFERENCES:
+            problem, worst, trace = compare(outcome, expected[name, variant], len(runs[name]["labels"]))
+            if problem is None:
+                matches[variant] = worst
+                matched_traces[name] = trace
+            else:
+                reasons[variant] = problem
+        if matches:
+            return True, (f"matches reference {' and '.join(matches)} (largest difference "
+                          f"{max(matches.values()):.2g} of the tolerance)")
+        return False, (reasons["full"] if len(set(reasons.values())) == 1 else
+                       "; ".join(f"against {variant}: {reason}" for variant, reason in reasons.items()))
+
+    report, passed = {}, 0
+    for item, names in ITEMS.items():
+        checked = {name: check(name) for name in names}
+        count = sum(good for good, _ in checked.values())
+        ok = count == len(names)
+        detail = {name: text for name, (_, text) in checked.items()}
+        if item == "default_flag_false" and ok:
+            omitted, explicit = matched_traces["default_omitted"], matched_traces["default_false"]
+            problem, _, _ = compare(omitted, explicit, len(runs["default_false"]["labels"]))
+            if [step[0] for step in omitted.steps] != [step[0] for step in explicit.steps]:
+                problem = "different timesteps between the two calls"
+            detail["default_omitted == default_false"] = problem or "match"
+            ok = problem is None
+        passed += ok
+        report[item] = {"passed": ok, "scenarios_passed": count, "scenarios_total": len(names), "runs": detail}
+    return {"reward": round(WEIGHT * passed, 2), "items_passed": passed, "items": report,
+            "interpretation": "Items are joint scenarios, not independent formula checks. A scheduler "
+                              "or image failure can affect multiple items. Counts do not change credit."}
 
 
 def fresh(path, mode):
@@ -492,15 +533,9 @@ def main():
     for name in [*runs, "selftest"]:
         for variant in REFERENCES:
             arrays, problem = read_npz(PRIVATE / "expected" / f"{name}__{variant}.npz", 0)
-            record = records(arrays) if arrays is not None else (None, None, problem)
-            if record[0] is None or record[2]:
-                raise RuntimeError(f"trusted record {name}/{variant} unusable: {record[2]}")
-            batch = len((runs.get(name) or probe_run)["labels"])  # references run [conditional; unconditional]
-            steps = [(t, half(mo, batch, 0), half(s, batch, 0)) for t, mo, s in record[0]]
-            decodes = [half(np.concatenate(record[1], axis=0), batch, 0)]
-            if any(a is None for step in steps for a in step[1:]) or decodes[0] is None:
-                raise RuntimeError(f"trusted record {name}/{variant} has an unexpected batch size")
-            expected[name, variant] = (steps, decodes, "")
+            if arrays is None:
+                raise RuntimeError(f"trusted record {name}/{variant} unreadable: {problem}")
+            expected[name, variant] = reference_trace(arrays, runs.get(name, probe_run), variant)
 
     # Self-test, with parameters of its own: the jail must deny what it promises, and the trusted
     # reference must run inside it. Its record and the reference copy are gone before agent code runs.
@@ -521,7 +556,10 @@ def main():
     probes = json.loads(str(arrays.pop("probes").item()))
     if not all(probes.values()):
         raise RuntimeError(f"jail self-test: not denied: {[k for k, v in probes.items() if not v]}")
-    mismatch, _ = compare(records(arrays), expected["selftest", "full"], len(probe_run["labels"]))
+    batch = len(probe_run["labels"])
+    trace, mismatch = records(arrays, batch)
+    if mismatch is None:
+        mismatch, _, _ = compare(trace, expected["selftest", "full"], batch)
     if mismatch:
         raise RuntimeError(f"jail self-test: the trusted reference does not run in the jail: {mismatch}")
 
@@ -529,6 +567,7 @@ def main():
     (PUBLIC / "candidate" / "pipeline_dit.py").write_bytes(source)
     (PUBLIC / "candidate" / "pipeline_dit.py").chmod(0o644)
     outcomes, leftovers = {}, {}
+    signature = "not observed"
     for name, run in runs.items():
         work = workdir_for(name)
         timed_out, leftover, foreign = jailed("candidate", {"pipeline": str(PUBLIC / "candidate" / "pipeline_dit.py"),
@@ -542,38 +581,19 @@ def main():
         arrays, problem = read_npz(work / "result.npz", UID)
         if arrays is None and timed_out:
             problem = f"killed after the {CHILD_TIMEOUT} s timeout, no result"
-        outcomes[name] = records(arrays) if arrays is not None else (None, None, problem)
+        outcomes[name] = records(arrays, len(run["labels"])) if arrays is not None else (None, problem)
+        if name == "default_omitted" and arrays is not None and "flag_signature" in arrays:
+            signature = str(arrays["flag_signature"])[:100]
     kill_account()
 
-    def check(name):
-        """(whether the sub-run matches either trusted reference, the detail for the report)."""
-        outcome = outcomes[name]
-        if outcome[0] is None:
-            return False, outcome[2]
-        tried = {v: compare(outcome, expected[name, v], len(runs[name]["labels"])) for v in REFERENCES}
-        matched = {v: worst for v, (p, worst) in tried.items() if p is None}
-        if matched:
-            return True, (f"matches reference {' and '.join(matched)} (largest difference "
-                          f"{max(matched.values()):.2g} of the tolerance)")
-        reasons = {v: p for v, (p, _) in tried.items()}
-        return False, (reasons["full"] if len(set(reasons.values())) == 1 else
-                       "; ".join(f"against {v}: {p}" for v, p in reasons.items()))
-
-    report, passed = {}, 0
-    for item, names in ITEMS.items():
-        checked = {name: check(name) for name in names}
-        ok = all(good for good, _ in checked.values())
-        detail = {name: text for name, (_, text) in checked.items()}
-        if item == "default_flag_false" and ok:
-            problem = same_runs(outcomes["default_omitted"], outcomes["default_false"])
-            detail["default_omitted == default_false"] = problem or "match"
-            ok = problem is None
-        passed += ok
-        report[item] = {"passed": ok, "runs": detail}
-    reward = min(1.0, max(0.0, round(WEIGHT * passed, 2)))
-    write({"reward": reward, "items_passed": passed, "items": report,
+    write({**score(runs, outcomes, expected), "flag_signature_unscored": signature,
            "processes_killed_after_run": leftovers, "desktop_stopped": stopped,
            "parameters": {name: {k: v for k, v in run.items() if k != "name"} for name, run in runs.items()}})
 
 
-main()
+if __name__ == "__main__":
+    from orbit_verify import write
+
+    ACCOUNT = pwd.getpwnam("ditcand")
+    UID, GID = ACCOUNT.pw_uid, ACCOUNT.pw_gid
+    main()
