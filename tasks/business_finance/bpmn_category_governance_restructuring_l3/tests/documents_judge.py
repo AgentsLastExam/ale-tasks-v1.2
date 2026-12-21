@@ -51,7 +51,7 @@ RULE_TITLES = {
     "rule_16a": "Retry bookkeeping gateway is distinct from decision-outcome gateway",
     "rule_17": "Every manual override must produce out_rationale",
     "rule_18": "Variable-based gateway conditions only",
-    "rule_19": "Default flows on exclusive gateways",
+    "rule_19": "Default flows on branching exclusive gateways",
     "rule_20": "Original anchors preserved",
     "rule_21": "Process key fixed",
     "rule_22": "Documentation on every new user task",
@@ -72,7 +72,7 @@ MODIFICATIONS = (
     "compliance-crisis sub-process", "peer-unavailable fallback",
     "logistics anchored notified-only", "A/B-test / free-trial / new-merchant preserved",
     "rationale on every manual override", "terminal escalation end event",
-    "default flows on exclusive gateways", "parallel review gateway",
+    "default flows on branching exclusive gateways", "parallel review gateway",
 )
 
 CONTEXT = """\
@@ -196,5 +196,6 @@ def review(work: Path, judge: Callable[[str, str, dict], dict]) -> dict:
             "pass": Fraction(len(placeholders), len(keys)) < PLACEHOLDER_SHARE,
             "placeholders": {key: verdict["entries"][key]["note"] for key in placeholders},
             "entries": len(keys),
+            "truncated_entries": [key for key in keys if len(entries[key]) > MAX_ENTRY_CHARS],
         }
     return {"pass": all(row["pass"] for row in result.values()), "documents": result}

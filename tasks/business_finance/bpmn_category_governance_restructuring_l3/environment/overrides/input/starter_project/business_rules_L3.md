@@ -2,9 +2,9 @@
 
 This document is the authoritative source of L3 business rules for the Z Global M&B Category Temporary Governance Restructuring task. Your modified BPMN must enforce all 30 rules below (rules 1-22 carry the original numbering plus `rule_8a`, `rule_6a`, `rule_14a`, `rule_16a`; rules 23-26 are the L3 structural-rigor additions; **rules 27-30 are context-bound rules whose authoritative text lives in `stakeholder_artifacts/` — you must read those artifacts to extract the precise enforcement**).
 
-**Rule conflicts are real.** Several rules below can conflict under specific scenarios (e.g., Rule 11's senior-ratio cap vs Rule 29's role-separation requirement). You must declare a `priority_chain` field at the top of `business_rules_compliance.json` — an ordered list of rule IDs specifying how you resolved conflicts. The evaluator cross-checks that (a) the chain addresses every known conflict pair, (b) the BPMN actually implements the chosen priority.
+**Rule conflicts are real.** Declare a `priority_chain` at the top of `business_rules_compliance.json` — an ordered list of distinct rule IDs, highest priority first. Include the conflict pairs in `task_prompt.md`. For the conflict over senior authority, include the separation duties (Rules 2 and 3) and follow the memo’s precedence relative to Rules 29 and 11. No total ranking is required where duties do not conflict. Priority does not waive any BPMN constraint.
 
-When other inputs (scenario narrative, test fixtures, org hierarchy) disagree with this document, this document wins.
+This document governs rule priority and constraints. The org hierarchy governs role assignments.
 
 ---
 
@@ -41,14 +41,14 @@ The modified process must contain at least one explicit unified-decision task (e
 ## Rule 5 — Temporary reduction in refinement allowed, no loss of control
 **Priority: Governance**
 
-Accept "not exceeding prior performance, but not missing floor targets." KPIs may not fall below floor. Refinement may drop. The BPMN must still have a gateway or task that enforces a floor check — for the reference, this is embedded in the multi-factor judgment gateway.
+Refinement may drop; floor targets may not. Each failed inventory, margin, brand-risk or platform-risk floor blocks the plan and requires replanning until the bound. A separate gate may enforce a floor outside the Rule 6 gateway.
 
 ---
 
 ## Rule 6 — Multi-factor judgment gateway with ≥4 factors
 **Priority: Governance**
 
-At least one gateway in the modified process must reference four or more of the following factors in its outgoing conditions: merchant inventory, gross margin, average order value (AOV), sales volume, merchant brand influence, platform risk / platform ecosystem impact. The evaluator checks the union of all gateway conditions for factor keywords.
+At least one gateway in the modified process must reference four or more of the following factors in its outgoing conditions: merchant inventory, gross margin, average order value (AOV), sales volume, merchant brand influence, platform risk / platform ecosystem impact. Count distinct dimensions across the outgoing conditions of one gateway, not words. Brand risk and platform risk count once each. Meet the floor and recovery requirements of B01–B07 even when using fewer than six factors.
 
 ---
 
@@ -85,7 +85,7 @@ This is the stricter companion of Rule 8. No sequence flow from the modified mai
 ## Rule 9 — Team joint plan preparation step retained and matured
 **Priority: Governance**
 
-A task `team_joint_mature_plan_preparation` (or equivalent) must exist with `formProperty` outputs covering multiple planning dimensions (inventory, margin, AOV, sales, brand influence are recommended). This task replaces the original rough-draft step; the rough draft alone is not sufficient.
+Retain the rough draft and add `team_joint_mature_plan_preparation` with typed writable `formProperty` outputs bound to all planning indicators read in routing, including separate floor checks.
 
 ---
 
@@ -99,14 +99,14 @@ The peer category owner lane may only contain tasks that are rule-based / standa
 ## Rule 11 — Senior lead escalation limited to top-tier (<=30%)
 **Priority: Governance**
 
-At most 30% of decision paths (outgoing flows from non-original exclusive gateways) may terminate at a task assigned to `zSeniorLead`. Anti-gaming check D3 enforces this ratio.
+Only critical cases may reach `zSeniorLead`; a noncritical request to expedite is not approval or authority to escalate. At most 30% of decision paths (outgoing flows from non-original exclusive gateways) may terminate at a task assigned to `zSeniorLead`. Anti-gaming check D3 enforces this ratio.
 
 ---
 
 ## Rule 12 — Closed-loop feedback to planning, not terminal (except escalation-final)
 **Priority: Structural**
 
-Except for the terminal `escalation_final_end` end event, every failure / rejection path must loop back to the joint-plan preparation task or the unified decision. The "decision → execute → replan" closed loop from the spec must be present.
+Except for last-resort escalation, failure or rejection must loop back to joint preparation or the unified decision. Ordinary minor rejection and execution feedback requesting a revision require replanning within Rule 16’s bound. A senior veto may be final (`escalation_final_end`) or enter bounded retry. Never execute a rejected plan without fresh approval.
 
 ---
 
@@ -176,14 +176,14 @@ Every task representing a manual override (unified decision, waiver, expedited d
 ## Rule 18 — Variable-based gateway conditions only
 **Priority: Anti-gaming**
 
-All new exclusive/inclusive gateway outgoing flows must have conditions of the form `${...}` that reference at least one process variable. Hardcoded `${true}`, `${false}`, `${1==1}` or equivalents are forbidden (tautology check D11).
+On new branching exclusive/inclusive gateways, all non-default outgoing flows must have conditions of the form `${...}` that reference at least one process variable. Hardcoded `${true}`, `${false}`, `${1==1}` or equivalents are forbidden (tautology check D11).
 
 ---
 
 ## Rule 19 — Default flows on exclusive gateways
 **Priority: Process safety**
 
-Every new exclusive gateway must define a `default` attribute pointing to exactly one outgoing sequence flow that has NO condition expression. This prevents runtime errors when no condition matches.
+Every new exclusive gateway with two or more outgoing flows must define a `default` attribute pointing to exactly one outgoing sequence flow that has NO condition expression. This prevents runtime errors when no condition matches. Single-output exclusive merges need neither a condition nor a default.
 
 ---
 
@@ -211,7 +211,7 @@ Every new `<bpmn:userTask>` (i.e., every task whose ID is not in the original an
 ## Rule 23 — Peer standardized review must cover five canonical topics
 **Priority: Structural**
 
-The peer-owner lane must contain userTasks whose names cover **all five** of the canonical standardized-review topics: `ad_ratio`, `ab_test`, `free_trial`, `new_merchant`, and `review_based_promotion`. Each topic may be a separate task, or two may be combined into one task whose name contains both fragments — but every topic name fragment must appear somewhere in the peer lane. Missing any topic is treated as a silent shutdown of that review stream.
+The peer-owner lane must contain userTasks whose names, IDs or documentation cover **all five** of the canonical standardized-review topics: `ad_ratio`, `ab_test`, `free_trial`, `new_merchant`, and `review_based_promotion`. Each topic may be a separate task, or two may be combined into one task whose name contains both fragments — but every topic name fragment must appear somewhere in the peer lane. Missing any topic is treated as a silent shutdown of that review stream.
 
 ---
 
@@ -284,7 +284,7 @@ Enforcement summary: the assignee on `temporary_unified_decision` must be a diff
 
 Note: this rule conflicts with Rule 11 (senior ratio ≤30%) in edge cases. Your `priority_chain` must declare the resolution.
 
-Evaluator check: `cross_rule_29_senior_role_separation` — extract `flowable:assignee` from both task elements; if string-equal, fail.
+Evaluator check: `cross_rule_29_senior_role_separation` — require the two distinct assignees designated in the assignment matrix, not just different strings.
 
 ---
 
@@ -307,8 +307,8 @@ Evaluator checks: `cross_rule_30_compliance_latch_explicit` — the latch is wri
 | 2 | no role on all three of {execution, coordination, decision} | `team_executes_plan` assignee, coordination-lane task assignees, unified-decision task assignee |
 | 3 | execution and decision tasks have different assignees | `team_executes_plan` vs `temporary_unified_decision` |
 | 4 | unified-decision task exists | `temporary_unified_decision` or equivalent |
-| 5 | floor-check factor in multi-factor gateway conditions | keywords present in gateway conditions |
-| 6 | ≥4 factor keywords in union of gateway conditions | inventory/margin/AOV/sales/brand/risk |
+| 5 | failed floors block approval | scenario-specific failed plans and recovery attempts |
+| 6 | ≥4 distinct dimensions at one gateway | bound inventory/margin/AOV/sales/brand/platform indicators |
 | 6a | multi-factor gateway outgoing flows reach ≥2 distinct targets | A34 check |
 | 7 | A/B, free-trial, new-merchant tasks reachable and not hardcoded-off | task presence + condition guard check |
 | 8 | `logistics_lane` and `logistics_capacity_confirmation` present with exact IDs | anchor preservation |
@@ -325,7 +325,7 @@ Evaluator checks: `cross_rule_30_compliance_latch_explicit` — the latch is wri
 | 16a | retry gateway conditions reference only counter vars (no decision-outcome vars) | A35 check + topology discovery |
 | 17 | `out_rationale` (or equivalent) on every manual-override task | formProperty scan |
 | 18 | all new gateway conditions reference process variables | EL variable extraction |
-| 19 | `default` attribute on every new exclusive gateway | default flow check |
+| 19 | `default` attribute on every new branching exclusive gateway | default flow check |
 | 20 | `team_drafts_initial_plan` and `team_executes_plan` present | anchor ID check |
 | 21 | process key is `zMBCategoryGovernance_modified_L3` | process attribute check |
 | 22 | every new userTask has `<bpmn:documentation>` | element scan |
