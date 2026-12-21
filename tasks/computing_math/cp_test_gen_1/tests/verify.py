@@ -43,7 +43,8 @@ four tiny invalid files scored 1.0): every file must be a valid input by the sta
 (cpjudge.validate: 1 <= t <= 10^4, 1 <= n, m <= 2*10^5, sums of n and m at most 2*10^5, |s| = n
 of 0 and 1 only, 1 <= l <= r <= n, nothing after the last query, any whitespace between tokens),
 checked as soon as the call wrote it. One invalid file scores 0, naming the seed and the first
-violation.
+violation. After all files pass, cpjudge.suite_coverage requires both a small-only file
+and a single-case file at both maxima. Missing either scores 0 without judging.
 
 Judging is v1.1's judge.sh (cpjudge): the submissions are compiled as root with
 ``g++ -O2 -std=c++17`` in a root-only directory after generation; every run has 2 s of
@@ -73,7 +74,7 @@ g_mixed_fraction). That is v1.1's expected credit under its random seeds, withou
 submission was the favourable tail for g (the review's 16-seed probe). points is a multiple of
 1/8; reward = points / 10, which the result stores to two decimals.
 
-Size caps not in the instruction (unreachable within the compile limit): gen.cpp larger than
+Size caps as in the instruction: gen.cpp larger than
 MAX_SOURCE_BYTES = 16 MiB, or a compiled binary larger than MAX_BINARY_BYTES = 256 MiB, scores 0.
 """
 
@@ -426,7 +427,7 @@ def main() -> None:
     read = isolation.read_files(OUTPUT, (GEN_NAME,), MAX_SOURCE_BYTES, None)
     source, why = read[GEN_NAME]
     if source is None:
-        write({"reward": 0.0, "points": 0, "calls_completed": 0, "files_valid": 0, "processes_killed": 0,
+        write({"reward": 0.0, "points": 0, "calls_completed": 0, "files_valid": 0, "suite_eligible": 0, "processes_killed": 0,
                "reason": f"{OUTPUT / GEN_NAME}: {why}"})
         return
 
@@ -434,7 +435,7 @@ def main() -> None:
     work = _temp_dir("/tmp", "cpgv-", 0o711)
     calls: dict[str, dict] = {}
     report: dict = {"points": 0, "calls_completed": 0, "files_valid": 0, "host_cpu": _host_cpu(),
-                    "desktop_stopped": stopped}
+                    "suite_eligible": 0, "desktop_stopped": stopped}
     try:
         outputs = _root_dir(work / "tests", 0o700)
         self_test(work, account, outputs)
@@ -455,16 +456,10 @@ def main() -> None:
             if not completed:
                 report["generation"]["last_call"] = calls[max(calls, key=int)]
         report["files"] = {str(seed): f"t={s['t']} sum_n={s['sum_n']} sum_m={s['sum_m']} "
-                                      f"max_n={s['max_n']} bytes={s['bytes']}" for seed, s in stats.items()}
+                                      f"max_n={s['max_n']} max_m={s['max_m']} bytes={s['bytes']}"
+                           for seed, s in stats.items()}
         if completed:
-            report["files_valid"] = len(stats) - len(invalid)
-            if invalid:
-                first = min(invalid)
-                report["reason"] = (f"{len(invalid)} of 50 files are not valid inputs; seed {first}: "
-                                    f"{invalid[first]}")
-                report["invalid"] = {str(seed): why for seed, why in sorted(invalid.items())[:20]}
-            else:
-                report.update(judge_all(work, sources, outputs))
+            report.update(grade_suite(work, sources, outputs, stats, invalid))
     finally:
         isolation.kill_account(account.pw_uid)
         shutil.rmtree(work, ignore_errors=True)
@@ -487,7 +482,7 @@ def run_generator(work: Path, account, source: bytes, outputs: Path, calls: dict
         if result.timed_out:
             raise Fail(f"gen.cpp did not compile within {COMPILE_LIMIT_S:.0f} s",
                        compiler_output=result.log_tail[-1500:])
-        raise Fail("gen.cpp does not compile with g++ -O2 -std=c++17",
+        raise Fail("g++ -O2 -std=c++17 did not produce a usable executable within the 256 MiB limit",
                    compiler_exit_code=result.exit_code, compiler_output=result.log_tail[-1500:])
     path = install_binary(work, binary)
     for seed in SEEDS:
@@ -499,8 +494,35 @@ def run_generator(work: Path, account, source: bytes, outputs: Path, calls: dict
             invalid[seed] = problem
 
 
-def _not_ac(rows: list[tuple[str, float]]) -> dict[str, str]:
-    return {str(seed): f"{verdict} {seconds}s" for seed, (verdict, seconds) in zip(SEEDS, rows) if verdict != "AC"}
+def grade_suite(work: Path, sources: dict[str, str], outputs: Path, stats: dict[int, dict],
+                invalid: dict[int, str]) -> dict:
+    """Grade a completed sequence of generator calls, checking legality before coverage."""
+    if invalid:
+        first = min(invalid)
+        return {"files_valid": len(stats) - len(invalid), "points": 0, "suite_eligible": 0,
+                "reason": f"{len(invalid)} of 50 files are not valid inputs; seed {first}: {invalid[first]}",
+                "invalid": {str(seed): why for seed, why in sorted(invalid.items())[:20]}}
+    reason, coverage = cpjudge.suite_coverage(stats)
+    if reason:
+        return {"files_valid": len(stats), **coverage, "points": 0, "reason": reason}
+    return {"files_valid": len(stats), **coverage, **judge_all(work, sources, outputs)}
+
+
+def _not_ac(rows: list[cpjudge.Observation]) -> dict[str, str]:
+    return {str(seed): f"{row.verdict} {row.wall}s"
+            for seed, row in zip(SEEDS, rows) if row.verdict != "AC"}
+
+
+def _record_timing(report: dict, name: str, rows: list[cpjudge.Observation], build: int | None = None) -> None:
+    timing = {"timeout_cpu_seconds": {}, "slowest_ac": {}}
+    for seed, row in zip(SEEDS, rows):
+        if row.verdict == "TLE":
+            timing["timeout_cpu_seconds"][str(seed)] = row.cpu
+        elif row.verdict == "AC" and row.wall > timing["slowest_ac"].get("wall_seconds", -1):
+            timing["slowest_ac"] = {"seed": seed, "wall_seconds": row.wall, "cpu_seconds": row.cpu}
+    report["timing"][name if build is None else f"{name}_{build}"] = timing
+    report["max_seconds_ac"][name] = max(report["max_seconds_ac"].get(name, 0.0),
+                                         timing["slowest_ac"].get("wall_seconds", 0.0))
 
 
 def judge_all(work: Path, sources: dict[str, str], outputs: Path) -> dict:
@@ -509,7 +531,8 @@ def judge_all(work: Path, sources: dict[str, str], outputs: Path) -> dict:
     tests = [outputs / f"{seed:02d}.txt" for seed in SEEDS]
     j_verdicts, expected, j_rows = cpjudge.reference(binaries["j"], tests)
     report = {"verdicts": {"j": cpjudge.verdict_text(j_verdicts)}, "seeds_not_ac": {"j": _not_ac(j_rows)},
-              "max_seconds_ac": {"j": max((sec for v, sec in j_rows if v == "AC"), default=0.0)}}
+              "max_seconds_ac": {}, "timing": {}}
+    _record_timing(report, "j", j_rows)
     if j_verdicts != {"AC"}:
         return {"points": 0, "reason": "v1.1's gate: j is not AC on every file", **report}
     verdicts = {"j": j_verdicts}
@@ -519,20 +542,18 @@ def judge_all(work: Path, sources: dict[str, str], outputs: Path) -> dict:
         verdicts[name], rows = cpjudge.judge(binaries[name], tests, expected)
         report["verdicts"][name] = cpjudge.verdict_text(verdicts[name])
         report["seeds_not_ac"][name] = _not_ac(rows)
-        report["max_seconds_ac"][name] = max((sec for v, sec in rows if v == "AC"), default=0.0)
+        _record_timing(report, name, rows)
     seeded: dict[str, list[set[str]]] = {}
     for name in RANDOMIZED:
         seeded[name] = []
         report["verdicts"][name], report["seeds_not_ac"][name] = {}, {}
-        slowest = 0.0
         for seed in RNG_SEEDS:
             got, rows = cpjudge.judge(binaries[f"{name}_{seed}"], tests, expected, DECIDED[name])
             seeded[name].append(got)
             report["verdicts"][name][str(seed)] = (cpjudge.verdict_text(got)
                                                    + ("" if len(rows) == len(tests) else f" (decided at file {len(rows)})"))
             report["seeds_not_ac"][name][str(seed)] = _not_ac(rows)
-            slowest = max([slowest] + [sec for v, sec in rows if v == "AC"])
-        report["max_seconds_ac"][name] = slowest
+            _record_timing(report, name, rows, seed)
     # v1.1's _compute_score for each RNG_SEEDS value, averaged: each point of a, g and h is the
     # fraction of seeds where its condition holds, the other points as in v1.1.
     total = Fraction(0)
