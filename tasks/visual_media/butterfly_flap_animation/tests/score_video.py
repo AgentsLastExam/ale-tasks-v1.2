@@ -1,98 +1,27 @@
-"""Scorer for visual_media/butterfly_flap_animation, rebuilt from v1.1's scripts/score_outputs.py (2e91edd).
+"""Score the collected movie against a private copy of the supplied artwork.
 
-v1.1's five components, weights and cap are kept: timing 0.20, detection 0.15, wing flap 0.30,
-path 0.25, source artwork 0.10; a wing-flap or path component below 0.65 caps the reward at 0.55.
-What each component measures changed. Every threshold is relative to the frame or
-to the butterfly, so any resolution works; frames are analysed on a copy whose shorter side is at
-most WORK_SIDE px.
+Keep the imported timing, detection, fold depth, travel, component weights and
+proficiency caps. Dark, plain framing and an identifiable cut-out are gates.
+The full-resolution image supplies body and artwork detail; a smaller copy
+supplies containment and orientation-independent silhouette moments.
 
-Gates (reward 0, with the reason):
-- the file is missing, empty, not an MP4/MOV container (ffprobe format_name holds neither "mp4"
-  nor "mov"), its first video stream is not H.264, or it cannot be decoded;
-- timing credit (below) of 0: a frame rate of 24 fps or less or 36 or more, or a duration of
-  3.5 s or less or 6.0 s or more, as v1.1's timing gate;
-- background: the median colour of a border ring (1% of the shorter side, at least 2 px) over all
-  frames must be dark (Rec. 601 luma <= 60) and plain (in at least 90% of frames, at least 90% of
-  the ring lies within 24 of the frame's median in every channel, and that median within 24 of
-  the overall one);
-- detection: a frame "sees" the butterfly when foreground exists and its bounding box touches no
-  frame edge (the instruction keeps the whole butterfly in frame); below 85% of frames is a 0, as
-  v1.1's detection gate (the reason says whether no foreground was visible or it touched the edge);
-- artwork: on the most open frames the butterfly must be cut out of its background (silhouette
-  solidity, area / convex-hull area, <= SOLIDITY_MAX: an uncut rectangle or trapezoid is ~1.0, this
-  butterfly ~0.45) and must carry the source's internal pattern (margin below).
+A deep narrowing suggests a closure. When the source abdomen resolves,
+compare it with both wings through that dip to reject whole-object scaling,
+yaw, detachment and single-sided motion. Use the inferred body registration
+point for flight, with short gaps interpolated. Do not shrink path extrema
+by time averaging. Sustained velocity corners lose smoothness credit;
+teleports still invalidate the path. Use the paired antenna tips when the
+abdomen is too small or obscured, not silhouette motion alone. This assesses the visible result,
+not the construction of the rig.
 
-Foreground: pixels whose colour differs from the background colour by more than 40 in some
-channel, closed with an ellipse of 2% of the shorter side, components below 0.05% of the frame
-dropped (v1.1: gray > 25, a 21-px ellipse and 1,000 px, the same sizes at 1080p).
-
-Components:
-- timing: v1.1's credit, (1 - |fps - 30| / 6) * min((dur - 3.5) / 0.5, (6.0 - dur) / 0.5, 1), both
-  clipped to [0, 1], with a frame rate within FPS_TOL of 30 (30000/1001) read as 30 and the
-  duration taken from the decoded frames (v1.1 took the container's frame count): 25 fps gives
-  0.17, 118 frames 0.87.
-- detection: (seen fraction - 0.85) / 0.15, clipped to [0, 1], as in v1.1.
-- wing flap: 0.65 * cycle + 0.35 * amplitude, cycle = 1 - deviation / 2 clipped (v1.1's shape),
-  deviation = |closures - 4| + 0.5 for a first frame that is not open + 0.5 for a last frame that
-  is not open (a clip that starts or ends mid-fold is half a cycle off at that end): 3 or 5
-  closures, or both ends mid-fold, give 0.5 and the reward 0.9025; 6 or 8 closures, no flap or a
-  size pulse give 0 and the 0.55 cap.
-  The signal is the wing openness: log(variance of the silhouette along the butterfly's wingspan
-  / variance across it), from its second moments, so it is free of size (a 2.5D approach or
-  recede does not move it) and of rotation: the wingspan is picked again in every open stretch,
-  as the long axis of the largest frame between neighbouring minima of the silhouette's spread,
-  and each frame is measured from the nearest such frame, the axis followed from there as the
-  butterfly turns; it moves to the nearest principal axis only when the silhouette is clearly
-  elongated (log eigenvalue ratio > AXIS_ROUND) and by at most AXIS_STEP degrees per frame since
-  it last moved, up to AXIS_STEP_MAX, so the axes of a nearly round, folding silhouette are
-  ignored and a butterfly that turns during a fold (auto-oriented along a wavy path, turning up
-  to ~10 degrees a frame) starts the next stretch with its new wingspan. A closure is a minimum
-  of the openness at least FOLD_MIN below the openness before it and rising as much after it (the
-  smaller side of a closing fold measures 1.56-3.7 in every valid case, while wings that only fold
-  60 degrees measure 1.02 and 45 degrees seen flat 0.71: the instruction asks for open -> closed ->
-  open, so a fold that never closes is no closure; a whole-sprite zoom pulse measures 0, a zoom
-  pulse plus a 12% squeeze 0.26), whose spread (sqrt of the
-  determinant of the second-moment matrix) also drops to <= SIZE_DROP_MAX of the largest spread
-  between its neighbouring minima, as folding wings shrink the silhouette: a squash across the
-  wingspan raises the openness, and its unsquashed frames, read as minima, keep their size, so
-  it has no closure. A squeeze of the whole cut-out along the wingspan, or a whole-body yaw seen
-  edge-on, cannot be told from a fold. The first and last frames are open when their openness
-  is within OPEN_TOL of the largest up to the second closure (from the second-to-last): flat open
-  ends differ by <= 0.09, a start and end half folded (39 degrees) by 0.31-0.42. Amplitude:
-  (1 - median closure spread ratio - 0.05) / 0.12, clipped. v1.1 took the dominant frequency of
-  the screen-x bounding-box width: 8 closures scored as 4 and a butterfly turned toward its
-  flight direction failed.
-- path: 0.45 * min(turns / 2, 1) + 0.35 * min(y range / Y_RANGE_FULL, 1) + 0.20 * smoothness,
-  and 0 when the vertical swing (max - min of the centroid y smoothed over 0.3 s, the swing the
-  instruction states as at least 12% of the height; Y_RANGE_FULL is 0.115, the 0.005 absorbing
-  the smoothing and the difference between the centroid and a renderer's path centre; v1.1 took
-  p95 - p5 of the raw centroid, smaller than the swing) is below 3% of the height, when the
-  horizontal travel (max - min of the centroid x smoothed over 0.3 s) is below X_TRAVEL_MIN of the
-  width (the instruction asks for a quarter; the 0.01 absorbs the difference between the measured
-  centroid and a renderer's path centre), or when the smoothness is 0. Turns: reversals of the
-  centroid y, smoothed over 0.3 s, moving back by at least TURN_HYSTERESIS of the height, near the
-  ends too once complete (v1.1's +/-10-frame prominence test never counted a smooth 2-turn path).
-  Smoothness: 1 - max(0, step - 0.03) / 0.08, step = the largest raw frame-to-frame centroid move
-  relative to the longer side (v1.1 smoothed the track first, so a teleport kept most credit).
-- source artwork: the TOP_K largest-area frames and the first and last frames (which the contract
-  requires open; under strong perspective the largest frames are half-folded and magnified) are
-  each aligned to the source (moments, then an ECC affine and homography on the filled
-  silhouettes), and the butterfly's ink (its foreground,
-  or either of its two colour clusters when it has two) is compared with the source's orange ink S
-  and with S's filled outline F: margin = IoU(ink, S) - IoU(ink, F), the best over frames, three
-  silhouette thresholds (the fixed one, an Otsu split of the colour distance and a higher one,
-  which drop a glow) and the ink choices. A butterfly carrying the source's internal pattern
-  matches S better than F; a filled silhouette matches F. The gate is PATTERN_GATE and full credit
-  PATTERN_FULL, both scaled down for a butterfly whose longer side is below PATTERN_SPAN px, where
-  the pattern cannot show. Hue is not compared (the author's own reference recolours the artwork
-  white), and squeezing the whole cut-out as one piece cannot be told from a hinged flap.
-
-Only per-frame numbers and up to TOP_K + 2 cropped frames are kept in memory.
+Score internal pattern relative to the filled source separately at each
+opening, allowing multiple alignments and colour choices. A strong opening
+can identify the source but cannot compensate for lost pattern elsewhere.
+Decode selected crops on demand rather than storing a movie in memory.
 """
 
 from __future__ import annotations
 
-import heapq
 import json
 import math
 import subprocess
@@ -103,7 +32,7 @@ import cv2
 import numpy as np
 
 FPS_TOL = 0.035
-BG_LUMA_MAX = 60.0
+BG_LUMA_MAX = 84.0
 BG_PLAIN_TOL = 24
 BG_PLAIN_FRAC = 0.90
 FG_DIFF = 40
@@ -118,7 +47,6 @@ AXIS_STEP = 20.0
 AXIS_STEP_MAX = 45.0
 ANCHOR_RATIO = 0.8
 TURN_HYSTERESIS = 0.04
-SMOOTH_S = 0.3
 X_TRAVEL_MIN = 0.24
 Y_RANGE_MIN, Y_RANGE_FULL = 0.03, 0.115
 JUMP_OK, JUMP_SPAN = 0.03, 0.08
@@ -126,7 +54,6 @@ SOLIDITY_MAX = 0.85
 PATTERN_GATE = 0.02
 PATTERN_FULL = 0.05
 PATTERN_SPAN = 200.0
-TOP_K = 6
 CANVAS = 400
 WORK_SIDE = 540
 
@@ -253,6 +180,13 @@ def background(path: Path) -> tuple[np.ndarray, dict]:
     return bg, info
 
 
+def check_background(info: dict) -> None:
+    if info['bg_luma'] > BG_LUMA_MAX:
+        raise Gate(f"background luma {info['bg_luma']}, above {BG_LUMA_MAX}")
+    if info['bg_plain_frames'] < BG_PLAIN_FRAC:
+        raise Gate('background is not plain')
+
+
 def foreground(frame: np.ndarray, bg: np.ndarray, k: int, min_area: int) -> tuple[np.ndarray, np.ndarray]:
     """(raw, kept): raw = pixels far from the background; kept = closed raw minus small components."""
     diff = np.abs(frame.astype(np.int16) - bg.astype(np.int16)).max(axis=2)
@@ -264,13 +198,155 @@ def foreground(frame: np.ndarray, bg: np.ndarray, k: int, min_area: int) -> tupl
     return raw, keep[lab].astype(np.uint8)
 
 
+@dataclass
+class Pose:
+    center: np.ndarray
+    length: float
+    thickness: float
+    reach: np.ndarray
+    root_gap: float
+
+
+def body_pose(crop: np.ndarray, bg: np.ndarray, offset: tuple) -> Pose | None:
+    """Find the source's narrow tapered abdomen, with or without the head joined by blur.
+
+    Fit its longitudinal ink profile in both orientations; infer the source's central
+    registration point from the axis and length. Measure wing reach on *each* side
+    and distance of the nearest wing ink to the joints, in abdomen lengths.
+    """
+    scale = min(1.0, 960 / max(crop.shape[:2]))
+    if scale < 1:
+        crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    elif 100 <= max(crop.shape[:2]) < 360:
+        scale = 2.
+        crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    contrast = cv2.absdiff(crop, np.broadcast_to(bg.astype(np.uint8), crop.shape))
+    dist = cv2.cvtColor(contrast, cv2.COLOR_BGR2GRAY)
+    peak = float(dist.max())
+    span = max(crop.shape[:2])
+    profiles = np.array([[1.14, 1.14, .68, 1.20, 1.38, 1.35, 1.18, .92, .64, .31],
+                         [.85, 1.28, .94, .87, 1.35, 1.40, 1.25, 1.01, .69, .33]])
+    best_error, best = .23, None
+    for threshold in (.50, .72, .33):
+        mask = (dist > peak * threshold).astype(np.uint8)
+        _, labels, stats, centers = cv2.connectedComponentsWithStats(mask)
+        for label in np.flatnonzero((stats[:, 4] >= 25) & (stats[:, 4] < .016 * span**2)):
+            left, top, width, height, area = stats[label]
+            if not label or not .07 * span < math.hypot(width, height) < .45 * span:
+                continue
+            rows, cols = np.nonzero(labels[top:top+height, left:left+width] == label)
+            points = np.column_stack((cols + left, rows + top)) - centers[label]
+            variance, axes = np.linalg.eigh(points.T @ points / area)
+            if variance[1] <= 0 or variance[0] > .045 * variance[1]:
+                continue
+            axis = axes[:, 1]
+            along = points @ axis
+            length = np.ptp(along) + 1
+            if area / length < 1.8 or area / length**2 > .155:
+                continue
+            profile = np.histogram(along, 10, (along.min() - .5, along.max() + .5))[0] * 10 / area
+            for sign in (1, -1):
+                errors = np.sqrt(np.mean((profiles - profile[::sign])**2, axis=1))
+                joined = int(np.argmin(errors))
+                unit = length * (197 / 216 if joined else 1)
+                direction = axis * sign
+                center = centers[label] - direction * unit * (.57 if joined else .61)
+                if np.linalg.norm(center - np.array(crop.shape[1::-1]) / 2) > .34 * span:
+                    continue
+                error = errors[joined] + .12 * abs(.5 - threshold)
+                if error < best_error:
+                    best_error = error
+                    best = center, direction, unit, area / (length * unit)
+        if best_error < .12:
+            break
+    if best is None:
+        return None
+    center, direction, unit, thickness = best
+    rows, cols = np.nonzero(dist > peak * .18)
+    if not rows.size:
+        return None
+    points = (np.column_stack((cols, rows)) - center) / unit
+    lateral = points @ np.array([direction[1], -direction[0]])
+    axial = points @ direction
+    if abs(axial.mean()) > 1.6 or axial.std() > 1.6:
+        return None
+    reach = np.percentile(lateral, [1, 99]) * [-1, 1]
+    if reach.max() > 4. and reach.min() < .45 * reach.max():
+        return None
+    gap = max(np.min(np.hypot(lateral[side], axial[side] - .25), initial=5.)
+              for side in (lateral < -.10, lateral > .10))
+    return Pose(center / scale + offset, unit / scale, thickness, reach, float(gap))
+
+
+def antenna_pose(crop: np.ndarray, bg: np.ndarray, offset: tuple) -> Pose | None:
+    """Locate the paired thick tips even when the narrow abdomen merges into the wings.
+
+    In the source their baseline spans about 29% of the wing width and lies
+    about 24% of that width ahead of the registration point. Use longitudinal
+    extent for scale, so the baseline is free to contract under yaw or squeeze.
+    When the wings fold relative to the tips, estimate the registration offset
+    from the tips, not the changing length of the projected wings.
+    """
+    scale = min(1., 84 / max(crop.shape[:2]))
+    if scale < 1:
+        crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    contrast = cv2.absdiff(crop, np.broadcast_to(bg.astype(np.uint8), crop.shape))
+    ink = cv2.cvtColor(contrast, cv2.COLOR_BGR2GRAY)
+    peak = float(ink.max())
+    points = np.column_stack(np.where(ink > .3 * peak))[:, ::-1].astype(float)
+    if len(points) < 60:
+        return None
+    centroid = points.mean(axis=0)
+    span = max(ink.shape)
+    best_error, best = .095, None
+    for threshold in (.44, .31, .56):
+        _, _, stats, centers = cv2.connectedComponentsWithStats((ink > threshold * peak).astype(np.uint8))
+        tips = centers[(stats[:, 4] >= 2) & (stats[:, 4] < .006 * span**2)
+                       & (stats[:, 2:4].max(axis=1) < .14 * span)]
+        tips = tips[np.linalg.norm(tips - centroid, axis=1) < .34 * span]
+        if len(tips) > 10:
+            continue
+        for idx, first in enumerate(tips):
+            for second in tips[idx+1:]:
+                baseline = second - first
+                width = np.linalg.norm(baseline)
+                if width < .08 * span:
+                    continue
+                lateral = baseline / width
+                axial = np.array([-lateral[1], lateral[0]])
+                midpoint = (first + second) / 2
+                if (centroid - midpoint) @ axial < 0:
+                    axial, lateral = -axial, -lateral
+                along = (points - midpoint) @ axial
+                across = (points - midpoint) @ lateral
+                size = np.std(along) / .15
+                if size <= 0 or not .09 < width / size < .36:
+                    continue
+                front = along < along.mean()
+                if np.mean(across[front]**2) < 1.3 * np.mean(across[~front]**2):
+                    continue
+                error = abs(along.mean()/size - .19) + abs(across.mean()/size) * .45
+                if error >= best_error:
+                    continue
+                reach = np.percentile(across, [1, 99]) * [-1, 1]
+                if reach.min() < .66 * width or not .23 < width / reach.sum() < .55:
+                    continue
+                unit = .197 * size
+                fold = _clip((width / reach.sum() - .30) / .08)
+                depth = (1 - fold) * .24 * size + fold * np.clip(.84 * width, .19 * size, .24 * size)
+                center = midpoint + depth * axial
+                radius = np.hypot(across, along - .29 * size)
+                gap = max(np.min(radius[side], initial=size) / unit
+                          for side in (across < -.1*unit, across > .1*unit))
+                best_error = error
+                best = Pose(center / scale + offset, unit / scale, width / unit, reach / unit, gap)
+    return best
+
+
 def track(path: Path, bg: np.ndarray) -> dict:
-    """Per-frame area, centroid and edge contact, measured on a copy whose shorter side is at most
-    WORK_SIDE px (the thresholds are relative, so the scale does not matter); the TOP_K
-    largest-area frames are kept as full-resolution crops for the artwork check."""
+    """Keep per-frame measurements and crop coordinates, not decoded frames."""
     area, spread, cx, cy, seen, inside, cov = [], [], [], [], [], [], []
-    heap: list = []
-    first = last = None
+    boxes, poses, antennas, plain = {}, {}, {}, []
     for i, frame in enumerate(_frames(path)):
         h, w = frame.shape[:2]
         f = min(1.0, WORK_SIDE / min(h, w))
@@ -298,24 +374,43 @@ def track(path: Path, bg: np.ndarray) -> dict:
         m = 0.08 * max(x1 - x0, y1 - y0) + 2
         bx0, by0 = max(0, int((x0 - m) / f)), max(0, int((y0 - m) / f))
         bx1, by1 = min(w, int((x1 + m + 1) / f) + 1), min(h, int((y1 + m + 1) / f) + 1)
-        item = (a, -i, i, frame[by0:by1, bx0:bx1].copy(), max(x1 - x0, y1 - y0) / f)
-        if first is None:
-            first = item
-        last = item
-        if len(heap) < TOP_K:
-            heapq.heappush(heap, item)
-        elif a > heap[0][0]:
-            heapq.heapreplace(heap, item)
-    # the artwork candidates: the largest-area frames plus the first and last frames, which the
-    # contract requires open (under strong perspective the largest frames are half-folded ones)
-    cands = {it[2]: it for it in heap}
-    for it in (first, last):
-        if it is not None:
-            cands.setdefault(it[2], it)
+        boxes[i] = (by0, by1, bx0, bx1, max(x1 - x0, y1 - y0) / f)
+        outside = (np.abs(small[::4, ::4].astype(np.int16) - bg).max(axis=2) > BG_PLAIN_TOL)
+        outside[int(by0*f/4):math.ceil(by1*f/4), int(bx0*f/4):math.ceil(bx1*f/4)] = False
+        plain.append(outside.mean() <= 1 - BG_PLAIN_FRAC)
+        pose = body_pose(frame[by0:by1, bx0:bx1], bg, (bx0, by0))
+        if pose is not None:
+            poses[i] = pose
+        tips = antenna_pose(frame[by0:by1, bx0:bx1], bg, (bx0, by0))
+        if tips is not None:
+            antennas[i] = tips
+    positions = np.column_stack((cx, cy))
     return {"area": np.array(area, float), "spread": np.array(spread, float),
             "cov": np.array(cov, float), "cx": np.array(cx, float), "cy": np.array(cy, float),
-            "seen": np.array(seen), "inside": np.array(inside),
-            "candidates": [cands[k] for k in sorted(cands)]}
+            "seen": np.array(seen), "inside": np.array(inside), "boxes": boxes,
+            "poses": reliable_poses(poses, positions), "antennas": reliable_poses(antennas, positions),
+            "plain_outside": float(np.mean(plain)) if plain else 1.}
+
+
+def reliable_poses(poses: dict, positions: np.ndarray) -> dict:
+    reliable = {}
+    for idx, pose in poses.items():
+        lengths = [poses[other].length for other in range(idx-12, idx+13) if other in poses]
+        if not .65 < pose.length / np.median(lengths) < 1.55:
+            continue
+        offset = pose.center - positions[idx]
+        nearby = [poses[other].center - positions[other]
+                  for other in range(idx-5, idx+6) if other in poses]
+        if np.linalg.norm(offset - np.median(nearby, axis=0)) > .6 * pose.length:
+            continue
+        for neighbor in (idx-2, idx-1, idx+1, idx+2):
+            other = poses.get(neighbor)
+            if other is None or not .8 < other.length / pose.length < 1.25:
+                continue
+            if np.linalg.norm(other.center - positions[neighbor] - offset) < .40 * pose.length:
+                reliable[idx] = pose
+                break
+    return reliable
 
 
 # ---------------------------------------------------------------- flaps and path
@@ -428,12 +523,64 @@ def wing_openness(spread: np.ndarray, cov: np.ndarray) -> np.ndarray:
     return out
 
 
-def flaps(spread: np.ndarray, fps: float, cov: np.ndarray) -> dict:
+def local_open(poses: dict, op: np.ndarray, lo: int, hi: int) -> list[Pose]:
+    level = float(op[lo:hi+1].max())
+    return [poses[idx] for idx in range(lo, hi+1) if idx in poses and op[idx] >= level - .12]
+
+
+def articulation(poses: dict, op: np.ndarray, lo: int, dip: int, hi: int) -> dict:
+    """Check each wing against the same body landmark throughout a dip.
+
+    Intermediate poses matter: at full closure wing ink can obscure the abdomen.
+    Normalize the half-spans and abdomen width or antenna spacing to cancel zoom.
+    """
+    left = lo + int(np.argmax(op[lo:dip+1]))
+    right = dip + int(np.argmax(op[dip:hi+1]))
+    opened = local_open(poses, op, lo, hi)
+    result = {"frame": dip, "status": "unresolved", "samples": 0}
+    if not opened:
+        return result
+    width = np.median([pose.thickness for pose in opened])
+    reach = np.median([pose.reach for pose in opened], axis=0)
+    samples = []
+    for idx in range(left, right+1):
+        pose = poses.get(idx)
+        if pose is None or op[idx] > op[lo:hi+1].max() - .45:
+            continue
+        wings = pose.reach / np.maximum(reach, .1)
+        if wings.mean() < .84:
+            samples.append([pose.thickness / width, *wings, pose.root_gap])
+    if len(samples) < 2:
+        return result
+    body, first, second, gap = np.median(samples, axis=0)
+    if body < .82 and body < (first + second) / 2 + .15:
+        status = "whole_object"
+    elif gap > .50 or np.median([pose.root_gap for pose in opened]) > .50:
+        status = "detached"
+    elif max(first, second) > .92:
+        status = "one_sided"
+    else:
+        status = "relative_fold"
+    return dict(result, status=status, samples=len(samples), body_ratio=round(float(body), 3),
+                wing_ratios=[round(float(first), 3), round(float(second), 3)], root_gap=round(float(gap), 3))
+
+
+def open_in_projection(endpoint: Pose | None, opened: list[Pose]) -> bool:
+    """An open butterfly viewed obliquely foreshortens the body and wings together."""
+    if endpoint is None or not opened:
+        return False
+    width = endpoint.thickness / np.median([pose.thickness for pose in opened])
+    wings = endpoint.reach.sum() / max(.1, np.median([pose.reach.sum() for pose in opened]))
+    return bool(width < .94 and abs(wings - width) < .075)
+
+
+def flaps(spread: np.ndarray, fps: float, cov: np.ndarray, poses: dict | None = None,
+          antennas: dict | None = None) -> dict:
     """Wing closures from the wing openness (wing_openness, size-free and rotation-free): a
     closure is a minimum at least FOLD_MIN below the openness before it and rising as much after
     it (hysteresis). A uniform size pulse leaves the openness unchanged and a squash across the
-    wingspan raises it, so neither is a closure; a squeeze of the whole cut-out along the wingspan
-    cannot be told from a fold. The first and last frames are open when their openness is within
+    wingspan raises it, so neither is a closure. Check relative motion where the body resolves.
+    The first and last frames are open when their openness is within
     OPEN_TOL of the most open frame up to the second closure (from the second-to-last), which
     needs no size, so a butterfly flying in from the distance or away still starts and ends open.
     closure_ratio is each closure's spread against the open spread around it (for amplitude)."""
@@ -450,17 +597,39 @@ def flaps(spread: np.ndarray, fps: float, cov: np.ndarray) -> dict:
     bounds = [0] + lows + [op.size - 1]
     lows = [i for j, i in enumerate(lows)
             if math.exp(la[i] - la[bounds[j]: bounds[j + 2] + 1].max()) <= SIZE_DROP_MAX]
+    landmarks = (('abdomen', poses or {}), ('antennae', antennas or {}))
     edges = [0] + lows + [op.size - 1]
-    start_level = float(op[: (edges[2] if len(edges) > 3 else op.size - 1) + 1].max())
-    end_level = float(op[(edges[-3] if len(edges) > 3 else 0):].max())
-    starts_open = bool(op[0] >= start_level - OPEN_TOL)
-    ends_open = bool(not ended_closed and op[-1] >= end_level - OPEN_TOL)
+    checks = []
+    for idx, dip in enumerate(lows):
+        for landmark, anchors in landmarks:
+            check = articulation(anchors, op, edges[idx], dip, edges[idx+2])
+            if check['status'] != 'unresolved':
+                check['landmark'] = landmark
+                break
+        checks.append(check)
+    lows = [check['frame'] for check in checks if check['status'] == 'relative_fold']
+    edges = [0] + lows + [op.size - 1]
+    start_limit = edges[2] if len(edges) > 3 else op.size - 1
+    end_limit = edges[-3] if len(edges) > 3 else 0
+    start_level = float(op[:start_limit+1].max())
+    end_level = float(op[end_limit:].max())
+    def projected(idx, lo, hi):
+        for _, anchors in landmarks:
+            opened = local_open(anchors, op, lo, hi)
+            if idx in anchors and opened:
+                return open_in_projection(anchors[idx], opened)
+        return False
+
+    starts_open = bool(op[0] >= start_level - OPEN_TOL or projected(0, 0, start_limit))
+    ends_open = bool((not ended_closed and op[-1] >= end_level - OPEN_TOL) or
+                     projected(op.size-1, end_limit, op.size-1))
     ratios, folds = [], []
     for j, i in enumerate(lows):
         lo, hi = edges[j], edges[j + 2]
         folds.append(round(max(float(op[lo: i + 1].max()), float(op[i: hi + 1].max())) - float(op[i]), 3))
         ratios.append(float(math.exp(la[i] - la[lo: hi + 1].max())))
     return {"closures": lows, "closure_ratio": [round(v, 3) for v in ratios], "fold": folds,
+            "articulation": checks,
             "start_openness_gap": round(start_level - float(op[0]), 3),
             "end_openness_gap": round(end_level - float(op[-1]), 3),
             "starts_open": starts_open, "ends_open": ends_open}
@@ -471,15 +640,76 @@ def turns(y: np.ndarray, h: float) -> list[int]:
     return [i for i, _ in extrema(y, h)[0]]
 
 
-def path(cx: np.ndarray, cy: np.ndarray, w: int, h: int, fps: float) -> dict:
-    x, y = _fill(cx), _fill(cy)
-    win = max(1, int(round(SMOOTH_S * fps)))
-    xs, ys = _smooth(x, win), _smooth(y, win)
-    steps = np.hypot(np.diff(x), np.diff(y)) if x.size > 1 else np.zeros(1)
-    return {"turns": turns(ys, TURN_HYSTERESIS * h),
-            "y_range": float((ys.max() - ys.min()) / h),
-            "x_travel": float((xs.max() - xs.min()) / w),
-            "max_step": float(steps.max() / max(w, h))}
+def corners(points: np.ndarray, measured: np.ndarray, fps: float) -> list[int]:
+    """Compare a sustained broken velocity vector with continuous cubic motion.
+
+    A corner must fit two linear segments substantially better than a smooth
+    curve over the same window. Do not treat interpolation as observed velocity.
+    """
+    def sustained(idx, radius):
+        window = slice(idx-radius, idx+radius+1)
+        valid = measured[window]
+        if valid.mean() < .75:
+            return False
+        times = np.arange(-radius, radius+1)[valid] / radius
+        linear = np.column_stack((np.ones_like(times), times, np.abs(times)))
+        cubic = np.vander(times, 4)
+        observed = points[window][valid]
+        fit = np.linalg.lstsq(linear, observed, rcond=None)[0]
+        change = np.linalg.norm(2 * fit[-1]) * fps / radius
+        if change < .09:
+            return False
+        curve = np.linalg.lstsq(cubic, observed, rcond=None)[0]
+        return np.linalg.norm(linear @ fit - observed) < .8 * np.linalg.norm(cubic @ curve - observed)
+
+    near, far = round(.23 * fps), round(.37 * fps)
+    found = []
+    for idx in range(far, len(points)-far):
+        if (not found or idx - found[-1] >= near) and sustained(idx, near) and sustained(idx, far):
+            found.append(idx)
+    return found
+
+
+def path(cx: np.ndarray, cy: np.ndarray, w: int, h: int, fps: float, poses: dict | None = None,
+         antennas: dict | None = None) -> dict:
+    points = np.column_stack((_fill(cx), _fill(cy)))
+    measured = np.isfinite(cx)
+    raw_steps = np.linalg.norm(np.diff(points, axis=0), axis=1) / max(w, h)
+    track_name = 'coordinates' if poses is None else 'unresolved'
+    anchors = []
+    for name, landmarks in (('body', poses), ('antennae', antennas)):
+        if not landmarks or len(landmarks) < .32 * len(points):
+            continue
+        if np.diff([-1, *sorted(landmarks), len(points)]).max() >= fps:
+            continue
+        track_name, anchors = name, sorted(landmarks)
+        points[anchors] = [landmarks[idx].center for idx in anchors]
+        measured = np.zeros(len(points), bool)
+        measured[anchors] = True
+        points[~measured] = np.nan
+        points = np.column_stack([_fill(column) for column in points.T])
+        break
+    if track_name == 'unresolved':
+        points[:] = 0
+        measured[:] = False
+    steps = np.linalg.norm(np.diff(points, axis=0), axis=1) / max(w, h)
+    missing = ~measured[1:] | ~measured[:-1]
+    steps[missing] = np.maximum(steps[missing], raw_steps[missing])
+    normalized = points / [w, h]
+    xs, ys = normalized.T
+    corner_frames = corners(normalized, measured, fps)
+    return {"turns": turns(ys, TURN_HYSTERESIS - .001),
+            "y_range": float(np.ptp(ys)), "x_travel": float(np.ptp(xs)),
+            "track": track_name, "body_frames": len(poses or {}), "antenna_frames": len(antennas or {}),
+            "corners": corner_frames, "max_step": float(steps.max(initial=0))}
+
+
+def path_credit(motion: dict) -> float:
+    smooth = _clip(1 - max(0.0, motion['max_step'] - JUMP_OK) / JUMP_SPAN)
+    if motion['y_range'] < Y_RANGE_MIN or motion['x_travel'] < X_TRAVEL_MIN or smooth <= 0:
+        return 0.
+    return (.45 * _clip(len(motion['turns']) / 2) + .35 * _clip(motion['y_range'] / Y_RANGE_FULL)
+            + (0. if motion['corners'] else .20 * smooth))
 
 
 # ---------------------------------------------------------------- artwork
@@ -595,21 +825,63 @@ def _one_candidate(crop: np.ndarray, bg: np.ndarray, S: np.ndarray, F: np.ndarra
     return best
 
 
-def artwork(candidates: list, bg: np.ndarray, S: np.ndarray, F: np.ndarray) -> dict:
-    """Best artwork evidence over the most open (largest-area) frames. The pattern margin that a
-    frame can show shrinks with the butterfly's size, so the gate and the full-credit margin scale
-    with its longer side up to PATTERN_SPAN px."""
+def opening_frames(tr: dict, closures: list[int]) -> dict[int, int]:
+    """Sample distinct openings, even on approach where the largest frames cluster."""
+    visible = np.flatnonzero(tr['seen'])
+    openness = _fill(wing_openness(tr['spread'], tr['cov']))
+    splits = closures or [len(openness)//3, 2*len(openness)//3]
+    groups = np.split(visible, np.searchsorted(visible, splits))
+    selected = {}
+    for group, indices in enumerate(groups):
+        if not indices.size:
+            continue
+        largest = indices[np.argmax(tr['area'][indices])]
+        peak = indices[np.argmax(openness[indices])]
+        middle = indices[len(indices)//2]
+        if group == 0:
+            middle = indices[0]
+        elif group == len(groups)-1:
+            middle = indices[-1]
+        if closures and indices.size > 2 and len(groups) <= 10:
+            selected[int(middle)] = group
+        selected[int(peak)] = group
+        selected[int(largest)] = group
+    selected[int(visible[0])] = 0
+    selected[int(visible[-1])] = len(groups)-1
+    return selected
+
+
+def artwork(video: Path, tr: dict, closures: list[int], bg: np.ndarray, S: np.ndarray, F: np.ndarray) -> dict:
+    """Require identifiable source somewhere; award pattern credit across openings."""
     best = {"margin": -1.0, "solidity": 1.0, "outline_iou": 0.0, "frame": None, "ink": None,
-            "iou_ink_S": 0.0, "iou_ink_F": 0.0, "span_px": 0.0, "errors": []}
-    for (_, _, idx, crop, span) in candidates:
+            "iou_ink_S": 0.0, "iou_ink_F": 0.0, "span_px": 0.0, "size_factor": 1., "errors": []}
+    selected = opening_frames(tr, closures)
+    openings = {group: {'frame': None, 'normalized_margin': -1., 'credit': 0.} for group in selected.values()}
+    for idx, frame in enumerate(_frames(video)):
+        if idx not in selected:
+            continue
+        opening = openings[selected[idx]]
+        if opening['credit'] == 1.:
+            continue
+        top, bottom, left, right, span = tr['boxes'][idx]
+        crop = frame[top:bottom, left:right]
         try:
             res = _one_candidate(crop, bg, S, F)
         except (cv2.error, ValueError, np.linalg.LinAlgError) as exc:
             best["errors"].append(f"frame {idx}: {type(exc).__name__}: {str(exc)[:120]}")
             continue
-        if res is not None and res["margin"] > best["margin"]:
-            best.update(res, frame=int(idx), span_px=float(span))
-    best["size_factor"] = min(1.0, best["span_px"] / PATTERN_SPAN) if best["span_px"] else 1.0
+        if res is None:
+            continue
+        factor = min(1., max(1., span) / PATTERN_SPAN)
+        margin = res['margin'] / factor
+        cutout = res['solidity'] <= SOLIDITY_MAX
+        if (cutout, margin) > (best['solidity'] <= SOLIDITY_MAX, best['margin'] / best['size_factor']):
+            best.update(res, frame=idx, span_px=float(span), size_factor=factor)
+        if cutout and margin > opening['normalized_margin']:
+            credit = _clip((margin - PATTERN_GATE) / (PATTERN_FULL - PATTERN_GATE))
+            opening.update(frame=idx, normalized_margin=round(float(margin), 4), credit=credit)
+    best['openings'] = [openings[group] for group in sorted(openings)]
+    best['credit'] = float(np.mean([opening['credit'] for opening in best['openings']]))
     return best
 
 
@@ -647,10 +919,7 @@ def score(video: Path, source: Path) -> Result:
         metrics["timing"] = round(timing, 4)
         if timing <= 0.0:
             raise Gate(f"frame rate {fps:.3f} fps or duration {dur:.3f} s ({n} frames) outside the accepted range")
-        if bginfo["bg_luma"] > BG_LUMA_MAX:
-            raise Gate(f"background luma {bginfo['bg_luma']}, not dark")
-        if bginfo["bg_plain_frames"] < BG_PLAIN_FRAC:
-            raise Gate("background is not plain")
+        check_background(bginfo)
         tr = track(video, bg)
         h, w = bginfo["shape"]
         seen = float(np.mean(tr["inside"])) if tr["inside"].size else 0.0
@@ -661,10 +930,13 @@ def score(video: Path, source: Path) -> Result:
             raise Gate(f"no butterfly is visible against the background in {1 - visible:.0%} of frames")
         if seen < DETECT_MIN:
             raise Gate(f"the butterfly touches or leaves the frame edge in {1 - seen:.0%} of frames")
-        fl = flaps(tr["spread"], fps, tr["cov"])
-        pa = path(tr["cx"], tr["cy"], w, h, fps)
+        bginfo['plain_outside'] = tr['plain_outside']
+        if tr['plain_outside'] < BG_PLAIN_FRAC:
+            raise Gate('background outside the butterfly is not plain')
+        fl = flaps(tr["spread"], fps, tr["cov"], tr['poses'], tr['antennas'])
+        pa = path(tr["cx"], tr["cy"], w, h, fps, tr['poses'], tr['antennas'])
         S, F = source_masks(source)
-        art = artwork(tr["candidates"], bg, S, F)
+        art = artwork(video, tr, fl['closures'], bg, S, F)
         metrics.update(flaps=fl, path={k: (round(v, 4) if isinstance(v, float) else v) for k, v in pa.items()},
                        artwork={k: (round(v, 4) if isinstance(v, float) else v) for k, v in art.items()})
         if art["solidity"] > SOLIDITY_MAX:
@@ -682,17 +954,21 @@ def score(video: Path, source: Path) -> Result:
     amp = _clip((1 - float(np.median(fl["closure_ratio"])) - 0.05) / 0.12) if fl["closure_ratio"] else 0.0
     wing = 0.65 * cycle + 0.35 * amp
     metrics["cycle_deviation"] = deviation
-    smooth = _clip(1 - max(0.0, pa["max_step"] - JUMP_OK) / JUMP_SPAN)
-    if pa["y_range"] < Y_RANGE_MIN or pa["x_travel"] < X_TRAVEL_MIN or smooth <= 0.0:
-        path_c = 0.0
-    else:
-        path_c = 0.45 * _clip(len(pa["turns"]) / 2) + 0.35 * _clip(pa["y_range"] / Y_RANGE_FULL) + 0.20 * smooth
+    path_c = path_credit(pa)
     comps = {"timing": timing, "detection": _clip((seen - DETECT_MIN) / (1 - DETECT_MIN)), "wing_flap": wing,
-             "path": path_c, "source_artwork": _clip((art["margin"] - PATTERN_GATE * art["size_factor"])
-                                    / ((PATTERN_FULL - PATTERN_GATE) * art["size_factor"]))}
+             "path": path_c, "source_artwork": art['credit']}
     reward = (0.20 * comps["timing"] + 0.15 * comps["detection"] + 0.30 * comps["wing_flap"]
               + 0.25 * comps["path"] + 0.10 * comps["source_artwork"])
     reasons = []
+    metrics['uncapped_reward'] = round(reward, 6)
+    if any(check['status'] == 'unresolved' for check in fl['articulation']):
+        reasons.append('narrowings without visible relative wing motion were not counted')
+    if pa['track'] == 'unresolved':
+        reasons.append('insufficient body detail to measure flight')
+    if pa['corners']:
+        reasons.append(f"abrupt velocity change near frames {pa['corners']}")
+    if art['credit'] < 1:
+        reasons.append('source pattern not consistently resolved across openings')
     if wing < 0.65:
         reward = min(reward, 0.55)
         reasons.append(f"wing flap {wing:.2f} < 0.65 ({len(fl['closures'])} closures, starts open {fl['starts_open']}, ends open {fl['ends_open']})")

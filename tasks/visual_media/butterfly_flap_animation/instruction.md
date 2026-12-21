@@ -11,14 +11,14 @@ Visible inputs:
 
 What to do:
 1. Use the provided butterfly image as the source artwork.
-2. Split or mask the butterfly into a central body plus left and right wings.
-3. Set wing anchor points near the wing-body joints.
-4. Animate the wings with repeated Y-rotation or equivalent perspective deformation.
-5. Produce exactly 4 complete wing flap cycles: open -> closed -> open.
-6. Move the butterfly along a smooth curved 2.5D-style path through the frame with at least 2 Y-direction turning points; each turn reverses by at least 4% of the frame height, the vertical swing spans at least 12% of the frame height, and the horizontal travel spans at least a quarter of the frame width.
+2. Keep the central body distinct from the left and right wings. Keep enough detail visible through each fold to see the wings move relative to the body and to follow the body's flight. A fold or flight path that cannot be distinguished from changes in the silhouette alone earns no credit for that motion.
+3. Both wings should stay attached and appear to pivot near the wing-body joints, without squeezing the body along with them.
+4. Show repeated wing rotation about the body axis or equivalent perspective deformation. Only the visible result is required; separate layers, masks and a particular rig are optional.
+5. Produce exactly 4 complete wing flap cycles: open -> closed -> open. Start and finish open. Closed means a deep, near edge-on fold of the wings relative to the body, not a shallow flutter; the tips need not touch. Turning the whole butterfly is not a flap.
+6. Move the butterfly along a smooth curved 2.5D-style path without abrupt jumps in position or velocity. Measure flight at the body, not the moving wings: at least 2 Y-direction turning points, each reversing by at least 4% of the frame height, a vertical swing of at least 12% of the frame height, and horizontal travel spanning at least a quarter of the frame width.
 7. Keep the whole butterfly inside the frame for the whole clip.
-8. Keep the butterfly texture recognizably tied to the source image at fully open moments.
-9. Use a plain dark or black background so the butterfly motion remains clear.
+8. Keep the source's internal pattern recognizable at each opening throughout the clip.
+9. Use a uniform dark background with clear contrast, such as black or RGB (64, 64, 64). Target luma (0.299 R + 0.587 G + 0.114 B on a 0–255 scale) at most 80. Decoded background luma above 84, including the allowance for encoding drift, fails the background requirement and receives no credit for the submission.
 
 Export requirements:
 - Export one H.264 MP4.
