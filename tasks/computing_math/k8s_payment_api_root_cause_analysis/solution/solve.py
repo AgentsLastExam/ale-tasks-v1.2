@@ -129,9 +129,10 @@ hpa_text = (
     f" per pod (mean {mean_usage:.1f}Mi, {100 * mean_usage / request_mi:.0f}% of the request), so memory is far "
     f"above target. The heap is already {min(heaps_after_warmup)}-{max(heaps_after_warmup)} MiB right after the "
     f"cache warm-up, before any traffic ({100 * min(heaps_after_warmup) / request_mi:.0f}% of the request): every "
-    f"replica preloads the same merchant cache and rate-limiter rules, so per-pod memory does not fall when replicas "
-    f"are added and scaling out (the HPA is at {replicas} of max {max_replicas}) cannot bring it under {target}%. "
-    f"The above-target reading reflects a request set below the service's real working set, not excess load."
+    f"replica appears to preload the same merchant cache and rate-limiter rules. Scaling out (the HPA is at "
+    f"{replicas} of max {max_replicas}) could reduce the traffic-dependent portion, but the warm baseline alone "
+    f"exceeds the target. These readings do not reproduce the HPA's {hpa.group(1)}%; the capture does not "
+    f"establish why. Compare synchronized samples before retuning."
 )
 
 report = {
@@ -150,10 +151,10 @@ report = {
         "rollback_target_revision": 16,
         "rollback_assessment": (
             f"Revision 16 (pod-template-hash {pod_template_hash}) runs the same image ({previous_image}) with the same "
-            f"probes, environment, ConfigMap volume and requests as revision {revision}; the only difference is its "
-            f"{previous_limit} memory limit, which revision {revision} lowered to {limit}. Rolling back reverts exactly the "
-            f"chart-value change after which the pods started flapping. The release is Helm-managed, so roll back "
-            f"through Helm or restore the chart value, otherwise the next upgrade reapplies {limit}."
+            f"probes, environment, ConfigMap volume and requests as revision {revision}; the material difference "
+            f"shown is its {previous_limit} memory limit instead of {limit}. This supports rollback, but does not "
+            f"prove past health or current capacity. Check capacity and configuration availability, monitor the "
+            f"rollout and reconcile Helm values to avoid reapplying {limit}."
         ),
     },
     "root_causes": [
@@ -180,9 +181,9 @@ report = {
                 f"line to 'http server listening' took {startup[0]:.3f} s and {startup[1]:.3f} s, the merchant-cache warm-up "
                 f"alone {warmups[0][0]} s and {warmups[1][0]} s. The log records a probe answered with HTTP 500 before the "
                 f"server was listening and another during GC ('GC pause exceeded probe timeout' against the {timeout} s "
-                f"timeout), and both crash-looping pods have Unhealthy events. With two failures allowed, these false "
-                f"failures add restarts and 5xx on top of the OOM kills and will keep doing so as GC pauses lengthen; they "
-                f"are a contributing cause, not the reason the containers die. (The log puts the pre-ready probe 0.5 s "
+                f"timeout), and both crash-looping pods have Unhealthy events. Consecutive failures could aggravate "
+                f"the outage, but these events do not establish a threshold crossing or account for every restart. "
+                f"The OOM kills are confirmed. (The log puts the pre-ready probe 0.5 s "
                 f"after the second start, earlier than a {delay} s initial delay allows, so its timing is approximate.)"
             ),
             "evidence": evidence_probe,
@@ -212,8 +213,8 @@ report = {
         {
             "priority": 1,
             "action": (
-                f"Restore the memory limit to {previous_limit}: roll back to revision 16, which differs from revision "
-                f"{revision} only in that limit, or set resources.limits.memory to {previous_limit} in the chart values and "
+                f"Restore the memory limit to {previous_limit}: revert to the shown revision 16 pod template "
+                f"or set resources.limits.memory to {previous_limit} in the chart values and "
                 f"upgrade. Make the change through Helm so the next upgrade does not reapply {limit}."
             ),
             "verification": "No new OOMKilled events or exit-137 restarts; 3 of 3 replicas available.",
@@ -221,7 +222,8 @@ report = {
         {
             "priority": 2,
             "action": (
-                "Add a startupProbe on /healthz (periodSeconds 2, failureThreshold 15, a 30 s budget) so liveness starts "
+                "Add a startupProbe on /healthz (periodSeconds 2, failureThreshold 15, about 28 s even with an "
+                "immediate first failure) so liveness starts "
                 f"only after the {max(startup):.0f} s startup, and raise the liveness timeoutSeconds from {timeout} to 3 so "
                 "GC pauses do not fail it."
             ),
@@ -239,7 +241,7 @@ report = {
             "priority": 4,
             "action": (
                 f"Set the memory request from measured steady-state usage (at least the ~{mean_usage:.0f}Mi seen now) and "
-                f"retarget or drop the HPA's memory metric, which per-pod memory makes unreachable; scale on CPU."
+                f"reassess the HPA's memory metric against the baseline; consider scaling on CPU."
             ),
             "verification": "HPA memory utilization reflects real headroom; scaling follows load.",
         },
@@ -251,9 +253,9 @@ report = {
         f"{len(crashing)} of {len(pods)} pods are in CrashLoopBackOff. A liveness probe that starts before the "
         f"~{max(startup):.0f} s startup and times out during GC adds failures, and the unset METRICS_PORT leaves the heap "
         f"and GC metrics unexported. Measured against the {request} request the pods' memory is "
-        f"~{100 * mean_usage / request_mi:.0f}%, so the HPA shows memory above target, and per-pod memory does not fall with "
-        f"more replicas. Rolling back to revision 16 is safe (it "
-        f"differs only in its {previous_limit} limit); then add a startupProbe, set METRICS_PORT and size the request from "
+        f"~{100 * mean_usage / request_mi:.0f}% in the top capture, with the warm baseline alone above target. "
+        f"After checking capacity, roll back to revision 16 to restore the {previous_limit} limit and monitor recovery; "
+        f"then add a startupProbe, set METRICS_PORT and size the request from "
         f"measured usage."
     ),
 }
