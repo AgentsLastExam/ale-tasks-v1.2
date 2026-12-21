@@ -7,7 +7,7 @@ import resource
 import time
 from pathlib import Path
 
-from native_family_runner import FamilyRunner
+from native_family_runner import FamilyRunner, audit_excavation
 from native_input_adapter import effective_layers
 from native_member_sections import audit_support_sections
 from native_replay_case import verify_review
@@ -154,6 +154,8 @@ def audit(runner):
         ),
         "initial_native_soil_volume_m3": total_volume,
         "native_excavated_elements": len(runner.excavated),
+        "excavation": audit_excavation(runner, "inner", -15.1)
+        if "stage_8_inner_wall" in runner.wall_nodes else audit_excavation(runner, "outer", -10.1),
         "checked_active_soil_fixities": checked_fixities,
         "checked_native_gravity_and_pressure_nodes": runner.part.NumberOfNodes(),
         "structural_elements": structural_elements,

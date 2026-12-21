@@ -40,13 +40,16 @@ Place these native construction inputs directly under
 
 Brace definitions contain `system`, `segments_xy_m` and inner
 `crown_segments_xy_m`. `engineering_choices.beam_section_m` declares width and
-height for this adapter's common rectangular non-crown section; optional
+height for this adapter's common rectangular non-crown section; required
 `crowns` declares each system's axis elevation, shell attachment elevation and
 section. Separate non-crown member sections are outside this adaptation.
 At a declared crown elevation, members on the submitted wall perimeter use
 the crown section; cross-pit members keep the common support section. Lower
 perimeter support members also keep the common support section. Collinear
 subdivision of the perimeter or beam graph does not change this assignment.
+Both inner lists must cover the entire perimeter without breaks or overlaps.
+The perimeter subdivision of `segments_xy_m` defines the installed joints in
+every case; `crown_segments_xy_m` may subdivide the same ring differently.
 The native audit checks the actual installed properties against these choices.
 States computed with different effective member properties cannot be reused
 by changing checkpoint metadata; resume before the affected installation.
@@ -91,6 +94,17 @@ not a requirement to invent extra archive formats. The evaluator independently
 replays your frozen inputs, reads your saved `native_model.mdpa` and
 `native_nodal_fields.tsv`, and compares physical monitors with its own results.
 It does not accept your summary CSV as numerical authority.
+Keep the runner's `receipt.json` as the calculation log (including the common
+prefix, frozen input hashes, case, stage and excavation history),
+`stage_1_k0_equilibrium_hold.npz` and `crown_geometry.json` beside
+the native fields. An optional `run.log` is also collected. Do not submit
+checkpoints. If rerun or inspection depends on custom utilities, put them
+directly in the family's `tools/` directory or as `.py` or `.sh` files in the
+family root. They are collected as inert files, not run by the verifier.
+The native node/element identities, sections, active sets, constraints and
+installed positions must match that case's replay; the absolute tolerance for
+installed coordinates, translations and baseline components is 0.005 mm and
+for crown geometry and constraint offsets 5e-6 in native units. Keep the runner's precision TSV.
 
 ## Raw result reader
 
@@ -145,6 +159,11 @@ rows are permitted. Different profile row counts are accepted, with full
 wall-top-to-toe coverage and sampling adequate to retain the physical maximum.
 These are supported serialization choices for the original raw extraction,
 not an additional engineering deliverable or prescribed monitor coordinates.
+Each case needs a readable table with nonempty station and profile rows and
+finite three-component coordinates and displacements. Within `results/pos_Nm/`
+then `pos_Nm/`, the first readable CSV, TSV or JSON with both row groups in
+that order is used. If none has both, the first readable table with one group
+is considered for partial numerical credit (see `delivery_schema.md`).
 
 ## Evaluator monitor extraction
 
@@ -156,6 +175,10 @@ one row per DBC at its registered elevation, and each CX profile spans
 evaluator's value at its elevation (between two evaluator rows, their linear
 interpolation), and each profile's largest horizontal magnitude within the same
 tolerance of the evaluator's.
+For shell and crown sampling, a registration within 0.2 mm of a span endpoint
+snaps there (registration and mesh can each round by 0.1 mm); report the
+registered xy. Keep both material traces at a crown joint: continuity is
+compared at the shared node in a common offset frame, not by erasing one trace.
 
 - DBC: the registered point is interpolated with the shape functions of the
   active soil element faces at its elevation (ground, +6.50 m); its value is

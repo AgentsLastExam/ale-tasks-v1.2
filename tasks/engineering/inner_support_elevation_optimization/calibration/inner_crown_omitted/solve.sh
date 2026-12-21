@@ -10,3 +10,8 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+printf '%s' "$REFERENCE_CASE" > "$here/prepare_reference.py"
+printf '%s' "$REFERENCE_EXTRACT" > "$here/extract_results.py"
+printf '%s' "$REFERENCE_REPORT" > "$here/generate_deliverables.py"
+printf '%s' "$REFERENCE_PLOTS" > "$here/update_plots.py"
+python "$here/prepare_reference.py" inner_crown_omitted

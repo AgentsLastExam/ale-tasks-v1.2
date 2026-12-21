@@ -27,7 +27,7 @@ else:
 
 # 20261119: one PERIMETER_TOLERANCE_M (1e-4 m) for every on-perimeter test, and wall faces are
 # matched to straight runs of the polygon, so a panel may span a collinear vertex.
-CONTRACT = "support-deterministic-20261119"
+CONTRACT = "support-deterministic-20261218"
 
 
 def cross(first, second):
@@ -51,6 +51,39 @@ def distance(point, start, end):
     direction = end - start
     fraction = np.clip(np.dot(point - start, direction) / np.dot(direction, direction), 0, 1)
     return float(np.linalg.norm(point - start - fraction * direction))
+
+
+def check_joints(segments, perimeter):
+    spans = [(np.asarray(pair, dtype=float), on_perimeter(*pair, perimeter)) for pair in segments]
+    for ((start, end), waler), ((other, last), other_waler) in combinations(spans, 2):
+        length = np.linalg.norm(end - start)
+        unit = (end - start) / length
+        offsets = (other - start, last - start)
+        if all(abs(cross(unit, offset)) <= 1e-8 for offset in offsets):
+            low, high = sorted(np.dot(unit, offset) for offset in offsets)
+            if min(length, high) - max(0, low) > 1e-8:
+                raise ValueError(f"Overlapping brace spans near {other.tolist()}")
+        point = crossing(start, end, other, last)
+        if point is None or {tuple(start), tuple(end)} & {tuple(other), tuple(last)}:
+            continue
+        if waler != other_waler:
+            endpoints = (other, last) if waler else (start, end)
+            if any(np.linalg.norm(point - endpoint) <= PERIMETER_TOLERANCE_M
+                   and min(distance(endpoint, *np.asarray(edge)) for edge in perimeter)
+                   <= PERIMETER_TOLERANCE_M for endpoint in endpoints):
+                continue
+        raise ValueError(f"Split both members at {point.tolist()} with a shared endpoint")
+
+
+def check_inner_ring(segments, perimeter):
+    degree = {}
+    for segment in segments:
+        for point in segment:
+            degree[tuple(point)] = degree.get(tuple(point), 0) + 1
+    if not all(count == 2 for count in degree.values()) or not all(
+        on_perimeter(*edge, segments) for edge in perimeter
+    ):
+        raise ValueError("Both inner crown lists must join and cover the full wall perimeter")
 
 
 def polygon_geometry(points):
@@ -196,6 +229,8 @@ def check_geometry(family, nodes, elements):
         if np.any(polygon.min(axis=0) <= lower[:2]) or np.any(polygon.max(axis=0) >= upper[:2]):
             raise ValueError("Pit must lie strictly inside lateral domain boundaries")
         crown = family["engineering_choices"].get("crowns", {}).get(system)
+        if not crown:
+            raise ValueError(f"Missing required {system} crown")
         wall_top = 7.0 if system == "outer" else -10.1
         if crown:
             section_properties(crown["section_m"])
@@ -386,25 +421,12 @@ def check_braces(family):
             raise ValueError(
                 "Disconnected brace graph; join crossing members with shared endpoints"
             )
-        # "Join member intersections": two members that cross must end there. The runner makes
-        # beam nodes only at declared endpoints, so an unsplit crossing would let the members pass
-        # through each other. A member ending on another's span (a T) is a node of the first.
-        segments = [
-            (np.asarray(start, dtype=float), np.asarray(end, dtype=float))
-            for start, end in graph["segments_xy_m"]
-        ]
-        for index, (start, end) in enumerate(segments):
-            for other_start, other_end in segments[index + 1:]:
-                point = crossing(start, end, other_start, other_end)
-                if point is not None and min(
-                    float(np.linalg.norm(point - corner))
-                    for corner in (start, end, other_start, other_end)
-                ) > PERIMETER_TOLERANCE_M:
-                    raise ValueError(
-                        f"Brace members cross at {np.round(point, 4).tolist()} without a shared "
-                        "endpoint; join member intersections"
-                    )
+        check_joints(graph["segments_xy_m"], perimeter)
         for point in adjacency:
+            if len(adjacency[point]) == 1 and min(
+                distance(np.asarray(point), *np.asarray(edge)) for edge in perimeter
+            ) > PERIMETER_TOLERANCE_M:
+                raise ValueError(f"Unattached interior brace end at {point}")
             if (
                 not contains(point, polygon)
                 and min(
@@ -442,12 +464,13 @@ def check_braces(family):
             member_sections(family, system, elevation)
         crown = family["engineering_choices"].get("crowns", {}).get(system)
         if crown and system == "inner":
-            member_sections(family, system, crown["axis_z_m"], crown_only=True)
-            if not all(
-                on_perimeter(start, end, graph["crown_segments_xy_m"])
-                for start, end in perimeter
-            ):
-                raise ValueError("Inner crown must cover its wall perimeter")
+            declared = graph["crown_segments_xy_m"]
+            if not all(on_perimeter(*span, perimeter) for span in declared):
+                raise ValueError("Inner crown off its wall perimeter")
+            check_joints(declared, perimeter)
+            check_inner_ring(declared, perimeter)
+            installed = member_sections(family, system, crown["axis_z_m"], crown_only=True)
+            check_inner_ring([row["segment"] for row in installed], perimeter)
 
 
 def validate_model(directory):

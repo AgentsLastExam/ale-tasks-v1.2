@@ -3,7 +3,7 @@
 It runs in a fresh VM of the Task image that holds only the declared artifacts (restored to
 their paths under output/), never the agent's processes or restart checkpoints. As in v1.1:
 
-1. The deliverables must exist and be readable and the family must pass the deterministic
+1. The numerical answer must be valid and the family must pass the
    admissibility preflight (model_definition.md), or the score is 0 (isa/evaluate.py check).
 2. The evaluator replays the submitted family itself with Kratos 10.4.3: the common Stage 7
    prefix once, then the five case suffixes in parallel, one CPU and 4 GiB per worker in its own
@@ -12,8 +12,8 @@ their paths under output/), never the agent's processes or restart checkpoints. 
    worker memory cap scores 0; so does a failure of the family itself (a nonconverged step, K0
    drift, a failed native state audit or monitor extraction). Faults of the evaluator are
    checked before the replay starts and raise, so they never become a score.
-3. v1.1's rubric compares answer.json, case_summary.csv, the raw tables, the delivered native
-   fields, the images and the memo with that replay (isa/evaluate.py score).
+3. Compare the answer, summary, raw tables, native fields, images and memo with that replay.
+   Missing monitor evidence affects the corresponding responses and dependent claims.
 4. The run's LLM Judge reviews each figure and the memo that passed v1.1's proxies against the
    replayed maxima (isa/presentation.py); the images (0.10) and memo (0.06) components count
    only what it approves. A Judge failure fails verification.
@@ -64,6 +64,9 @@ ROOT_FILES = (
 )
 FAMILY_FILES = ("family.json", "model.mdpa", "Materials.json")
 CASE_FILES = (
+    "crown_geometry.json",
+    "receipt.json",
+    "stage_1_k0_equilibrium_hold.npz",
     "native_model.mdpa",
     "native_nodal_fields.tsv",
     "monitoring.csv",
@@ -359,7 +362,13 @@ def verify():
     record_score = json.loads(score_path.read_text())
     judged = None
     if "engineering_components" in record_score:
-        memo = (submission / "support_position_engineering_memo.md").read_bytes()
+        path = submission / "support_position_engineering_memo.md"
+        memo = path.read_bytes() if path.is_file() else b''
+        record_score['utilities'] = sorted(
+            str(path.relative_to(OUTPUT / MODEL)) for pattern in ('*.py', '*.sh', 'tools/*')
+            for path in (OUTPUT / MODEL).glob(pattern)
+            if path.is_file() and not path.is_symlink() and path.stat().st_size
+        )[:100]
         verdicts = presentation.review(record_score, work / "run", memo, llm_judge)
         figures, memo_checks = presentation.judged_checks(record_score, verdicts)
         record_score = scoring.judged_score(record_score, figures, memo_checks)
@@ -377,6 +386,8 @@ def verify():
         ),
         "csv_consistent_with_answer": record_score.get("csv_consistent_with_answer"),
         "delivery_findings": record_score.get("delivery_checks", {}).get("findings"),
+        'saved_cases': record_score.get('delivery_checks', {}).get('saved_cases'),
+        'comparison_checks': record_score.get('comparison_checks'),
         "images_fraction": (
             sum(judged["images"].values()) / len(judged["images"]) if judged else 0.0
         ),
