@@ -14,12 +14,13 @@ test -x "$(command -v simpress)"
 python - "$base" <<'PY'
 import sys
 from pathlib import Path
-import fitz, lxml, numpy, PIL, pptx, xlsxwriter
+import cv2, fitz, lxml, numpy, PIL, pptx, xlsxwriter
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Emu
 base = Path(sys.argv[1])
+assert cv2.QRCodeDetector() is not None
 assert pptx.__version__ == "1.0.2", pptx.__version__
 prs = Presentation()
 prs.slide_width, prs.slide_height = Emu(5143500), Emu(9147352)
