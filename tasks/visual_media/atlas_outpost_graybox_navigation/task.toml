@@ -19,6 +19,7 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/atlas_outpost_graybox_navigation"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Local revision of 89d4a222: retain binary completion and the strip graph. Check the roof elevation profile, strip clearance and cover proximity at graybox scale; report step errors, clear widths and cover gaps. Allow export rounding at spacing limits. Compare evaluated prefixed Blender geometry and eye rays, and parse the delivered Godot settings separately as inert data. Both briefs specify the static export subset. Require all three handoff lengths, compare any filled cover and tunnel counts with measured geometry, and leave optional notes unscored.",
   "Converted to Orbit Task format 0.2: v1.1's starter project in environment/assets, its corrections in environment/overrides and environment/fix_starter.py, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a Linux container with a desktop instead of v1.1's Windows VM: nothing in the Task is Windows-specific, and both programs have official Linux builds. The task folder is /media/user/data/agenthle/visual_media/atlas_outpost_graybox_navigation/base.",
   "Environment: exactly one Blender, 5.0.1, the version all of v1.1's runs used (its instruction and launcher named 4.5.1, which its image deleted), and Godot 4.6.2, both official Linux builds on PATH and in the application menu; Python 3.12 with the standard packages and Pillow 12.2.0. Blender 5.0.1 keeps object names up to 255 bytes, where 4.5.1 cut them at 63. v1.1's Windows .bat launchers are dropped.",
@@ -293,19 +294,19 @@ expect = { reward = 1 }
 name = "gltf_sidecar_collides_with_checker"
 expect = { reward = 1 }
 
-# real run: gpt-6-astra high on the final content (run c6142bbb), accepted at 1: every glTF,
+# historical run: gpt-6-astra high on earlier content (run c6142bbb), accepted at 1: every glTF,
 # route, zone, cover, sightline, Blender, Godot and handoff check passes; its output keeps its own
 # tools/ scripts, as collected
 [[calibration]]
 name = "run_astra_review"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run d17add9c), accepted at 1: every check passes
+# historical run: gpt-5.6-sol max on earlier content (run d17add9c), accepted at 1
 [[calibration]]
 name = "run_sol_review"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 9f27da27), accepted at 0: six strips are
+# historical run: gpt-5.6-luna none on earlier content (run 9f27da27), accepted at 0: six strips are
 # not anchor-to-anchor chains, so all three routes and handoffs fail, relay_bay misses its budget,
 # the west sightline is not blocked and the markers miss their anchors
 [[calibration]]

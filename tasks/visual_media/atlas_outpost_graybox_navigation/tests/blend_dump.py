@@ -13,16 +13,30 @@ import bpy
 
 out = sys.argv[sys.argv.index("--") + 1]
 PREFIXES = ("TILE_", "COVER_", "BLOCKER_", "ANCHOR_")
+
+
+def gltf_axes(point):
+    return [point.x, point.z, -point.y]
+
+
 rows = []
+graph = bpy.context.evaluated_depsgraph_get()
 for obj in bpy.context.view_layer.objects:
     if not obj.name.startswith(PREFIXES):
         continue
-    x, y, z = obj.matrix_world.translation
+    evaluated = obj.evaluated_get(graph)
+    world = evaluated.matrix_world
+    triangles = []
+    if evaluated.type == 'MESH':
+        mesh = evaluated.data
+        mesh.calc_loop_triangles()
+        positions = [gltf_axes(world @ vertex.co) for vertex in mesh.vertices]
+        triangles = [[positions[index] for index in face.vertices] for face in mesh.loop_triangles]
     rows.append({
         "name": obj.name,
         "type": obj.type,
-        "polygons": len(obj.data.polygons) if obj.type == "MESH" else 0,
-        "origin": [x, z, -y],
+        'triangles': triangles,
+        "origin": gltf_axes(world.translation),
     })
 with open(out, "w", encoding="utf-8") as f:
     json.dump({"blender": bpy.app.version_string, "filepath": bpy.data.filepath,
