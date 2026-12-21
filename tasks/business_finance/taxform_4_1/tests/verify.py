@@ -1,4 +1,4 @@
-"""Score output/form1040_output.json, the Form 1040 the agent saved from the browser.
+"""Score output/form1040_output.json by content, independent of how it was prepared.
 
 v1.1's scoring intent is kept: each item has equal weight, and the items are the fields a
 correct return fills (39 of the form's 191). What changed, and why (the Task's conversion notes
@@ -15,8 +15,10 @@ carry the same list):
   and paid-preparer field is blank (the narrative states no dependents, Single, no credits or
   additional taxes, no paid preparer). v1.1 never looked at a field its reference left blank.
   The item is credited only on a return that has at least one of the 39 fields right, so a
-  blank form saved unchanged still scores 0. The apartment number, the Presidential Election
-  Campaign boxes, the third-party designee and line 1h's type are not scored, as in v1.1.
+  blank form saved unchanged still scores 0. This item also checks unsupported declarations,
+  including deduction exceptions, attachments and third-party authorization. Blank or No with
+  no designee details is equivalent. The taxpayer's campaign choice, declining credits, the
+  apartment number and line 1h's type do not affect the score.
 - Amounts on line_* fields compare as numbers after removing "$", commas and whitespace, within
   0.01, as v1.1 did after removing commas only. SSNs and the routing and account numbers
   compare by their digits, and so does the phone number once a leading country code 1 is
@@ -48,17 +50,23 @@ import math
 import re
 from pathlib import Path
 
-from orbit_verify import write
-
 OUTPUT = Path("/media/user/data/agenthle/business_finance/taxform_4_1/variant_1/output/form1040_output.json")
 REFERENCE = Path("assets/form1040_reference.json")
 MAX_BYTES = 5_000_000
 TOP_LEVEL_KEYS = {"fields", "pagination"}
 STRING_TYPES = {"text", "textarea", "radio", "select"}
 DIGIT_FIELDS = {"your_ssn_1", "your_ssn_2", "your_ssn_3", "phone", "line_35b_routing", "line_35d_account"}
-# Not scored in either direction (v1.1 did not score them either): blank and filled are both valid.
-UNSCORED = {"apt_no", "pec_you", "pec_spouse", "third_party", "designee_name", "designee_phone",
-            "designee_pin", "line_1h_type"}
+UNSUPPORTED_DECLARATIONS = {
+    "filed_301", "combat_zone", "deceased_check", "deceased_mm", "deceased_dd", "deceased_yyyy",
+    "other_special", "other_text", "pec_spouse", "nra_spouse", "nra_spouse_name", "mfs_spouse_name",
+    "hoh_child_name", "more_than_4_dep", "mfs_lived_apart", "former_spouse_ssn",
+    "line_3c_3a", "line_3c_3b", "line_4c_rollover", "line_4c_qcd", "line_4c_3",
+    "line_5c_rollover", "line_5c_pso", "line_5c_3", "line_6c_lumpsum", "line_6d_mfs_apart",
+    "line_7b_child_gain", "line_12a_you", "line_12a_spouse", "line_12b", "line_12c",
+    "line_12d_you_born", "line_12d_you_blind", "line_12d_sp_born", "line_12d_sp_blind",
+    "line_16_8814", "line_16_4972", "line_16_other", "line_27b_clergy", "line_35a_8888",
+    "designee_name", "designee_phone", "designee_pin",
+}
 MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september",
           "october", "november", "december"]
 STATES = {
@@ -187,20 +195,22 @@ def echo(value) -> object:
     return repr(value)[:120]
 
 
+def monetary(name: str, field_type: str) -> bool:
+    return (name.startswith("line_") and field_type == "text"
+            and name not in DIGIT_FIELDS and name != "line_1h_type")
+
+
 def load_reference() -> tuple[dict[str, dict], dict[str, str], list[str], list[str], list[str]]:
     ref = json.loads(REFERENCE.read_text(encoding="utf-8"))["fields"]
     schema = {n: e["type"] for n, e in ref.items()}
     filled = [n for n, e in ref.items() if not is_blank(e)]
     if len(filled) != 39:
         raise ValueError(f"expected 39 scored fields, the reference fills {len(filled)}")
-    free = [n for n in schema if n not in filled and n not in UNSCORED]
-    # Monetary lines: blank or zero.
-    zero_lines = [n for n in free if n.startswith("line_") and schema[n] == "text" and n not in DIGIT_FIELDS]
-    # Dependent, spouse and paid-preparer fields, of any type: blank.
-    empty_fields = [n for n in free
-                    if n.startswith("dep") or n == "more_than_4_dep"
-                    or "spouse" in n or "_sp_" in n
-                    or n.startswith("preparer_") or n.startswith("firm_")]
+    zero_lines = [name for name in schema if name not in filled and monetary(name, schema[name])]
+    empty_fields = [name for name in schema if name in UNSUPPORTED_DECLARATIONS
+                    or name.startswith(("dep", "spouse_", "preparer_", "firm_"))]
+    if set(empty_fields).intersection(filled) or "third_party" in filled:
+        raise ValueError("reference fills an inapplicable or optional declaration")
     return ref, schema, filled, zero_lines, empty_fields
 
 
@@ -250,15 +260,54 @@ def check_schema(payload, schema: dict[str, str]) -> str | None:
     return None
 
 
-def main() -> None:
+def diagnostics(ref: dict, fields: dict, filled: list, wrong: set, unexpected: set) -> dict:
+    """Non-scoring measures: signed dollar errors and carry-through for this case only."""
+    amounts = {name: amount(fields[name]["value"]) if name in fields else None
+               for name in filled if monetary(name, ref[name]["type"])}
+
+    def error(name: str) -> float | None:
+        actual = amounts[name]
+        return None if actual is None else round(actual - amount(ref[name]["value"]), 2)
+
+    def carried(*names: str) -> bool:
+        values = [amounts[name] for name in names]
+        return None not in values and max(values) - min(values) < 0.01
+
+    tax = amounts["line_24"]
+    payments = amounts["line_33"]
+    return {
+        "amount_fields_matched": len(amounts.keys() - wrong),
+        "amount_fields_total": len(amounts),
+        "unexpected_entry_count": len(unexpected),
+        "total_tax_error_dollars": error("line_24"),
+        "payments_error_dollars": error("line_33"),
+        "refund_error_dollars": error("line_35a"),
+        "tax_carry_consistent": (
+            carried("line_16", "line_18", "line_22", "line_24")
+            and unexpected.isdisjoint({"line_17", "line_19", "line_20", "line_21", "line_23"})
+        ),
+        "payment_carry_consistent": (
+            carried("line_25a", "line_25d", "line_33")
+            and unexpected.isdisjoint({"line_25b", "line_25c", "line_26", "line_27a", "line_28",
+                                       "line_29", "line_30", "line_31", "line_32"})
+        ),
+        "refund_disposition_consistent": (
+            tax is not None and payments is not None and payments > tax
+            and carried("line_34", "line_35a") and abs(payments - tax - amounts["line_34"]) < 0.01
+            and unexpected.isdisjoint({"line_35a_8888", "line_36", "line_37", "line_38"})
+            and wrong.isdisjoint({"line_35b_routing", "line_35c_type", "line_35d_account"})
+        ),
+    }
+
+
+def grade() -> dict:
     ref, schema, filled, zero_lines, empty_fields = load_reference()
     total = len(filled) + 1
     payload, reason = read_output()
     if reason is None:
         reason = check_schema(payload, schema)
     if reason is not None:
-        write({"reward": 0.0, "hard_fail_reason": reason, "items_matched": 0, "items_total": total})
-        return
+        return {"reward": 0.0, "hard_fail_reason": reason, "items_matched": 0, "items_total": total}
     fields = payload["fields"]
 
     wrong = []
@@ -271,22 +320,32 @@ def main() -> None:
 
     not_blank = ([n for n in zero_lines if not is_blank_or_zero(fields.get(n))]
                  + [n for n in empty_fields if not is_blank(fields.get(n))])
-    not_blank = [{"field": n, "got": echo(fields[n]["value"])} for n in not_blank]
+    choice = fields.get("third_party")
+    if not is_blank(choice) and choice["value"] != "no":
+        not_blank.append("third_party")
     blank_item = 1 if (not not_blank and fields_matched > 0) else 0
 
     items = fields_matched + blank_item
-    write({
+    return {
         "reward": min(1.0, max(0.0, items / total)),
         "items_matched": items,
         "items_total": total,
         "fields_matched": fields_matched,
         "blank_lines_item": blank_item,
         "wrong_fields": wrong,
-        "entries_where_blank_expected": not_blank[:40],
+        "entries_where_blank_expected": [{"field": name, "got": echo(fields[name]["value"])}
+                                         for name in not_blank[:40]],
         "blank_lines_checked": len(zero_lines),
         "blank_fields_checked": len(empty_fields),
+        **diagnostics(ref, fields, filled, {item["field"] for item in wrong}, set(not_blank)),
         "hard_fail_reason": None,
-    })
+    }
+
+
+def main() -> None:
+    from orbit_verify import write
+
+    write(grade())
 
 
 if __name__ == "__main__":
