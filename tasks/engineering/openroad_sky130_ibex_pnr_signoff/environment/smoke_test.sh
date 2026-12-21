@@ -19,7 +19,7 @@ puts "klayout batch ok, dbu #{layout.dbu}"
 RUBY
 klayout -b -r "$HOME/klayout_smoke.rb"
 echo 'puts "tclsh [info patchlevel]"' | tclsh
-make --version | head -n 1
+make --version | sed -n '1p'
 /usr/bin/time --version
 python3 -c 'import yaml; print("python", __import__("sys").version.split()[0], "yaml", yaml.__version__)'
 command -v kepler-formal naja_edit yosys-abc rsync strace gdb

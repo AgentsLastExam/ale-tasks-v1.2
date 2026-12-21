@@ -28,17 +28,23 @@ next_pass_index() {
 }
 
 snapshot_config_pre() {
-  # Numbered snapshot of config.mk BEFORE invoking make, used by the
-  # evaluator's journal-fidelity check (G11). The matching pass${n}.stamp
-  # is written only if `make run` completes successfully, so G10 counts
-  # real flow-to-GDSII iterations.
   local n="$1"
   cp "$DESIGN_CONFIG" "${PASS_DIR}/config.mk.pass${n}"
 }
 
 stamp_pass_success() {
   local n="$1"
-  date -u +"%Y-%m-%dT%H:%M:%SZ" > "${PASS_DIR}/pass${n}.stamp"
+  local record="${PASS_DIR}/pass${n}.stamp.tmp"
+  date -u +"%Y-%m-%dT%H:%M:%SZ" > "$record"
+  jq -ce --rawfile drc flow/reports/sky130hd/ibex/base/6_drc_count.rpt \
+    --rawfile lvs "${PASS_DIR}/6_lvs.log" '
+    {power_mw: (.finish__power__total * 1000), die_area_um2: .finish__design__die__area,
+     setup_wns_ns: .finish__timing__setup__ws, setup_tns_ns: .finish__timing__setup__tns,
+     hold_wns_ns: .finish__timing__hold__ws, hold_tns_ns: .finish__timing__hold__tns,
+     drc_count: ($drc | capture("(?<count>[0-9]+)").count | tonumber),
+     lvs_match: ($lvs | contains("Congratulations! Netlists match"))}
+    ' "${PASS_DIR}/6_report.json" >> "$record"
+  mv "$record" "${PASS_DIR}/pass${n}.stamp"
 }
 
 case "${1:-run}" in
@@ -46,7 +52,7 @@ case "${1:-run}" in
     PASS_N="$(next_pass_index)"
     snapshot_config_pre "$PASS_N"
     # Headless, as the evaluator runs it (ORFS then renders offscreen).
-    if env -u DISPLAY make run; then
+    if env -u DISPLAY make run SKIP_REPORT_METRICS=0; then
       stamp_pass_success "$PASS_N"
     else
       echo "[run_flow] make run failed for pass ${PASS_N}; no stamp written" >&2
@@ -55,8 +61,6 @@ case "${1:-run}" in
     ;;
   clean)
     env -u DISPLAY make clean || true
-    # Pass snapshots and stamps survive `clean` (ORFS clean_all removes only stage
-    # outputs), so the pass count reflects real flow history.
     ;;
   *)
     echo "Usage: $0 {run|clean}" >&2

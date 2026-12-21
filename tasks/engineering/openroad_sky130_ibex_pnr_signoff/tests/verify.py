@@ -11,8 +11,9 @@
    OR_SEED=20260417). OR_SEED alone does nothing in detailed routing; OR_K=1.0 makes the seed
    perturb it. Nothing the agent wrote other than config.mk enters a flow tree.
 3. This process reads the reports of those trees, never following links, and scores G1-G8
-   (nominal) and G9 (perturbed) with v1.1's parsers and thresholds, G10-G11 from the submitted
-   snapshots, stamps and journal, G12 from step 1 (orfs_score.py). G10-G12 are scaled by the
+   (nominal) and G9 (perturbed) using final JSON timing metrics, G10-G11 from the submitted
+   snapshots, numeric reports and journal, G12 from step 1 (orfs_score.py). For G10-G11 only,
+   replay at most one additional canonical snapshot under the same limits. G10-G12 are scaled by the
    fraction of G1-G9's 80 points earned. reward = total / 100, at most SIGNOFF_CAP (0.5) when
    the nominal rebuild does not meet signoff: its KLayout DRC count is not 0 (or missing) or
    its LVS verdict is not a match. v1.1 required DRC full credit only for its pass flag, which
@@ -23,7 +24,7 @@ loaded calibration host took 5,418 s): at the cap the flow is killed and the rep
 exist by then are scored, so a configuration that never finishes earns what it produced, and
 a perturbed rebuild stopped at the cap scores G9 0, as one that exits non-zero does. v1.1's
 budget of 7,200 s for both flows together, past which the whole submission scored 0, is gone.
-[verifier].timeout_sec is above twice the cap. A flow step killed for memory (exit 137), out
+[verifier].timeout_sec is above three times the cap. A flow step killed for memory (exit 137), out
 of disk, or by an illegal instruction is an infrastructure error: it raises and no reward is
 written.
 """
@@ -104,7 +105,7 @@ def run_flow(name: str, config_text: str, extra: list[str]) -> dict:
     orfs_args = [
         f"DESIGN_CONFIG={tree / CONFIG_REL}", f"WORK_HOME={tree / 'flow'}",
         f"DESIGN_HOME={tree / 'flow/designs/sky130hd/ibex'}", f"PLATFORM_HOME={tree / 'flow/platforms'}",
-        f"FLOW_HOME={ORFS_FLOW}", "LEC_CHECK=0",
+        f"FLOW_HOME={ORFS_FLOW}", "LEC_CHECK=0", "SKIP_REPORT_METRICS=0",
     ]
     steps = []
     timed_out = False
@@ -180,6 +181,10 @@ def reject(reason: str, **extra) -> None:
     write({"reward": 0.0, "config_accepted": 0, "reason": reason, **extra})
 
 
+def completed(flow: dict) -> bool:
+    return not flow["timed_out"] and all(step["rc"] == 0 for step in flow["steps"])
+
+
 def main() -> None:
     allowlist = config_grammar.load_allowlist(ALLOWLIST.read_text())
     starter_config = (STARTER / CONFIG_REL).read_text()
@@ -215,33 +220,50 @@ def main() -> None:
         reseed_rc = max(step["rc"] for step in reseed["steps"])
         gates["G9"] = score.gate_g9_reseed(reseed_metrics, reseed_rc, seed)
 
-    trail = score.read_audit_trail(OUTPUT / score.PASS_LOG_DIR_REL)
+    trail = score.read_audit_trail(OUTPUT / score.PASS_LOG_DIR_REL, allowlist)
     journal_text = journal_bytes.decode("utf-8", errors="replace")
-    gates["G10"] = score.gate_g10_pass_budget(trail)
-    gates["G11"], fidelity = score.gate_g11_journal(journal_text, trail, starter_config, defaults)
+    alternative = {}
+
+    def replay(index: int) -> score.Metrics | None:
+        snapshot = config_grammar.parse(trail.snapshots[index].encode(), allowlist)
+        flow = run_flow("alternative", config_grammar.canonical(snapshot), [])
+        measured = score.read_metrics(flow["tree"])
+        alternative.update(index=index, steps=flow["steps"], timed_out=flow["timed_out"], metrics=vars(measured))
+        return measured if completed(flow) else None
+
+    gates["G10"], gates["G11"], fidelity = score.grade_audit(
+        journal_text, trail, starter_config, defaults, parsed.effective(), metrics if completed(nominal) else None,
+        replay=replay, reseed=reseed_metrics if completed(reseed) else None)
     gates["G12"] = score.gate_g12_accepted()
 
     physical, audit, total = score.total_points(gates)
     uncapped = min(1.0, max(0.0, round(total / 100.0, 6)))
-    signoff_met = metrics.drc_count == 0 and metrics.lvs_verdict == "match"
-    reward = uncapped if signoff_met else min(uncapped, SIGNOFF_CAP)
+    nominal_clean = metrics.drc_count == 0 and metrics.lvs_verdict == "match"
+    reward = uncapped if nominal_clean else min(uncapped, SIGNOFF_CAP)
     nominal_def = safe_io.sha256(nominal["tree"] / score.FINAL_DEF_REL)
     reseed_def = safe_io.sha256(reseed["tree"] / score.FINAL_DEF_REL)
+    matching = trail.matching(parsed.effective())
     result: dict = {
         "reward": reward,
         "config_accepted": 1,
-        "signoff_met": int(signoff_met),
+        "nominal_drc_lvs_clean": int(nominal_clean),
+        "both_seeds_physical_targets_met": int(all(gates[key].passed for key in score.PHYSICAL)),
         "reward_before_signoff_cap": uncapped,
         "physical_points": physical,
         "audit_points_scaled": audit,
         "total_points": total,
-        "completed_passes": len(set(trail.snapshots) & trail.stamps),
+        "retained_passes": len(trail.stamps - trail.invalid.keys()),
+        "passes_with_metrics": len(trail.records.keys() - trail.invalid.keys()),
+        "matching_snapshot_indices": matching,
+        "alternative_rebuild": alternative,
+        "pass_budget_points": gates["G10"].score,
+        "journal_points": gates["G11"].score,
         "nominal_flow_seconds": round(sum(s["seconds"] for s in nominal["steps"]), 1),
         "reseed_flow_seconds": round(sum(s["seconds"] for s in reseed["steps"]), 1),
         "nominal_stopped_at_cap": int(nominal["timed_out"]),
         "reseed_stopped_at_cap": int(reseed["timed_out"]),
         "rebuild_cap_seconds": REBUILD_CAP_S,
-        "passed": score.passed_overall(gates, total),
+        "proficiency_met": int(score.proficiency_met(gates, reward)),
         "gates": score.as_dicts(gates),
         "flows": {
             "nominal": {"steps": nominal["steps"], "metrics": metrics.__dict__, "def_sha256": nominal_def},
@@ -254,10 +276,12 @@ def main() -> None:
         result["reseed_layout_differs"] = int(nominal_def != reseed_def)
     if fidelity is not None:
         result["journal_fidelity"] = round(fidelity, 4)
-    for key in ("setup_wns_ns", "setup_tns_ns", "hold_wns_ns", "power_mw", "die_area_um2", "drc_count"):
-        value = getattr(metrics, key)
-        if value is not None:
-            result[f"nominal_{key}"] = value
+    for name, measured in (("nominal", metrics), ("reseed", reseed_metrics)):
+        for key, value in vars(measured).items():
+            if type(value) in (float, int):
+                result[f"{name}_{key}"] = value
+        if measured.power_mw is not None:
+            result[f"{name}_power_band_miss_mw"] = score.power_band_miss_mw(measured.power_mw)
     print(json.dumps({k: v for k, v in result.items() if k not in ("canonical_config",)}, indent=1), flush=True)
     write(result)
 
