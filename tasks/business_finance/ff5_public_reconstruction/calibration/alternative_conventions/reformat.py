@@ -15,7 +15,7 @@ factors.to_csv(out / "ff5_factors_monthly_2015_onward.csv", index=False, float_f
                lineterminator="\r\n", encoding="utf-8-sig")
 table = table.assign(source="SEC XBRL + Yahoo")[["year", "cik", "ticker", "size_group", "bm_group",
                                                   "op_group", "inv_group", "me_june", "be", "op",
-                                                  "inv", "source"]]
+                                                  "inv", "me_dec", "nyse", "source"]]
 table.sample(frac=1, random_state=2).to_csv(out / "june_assignments.csv", index=False,
                                              lineterminator="\r\n", encoding="utf-8-sig")
 panel.sample(frac=1, random_state=3).to_csv(out / "monthly_returns.csv", index=False,
