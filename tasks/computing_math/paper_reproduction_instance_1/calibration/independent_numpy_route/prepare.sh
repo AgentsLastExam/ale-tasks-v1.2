@@ -40,7 +40,10 @@ vm = {m for m in ind["Top1"] if re.fullmatch(r"(%s)\d+" % "|".join(VM_FAMILIES),
 groups = {"ALL": set(ind["Top1"]), "VLM": set(ind["Top1"]) - vm, "VM": vm}
 assert [len(groups[g]) for g in groups] == [75, 39, 36]
 
-def table(members):
+products = {}
+
+def table(group):
+    members = groups[group]
     cells = {}
     for tag, key in {"ImgNv2": "imagenetv2_", "ImgNS": "imagenet_sketch_", "ImgNR": "imagenet_r_",
                      "ImgNA": "imagenet_a_", "ObjN": "objectnet_"}.items():
@@ -49,13 +52,18 @@ def table(members):
             for name, x in ind.items():
                 common = sorted(set(x) & set(tgt) & members)
                 assert len(common) == len(members)
-                r = np.corrcoef([x[m] for m in common], [tgt[m] for m in common])[0, 1]
+                left = np.array([x[model] for model in common])
+                right = np.array([tgt[model] for model in common])
+                prefix = '' if group == 'ALL' else group + '_'
+                products[f'{prefix}{name}_{ood}_{tag}'] = float((left-left.mean()) @ (right-right.mean()))
+                r = np.corrcoef(left, right)[0, 1]
                 cells[f"{name}_{ood}_{tag}_PEA"] = float(abs(r))
                 cells[f"{name}_{ood}_{tag}_R2"] = float(r * r)
     return cells
 
-table11 = {f"{g}_{k}": v for g in ("VLM", "VM") for k, v in table(groups[g]).items()}
-json.dump({"identified_key_table": "Table 2", "table2_values": table(groups["ALL"]), "table11_values": table11},
+table11 = {f"{group}_{key}": value for group in ("VLM", "VM") for key, value in table(group).items()}
+json.dump({"identified_key_table": "Table 2", "table2_values": table("ALL"), "table11_values": table11,
+           "cross_products": products},
           open(sys.argv[2], "w"), indent=2)
 print("wrote", 40 + len(table11), "cells")
 PY

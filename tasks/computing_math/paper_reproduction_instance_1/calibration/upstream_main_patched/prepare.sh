@@ -26,6 +26,13 @@ edits = [
      "imageNet_agreement_name=f'{pprefix}_agreement_dict_imagenet_{model_groups}'"),
     ("for target_index,target_axis in enumerate([linear_model_OOD_Top1]):", "for target_index,target_axis in enumerate([]):"),
     ("for model_groups in ['ALL_']:", "for model_groups in ['ALL_','VM_','VLM_']:"),
+    ("for target_index,target_axis in enumerate([top1_OOD,top5_OOD]):",
+     """for target_index,target_axis in enumerate([top1_OOD,top5_OOD]):
+                    products = coefficient_metric_dict[model_groups][dataset_name].setdefault('products', {})
+                    for indicator, axis in [('LCA', indicator_axis), ('Top1', top1_imageNet)]:
+                        left = np.array([value for model, value in axis])
+                        right = np.array([value for model, value in target_axis])
+                        products[indicator, ('Top1', 'Top5')[target_index]] = float((left-left.mean()) @ (right-right.mean()))"""),
     ("        if os.path.isfile(f'{imageNet_agreement_name}.npy'):",
      "        if True:\n            agreement_dict_imageNet={}\n        elif os.path.isfile(f'{imageNet_agreement_name}.npy'):"),
     ("            if os.path.isfile(f'{OOD_agreement_name}.npy'):",
@@ -43,6 +50,7 @@ python - "$BASE/output/results.json" <<'PY'
 import json, sys, torch
 coef = torch.load("coefficient_metric_dict_ICML_dict", weights_only=False)
 tags = {"imagenetv2_": "ImgNv2", "imagenet_sketch_": "ImgNS", "imagenet_r_": "ImgNR", "imagenet_a_": "ImgNA", "objectnet_": "ObjN"}
+products = {}
 
 
 def cells(group):
@@ -52,13 +60,16 @@ def cells(group):
             entry = coef[group][key][f"__ImageNet LCA__{key[:-1]} {ood}__"]
             for name, stats in (("Top1", entry["baseline_metric"]), ("LCA", entry["ImageNet LCA"])):
                 pearson, _kendall, _spearman, r2, _mae = stats
+                prefix = '' if group == 'ALL_' else group
+                products[f'{prefix}{name}_{ood}_{tag}'] = coef[group][key]['products'][name, ood]
                 out[f"{name}_{ood}_{tag}_PEA"] = abs(float(pearson))
                 out[f"{name}_{ood}_{tag}_R2"] = float(r2)
     return out
 
 
 table11 = {f"{group[:-1]}_{k}": v for group in ("VLM_", "VM_") for k, v in cells(group).items()}
-json.dump({"identified_key_table": "Table 2", "table2_values": cells("ALL_"), "table11_values": table11},
+json.dump({"identified_key_table": "Table 2", "table2_values": cells("ALL_"), "table11_values": table11,
+           "cross_products": products},
           open(sys.argv[1], "w"), indent=2)
 print("wrote", 40 + len(table11), "cells from main.py's coefficient_metric_dict")
 PY

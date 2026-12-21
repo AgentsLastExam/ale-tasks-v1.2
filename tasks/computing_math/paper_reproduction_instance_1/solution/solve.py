@@ -12,6 +12,7 @@ VLMs and 36 VMs. Values are written unrounded.
 
 import json
 import os
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -56,7 +57,7 @@ datasets = {"ImgNv2": "imagenetv2_", "ImgNS": "imagenet_sketch_", "ImgNR": "imag
 targets = {"Top1": "leaf_top1_acc", "Top5": "leaf_top5_acc"}
 
 
-def table(group: str) -> dict:
+def table(group: str, products: dict) -> dict:
     keep = GROUPS[group]
     id_indicators = {"Top1": column("imagenet", "leaf_top1_acc", keep),
                      "LCA": column("imagenet", ("lca_distance", 1), keep)}
@@ -70,22 +71,26 @@ def table(group: str) -> dict:
                     assert sorted(indicator) == names and len(names) == SIZES[group], (group, tag, len(names))
                     x = [indicator[n] for n in names]
                     y = [target[n] for n in names]
+                    pair = f"{indicator_name}_{ood}_{tag}"
+                    evidence_key = pair if group == "ALL" else f"{group}_{pair}"
+                    products[evidence_key] = statistics.covariance(x, y) * (len(names) - 1)
                     stdout, sys.stdout = sys.stdout, quiet  # compute_correlation prints every statistic
                     try:
                         pearson, _kendall, _spearman, r2, _mae = compute_correlation(x, y)
                     finally:
                         sys.stdout = stdout
-                    cells[f"{indicator_name}_{ood}_{tag}_PEA"] = abs(float(pearson))
-                    cells[f"{indicator_name}_{ood}_{tag}_R2"] = float(r2)
+                    cells[f"{pair}_PEA"] = abs(float(pearson))
+                    cells[f"{pair}_R2"] = float(r2)
     assert len(cells) == 40
     return cells
 
 
-table2 = table("ALL")
-table11 = {f"{group}_{key}": value for group in ("VLM", "VM") for key, value in table(group).items()}
+products = {}
+table2 = table("ALL", products)
+table11 = {f"{group}_{key}": value for group in ("VLM", "VM") for key, value in table(group, products).items()}
 assert len(table11) == 80
 out = BASE / "output" / "results.json"
-out.write_text(json.dumps({"table2_values": table2, "table11_values": table11}, indent=2))
+out.write_text(json.dumps({"table2_values": table2, "table11_values": table11, "cross_products": products}, indent=2))
 for name in sorted(table2):
     print(f"{name:28s} {table2[name]:.10f}")
 for name in sorted(table11):
