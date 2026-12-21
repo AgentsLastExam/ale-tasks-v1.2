@@ -17,6 +17,8 @@ Changes from v1.1:
   loses only its own points; v1.1 zeroed the whole submission on the exception.
 Unchanged: field aliases, case-id normalisation ('Case 5', 'case-3', 5), positional fallback for
 rows without an id, extra fields and notes ignored.
+Row identification and reconciliation are diagnostics only. A zero gap means the submitted
+cent amounts add up, not that they are correct or were derived by a particular method.
 """
 
 from __future__ import annotations
@@ -78,7 +80,7 @@ def _parse_decimal(value: Any) -> Decimal | None:
         return None
 
 
-def _normalize_case_id(value: Any, fallback_index: int | None = None) -> str | None:
+def _normalize_case_id(value: Any) -> str | None:
     if isinstance(value, str):
         cleaned = value.strip().lower().replace(" ", "_").replace("-", "_")
         if cleaned.startswith("case_"):
@@ -94,8 +96,6 @@ def _normalize_case_id(value: Any, fallback_index: int | None = None) -> str | N
                 pass
     if isinstance(value, int) and abs(value) < 10**9:
         return f"case_{value}"
-    if fallback_index is not None:
-        return f"case_{fallback_index}"
     return None
 
 
@@ -109,7 +109,7 @@ def _rows_of_mapping(mapping: dict) -> list[dict]:
     return rows
 
 
-def _extract_cases(payload: Any) -> dict[str, dict[str, Any]]:
+def _extract_cases(payload: Any) -> dict[str, tuple[dict, bool, int]]:
     if isinstance(payload, dict) and isinstance(payload.get("cases"), list):
         iterable = payload["cases"]
     elif isinstance(payload, dict) and isinstance(payload.get("cases"), dict):
@@ -121,16 +121,14 @@ def _extract_cases(payload: Any) -> dict[str, dict[str, Any]]:
     else:
         iterable = []
 
-    cases: dict[str, dict[str, Any]] = {}
+    cases = {}
     for index, item in enumerate(iterable, start=1):
         if not isinstance(item, dict):
             continue
-        case_id = _normalize_case_id(
-            item.get("case_id", item.get("case", item.get("id"))),
-            fallback_index=index,
-        )
-        if case_id:
-            cases[case_id] = item
+        explicit_id = _normalize_case_id(item.get("case_id", item.get("case", item.get("id"))))
+        case_id = explicit_id or f"case_{index}"
+        count = cases[case_id][2] + 1 if case_id in cases else 1
+        cases[case_id] = item, explicit_id is None, count
     return cases
 
 
@@ -148,6 +146,21 @@ def _echo(value: Any) -> str | None:
     return text if len(text) <= ECHO else text[:ECHO] + "..."
 
 
+def _reconciliation(amounts: dict[str, Decimal]) -> dict[str, Any] | None:
+    """Total minus components in cents; do not round submitted values into agreement."""
+    if len(amounts) != len(COMPONENT_WEIGHTS):
+        return None
+    try:
+        subcent = [field for field, value in amounts.items() if value != value.quantize(Decimal("0.01"))]
+    except ArithmeticError:
+        return None
+    if subcent:
+        return {"subcent_fields": subcent, "gap_cents": None}
+    cents = {field: int(value * 100) for field, value in amounts.items()}
+    gap = cents["total_fee_rmb"] - cents["institution_fee_rmb"] - cents["arbitrator_remuneration_rmb"]
+    return {"subcent_fields": [], "gap_cents": gap}
+
+
 def score_submission(payload: Any, key: dict[str, dict[str, Decimal]]) -> dict[str, Any]:
     """Score a parsed JSON payload; 0.0-1.0 score with per-field details (all JSON-safe)."""
     submitted_cases = _extract_cases(payload)
@@ -156,11 +169,14 @@ def score_submission(payload: Any, key: dict[str, dict[str, Decimal]]) -> dict[s
     details: dict[str, dict[str, Any]] = {}
 
     for case_id, expected in key.items():
-        case = submitted_cases.get(case_id)
-        case_details: dict[str, Any] = {"present": case is not None, "components": {}}
-        if case is None:
-            details[case_id] = case_details
+        selected = submitted_cases.get(case_id)
+        case_details: dict[str, Any] = {"present": selected is not None, "components": {}, "reconciliation": None}
+        details[case_id] = case_details
+        if selected is None:
             continue
+        case, positional, count = selected
+        case_details.update(id_from_position=positional, rows_for_case=count)
+        amounts = {}
         for field, weight in COMPONENT_WEIGHTS.items():
             present, raw = _raw_value(case, field)
             expected_value = expected[field]
@@ -173,6 +189,8 @@ def score_submission(payload: Any, key: dict[str, dict[str, Decimal]]) -> dict[s
                 correct, error = False, f"{type(exc).__name__}"
             if correct:
                 earned += weight
+            if submitted_value is not None and submitted_value.is_finite():
+                amounts[field] = submitted_value
             component = {
                 "submitted": _echo(submitted_value if submitted_value is not None else (raw if present else None)),
                 "expected": str(expected_value),
@@ -185,7 +203,7 @@ def score_submission(payload: Any, key: dict[str, dict[str, Decimal]]) -> dict[s
             elif present and submitted_value is None:
                 component["error"] = "not a number"
             case_details["components"][field] = component
-        details[case_id] = case_details
+        case_details["reconciliation"] = _reconciliation(amounts)
 
     score = min(1.0, max(0.0, earned / total_points)) if total_points else 0.0
     return {

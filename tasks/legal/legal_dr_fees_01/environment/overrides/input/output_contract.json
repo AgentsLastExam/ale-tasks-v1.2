@@ -4,9 +4,11 @@
     "arbitrator_remuneration_rmb": "RMB amount to two decimals",
     "case_id": "case_1 through case_11",
     "institution_fee_rmb": "RMB amount to two decimals",
-    "notes": "optional explanation or citation notes",
-    "total_fee_rmb": "RMB amount to two decimals"
+    "notes": "optional explanation or citation notes, not graded",
+    "total_fee_rmb": "sum of the two rounded fee components in RMB"
   },
+  "fee_format": "Use JSON numbers or decimal strings. Round each component to the nearest RMB 0.01 before adding. Report each case once, identified by case_id.",
+  "evaluation": "Only the three fee amounts are scored, independently, with an inclusive tolerance of RMB 0.01 per amount. Reconciliation to the cent is reported but does not affect the score.",
   "example_shape": {
     "cases": [
       {
