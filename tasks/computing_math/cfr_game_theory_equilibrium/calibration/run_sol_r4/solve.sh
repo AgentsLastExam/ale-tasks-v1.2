@@ -10,3 +10,16 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+cd /media/user/data/agenthle/computing_math/cfr_game_theory_equilibrium/base/output
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path('tier3_solver.py')
+source = path.read_text()
+source = source.replace('    return average_strategy\n',
+                        '    return {"average_strategy": average_strategy, "regrets": dict(zip(INFO_KEYS, regrets)),\n'
+                        '            "strategy_sum": dict(zip(INFO_KEYS, strategy_sums))}\n')
+source = source.replace('{"average_strategy": strategy},',
+                        'strategy,')
+path.write_text(source)
+PY
