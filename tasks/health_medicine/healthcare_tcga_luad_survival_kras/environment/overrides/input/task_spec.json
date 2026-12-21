@@ -52,6 +52,7 @@
   "analysis": {
     "kaplan_meier": {
       "strata": "kras_group (high/low)",
+      "plot": "Distinguishable labeled curves of overall survival against elapsed time with units, matching the corresponding cohort in both submitted and regenerated figures.",
       "test": "log-rank: survival::survdiff"
     },
     "cox_model": {
@@ -69,5 +70,5 @@
     "cox_results": "cox_results.json",
     "analysis_script": "analysis.R"
   },
-  "note": "The GDC data are staged in input/gdc_dr46 and the machine has no network access. analysis.R must regenerate the outputs offline from these inputs alone; it is also rerun on an altered copy of them."
+  "note": "The GDC data are staged in input/gdc_dr46 and the machine has no network access. analysis.R must regenerate the outputs offline from these inputs alone and exit successfully; it is also rerun on an altered copy of them."
 }

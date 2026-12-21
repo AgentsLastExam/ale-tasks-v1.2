@@ -26,8 +26,8 @@ desktop and so start a process of the desktop user, outside its filter and its u
 access, that outlives the run. Before every run ``quiet_container`` stops all of it: supervisord
 (root, PID 1) is reloaded with no programs and every process that is not root's is killed until
 none has been seen for QUIET_S seconds. After the run, once the account's threads are dead, a
-live process of any other account can only have come from the run: it is killed and ``run``
-raises OtherAccounts, which verify.py scores 0 with the reason.
+live process of any other account invalidates isolation: it is killed and ``run``
+raises OtherAccounts. Verification cannot safely attribute or score that failure.
 """
 
 from __future__ import annotations
@@ -246,8 +246,7 @@ _EVIDENCE: dict = {"stopped": [], "listening": None}
 
 
 class OtherAccounts(RuntimeError):
-    """A process of an account other than root's was alive after a run. The desktop and every
-    other process were stopped before it, so only the run can have started it: a score of 0."""
+    """An unexpected account was active after the run; isolation could not be confirmed."""
 
     def __init__(self, processes: list[str]):
         super().__init__(f"processes of other accounts appeared during the run: {processes}")

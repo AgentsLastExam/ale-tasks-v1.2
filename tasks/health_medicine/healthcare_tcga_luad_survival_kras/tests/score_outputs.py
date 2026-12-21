@@ -24,17 +24,16 @@ Gates; any failure scores 0:
   95% limits within 0.1% and the Wald p within 1%. ph_test holds, for the same three terms, the
   chi-squared and p of cox.zph (survival 3.8, transform "km") within 1%. Cox and cox.zph values may match R's Efron
   fit (its default) or its Breslow fit: the two differ by 1e-4 to 5e-3 relative.
-- km_plot.png: a valid, non-trivial PNG (v1.1's rules).
+- km_plot.png: a valid, non-trivial PNG; verify.py also checks the rendered KM curves
+  against landmarks calculated from this stage's reference.
 
 Layouts are free where v1.1's contract left them free (F1, F14): a term's entry may sit at any
 depth of its section, as a dict keyed by the term, a dict or row carrying the name in a field
 such as variable, term or _row (jsonlite's data-frame rows), columns of parallel arrays, or
 statistic/p dicts keyed by term; any key containing kras, stage or age names the term (stage is
 tested before age), GLOBAL rows are not terms, length-1 arrays count as their element and
-numeric strings as numbers. Hedging does not pass (review R2): where an entry has the
-contract's key (hazard_ratio, ci_lower_95, ci_upper_95, p_value; test_statistic and p_value for
-the log-rank test) only that value counts, otherwise every number under a key of that kind
-must match; every entry of a term must match, and at least one must report every value.
+numeric strings as numbers. Every synonym and repeated entry must match, and at least
+one entry per term must be complete. Cox and PH must match a common fit.
 
 When every gate passes, what is left keeps v1.1's weights: 0.875 for the gated work (artifacts
 15%, cohort 25%, derivations 25%, statistics 20%, PNG 2.5%), 0.05 when analysis.R is valid R
@@ -56,6 +55,7 @@ import re
 import struct
 import zlib
 from dataclasses import dataclass, field
+from itertools import groupby
 from typing import Any
 
 REQUIRED_COLUMNS = [
@@ -270,13 +270,18 @@ def load_reference(payload: bytes, patients: int) -> dict[str, Row]:
 
 NAME_KEYS = {"variable", "term", "name", "covariate", "var", "row", "rowname", "rownames", "predictor",
              "coefficient", "coefname", "label", "parameter", "feature", "factor", "covariatename",
-             "termname", "variablename"}
+             "termname", "variablename", "modelterm", "rn"}
+TERM_LABEL = re.compile(r"kras(?:group)?(?:high)?|age(?:atdiagnosis)?(?:years)?|stage(?:group)?(?:advanced|adv)?|global")
 
 
 def _kind(key: Any) -> str | None:
     """The kind of value a key holds inside a term's entry: p, hr, lower, upper, stat or ci."""
     k = _key(key)
     if re.search(r"exp\s*\(\s*-", str(key).lower()):   # R's exp(-coef), 1 / HR
+        return None
+    if (k.startswith(("loghr", "loghazardratio", "adjustedp", "adjp"))
+            or re.match(r"(?:coef|beta)(?:ci|lower|upper)", k)
+            or k.endswith(("df", "adjusted", "method", "name", "label"))):
         return None
     if (k in ("p", "pv", "pr", "prz", "prgtz", "prchi", "prchisq", "prgtchisq", "pz", "pchisq")
             or k.startswith("pval") or k.endswith("pvalue") or k.endswith("pval")
@@ -303,54 +308,68 @@ def _values(entry: dict, kind: str) -> list[float]:
         k = _kind(key)
         if k == kind:
             value = number(raw)
-            if value is not None:
-                found.append(value)
+            found.append(math.nan if value is None else value)
         elif k == "ci" and kind in ("lower", "upper"):
             pair = raw if isinstance(raw, list) else None
             if isinstance(raw, dict):
                 for sub_key, sub in raw.items():
-                    if _kind(sub_key) == kind and number(sub) is not None:
-                        found.append(number(sub))
-            if pair is not None and len(pair) == 2 and all(number(x) is not None for x in pair):
-                low, high = sorted(number(x) for x in pair)
-                found.append(low if kind == "lower" else high)
+                    if _kind(sub_key) == kind:
+                        value = number(sub)
+                        found.append(math.nan if value is None else value)
+            if pair is not None and len(pair) == 2:
+                bounds = [number(item) for item in pair]
+                found.append(math.nan if None in bounds else (min(bounds) if kind == "lower" else max(bounds)))
     return found
 
 
 def _own_name(node: dict) -> tuple[bool, str | None]:
-    """(has a name field, the term it names)."""
+    """Recognize a model label in any column, not a substring of free text."""
+    names = set()
+    reports_values = any(_kind(key) and not isinstance(_unwrap(raw), (dict, list)) for key, raw in node.items())
     for key, raw in node.items():
         value = _unwrap(raw)
-        if _key(key) in NAME_KEYS and isinstance(value, str):
-            return True, term_of(value)
-    return False, None
+        if not isinstance(value, str):
+            continue
+        if _key(key) in NAME_KEYS or (reports_values and TERM_LABEL.fullmatch(_key(value))):
+            term = term_of(value)
+            if term or _key(value) == "global":
+                names.add(term)
+    if len(names) > 1:
+        raise InvalidOutput("cox_results.json has conflicting term labels in one row")
+    return bool(names), next(iter(names), None)
 
 
 def _columnar(node: dict) -> list[tuple[str, dict]]:
     """Rows of a column layout: a list of names plus parallel lists of numbers."""
     rows: list[tuple[str, dict]] = []
-    for name_key, names in node.items():
-        if not (isinstance(names, list) and len(names) >= 2 and all(isinstance(n, str) for n in names)):
-            continue
-        columns = {k: v for k, v in node.items() if k != name_key and isinstance(v, list) and len(v) == len(names)}
-        for index, name in enumerate(names):
-            term = term_of(name)
+    lengths = {len(values) for values in node.values() if isinstance(values, list) and len(values) >= 2
+               and all(isinstance(item, str) for item in values)}
+    for length in lengths:
+        columns = {key: values for key, values in node.items() if isinstance(values, list) and len(values) == length}
+        for index in range(length):
+            row = {key: values[index] for key, values in columns.items()}
+            _, term = _own_name(row)
             if term:
-                rows.append((term, {k: v[index] for k, v in columns.items()}))
+                rows.append((term, row))
     return rows
 
 
 def _transposed(node: dict) -> list[tuple[str, dict]]:
     """Rows of a layout keyed by kind first: {"chisq": {"kras_group": ..}, "p": {"kras_group": ..}}."""
     by_term: dict[str, dict] = {}
+    repeated = []
     for key, raw in node.items():
         if _kind(key) is None or not isinstance(raw, dict):
             continue
         for name, value in raw.items():
             term = term_of(name)
-            if term and number(value) is not None:
-                by_term.setdefault(term, {})[key] = value
-    return list(by_term.items())
+            if term:
+                row = by_term.setdefault(term, {})
+                if key in row:
+                    repeated.append((term, {key: value}))
+                else:
+                    row[key] = value
+    return list(by_term.items()) + repeated
 
 
 def term_entries(node: Any, context: str | None = None, depth: int = 0) -> list[tuple[str, dict]]:
@@ -361,6 +380,8 @@ def term_entries(node: Any, context: str | None = None, depth: int = 0) -> list[
         return found
     if isinstance(node, dict):
         has_name, own = _own_name(node)
+        if has_name and context and own != context:
+            raise InvalidOutput(f"cox_results.json: row label conflicts with enclosing term {context}")
         term = own if has_name else context
         if term:
             found.append((term, node))
@@ -389,29 +410,11 @@ def all_dicts(node: Any, depth: int = 0) -> list[dict]:
     return []
 
 
-# The contract's own keys: where an entry has one, it alone holds that kind of value (R2).
-CONTRACT_KEYS = {
-    "cox": {"hr": "hazard_ratio", "lower": "ci_lower_95", "upper": "ci_upper_95", "p": "p_value"},
-    "log_rank": {"stat": "test_statistic", "p": "p_value"},
-    "ph": {},
-}
 KINDS = {"cox": ("hr", "lower", "upper", "p"), "log_rank": ("stat", "p"), "ph": ("stat", "p")}
 
 
 def entry_values(entry: dict, block: str) -> dict[str, list[float]]:
-    """The values an entry reports, by kind: the contract key's value where the entry has that
-    key (a non-number there counts as a wrong value), else every number under a key of that kind."""
-    found: dict[str, list[float]] = {}
-    for kind in KINDS[block]:
-        key = CONTRACT_KEYS[block].get(kind)
-        if key is not None and key in entry:
-            value = number(entry[key])
-            found[kind] = [math.nan if value is None else value]
-        else:
-            values = _values(entry, kind)
-            if values:
-                found[kind] = values
-    return found
+    return {kind: values for kind in KINDS[block] if (values := _values(entry, kind))}
 
 
 @dataclass
@@ -445,12 +448,22 @@ def load_targets(expected: dict) -> Targets:
 class ResultsCheck:
     problems: list[str] = field(default_factory=list)
     ties: dict[str, str] = field(default_factory=dict)
+    compatible_ties: list[str] = field(default_factory=list)
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key[:80]!r}")
+        result[key] = value
+    return result
 
 
 def parse_results(payload: bytes) -> dict:
     try:
         text = payload.decode("utf-8-sig")
-        data = json.loads(text)
+        data = json.loads(text, object_pairs_hook=_unique_object)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise InvalidOutput(f"cox_results.json is not valid JSON: {str(exc)[:200]}") from exc
     if not isinstance(data, dict):
@@ -499,19 +512,23 @@ def check_results(data: dict, targets: Targets) -> ResultsCheck:
         check.problems.append(f"log_rank: {why}; expected chi-squared {targets.log_rank['stat']:.6g} "
                               f"(within 0.1%) and p {targets.log_rank['p']:.6g} (within 1%)")
 
+    matching = {}
     for block, section, tolerances in (
             ("cox", sections["cox_model"], {"hr": RTOL_STAT, "lower": RTOL_STAT, "upper": RTOL_STAT, "p": RTOL_P}),
             ("ph", sections["ph_test"], {"stat": RTOL_P, "p": RTOL_P})):
         by_term: dict[str, list[dict[str, list[float]]]] = {}
-        for term, entry in term_entries(section):
+        try:
+            terms = term_entries(section)
+        except InvalidOutput as exc:
+            check.problems.append(f"{block}: {exc}")
+            continue
+        for term, entry in terms:
             by_term.setdefault(term, []).append(entry_values(entry, block))
         attempts = []
         for ties, want in getattr(targets, block).items():
             failures = {term: why for term in TERMS
                         if (why := _check_entries(by_term.get(term, []), want[term], tolerances))}
             attempts.append((len(failures), ties, failures, want))
-            if not failures:
-                break
         _, ties, failures, want = min(attempts, key=lambda attempt: attempt[0])
         if failures:
             name = "cox_model" if block == "cox" else "ph_test"
@@ -519,13 +536,43 @@ def check_results(data: dict, targets: Targets) -> ResultsCheck:
                 expected = {kind: float(f"{value:.6g}") for kind, value in want[term].items()}
                 check.problems.append(f"{name} {term}: {why}; expected ({ties} ties) {expected}")
         else:
-            check.ties[block] = ties
+            matching[block] = {method for count, method, _, _ in attempts if count == 0}
+            declared = _unwrap(section.get("ties")) if isinstance(section, dict) else None
+            if isinstance(declared, str) and declared.lower() in TIES:
+                matching[block].intersection_update([declared.lower()])
+    if len(matching) == 2:
+        check.compatible_ties = [method for method in TIES if method in matching["cox"] & matching["ph"]]
+        if check.compatible_ties:
+            check.ties = dict.fromkeys(matching, check.compatible_ties[0])
+        else:
+            check.problems.append("cox_model and ph_test do not match one common fit and its stated ties, if any")
     return check
 
 
-# -- km_plot.png (v1.1's rules) --------------------------------------------------------------------------
+def km_landmarks(reference: dict[str, Row]) -> dict:
+    """Right-continuous KM estimates by group, without extrapolation past last follow-up."""
+    landmarks = {}
+    for group in ("low", "high"):
+        rows = sorted((row for row in reference.values() if row.group == group), key=lambda row: row.time_days)
+        at_risk = len(rows)
+        survival = 1.0
+        checkpoints = [365.25 * year for year in (1, 3, 5, 10) if 365.25 * year < rows[-1].time_days]
+        estimates = []
+        for day, observations in groupby(rows, key=lambda row: row.time_days):
+            while checkpoints and checkpoints[0] < day:
+                estimates.append([checkpoints.pop(0), round(survival, 4)])
+            events = [row.status for row in observations]
+            survival *= 1 - sum(events) / at_risk
+            at_risk -= len(events)
+        estimates.append([rows[-1].time_days, round(survival, 4)])
+        landmarks[group] = estimates
+    return landmarks
 
-def validate_png(payload: bytes) -> None:
+
+def validate_png(payload: bytes):
+    """Reject broken, blank and full-field noise images; return pixels, not file metadata."""
+    from PIL import Image, ImageChops, ImageStat
+
     signature = b"\x89PNG\r\n\x1a\n"
     if not payload.startswith(signature):
         raise InvalidOutput("km_plot.png has no PNG signature")
@@ -557,25 +604,30 @@ def validate_png(payload: bytes) -> None:
         pixels = zlib.decompressobj().decompress(b"".join(idat), 64_000_000)
     except zlib.error as exc:
         raise InvalidOutput("km_plot.png has invalid compressed pixel data") from exc
-    if len(pixels) < height or len(set(pixels[:10_000_000])) < 4:
-        raise InvalidOutput("km_plot.png is empty or a single colour")
+    if len(pixels) < height:
+        raise InvalidOutput("km_plot.png lacks pixel data")
     try:
-        from PIL import Image, ImageStat
-
         with Image.open(io.BytesIO(payload)) as image:
             image.verify()
         with Image.open(io.BytesIO(payload)) as image:
-            rgb = image.convert("RGB")
-            rgb.thumbnail((256, 256))
-            variation = max(high - low for low, high in rgb.getextrema())
-            if variation < 8 or max(ImageStat.Stat(rgb).stddev) < 1.0:
-                raise InvalidOutput("km_plot.png has no visible variation")
-    except InvalidOutput:
-        raise
-    except ImportError:
-        raise
-    except Exception as exc:  # Pillow refuses the file
+            rendered = image.convert("RGBA")
+    except (OSError, ValueError, SyntaxError, EOFError, struct.error, zlib.error, Image.DecompressionBombError) as exc:
         raise InvalidOutput(f"km_plot.png does not decode: {type(exc).__name__}: {str(exc)[:200]}") from exc
+    rgb = Image.new("RGB", rendered.size, "white")
+    rgb.paste(rendered, mask=rendered.getchannel("A"))
+    differences = []
+    for left in (0, (width - 128) // 2, width - 128):
+        for top in (0, (height - 128) // 2, height - 128):
+            patch = rgb.crop((left, top, left + 128, top + 128))
+            delta = ImageChops.difference(patch, ImageChops.offset(patch, 1, 0))
+            differences.append(sum(ImageStat.Stat(delta).mean) / 3)
+    if min(differences) > 50:
+        raise InvalidOutput("km_plot.png has dense pixel noise throughout the image")
+    rgb.thumbnail((2000, 2000))
+    variation = max(high - low for low, high in rgb.getextrema())
+    if variation < 8 or max(ImageStat.Stat(rgb).stddev) < 1.0:
+        raise InvalidOutput("km_plot.png has no visible variation")
+    return rgb
 
 
 # -- the reward ---------------------------------------------------------------------------------------
