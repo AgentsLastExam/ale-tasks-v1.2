@@ -30,7 +30,7 @@ Key staged files:
 - `/home/user/Desktop/psychology_neuro/scene2_resample/base/input/roi_mask_1mm.nii.gz`
 
 ## Software
-3D Slicer 5.0.3 is installed. This launcher opens it with the staged volumes loaded:
+3D Slicer 5.0.3 is installed. This launcher requests the staged volumes at startup. If they are not loaded, open them from the input directory above:
 - `/home/user/Desktop/psychology_neuro/scene2_resample/base/software/launch_gui.sh`
 
 ## Required Output Files
@@ -42,8 +42,10 @@ Save these outputs exactly under `/home/user/Desktop/psychology_neuro/scene2_res
 ## Evaluation
 You only pass if all required output files exist, are readable, and satisfy the task-specific correctness checks against hidden reference data.
 Focus on this correctness target:
-- The output mask must truly land on the 2 mm stat-map grid, the CSV must reflect that mask, and the settings screenshot must be readable.
+- The mask must match the statistical map's grid and the nearest-neighbor ROI at every voxel (mask > 0.5). Matching summary statistics alone is not sufficient. The single CSV row must reflect that ROI.
 - The screenshot must be a capture of 3D Slicer itself (the screen, its window or the module panel) that legibly shows the resampling module's settings: the input volume `roi_mask_1mm`, the reference volume `statmap_z_2mm` and nearest-neighbor interpolation.
+
+Any credit requires all three files, a readable, nonempty mask on the correct grid and a qualifying settings screenshot. The mask and CSV are then assessed independently against the target ROI and its statistics for partial credit.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.

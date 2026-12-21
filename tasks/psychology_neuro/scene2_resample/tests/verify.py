@@ -1,14 +1,4 @@
-"""Score the three outputs with v1.1's verify_outputs.py, then gate the screenshot with a Judge.
-
-verify_outputs.py gives v1.1's score: 0.7 when the mask lies on the statmap grid and the
-statmap's mean, max and voxel count inside it match the reference, 0.3 when the CSV reports
-them. It reads its own statmap copy in assets/, not the solver's input/. A score above 0 then
-needs the screenshot to pass png_gate.py: the Judge reports what the image shows, and the rule
-there requires a Slicer resampling panel with input roi_mask_1mm, reference statmap_z_2mm and
-nearest-neighbor interpolation. Otherwise the reward is 0, as it is for a screenshot that is not
-a PNG; a PNG larger than the Judge accepts is scaled down first. The outputs are scored from
-private copies.
-"""
+"""Gate the independent ROI (0.7) and CSV (0.3) scores on visible Slicer settings."""
 
 import json
 import shutil
@@ -17,7 +7,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from orbit_verify import write
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -58,13 +47,12 @@ def verify() -> dict:
              "--task-name", "scene2_resample",
              "--statmap", str(ASSETS / "statmap_z_2mm.nii.gz"),
              "--reference-dir", str(ASSETS), "--output-dir", str(local)],
-            capture_output=True, text=True, timeout=300)
-        try:
-            scored = json.loads(proc.stdout)
-            score = float(scored["score"])
-        except Exception:
-            return {"reward": 0.0, "error": (proc.stderr or proc.stdout)[-2000:]}
-        if score <= 0:
+            stdout=subprocess.PIPE, text=True, timeout=300, check=True)
+        scored = json.loads(proc.stdout)
+        score = scored["score"]
+        if type(score) not in (int, float) or score not in (0.0, 0.3, 0.7, 1.0):
+            raise ValueError("Invalid score from verify_outputs.py")
+        if score == 0:
             return {"reward": 0.0, "scorer": scored}
         image = judge_image(local / "resample_settings.png")
         if image is None:
@@ -75,4 +63,7 @@ def verify() -> dict:
                 "screenshot_passed": passed, "screenshot": verdict}
 
 
-write(verify())
+if __name__ == "__main__":
+    from orbit_verify import write
+
+    write(verify())
