@@ -272,10 +272,11 @@ if not a.no_dashboard:
             dcs.append(heading(1, "BUSINESS ANALYTICS OVERVIEW", tab=-1))
         else:
             dcs.append(heading(1, "Business Analytics Overview"))
+    first_row = 2 if a.variant == "alt" or "text-card-no-virtual" in tweaks else 1
     for i, cid in enumerate(ids):
         if a.omit == i + 1:
             continue
-        dc = {"id": -(i + 2), "card_id": cid, "row": 1 + (i // 2) * 6, "col": (i % 2) * 12, "size_x": 12, "size_y": 6,
+        dc = {"id": -(i + 2), "card_id": cid, "row": first_row + (i // 2) * 6, "col": (i % 2) * 12, "size_x": 12, "size_y": 6,
               "dashboard_tab_id": tab(i)}
         if a.variant == "alt2" and i == 4:
             dc["parameter_mappings"] = [{"parameter_id": "5f0a9c1e", "card_id": cid,
