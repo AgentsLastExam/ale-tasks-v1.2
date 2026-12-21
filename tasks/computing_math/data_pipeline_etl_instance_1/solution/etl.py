@@ -161,7 +161,8 @@ unresolved = one("""SELECT count(*) FROM fact_transactions f
     LEFT JOIN dim_customers c USING (customer_key) LEFT JOIN dim_products p USING (product_key)
     LEFT JOIN dim_dates d USING (date_key)
     WHERE c.customer_key IS NULL OR p.product_key IS NULL OR d.date_key IS NULL""")
-bad_countries = one("SELECT count(*) FROM dim_customers WHERE country_code NOT IN ('US','GB','CA','DE','XX')")
+bad_countries = one("""SELECT count(*) FROM dim_customers
+    WHERE country_code IS NULL OR country_code NOT IN ('US','GB','CA','DE','XX')""")
 report = {
     "extraction": {"raw_transaction_files": len(files), "raw_transaction_rows": raw_rows,
                    "raw_correction_records": len(feed),
@@ -177,7 +178,8 @@ report = {
         "country_codes_standardized": bad_countries == 0,
         "supplier_names_standardized": one("""SELECT count(*) FROM dim_products WHERE supplier IS NOT NULL
             AND supplier NOT IN ('Supplier A','Supplier B','Supplier C','Supplier D')""") == 0,
-        "boolean_fields_normalized": one("SELECT count(*) FROM dim_products WHERE is_active NOT IN (0, 1)") == 0,
+        "boolean_fields_normalized": one("""SELECT count(*) FROM dim_products
+            WHERE typeof(is_active) NOT IN ('integer', 'real') OR is_active NOT IN (0, 1)""") == 0,
         "empty_categories_labeled": one("SELECT count(*) FROM dim_products WHERE category IS NULL") == 0,
     },
     "load": {
@@ -192,10 +194,10 @@ report = {
         "no_null_quantities": one("SELECT count(*) FROM fact_transactions WHERE quantity IS NULL") == 0,
         "no_null_unit_prices": one("SELECT count(*) FROM fact_transactions WHERE unit_price IS NULL") == 0,
         "total_amount_formula_correct": one("""SELECT count(*) FROM fact_transactions
-            WHERE abs(total_amount - quantity * unit_price * (1 - discount_pct)) > 0.01""") == 0,
+            WHERE (abs(total_amount - quantity * unit_price * (1 - discount_pct)) <= 0.01) IS NOT TRUE""") == 0,
         "all_foreign_keys_resolve": unresolved == 0,
         "all_segments_valid": one("""SELECT count(*) FROM dim_customers
-            WHERE segment NOT IN ('basic','premium','standard','unknown')""") == 0,
+            WHERE segment IS NULL OR segment NOT IN ('basic','premium','standard','unknown')""") == 0,
         "all_country_codes_iso2": bad_countries == 0,
     },
 }
