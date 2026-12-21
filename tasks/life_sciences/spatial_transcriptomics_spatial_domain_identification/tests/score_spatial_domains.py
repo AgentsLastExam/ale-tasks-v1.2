@@ -16,15 +16,15 @@ Changes from v1.1:
   99% of its annotated (non-NA) spots, else the bundle scores 0 with the reason; v1.1's line was
   99.9%, which Scanpy's filter_cells(min_genes=200) crosses on slice 151507 (99.81%). Above the
   line, each annotated spot without a label is its own singleton predicted class in its slice's
-  ARI: a singleton never shares a pair with another spot, so leaving spots out only removes
-  agreement, whether they are scattered or form a coherent region (one shared "missing" class
-  would score such a region as a free extra cluster). Unannotated (NA) spots are not scored, so
-  leaving only those out costs nothing. Unknown and duplicate barcodes still fail the bundle.
+  ARI. This prevents an omitted region from forming a free extra cluster; it does not guarantee
+  that ARI falls. Delivery coverage counts ALL reference barcodes, including NA. Incomplete
+  delivery caps credit at the worst such coverage and below 1 even after Orbit rounding.
+  Unknown and duplicate barcodes still fail the bundle.
 - The UMAP gate fails when UMAP1 and UMAP2 are an affine image of slice 151673's tissue
   coordinates: least-squares R^2 >= 0.999 for both axes (the instruction forbids substituting
   tissue coordinates). An exact copy, rotated or rescaled, gives 1.000; honest UMAPs gave 0.26 to
   0.98 on one axis (the reference solution's spatially smoothed embedding: 0.86 and 0.98), so the
-  line catches substitution, not spatially smooth UMAPs.
+  line is a near-affine screen, not proof of UMAP. verify.py also checks computation evidence.
 - For the Judge, label keys are compared after stripping whitespace, and the candidate image is
   downscaled to at most 2048 px per side and 12 MiB (verify.py does not call the Judge when the
   ARI score is already 0). The label-association check is derived from the per-label verdicts
@@ -61,7 +61,7 @@ UMAP_HEADER = ["barcode", "UMAP1", "UMAP2"]
 VISUAL_CHECKS = ("umap_panel", "geometry", "domain_distributions", "label_associations")
 PARTIAL_CREDIT_MEDIAN_ARI = 0.25
 FULL_CREDIT_MEDIAN_ARI = 0.3335
-FULL_CREDIT_EPSILON = 0.0001
+FULL_CREDIT_WITH_TOLERANCE = 0.3334
 MIN_SLICE_ARI = 0.10
 MIN_SCORED_COVERAGE = 0.99
 TISSUE_AFFINE_R2 = 0.999
@@ -100,6 +100,8 @@ class ReferenceError_(RuntimeError):
 @dataclass(frozen=True)
 class SliceScore:
     slice_id: str
+    n_barcodes: int
+    n_missing: int
     n_reference_scored: int
     n_scored_labelled: int
     n_scored_missing: int
@@ -265,12 +267,14 @@ def score_slices(summary_text: str, label_texts: dict[str, str], reference: dict
         truth = [layer for _, layer in scored]
         predicted = [predictions.get(barcode, (_MISSING, barcode)) for barcode, _ in scored]
         ari, nmi = _ari_nmi(truth, predicted)
-        scores.append(SliceScore(slice_id, len(scored), len(scored) - missing, missing, n_clusters, ari, nmi))
+        total = len(reference[slice_id])
+        scores.append(SliceScore(slice_id, total, total - len(predictions), len(scored),
+                                 len(scored) - missing, missing, n_clusters, ari, nmi))
     return scores
 
 
 def score_from_median(median_ari: float, min_ari: float) -> float:
-    if median_ari + FULL_CREDIT_EPSILON >= FULL_CREDIT_MEDIAN_ARI and min_ari >= MIN_SLICE_ARI:
+    if median_ari >= FULL_CREDIT_WITH_TOLERANCE and min_ari >= MIN_SLICE_ARI:
         return 1.0
     if median_ari < PARTIAL_CREDIT_MEDIAN_ARI:
         return 0.0
@@ -284,11 +288,22 @@ def score_from_median(median_ari: float, min_ari: float) -> float:
 def summarize(scores: list[SliceScore]) -> dict:
     median_ari = statistics.median(item.ari for item in scores)
     min_ari = min(item.ari for item in scores)
+    science_score = score_from_median(median_ari, min_ari)
+    n_missing = sum(item.n_missing for item in scores)
+    worst_coverage = min((item.n_barcodes - item.n_missing) / item.n_barcodes for item in scores)
+    delivery_cap = min(0.99, worst_coverage) if n_missing else 1.0
     return {
         "median_ari": median_ari,
         "median_nmi": statistics.median(item.nmi for item in scores),
         "min_ari": min_ari,
-        "science_score": score_from_median(median_ari, min_ari),
+        "median_ari_minus_partial": median_ari - PARTIAL_CREDIT_MEDIAN_ARI,
+        "median_ari_minus_full": median_ari - FULL_CREDIT_MEDIAN_ARI,
+        "min_ari_minus_floor": min_ari - MIN_SLICE_ARI,
+        "science_score": science_score,
+        "n_missing": n_missing,
+        "min_delivery_coverage": worst_coverage,
+        "delivery_cap": delivery_cap,
+        "pre_visual_score": min(science_score, delivery_cap),
     }
 
 

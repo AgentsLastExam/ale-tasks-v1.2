@@ -7,3 +7,5 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 python "$here/solve.py" /media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base
+cat "$here/solve.py" >&2
+sha256sum /media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/per_slice/151673_umap.csv >&2
