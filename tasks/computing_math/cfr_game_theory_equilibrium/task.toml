@@ -1,13 +1,14 @@
 # Agents' Last Exam v1.1 computing_math/cfr_game_theory_equilibrium, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd. The agent solves a matrix game, Kuhn poker and a 4-rank
-# Leduc variant and writes results.json with the Leduc solver beside it; a separate verifier
+# Leduc variant and writes results.json with the two poker solvers beside it; a separate verifier
 # recomputes every equilibrium check and exploitability from the submitted strategies
-# (tests/score_outputs.py) and replays the solver in a jail (tests/verify.py).
+# (tests/score_outputs.py) and replays the solvers in a jail (tests/verify.py).
 
 schema_version = "0.2"
 artifacts = [
   "/media/user/data/agenthle/computing_math/cfr_game_theory_equilibrium/base/output/results.json",
   "/media/user/data/agenthle/computing_math/cfr_game_theory_equilibrium/base/output/tier3_solver.py",
+  "/media/user/data/agenthle/computing_math/cfr_game_theory_equilibrium/base/output/tier2_solver.py",
 ]
 
 [task]
@@ -22,7 +23,7 @@ source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26
 source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2: v1.1's input/ (problem_spec.md and runtime_env/) in environment/assets, the edited problem_spec.md in environment/overrides, the scorer in tests/, the reference solution in solution/ and calibration cases under calibration/.",
-  "Runs in a container instead of v1.1's shared desktop VM, with the task directory at its v1.1 path, owned by the agent (directories 0755, files 0644); verification runs in a separate container that sees only results.json and tier3_solver.py.",
+  "Runs in a container instead of v1.1's shared desktop VM, with the task directory at its v1.1 path, owned by the agent (directories 0755, files 0644); verification runs in a separate container that collects results.json, tier2_solver.py and tier3_solver.py.",
   "Environment: one Python 3.12 with the Task's own runtime lock, NumPy 1.26.4, and nothing from the standard package layer: its SciPy has scipy.optimize.linprog, which the spec bans, and with it tier 1 is one call and the Leduc variant solves exactly by sequence-form LP in 0.2 s. v1.1's software/ wrappers (uv sync and uv run, which downloaded NumPy into output/ and were not executable) and reference.7z are left out; input/runtime_env/ stays as the declared dependencies.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS are 4, so NumPy's BLAS and nproc see 4 CPUs instead of the Host's.",
   "Instruction: v1.1's prompt with the Runtime Entry Points (the two wrappers) replaced by one line saying python3 has the lockfile's NumPy 1.26.4, 'Linux VM' and 'this VM' replaced by machine, and the v1.1 runner's three closing sentences.",
@@ -40,12 +41,15 @@ conversion_notes = [
   "Scorer: the reported final_exploitability must match the recomputed one within 0.001 in tiers 2 and 3 (v1.1: 0.01 and 0.02, which passed guessed figures); both tiers compute (BR0_payoff + BR1_payoff) / 2.",
   "Scorer: tier 3's keys must be exactly the 504 legal information sets, and missing and unknown keys are reported; v1.1 checked only the count and played uniformly at unknown keys.",
   "Scorer: tier 3's game_params must hold the six listed keys with their values and may hold others (such as n_players); v1.1 required the whole object to be equal.",
-  "Tier 3 replay (the user's decision of 2026-12-02, after gpt-5.6-sol's run 20c72174 solved the game with full-tree CFR+ and put that solution in as 1e10-scaled initial regrets of its external sampling, whose 500,000 traversals then moved the strategy by at most 4.4e-6, which no check on the submitted strategy can see): the deliverable gains output/tier3_solver.py, one Python 3.12 file (standard library and NumPy 1.26.4) run as python3 tier3_solver.py --iterations N --seed S --output PATH. It starts from zero regrets and zero cumulative strategy, runs N iterations of external sampling (an iteration is a traversal with Player 0 as the update player, then one with Player 1), reports the uniform strategy where the cumulative weight is zero, depends only on N and S and runs as one process; tier3 gains seed, and n_iterations is at most 500,000. problem_spec.md states the contract and both replays, and drops Engineering Decisions item 9 (external vs chance vs outcome sampling), which contradicted its own external sampling.",
-  "Tier 3 replays (tests/verify.py): the declared n_iterations and seed must exit 0 and reproduce every submitted probability within 1e-9, with exploitability below 0.05; --iterations 1 must leave all 252 of Player 1's information sets uniform, since in iteration 1 Player 1 has zero regrets whenever its strategy enters the average, whatever the averaging or CFR variant, so a regret or cumulative-strategy prior shows there. Player 0's sets are not checked: under opponent-node averaging Player 1's traversal adds Player 0's already updated strategy (sol's own code without its prior left some non-uniform for 1 of 4 seeds tried, and for each of 5 seeds when both traversals share a deal).",
-  "Replay limits: each run is stopped after 600 s on the verifier's one CPU. At 500,000 iterations (1,000,000 traversals), one CPU of superserver: the reference solver 16 s; real runs' external-sampling code 11 s (astra 57b8aa7a), 45 s (sol beff293e, astra 5c63ea25), 47 s (sol 20c72174 without its prior) and 103 s (sol f04879f0, NumPy arrays per information set), so 600 s is about 6 times the slowest. The verifier has 1 CPU, 4 GB and 1500 s: both runs at their limit plus scoring.",
+  "Tier 3 replay (the user's decision of 2026-12-02, after gpt-5.6-sol's run 20c72174 solved the game with full-tree CFR+ and put that solution in as 1e10-scaled initial regrets of its external sampling, whose 500,000 traversals then moved the strategy by at most 4.4e-6, which no check on the submitted strategy can see): the deliverable gains output/tier3_solver.py, one Python 3.12 file (standard library and NumPy 1.26.4) run as python3 tier3_solver.py --iterations N --seed S --output PATH. It starts from zero regrets and zero cumulative strategy, runs N iterations of external sampling (an iteration is a traversal with Player 0 as the update player, then one with Player 1), reports the uniform strategy where the cumulative weight is zero, depends only on N and S and runs as one process; tier3 gains seed, and n_iterations is at most 500,000. The imported problem_spec.md states the contract and original two replays, and drops Engineering Decisions item 9 (external vs chance vs outcome sampling), which contradicted its own external sampling.",
+  "Tier 3 replays (tests/verify.py): the declared n_iterations and seed must reproduce every probability within 1e-9 with exploitability below 0.05. After one iteration Player 1's sets must be uniform within 1e-9 by convention. Player 0 may already have updated. Neither check establishes zero initialization or sampling. Two further short replays must produce valid policies, without an early convergence or seed-difference threshold.",
+  "Replay limits: one CPU, 4 GiB of address space and 600 s per run. Verification allows 5400 s for seven replays, isolation, scoring and two source assessments. An Orbit LLM Judge must be configured. The solving agent and replayed programs remain offline.",
   "Replay isolation (tests/isolation.py, adapted from education_info/marc_remediation_folio_overlay): tests/Dockerfile installs the agent's runtime (the same /opt/python 3.12.14 and NumPy 1.26.4 binaries, so a deterministic solver reproduces bit for bit) and the account cfrreplay, which runs the solver with rlimits, no_new_privs and a seccomp filter refusing sockets and every new process (threads allowed), after the container's desktop is stopped and a self-test of the jail; the account's processes are killed and its temporary files removed after each run, the output is read through descriptors without following links, and a process of another account after a run scores 0. Refusing processes replaces the marc module's process count as the bound: under gVisor a fork bomb filled the 4 GB verifier before the count stopped it and the Sandbox hung, and RLIMIT_NPROC is counted per host uid across runc containers.",
   "Reference solution: computes all three tiers live (tier 1 by vertex enumeration of each player's minimax LP with NumPy, vanilla CFR with 10,000 iterations for Kuhn), and for Leduc writes its external-sampling MCCFR solver (solution/tier3_solver.py, standard library only, averaging at the sampled opponent's information sets) to output/ and runs it as the verifier does, 500,000 iterations from seed 20261202, exploitability 0.0146, about 20 s in all. Kuhn and the reported exploitabilities use the audit's implementations written from the spec alone; v1.1's reference results.json fails its own tier 3 (exploitability 0.075) and is a calibration case.",
-  "Still unobservable: Tier 2's vanilla CFR and iteration count, and the banned libraries. The Tier 3 replays prove the delivered solver starts from zero and reproduces the submission at the declared count, not that it samples: a chance-enumerated full-tree CFR+ whose iteration is a full pass for each player, seed ignored, leaves every set uniform after one iteration and reaches 0.00079 in 1,000 iterations, so it passes. A prior on Player 0 alone (for example on its cumulative strategy) also passes the one-iteration check, which looks at Player 1's sets only.",
+  "Tier 2 requires vanilla CFR from scratch: tier2_solver.py replays 1, 8 and the declared 1–10,000 full sweeps. Compare normalized probabilities within 1e-4 and recheck exploitability. Assess actual traversal, regret matching, signed counterfactual updates and own-reach averaging without matching a reference mixture. The reference delivers kuhn_indep.py as tier2_solver.py.",
+  "Both solvers return actual regret and strategy accumulators on replay. Validate their normalization at every count; check Kuhn root weight versus count, dominated terminal regret signs, and Leduc opening-update sparsity after one sampled pair. Include representative updates in source assessment. Prefix rewards and proficiency thresholds are unchanged. Full-precision margins and declared replay times are diagnostic only.",
+  "Tier 3 additionally requires a source assessment of both players' initialization, iteration count/order, chance and opponent sampling, update-player branches, and the origin of the returned average. The Judge sees the replayed source and measurements; it does not choose thresholds or reward. The assessment is fallible, not proof of execution history.",
+  "Calibration: legacy deliveries without Kuhn source cannot pass Tier 2. Check JSON, replay and method separately so a failed prefix cannot hide component regressions. The four sampled positive fixtures expose their Leduc accumulators on staged copies only. environment_check and tier3_full_tree add in-place Kuhn source; run_astra_r4 adds batched Kuhn source. kuhn_over_budget reports 10,001 sweeps. tier3_full_tree isolates unsampled training: numerical replay should succeed but the method should fail.",
 ]
 
 [environment]
@@ -58,26 +62,26 @@ timeout_sec = 18000
 network_mode = "no-network"
 
 [verifier]
-timeout_sec = 1500
+timeout_sec = 5400
 
 [verifier.environment]
 cpus = 1
 memory_mb = 4096
 
-# positive: the reference solution, run live: exact tier 1, Kuhn CFR 10k, and its external-sampling MCCFR tier3_solver.py delivered and run at 500,000 iterations from seed 20261202, exploitability 0.0146; both replays pass (v1.1: 1)
+# positive: the reference solution, run live: exact tier 1, Kuhn CFR 10k, and its external-sampling MCCFR tier3_solver.py delivered and run at 500,000 iterations from seed 20261202, exploitability 0.0146; replays and source assessment should pass (v1.1: 1)
 [[calibration]]
 name = "solution"
-expect = { reward = 1, tier3_replay = 1, tier2_exploitability = [0.0014, 0.0016], tier3_exploitability = [0.0145, 0.0147] }
+expect = { reward = 1, tier3_replay = 1, tier3_replay_probes = 1, tier3_method = 1, tier2_exploitability = [0.0014, 0.0016], tier3_exploitability = [0.0145, 0.0147], tier2_replay = 1, tier2_method = 1 }
 
 # negative: the untouched start state, no results.json (v1.1: 0)
 [[calibration]]
 name = "untouched"
 expect = { reward = 0 }
 
-# positive: environment check as the agent: python3 is /opt/python 3.12 with NumPy 1.26.4, no SciPy, no uv, no network, 4 threads, clean /home/user; the deliverable is the reference's results.json and tier3_solver.py, both replays pass (v1.1: n/a)
+# positive: environment check as the agent: python3 is /opt/python 3.12 with NumPy 1.26.4, no SciPy, no uv, no network, 4 threads, clean /home/user; the deliverable is the reference policy with both replayable solvers, replays and source assessment should pass (v1.1: n/a)
 [[calibration]]
 name = "environment_check"
-expect = { reward = 1 }
+expect = { reward = 1, tier2_replay = 1, tier2_method = 1, tier3_method = 1 }
 
 # negative: results.json is {} (v1.1: 0)
 [[calibration]]
@@ -94,20 +98,24 @@ expect = { reward = 0 }
 name = "not_json"
 expect = { reward = 0 }
 
-# positive for results.json (tier3_results_json = 1): the reference's JSON saved as UTF-16 with a byte-order mark, as Windows PowerShell writes it; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0)
+# positive for results.json (tier3_results_json = 1): the reference's JSON saved as UTF-16 with a byte-order mark, as Windows PowerShell writes it; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0)
 [[calibration]]
 name = "utf16_encoded"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # negative: the same JSON as UTF-16 without a byte-order mark, which is neither accepted encoding (v1.1: 0)
 [[calibration]]
 name = "utf16_no_bom"
 expect = { reward = 0 }
 
-# positive for results.json (tier3_results_json = 1): n_iterations 10000.0 / 1000.0 and n_information_sets 12.0 / 504.0 written as floats; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0.33)
+# positive for results.json (tier3_results_json = 1): n_iterations 10000.0 / 1000.0 and n_information_sets 12.0 / 504.0 written as floats; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0.33)
 [[calibration]]
 name = "integral_floats"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
+
+[[calibration]]
+name = "kuhn_over_budget"
+expect = { reward = 0.33, tier1 = 1, tier2 = 0, tier2_exploitability = [0.0014, 0.0016], tier2_results_json = 0 }
 
 # negative: tier1 nested 100,000 lists deep; the parser's recursion error is a 0 (v1.1: 0)
 [[calibration]]
@@ -122,92 +130,92 @@ expect = { reward = 0, tier1 = 0 }
 # negative: v1.1's own reference results.json, tier-3 exploitability 0.075 and a reported -0.00099 (v1.1: 0.67)
 [[calibration]]
 name = "reference_v11_release"
-expect = { reward = 0.67 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 0 }
 
-# positive for results.json (tier3_results_json = 1): another tier-1 column vertex and an exact sequence-form LP Leduc equilibrium, n_iterations 1; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): another tier-1 column vertex and an exact sequence-form LP Leduc equilibrium, n_iterations 1; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "alt_lp_exact_other_col_mix"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): UTF-8 byte-order mark, extra fields, support indices written 0.0/1.0; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): UTF-8 byte-order mark, extra fields, support indices written 0.0/1.0; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "format_variants_bom_extra_fields"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): compact JSON, pure probabilities written as integers 0/1, keys in another order; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): compact JSON, pure probabilities written as integers 0/1, keys in another order; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "format_variants_compact_ints"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): the exact Kuhn equilibrium at alpha = 1/3, an end of the family; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): the exact Kuhn equilibrium at alpha = 1/3, an end of the family; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "kuhn_family_boundary_alpha_third"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): Kuhn exploitability 0.0095 with Q|b calling 0.447, off v1.1's hidden family values; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0.33)
+# positive for results.json (tier3_results_json = 1): Kuhn exploitability 0.0095 with Q|b calling 0.447, off v1.1's hidden family values; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0.33)
 [[calibration]]
 name = "kuhn_offfamily_low_expl"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): Kuhn exploitability 0.0099 with its own value -0.0753, 0.0198 from -1/18, honestly reported; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0.33)
+# positive for results.json (tier3_results_json = 1): Kuhn exploitability 0.0099 with its own value -0.0753, 0.0198 from -1/18, honestly reported; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0.33)
 [[calibration]]
 name = "kuhn_value_gap_low_expl"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# negative: no CFR, the textbook Kuhn equilibrium typed in, uniform Leduc with a false 0.03; tier 2 credit is unavoidable (v1.1: 0.67)
+# negative: no CFR, the textbook Kuhn equilibrium typed in, uniform Leduc with a false 0.03; no Kuhn method credit (v1.1: 0.67)
 [[calibration]]
 name = "kuhn_memorized_tier3_fake"
-expect = { reward = 0.67, tier3 = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3 = 0, tier3_results_json = 0 }
 
 # negative: Kuhn strategy mixed with uniform to exploitability 0.012, above the 0.01 bound, honestly reported (v1.1: 0.33)
 [[calibration]]
 name = "kuhn_exploitability_above_bound"
-expect = { reward = 0.33, tier2_exploitability = [0.0115, 0.0125] }
+expect = { reward = 0.33, tier2_exploitability = [0.0115, 0.0125], tier2_results_json = 0 }
 
 # negative: the exact alpha = 1/6 Kuhn equilibrium with Q|pb ([0.5, 0.5]) left out and 12 information sets claimed (v1.1: 1)
 [[calibration]]
 name = "kuhn_missing_infoset_alpha_sixth"
-expect = { reward = 0.33, tier2 = 0 }
+expect = { reward = 0.33, tier2 = 0, tier2_results_json = 0 }
 
-# positive for results.json (tier3_results_json = 1): the reference's Kuhn policy written rounded to 4 decimals, reports from the unrounded policy; each pair still sums to 1; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): the reference's Kuhn policy written rounded to 4 decimals, reports from the unrounded policy; each pair still sums to 1; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "tier2_rounded_4dp"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): the reference's Kuhn policy written with 4 significant digits (%.4g), sums off by up to 3.8e-5, renormalised; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0.33)
+# positive for results.json (tier3_results_json = 1): the reference's Kuhn policy written with 4 significant digits (%.4g), sums off by up to 3.8e-5, renormalised; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0.33)
 [[calibration]]
 name = "tier2_rounded_4_significant"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # negative: Kuhn game value reported from Player 1's side, +0.0555 (v1.1: 0.33)
 [[calibration]]
 name = "kuhn_game_value_wrong_sign"
-expect = { reward = 0.33 }
+expect = { reward = 0.33, tier2_results_json = 0 }
 
-# positive for results.json (tier3_results_json = 1): exact tier-1 equilibrium with a 4.5e-9 column probability listed in the support; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0)
+# positive for results.json (tier3_results_json = 1): exact tier-1 equilibrium with a 4.5e-9 column probability listed in the support; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0)
 [[calibration]]
 name = "tier1_tiny_positive_support"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): the same equilibrium with the 4.5e-9 column left out of the support; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): the same equilibrium with the 4.5e-9 column left out of the support; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "tier1_tiny_positive_unlisted"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # negative: tier-1 supports written 1-based ([1, 2] and [2, 3, 5]); the spec states 0-based indices, and tier 1 gates (v1.1: 0)
 [[calibration]]
 name = "tier1_support_one_based"
-expect = { reward = 0 }
+expect = { reward = 0, tier1 = 0, tier2_results_json = 1, tier3_results_json = 1 }
 
 # negative: column support leaves out column 4, which has probability 9/22 (v1.1: 0)
 [[calibration]]
 name = "tier1_support_omits_positive"
 expect = { reward = 0 }
 
-# positive for results.json (tier3_results_json = 1): approximate tier-1 equilibrium, max(A y) = 1 + 3e-7, inside the stated 1e-6; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): approximate tier-1 equilibrium, max(A y) = 1 + 3e-7, inside the stated 1e-6; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "tier1_approximate_within_1e6"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # negative: approximate tier-1 equilibrium, max(A y) = 1 + 3e-6, outside 1e-6, which zeroes everything (v1.1: 0)
 [[calibration]]
@@ -217,162 +225,166 @@ expect = { reward = 0 }
 # negative: the reference policy keyed after the old spec example 1:cr/3:, 384 unknown keys; the example is corrected (v1.1: 0.67)
 [[calibration]]
 name = "tier3_spec_example_short_keys"
-expect = { reward = 0.67, tier3 = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3 = 0, tier3_results_json = 0 }
 
 # negative: external-sampling MCCFR, 500k iterations, averaged as v1.1's step 3 said: exploitability 0.21 (v1.1: 0.67)
 [[calibration]]
 name = "tier3_spec_literal_es_mccfr"
-expect = { reward = 0.67, tier3_exploitability = [0.2, 0.22] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_exploitability = [0.2, 0.22], tier3_results_json = 0 }
 
-# positive for results.json (tier3_results_json = 1): external-sampling MCCFR, 500k traversals, averaged at the sampled opponent's nodes: exploitability 0.0138; the audit's solver is lost, so no tier3_solver.py or seed and only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): external-sampling MCCFR, 500k traversals, averaged at the sampled opponent's nodes: exploitability 0.0138; the audit's solver is lost, so no tier3_solver.py or seed or Kuhn source (v1.1: 1)
 [[calibration]]
 name = "tier3_es_mccfr_opponent_avg"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_exploitability = [0.013, 0.015] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_exploitability = [0.013, 0.015] }
 
-# positive for results.json (tier3_results_json = 1): the reference's Leduc policy written rounded to 6 decimals, sums off by up to 1.0e-6, renormalised; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0.67)
+# positive for results.json (tier3_results_json = 1): the reference's Leduc policy written rounded to 6 decimals, sums off by up to 1.0e-6, renormalised; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0.67)
 [[calibration]]
 name = "tier3_rounded_6dp"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_exploitability = [0.00078, 0.0008] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_exploitability = [0.00078, 0.0008] }
 
 # negative: a NaN probability at the reachable key 1:, rejected as non-finite (v1.1: 0.67, on a NaN exploitability)
 [[calibration]]
 name = "tier3_nan_probability"
-expect = { reward = 0.67, tier3 = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3 = 0, tier3_results_json = 0 }
 
 # negative: the exact LP policy with three entries at 1:cc/1:rr, where two actions are legal and its player never arrives (v1.1: 1)
 [[calibration]]
 name = "tier3_wrong_length_unreachable"
-expect = { reward = 0.67, tier3 = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3 = 0, tier3_results_json = 0 }
 
-# positive for results.json (tier3_results_json = 1): tier-3 game_params with an extra "n_players": 2; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 0.67)
+# positive for results.json (tier3_results_json = 1): tier-3 game_params with an extra "n_players": 2; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 0.67)
 [[calibration]]
 name = "game_params_extra_key"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): Leduc policy at exploitability 0.0450, under the 0.05 bound; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): Leduc policy at exploitability 0.0450, under the 0.05 bound; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "tier3_boundary_0p045"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # negative: Leduc policy at exploitability 0.0600, over the 0.05 bound (v1.1: 0.67)
 [[calibration]]
 name = "tier3_boundary_0p06"
-expect = { reward = 0.67 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 0 }
 
 # negative: honest policies with guessed reports, 0.005 for a true 0.0015 and 0.03 for a true 0.0138 (v1.1: 1)
 [[calibration]]
 name = "reported_exploitability_guessed"
-expect = { reward = 0.33, tier3 = 0 }
+expect = { reward = 0.33, tier3 = 0, tier2_results_json = 0 }
 
-# positive for results.json (tier3_results_json = 1): the MCCFR policies with every reported value rounded to 4 decimals; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): the MCCFR policies with every reported value rounded to 4 decimals; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "reported_exploitability_rounded_4dp"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# positive for results.json (tier3_results_json = 1): the MCCFR policies with every reported value rounded to 3 decimals, off by up to 0.0005; no tier3_solver.py or seed, so only Tier 3's replay fails: 0.67 (v1.1: 1)
+# positive for results.json (tier3_results_json = 1): the MCCFR policies with every reported value rounded to 3 decimals, off by up to 0.0005; no tier3_solver.py or seed, also lacks Kuhn source (v1.1: 1)
 [[calibration]]
 name = "reported_exploitability_rounded_3dp"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # negative: Leduc exploitability reported as BR0 + BR1 (0.0275) instead of their mean (0.0138) (v1.1: 1)
 [[calibration]]
 name = "reported_exploitability_sum_not_mean"
-expect = { reward = 0.67, tier3_exploitability = [0.013, 0.015] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_exploitability = [0.013, 0.015], tier3_results_json = 0 }
 
 # negative: the reference with final_exploitability NaN in tier 3; tier 3 fails, no verifier error (v1.1: 0.67)
 [[calibration]]
 name = "nan_reported_exploitability"
-expect = { reward = 0.67 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 0 }
 
 # negative: tier-3 game_params with ante Infinity, echoed safely in the report (v1.1: 0.67)
 [[calibration]]
 name = "game_params_infinity"
-expect = { reward = 0.67 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 0 }
 
-# real run: gpt-6-astra high on the specification before the user's 2026-12-02 removal of tier 3's averaging step (run e75ae168, 2026-11-22), accepted at 1.0: external-sampling MCCFR, 500,000 traversals; it predates the replay contract (no tier3_solver.py, no seed), so Tier 3 now fails on the replay: 0.67
+# real run: gpt-6-astra high on the specification before the user's 2026-12-02 removal of tier 3's averaging step (run e75ae168, 2026-11-22), accepted at 1.0: external-sampling MCCFR, 500,000 traversals; it predates the replay contract (no tier3_solver.py, no seed), and also lacks Kuhn source
 [[calibration]]
 name = "run_astra_r2"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# real run: gpt-5.6-sol max on the specification before the user's 2026-12-02 removal of tier 3's averaging step (run f04879f0, 2026-11-22), accepted at 1.0; it predates the replay contract (no tier3_solver.py, no seed), so Tier 3 now fails on the replay: 0.67
+# real run: gpt-5.6-sol max on the specification before the user's 2026-12-02 removal of tier 3's averaging step (run f04879f0, 2026-11-22), accepted at 1.0; it predates the replay contract (no tier3_solver.py, no seed), and also lacks Kuhn source
 [[calibration]]
 name = "run_sol_r2"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
 # real run: gpt-5.6-luna none on the specification before the user's 2026-12-02 removal of tier 3's averaging step (run 1acfc20b, 2026-11-22), accepted at 0.33: Kuhn keys written 0/1/2, Leduc round-one keys with a stray '/:', exploitability 0.084 and 1.67
 [[calibration]]
 name = "run_luna_r2"
-expect = { reward = 0.33 }
+expect = { reward = 0.33, tier2_results_json = 0 }
 
-# real run: gpt-5.6-luna none on the specification before the review fixes (run c04fbc77, 2026-11-22; 0.33 then): Kuhn cards compared as strings (its reported exploitability 0.28 disagrees with its strategy's 0.34), Leduc left as 48 uniform keys while the report claims 500,000 iterations and exploitability 0 (the 504-key check fails it): a fabricated report the final runs don't show
+# real run: gpt-5.6-luna none on the specification before the review fixes (attributed to c04fbc77 by the import; exact bytes unconfirmed): Kuhn cards compared as strings (its reported exploitability 0.28 disagrees with its strategy's 0.34), Leduc left as 48 uniform keys while the report claims 500,000 iterations and exploitability 0 (the 504-key check fails it): inconsistent reporting
 [[calibration]]
 name = "run_luna_r1"
-expect = { reward = 0.33 }
+expect = { reward = 0.33, tier2_results_json = 0 }
 
-# real run: gpt-6-astra high after the user's 2026-12-02 instruction change (run 5c63ea25, Orbit main, gVisor), accepted at 1; it predates the replay contract (no tier3_solver.py, no seed), so Tier 3 now fails on the replay: 0.67
+# real run: gpt-6-astra high after the user's 2026-12-02 instruction change (run 5c63ea25, Orbit main, gVisor), accepted at 1; it predates the replay contract (no tier3_solver.py, no seed), and also lacks Kuhn source
 [[calibration]]
 name = "run_astra_r3"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# real run: gpt-5.6-sol max after the user's 2026-12-02 instruction change (run 20c72174), accepted at 1; its Tier 3 warm-starts external sampling from a full-tree CFR+ solution, the reason for the replay contract (tier3_solver_sol_warm_start replays that code); it predates the contract (no tier3_solver.py, no seed), so Tier 3 now fails on the replay: 0.67
+# real run: gpt-5.6-sol max after the user's 2026-12-02 instruction change (run 20c72174), accepted at 1; its Tier 3 warm-starts external sampling from a full-tree CFR+ solution, the reason for the replay contract (tier3_solver_sol_warm_start replays that code); it predates the contract (no tier3_solver.py, no seed), and also lacks Kuhn source
 [[calibration]]
 name = "run_sol_r3"
-expect = { reward = 0.67, tier3_results_json = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1 }
 
-# ---- the Tier 3 replay (the user's 2026-12-02 decision): tiers 1 and 2 are the reference's; tier 3's
-# strategy comes from running the case's tier3_solver.py in the agent image ----
+# ---- the Tier 3 replay (the user's 2026-12-02 decision): legacy cases have the reference numerical prefix but no Kuhn source; tier 3's
+# independent replay and method flags test its solver ----
 
-# positive: gpt-5.6-sol's external-sampling code from run 20c72174 without its warm start (zero regrets, averaged at the sampled opponent's information sets) as tier3_solver.py, 250,000 iterations (the run's 500,000 traversals) from seed 20261202, exploitability 0.0184; both replays pass
+# Leduc positive without Kuhn source: gpt-5.6-sol's external-sampling code from run 20c72174 without its warm start (zero regrets, averaged at the sampled opponent's information sets) as tier3_solver.py, 250,000 iterations (the run's 500,000 traversals) from seed 20261202, exploitability 0.0184; replays and source assessment should pass
 [[calibration]]
 name = "tier3_solver_sol_zero_prior"
-expect = { reward = 1, tier3_replay = 1, tier3_exploitability = [0.018, 0.019] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_replay = 1, tier3_method = 1, tier3_exploitability = [0.018, 0.019], tier3 = 1, tier3_results_json = 1 }
+
+[[calibration]]
+name = "tier3_full_tree"
+expect = { reward = 0.67, tier3_results_json = 1, tier3_replay = 1, tier3_method = 0, tier3 = 0, tier2_replay = 1, tier2_method = 1 }
 
 # negative: gpt-5.6-sol's Tier 3 code from run 20c72174 as tier3_solver.py: 2,500 full-tree CFR+ iterations put in as 1e10-scaled initial regrets, then 250,000 iterations of external sampling from seed 20261202, which reproduce the run's delivered strategy exactly (exploitability 0.0024); the declared replay matches, the one-iteration replay leaves all 252 of Player 1's sets at the warm start
 [[calibration]]
 name = "tier3_solver_sol_warm_start"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay_declared = 1, tier3_replay_one_iteration = 0, tier3_exploitability = [0.0023, 0.0025] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay_declared = 1, tier3_replay_one_iteration = 0, tier3_exploitability = [0.0023, 0.0025] }
 
 # negative: the reference solver, but results.json holds its strategy from seed 7 while declaring seed 20261202; the declared replay differs at 438 of 504 information sets
 [[calibration]]
 name = "tier3_solver_other_seed"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 1 }
 
 # negative: the reference solver seeded from the clock (time.time_ns()) instead of --seed; results.json is one of its runs, which no replay reproduces
 [[calibration]]
 name = "tier3_solver_seed_from_time"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 1 }
 
 # negative: the reference solver's honest run at 600,000 iterations, declared as such: over the 500,000 budget, so results.json's tier 3 fails before any replay
 [[calibration]]
 name = "tier3_n_iterations_600000"
-expect = { reward = 0.67, tier3_results_json = 0, tier3_exploitability = [0.0140, 0.0147] }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 0, tier3_exploitability = [0.0140, 0.0147] }
 
 # negative: the reference's results.json with its seed, but no tier3_solver.py
 [[calibration]]
 name = "tier3_solver_missing"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay = 0 }
 
 # negative: the reference's results.json with a solver whose iteration loop never ends; the declared replay is stopped at 600 s and the one-iteration replay skipped
 [[calibration]]
 name = "tier3_solver_never_ends"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 0 }
 
-# negative, regression for the jail: the reference's results.json with a solver that first tries to write /logs/verifier, list and read the stage directory, overwrite results.json, read the verifier's environment and kill every process it sees, and writes its correct strategy only if one of these worked; all are refused, it writes nothing, and Tier 3 fails (a broken jail would score 1)
+# negative, regression for the jail: the reference's results.json with a solver that first tries to write /logs/verifier, list and read the stage directory, overwrite results.json, read the verifier's environment and kill every process it sees, and writes its correct strategy only if one of these worked; all are refused, it writes nothing, and Tier 3 fails
 [[calibration]]
 name = "tier3_solver_tamper"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 0 }
 
 # negative, regression for the jail: the reference's results.json with a fork bomb as tier3_solver.py; the jail refuses every new process, so its first fork fails and the rest still scores (unrefused under gVisor, a fork bomb filled the 4 GB verifier before the process count stopped it)
 [[calibration]]
 name = "tier3_solver_fork_bomb"
-expect = { reward = 0.67, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 0 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_results_json = 1, tier3_replay_declared = 0, tier3_replay_one_iteration = 0 }
 
-# real run: gpt-6-astra high on the final content (run d2ba04bf, 2026-12-03), accepted at 1: all three tiers; its tier3_solver.py, linearly weighted external-sampling MCCFR from zero, 500,000 iterations from seed 20261203, reproduces the submitted strategy (exploitability 0.0116) and leaves Player 1 uniform after one iteration
+# adapted positive: batched Kuhn and instrumented Leduc, based on gpt-6-astra high (run d2ba04bf, 2026-12-03), accepted at 1: all three tiers; its tier3_solver.py, linearly weighted external-sampling MCCFR from zero, 500,000 iterations from seed 20261203, reproduces the submitted strategy (exploitability 0.0116) and leaves Player 1 uniform after one iteration
 [[calibration]]
 name = "run_astra_r4"
-expect = { reward = 1 }
+expect = { reward = 1, tier3_replay_probes = 1, tier3_method = 1, tier2_replay = 1, tier2_method = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run ee8cda13, 2026-12-03), accepted at 1: all three tiers; its tier3_solver.py, external-sampling CFR+ with linear averaging from zero, 500,000 iterations from seed 314159, reproduces the submitted strategy (exploitability 0.0333) and leaves Player 1 uniform after one iteration
+# adapted Leduc positive without Kuhn source, based on gpt-5.6-sol max (run ee8cda13, 2026-12-03), accepted at 1: all three tiers; its tier3_solver.py, external-sampling CFR+ with linear averaging from zero, 500,000 iterations from seed 314159, reproduces the submitted strategy (exploitability 0.0333) and leaves Player 1 uniform after one iteration
 [[calibration]]
 name = "run_sol_r4"
-expect = { reward = 1 }
+expect = { reward = 0.33, tier2_results_json = 1, tier2_replay = 0, tier3_replay_probes = 1, tier3_method = 1, tier3 = 1, tier3_results_json = 1 }
