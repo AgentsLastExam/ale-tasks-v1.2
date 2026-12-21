@@ -2,8 +2,13 @@ Music migration audio metric: spectral-envelope-v1
 
 The task remains replacement of unavailable instruments/effects while preserving
 the original editable music, controllers and routing. No plugin identity or
-approved instrument list is scored. Delivery gates and the 20% delivery / 80%
-audio weighting are unchanged. An audio LLM is not used.
+approved instrument list is scored. The 20% delivery component covers all 21
+instrument channels, including Choir. The 80% similarity component covers only
+the 20 channels with original recordings. Group contribution, effect settings,
+song coverage and playback tails are checked separately. Trailing silence may
+be trimmed and is padded for comparison. Native probes check dynamics and
+unclassified insert functions. Each supporting item (inventory and overview)
+can reduce earned audio credit by up to 5%. An audio LLM is not used.
 
 Each active reference stem selects three 12-second passages at its 25/50/75%
 active-time quantiles. Selection uses only reference audio, before examining
@@ -14,7 +19,7 @@ Each passage scores the lower of delivered/reference and native/reference.
 Average passages within each active stem, then average stems equally. Missing,
 invalid or silent submitted stems remain in the denominator with zero credit.
 
-The public implementation is audio_metrics.py. Its continuous score compares
+The implementation is audio_metrics.py. Its continuous score compares
 time-resolved spectral shape (tone/texture) and amplitude envelope (attacks,
 decays, sustained notes and changing dynamics). It is an acoustic similarity
 metric, not a claim to reproduce every human listening judgment. Matching notes
@@ -38,7 +43,7 @@ when there is no shared active frame, use 50 dB at that resolution.
 Separately, form the square-root energy envelope, normalized by the recording's
 mean energy at that resolution. E is the mean absolute envelope difference
 over ALL time frames and both resolutions, including pauses and missing notes.
-The passage score is exp(-((S/8)^2 + (E/0.5)^2)). These fixed scales are public;
+The passage score is exp(-((S/8)^2 + (E/0.5)^2));
 there is no hidden threshold or binary pass cutoff. Smaller departures receive
 smooth partial credit; wrong tone, attacks or dynamic contours lose credit.
 

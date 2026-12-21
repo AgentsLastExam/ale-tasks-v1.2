@@ -1,15 +1,7 @@
-"""rebuild: does available_plugins.txt inventory the installed plugins and sound libraries?
-
-v1.1 accepted any non-empty file. An inventory passes when it names every installed LV2, LADSPA
-and VST plugin, each by its name, its URI or id, or (LV2) its bundle directory, and at least one
-installed sound library by its file name, with or without the extension; case is ignored. Every
-way of listing plugins (lv2ls, Ardour's plugin list, the LV2 directories) names all of them; the
-sound libraries lie in several directories, one of them inside MuseScore's installation, so one
-named library shows that they were looked for. Example: the three model runs' inventories pass
-(one names FluidR3_GM.sf2 only); "x", or a list of the plugins a migration used, does not.
-"""
+"""Measure plugin and distinct sound-library coverage independently of project integrity."""
 
 from pathlib import Path
+import re
 
 import native
 
@@ -39,15 +31,28 @@ def installed_plugins() -> list:
 
 def check(path: Path) -> dict:
     text = path.read_text(errors="replace").casefold()
+    plugins = installed_plugins()
     unnamed = [
-        plugin["name"] for plugin in installed_plugins()
+        plugin["name"] for plugin in plugins
         if not any(token and token.casefold() in text
                    for token in (plugin["name"], plugin["id"], plugin["bundle"]))
     ]
-    libraries = sorted(
-        name for name in native.installed_libraries()
-        if Path(name).suffix.casefold() in LIBRARY_SUFFIXES
-        and (name.casefold() in text or Path(name).stem.casefold() in text)
-    )
-    return {"passed": not unnamed and bool(libraries), "unnamed_plugins": unnamed,
-            "named_libraries": libraries}
+    installed = {name: target for name, target in native.installed_libraries().items()
+                 if Path(name).suffix.casefold() in LIBRARY_SUFFIXES}
+    libraries = []
+    for name in sorted(installed):
+        stem = Path(name).stem.casefold()
+        targets = {target for alias, target in installed.items() if Path(alias).stem.casefold() == stem}
+        if name.casefold() in text or (len(targets) == 1 and re.search(
+                r"(?<![\w.-])" + re.escape(stem) + r"(?![\w.-])", text)):
+            libraries.append(name)
+    distinct = set(installed.values())
+    if not distinct:
+        raise RuntimeError("The verifier's sound libraries are unavailable")
+    unlisted = distinct - {installed[name] for name in libraries}
+    plugin_fraction = 1 - len(unnamed) / len(plugins)
+    library_fraction = 1 - len(unlisted) / len(distinct)
+    return {"passed": not unnamed and not unlisted, "unnamed_plugins": unnamed,
+            "plugin_fraction": plugin_fraction, "library_fraction": library_fraction,
+            "score": (plugin_fraction + library_fraction) / 2,
+            "named_libraries": libraries, "unlisted_libraries": sorted(path.name for path in unlisted)}

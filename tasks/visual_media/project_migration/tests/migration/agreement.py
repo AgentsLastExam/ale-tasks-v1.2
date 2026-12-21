@@ -25,29 +25,25 @@ def envelopes(path, seconds):
     stereo file also "mid", "left", "right"}; plus the channel count."""
     with sf.SoundFile(path) as stream:
         rate, channels = stream.samplerate, stream.channels
-        frame = max(1, round(rate * FRAME))
-        frames = int(seconds * rate) // frame
+        frames = int(np.ceil(seconds / FRAME))
+        edges = np.rint(np.arange(frames + 1) * FRAME * rate).astype(int)
         names = ["power"] + (["mid", "left", "right"] if channels == 2 else [])
         result = {name: np.zeros(frames) for name in names}
         done = 0
         per_block = max(1, round(BLOCK_SECONDS / FRAME))
-        while done < frames:
+        while done < frames and stream.tell() < stream.frames:
             count = min(per_block, frames - done)
-            block = stream.read(count * frame, dtype="float64", always_2d=True)
-            usable = len(block) // frame
-            if usable:
-                block = block[: usable * frame]
-                signals = {"power": np.square(block).mean(axis=1)}
-                if channels == 2:
-                    signals["mid"] = np.square(block.mean(axis=1))
-                    signals["left"] = np.square(block[:, 0])
-                    signals["right"] = np.square(block[:, 1])
-                for name, power in signals.items():
-                    result[name][done: done + usable] = np.sqrt(
-                        power.reshape(usable, frame).mean(axis=1))
+            offsets = edges[done:done + count + 1] - edges[done]
+            block = stream.read(int(offsets[-1]), always_2d=True, fill_value=0)
+            signals = {"power": np.square(block).mean(axis=1)}
+            if channels == 2:
+                signals["mid"] = np.square(block.mean(axis=1))
+                signals["left"] = np.square(block[:, 0])
+                signals["right"] = np.square(block[:, 1])
+            for name, power in signals.items():
+                result[name][done:done + count] = np.sqrt(
+                    np.add.reduceat(power, offsets[:-1]) / np.diff(offsets))
             done += count
-            if usable < count:
-                break
     return result, channels
 
 
@@ -71,6 +67,28 @@ def distance(first, second):
     return float(difference.mean()), float(np.percentile(difference, 90))
 
 
+def playback_coverage(delivery, native, subtype):
+    """Detect muted passages and cut releases that disappear in a song-wide mean."""
+    gain = np.linalg.norm(delivery) / np.linalg.norm(native)
+    half_step = {"PCM_16": 2**-16, "PCM_24": 2**-24, "PCM_32": 2**-32}.get(subtype, 0)
+    floor = max(native.max() * 1e-4, 1e-5, half_step / gain)
+    audible = np.flatnonzero(native > floor)
+    present = np.flatnonzero(delivery > floor * gain * 0.25)
+    if not audible.size or not present.size:
+        return {"complete": False}
+    body_floor = max(floor, native.max() * 10**(-FLOOR_DB / 20))
+    active = np.flatnonzero(native > body_floor)
+    body = np.flatnonzero(delivery > body_floor * gain * 0.1)
+    covered = np.searchsorted(body, active - 2) < np.searchsorted(body, active + 3)
+    gaps = np.diff(np.r_[-1, np.flatnonzero(covered), len(covered)]) - 1
+    tail = max(0, int(audible[-1] - present[-1])) * FRAME
+    longest = int(gaps.max()) * FRAME
+    return {"complete": tail <= 0.2 and longest < 1.0,
+            "native_end_s": (int(audible[-1]) + 1) * FRAME,
+            "missing_tail_s": tail, "longest_gap_s": longest,
+            "missing_activity_s": int((~covered).sum()) * FRAME}
+
+
 def compare(delivered, rendered, seconds):
     """Envelope distance in dB between a delivered file and a render over `seconds` seconds."""
     mine, delivered_channels = envelopes(delivered, seconds)
@@ -78,10 +96,13 @@ def compare(delivered, rendered, seconds):
     variants = ["power"]
     if delivered_channels == 1:
         variants += [name for name in ("mid", "left", "right") if name in theirs]
-    best = {"distance_db": None, "p90_db": None, "render_channels": None}
+    best = {"distance_db": None, "p90_db": None, "render_channels": None, "complete": False}
     for name in variants:
         value, p90 = distance(mine["power"], theirs[name])
         if value is not None and (best["distance_db"] is None or value < best["distance_db"]):
             best = {"distance_db": value, "p90_db": p90, "render_channels": name}
+    if best["render_channels"] is not None:
+        best.update(playback_coverage(mine["power"], theirs[best["render_channels"]],
+                                      sf.info(delivered).subtype))
     best["silent"] = [not mine["power"].any(), not theirs["power"].any()]
     return best

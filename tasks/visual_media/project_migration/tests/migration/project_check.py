@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict, deque
 import hashlib
+import math
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
@@ -333,36 +334,8 @@ ORIGINAL_ROLES = {
     "5653544336515363362073746572656F": "dynamics",   # C6 Stereo: Waves' multiband compressor
     "56535448525353682D72657665726220": "reverb",     # H-Reverb Stereo: Waves' reverb
 }
-# The role of an installed plugin comes from the tags Ardour itself ships for it
-# (plugin_metadata/plugin_tags, the categories of Ardour's plugin selector): a compressor or
-# limiter replaces a dynamics processor, an equalizer of any kind but a plain filter replaces
-# an equalizer, a reverb replaces a reverb. A plugin without such a tag (an amplifier, a delay, a
-# gate, Lua written into the project) fills no role.
-PLUGIN_TAGS = Path("/usr/share/ardour6/plugin_metadata/plugin_tags")
-TAG_TYPES = {"1": "LADSPA", "2": "LV2", "3": "Windows-VST", "4": "LXVST", "5": "MacVST",
-             "6": "Lua", "7": "VST3"}
-
-
-def tag_roles(tags):
-    roles = set()
-    for tag in tags:
-        if tag in ("dyn:compressor", "dyn:limiter"):
-            roles.add("dynamics")
-        elif tag.startswith("eq:") and tag != "eq:filter":
-            roles.add("equalizer")
-        elif tag == "reverb":
-            roles.add("reverb")
-    return roles
-
-
-def installed_roles(path: Path = PLUGIN_TAGS) -> dict:
-    """{(plugin type, unique id): roles} from Ardour's installed plugin tags."""
-    roles = {}
-    for node in ET.parse(path).getroot().iter("Plugin"):
-        found = tag_roles(node.get("tags", "").split())
-        if found:
-            roles.setdefault((node.get("type"), node.get("id")), set()).update(found)
-    return roles
+ACE_ROLES = {"urn:ardour:a-reverb": "reverb", "urn:ardour:a-eq": "equalizer",
+             "urn:ardour:a-comp": "dynamics", "urn:ardour:a-comp#stereo": "dynamics"}
 
 
 def flat_equalizer(processor):
@@ -399,17 +372,37 @@ def flat_equalizer_ids(baseline_path: Path) -> set:
     }
 
 
-def structural_check(baseline_path: Path, candidate_path: Path, readback: dict,
-                     roles_by_plugin: dict | None = None) -> dict:
-    """Every active plugin of the delivered project is one Ardour loaded (an installed plugin or
-    Lua embedded in the project), except the input's flat equalizers, which need no replacement.
-    Every route that had an active original instrument plays an active loaded instrument (MIDI in,
-    audio out), and every route that had active original effects other than flat equalizers
-    keeps, for each of their roles (reverb, dynamics, equalizer), an active loaded installed
-    audio effect of that role (audio in, audio out): counted per route, so one plugin may
-    replace several originals of its role and flat equalizers may be dropped."""
-    if roles_by_plugin is None:
-        roles_by_plugin = installed_roles()
+def effect_state(processor):
+    """Inspect Ardour's resaved controls, including plugin-internal bypass and pin routing."""
+    uid = processor.get("unique-id")
+    for direction in ("InputMap-", "OutputMap-"):
+        maps = [child for child in processor if child.tag.startswith(direction)]
+        if maps and not any(pin.get("type") == "audio" for mapping in maps for pin in mapping):
+            return False, "No connected audio pins"
+
+    ports = {port.get("symbol"): float(port.get("value")) for port in processor.findall("lv2/Port")}
+    if not all(math.isfinite(value) for value in ports.values()):
+        return False, "Nonfinite controls"
+    if uid in ACE_ROLES and (ports.get("enable", 1) < 0.5 or ports.get("bypass", 0) >= 0.5):
+        return False, "Internally bypassed"
+    if uid == "urn:ardour:a-reverb":
+        wet = ports["blend"]
+        return wet >= 0.001, f"Wet blend {wet:g}"
+    if uid in {"urn:ardour:a-comp", "urn:ardour:a-comp#stereo"}:
+        ratio, threshold = ports["rat"], ports["thr"]
+        if ports.get("sidech", 0) >= 0.5 and processor.find(".//Connection") is None:
+            return False, "External detector without a connected sidechain"
+        return ratio > 1.001, f"Ratio {ratio:g}, threshold {threshold:g} dB, knee {ports.get('kn', 0):g}"
+    if uid == "urn:ardour:a-eq":
+        gains = [abs(ports["g" + band]) for band in "l1234h"
+                 if ports["filtog" + band] >= 0.5]
+        gain = max(gains, default=0)
+        return gain >= 0.01, f"Largest enabled band change {gain:g} dB"
+    return True, "Role requires native response check"
+
+
+def structural_check(baseline_path: Path, candidate_path: Path, readback: dict, *, reopened: Path) -> dict:
+    """Check loaded inserts; defer dynamics and unfamiliar audio effects to a native probe."""
     failures = []
     candidate = ET.parse(candidate_path).getroot()
     exempt = flat_equalizer_ids(baseline_path)
@@ -433,25 +426,50 @@ def structural_check(baseline_path: Path, candidate_path: Path, readback: dict,
         for node in unloaded:
             if node.get("active") == "1" and node.get("id") not in exempt:
                 failures.append(f"{name}: active plugin that cannot load: {node.get('name')}")
+    saved = defaultdict(deque)
+    for route in ET.parse(reopened).findall("Routes/Route"):
+        for processor in route.findall('Processor[@active="1"]'):
+            if processor.get("type") in PLUGIN_TYPES:
+                saved[route.get("name"), processor.get("unique-id")].append(processor)
     routes = {}
+    settings = []
+    needs = original_needs(baseline_path)
     for entry in readback["processors"]:
         if entry["kind"] != "insert" or not entry["active"]:
             continue
-        counts = routes.setdefault(entry["route"], {"instrument": 0, "roles": set()})
+        name, uid = entry["route"], entry["unique_id"]
+        counts = routes.setdefault(name, {"instrument": 0, "roles": set(), "effects": []})
         if entry["in_midi"] > 0 and entry["out_audio"] > 0:
             counts["instrument"] += 1
-        if entry["in_audio"] > 0 and entry["out_audio"] > 0:
-            counts["roles"] |= roles_by_plugin.get(
-                (TAG_TYPES.get(entry["type"], entry["type"]), entry["unique_id"]), set())
-    needs = original_needs(baseline_path)
+        if not needs.get(name, {}).get("roles"):
+            continue
+        if needs[name]["instrument"] and not counts["instrument"]:
+            continue
+        matches = saved[name, uid]
+        if not matches:
+            continue
+        processor = matches.popleft()
+        if not entry["in_audio"] or not entry["out_audio"]:
+            if not all(processor.find(f"{side}Map-0/Channelmap[@type='audio']") is not None
+                       for side in ("Input", "Output")):
+                continue
+        role = ACE_ROLES.get(uid) if processor.get("type") == "lv2" else None
+        enabled, detail = effect_state(processor)
+        settings.append({"route": name, "role": role, "plugin": uid, "enabled": enabled, "detail": detail})
+        counts["effects"].append(processor.get("id"))
+        if enabled:
+            counts["roles"].add(role or "unclassified")
+    probes = {}
     for name, need in needs.items():
         counts = routes.get(name, {"instrument": 0, "roles": set()})
         if need["instrument"] and not counts["instrument"]:
             failures.append(f"{name}: no active installed instrument replaces the original instrument")
         for role in need["roles"]:
-            if role not in counts["roles"]:
-                failures.append(f"{name}: no active installed {role} plugin replaces the "
-                                f"original {role}")
-    routes = {name: {"instrument": counts["instrument"], "roles": sorted(counts["roles"])}
-              for name, counts in routes.items()}
-    return {"passed": not failures, "failures": failures, "routes": routes, "needs": needs}
+            if role not in counts["roles"] and "unclassified" not in counts["roles"]:
+                failures.append(f"{name}: no enabled audio insert replaces the original {role}")
+            elif role == "dynamics" or role not in counts["roles"]:
+                probes.setdefault(name, []).append(role)
+    for counts in routes.values():
+        counts["roles"] = sorted(counts["roles"])
+    return {"passed": not failures, "failures": failures, "routes": routes, "needs": needs,
+            "settings": settings, "probes": probes}
