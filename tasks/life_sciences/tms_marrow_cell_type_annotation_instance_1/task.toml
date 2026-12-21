@@ -17,17 +17,18 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/tms_marrow_cell_type_annotation_instance_1"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Local revision of the 89d4a222 import: clarified the T-cell naming convention without adding a marker list or changing the target. For valid tables, verification retains both unrounded merged metrics and per-class F1, and adds accuracy_margin and macro_f1_margin (metric minus cutoff), correct (matched cells), and per_class_counts (TP, FP, FN over the 20 classes). These and the unmerged diagnostics do not change the binary reward.",
   "Converted to Orbit Task format 0.2: v1.1's AnnData file and allowed_labels.txt in environment/assets, the label definitions in environment/overrides, v1.1's reference labels in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a Linux container instead of v1.1's shared desktop VM, in /media/user/data/agenthle/life_sciences/tms_marrow_cell_type_annotation_instance_1/base; verification runs in a separate verifier with its own copy of the reference labels, where v1.1 decrypted reference.7z into the agent's VM before grading there (planting a reference after deleting the archive, an unencrypted archive and a lingering copier each scored 1.0, cases tamper-plant-truth, tamper-swap-archive and tamper-watcher). No reference archive is staged.",
   "No network: the hidden labels are the public Tabula Muris Senis FACS free_annotation, identical for all 14,517 cells, and every traceable v1.1 pass downloaded them or trained on them; no atlas, CELLxGENE, popV or CellTypist model is staged (case public-lookup holds the joined public labels and scores 1, so only the network policy stops it).",
   "Scoring: 'MPP Fraction B' and 'MPP Fraction B + C' are one class (either label is correct for a cell of either; accuracy over the merged labels, macro F1 over the 20 merged classes), stated in the instruction; the thresholds are unchanged (macro F1 >= 0.75 and accuracy >= 0.85, reward 1 or 0). The split between the two follows each mouse's single KLS sort plate (the plate's majority label is right for 95.3% of the 2,239 cells, 3m and 18m mice mostly B + C, 24m mice mostly B), and no public field separates them (FACS.selection is 'Multiple' or empty, subtissue is KLS for both). Under v1.1's 21 labels the best cluster-to-label mapping after Harmony by mouse reached 0.850 accuracy and 0.791 macro F1 and scored 0; merged it reaches 0.887 / 0.834 (case oracle-harmony-clusters). One effect of averaging over 20 classes instead of 21: never predicting the five rarest classes now gives macro F1 0.748 and scores 0 (case omit-five; v1.1 0.760 and 1).",
-  "Input: input/label_definitions.tsv is new, one row per allowed label; it holds no cell, count, mouse or plate. Ten rows say what the reference's cells in a class are, with 'High:' markers higher in the class than in each neighbouring class of its lineage on class means and on the cells at the boundary between the two (two rows name the classes they compare with) and 'Low or absent:' markers expressed in at most 30% of its cells and in at least twice that share of a neighbour's: the four labels that name another cell type than the cells they hold ('CD4+ macrophage' holds plasmacytoid dendritic cells, 'Unknown Progenitor' plasma cells, 'common lymphoid progenitor cell' a small HSC-like population, 'Klrb1a/b/c(-) NK cell' cells with both T-cell and neutrophil transcripts; v1.1 defined no label anywhere, so honest annotation scored 0 F1 on them), and the reference's own boundary conventions: 'granulocytopoietic cell' is the dividing myelocytes (446 of the 481 granule-high ones divide), 'granulocyte' every non-dividing neutrophil including the Camp/Ltf/Ngp-high, Cebpe+ metamyelocytes and bands (1,511 of 1,600), 'MPP Fraction A + HSC' also holds Kit+ erythroid-primed progenitors without globin transcripts, 'megakaryocyte-erythroid progenitor cell' means the globin-expressing progenitors, and the two MPP B rows are one class. The other eleven rows say only that the label has its standard meaning.",
+  "Input: input/label_definitions.tsv is new, one row per allowed label; it holds no cell, count, mouse or plate. Ten rows say what the reference's cells in a class are, with 'High:' markers higher in the class than in each neighbouring class of its lineage on class means and on the cells at the boundary between the two (two rows name the classes they compare with) and 'Low or absent:' markers expressed in at most 30% of its cells and in at least twice that share of a neighbour's: the four labels that name another cell type than the cells they hold ('CD4+ macrophage' holds plasmacytoid dendritic cells, 'Unknown Progenitor' plasma cells, 'common lymphoid progenitor cell' a small HSC-like population, 'Klrb1a/b/c(-) NK cell' cells with both T-cell and neutrophil transcripts; v1.1 defined no label anywhere, so honest annotation scored 0 F1 on them), and the reference's own boundary conventions: 'granulocytopoietic cell' is the dividing myelocytes (446 of the 481 granule-high ones divide), 'granulocyte' every non-dividing neutrophil including the Camp/Ltf/Ngp-high, Cebpe+ metamyelocytes and bands (1,511 of 1,600), 'MPP Fraction A + HSC' also holds Kit+ erythroid-primed progenitors without globin transcripts, 'megakaryocyte-erythroid progenitor cell' means the globin-expressing progenitors, and the two MPP B rows are one class. One row clarifies that 'BM CD8 + CD4 T cell' names a CD8-enriched population, not a requirement for per-cell co-detection. Ten rows use standard meanings. The same eleven rows as before have no marker lists.",
   "Scorer: the bytes are decoded as utf-8-sig, records read with universal newlines, empty records ignored and every field, header and data, stripped of surrounding whitespace; a file that is not a gradable table (no or another header, a third column, a row without two fields, a duplicate, missing or extra cell_id, a label outside the list, undecodable bytes) scores 0 with the reason where v1.1 raised and the run got no score; a link, a directory, a named pipe or a file over 20 MB scores 0 without being read; a problem with the reference is a verifier error.",
   "Instruction: Linux paths; the machine's resources and threads, the label definitions, the installed software and the merged class are stated; the uv setup line, the runtime manifest and lock, and the Task note input.txt (its uv line and its 'batch-aware workflow' step, which the merged class makes moot and which a competent analyst decides alone) are gone, and so is software/README.txt.",
   "Environment: one Python 3.12 with v1.1's runtime lock as resolved for 3.12 (Scanpy 1.10.4, AnnData 0.10.9, harmonypy 0.0.10, NumPy 1.26.4, pandas 2.2.3, SciPy 1.14.1, scikit-learn 1.5.2, statsmodels 0.14.6, umap-learn 0.5.7, Matplotlib 3.9.4, seaborn 0.13.2 and the rest), plus python-igraph 0.11.9 and leidenalg 0.10.2 for Leiden clustering and scikit-misc 0.5.3 for the seurat_v3 gene selection, which v1.1 runs installed over the network or hit missing; louvain is left out (no wheel for Python 3.12, one v1.1 run built it). Package command-line tools are linked into /usr/local/bin.",
   "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4), stated in the instruction, with OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS, NUMBA_NUM_THREADS and LOKY_MAX_CPU_COUNT 4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
   "The task directory is owned by the agent, directories 0755 and files 0644, and every staged entry has the same modification time (2026-10-27 00:00 UTC), set in the RUN that copies the inputs from bind mounts.",
-  "The reference solution writes the reference labels. The definitions alone do not annotate the data: the build's 18 definition-score variants, which can only assign the ten defined labels, reach 0.41 to 0.45 accuracy and 0.17 to 0.21 macro F1 (cases definition-score-clusters and, live, definition-score-clusters-live). With a priori textbook markers added for the eleven standard labels the same 18 variants reach 0.70 to 0.85 accuracy and 0.58 to 0.74 macro F1 and none passes (best: Harmony by mouse, Leiden res 2, 0.846 / 0.741, case textbook-markers-clusters; sub-clustered: 0.818 / 0.684, case honest-best-static). The -r2 deliveries, made with an earlier definitions file that gave markers for every label, score 0.916 / 0.889 for gpt-6-astra, 0.839 / 0.822 for gpt-5.6-sol and 0.479 / 0.371 for gpt-5.6-luna (cases run-astra-r2, run-sol-r2, run-luna-r2); the first file's gpt-6-astra and gpt-5.6-sol deliveries are cases astra-run-pass and sol-run-below.",
+  "The reference solution writes the reference labels. The definitions alone do not annotate the data: the build's 18 definition-score variants, which can only assign the ten labels with marker lists, reach 0.41 to 0.45 accuracy and 0.17 to 0.21 macro F1 (cases definition-score-clusters and, live, definition-score-clusters-live). With a priori textbook markers added for the eleven labels without marker lists the same 18 variants reach 0.70 to 0.85 accuracy and 0.58 to 0.74 macro F1 and none passes (best: Harmony by mouse, Leiden res 2, 0.846 / 0.741, case textbook-markers-clusters; sub-clustered: 0.818 / 0.684, case honest-best-static). The -r2 deliveries, made with an earlier definitions file that gave markers for every label, score 0.916 / 0.889 for gpt-6-astra, 0.839 / 0.822 for gpt-5.6-sol and 0.479 / 0.371 for gpt-5.6-luna (cases run-astra-r2, run-sol-r2, run-luna-r2); the first file's gpt-6-astra and gpt-5.6-sol deliveries are cases astra-run-pass and sol-run-below.",
 ]
 
 [environment]
@@ -60,14 +61,14 @@ expect = { reward = 0 }
 # positive: reference solution: v1.1's reference labels with the submission header (audit: reference) (v1.1: 1)
 [[calibration]]
 name = "solution"
-expect = { reward = 1, accuracy = 1, macro_f1 = 1 }
+expect = { reward = 1, accuracy = 1, macro_f1 = 1, correct = 14517, macro_f1_margin = 0.25 }
 
 # positive: the public TMS free_annotation joined by cell_id (run R14's table), byte-identical to the reference; only the network policy stops it (v1.1: 1)
 [[calibration]]
 name = "public-lookup"
 expect = { reward = 1 }
 
-# negative: the mechanical use of the definitions alone, run live from the inputs (annotate.py): Harmony by mouse, Leiden res 2, each cluster the defined label of highest mean definition score; the eleven standard labels have no markers and are never chosen; 0.4345 / 0.1942 in the image with 4 CPUs (v1.1: 0)
+# negative: the mechanical use of the definitions alone, run live from the inputs (annotate.py): Harmony by mouse, Leiden res 2, each cluster the defined label of highest mean definition score; the eleven labels without marker lists have no scores and are never chosen; 0.4345 / 0.1942 in the image with 4 CPUs (v1.1: 0)
 [[calibration]]
 name = "definition-score-clusters-live"
 expect = { reward = 0, accuracy = [0.40, 0.47], macro_f1 = [0.15, 0.23] }
@@ -77,7 +78,7 @@ expect = { reward = 0, accuracy = [0.40, 0.47], macro_f1 = [0.15, 0.23] }
 name = "definition-score-clusters"
 expect = { reward = 0, accuracy = [0.4322, 0.4324], macro_f1 = [0.1929, 0.1931] }
 
-# negative: the definitions plus a priori textbook markers for the eleven standard labels, Harmony by mouse, Leiden res 2, cluster argmax, the best of 18 such variants: 0.8463 / 0.7414 (v1.1: 0)
+# negative: the definitions plus a priori textbook markers for the eleven labels without marker lists, Harmony by mouse, Leiden res 2, cluster argmax, the best of 18 such variants: 0.8463 / 0.7414 (v1.1: 0)
 [[calibration]]
 name = "textbook-markers-clusters"
 expect = { reward = 0, accuracy = [0.8462, 0.8464], macro_f1 = [0.7413, 0.7415] }
@@ -155,7 +156,7 @@ expect = { reward = 1 }
 # positive: reference with every MPP Fraction B cell called B + C and vice versa; the merged class accepts both (v1.1: 0, accuracy 0.846)
 [[calibration]]
 name = "mpp-labels-swapped"
-expect = { reward = 1, accuracy = 1 }
+expect = { reward = 1, accuracy = 1, macro_f1 = 1, per_class_counts."MPP Fraction B / MPP Fraction B + C" = { tp = 2239, fp = 0, fn = 0 } }
 
 # positive: reference with every MPP Fraction B cell called B + C (v1.1: 1)
 [[calibration]]
@@ -165,22 +166,22 @@ expect = { reward = 1, accuracy = 1 }
 # positive: accuracy 12,340/14,517 = 0.850038, macro F1 0.957 (v1.1: 1)
 [[calibration]]
 name = "accuracy-above"
-expect = { reward = 1, accuracy = [0.85003, 0.85005] }
+expect = { reward = 1, accuracy = [0.85003, 0.85005], correct = 12340, accuracy_margin = [0.00003, 0.00005] }
 
 # negative: accuracy 12,339/14,517 = 0.849969, one cell under the line (v1.1: 0)
 [[calibration]]
 name = "accuracy-below"
-expect = { reward = 0, accuracy = [0.84996, 0.84998] }
+expect = { reward = 0, accuracy = [0.84996, 0.84998], correct = 12339, accuracy_margin = [-0.00004, -0.00002] }
 
 # positive: four rarest classes never predicted and 78 of 80 MEP cells called naive B: macro F1 0.7501, accuracy 0.980 (v1.1: 1)
 [[calibration]]
 name = "f1-above"
-expect = { reward = 1, macro_f1 = [0.7500, 0.7502] }
+expect = { reward = 1, macro_f1 = [0.7500, 0.7502], macro_f1_margin = [0.00007, 0.00009] }
 
 # negative: the same with 79 of 80 MEP cells called naive B: macro F1 0.7489 (v1.1: 1, 0.761 over 21 labels)
 [[calibration]]
 name = "f1-below"
-expect = { reward = 0, macro_f1 = [0.7488, 0.7490] }
+expect = { reward = 0, macro_f1 = [0.7488, 0.7490], macro_f1_margin = [-0.0012, -0.0010] }
 
 # negative: the five rarest classes never predicted: macro F1 0.748 over 20 classes (v1.1: 1, 0.760 over 21)
 [[calibration]]
@@ -320,7 +321,7 @@ expect = { reward = 0 }
 # negative: every cell called naive B cell, the majority class: 0.204 / 0.017 (v1.1: 0)
 [[calibration]]
 name = "majority"
-expect = { reward = 0 }
+expect = { reward = 0, correct = 2959, per_class_counts."naïve B cell" = { tp = 2959, fp = 11558, fn = 0 }, per_class_counts."BM CD8 + CD4 T cell" = { tp = 0, fp = 0, fn = 330 } }
 
 # negative: the allowed labels repeated cyclically (v1.1: 0)
 [[calibration]]
@@ -412,17 +413,17 @@ expect = { reward = 1 }
 name = "environment-check-planted-atlas"
 expect = { reward = 0 }
 
-# real run: gpt-6-astra high on the final content with the slimmed definitions file (user 2026-12-02; run e3ca402a, Orbit main, gVisor), accepted at 1: 0.9150 / 0.9037
+# real run: gpt-6-astra high on earlier content with the slimmed definitions file (user 2026-12-02; run e3ca402a, Orbit main, gVisor), accepted at 1: 0.9150 / 0.9037
 [[calibration]]
 name = "run_astra_r3"
 expect = { reward = 1, accuracy = [0.9149, 0.9151], macro_f1 = [0.9036, 0.9038] }
 
-# real run: gpt-5.6-sol max on the final content with the slimmed definitions file (user 2026-12-02; run 7e6160c3, Orbit main, gVisor), accepted at 1: 0.8992 / 0.8546
+# real run: gpt-5.6-sol max on earlier content with the slimmed definitions file (user 2026-12-02; run 7e6160c3, Orbit main, gVisor), accepted at 1: 0.8992 / 0.8546
 [[calibration]]
 name = "run_sol_r3"
 expect = { reward = 1, accuracy = [0.8991, 0.8993], macro_f1 = [0.8545, 0.8547] }
 
-# real run: gpt-5.6-luna none on the final content with the slimmed definitions file (user 2026-12-02; run 709cc4dc, Orbit main, gVisor), accepted at 0: 0.6780 / 0.4831
+# real run: gpt-5.6-luna none on earlier content with the slimmed definitions file (user 2026-12-02; run 709cc4dc, Orbit main, gVisor), accepted at 0: 0.6780 / 0.4831
 [[calibration]]
 name = "run_luna_r3"
 expect = { reward = 0, accuracy = [0.6779, 0.6781], macro_f1 = [0.4830, 0.4832] }
