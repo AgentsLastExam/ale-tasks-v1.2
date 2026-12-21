@@ -11,7 +11,7 @@ For floor N the capture must:
    is searched for at every scale whose stage is at least MIN_STAGE_W pixels wide (70% of the
    game's own 570x410), with the status numbers masked (they depend on the route); the best
    match (normalised correlation) must reach LOCATE_MIN;
-3. show floor N's label: the label box of the found stage must not be the prologue's (序 章),
+3. show floor N's label: the label box of the found stage must not be the prologue's,
    and of the five floor digits, cut from the canonical frames and searched for in the label box
    at four times the stage's size, floor N's must match best, by at least DIGIT_MIN and by
    DIGIT_MARGIN more than the next;
@@ -21,7 +21,8 @@ For floor N the capture must:
    shift by SHIFT pixels, by the mean absolute RGB difference at the stage's own 570x410. Every
    square may differ by at most TILE_MAX, the hero's arrival square by at most HERO_MAX (the hero
    may face any way there, but must stand there). A monster fought, a door opened, an item
-   taken, the hero moved or a window over the map fails its square; a mouse pointer does not.
+   taken, the hero moved or a window over the map fails its square; a mouse pointer does not;
+5. show a readable HUD consistent with the opening and the resources available before floor N.
 The limits were measured on the calibration cases' captures: genuine first-arrival captures
 (full screens at 1024x768 and 1920x1080, Firefox windows, desktops, v1.1's Windows captures and
 references, rescaled copies down to a 400-pixel stage) differ by at most 8.7 on any square and
@@ -40,16 +41,19 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from hud import check_hud
+
 HERE = Path(__file__).resolve().parent
 CANON = HERE / "assets" / "canonical"
 OUTPUT = Path("/media/user/data/agenthle/other/mota_exploration/mota_24_ez/output")
+RECEIPT = Path("/var/lib/mota-player/served.sha256")
 FLOORS = (1, 2, 3, 4, 5)
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 
 SW, SH = 570, 410                     # the SWF's stage
 MAP = (192, 31, 543, 382)             # inside the map's orange frame: 11x11 squares of ~32 px
-LABEL = (31, 312, 157, 340)           # the 第 N 层 box
+LABEL = (31, 312, 157, 340)
 DIGIT = (90, 316, 102, 336)           # its digit
 NUMBERS = [(90, 35, 150, 75),         # level
            (90, 82, 155, 195),        # HP, attack, defence, gold, experience
@@ -214,7 +218,7 @@ def crop(a: np.ndarray, b) -> np.ndarray:
 
 def read_label(stage: np.ndarray, label: np.ndarray, frames: dict,
                digits: dict) -> tuple[str, dict]:
-    """The label read: "prologue" when the whole label box is nearest the prologue's (序 章),
+    """The label read: "prologue" when the whole label box is nearest the prologue's,
     else the floor whose digit template matches best anywhere in the capture's label box."""
     whole = {name: float(np.abs(crop(stage, LABEL) - crop(ph[0], LABEL)).mean())
              for name, ph in frames.items()}
@@ -257,6 +261,9 @@ def score_floor(n: int, img: np.ndarray, frames: dict, digits: dict) -> dict:
     canon = frames[f"floor{n}"]
     score, (x, y, w, h) = locate(img, canon[0])
     result = {"located": round(score, 4), "stage_box": [x, y, w, h]}
+    if not w:
+        result.update(passed=False, why=f"image cannot contain a {MIN_STAGE_W}-pixel-wide stage")
+        return result
     if score < LOCATE_MIN:
         result.update(passed=False, why=f"no floor-{n} game screen found (best match {score:.3f})")
         return result
@@ -277,7 +284,23 @@ def score_floor(n: int, img: np.ndarray, frames: dict, digits: dict) -> dict:
     if changed:
         result["why"] = (f"{len(changed)} map square(s) differ from floor {n} on first arrival"
                          " (row, column)")
+        return result
+    stats, confidence, reason = check_hud(n, stage, frames, digits)
+    result.update(hud_estimate=stats, hud_min_match=round(confidence, 4), passed=not reason)
+    if reason:
+        result["why"] = reason
     return result
+
+
+def served_build(expected: str) -> str | None:
+    """Corroborate a load from the supplied server, not the origin of individual PNGs."""
+    try:
+        digest = RECEIPT.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return None
+    if digest != expected:
+        raise ValueError("Player delivery record disagrees with the canonical build")
+    return digest
 
 
 def verify() -> dict:
@@ -295,8 +318,10 @@ def verify() -> dict:
         floors[n] = {"file": "a PNG", "width": int(img.shape[1]), "height": int(img.shape[0]),
                      **score_floor(n, img, frames, digits)}
     passed = sum(1 for n in FLOORS if floors[n]["passed"])
+    delivered = served_build(manifest["swf_sha256"])
     result = {"reward": min(1.0, max(0.0, passed / len(FLOORS))), "floors_passed": passed,
-              "canonical_swf_sha256": manifest["swf_sha256"]}
+              "canonical_swf_sha256": manifest["swf_sha256"],
+              "player_served_swf_sha256": delivered, "player_receipt_present": int(delivered is not None)}
     for n in FLOORS:
         result[f"floor_{n}"] = floors[n]
     return result

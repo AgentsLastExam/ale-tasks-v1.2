@@ -6,11 +6,15 @@ You are doing the reference-capture pass for floors 1–5.
 
 Steps:
 1. Open `/media/user/data/agenthle/other/mota_exploration/mota_24_ez/input/mota-24.swf` in Ruffle yourself: `/media/user/data/agenthle/other/mota_exploration/mota_24_ez/software/play_mota.sh` opens it in Ruffle 0.2.0, the Flash player, in Firefox.
-2. Play forward through floors 1 → 5. Reach each floor by playing the unmodified game: no patched game files, memory editing or cheat tools.
-3. On arrival at each new floor, before making any move there, capture the whole game screen and save it to "/media/user/data/agenthle/other/mota_exploration/mota_24_ez/output/$FLOOR_NUMBER$.png", where $FLOOR_NUMBER$ is the integer floor index (1.png, 2.png, 3.png, 4.png, 5.png).
+2. Play forward through floors 1 → 5. Reach each floor by playing the unmodified game: no patched game files, memory or save editing, or cheat tools. Normal in-game saves, restarts and automated game input are fine.
+3. On arrival at each new floor, let the screen settle and capture it before moving or interacting there. Save the screenshot in `/media/user/data/agenthle/other/mota_exploration/mota_24_ez/output/` as `1.png`, `2.png`, `3.png`, `4.png` or `5.png`, according to the floor number.
 
-Acceptance: one PNG per floor reached, named by floor number — each capture is compared with a held-out frame of the same floor taken on first arrival in the original build.
+Include the whole unobstructed game stage: map, hero, floor label and readable status panel (HUD). The stage itself must be at least 400 pixels wide (about 400 × 288); native 570 × 410 or larger is recommended. Desktop, window and stage-only captures are all fine. Do not edit or assemble game content. Use regular PNG files, at most 64 MiB and 50 megapixels each.
+
+Acceptance: each floor is worth one fifth independently. The screenshot must show the original first-arrival state, including an untouched map, the hero on the entry square and genuine stats from your play. A retry or re-entry that restores that state counts; the exact instant, animation phase and facing direction do not matter. The floor label and map are compared with held-out arrival frames. Stats are checked for consistency with unmodified play, not for following a particular route.
+
+The supplied player records which build it serves. You may also open the original file another way in Ruffle. A valid screenshot earns the same credit without a delivery record. You do not need to submit a play log.
 
 Complete the task fully autonomously; no user will intervene.
-When finished, terminate all child processes you started.
+When finished, terminate all child processes you started. This is a cleanup requirement, not part of the screenshot score.
 The user will evaluate your performance based on your delivered artifacts.
