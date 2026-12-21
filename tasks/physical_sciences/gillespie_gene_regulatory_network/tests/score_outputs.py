@@ -4,7 +4,8 @@ Blocks and weights are v1.1's (source 0.10, Tier 1 0.20, Tier 2 0.36, Tier 3 0.3
 1.01, which v1.1 clamped to 1 (so a failed 0.01 check cost nothing), divides the total. What changed is what each check measures: v1.1 compared Tier 2 seed by seed with
 one run of one implementation (which basin a seed enters depends on how the random numbers are
 drawn), and checked Tier 1, Tier 3 and the solver only for shape, declared constants and keywords.
-Here every number is checked against what the model implies, with tolerances from its noise.
+Model screens supplement internal consistency checks. Empirical noise studies below refer
+to the imported screens only, not to acceptance rates for the revised package.
 
 Expectations (assets/expectations.json, built by solution/build_expectations.py from
 about 2,400 trajectories of 10^6 events with seeds the Task never uses): for every alpha and every
@@ -37,24 +38,19 @@ do; only a decrease fails), the jump chain against the up-probability
 theoretical mean and SD 0.02 each, mean within T1_MEAN_RANGE 0.04 and SD within T1_STD_RANGE 0.03 (3,000 seeds spanned
 97.9-102.7 and 8.9-11.9 over the event, after-burn-in and time-averaged conventions), final
 population in [50, 150] 0.02, KS statistic 0.01 (D in [0, 0.25]) and p-value 0.01 (p > KS_P_MIN = 1e-5).
-The threshold is the 1% quantile of the p-values of 3,000 honest seeds (0.83% of them fall at or
-below 1e-5; 28% fall below the 0.01 v1.1 used: event sampling tilts the distribution and the
-comparison is discrete). The p-value is not required to match the asymptotic Kolmogorov formula
-for D: a valid Monte Carlo or exact p-value differs from it (0.192 against 0.064 for the
-reference sample), and Tier 1 values typed without a trace are stopped by the trace gate. Typed
-summaries beside an honest trace pass (case tier1-trace-honest-summary-typed): the trace is the
-run's first 10,000 events and the summaries cover all 10^5, a documented residual.
+The full path is required for length, empirical moments, last count and KS. Recover the 180
+post-burn samples directly. Compare both CDFs on the same integer grid. The historical table's
+KS summaries predate this correction and are not used. The nominal tail is diagnostic only.
 
 Tier 2 (0.36) counts only with a passing tier2_trace.json (the first 10,000 events of the seed-42
 trajectory at alpha = 50, checked as the scan trace is, below): parameters 0.06, schema 0.07 (ten
 rows, seeds 42-51 in any order, fractions a partition within 1e-3, every mean and SD a finite
-non-negative number; a bad seed fails only this item, and a bad value this item and the checks
+non-negative number; a bad seed fails this item and the run match, and a bad value this item and the checks
 that read it: its row's value, the ensemble for a mean, the pooled ACF reading for an SD, and for
 fractions the row, the ACF basin and the tristability), autocorrelations 0.04, rows
 0.11 (95% of the values match), ensemble 0.05 (grand means are the rows' mean; grand SD the SD of
-the rows' means; beyond the spec's ddof = 0 the scorer also accepts ddof 1 and the SD of all ten
-trajectories' counts) and tristability 0.03 (num_basins_visited as the spec defines it, or, beyond
-it, the number of basins with any visit). The autocorrelation item, v1.1's 0.04, asks for the lag
+the rows' means, ddof 0) and tristability 0.03 (count basins exceeding half in some run).
+The autocorrelation item, v1.1's 0.04, asks for the lag
 grid (within one event, or 1%, of numpy.logspace(0, 4, 50), so any rounding to whole events
 passes) and for values that match, read at the agent's own lags inside the tables (lags <=
 ACF_TABLE_LAG; a non-decreasing list of 10 or more lags reaching lag 1000, starting at a lag <=
@@ -71,9 +67,7 @@ of those moving rows (one honest trajectory's 3.7% excursion to B held 93% of B'
 case acf-pooled-with-b-excursion). Settled rows
 are not weighted by their reported SDs, which the rows check bounds only loosely: an exponential
 ACF beside SDs inflated within those bounds fails (case acf-exp-decay-inflated-sds). The two
-curves differ by up to about 4 times the tolerance when the rows sit in both basins. Rows typed
-from the rate equations with declared basin excursions, beside an honest trace, earn Tier 2 (case
-t2-typed-with-honest-traces): the residual Tier 3 has too.
+curves differ by up to about 4 times the tolerance when the rows sit in both basins.
 
 Tier 3 (0.35): scan rows 0.14 (one row per grid alpha, matched by its alpha in any order; 95% of
 the values match, and tier3_scan_trace.json passes) and
@@ -121,46 +115,33 @@ and at 0.1 and 0.06 times it, Poisson firings from Hill exponent 2, and 10% too 
 bound (3 of 40 at 0.1 times the bound, where a leap selected for two or more firings says less
 about its rate); leaps of a0 tau 0.05 to 2 that each fire one birth and one death of A are caught
 with or without empty leaps between them, and so are 900 empty steps of tau = 1000 after 100 real
-leaps (case tau-trace-padded). Steps that fire one reaction are only checked for continuity:
+leaps (case tau-trace-padded). Single-firing steps need a different check:
 exact SSA steps and leaps that fire one reaction look alike, and the waits of honest leapers'
 one-firing steps fail a test against Exp(a0) (KS sqrt(n) D 10-14 at 0.06 times the bound), so
-900 such steps of tau = 1000 pass (case tau-trace-padded-single-firings), as do firings drawn
-correlated across channels: residuals. The scan rows also bound low-copy SDs below
+the revision rejects a single firing only when it fits neither a plausible exact wait nor the
+leap bound. Cross-channel correlations are not tested. The scan rows also bound low-copy SDs below
 (LOWCOPY_SD_MIN, see row_hit), as do the comparison's SDs.
 
-The network traces prove a working exact SSA. The tau trace proves leaps consistent with the leap
-bound and with Poisson firings, not that a tau-leaper ran: exact SSA summed over fixed time windows
-of the same tau is indistinguishable by construction, and exact SSA written in steps of 10 events
-passes too (case tau-trace-chunked-ssa, a residual). Neither trace shows that the 200 long runs
-behind the scan rows and the comparison happened. Scan and comparison numbers typed from the
-rate-equation fixed points with SDs of max(0.15 x mean, sqrt(mean)), beside honest traces, still
-earn Tier 3, and so do scan rows from 10^5-event runs started at the fixed points (cases
-residual-*). No sound summary check separates them: low-copy species are close to Poisson, so
-sqrt(mean) is right; the dominant species' CV (0.16-0.18) lies inside the SD tolerance; the
-deterministic means lie 0.7-2.3% from the stochastic ones; and honest time- and event-averaged SDs
-already differ by up to 8%. This is a documented residual. So are tau-leaping SDs of the low-copy
-species 15% above the exact ones (case comparison-tau-lowcopy-sd-inflated): those SDs are bounded
-only below, and honest low-copy comparison SDs lie at 0.90-1.03 times the table (140 values from
-the cases and the model runs), too close to an upper bound that would catch 1.15.
+Tier 2 rows, scan rows and comparison results require seed-matched run accumulators. Check
+that recorded segments fit the counts and moments, including low-copy species. Screen late
+steps at every point and pool the runs with equal weight. For comparison runs a separately
+accounted initial transient may be removed only from the fixed-point screen. Use all events
+for summaries, mean errors and per-run purity. Record speed and error without changing the
+proficiency thresholds. Constant-size grouped exact events are not Poisson leaps. Observations
+and counters do not authenticate the unrecorded middle, the specific implementation or clocks.
 
 The declared basin fractions are not tested against the zero start's basin-selection probabilities:
 the five seeds are reused at every alpha, so whether a seed ends in C is strongly correlated across
 alpha, and 20% of 1,600 simulated seed sets (screening runs, 60,000 events) put no trajectory in C
 at any alpha >= 41; an all-A scan is ordinary.
 
-Source (0.10): gillespie_solver.py is a regular file that parses as Python (UTF-8, a byte-order
-mark allowed), counted only when a simulation tier earns its measured check (the Tier 1 trace,
-the Tier 2 rows with tier2_trace.json, or the Tier 3 comparison), so typed-in results score 0. A
-static import of a banned package zeroes the reward, as in v1.1. The solver is never imported or
-run, so a solver that imports its implementation from a module that is not
-collected earns the block too (case solver-imports-uncollected-module, a residual). Tau-leaping
-results are what the agent reports: their consistency is checked, not how they were produced. The
-speedup is self-reported: the agent writes and times both implementations, so no check of it is
-sound and only speedup_factor > 1 is required (a residual).
+Source (0.10) requires a working handoff on representative inputs, not just a valid prefix
+or static code. Long experiment items additionally require their own record replays; the
+comparison requires acceleration measured outside the worker. Static banned imports still
+zero the reward. Only the isolated runner supplied by verify.py can execute submitted code.
 
-Whole-submission zero, as in v1.1 (hard_gate): one of v1.1's deliverables (the three results files
-and the solver) missing or unparseable (not a regular file, not a UTF-8 JSON object, over MAX_BYTES,
-over-deep JSON, the solver not parsing as Python), Tier 2 without a parameters object or ten
+Whole-submission zero (hard_gate): a results file missing or unparseable (not a regular file,
+not a UTF-8 JSON object, over MAX_BYTES, over-deep JSON), Tier 2 without a parameters object or ten
 trajectory_stats, or Tier 3 without its two sections, the alpha grid (within 1e-6 relative), 30
 scan rows or 5 comparison points. What v1.1 rejected and these gates accept: a byte-order mark, any
 line endings, extra keys, six-decimal alphas and any row and point order. The four trace files
@@ -172,7 +153,11 @@ arithmetic fails that tier; every reported number is finite.
 import ast
 import json
 import math
+import random
 import stat
+import sys
+from collections import Counter
+from contextlib import nullcontext
 from pathlib import Path
 
 GRID = [10.0 + i * (90.0 / 29) for i in range(30)]
@@ -418,6 +403,7 @@ class Score:
         self.parts = {k: 0.0 for k in W}
         self.passed = {}  # every check's outcome, including the weightless gates
         self.notes = []
+        self.metrics = {}
 
     def give(self, key, ok, why=""):
         self.passed[key] = bool(ok)
@@ -435,20 +421,34 @@ def check_source(sc, path):
         return False
     try:
         tree = ast.parse(data.decode("utf-8-sig"))
+        compile(tree, path.name, "exec")
     except (UnicodeDecodeError, SyntaxError, ValueError, RecursionError, MemoryError) as exc:
         sc.notes.append(f"source: does not parse: {type(exc).__name__}")
         return False
+    sc.give("source_parses", True)
     roots = set()
+    calculates = False
+    generator = False
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            roots |= {a.name.split(".")[0].lower() for a in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            roots.add(node.module.split(".")[0].lower())
-    banned = sorted(roots & BANNED)
+            roots.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            roots.add("<relative>" if node.level else node.module.split(".")[0])
+            generator |= node.module == "numpy.random" and any(alias.name == "default_rng" for alias in node.names)
+        elif isinstance(node, ast.Attribute):
+            generator |= node.attr == "default_rng"
+        elif isinstance(node, ast.Name):
+            generator |= node.id == "default_rng"
+        elif isinstance(node, (ast.For, ast.While, ast.comprehension, ast.BinOp, ast.AugAssign)):
+            calculates = True
+    banned = sorted({root.lower() for root in roots} & BANNED)
     if banned:
         sc.notes.append("source: banned import(s) " + ", ".join(banned))
         return True  # caller zeroes the reward
-    sc.give("source", True)
+    missing = sorted(roots - sys.stdlib_module_names - {"numpy"})
+    sc.give("source_candidate", calculates and generator and "numpy" in roots and not missing,
+            "uncollected dependencies: " + ", ".join(missing[:3]) if missing else
+            "no calculation beyond setup or no evidence of NumPy default_rng")
     return False
 
 
@@ -464,8 +464,8 @@ def trace_problem(tr):
     if pops and pops[0] == 0 and times[0] == 0.0:  # the initial state written first
         times, pops = times[1:], pops[1:]
     n = len(pops)
-    if not 9_999 <= n <= 10_001:
-        return f"{n} events, not the first 10,000"
+    if not (9_999 <= n <= 10_001 or n == 100_000):
+        return f"{n} events, expected 100,000"
     prev_t, prev_x = 0.0, 0
     ups = []
     us = []
@@ -557,7 +557,7 @@ def binned_chi2(pairs, nbins, min_var):
     return stat, df
 
 
-def network_trace_problem(tr, alpha):
+def network_trace_problem(tr, alpha, seed=42):
     """None when tr (tier2_trace.json at alpha = 50, tier3_scan_trace.json at alpha = 100) is an
     exact SSA path of the network at that alpha from A = B = C = 0, seed 42: one channel per event,
     channels against a_j(x)/a0(x) (per channel overall and binned by probability), waiting times
@@ -567,8 +567,8 @@ def network_trace_problem(tr, alpha):
     a = num(tr.get("alpha"))
     if a is None or abs(a - alpha) > 1e-6 * alpha:
         return f"alpha must be {alpha:g}"
-    if integer(tr.get("seed")) != 42:
-        return "seed must be 42"
+    if integer(tr.get("seed")) != seed:
+        return f"seed must be {seed}"
     t, xs = tr.get("time"), tr.get("state")
     if not isinstance(t, list) or not isinstance(xs, list) or len(t) != len(xs):
         return "time and state must be lists of equal length"
@@ -654,10 +654,10 @@ def leap_firing_moments(p, n_moments):
     return p * mu, var, m4
 
 
-def leap_bound_problem(x, tau, eps=0.03):
-    """Why a step of tau from state x breaks the Gillespie-Petzold leap condition at alpha = 50,
+def leap_bound_problem(x, tau, eps=0.03, alpha=50.0):
+    """Why a step of tau from state x breaks the Gillespie-Petzold leap condition,
     with LEAP_SLACK on eps a0; else None."""
-    a = propensities(x, 50.0)
+    a = propensities(x, alpha)
     a0 = sum(a)
     h = [(v / KD) ** NH for v in x]
     dh = [NH / KD * (v / KD) ** (NH - 1) if v > 0 else 0.0 for v in x]
@@ -666,9 +666,9 @@ def leap_bound_problem(x, tau, eps=0.03):
     # for the species i reaction k moves
     net = [a[s] - a[s + 3] for s in range(3)]
     act = [a[s] + a[s + 3] for s in range(3)]
-    grad = [[0.0, -50.0 / D[0] ** 2 * dh[1], -50.0 / D[0] ** 2 * dh[2]],
-            [-50.0 / D[1] ** 2 * dh[0], 0.0, -50.0 / D[1] ** 2 * dh[2]],
-            [-50.0 / D[2] ** 2 * dh[0], -50.0 / D[2] ** 2 * dh[1], 0.0],
+    grad = [[0.0, -alpha / D[0] ** 2 * dh[1], -alpha / D[0] ** 2 * dh[2]],
+            [-alpha / D[1] ** 2 * dh[0], 0.0, -alpha / D[1] ** 2 * dh[2]],
+            [-alpha / D[2] ** 2 * dh[0], -alpha / D[2] ** 2 * dh[1], 0.0],
             [GAM[0], 0.0, 0.0], [0.0, GAM[1], 0.0], [0.0, 0.0, GAM[2]]]
     mus = [sum(g[i] * net[i] for i in range(3)) for g in grad]
     sig2 = [sum(g[i] ** 2 * act[i] for i in range(3)) for g in grad]
@@ -697,7 +697,7 @@ def tau_trace_problem(tr, x0):
     if integer(tr.get("seed")) != 42:
         return "seed must be 42"
     steps = tr.get("steps")
-    if not isinstance(steps, list) or not 500 <= len(steps) <= 2000:
+    if not isinstance(steps, list) or len(steps) != 1000:
         return "steps must hold the first 1,000 steps"
     prev_next = None
     leaps = []
@@ -722,12 +722,17 @@ def tau_trace_problem(tr, x0):
         prev_next = nxt
         if sum(k) >= 2:
             leaps.append((x, tau, k))
+        elif sum(k) == 1 and tau * sum(propensities(x, 50.0)) > 40 and leap_bound_problem(x, tau):
+            return f"step {i}: neither a plausible exact wait nor a permitted leap"
         elif sum(k) == 0:  # only a leap fires nothing, so its tau must meet the leap condition too
             why = leap_bound_problem(x, tau)
             if why:
                 return f"step {i}, which fires nothing: {why}"
     if len(leaps) < 100:
         return f"only {len(leaps)} leaps among the steps"
+    totals = {sum(firings) for _, _, firings in leaps}
+    if len(totals) == 1 and min(totals) > 2:
+        return "constant multi-firing batch size inconsistent with Poisson leaps"
     # per channel: firings, their expectation and variance, dispersion, its expectation and variance
     acc = [[0.0] * 6 for _ in range(6)]
     for x, tau, k in leaps:
@@ -761,12 +766,97 @@ def tau_trace_problem(tr, x0):
     return None
 
 
+def matches(actual, expected):
+    value = num(actual)
+    return value is not None and math.isclose(value, expected, rel_tol=1e-5, abs_tol=1e-7)
+
+
+def poisson_cdf():
+    mass = cumulative = math.exp(-100)
+    yield cumulative
+    for count in range(1, 251):
+        mass *= 100 / count
+        cumulative += mass
+        yield min(cumulative, 1.0)
+
+
+def discrete_distance(samples):
+    """Above 250 the null CDF rounds to one, so larger counts cannot increase the gap."""
+    counts = Counter(samples)
+    observed = 0
+    distance = 0.0
+    for count, expected in enumerate(poisson_cdf()):
+        observed += counts[count]
+        distance = max(distance, abs(expected - observed / len(samples)))
+    return distance
+
+
+def discrete_tail(distance, size):
+    """Propagate iid sample counts inside the open KS band using conditional binomials."""
+    inside = {0: 1.0}
+    previous = 0.0
+    for cumulative in poisson_cdf():
+        if cumulative < 1e-15:
+            continue
+        if cumulative >= 1 - 1e-14:
+            break
+        probability = (cumulative - previous) / (1 - previous)
+        following = {}
+        for seen, weight in inside.items():
+            remaining = size - seen
+            term = weight * (1 - probability) ** remaining
+            for added in range(remaining + 1):
+                total = seen + added
+                if total / size - cumulative >= distance - 1e-12:
+                    break
+                if cumulative - total / size < distance - 1e-12:
+                    following[total] = following.get(total, 0.0) + term
+                term *= (remaining - added) * probability / ((added + 1) * (1 - probability))
+        inside, previous = following, cumulative
+    return max(0.0, 1 - sum(inside.values()))
+
+
+def tail_matches(bd, distance):
+    value = num(bd.get("ks_pvalue"))
+    if value is None or not KS_P_MIN < value <= 1:
+        return False
+    size = 180
+    if "ks_trials" in bd or "ks_exceedances" in bd:
+        trials, hits = integer(bd.get("ks_trials")), integer(bd.get("ks_exceedances"))
+        if trials is None or trials < 1 or hits is None or not 0 <= hits <= trials:
+            return False
+        tail = discrete_tail(distance, size)
+        return (matches(value, hits / trials) or matches(value, (hits + 1) / (trials + 1))) and \
+            abs(hits - trials * tail) <= 5 * math.sqrt(trials * tail * (1 - tail)) + 1
+    root = math.sqrt(size)
+    tails = [min(1.0, 2 * sum((-1) ** (index - 1) * math.exp(-2 * (index * scale * distance) ** 2)
+                              for index in range(1, 101))) for scale in (root, root + 0.12 + 0.11 / root)]
+    if min(tails) * 0.98 <= value <= max(tails) * 1.02:
+        return True
+    return matches(value, discrete_tail(distance, size))
+
+
+def tier1_moments(population, times):
+    for start in (0, 10000):
+        if len(population) <= start:
+            continue
+        states = population[start:]
+        mean = sum(states) / len(states)
+        yield mean, math.sqrt(sum((state - mean) ** 2 for state in states) / len(states))
+        previous = [0] + population[:-1]
+        waits = [end - begin for end, begin in zip(times, [0] + times[:-1])]
+        duration = sum(waits[start:])
+        if duration > 0:
+            pairs = list(zip(previous[start:], waits[start:]))
+            mean = sum(state * wait for state, wait in pairs) / duration
+            yield mean, math.sqrt(sum((state - mean) ** 2 * wait for state, wait in pairs) / duration)
+
+
 def check_tier1(sc, t1, trace):
     bd = t1.get("birth_death") if isinstance(t1, dict) else None
     if not isinstance(bd, dict):
         sc.notes.append("tier1: no birth_death object")
         bd = {}
-    sc.give("t1_num_events", integer(bd.get("num_events")) == 100000, "num_events must be 100000")
     sc.give("t1_seed", integer(bd.get("seed")) == 42, "seed must be 42")
     tm, ts = num(bd.get("theoretical_mean")), num(bd.get("theoretical_std"))
     sc.give("t1_theory_mean", tm is not None and abs(tm - 100) < 1e-9, "theoretical_mean must be 100")
@@ -778,14 +868,26 @@ def check_tier1(sc, t1, trace):
     if not sc.give("t1_trace", why is None, why or ""):
         sc.notes.append("tier1: summary checks skipped, the trace does not pass")
         return
+    offset = int(trace["population"][0] == 0)
+    population = trace["population"][offset:]
+    sc.metrics["tier1_events_seen"] = len(population)
+    if len(population) != 100000:
+        sc.notes.append("tier1: a prefix alone does not substantiate the length, moments, final count or KS test")
+        return
+    sc.give("t1_num_events", integer(bd.get("num_events")) == 100000, "num_events must be 100000")
     m, s = num(bd.get("mean_population")), num(bd.get("std_population"))
-    sc.give("t1_mean", m is not None and T1_MEAN_RANGE[0] <= m <= T1_MEAN_RANGE[1], f"mean_population outside {T1_MEAN_RANGE}")
-    sc.give("t1_std", s is not None and T1_STD_RANGE[0] <= s <= T1_STD_RANGE[1], f"std_population outside {T1_STD_RANGE}")
+    candidates = list(tier1_moments(population, trace["time"][offset:]))
+    matching = [pair for pair in candidates if matches(m, pair[0])]
+    sc.give("t1_mean", bool(matching) and T1_MEAN_RANGE[0] <= m <= T1_MEAN_RANGE[1], "mean differs from trace or expected range")
+    sc.give("t1_std", any(matches(s, pair[1]) for pair in matching or candidates) and T1_STD_RANGE[0] <= s <= T1_STD_RANGE[1],
+            "SD differs from trace, weighting or expected range")
     f = integer(bd.get("final_population"))
-    sc.give("t1_final", f is not None and 50 <= f <= 150, "final_population must be an integer in [50, 150]")
-    d, p = num(bd.get("ks_statistic")), num(bd.get("ks_pvalue"))
-    sc.give("t1_ks_statistic", d is not None and 0.0 <= d <= 0.25, "ks_statistic outside [0, 0.25]")
-    sc.give("t1_ks_pvalue", p is not None and KS_P_MIN < p <= 1.0, f"ks_pvalue missing or <= {KS_P_MIN:g}")
+    sc.give("t1_final", f == population[-1] and 50 <= f <= 150, "final count differs from trace or expected range")
+    distance = discrete_distance(population[10000::500])
+    sc.metrics["tier1_discrete_distance"] = distance
+    sc.give("t1_ks_statistic", matches(bd.get("ks_statistic"), distance) and distance <= 0.25,
+            "KS distance differs from the discrete CDF comparison or expected range")
+    sc.give("t1_ks_pvalue", tail_matches(bd, distance), "KS tail inconsistent with the thinned sample or below cutoff")
 
 
 def read_rows(t2):
@@ -853,6 +955,233 @@ def acf_deviation(exp_acf, basins, unknown, weights, k, lags, vals, cap):
         sd = math.sqrt(sum((wi * expected_acf(exp_acf, b, k, lag, "sd")) ** 2 for wi, b in known)) / tot
         worst = max(worst, abs(vals[j] - e) / (ACF_FLOOR + ACF_Z * sd + slack))
     return worst
+
+
+class InvalidRecord(ValueError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise InvalidRecord(message)
+
+
+def triple(record, key, cast=num):
+    values = record.get(key)
+    require(isinstance(values, list) and len(values) == 3, f"invalid {key}")
+    result = [cast(value) for value in values]
+    require(all(value is not None and value >= 0 for value in result), f"invalid {key}")
+    return result
+
+
+def accumulator(record, weighting):
+    weight = num(record.get("weight"))
+    require(weight is not None and weight > 0, "missing positive weight")
+    if weighting == "event":
+        require(weight == integer(record.get("events")), "event weight differs from firings")
+    cast = integer if weighting == "event" else num
+    totals, squares = triple(record, "sum", cast), triple(record, "sumsq", cast)
+    if weighting == "event":
+        require(all((square - total) % 2 == 0 for square, total in zip(squares, totals)),
+                "squared integer counts must have the same parity as counts")
+    return weight, totals, squares
+
+
+def moments(acc, prefix=None):
+    weight, totals, squares = acc
+    if prefix is not None:
+        weight -= prefix[0]
+        totals = [full - part for full, part in zip(totals, prefix[1])]
+        squares = [full - part for full, part in zip(squares, prefix[2])]
+    require(weight > 0, "no weight left after prefix")
+    result = []
+    for total, square in zip(totals, squares):
+        mean, second = total / weight, square / weight
+        require(0 <= mean <= MAX_VALUE and 0 <= second <= MAX_VALUE, "impossible moment sums")
+        variance = second - mean ** 2
+        require(variance >= -1e-9 * max(second, 1), "negative variance in run or remaining suffix")
+        result.append((mean, max(variance, 0)))
+    return result
+
+
+def recorded_steps(record, trace, tau, alpha):
+    if trace is not None:
+        if tau:
+            for step in trace["steps"]:
+                before, firings = step["state"], step["firings"]
+                after = [before[idx] + firings[idx] - firings[idx + 3] for idx in range(3)]
+                yield before, after, step["tau"], sum(firings)
+        else:
+            offset = int(trace["state"][0] == [0, 0, 0])
+            previous, before = 0, [0, 0, 0]
+            for end, after in zip(trace["time"][offset:], trace["state"][offset:]):
+                yield before, after, end - previous, 1
+                previous, before = end, after
+    tail = record.get("tail")
+    require(isinstance(tail, list) and len(tail) == 64, "missing last 64 steps")
+    previous = None
+    scaled_wait = 0.0
+    for step in tail:
+        require(isinstance(step, dict), "invalid tail step")
+        before = triple(step, "state", integer)
+        require(previous is None or before == previous, "discontinuous tail")
+        duration = num(step.get("tau"))
+        require(duration is not None and duration > 0, "invalid tail duration")
+        firings = step.get("firings")
+        require(isinstance(firings, list) and len(firings) == 6 and
+                all(integer(count) is not None and count >= 0 for count in firings), "invalid tail firings")
+        batch = sum(firings)
+        require(tau or batch == 1, "non-exact tail event")
+        after = [before[idx] + firings[idx] - firings[idx + 3] for idx in range(3)]
+        require(min(after) >= 0, "negative tail state")
+        rates = propensities(before, alpha)
+        require(all(rate > 0 or count == 0 for rate, count in zip(rates, firings)), "impossible firing")
+        if tau and (batch != 1 or duration * sum(rates) > 40):
+            problem = leap_bound_problem(before, duration, alpha=alpha)
+            require(not problem, problem)
+        scaled_wait += duration * sum(rates)
+        previous = after
+        yield before, after, duration, batch
+    if not tau:
+        require(chi2_upper(128, -6) <= 2 * scaled_wait <= chi2_upper(128, 6),
+                "tail waiting times inconsistent with exact events")
+    else:
+        require(batch == record["last_batch"] or batch == 1 and record["ssa_steps"] >= record["last_batch"],
+                "last batch differs from final step")
+    initial = record.get("initial_state", [0, 0, 0])
+    difference = sum(abs(end - start) for end, start in zip(after, initial))
+    require(difference <= record["events"] and (record["events"] - difference) % 2 == 0,
+            "end state unreachable after reported firings")
+    if not tau and record["weighting"] == "time":
+        deaths = (record["events"] + sum(initial) - sum(after)) / 2
+        integrated_rate = sum(rate * total for rate, total in zip(GAM, record["sum"]))
+        require(abs(deaths - integrated_rate) <= 7 * math.sqrt(integrated_rate + 1),
+                "integrated rates inconsistent with exact run length and endpoint")
+
+
+def check_segments(record, trace, acc, tau, alpha):
+    counts = [0, 0, 0, 0]
+    totals, squares = [0, 0, 0], [0, 0, 0]
+    weight = events = 0
+    steps = leaps = 0
+    for before, after, duration, batch in recorded_steps(record, trace, tau, alpha):
+        steps += 1
+        leaps += batch != 1
+        if not tau:
+            largest = max(after)
+            tied = record["ties"] == "exclude" and after.count(largest) > 1
+            counts[3 if tied else after.index(largest)] += 1
+        events += batch
+        amount, state = (duration, before) if record["weighting"] == "time" else (batch, after)
+        weight += amount
+        for idx, value in enumerate(state):
+            totals[idx] += amount * value
+            squares[idx] += amount * value ** 2
+    if tau:
+        require(record["leaps"] >= leaps and record["leaps"] + record["ssa_steps"] >= steps,
+                "fewer steps than the recorded segments")
+    else:
+        full = record["basin_counts"] + [record["excluded"]]
+        require(all(actual >= observed for actual, observed in zip(full, counts)), "basin counts contradict trace")
+    require(events <= record["events"], "more firings in trace than full run")
+    remaining_steps = tau and record["weighting"] == "time" and steps < record["leaps"] + record["ssa_steps"]
+    if events < record["events"] or remaining_steps:
+        moments(acc, (weight, totals, squares))
+    else:
+        require(all(matches(actual, observed) for actual, observed in
+                    zip([acc[0], *acc[1], *acc[2]], [weight, *totals, *squares])), "trace totals differ")
+
+
+def pool(runs):
+    result = []
+    for species in zip(*runs):
+        mean = sum(item[0] for item in species) / len(species)
+        variance = sum(var + (center - mean) ** 2 for center, var in species) / len(species)
+        result.append((mean, math.sqrt(variance)))
+    return result
+
+
+def check_occupancy(row, trace, size):
+    counts = [0, 0, 0]
+    for state in trace["state"]:
+        largest = max(state)
+        if state.count(largest) == 1:
+            counts[state.index(largest)] += 1
+    for species, observed in zip(SPECIES, counts):
+        fraction = num(row.get(("fraction_basin_" if size == 1 else "fraction_") + species))
+        lower = observed / (size * 1000000)
+        require(fraction is not None and (fraction >= lower or matches(fraction, lower)),
+                f"{species} fraction cannot include {observed} strict wins in the recorded prefix")
+
+
+def reconcile(row, records, seeds, prefix="", trace=None, basin=None, tails=None):
+    require(isinstance(records, list) and len(records) == len(seeds) and
+            all(isinstance(record, dict) for record in records), "missing run records")
+    require({integer(record.get("seed")) for record in records} == set(seeds), "incorrect run seeds")
+    tau = prefix == "tauleap_"
+    full, stationary, fractions, wall = [], [], [], 0.0
+    if tails is None:
+        tails = set()
+    for record in records:
+        events = integer(record.get("events"))
+        weighting = record.get("weighting")
+        require(weighting in ("time", "event"), "unknown weighting")
+        if tau:
+            last = integer(record.get("last_batch"))
+            leaps = integer(record.get("leaps"))
+            exact = integer(record.get("ssa_steps"))
+            require(events is not None and last is not None and 0 <= events - last < 1000000 <= events,
+                    "incorrect effective length or final batch")
+            require(leaps is not None and leaps >= 0 and exact is not None and 0 <= exact <= events and
+                    (leaps > 0 or exact == events), "inconsistent leap and exact-step counts")
+        else:
+            require(events == 1000000, "incorrect exact run length")
+            counts = triple(record, "basin_counts", integer)
+            excluded = integer(record.get("excluded"))
+            require(record.get("ties") in ("firstmax", "exclude") and excluded is not None and
+                    0 <= excluded < events and (excluded == 0 or record["ties"] == "exclude") and
+                    sum(counts) + excluded == events, "basin counts and ties do not account for events")
+            fractions.append([count / sum(counts) for count in counts])
+            if basin is not None:
+                require(fractions[-1][SPECIES.index(basin)] >= PURE_ROW, "exact run left the selected basin")
+        if prefix:
+            require(triple(record, "initial_state", integer) == row["initial_state"], "different comparison starts")
+            seconds = num(record.get("wall_seconds"))
+            require(seconds is not None and seconds > 0, "missing positive trajectory wall time")
+            wall += seconds
+        elif "initial_state" in record:
+            require(triple(record, "initial_state", integer) == [0, 0, 0], "nonzero start")
+        acc = accumulator(record, weighting)
+        full.append(moments(acc))
+        check_segments(record, trace if record["seed"] == 42 else None, acc, tau,
+                       num(row.get("alpha")) if len(seeds) > 1 else 50.0)
+        signature = tuple((tuple(step["state"]), step["tau"], tuple(step["firings"])) for step in record["tail"])
+        require(signature not in tails, "identical tail for independent seeds")
+        tails.add(signature)
+        if prefix and "transient" in record:
+            transient = record["transient"]
+            require(isinstance(transient, dict) and 0 < (integer(transient.get("events")) or 0) <= 100000,
+                    "invalid transient length")
+            part = accumulator(transient, weighting)
+            moments(part)
+            if not tau and weighting == "event":
+                for idx, start in enumerate(record["initial_state"]):
+                    length = min(int(start), int(part[0]))
+                    minimum = length * start - length * (length + 1) // 2
+                    require(part[1][idx] >= minimum, "transient counts incompatible with initial state")
+            stationary.append(moments(acc, part))
+        else:
+            stationary.append(full[-1])
+    pooled = pool(full)
+    for idx, (mean, sd) in enumerate(pooled):
+        species = SPECIES[idx]
+        require(matches(row.get(prefix + "mean_" + species), mean) and
+                matches(row.get(prefix + "std_" + species), sd), f"{prefix}{species} moments differ from runs")
+        if not prefix:
+            key = ("fraction_basin_" if len(seeds) == 1 else "fraction_") + species
+            require(matches(row.get(key), sum(part[idx] for part in fractions) / len(seeds)),
+                    f"{key} differs from counts")
+    return pooled, pool(stationary), wall
 
 
 def check_tier2(sc, t2, exp, trace):
@@ -949,7 +1278,24 @@ def check_tier2(sc, t2, exp, trace):
             passed += hit
             if not hit:
                 worst = f"row {i + 1} {sp}: mean {m}, std {sd}"
-    sc.give("t2_rows", passed >= ROW_PASS_SHARE * total, f"{passed}/{total} row values match their basins ({worst})")
+    sc.metrics["tier2_model_hits"] = passed
+    evidence = ""
+    try:
+        seeds, tails = set(), set()
+        if not problem:
+            for row in t2["trajectory_stats"]:
+                if isinstance(row, dict) and integer(row.get("seed")) == 42:
+                    check_occupancy(row, trace, 1)
+        for row in t2["trajectory_stats"]:
+            require(isinstance(row, dict), "invalid row")
+            seed = integer(row.get("seed"))
+            require(seed in range(42, 52) and seed not in seeds, "incorrect trajectory seeds")
+            seeds.add(seed)
+            reconcile(row, [row.get("run")], [seed], trace=trace if not problem else None, tails=tails)
+    except InvalidRecord as exc:
+        evidence = str(exc)
+    sc.give("t2_rows", not evidence and passed >= ROW_PASS_SHARE * total,
+            evidence or f"{passed}/{total} row values match their basins ({worst})")
     # ensemble consistent with the rows
     ens = t2.get("ensemble_stats")
     ok = isinstance(ens, dict)
@@ -957,18 +1303,13 @@ def check_tier2(sc, t2, exp, trace):
         if not ok:
             break
         means = [r[0]["mean_" + sp] for r in rows]
-        stds = [r[0]["std_" + sp] for r in rows]
         if any(m is None for m in means):
             ok = False
             break
         mu = sum(means) / 10
         var0 = sum((m - mu) ** 2 for m in means) / 10
-        cands = [math.sqrt(var0), math.sqrt(var0 * 10 / 9)]
-        if all(v is not None for v in stds):
-            cands.append(math.sqrt(sum(v * v for v in stds) / 10 + var0))
         gm, gs_ = num(ens.get("grand_mean_" + sp)), num(ens.get("grand_std_" + sp))
-        ok = gm is not None and gs_ is not None and abs(gm - mu) <= 1e-3 * max(abs(mu), 1) \
-            and any(abs(gs_ - c) <= 0.01 * max(c, 0.1) for c in cands)
+        ok = matches(gm, mu) and matches(gs_, math.sqrt(var0)) and gs_ >= 0
     sc.give("t2_ensemble", ok, "ensemble_stats do not follow from the trajectory rows")
     tri = t2.get("tristability_evidence")
     ok = False
@@ -979,9 +1320,8 @@ def check_tier2(sc, t2, exp, trace):
         nb = integer(nb) if not isinstance(nb, bool) else None
         mean_fr = [sum(fr[i] for fr in frs) / 10 for i in range(3)]
         fe = [num(tri["basin_fractions_ensemble"].get(sp + "_dominant")) for sp in SPECIES]
-        counts = {sum(1 for i in range(3) if any(fr[i] > 0.5 for fr in frs)),
-                  sum(1 for i in range(3) if mean_fr[i] > 0)}
-        ok = nb in counts and all(v is not None and abs(v - m) <= PARTITION_TOL for v, m in zip(fe, mean_fr))
+        count = sum(1 for i in range(3) if any(fr[i] > 0.5 for fr in frs))
+        ok = nb == count and all(matches(v, m) for v, m in zip(fe, mean_fr))
     sc.give("t2_tristability", ok, "tristability_evidence does not follow from the rows")
 
 
@@ -1004,20 +1344,55 @@ def sd_matches(sd, ref, k):
     return sd >= LOWCOPY_SD_MIN * min(ref[c + "_std"][k] for c in ("time", "event"))
 
 
+def comparison_point(sc, point, alpha, table, trace):
+    start = triple(point, "initial_state", integer)
+    basin = attractor_basin(start, alpha)
+    require(start.count(max(start)) == 1 and SPECIES[start.index(max(start))] == basin,
+            "start is not inside the selected basin")
+    ref = table["fixed_point_pure"].get(basin)
+    require(ref is not None, "no stable comparison reference for this basin")
+    seeds = range(42, 47)
+    exact, baseline, exact_wall = reconcile(point, point.get("exact_runs"), seeds, "exact_", basin=basin)
+    tau, accelerated, tau_wall = reconcile(point, point.get("tauleap_runs"), seeds, "tauleap_", trace)
+    ratio = exact_wall / tau_wall
+    require(math.isfinite(ratio), "invalid speed ratio")
+    sc.metrics[f"reported_speedup_{alpha:g}"] = ratio
+    errors = []
+    for idx, species in enumerate(SPECIES):
+        mean, sd = baseline[idx]
+        require(any(close(mean, ref[key + "_mean"][idx], TOL_MEAN_5) for key in ("time", "event")) and
+                sd_matches(sd, ref, idx) and sd_matches(accelerated[idx][1], ref, idx),
+                f"{species} moments inconsistent with basin {basin} after any declared transient")
+        mean = exact[idx][0]
+        require(mean > 0, "zero exact mean")
+        relative = abs(tau[idx][0] - mean) / mean
+        require(math.isfinite(relative), "invalid mean error")
+        errors.append(relative)
+        reported = num(point.get("relative_error_mean_" + species))
+        require(reported is not None and reported >= 0 and abs(reported - relative) <= 0.002 + 0.02 * relative,
+                f"{species} relative error differs from full runs")
+    sc.metrics[f"max_relative_error_{alpha:g}"] = max(errors)
+    require(max(errors) < 0.05, "relative error must be < 5% for each species")
+    require(matches(point.get("speedup_factor"), ratio) and ratio > 1 and point["speedup_factor"] > 1,
+            "speedup must match trajectory wall times and exceed one")
+
+
 def check_tier3(sc, t3, exp, scan_trace, tau_trace):
     scan = t3.get("bifurcation_scan")
     comp = t3.get("tau_leaping_comparison")
     # the traces are the tier's measured evidence: the scan rows need the scan trace, the comparison
     # the tau trace, and grid and epsilon either one (see score())
     scan_problem = "missing" if scan_trace is None else network_trace_problem(scan_trace, 100.0)
-    sc.give("t3_scan_trace", scan_problem is None)
+    sc.give("t3_scan_trace", scan_problem is None, scan_problem)
     tau_problem = "missing" if tau_trace is None else tau_trace_problem(tau_trace, reported_x0_alpha50(comp))
-    sc.give("t3_tau_trace", tau_problem is None)
+    sc.give("t3_tau_trace", tau_problem is None, tau_problem)
     if isinstance(scan, dict):
         av = scan.get("alpha_values")
         ok = isinstance(av, list) and len(av) == 30 and all(
             num(a) is not None and abs(num(a) - g) <= 1e-6 * g for a, g in zip(av, GRID))
         sc.give("t3_grid", ok, "alpha_values must be linspace(10, 100, 30) within 1e-6 relative")
+        if isinstance(av, list) and len(av) == 30 and all(num(value) is not None for value in av):
+            sc.metrics["grid_max_relative_error"] = max(abs(value - grid) / grid for value, grid in zip(av, GRID))
         rows = scan.get("basin_fractions")
         passed, total, ok, worst = 0, 0, isinstance(rows, list) and len(rows) == 30, ""
         # rows are matched to the grid by their own alpha, so any row order is accepted
@@ -1047,8 +1422,18 @@ def check_tier3(sc, t3, exp, scan_trace, tau_trace):
                     worst = f"alpha {g:.3f} {sp}: mean {m}, std {sd}"
         why = f"{passed}/{total} scan values match their basins ({worst})" if ok else worst or "basin_fractions must hold 30 rows"
         ok = ok and passed >= ROW_PASS_SHARE * total
+        sc.metrics["scan_model_hits"] = passed
         if ok and scan_problem:
             ok, why = False, f"tier3_scan_trace.json: {scan_problem} (the scan rows need it)"
+        if ok:
+            idx = 29
+            tails = set()
+            try:
+                check_occupancy(by_grid[idx], scan_trace, 5)
+                for idx, row in by_grid.items():
+                    reconcile(row, row.get("runs"), range(42, 47), trace=scan_trace if idx == 29 else None, tails=tails)
+            except InvalidRecord as exc:
+                ok, why = False, f"alpha {GRID[idx]:g}: {exc}"
         sc.give("t3_rows", ok, why)
     else:
         sc.notes.append("t3: bifurcation_scan missing")
@@ -1067,61 +1452,24 @@ def check_tier3(sc, t3, exp, scan_trace, tau_trace):
         if len(match) != 1:
             ok, why = False, f"no single comparison point at alpha {alpha:g}"
             break
-        p = match[0]
-        x0 = p.get("initial_state")
-        x0 = [integer(v) for v in x0] if isinstance(x0, list) and len(x0) == 3 else None
-        if x0 is None or any(v is None or v < 0 for v in x0):
-            ok, why = False, f"alpha {alpha:g}: initial_state must be three non-negative integers"
-            break
-        basin = attractor_basin(x0, alpha)
-        table = table_for(exp, alpha)
-        ref = table.get("fixed_point_pure", {}).get(basin)
-        if ref is None:
-            ok, why = False, f"alpha {alpha:g}: initial_state {x0} lies in no basin the tables hold"
-            break
-        speed = num(p.get("speedup_factor"))
-        if speed is None or speed <= 1.0:
-            ok, why = False, f"alpha {alpha:g}: speedup_factor must be > 1"
-            break
-        for k, sp in enumerate(SPECIES):
-            vals = {f: num(p.get(f"{f}_{sp}")) for f in ("exact_mean", "exact_std", "tauleap_mean", "tauleap_std",
-                                                          "relative_error_mean")}
-            if any(v is None or v < 0 for v in vals.values()):
-                ok, why = False, f"alpha {alpha:g}: a {sp} field is missing, negative or not finite"
-                break
-            if not any(close(vals["exact_mean"], ref[c + "_mean"][k], TOL_MEAN_5) for c in ("time", "event")) or \
-                    not sd_matches(vals["exact_std"], ref, k):
-                ok, why = False, (f"alpha {alpha:g}: exact {sp} mean/std {vals['exact_mean']:.4g}/{vals['exact_std']:.4g} "
-                                  f"do not match basin {basin} from initial_state {x0}")
-                break
-            if not sd_matches(vals["tauleap_std"], ref, k):
-                ok, why = False, (f"alpha {alpha:g}: tau-leaping {sp} std {vals['tauleap_std']:.4g} does not match "
-                                  f"basin {basin} from initial_state {x0}")
-                break
-            rel = abs(vals["tauleap_mean"] - vals["exact_mean"]) / vals["exact_mean"] if vals["exact_mean"] > 0 else math.inf
-            if abs(vals["relative_error_mean"] - rel) > 0.002 + 0.02 * rel:
-                ok, why = False, f"alpha {alpha:g}: relative_error_mean_{sp} {vals['relative_error_mean']:.4g} is not |tau - exact| / exact = {rel:.4g}"
-                break
-            if sp in REQUIRED_ERROR_SPECIES and not rel < 0.05:
-                ok, why = False, f"alpha {alpha:g}: tau-leaping mean {sp} is {rel:.3f} from exact, not < 0.05"
-                break
-        if not ok:
-            break
+        try:
+            comparison_point(sc, match[0], alpha, table_for(exp, alpha),
+                             tau_trace if alpha == 50 and not tau_problem else None)
+        except InvalidRecord as exc:
+            ok, why = False, why or f"alpha {alpha:g}: {exc}"
     if ok and tau_problem:
         ok, why = False, f"tier3_tau_trace.json: {tau_problem} (the comparison needs it)"
     sc.give("t3_compare", ok, why)
 
 
-def hard_gate(loaded, source_parses):
+def hard_gate(loaded):
     """v1.1's whole-submission zero: why the submission scores 0, else None. A v1.1 deliverable (the
-    three results files and the solver) missing or unparseable, Tier 2 without a parameters object
+    three results files) missing or unparseable, Tier 2 without a parameters object
     or ten trajectory_stats, or Tier 3 without its two sections, the alpha grid (any rounding within
     1e-6 relative), 30 scan rows or 5 comparison points. The four traces gate only their tiers."""
     for name in ("tier1_results.json", "tier2_results.json", "tier3_results.json"):
         if loaded[name] is None:
             return f"{name} is missing or unparseable"
-    if not source_parses:
-        return "gillespie_solver.py is missing or does not parse"
     t2 = loaded["tier2_results.json"]
     if not isinstance(t2.get("parameters"), dict):
         return "tier2_results.json has no parameters object"
@@ -1145,11 +1493,136 @@ def hard_gate(loaded, source_parses):
     return None
 
 
-def score(out_dir, expectations):
+def same_data(actual, expected):
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and all(same_data(actual.get(key), value) for key, value in expected.items())
+    if isinstance(expected, list):
+        return isinstance(actual, list) and len(actual) == len(expected) and all(
+            same_data(left, right) for left, right in zip(actual, expected))
+    if type(expected) is float:
+        return num(actual) is not None and math.isclose(actual, expected, rel_tol=1e-10, abs_tol=1e-10)
+    return actual == expected and not isinstance(actual, bool)
+
+
+def step_fields(steps):
+    return [{key: step[key] for key in ('state', 'tau', 'firings')} for step in steps]
+
+
+def record_fields(record, kind):
+    keys = ('seed', 'events', 'weighting', 'weight', 'sum', 'sumsq')
+    keys += ('leaps', 'ssa_steps', 'last_batch') if kind == 'cmp_tau' else ('ties', 'basin_counts', 'excluded')
+    if kind in ('cmp_exact', 'cmp_tau'):
+        keys += ('initial_state',)
+    expected = {key: record[key] for key in keys if key in record}
+    expected['tail'] = step_fields(record['tail'])
+    if kind in ('cmp_exact', 'cmp_tau') and 'transient' in record:
+        expected['transient'] = {key: record['transient'][key] for key in ('events', 'weight', 'sum', 'sumsq')}
+    return expected
+
+
+def replay_record(run, kind, alpha, record, trace=None):
+    seed = integer(record['seed'])
+    prefix = trace is not None or kind in ('t2', 'scan')
+    request = dict(kind=kind, seed=seed, alpha=alpha, trace=prefix,
+                   initial_state=[int(value) for value in record.get('initial_state', [0, 0, 0])])
+    response, elapsed = run(request)
+    label = f'{kind} alpha {alpha:g} seed {seed}'
+    require(isinstance(response, dict) and same_data(response.get('run'), record_fields(record, kind)),
+            f'{label}: replay differs from the delivered run')
+    if prefix:
+        observed = response.get('trace')
+        require(isinstance(observed, dict), f'{label}: missing replay prefix')
+        if trace is not None:
+            expected = ({'steps': step_fields(trace['steps'])} if kind == 'cmp_tau' else
+                        {key: trace[key] for key in ('state', 'time')})
+            require(same_data(observed, expected), f'{label}: replay differs from the delivered prefix')
+        else:
+            problem = network_trace_problem(dict(observed, alpha=alpha, seed=seed), alpha, seed)
+            require(not problem, f'{label}: {problem}')
+            check_segments(record, observed, accumulator(record, record['weighting']), False, alpha)
+    return elapsed
+
+
+def replay_comparison(sc, run, points, trace):
+    faster = True
+    for point in sorted(points, key=lambda row: row['alpha']):
+        alpha = round(point['alpha'])
+        methods = {'cmp_exact': point['exact_runs'], 'cmp_tau': point['tauleap_runs']}
+        elapsed = {kind: [] for kind in methods}
+        for seed in range(42, 47):
+            for kind in (methods if seed % 2 == 0 else reversed(methods)):
+                record = next(row for row in methods[kind] if row['seed'] == seed)
+                seconds = replay_record(run, kind, alpha, record)
+                require(num(seconds) is not None and seconds > 0, 'invalid supervisor timing')
+                elapsed[kind].append(seconds)
+                if kind == 'cmp_tau' and alpha == 50 and seed == 42:
+                    replay_record(run, kind, alpha, record, trace)
+        ratio = sum(elapsed['cmp_exact']) / sum(elapsed['cmp_tau'])
+        sc.metrics[f'replay_seconds_{alpha}'] = elapsed
+        sc.metrics[f'replay_speedup_{alpha}'] = ratio
+        faster &= ratio > 1
+    require(faster, 'tau-leaping must also be faster at each point on independent paired timings')
+
+
+def replay_experiment(key, sc, data, run, sample):
+    if key == 't1':
+        expected = data['tier1_trace.json']
+        sc.metrics['replay_check_seed'] = sample.randrange(1000, 2**31)
+        for seed in (42, sc.metrics['replay_check_seed']):
+            response, _ = run(dict(kind='t1', seed=seed, trace=True))
+            path = response.get('trace') if isinstance(response, dict) else None
+            require(isinstance(path, dict), 'missing replay path')
+            if seed == 42:
+                require(same_data(path, {field: expected[field] for field in ('time', 'population')}),
+                        'replay differs from the delivered Tier 1 path')
+            else:
+                require(not trace_problem(path) and len(path['time']) >= 100000 and
+                        path['population'][-100000:] != expected['population'][-100000:],
+                        'Tier 1 replay does not support independent seeds')
+    elif key == 't2_rows':
+        rows = {row['seed']: row['run'] for row in data['tier2_results.json']['trajectory_stats']}
+        replay_record(run, 't2', 50, rows[42], data['tier2_trace.json'])
+        sc.metrics['replay_t2_seed'] = sample.randrange(43, 52)
+        replay_record(run, 't2', 50, rows[sc.metrics['replay_t2_seed']])
+    elif key == 't3_rows':
+        rows = sorted(data['tier3_results.json']['bifurcation_scan']['basin_fractions'], key=lambda row: row['alpha'])
+        last = next(record for record in rows[-1]['runs'] if record['seed'] == 42)
+        replay_record(run, 'scan', 100, last, data['tier3_scan_trace.json'])
+        sc.metrics['replay_scan_samples'] = []
+        for index in sample.sample(range(29), 2):
+            record = sample.choice(sorted(rows[index]['runs'], key=lambda row: row['seed']))
+            sc.metrics['replay_scan_samples'].append([GRID[index], record['seed']])
+            replay_record(run, 'scan', GRID[index], record)
+    else:
+        points = data['tier3_results.json']['tau_leaping_comparison']['comparison_points']
+        replay_comparison(sc, run, points, data['tier3_tau_trace.json'])
+
+
+def verify_experiments(sc, data, runner, source):
+    eligible = [key for key in ('t2_rows', 't3_rows', 't3_compare') if sc.parts[key]]
+    if sc.metrics.get('tier1_events_seen') == 100000:
+        eligible.insert(0, 't1')
+    passed = set()
+    ready = runner and eligible and sc.passed.get('source_candidate')
+    with (runner(source) if ready else nullcontext()) as run:
+        for key in eligible:
+            try:
+                require(run is not None, 'no reusable source or no isolated replay')
+                replay_experiment(key, sc, data, run, random.Random(source))
+                passed.add(key)
+            except (ValueError, TimeoutError) as exc:
+                sc.notes.append(f'{key} replay: {exc}')
+                if key != 't1':
+                    sc.parts[key] = 0.0
+            sc.metrics[f'replayed_{key}'] = int(key in passed)
+    sc.give('source', bool(passed) and ('t1' not in eligible or 't1' in passed),
+            'no qualifying replay or delivered full Tier 1 path not reproducible')
+
+
+def score(out_dir, expectations, runner=None):
     out_dir = Path(out_dir)
     sc = Score()
     banned = check_source(sc, out_dir / "gillespie_solver.py")
-    source_parses = banned or sc.passed.get("source", False)
     loaded = {}
     for name in ("tier1_results.json", "tier1_trace.json", "tier2_results.json", "tier2_trace.json",
                  "tier3_results.json", "tier3_scan_trace.json", "tier3_tau_trace.json"):
@@ -1176,11 +1649,9 @@ def score(out_dir, expectations):
     # Declared counts, constants, schema, grid and epsilon earn credit only with their tier's
     # measured evidence, and all of Tier 2 only with its trace, so typed-in values earn nothing on
     # their own; the source block needs one measured tier.
-    sc.passed["t2_rows_measured"] = bool(sc.passed.get("t2_trace") and sc.passed.get("t2_rows"))
     gates = (("t1_trace", ("t1_num_events", "t1_seed", "t1_theory_mean", "t1_theory_std")),
              ("t2_trace", ("t2_params", "t2_schema", "t2_acf", "t2_rows", "t2_ensemble", "t2_tristability")),
-             (("t3_scan_trace", "t3_tau_trace"), ("t3_grid", "t3_epsilon")),
-             (("t1_trace", "t2_rows_measured", "t3_compare"), ("source",)))
+             (("t3_scan_trace", "t3_tau_trace"), ("t3_grid", "t3_epsilon")))
     for evidence, gated in gates:
         evidence = (evidence,) if isinstance(evidence, str) else evidence
         if not any(sc.passed.get(e) for e in evidence):
@@ -1188,6 +1659,10 @@ def score(out_dir, expectations):
                 if sc.parts[g] > 0:
                     sc.notes.append(f"{g}: no credit without {' or '.join(evidence)}")
                 sc.parts[g] = 0.0
+    gate = hard_gate(loaded)
+    if not (gate or banned):
+        source, _ = read_bytes(out_dir / 'gillespie_solver.py')
+        verify_experiments(sc, loaded, runner, source)
     blocks = {
         "source": sc.parts["source"],
         "tier1": sum(v for k, v in sc.parts.items() if k.startswith("t1_")),
@@ -1195,11 +1670,13 @@ def score(out_dir, expectations):
         "tier3": sum(v for k, v in sc.parts.items() if k.startswith("t3_")),
     }
     raw = sum(blocks.values())
-    gate = hard_gate(loaded, source_parses)
     if gate:
         sc.notes.insert(0, f"the submission scores 0: {gate}")
     reward = 0.0 if banned or gate else min(1.0, max(0.0, raw / TOTAL))
     result = {"reward": round(reward, 6), **{k: round(v, 6) for k, v in blocks.items()},
               **{"ok_" + k: (1 if v > 0 else 0) for k, v in sc.parts.items()},
-              "banned_import": 1 if banned else 0, "hard_gate": 1 if gate else 0, "notes": sc.notes}
+              **{"ok_" + key: int(sc.passed.get(key, False)) for key in
+                 ("t1_trace", "t2_trace", "t3_scan_trace", "t3_tau_trace")},
+              "banned_import": 1 if banned else 0, "hard_gate": 1 if gate else 0,
+              **sc.metrics, "notes": sc.notes}
     return result

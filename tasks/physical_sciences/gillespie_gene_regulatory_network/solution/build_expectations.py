@@ -226,6 +226,8 @@ def main():
     alphas = sorted(set(gs.ALPHAS) | {30.0, 50.0, 70.0})
     if a.from_raw:
         raw = json.load(open(a.raw))
+        if raw["meta"].get("tier1_distance") != "integer_cdf":
+            ap.error("raw Tier 1 summaries predate the discrete KS correction")
     else:
         fps = {al: gs.basin_fixed_points(al) for al in alphas}
         with Pool(a.workers) as pool:
@@ -243,7 +245,8 @@ def main():
         raw = {"trajectories": fulls, "tier1": t1, "fixed_points": {repr(al): fps[al] for al in alphas},
                "screen_counts": {repr(al): {b: sum(1 for x in res if x[0] == al and x[2] == b) for b in "ABC"}
                                  for al in alphas},
-               "meta": {"screen_events": SCREEN_EVENTS, "screen_seeds": [100000, 100000 + a.screen],
+               "meta": {"tier1_distance": "integer_cdf", "screen_events": SCREEN_EVENTS,
+                        "screen_seeds": [100000, 100000 + a.screen],
                         "full_per_basin": a.full, "tier1_seeds": [1000, 1000 + a.tier1]}}
         with open(a.raw, "w") as fh:
             json.dump(raw, fh)

@@ -37,6 +37,7 @@ import shutil
 import sys
 import time
 from array import array
+from collections import deque
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -119,13 +120,10 @@ def kolmogorov_sf(t):
 
 
 def ks_poisson(samples, lam=100.0):
-    cdf = poisson_cdf_table(lam)
-    xs = np.sort(np.asarray(samples))
-    n = len(xs)
-    F = np.array([cdf[int(v)] for v in xs])
-    i = np.arange(1, n + 1)
-    d = max(float(np.max(i / n - F)), float(np.max(F - (i - 1) / n)))
-    return d, kolmogorov_sf(math.sqrt(n) * d)
+    empirical = np.bincount(samples).cumsum() / len(samples)
+    expected = poisson_cdf_table(lam, len(empirical) - 1)
+    distance = float(np.max(np.abs(empirical - expected)))
+    return distance, kolmogorov_sf(math.sqrt(len(samples)) * distance)
 
 
 # ---------------------------------------------------------------- exact SSA, network
@@ -148,9 +146,11 @@ def network(alpha, seed, n_events=N_EVENTS, x0=(0, 0, 0), rng_mode="pair", order
     stA = stB = stC = 0
     ser = (array("i"), array("i"), array("i")) if keep_series else None
     tr_t, tr_s = [], []
+    tail = []
     done = 0
     while done < n_events:
         m = min(chunk, n_events - done)
+        tail_start = n_events - done - 64
         if rng_mode == "pair":
             u = rng.random(2 * m).tolist()
         elif rng_mode == "block":
@@ -178,6 +178,8 @@ def network(alpha, seed, n_events=N_EVENTS, x0=(0, 0, 0), rng_mode="pair", order
             else:
                 dt = rng.exponential(1.0 / a0)
                 r2 = rng.random()
+            if i >= tail_start:
+                before = [A, B, C]
             tA += A * dt
             tB += B * dt
             tC += C * dt
@@ -212,6 +214,10 @@ def network(alpha, seed, n_events=N_EVENTS, x0=(0, 0, 0), rng_mode="pair", order
                     C += 1
                 else:
                     C -= 1
+            if i >= tail_start:
+                change = [end - start for end, start in zip([A, B, C], before)]
+                firings = [max(delta, 0) for delta in change] + [max(-delta, 0) for delta in change]
+                tail.append({"state": before, "tau": dt, "firings": firings})
             sA += A
             sB += B
             sC += C
@@ -248,6 +254,8 @@ def network(alpha, seed, n_events=N_EVENTS, x0=(0, 0, 0), rng_mode="pair", order
         "event_mean": em, "event_std": [math.sqrt(max(v, 0.0)) for v in ev],
         "time_mean": tm, "time_std": [math.sqrt(max(v, 0.0)) for v in tv],
         "firstmax": [fmA, fmB, fmC], "strict": [stA, stB, stC], "T": T,
+        "tail": tail, "event_sum": [sA, sB, sC], "event_sumsq": [qA, qB, qC],
+        "time_sum": [tA, tB, tC], "time_sumsq": [uA, uB, uC],
     }
     if keep_series:
         out["series"] = [np.frombuffer(s, dtype=np.int32).copy() for s in ser]
@@ -281,10 +289,12 @@ def tau_leap(alpha, seed, n_eff, x0, eps=EPSILON, ssa_switch=10.0, ssa_burst=100
     s0 = s1 = s2 = 0.0
     q0 = q1 = q2 = 0.0
     leaps = rejects = ssa_steps = 0
+    tail = deque(maxlen=64)
     poisson = rng.poisson
     log = math.log
     steps = []  # the first `trace` steps: state before, tau, firings per channel
     while events < n_eff:
+        previous_events = events
         hA = H[A]; hB = H[B]; hC = H[C]
         DA = 1.0 + hB + hC; DB = 1.0 + hA + hC; DC = 1.0 + hA + hB
         pA = alpha / DA + BASAL; pB = alpha / DB + BASAL; pC = alpha / DC + BASAL
@@ -341,6 +351,7 @@ def tau_leap(alpha, seed, n_eff, x0, eps=EPSILON, ssa_switch=10.0, ssa_burst=100
                     C -= 1; j = 5
                 if len(steps) < trace:
                     steps.append({"state": pre, "tau": dt, "firings": [int(c == j) for c in range(6)]})
+                tail.append((pre, dt, j))
             events += ssa_burst
             ssa_steps += ssa_burst
             continue
@@ -356,12 +367,17 @@ def tau_leap(alpha, seed, n_eff, x0, eps=EPSILON, ssa_switch=10.0, ssa_burst=100
         T += tau
         if len(steps) < trace:
             steps.append({"state": [A, B, C], "tau": tau, "firings": k})
+        tail.append(([A, B, C], tau, k))
         A, B, C = nA_, nB_, nC_
         events += k[0] + k[1] + k[2] + k[3] + k[4] + k[5]
         leaps += 1
     tm = [s0 / T, s1 / T, s2 / T]
     qq = [q0, q1, q2]
+    tail_records = [{"state": state, "tau": duration,
+                     "firings": counts if isinstance(counts, list) else [int(channel == counts) for channel in range(6)]}
+                    for state, duration, counts in tail]
     return {"alpha": alpha, "seed": seed, "events": events, "T": T, "time_mean": tm,
+            "tail": tail_records, "time_sum": [s0, s1, s2], "time_sumsq": qq, "last_batch": events - previous_events,
             "time_std": [math.sqrt(max(qq[i] / T - tm[i] ** 2, 0.0)) for i in range(3)],
             "leaps": leaps, "rejects": rejects, "ssa_steps": ssa_steps, **({"trace": steps} if trace else {})}
 
@@ -401,30 +417,32 @@ def _job(spec):
     kind = spec["kind"]
     t0 = time.perf_counter()
     if kind == "t1":
-        r = birth_death(spec["seed"])
+        r = birth_death(spec["seed"], trace=TIER1_EVENTS)
         series = r.pop("series")
         r["event_mean"] = float(series.mean())
         r["event_std"] = float(series.std())
         r["final"] = int(series[-1])
-        r["trace_population"] = series[:TRACE_EVENTS].tolist()
+        r["trace_population"] = series.tolist()
         burn = series[TIER1_EVENTS // 10::500]
         r["ks_n"] = len(burn)
         r["ks_statistic"], r["ks_pvalue"] = ks_poisson(burn)
     elif kind == "t2":
         r = network(T2_ALPHA, spec["seed"], keep_series=True, rng_mode=spec.get("rng", "pair"),
-                    order=spec.get("order", "bd"), trace=TRACE_EVENTS if spec["seed"] == 42 else 0)
+                    order=spec.get("order", "bd"), trace=TRACE_EVENTS if spec.get("trace", spec["seed"] == 42) else 0)
         ser = r.pop("series")
         acf = [acf_integer(s) for s in ser]
         r["acf_float"] = [np.interp(LAGS, np.arange(len(a)), a).tolist() for a in acf]
         r["acf_int"] = [a[np.rint(LAGS).astype(int)].tolist() for a in acf]
     elif kind == "scan":
-        trace = SCAN_TRACE_EVENTS if (spec["alpha"] == SCAN_TRACE_ALPHA and spec["seed"] == 42) else 0
+        traced = spec.get("trace", spec["alpha"] == SCAN_TRACE_ALPHA and spec["seed"] == 42)
+        trace = SCAN_TRACE_EVENTS if traced else 0
         r = network(spec["alpha"], spec["seed"], rng_mode=spec.get("rng", "pair"), order=spec.get("order", "bd"),
                     trace=trace)
     elif kind == "cmp_exact":
         r = network(spec["alpha"], spec["seed"], x0=spec["x0"])
     elif kind == "cmp_tau":
-        trace = TAU_TRACE_STEPS if (spec["alpha"] == TAU_TRACE_ALPHA and spec["seed"] == 42) else 0
+        traced = spec.get("trace", spec["alpha"] == TAU_TRACE_ALPHA and spec["seed"] == 42)
+        trace = TAU_TRACE_STEPS if traced else 0
         r = tau_leap(spec["alpha"], spec["seed"], N_EVENTS, spec["x0"], trace=trace)
     else:
         raise ValueError(kind)
@@ -474,6 +492,23 @@ def _moments(r, avg):
     return (r["time_mean"], r["time_std"]) if avg == "time" else (r["event_mean"], r["event_std"])
 
 
+def run_record(result, weighting, tie="firstmax"):
+    kind = result["spec"]["kind"]
+    events = result["events"] if kind == "cmp_tau" else result["n"]
+    record = {"seed": result["seed"], "events": events, "weighting": weighting, "tail": result["tail"],
+              "weight": result["T"] if weighting == "time" else events,
+              "sum": result[weighting + "_sum"], "sumsq": result[weighting + "_sumsq"]}
+    if kind in ("cmp_exact", "cmp_tau"):
+        record.update(wall_seconds=result["wall"], initial_state=result["spec"]["x0"])
+    if kind == "cmp_tau":
+        record.update(last_batch=result["last_batch"], leaps=result["leaps"], ssa_steps=result["ssa_steps"])
+    else:
+        record["ties"] = "firstmax" if tie == "firstmax" else "exclude"
+        record["basin_counts"] = result["firstmax" if tie == "firstmax" else "strict"]
+        record["excluded"] = events - sum(record["basin_counts"])
+    return record
+
+
 def write(raw, out, avg="time", tie="firstmax", grand_std="across", acf_mode="average",
           lags="float", cmp_fields="abc", t3_std="pooled", t1_moments="event"):
     out = Path(out)
@@ -495,7 +530,8 @@ def write(raw, out, avg="time", tie="firstmax", grand_std="across", acf_mode="av
         for r in t2:
             m, s = _moments(r, avg)
             f = _fracs(r, tie)
-            rows.append({"seed": r["seed"], "mean_A": m[0], "mean_B": m[1], "mean_C": m[2],
+            rows.append({"seed": r["seed"], "run": run_record(r, avg, tie),
+                         "mean_A": m[0], "mean_B": m[1], "mean_C": m[2],
                          "std_A": s[0], "std_B": s[1], "std_C": s[2],
                          "fraction_basin_A": f[0], "fraction_basin_B": f[1], "fraction_basin_C": f[2]})
         ens = {}
@@ -542,6 +578,7 @@ def write(raw, out, avg="time", tie="firstmax", grand_std="across", acf_mode="av
             rs = sorted([r for r in scan_jobs if abs(r["alpha"] - a) < 1e-9], key=lambda r: r["seed"])
             fr = np.mean([_fracs(r, tie) for r in rs], axis=0)
             row = {"alpha": a, "fraction_A": float(fr[0]), "fraction_B": float(fr[1]), "fraction_C": float(fr[2])}
+            row["runs"] = [run_record(result, avg, tie) for result in rs]
             for k, sp in enumerate("ABC"):
                 m = np.array([_moments(r, avg)[0][k] for r in rs])
                 s = np.array([_moments(r, avg)[1][k] for r in rs])
@@ -553,6 +590,8 @@ def write(raw, out, avg="time", tie="firstmax", grand_std="across", acf_mode="av
             ex = [r for r in jobs if r["spec"]["kind"] == "cmp_exact" and r["alpha"] == a]
             tl = [r for r in jobs if r["spec"]["kind"] == "cmp_tau" and r["alpha"] == a]
             row = {"alpha": a, "initial_state": raw["cmp_x0"][str(a)]}
+            row["exact_runs"] = [run_record(result, "time") for result in ex]
+            row["tauleap_runs"] = [run_record(result, "time") for result in tl]
             for k, sp in enumerate("ABC"):
                 em = float(np.mean([r["time_mean"][k] for r in ex]))
                 es = float(math.sqrt(np.mean([r["time_std"][k] ** 2 for r in ex]) + np.var([r["time_mean"][k] for r in ex])))
@@ -581,6 +620,17 @@ def write(raw, out, avg="time", tie="firstmax", grand_std="across", acf_mode="av
     if src != (out / "gillespie_solver.py").resolve():
         shutil.copyfile(src, out / "gillespie_solver.py")
     return files
+
+
+def replay(request):
+    result = _job(dict(request, x0=request.get('initial_state')))
+    kind = request['kind']
+    if kind == 't1':
+        return {'trace': {'time': result['trace_time'], 'population': result['trace_population']}}
+    response = {'run': run_record(result, 'time')}
+    if request['trace']:
+        response['trace'] = ({'steps': result['trace']} if kind == 'cmp_tau' else result['trace'])
+    return response
 
 
 def main(argv=None):
