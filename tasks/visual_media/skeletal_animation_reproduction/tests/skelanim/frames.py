@@ -40,10 +40,25 @@ TOLERANCE_FRACTION = 0.004
 BACKGROUND_NOISE_FACTOR = 4.0
 BACKGROUND_MIN, BACKGROUND_MAX = 6.0, 20.0
 CLOSING_FRACTION = 0.01
+INPUT_STREAM_SHA256 = "3e60a7713002be8b9303ab3d092623691f4fee3be9872025defaf67e758caa7d"
 
 
 class VideoError(Exception):
     """A video that cannot be decoded."""
+
+
+def stream_digest(path: Path) -> str:
+    """Hash the first video stream, not the container, timestamps or audio."""
+    result = subprocess.run(
+        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-map", "0:v:0",
+         "-c:v", "copy", "-f", "hash", "-hash", "sha256", "-"],
+        capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        raise VideoError("cannot read video stream")
+    algorithm, digest = result.stdout.strip().split("=")
+    if algorithm != "SHA256" or len(digest) != 64:
+        raise RuntimeError("unexpected ffmpeg hash output")
+    return digest
 
 
 def probe(path: Path) -> tuple[int, int, int]:
