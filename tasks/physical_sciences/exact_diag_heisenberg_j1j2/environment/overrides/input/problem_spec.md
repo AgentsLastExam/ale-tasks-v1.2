@@ -43,7 +43,7 @@ Represent each basis state as a 16-bit integer where bit i = 1 means spin-up at 
 
 ## Tier 1: Ground State and Spin Gap
 
-Compute the lowest eigenvalue E_0 (ground state energy) and the second-lowest eigenvalue E_1 in the S_z=0 sector using the Lanczos algorithm.
+Compute the lowest eigenvalue E_0 (ground state energy) and the second-lowest eigenvalue E_1 in the S_z=0 sector using the Lanczos algorithm. Stable variants such as implicitly restarted Lanczos are accepted. Tier 1 credit is assessed on the saved eigenpair, energies and summary, independently of the Tier 3 method evidence.
 
 The spin gap is Delta = E_1 - E_0.
 
@@ -151,7 +151,7 @@ For each q-point, compute S^{zz}(q, omega) as follows:
 
 Compute S(q, omega) = 3 * S^{zz}(q, omega) for:
 - All 16 q-points (same as static structure factor)
-- 500 omega values uniformly spaced from omega = 0 to omega = omega_max
+- 500 omega values uniformly spaced from omega = 0 to omega = omega_max, including both endpoints. Single- or double-precision storage of the frequency axis is accepted. The spectrum and window integral are checked on the saved grid.
 
 where omega_max is determined as follows: compute the maximum eigenvalue E_max of H in the S_z=0 sector, then set omega_max = E_max - E_0 + 1.0 (add margin above the spectral bandwidth).
 
@@ -161,6 +161,7 @@ Save as `dynamical_sf.npz` with keys:
 - `S_q_omega` (16, 500): S(q, omega) values
 - `lanczos_coefficients`: structured array with per-q `a` and `b` coefficient arrays (optional `a_len` / `b_len` padding lengths are also accepted for reproducibility)
 - Benchmark compatibility note: an equivalent flat representation using top-level arrays `a_<q_index>` and `b_<q_index>` for q-indices `0..15` is also accepted.
+- `basis_<q_index>` for each active q: the Lanczos vectors or a direct symmetry reference, as specified below. This is required with either coefficient layout.
 - `eta`: broadening parameter (0.1)
 - `omega_max`: maximum omega
 
@@ -175,11 +176,19 @@ The saved coefficients are the ones your continued fraction used: with I_q = S(q
 
 ## Tier 3 (continued): Full Reorthogonalization
 
-The Lanczos algorithm without reorthogonalization produces ghost (spurious) eigenvalues due to loss of orthogonality. For the continued-fraction method, ghost eigenvalues produce spurious peaks in S(q, omega).
+Without reorthogonalization Lanczos can lose orthogonality and produce spurious eigenvalues, even when broadening hides their effect on the response.
 
-**Full reorthogonalization is required**: at each Lanczos step n, orthogonalize the new vector against ALL previous Lanczos vectors v_0, ..., v_{n-1} using modified Gram-Schmidt. This requires storing all 200 Lanczos vectors (each of dimension 12870), which costs 200 * 12870 * 8 bytes ~ 20 MB per q-point. This is feasible.
+**Full reorthogonalization is required**: orthogonalize each new vector against all previous vectors. Modified Gram-Schmidt and stable equivalent implementations, including repeated block projections, are accepted.
+
+For each active row `k` of the dynamical `q_points`, save `basis_k` (e.g. `basis_3`) as a numeric matrix of shape `(m, 12870)`. Row n is the normalized vector v_n in the same spin basis as `ground_state_vector`. Use m = 200 unless the chain breaks down; then save only the m actual vectors and zero-pad the coefficients, not the vectors. No basis is needed for a forbidden channel. Do not save instructions, scripts or self-reported orthogonality in place of the vectors.
+
+If you reuse a chain under rotations or reflections of the square, `basis_k` may instead be a scalar integer j indexing a symmetry-equivalent row with a basis matrix. Still save the coefficients and response for k. Either Fourier sign, an equivalent normalized standing wave from the ±q pair, and arbitrary vector phases are accepted. Expand any reduced-basis vectors into the stated spin basis for storage. A full matrix costs about 20 MB in complex64 or 41 MB in complex128; the archive can hold all 15 complex128 matrices (640 MiB limit).
+
+The numerical evidence must show an orthonormal basis starting at the spin-density source of the saved ground state and satisfying the three-term recurrence for the same coefficients and energy origin that reproduce the response. Only the final step of a 200-step chain may have a residual outside the basis; an earlier stop must show closure. Allowance for storage rounding is 1e-5 for the largest entrywise orthogonality or coefficient error and for the source and recurrence residual norms. The numerical response alone does not earn Tier 3.
 
 ## Required Output
+
+All four files are required for full credit. Tiers 1 and 2 together earn two thirds: both archives and their corresponding sections of a readable `results.json` must pass. A missing or invalid Tier 3 archive, section or field costs only the remaining third. Tier 3 cannot earn credit on its own.
 
 1. `ground_state.npz` - Tier 1 (ground state energy, gap, eigenvector)
 2. `correlations.npz` - Tier 2 (spin-spin correlations, static structure factor)
