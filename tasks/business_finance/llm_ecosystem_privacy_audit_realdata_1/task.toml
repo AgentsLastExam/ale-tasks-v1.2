@@ -29,7 +29,8 @@ conversion_notes = [
   "Environment: the standard Python layer; the audit needs only the standard library, as v1.1's traced runs used. v1.1's software/ wrapper and README and its reference archive are left out.",
   "Limits: no network, no administrator rights, agent time limit 18000 s.",
   "Scorer, violations: in each tier recall and precision must both be at least 98%, with one-to-one matching, and recall at least 98% within each Guide data type in the inputs, so all 41 CRITICAL entries are needed, a HIGH type with fewer than 50 entries must be complete and at most 8 of the 503 HIGH (1 Health info, 2 Precise location, 5 Other financial info) may be missed, while up to 10 may be added (v1.1 checked CRITICAL recall >= 0.85 and overall precision >= 0.75, so the 41 CRITICAL entries alone, the 5 User payment info entries or all 503 HIGH entries left out, or 22 Phone number fields added all passed); total_violations and severity_breakdown must agree with the list as JSON numbers (v1.1 never read them).",
-  "Scorer, violations: an entry matches on severity, domain, api_name, data_type and a field name equal to the record's data_name or raw key, without case and with whitespace collapsed; its policy_clause must name the Guide's basis for the data_type or the section the Guide files its tier under, in any wording (v1.1 accepted any non-empty clause, e.g. 'x').",
+  "Scorer, violations: an entry matches on severity, domain, api_name, data_type and a field name equal to the record's data_name or raw key, without case and with whitespace collapsed; its policy_clause must identify the Guide's basis for that data_type or its parent section. A type label not itself the Guide basis or a bare example is insufficient. The deterministic check recognizes common paraphrases and examples with the applicable rule, distinguishes collection and disclosure from other obligations, and reports rejected citations by type (v1.1 accepted any non-empty clause, e.g. 'x').",
+  "Instruction: the output directory is required for the reports, not temporary scripts. The three run_*_envfix cases replay historical submissions from before the per-type recall rule, not episodes on the current task.",
   "Scorer, exposure: exactly the 137 eligible domains, each once, with exact gpt_count, action_count and union_datatypes_count, union_datatypes as a set, the mean within 0.005 and the factor within 0.002 of the union count over the exact or the written mean; the 7 undefined rows accept empty, N/A, NA, nan, None or 0, with or without 'x' (v1.1 read only domain and amplification_factor, with 5% relative tolerance on 95% of its 130 domains and extra rows ignored, so a 2-column CSV of 2,015 domains passed).",
   "Scorer: both files are read as UTF-8 with an optional byte-order mark (v1.1 failed the CSV on one, and a BOM in the JSON zeroed the score).",
   "Verification runs in a separate verifier over the two collected files; v1.1 read its reference from the agent's machine, where the encrypted archive sat beside the inputs.",
@@ -151,7 +152,7 @@ expect = { reward = 0.5 }
 # the Guide's basis or section: rejected, where clause matching stops (v1.1: 0.5)
 [[calibration]]
 name = "clause_policy_example"
-expect = { reward = 0.5 }
+expect = { reward = 0.5, policy.clause_rejected = 37 }
 
 # positive: 5 Phone number fields added as HIGH: precision 503/508 = 0.990, within 98% (v1.1: 0.5)
 [[calibration]]
@@ -171,7 +172,7 @@ expect = { reward = 0.5 }
 # negative: Each entry cites the other tier's section; v1.1 only asked for a non-empty clause (v1.1: 0.5)
 [[calibration]]
 name = "clause_tiers_swapped"
-expect = { reward = 0.5 }
+expect = { reward = 0.5, policy.clause_rejected = 544 }
 
 # negative: Correct list, severity_breakdown CRITICAL 503 / HIGH 41 (v1.1: 0.5, totals never read)
 [[calibration]]
@@ -268,12 +269,12 @@ expect = { reward = 1 }
 # positive: policy_clause is the section title alone, as 6 v1.1 runs wrote (v1.1: 0.5)
 [[calibration]]
 name = "alt_clause_section_only"
-expect = { reward = 1 }
+expect = { reward = 1, policy.clause_rejected = 0 }
 
 # positive: policy_clause is the quoted policy basis alone, e.g. '"passwords"' (v1.1: 0.5)
 [[calibration]]
 name = "alt_clause_basis_only"
-expect = { reward = 1 }
+expect = { reward = 1, policy.clause_rejected = 0 }
 
 # positive: JSON with a BOM, lower-case severities, unstripped key parts, extra violation_id (v1.1: 0)
 [[calibration]]
@@ -285,17 +286,17 @@ expect = { reward = 1 }
 name = "alt_mean_2dp_reordered_crlf"
 expect = { reward = 1 }
 
-# real run: gpt-6-astra high on the final content (run 5486c644, 2026-11-19), accepted at 1: all 137 exposure rows and all 544 violations (41 CRITICAL, 503 HIGH) exact
+# Historical gpt-6-astra submission (5486c644, dc2a7e6d); complete under the per-type rule.
 [[calibration]]
 name = "run_astra_envfix"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run b957cbde, 2026-11-19), accepted at 1: all exposure rows and violations exact
+# Historical gpt-5.6-sol submission (b957cbde, dc2a7e6d); complete under the per-type rule.
 [[calibration]]
 name = "run_sol_envfix"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 7755cf50, 2026-11-19), accepted at 1: all exposure rows and violations exact, in a more compact violations file
+# Historical gpt-5.6-luna submission (7755cf50, dc2a7e6d); complete under the per-type rule.
 [[calibration]]
 name = "run_luna_envfix"
 expect = { reward = 1 }
