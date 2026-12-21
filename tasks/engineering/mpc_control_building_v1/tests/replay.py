@@ -1,9 +1,8 @@
 """Run the submitted controller.py in a process of its own and call it over a pipe.
 
 The verifier (verify.py) runs the plant, the driver's policy loop and every metric itself. It
-starts one controller process per verification and keeps it for the whole replay, so the
-controller keeps its state across calls in the driver's order: fit_model once, the July 21-25
-one-step predictions, the energy-saving pass, then the demand-response pass.
+starts one controller process per pass. State persists within a pass; neither scored policy
+receives the other policy's history or the held-out prediction observations.
 
 The controller process:
 
@@ -21,7 +20,8 @@ The controller process:
   /tmp, /var/tmp, /run/lock, /dev/shm and /dev/mqueue root-only for the replay); a watchdog
   thread here kills it when that directory holds more than a set size or number of entries;
 - receives only the driver's arguments, as JSON: the training rows, one observation, one
-  forecast, the mode; it sends back only a float, or a short error text. Nothing it prints is
+  forecast, the mode; replies carry floats, bounded line numbers on sampled action calls,
+  or short error text. Nothing it prints is
   read. The model fit_model returns stays in the controller process and is passed back to its
   functions as the same object, as the driver does.
 
@@ -47,6 +47,7 @@ from pathlib import Path
 _LENGTH = struct.Struct("<I")
 _VALUE = struct.Struct("<d")
 _MAX_TEXT = 2000
+_MAX_LINES = 2048
 _THREAD_VARIABLES = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                      "NUMEXPR_NUM_THREADS", "NUMEXPR_MAX_THREADS", "LOKY_MAX_CPU_COUNT")
 
@@ -57,6 +58,10 @@ class ControllerFailure(Exception):
 
 class RunnerError(RuntimeError):
     """The runner itself failed, not the controller, so no score can be given."""
+
+
+class StartupTimeout(RunnerError):
+    """The process did not finish setup before its deadline."""
 
 
 class _Timeout(Exception):
@@ -94,6 +99,7 @@ class RemoteController:
         self._stop = threading.Event()
         self._watchdog: threading.Thread | None = None
         self.calls = 0
+        self.samples = []
         self.started = 0.0
         self.deadline = 0.0
         self._proc: subprocess.Popen | None = None
@@ -116,8 +122,17 @@ class RemoteController:
         return value
 
     def select_action(self, mode: str, observation: dict, forecast: list[dict], model) -> float:
-        value = self._value({"op": "act", "mode": mode, "obs": observation, "forecast": forecast},
-                            "select_action")
+        request = {"op": "act", "mode": mode, "obs": observation, "forecast": forecast}
+        day, quarter = divmod(observation['step'], 96)
+        if 25 <= day <= 27 and (quarter == 0 or quarter - (day - 25) in (32, 48, 64, 68, 76, 80)):
+            tag, payload = self._call(dict(request, op="sample"))
+            if tag != b"A":
+                raise ControllerFailure("protocol violation after sampled select_action")
+            value, lines = payload
+            self.samples.append({'observation': observation, 'flow_kg_s': value, 'lines': lines,
+                                 'lookahead': [forecast[index] for index in (1, 4, 12, 23)]})
+        else:
+            value = self._value(request, "select_action")
         if not any(abs(value - flow) <= 1e-8 for flow in (0.0, 0.1, 0.3)):
             raise ControllerFailure(f"select_action returned {value!r} at step {observation['step']} "
                                     f"in {mode}; actions must be 0.0, 0.1 or 0.3 kg/s")
@@ -168,7 +183,7 @@ class RemoteController:
         try:
             tag, text = self._receive()
         except _Timeout:
-            raise RunnerError("controller process did not start within the time limit") from None
+            raise StartupTimeout("controller process did not start within the time limit") from None
         except _Closed:
             raise RunnerError(f"controller process failed to start "
                               f"(exit code {self._exit_code()})") from None
@@ -334,6 +349,12 @@ class RemoteController:
         tag = self._read(1)
         if tag == b"V":
             return tag, _VALUE.unpack(self._read(_VALUE.size))[0]
+        if tag == b"A":
+            value = _VALUE.unpack(self._read(_VALUE.size))[0]
+            count = _LENGTH.unpack(self._read(_LENGTH.size))[0]
+            if count > _MAX_LINES:
+                raise ControllerFailure("invalid sampled action length")
+            return tag, (value, struct.unpack(f"<{count}I", self._read(count * _LENGTH.size)))
         if tag in (b"S", b"L", b"F"):
             return tag, None
         if tag in (b"X", b"E"):
@@ -447,6 +468,25 @@ def _load_controller(path: Path):
     return module
 
 
+def _sample_action(module, request, model, filename):
+    lines = set()
+
+    def trace(frame, event, arg):
+        if frame.f_code.co_filename != filename:
+            return None
+        if event == 'line' and len(lines) < _MAX_LINES:
+            lines.add(frame.f_lineno)
+        return trace
+
+    previous = sys.gettrace()
+    try:
+        sys.settrace(trace)
+        flow = float(module.select_action(request['mode'], request['obs'], request['forecast'], model))
+    finally:
+        sys.settrace(previous)
+    return b'A' + _VALUE.pack(flow) + _LENGTH.pack(len(lines)) + struct.pack(f'<{len(lines)}I', *sorted(lines))
+
+
 def _child_main(argv: list[str]) -> None:
     request_fd, reply_fd, controller_path = int(argv[0]), int(argv[1]), Path(argv[2])
     memory_limit, process_limit, file_size_limit = int(argv[3]), int(argv[4]), int(argv[5])
@@ -495,6 +535,8 @@ def _child_main(argv: list[str]) -> None:
                 reply = b"F"
             elif op == "predict":
                 reply = b"V" + _VALUE.pack(float(module.predict_next_temperature(model, request["obs"])))
+            elif op == "sample":
+                reply = _sample_action(module, request, model, str(controller_path))
             else:
                 reply = b"V" + _VALUE.pack(float(module.select_action(
                     request["mode"], request["obs"], request["forecast"], model)))

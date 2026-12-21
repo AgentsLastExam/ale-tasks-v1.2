@@ -10,12 +10,25 @@ import json, sys
 from pathlib import Path
 path = Path(sys.argv[1])
 summary = json.loads(path.read_text()) if path.exists() else {}
-summary["narrative"] = (
-    "The energy-saving policy lets the zone float toward the top of the comfort band and cools in "
-    "the cheaper hours; the demand-response policy precools the house before 17:00 so that little "
-    "cooling runs on peak. The thermal model is a deviation RC model with a learned disturbance, "
-    "validated on July 21-25."
-)
+base = summary["metrics"]["baseline"]
+notes = []
+for label, row in summary["metrics"].items():
+    if label == "baseline":
+        continue
+    share = 300 * row["peak_hour_avg_kw"] / row["elec_kwh"]
+    original = 300 * base["peak_hour_avg_kw"] / base["elec_kwh"]
+    notes.append(
+        f"On July 25 {label} saved ${base['cost_usd'] - row['cost_usd']:.3f} versus baseline "
+        f"with a {row['discomfort_dh'] - base['discomfort_dh']:+.2f} K h change in discomfort. "
+        f"The 17:00-20:00 share of electricity went from {original:.1f}% to {share:.1f}%: "
+        f"{'less' if share < original else 'at least as much'} relative use at the expensive rate, "
+        "distinct from the change in total energy."
+    )
+error = summary["model_validation"]["mae_test"]
+notes.append(f"July 21-25 one-step MAE was {error:.3f} K against a 1 K comfort half-band; "
+             "short-step accuracy alone cannot guarantee closed-loop comfort.")
+notes.append("Development demand response can reuse disturbance history from the first pass; the scored modes start independently.")
+summary["narrative"] = " ".join(notes)
 path.parent.mkdir(parents=True, exist_ok=True)
 path.write_text(json.dumps(summary, indent=2))
 PY
