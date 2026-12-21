@@ -26,7 +26,9 @@ conversion_notes = [
   "Scorer: question 1 also accepts the 1-1 reporting form (doc_01), whose text now includes the workbook's 40 cell comments (J6 states the consolidation rule, with v1.1's three anchors), and, in 1-1 and 1-3, the 杠杆资金规模 field's own note (1-1's O6 comment, 1-3's field 15): an excerpt holding 杠杆资金规模, 如选择一家联交所参与者填报资金信息 and 已在其他联交所参与者报告 in that order. A note that only says an institution's identity number is its LEI is rejected on purpose.",
   "Scorer: a citation may be a manifest alias or the original file name with or without its extension, compared in v1.1's normal form (v1.1 accepted aliases only); an excerpt longer than 1,500 characters without whitespace fails its research answer (a whole document pasted as the excerpt scored 1.0).",
   "Scorer: an LLM Judge reads, in one call, each answer that passes the deterministic checks and must find a genuine English explanation of the conclusion, consistent with it and the excerpt, that invents no fee figure (no staged document gives one) and no amount or rule that would change the answer (further details of the same rules are allowed), and that for question 3 says English is allowed and French is not; v1.1 checked only 20 characters and three English words, so filler and invented fee amounts scored 1.0.",
-  "Scorer: an answer_text longer than 5,000 characters fails its research answer before the Judge (the instruction asks for a short explanation; the longest of 32 v1.1 explanations was 910 characters).",
+  "Local revision: Q1 also accepts the operative sentence of 1-2 on its own: permission to select one participant, aggregation of same-ID accounts and the leverage field in order. Contiguity, citation and explanation checks still apply. The result records the anchor route and explanation length without changing the weights.",
+  "Local revision: nonblank explanations up to 5,000 characters have no word or character minimum. The Judge checks English and substance, with staged rule summaries and verified structured answers for context, not additional points. Public materials specify the length limits and ask for any permitted naming alternative in Q3. Only the requested JSON file is evaluated.",
+  "Minor inaccuracies in optional details that affect neither the advice nor its cited basis are noted without penalty. The verifier records the Judge's minor_imprecision separately from the research decision; this is not a submission field.",
   "Scorer: a missing file, a directory, undecodable bytes or invalid JSON score 0 and a UTF-8 byte-order mark is accepted (each was a verifier error in v1.1).",
   "Verification runs in a separate verifier with everything it compares against in tests/assets; v1.1 read the agent-writable input/document_manifest.json and an answer key from reference.7z, which the agent could replace with an unencrypted archive.",
   "Environment: the standard Python layer; v1.1's software/README.txt (scaffolding) and reference.7z are left out; the task directory is owned by the agent, directories 0755 and files 0644; every input carries one timestamp, v1.1's data snapshot (2026-10-27), so the rewritten brief, question set and output contract do not stand out.",
@@ -325,10 +327,10 @@ expect = { reward = 0.67 }
 name = "alt_q3_chinese_or_english_only"
 expect = { reward = 1 }
 
-# negative: Q1 quotes only 1-2 第二条第二款's first sentence, without 不再重复填写: v1.1's anchors fail (v1.1: 0.67)
+# positive: 1-2's first sentence gives the condition, permission and leverage field without the subsequent filing instructions (v1.1: 0.67)
 [[calibration]]
 name = "q1_first_sentence_only"
-expect = { reward = 0.83 }
+expect = { reward = 1 }
 
 # negative: Fields as one joined string, is_high_frequency null, items with a number: halves fail, no error (v1.1: 1)
 [[calibration]]
@@ -385,17 +387,17 @@ expect = { reward = 0.33 }
 name = "run_luna_none"
 expect = { reward = 0.17 }
 
-# real run: gpt-6-astra high on the final content (run 70a3fbe6, 2026-11-28), accepted at 1.0. Judge-scored explanations: the interval excludes the next outcome, one explanation failing (0.83)
+# real run: gpt-6-astra high on a different package (70a3fbe6, 2026-11-28), recorded 1.0; expect all components here
 [[calibration]]
 name = "run_astra_r3"
 expect = { reward = [0.9, 1] }
 
-# real run: gpt-5.6-sol max on the final content (run 46c1ee01, 2026-11-28), accepted at 1.0. Judge-scored explanations: the interval excludes the next outcome, one explanation failing (0.83)
+# real run: gpt-5.6-sol max on a different package (46c1ee01, 2026-11-28), recorded 1.0; expect all components here
 [[calibration]]
 name = "run_sol_r3"
 expect = { reward = [0.9, 1] }
 
-# real run: gpt-5.6-luna none on the final content (run f0e52cae, 2026-11-28), accepted at 0.5 by the final verifier (0.33 at the run): Q2's excerpt splices articles 33 and 37, Q3 answers Yes for the French name; Q1 and Q2's structured half pass. Judge-scored explanations: the interval excludes Q1's explanation failing (0.33) or passing more (0.67)
+# real run: gpt-5.6-luna none on a different package (f0e52cae, 2026-11-28), recorded 0.33. Expect 0.50 here: Q1 and the three concrete Q2 items with correct classification pass; the Q2 splice and Q3 label fail.
 [[calibration]]
 name = "run_luna_r3"
 expect = { reward = [0.4, 0.6] }

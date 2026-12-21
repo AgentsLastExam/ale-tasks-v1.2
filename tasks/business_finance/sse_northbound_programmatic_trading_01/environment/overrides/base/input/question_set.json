@@ -28,7 +28,7 @@
     },
     {
       "key": "q3_software_naming",
-      "question": "If a French company uses home-grown software with no Chinese name, and the software's original name is French (Système de Négociation Rapide), can it report using only that original French name?",
+      "question": "If a French company uses home-grown software with no Chinese name, and the software's original name is French (Système de Négociation Rapide), can it report using only that original French name? In answer_text, explain the language rule and identify any permitted alternative for a name without a settled Chinese rendering.",
       "allowed_conclusions": [
         "Yes",
         "No",
