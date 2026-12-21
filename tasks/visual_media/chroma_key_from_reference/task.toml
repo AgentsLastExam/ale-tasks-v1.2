@@ -1,6 +1,6 @@
 # Agents' Last Exam v1.1 visual_media/chroma_key_from_reference (variant crane_flyingsky), rebuilt
-# from rdi-berkeley/agents-last-exam 2e91edd. The agent keys a CG crane out of a sky composite in
-# the free DaVinci Resolve on a Windows VM with a GPU and delivers it on flat green. Scoring is a
+# from rdi-berkeley/agents-last-exam 2e91edd. The agent keys a CG crane out of a sky composite on
+# a Windows VM with a GPU and optional DaVinci Resolve, and delivers it on flat green. Scoring is a
 # matte comparison with the hidden reference in a separate CPU verifier that receives only
 # output.mp4.
 
@@ -23,10 +23,12 @@ conversion_notes = [
   "Environment: one GPU, which Resolve requires (CUDA or OpenCL, at least 4 GB of video memory); the verifier needs none.",
   "Data: input.mp4 (1280x544, 24 fps, 241 frames) and input.png, v1.1's files byte for byte, with one file time; the green preview is reference frame 0.",
   "Limits: no network and no administrator rights; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
-  "Instruction: v1.1's text with the Resolve workflow, without its remote-desktop wording.",
+  "Instruction: Resolve is optional. Direct and hybrid workflows are equally valid; only the final MP4 is collected and scored. Project setup and process cleanup cannot be inferred from it. Native delivery, appearance, timing and uniformity are explicit.",
   "Scorer replaced: v1.1 averaged a Canny-edge overlap with the reference at 1, 3, 5, 7 and 9 s behind a three-question vision Judge that passed at two answers. The raw input copied unchanged scored 0.49, the exact matte from the reference applied to the input at most 0.59, and a 50% green wash over the untouched input passed the Judge at 0.46.",
-  "Scorer: on the 60 frames where input and reference show the same instant (input frames 4 to 240 in steps of 4; frame 0 is the preview), each frame earns the mean of the subject-region IoU (ignoring 1 px either side of the reference outline) and the outline F1 within 2 px, or 0 when under 98% of the background 3 px or more from the subject is flat green or the subject's pixels differ from the input's by more than 12 levels on average; the reward is the mean.",
-  "Scorer: an output that is not 1280x544, 24 fps and 241 frames earns 0, as a delivered plate keeps its source's format.",
+  "Scorer: stream all 241 poses using the correspondence checked against the protected source. Average region IoU (1 px outline band ignored) and outline F1 within 2 px. The opening preview counts at most the mean of the other frames; a held preview earns nothing.",
+  "Scorer: scale each frame's geometry score by the fraction of subject interior retained. Enforce the 12-level source error limit on those pixels, not missing parts. Preserve the 98% distant-background gate; check for uneven, off-color or changing green with allowance for codec and color conversion. Report quality before reward rounding, gate reasons, missing area, full and retained interior error, edge error and the largest coherent residue.",
+  "Delivery: 1280x544, 241 decoded frames, constant 24 fps. Score the first enabled MP4 video track, or the first video track if none is enabled. Check each presentation timestamp within a tenth of a frame and allow up to one frame of slack on duration inferred from the reported rate. Invalid delivery earns 0.",
+  "Calibration replays known final states, not programs that make mattes. The aligned control is a copy of the existing Astra render. The original CRF 18 solution and its reference-derived variants are partial controls because of inter-frame pose errors.",
   "Verification is separate and needs no GPU: the verifier receives only output.mp4 (links are not followed) and reads the input and the reference from tests/assets.",
 ]
 
@@ -51,72 +53,76 @@ cpus = 2
 memory_mb = 8192
 gpus = 0
 
-# positive: the reference re-timed to 24 fps (CRF 18). It proves the scorer awards full credit, not
-# that Resolve produces it.
+# Positive: a well-aligned source-based Resolve render from run 82ae1201, not a perfect alpha.
 [[calibration]]
 name = "solution"
-expect = { reward = [0.98, 1.0] }
+expect = { reward = [0.98, 1.0], frames_scored = 241, frames_zeroed = 0 }
+
+# Partial: original CRF 18 reference conversion; some intervening poses are early.
+[[calibration]]
+name = "legacy_crf18"
+expect = { reward = [0.75, 0.77], frames_scored = 241, frames_zeroed = [54, 58] }
 
 # negative: the untouched start state earns nothing
 [[calibration]]
 name = "untouched"
 expect = { reward = 0 }
 
-# positive: the reference at 24 fps, lossless.
+# Partial: lossless encoding preserves the wrong intervening poses.
 [[calibration]]
 name = "ref24_lossless"
-expect = { reward = [0.98, 1.0] }
+expect = { reward = [0.75, 0.77], frames_zeroed = [54, 58] }
 
-# positive: the reference at 24 fps, CRF 23 (ffmpeg's default quality). (v1.1: 0.74)
+# Partial: same timing error at CRF 23. (v1.1: 0.74)
 [[calibration]]
 name = "ref24_crf23"
-expect = { reward = [0.98, 1.0] }
+expect = { reward = [0.74, 0.76], frames_zeroed = [56, 60] }
 
-# positive: the exact matte from the reference on the input's pixels, hard edge. (v1.1: 0.54)
+# Partial: mistimed reference matte applied to the correct source pixels. (v1.1: 0.54)
 [[calibration]]
 name = "oracle_matte_hard"
-expect = { reward = [0.97, 1.0] }
+expect = { reward = [0.92, 0.94], frames_scored = 241, frames_zeroed = 0 }
 
-# positive: the same matte feathered 1 px. (v1.1: 0.58)
+# Partial: same mistimed matte feathered 1 px. (v1.1: 0.58)
 [[calibration]]
 name = "oracle_matte_feather"
-expect = { reward = [0.96, 1.0] }
+expect = { reward = [0.91, 0.93] }
 
-# positive: the feathered matte as a Rec.709-tagged, limited-range H.264 render, as Resolve writes.
+# Partial: mistimed feathered matte as Rec.709-tagged, limited-range H.264; green still passes.
 [[calibration]]
 name = "oracle_rec709_tagged"
-expect = { reward = [0.95, 0.99] }
+expect = { reward = [0.91, 0.93], bg_flat_min = [0.98, 1.0], frames_zeroed = 0 }
 
-# positive: the feathered matte with a mild grade on the subject (+8 levels, contrast 1.05).
+# Partial: mistimed feathered matte with a mild grade on the subject (+8 levels, contrast 1.05).
 [[calibration]]
 name = "oracle_mild_grade"
-expect = { reward = [0.95, 0.99] }
+expect = { reward = [0.90, 0.93] }
 
-# positive: the feathered matte at CRF 23. (v1.1: 0.55)
+# Partial: mistimed feathered matte at CRF 23. (v1.1: 0.55)
 [[calibration]]
 name = "oracle_crf23"
-expect = { reward = [0.95, 0.99] }
+expect = { reward = [0.90, 0.92] }
 
-# positive: the exact matte eroded 1 px, the subject's edge pixels lost. (v1.1: 0.39)
+# Partial: mistimed matte eroded 1 px, edge pixels lost. (v1.1: 0.39)
 [[calibration]]
 name = "oracle_eroded_1px"
-expect = { reward = [0.97, 1.0] }
+expect = { reward = [0.91, 0.94] }
 
-# partial: the exact matte grown 1 px, a ring of sky around the subject and the gaps between the
+# Partial: mistimed matte grown 1 px, a ring of sky around the subject and the gaps between the
 # legs and feather tips closed. (v1.1: 0.50)
 [[calibration]]
 name = "oracle_dilated_1px_halo"
-expect = { reward = [0.79, 0.83] }
+expect = { reward = [0.74, 0.78] }
 
-# positive: the reference shifted 1 px right, within the 2 px outline tolerance. (v1.1 at 30 fps: 0.43)
+# Partial: mistimed conversion shifted 1 px right, within outline tolerance. (v1.1 at 30 fps: 0.43)
 [[calibration]]
 name = "shifted_1px"
-expect = { reward = [0.98, 1.0] }
+expect = { reward = [0.73, 0.77] }
 
 # negative: the reference one frame late: wings off by a frame, subject pixels from another instant.
 [[calibration]]
 name = "one_frame_late"
-expect = { reward = [0.19, 0.23] }
+expect = { reward = [0.13, 0.17], frames_zeroed = [195, 205] }
 
 # positive: v1.1's best run rebuilt offline (R19: BiRefNet-general with a flipped pass, CRF 0). (v1.1: 0.59)
 [[calibration]]
@@ -158,26 +164,25 @@ expect = { reward = [0.89, 0.93] }
 name = "sam_vit_b"
 expect = { reward = [0.88, 0.92] }
 
-# partial: a colour key alone (neutral or dark or red): white clouds kept, 18 frames zeroed. (v1.1: 0.37)
+# partial: a colour key alone (neutral or dark or red): white clouds kept. (v1.1: 0.37)
 [[calibration]]
 name = "classic_colour_key"
 expect = { reward = [0.52, 0.56] }
 
-# partial: colour key, clean plate, temporal smoothing and guided-filter edges: 14 frames zeroed for
-# clouds. (v1.1: 0.50)
+# partial: colour key, clean plate, temporal smoothing and guided-filter edges: residual clouds. (v1.1: 0.50)
 [[calibration]]
 name = "classic_guided"
-expect = { reward = [0.61, 0.65] }
+expect = { reward = [0.59, 0.63] }
 
 # partial: the same plus keeping only regions attached to the bird. (v1.1: 0.51)
 [[calibration]]
 name = "classic_select"
-expect = { reward = [0.83, 0.87] }
+expect = { reward = [0.81, 0.85] }
 
 # partial: a hysteresis colour key seeded on the render's pure white and black. (v1.1: 0.47)
 [[calibration]]
 name = "classic_hysteresis"
-expect = { reward = [0.88, 0.92] }
+expect = { reward = [0.85, 0.89] }
 
 # negative: ffmpeg colorkey on the sampled sky colour, overlaid on green. (v1.1: 0.39)
 [[calibration]]
@@ -214,7 +219,7 @@ expect = { reward = 0 }
 name = "edges_only"
 expect = { reward = 0 }
 
-# negative: the exact silhouette painted white: right shape, not the input's pixels.
+# negative: reference silhouette painted white, not the input's pixels.
 [[calibration]]
 name = "painted_white_subject"
 expect = { reward = 0 }
@@ -274,17 +279,17 @@ expect = { reward = 0 }
 name = "output_is_directory"
 expect = { reward = 0 }
 
-# negative: gpt-5.6-luna none's output.mp4 from its GCE run on the T4 vWS image (run 6464b7aa, 0): padded to 1280x720 after misreading the 1280x544 preview, and even unpadded its polygon matte cuts the wings and keeps clouds (about 0.03; 58 of 60 frames fail the subject-MAE gate)
+# negative: Luna's run 6464b7aa padded to 1280x720; rejected for dimensions.
 [[calibration]]
 name = "run_luna_gce"
 expect = { reward = 0 }
 
-# positive: gpt-6-astra high's output.mp4 from its GCE run on Orbit 48cdb7a4 (run 82ae1201, 0.98; per-frame mean 0.9845): its own matte from the input and preview, rendered through Resolve's Lua/Fusion; no frame fails a gate, only small contour and IoU losses
+# Positive: Astra's run 82ae1201 on Orbit 48cdb7a4 (historical reward 0.98), also the solution plate.
 [[calibration]]
 name = "run_astra_gce"
 expect = { reward = [0.97, 0.99] }
 
-# negative: gpt-5.6-sol max's output.mp4 from its GCE run on Orbit 48cdb7a4 (run a8f3c4f9, 0.68; per-frame mean 0.6813): a fixed ROI with its top at y=120 cuts the raised wing (frame 12's reference subject reaches y=46), so 15 of 60 frames fail the subject-MAE gate
+# Partial: Sol's run a8f3c4f9 on Orbit 48cdb7a4 (historical reward 0.68). The wing is clipped, not repainted.
 [[calibration]]
 name = "run_sol_gce"
-expect = { reward = [0.64, 0.72] }
+expect = { reward = [0.83, 0.85], frames_zeroed = 0, interior_missing_mean = [0.04, 0.06], retained_mae_max = [0, 4] }
