@@ -7,4 +7,3 @@ here=$(cd "$(dirname "$0")" && pwd)
 "$BASE/software/run_glm_from_input.sh" > "$BASE/output/glm_run.log"
 test ! -w "$BASE/software"
 test ! -e "$BASE/software/python_glm_env.sh"
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any

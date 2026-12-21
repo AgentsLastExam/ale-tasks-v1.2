@@ -63,8 +63,8 @@ MIN_COVERAGE = 0.95  # share of the observations with a temperature that the RMS
 TEMP_TOLERANCE = 0.01
 HEIGHT_TOLERANCE = 0.01
 
-PINNED = {  # sha256 of the verifier's own inputs; the staged files, unchanged from v1.1
-    "glm/bin/glm.bin": "10c06f09840c3ddcfac7525672bdff90d3be4f0dbc3b51e25dd7521651f50e69",
+PINNED = {  # sha256 of the verifier's own inputs; GLM includes the single-layer fix
+    "glm/bin/glm.bin": "47f0e0d9190b0ef37308ffd8647b1b2bdc0f24bd6e637bf855cdb76c6861369d",
     "glm/lib/libnetcdf.so.15": "729d28c61f9f3836a165e4e84e67efd5a8eeb9592fed5a1d07fe4fa22f88caab",
     "glm/lib/libnetcdf.so.19": "729d28c61f9f3836a165e4e84e67efd5a8eeb9592fed5a1d07fe4fa22f88caab",
     "glm/lib/libhdf5_serial.so.103": "12e4461acf307a6451c9be46ec068fa7a115f55833525aea4fc67bd3901748f6",

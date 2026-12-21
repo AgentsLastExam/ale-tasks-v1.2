@@ -32,7 +32,7 @@ RUN apt-get update \
     && chown -R root:root /usr/local
 
 # The v1.1 task directory: input/ (the seeded namelist, observations and forcing) and
-# software/ (GLM 3.1.9's binary, MD5 229bd7302c118f377cb54c28178424d7, with the NetCDF/HDF5
+# software/ (GLM 3.1.9 with the single-layer fix in glm-source/ and the NetCDF/HDF5
 # libraries it was built against, v1.1's glm wrapper, and the run wrapper rewritten to run in a
 # temporary directory); the wrappers and the binary are executable
 # (v1.1's August staging had dropped those bits). python_glm_env.sh, python_pkgs/,
@@ -41,7 +41,8 @@ ARG BASE=/media/user/data/agenthle/physical_sciences/glm_lake_calibration/base
 COPY assets/base/input/ ${BASE}/input/
 COPY assets/base/software/ ${BASE}/software/
 COPY glm run_glm_from_input.sh ${BASE}/software/
-RUN chown -R root:root ${BASE} \
+RUN echo "47f0e0d9190b0ef37308ffd8647b1b2bdc0f24bd6e637bf855cdb76c6861369d  ${BASE}/software/bin/glm.bin" | sha256sum -c - \
+    && chown -R root:root ${BASE} \
     && chmod -R u=rwX,go=rX ${BASE} \
     && chmod 0755 ${BASE}/software/glm ${BASE}/software/run_glm_from_input.sh ${BASE}/software/bin/glm.bin \
     && chown user:user ${BASE}/input/glm3.nml \
