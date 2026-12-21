@@ -101,12 +101,15 @@ def _play(board, colour, point, seen):
 
 
 def _position(data: dict) -> dict[tuple[int, int], str]:
-    expected = {parse_vertex(v): "b" for v in data["black"]}
-    for v in data["white"]:
-        point = parse_vertex(v)
-        if point in expected:
-            raise ValueError(f"{v} is both black and white in an expected position")
-        expected[point] = "w"
+    expected = {}
+    for colour in ("black", "white"):
+        if not isinstance(data[colour], list):
+            raise ValueError(f"expected a list of {colour} stones")
+        for name in data[colour]:
+            point = parse_vertex(name)
+            if not 0 <= point[0] < SIZE or point in expected:
+                raise ValueError(f"invalid or duplicate reference point: {name}")
+            expected[point] = colour[0]
     return expected
 
 
@@ -137,7 +140,10 @@ def _result(candidate, gates, reason, details, matched=()):
 
 def score(candidate: Path, reference: Path) -> dict:
     """`reference` is checkpoints.json (the expected board after each move in CHECKPOINTS)."""
-    checkpoints = load_checkpoints(reference)
+    return _score(candidate, load_checkpoints(reference))
+
+
+def _score(candidate: Path, checkpoints: dict) -> dict:
     gates: dict[str, bool | None] = dict.fromkeys(GATES)
     details: dict = {}
     failures: list[str] = []
@@ -146,7 +152,10 @@ def score(candidate: Path, reference: Path) -> dict:
         gates[gate] = False
         failures.append(f"{gate}: {why}")
 
-    data = Path(candidate).read_bytes()
+    try:
+        data = Path(candidate).read_bytes()
+    except (FileNotFoundError, IsADirectoryError, PermissionError) as exc:
+        return _result(candidate, gates, f"unreadable candidate: {exc}", details)
     try:
         games = sgf_grammar.parse_sgf_collection(data)
     except ValueError as exc:
@@ -166,7 +175,10 @@ def score(candidate: Path, reference: Path) -> dict:
                 setup_nodes.append({"node": index, "properties": present})
             if node.has_property("B") and node.has_property("W"):
                 raise ValueError(f"node {index} has both B and W")
-            colour, point = node.get_move()
+            try:
+                colour, point = node.get_move()
+            except ValueError as exc:
+                raise ValueError(f"invalid move at main-line node {index}") from exc
             if colour is not None:
                 moves.append((colour, point))
     except ValueError as exc:
@@ -176,6 +188,12 @@ def score(candidate: Path, reference: Path) -> dict:
         fail("go_19x19", f"GM[{gm.decode('latin-1')}] SZ[{size}]")
         return _result(candidate, gates, "; ".join(failures), details)
     gates["go_19x19"] = True
+
+    result = root.get_raw("RE").strip().upper() if root.has_property("RE") else b""
+    details["result_metadata_unscored"] = (
+        "omitted" if not result else "white_by_resignation"
+        if result in (b"W+R", b"W+RESIGN", b"W+RESIGNATION") else "other_or_unrecognized"
+    )
 
     details["move_nodes"] = len(moves)
     details["passes"] = [i + 1 for i, (_, p) in enumerate(moves) if p is None]
@@ -235,6 +253,8 @@ def score(candidate: Path, reference: Path) -> dict:
         else:
             matched.append(number)
     details["checkpoint_differences"] = differences
+    if not failures:
+        details["main_line"] = [f"{colour.upper()}:{vertex(point)}" for colour, point in moves]
     return _result(candidate, gates, "; ".join(failures), details, matched)
 
 
@@ -245,15 +265,18 @@ def choose_candidate(candidate_dir: Path, preferred_name: str) -> Path:
     sgfs = sorted(p for p in candidate_dir.glob("*.sgf") if p.is_file())
     if len(sgfs) == 1:
         return sgfs[0]
-    for fallback in ("ground-truth.sgf", "blank_19x19.sgf"):  # v1.1's names, kept as is
-        path = candidate_dir / fallback
-        if path.is_file():
-            return path
-    raise FileNotFoundError(f"could not identify one candidate SGF in {candidate_dir}")
+    if sgfs:
+        raise FileNotFoundError(f"ambiguous SGFs: name the final one {preferred_name}")
+    raise FileNotFoundError("no candidate SGF")
 
 
 def score_candidate_dir(candidate_dir: Path, reference: Path, preferred_name: str) -> dict:
-    return score(choose_candidate(candidate_dir, preferred_name), reference)
+    checkpoints = load_checkpoints(reference)
+    try:
+        candidate = choose_candidate(candidate_dir, preferred_name)
+    except FileNotFoundError as exc:
+        return {"score": 0.0, "reason": str(exc)}
+    return _score(candidate, checkpoints)
 
 
 def main() -> int:
@@ -262,11 +285,7 @@ def main() -> int:
     parser.add_argument("--reference", required=True, help="checkpoints.json")
     parser.add_argument("--preferred-name", default="reconstructed_game.sgf")
     args = parser.parse_args()
-    try:
-        data = score_candidate_dir(Path(args.candidate_dir), Path(args.reference), args.preferred_name)
-    except Exception as exc:
-        data = {"score": 0.0, "reason": f"error: {exc}", "candidate_dir": args.candidate_dir,
-                "reference": args.reference}
+    data = score_candidate_dir(Path(args.candidate_dir), Path(args.reference), args.preferred_name)
     print(json.dumps(data))
     return 0
 
