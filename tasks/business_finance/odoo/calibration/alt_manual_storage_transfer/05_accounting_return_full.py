@@ -19,6 +19,8 @@ for po in env["purchase.order"].search([("partner_ref", "ilike", TAG)], order="i
     bill.write({"invoice_date": fields.Date.today(), "ref": TAG + " " + po.name})
     bill.action_post()
     pay(bill)
+    if po.name == 'PO-CN-001':
+        po.write({'partner_ref': False, 'origin': False, 'note': TAG})
 freight = env["account.move"].create({
     "move_type": "in_invoice", "partner_id": V["V-CN01"].id,
     "currency_id": USD.id, "invoice_date": fields.Date.today(),

@@ -48,8 +48,8 @@ setting written into the database is the same state as one made in the interface
   what was produced. The work-order check counts only orders that produced (finished moves
   done, some raw move done).
 - Landed cost: validated (done), its adjustment lines on done receipt moves of PO-CN-001,
-  100 in all, split 60/40 between RM-010 and RM-020, each receipt move's value raised by at least
-  its line (validation adds the cost to the move's value whatever the valuation setting); its
+  100 in all, split 60/40 between RM-010 and RM-020, aggregate receipt values per product
+  including the CNY purchase converted at the locked rate and the freight; its
   journal entry, if it has one, posted and balanced. Odoo books an entry only under automated
   valuation and only for the received units still on hand, so its amount is not checked
   (alt_late_landed_cost, partial_periodic_valuation).
@@ -60,12 +60,13 @@ setting written into the database is the same state as one made in the interface
 - Expense: the analytic account AN-odoo_compact may be in any analytic plan; Odoo keeps an
   analytic line's account of a plan other than the project plan in that plan's own column
   (x_plan<id>_id), not in account_id, which is all v1.1 read.
-- Scrap RM-030 x1: its scrap move is done, 1 unit out of an internal location.
-- Extra RM-030 x1 purchase: confirmed and 1 unit received (done move from a vendor location).
+- Scrap RM-030 x1: during the confirmed My Co board build, after component allocation or logged
+  work, reducing available units below the remaining controller demand on raw moves.
+- Extra RM-030 x1 purchase: separate, ordered after scrap, received and transferred before completion.
 - Sale order: chosen among the tagged orders, confirmed FP-1000 x3 + ACC-900 x3 first (v1.1 took
   the highest id, so a cancelled duplicate decided seven checks); its line subtotals and
-  untaxed amount are the ones Odoo computes; the confirmed order set off a manufacturing or
-  purchase order (its origin names the order, or Odoo linked it to one of the order's lines).
+  untaxed amount match the order and effective EUR price rules; the confirmed order has linked
+  MTO manufacturing and dropship procurement. Staged invoicing needs delivered quantities.
 - Dropship: the vendor-to-customer moves belong to a confirmed purchase order line.
 - Two-step receipts / three-step delivery: as Odoo routes them (input location and receipt
   type to Input, an active Input-to-Stock rule; pick and pack types and locations active, the
@@ -84,6 +85,8 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+from workflow import workflow_evidence
 
 
 HERE = Path(__file__).resolve().parent
@@ -172,7 +175,17 @@ class Instance:
         args = [PG_BIN / "psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-h", self.sock,
                 "-U", user, "-d", db]
         args += ["-f", file] if file else ["-c", sql]
-        return run(args, timeout=900).stdout.decode("utf-8", "replace")
+        return run(args, timeout=900).stdout.decode("utf-8")
+
+    def read_evidence(self):
+        output = self.psql(file=HERE / "evidence.sql")
+        try:
+            evidence = json.loads(output, parse_constant=lambda name: None)
+        except json.JSONDecodeError as error:
+            raise VerifierError(f"Invalid evidence.sql result: {error}") from error
+        if not isinstance(evidence, dict) or not evidence:
+            raise VerifierError("Expected one nonempty JSON object from evidence.sql")
+        return evidence
 
     def restore(self, dump):
         """Restore the tables of STRUCTURE only, by name in schema public (pg_restore -n -t, which
@@ -241,6 +254,11 @@ def float_eq(a, b, tol=0.01):
 
 
 def checks_from(evidence):
+    workflow = workflow_evidence(evidence)
+    evidence['workflow'] = workflow
+    prices = {'FP-1000': 200, 'ACC-900': 30}
+    listed = ({line['product'] for line in workflow['prices']} == prices.keys()
+              and all(float_eq(line['price'], prices[line['product']]) for line in workflow['prices']))
     lc_split = evidence.get("lc_split") or {}
     inv = evidence.get("paid_invoices") or []
     credit = evidence.get("paid_credit") or []
@@ -249,6 +267,8 @@ def checks_from(evidence):
     sc_lots = set(evidence.get("sc_lots") or [])
     sc_made = set(evidence.get("sc_made_lots") or [])
     so = evidence.get("so") or {}
+    procurement = so.get('procurement') or {}
+    so['procured'] = all(float_eq(procurement.get(branch), 3, 0.0001) for branch in ('kits', 'adapters'))
     by_wh = wh_map(evidence.get("wh_qty"))
     net_wh = wh_map(evidence.get("wh_net"))
     warehouses = {row.get("code"): row for row in evidence.get("warehouses") or [] if isinstance(row, dict)}
@@ -286,14 +306,14 @@ def checks_from(evidence):
     ssk2_back = (evidence.get("ssk2_return") is True and ssk2.get("My Co", 0.0) >= 0.99
                  and ssk2_conserved("My Co"))
     return {
-        "landed_cost_rm010_60": float_eq(lc_split.get("RM-010", 0), 60.00),
-        "landed_cost_rm020_40": float_eq(lc_split.get("RM-020", 0), 40.00),
+        "landed_cost_rm010_60": float_eq(lc_split.get("RM-010", 0), 60.00) and workflow['values']['RM-010']['correct'],
+        "landed_cost_rm020_40": float_eq(lc_split.get("RM-020", 0), 40.00) and workflow['values']['RM-020']['correct'],
         "landed_cost_vendor_bill_paid": lc_bill,
         "so_confirmed_exists": bool(so) and str(so.get("state", "")).lower() in ("sale", "done")
         and so.get("customer_ok") is True and so.get("currency_name") == "EUR" and so.get("procured") is True,
         "so_lines_fp3_acc3": bool(so) and float_eq(so.get("fp_qty", 0), 3.0)
         and float_eq(so.get("acc_qty", 0), 3.0) and so.get("prices_ok") is True
-        and so.get("subtotals_ok") is True and evidence.get("so_amounts_ok") is True,
+        and so.get("subtotals_ok") is True and evidence.get("so_amounts_ok") is True and listed,
         "dropship_done_acc900_3": float_eq(evidence.get("dropship_done_qty"), 3.0),
         "mo_sa200_done_qty3": float_eq(evidence.get("mo_sa_done_qty"), 3.0),
         "mo_fp1000_done_qty3": float_eq(evidence.get("mo_fp_done_qty"), 3.0),
@@ -306,9 +326,10 @@ def checks_from(evidence):
         "fp_serials_all": fp_lots == {"SSK-0001", "SSK-0002", "SSK-0003"} and fp_made == fp_lots,
         "sc_serials_all": sc_lots == {"CS-0001", "CS-0002", "CS-0003"} and sc_made == sc_lots,
         "subcontract_sc300_received_3_serials": int(evidence.get("subcontract_sc_distinct_lots", 0) or 0) >= 3,
-        "subcontract_rm040_resupplied": evidence.get("subcontract_supply") is True,
-        "scrap_rm030_qty1_done": int(evidence.get("scrap_rm030_cnt", 0) or 0) >= 1,
-        "extra_po_rm030_qty1_exists": int(evidence.get("extra_po_rm030_cnt", 0) or 0) >= 1,
+        "subcontract_rm040_resupplied": evidence.get("subcontract_supply") is True
+        and workflow['transferred'].get('RM-040', 0) >= 4.9999,
+        "scrap_rm030_qty1_done": bool(workflow['shortages']),
+        "extra_po_rm030_qty1_exists": any(row['recovery'] is not None for row in workflow['shortages']),
         "analytic_expense_travel_12345": int(evidence.get("analytic_expense_cnt", 0) or 0) >= 1,
         "WH_RM010_zero": "WH" in warehouses and "RM-010" in products
         and wh_stored("RM-010") and balance("WH", "RM-010", 0.0),
@@ -321,7 +342,8 @@ def checks_from(evidence):
         and float_eq(ssk2.get("WH", 0.0), 0.0) and ssk2_conserved("WH"),
         "WH_two_step_receipts": routing.get("WH", {}).get("two_step_receipts") is True,
         "MyCo_three_step_delivery": routing.get("My Co", {}).get("three_step_delivery") is True,
-        "wh_receipt_and_transfer_completed": evidence.get("wh_workflow") is True,
+        "wh_receipt_and_transfer_completed": all(wh_stored(code) and workflow['transferred'].get(code, 0) >= 9.9999
+                                                  for code in ('RM-010', 'RM-020')),
         "fp_pick_and_pack_completed": evidence.get("fp_handling") is True,
         "fp_bom": boms.get("fp") is True,
         "sa_bom": boms.get("sa") is True,
@@ -357,16 +379,14 @@ def main():
         if problems:
             zero("structure", problems=problems[:50])
             return
-        out = instance.psql(file=HERE / "evidence.sql")
-        lines = [line for line in out.splitlines() if line.strip()]
-        # A numeric column can hold NaN or Infinity, which PostgreSQL prints as bare words.
-        evidence = json.loads(lines[-1], parse_constant=lambda name: None)
+        evidence = instance.read_evidence()
     finally:
         if instance is not None:
             instance.stop()
         shutil.rmtree(work, ignore_errors=True)
     from orbit_verify import write
     checks = checks_from(evidence)
+    evidence.pop('sale_prices', None)
     passed = sum(1 for ok in checks.values() if ok)
     reward = min(1.0, max(0.0, passed / len(checks)))
     write({
