@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Reference solution: select every file_list entry's edition from the announcement index by the
-# instruction's rule (latest complete Chinese annual report published on or before the cutoff; the
-# final IPO prospectus, or the latest draft when none was published by then; of several editions,
-# the latest 公告日期 and, on that date, the one listed first in index.csv), copy it into
-# output/downloads/, and place the reference workbook (one row per sampled person).
+# Grading fixture: select the correctly titled upload in the mislabeled full-report tie,
+# otherwise use the date and index order. Stage sampled data, not a complete extraction.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 python3 - "$here/assets" <<'PY'
@@ -45,3 +42,4 @@ for name in names:
 shutil.copyfile(assets / "final_dataset.xlsx", out / "final_dataset.xlsx")
 print("selected", len(names))
 PY
+python3 -c "$AR_STAGE_WORKBOOK" /media/user/data/agenthle/business_finance/ar_full_1500/base/output/final_dataset.xlsx

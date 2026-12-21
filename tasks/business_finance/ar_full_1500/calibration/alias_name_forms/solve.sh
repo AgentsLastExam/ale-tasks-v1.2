@@ -23,3 +23,4 @@ for name, src in case["files"].items():
 if case.get("workbook"):
     shutil.copyfile(assets / case["workbook"], out / "final_dataset.xlsx")
 PY
+python3 -c "$AR_STAGE_WORKBOOK" /media/user/data/agenthle/business_finance/ar_full_1500/base/output/final_dataset.xlsx
