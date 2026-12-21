@@ -14,6 +14,8 @@ against valid alternatives and against shortcuts (pipeline record for this Task)
 - Consistency identities allow 1e-3 (relative for the weighted delta sum, whose rounding error is
   multiplied by S0) and the boundary sample 0.006, so outputs rounded to four or five decimals or the
   sample to cents pass; "tier3": null scores as a missing Tier 3 instead of failing everything.
+- Compare each tier jointly to the seeded estimates for one draw order, including the
+  entire exercise profile in Tier 2 and each fixed-stop sensitivity in Tier 3.
 """
 
 from __future__ import annotations
@@ -21,6 +23,8 @@ from __future__ import annotations
 import io
 import json
 from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -38,11 +42,20 @@ TIER1_TOLERANCES = {
 TIER2_PRICE_TOLERANCE = 0.20
 TIER3_PRICE_TOLERANCE = 0.10
 GREEK_REL_TOL = 0.10
+FROZEN_GREEK_REL_TOL = 0.001
 BOUNDARY_MIN = 70.0
 BOUNDARY_MAX = 115.0
 BOUNDARY_MAE_LIMIT = 1.0
 BOUNDARY_MIN_COMMON = 80
 IDENTITY_TOL = 1e-3
+ROUNDING_TOL = 5.1e-5
+SEEDED_BOUNDARY_MAE = 0.02
+SEEDED_BOUNDARY_MAX = 0.10
+SEED = 77777
+SCALARS = {
+    "tier2": ("european_mc_from_paths", "american_put_price", "american_put_se"),
+    "tier3": ("european_basket_put_mc", "american_basket_put_price", "american_basket_put_se"),
+}
 
 
 @dataclass
@@ -86,12 +99,20 @@ class ScoreReport:
 
 
 def _load_json(blob: bytes) -> dict[str, Any]:
-    return json.loads(blob.decode("utf-8"))
+    data = json.loads(blob.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("results.json must contain a JSON object")
+    return data
 
 
 def _load_npy(blob: bytes) -> np.ndarray:
+    if not blob.startswith(b"\x93NUMPY"):
+        raise ValueError("expected a NumPy .npy array")
     with io.BytesIO(blob) as handle:
-        return np.load(handle, allow_pickle=False)
+        array = np.load(handle, allow_pickle=False)
+    if array.shape != (100,) or array.dtype.kind not in "fi":
+        raise ValueError("expected a numeric boundary array of shape (100,)")
+    return array.astype(float)
 
 
 def _ok(reason: str, **metrics: Any) -> TierReport:
@@ -105,7 +126,10 @@ def _fail(reason: str, **metrics: Any) -> TierReport:
 def _float(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be numeric")
-    value = float(value)
+    try:
+        value = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{label} must be finite") from exc
     if not np.isfinite(value):
         raise ValueError(f"{label} must be finite")
     return value
@@ -124,6 +148,8 @@ def _float_list(value: Any, label: str, expected_len: int) -> list[float]:
 
 
 def _validate_constants(section: dict[str, Any], expected: dict[str, Any], prefix: str) -> None:
+    if not isinstance(section, dict):
+        raise ValueError(f"{prefix} must be an object")
     for key, expected_value in expected.items():
         if key not in section:
             raise ValueError(f"missing {prefix}.{key}")
@@ -205,6 +231,8 @@ def _validate_boundary(boundary: np.ndarray, tier2: dict[str, Any], reference_bo
         return _fail(f"exercise_boundary_tier2.npy has shape {boundary.shape}, expected (100,)")
     if boundary.dtype.kind not in {"f", "i"}:
         return _fail("exercise_boundary_tier2.npy must be numeric")
+    if np.isinf(boundary).any():
+        return _fail("use NaN, not infinity, when no paths exercise")
 
     finite_mask = np.isfinite(boundary)
     finite_values = boundary[finite_mask]
@@ -231,6 +259,8 @@ def _validate_boundary(boundary: np.ndarray, tier2: dict[str, Any], reference_bo
     if monotonic_violations > 2:
         return _fail("exercise boundary sample is too non-monotone", monotonic_violations=monotonic_violations)
 
+    if not finite_mask[-10:].any():
+        return _fail("exercise boundary tail missing")
     last_ten_median = float(np.nanmedian(boundary[-10:]))
     if last_ten_median <= 95.0:
         return _fail("exercise boundary tail median must exceed 95", last_ten_median=last_ten_median)
@@ -265,6 +295,7 @@ def _validate_boundary(boundary: np.ndarray, tier2: dict[str, Any], reference_bo
         non_zero_entries=int(non_zero_finite.size),
         boundary_mae=mae,
         boundary_alignment=alignment,
+        boundary_common=common,
     )
 
 
@@ -419,25 +450,124 @@ def _validate_tier3(results: dict[str, Any], reference: dict[str, Any]) -> TierR
         return _fail(str(exc))
 
 
+@cache
+def _validation_stats(order: str, paired: bool) -> tuple[float, float, int]:
+    count = 50000 if paired else 100000
+    rng = np.random.default_rng(SEED)
+    if order == "terminal":
+        normal = rng.standard_normal(count)
+    elif order == "step_major":
+        normal = sum(rng.standard_normal(count) for _ in range(100)) / 10
+    else:
+        normal = np.concatenate([
+            rng.standard_normal((1000, 100)).sum(axis=1) for _ in range(count // 1000)
+        ]) / 10
+
+    def discounted(shock):
+        return np.exp(-0.05) * np.maximum(100 - 100 * np.exp(0.03 + 0.2 * shock), 0)
+
+    values = discounted(normal)
+    if paired:
+        values = (values + discounted(-normal)) / 2
+    return float(values.mean()), float(values.std() / np.sqrt(count)), count
+
+
+def _se_error(actual: float, population_se: float, count: int) -> float:
+    sample_se = population_se * (count / (count - 1)) ** 0.5
+    return min(abs(actual - population_se), abs(actual - sample_se))
+
+
+def _check_validation(tier, bs_price, report):
+    for order in ("terminal", "path_major", "step_major"):
+        for paired in (False, True):
+            mean, stderr, count = _validation_stats(order, paired)
+            mean_error = abs(tier["mc_price"] - mean)
+            se_error = _se_error(tier["mc_stderr"], stderr, count)
+            if mean_error <= ROUNDING_TOL and se_error <= ROUNDING_TOL:
+                report.metrics.update(draw_order=order, independent_observations=count,
+                                      mc_mean_error=mean_error, mc_se_error=se_error,
+                                      validation_z=abs(mean - bs_price) / stderr)
+                if abs(mean - bs_price) > 2 * stderr:
+                    return _fail("seeded validation exceeds two standard errors", **report.metrics)
+                return report
+    return _fail("tier1 MC mean and SE do not match any seeded validation estimator", **report.metrics)
+
+
+def _check_seeded_boundary(boundary, target, report):
+    boundary = np.where(boundary == 0, np.nan, boundary)
+    if np.array_equal(np.isnan(boundary), np.isnan(target)):
+        dates, exercise = "0-99", boundary[1:]
+    elif np.array_equal(np.isnan(boundary[:-1]), np.isnan(target[1:])):
+        if not np.isnan(boundary[-1]) and abs(boundary[-1] - 110) > SEEDED_BOUNDARY_MAX:
+            return _fail("inconsistent maturity boundary", **report.metrics)
+        dates, exercise = "1-100", boundary[:-1]
+    else:
+        return _fail("no-exercise dates do not match the seeded LS profile", **report.metrics)
+    errors = np.abs(exercise - target[1:])
+    mean, maximum = float(np.nanmean(errors)), float(np.nanmax(errors))
+    report.metrics.update(boundary_dates=dates, seeded_boundary_mae=mean,
+                          seeded_boundary_max_error=maximum)
+    if mean > SEEDED_BOUNDARY_MAE or maximum > SEEDED_BOUNDARY_MAX:
+        return _fail("exercise profile does not match the seeded LS estimates", **report.metrics)
+    return report
+
+
+def _check_estimates(label, tier, profiles, report, boundary=None):
+    european, american, stderr = SCALARS[label]
+    order = min(profiles, key=lambda key: abs(tier[european] - profiles[key][0][label][european]))
+    target, target_boundary = profiles[order]
+    target = target[label]
+    errors = {
+        european: abs(tier[european] - target[european]),
+        american: abs(tier[american] - target[american]),
+        stderr: _se_error(tier[stderr], target[stderr], target["n_paths"]),
+    }
+    report.metrics.update(nearest_draw_order=order, seeded_errors=errors)
+    for key, error in errors.items():
+        if error > ROUNDING_TOL:
+            return _fail(f"{label}.{key} does not match the same seeded paths", **report.metrics)
+    if label == "tier2":
+        return _check_seeded_boundary(boundary, target_boundary, report)
+    worst_error = 0.0
+    worst_component = None
+    for greek in ("deltas", "vegas"):
+        differences = np.abs(np.asarray(tier[greek]) - target[greek])
+        relative = differences / np.abs(target[greek])
+        index = int(relative.argmax())
+        maximum = float(relative[index])
+        report.metrics[f"{greek}_frozen_max_abs_error"] = float(differences.max())
+        report.metrics[f"{greek}_frozen_max_relative_error"] = maximum
+        if maximum > worst_error:
+            worst_component, worst_error = f"{greek}[{index}]", maximum
+    if worst_error > FROZEN_GREEK_REL_TOL + 1e-14:
+        return _fail(f"tier3.{worst_component} differs from the same-path fixed-stop estimate "
+                     f"by {worst_error:.4%} (limit {FROZEN_GREEK_REL_TOL:.1%})", **report.metrics)
+    return report
+
+
+def _profiles(reference_payloads):
+    missing = set(REQUIRED_REFERENCE_FILES) - reference_payloads.keys()
+    if missing:
+        raise ValueError(f"missing reference files: {sorted(missing)}")
+    reference = _load_json(reference_payloads["results.json"])
+    boundary = _load_npy(reference_payloads["exercise_boundary_tier2.npy"])
+    boundary[boundary == 0] = np.nan
+    step = _load_json(Path(__file__).with_name("step_major.json").read_bytes())
+    profiles = {"path_major": (reference, boundary),
+                "step_major": (step, np.asarray(step["boundary"], dtype=float))}
+    for order, (results, curve) in profiles.items():
+        for check in (_validate_tier1(results, reference),
+                      _validate_tier2(results, reference, curve, boundary),
+                      _validate_tier3(results, reference)):
+            if not check.passed:
+                raise ValueError(f"invalid {order} reference: {check.reason}")
+    return profiles
+
+
 def score_submission(output_payloads: dict[str, bytes], reference_payloads: dict[str, bytes]) -> ScoreReport:
     notes: list[str] = []
-    missing_reference = [name for name in REQUIRED_REFERENCE_FILES if name not in reference_payloads]
-    if missing_reference:
-        return ScoreReport(
-            score=0.0,
-            results_json_present="results.json" in output_payloads,
-            boundary_present="exercise_boundary_tier2.npy" in output_payloads,
-            results_json_valid=False,
-            tier1=_fail("reference data missing"),
-            tier2=_fail("reference data missing"),
-            tier3=_fail("reference data missing"),
-            notes=[f"missing reference files: {missing_reference}"],
-        )
-
-    reference_results = _load_json(reference_payloads["results.json"])
-    reference_boundary = _load_npy(reference_payloads["exercise_boundary_tier2.npy"])
-    if reference_boundary.shape != (100,):
-        raise ValueError("hidden reference boundary must have shape (100,)")
+    profiles = _profiles(reference_payloads)
+    reference_results, reference_boundary = profiles["path_major"]
 
     results_json_present = "results.json" in output_payloads
     boundary_present = "exercise_boundary_tier2.npy" in output_payloads
@@ -455,7 +585,7 @@ def score_submission(output_payloads: dict[str, bytes], reference_payloads: dict
 
     try:
         results = _load_json(output_payloads["results.json"])
-    except Exception as exc:
+    except (ValueError, RecursionError) as exc:
         return ScoreReport(
             score=0.0,
             results_json_present=True,
@@ -467,28 +597,22 @@ def score_submission(output_payloads: dict[str, bytes], reference_payloads: dict
             notes=[str(exc)],
         )
 
-    if not boundary_present:
-        boundary = np.empty((0,), dtype=float)
-        notes.append("exercise_boundary_tier2.npy missing")
-    else:
+    tier1 = _validate_tier1(results, reference_results)
+    if tier1.passed:
+        tier1 = _check_validation(results["tier1"], reference_results["tier1"]["bs_price"], tier1)
+    tier2 = _fail("missing exercise_boundary_tier2.npy")
+    if boundary_present:
         try:
             boundary = _load_npy(output_payloads["exercise_boundary_tier2.npy"])
-        except Exception as exc:
-            return ScoreReport(
-                score=0.0,
-                results_json_present=True,
-                boundary_present=True,
-                results_json_valid=True,
-                tier1=_validate_tier1(results, reference_results),
-                tier2=_fail("exercise_boundary_tier2.npy could not be loaded"),
-                tier3=_fail("tier3 not evaluated because boundary loading failed"),
-                notes=[str(exc)],
-            )
-
-    tier1 = _validate_tier1(results, reference_results)
-    tier2 = (_fail("missing exercise_boundary_tier2.npy") if not boundary_present
-             else _validate_tier2(results, reference_results, boundary, reference_boundary))
+        except (ValueError, EOFError, TypeError, OverflowError) as exc:
+            tier2 = _fail(f"invalid exercise_boundary_tier2.npy: {exc}")
+        else:
+            tier2 = _validate_tier2(results, reference_results, boundary, reference_boundary)
+            if tier2.passed:
+                tier2 = _check_estimates("tier2", results["tier2"], profiles, tier2, boundary)
     tier3 = _validate_tier3(results, reference_results)
+    if tier3.passed:
+        tier3 = _check_estimates("tier3", results["tier3"], profiles, tier3)
 
     if tier1.passed and tier2.passed and tier3.passed:
         score = 1.0
@@ -497,9 +621,9 @@ def score_submission(output_payloads: dict[str, bytes], reference_payloads: dict
     else:
         score = 0.0
 
-    if boundary_present and boundary.shape == reference_boundary.shape:
-        boundary_mae = float(np.nanmean(np.abs(boundary - reference_boundary)))
-        notes.append(f"boundary_mae_vs_reference={boundary_mae:.6f}")
+    if "boundary_mae" in tier2.metrics:
+        notes.append("boundary_mae: best aligned common-date error vs path-major reference; "
+                     "seeded_boundary_mae: early exercise dates for the matching draw order")
 
     return ScoreReport(
         score=score,

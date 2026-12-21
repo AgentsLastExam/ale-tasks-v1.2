@@ -24,6 +24,8 @@ Requirements:
 - Use only Python + NumPy + SciPy. Do not use QuantLib, autograd, JAX, PyTorch, TensorFlow, or other financial / autodiff libraries.
 - Use exact log-normal GBM simulation, not Euler discretization.
 - Follow the fixed seeds, path counts, regression design, and output schema from `/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/input/problem_spec.md`.
+- Use one of the reproducible draw orders in the specification. Report discounted estimates and standard errors from those paths and the Tier 2 exercise profile. A tree or closed-form approximation is not a substitute. Preserve at least four decimal places for prices and standard errors.
+- For Tier 3 keep each path's unbumped LS stopping time fixed. Use pathwise derivatives or common-random-number finite differences, without re-fitting or reselecting exercise. Report each Greek to at least five decimal places and within 0.1% of the fixed-stop estimate for the paths used to price the basket.
 - Tier 1 and Tier 2 are required for any passing score; Tier 3 is required for full credit.
 - If Tier 3 is incomplete, keep Tier 1 / Tier 2 outputs truthful rather than fabricating Tier 3 metrics.
 - Do not modify files outside `/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output`.
