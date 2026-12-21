@@ -18,13 +18,13 @@ You are acting as a regulatory consultant on Shanghai Stock Exchange Northbound 
 
 Answer the three client questions in the staged brief:
 
-1. whether leverage-related information must be reported separately through each broker for same-LEI accounts, and which reporting-form fields the investor may fill in through one broker only;
+1. whether a Hong Kong investor must report `杠杆资金规模` (leverage fund scale) separately through each broker for three Northbound accounts under one LEI, and which reporting-form fields the investor may fill in through one broker only;
 2. what specific numerical amounts the staged rules set for `流量费` and `撤单费` for a high-frequency trading team with more than 20,000 daily orders; whether the trading of the team's single account, which submits more than 20,000 orders a day, is high-frequency trading under the staged rules; and what the team must report for it beyond the information every Northbound programmatic trader reports;
-3. whether a French firm can report using only its software's original French name, `Système de Négociation Rapide`.
+3. whether a French firm can report using only its software's original French name, `Système de Négociation Rapide`, when it has no Chinese name. In `answer_text`, explain the language rule and identify any permitted alternative for a name without a settled Chinese rendering.
 
 ## Deliverable
 
-Write exactly one JSON file here:
+Submit exactly one JSON file. Only this file is evaluated:
 
 - `/media/user/data/agenthle/business_finance/sse_northbound_programmatic_trading_01/base/output/research_answers.json`
 
@@ -32,8 +32,8 @@ Each top-level question key must contain:
 
 - `conclusion`: exactly `Yes`, `No`, or `Unknown`
 - `citation_document`: the Simplified Chinese source document name you rely on: one of that document's `citation_aliases` in the document manifest, or its original file name
-- `evidence_snippet`: an exact Simplified Chinese excerpt copied from the staged source, one contiguous passage of at most 1,500 characters
-- `answer_text`: a short English explanation
+- `evidence_snippet`: an exact Simplified Chinese excerpt copied from the cited source, one contiguous passage supporting the conclusion, at most 1,500 characters excluding whitespace
+- `answer_text`: a short English explanation of why the cited provision supports your conclusion (at most 5,000 characters). Keep any further advice consistent with the staged rules and the client facts. Minor inaccuracies in optional details that affect neither the advice nor its cited basis are noted without penalty.
 
 The four fields above answer item 3 and the first question of items 1 and 2. Two keys also hold structured answers:
 
