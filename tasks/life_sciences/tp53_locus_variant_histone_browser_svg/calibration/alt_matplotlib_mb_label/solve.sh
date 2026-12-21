@@ -27,6 +27,6 @@ track.stairs(values, edges, color="#1f5fa8", linewidth=0.8)
 track.set_xlim(7571650, 7590910); track.set_ylabel("H3K27ac")
 track.xaxis.set_major_formatter(FuncFormatter(lambda v, p: f"{v / 1e6:.3f}"))
 track.set_xlabel("chr17 position (Mb), hg19")
-fig.suptitle("TP53 locus chr17:7571651-7590910")
+fig.suptitle("K562 TP53 locus chr17:7571651-7590910")
 fig.savefig(f"{base}/output/output.svg")
 PY

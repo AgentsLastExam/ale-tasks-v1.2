@@ -60,6 +60,24 @@ PY
 [ "$(bcftools view -H "$in/ENCFF960SSF.vcf.gz" 2> /dev/null | wc -l)" = 3081 ] || fail "bcftools does not read the 3,081 VCF records"
 [ "$(bcftools view -H "$in/ENCFF960SSF.vcf.gz" 2> /dev/null | awk '$1 == "chr17"' | wc -l)" = 90 ] || fail "bcftools: not 90 chr17 records"
 gzip -dc "$in/ENCFF960SSF.vcf.gz" > plain.vcf
+python - <<'PY'
+import hashlib, re
+rows, mates = [], []
+with open('plain.vcf') as records:
+    for line in records:
+        if line.startswith('#'):
+            continue
+        chrom, pos, _, ref, alt, _, _, info = line.split('\t')[:8]
+        mates.extend(re.findall(r'[\[\]]([^:\[\]]+):(\d+)[\[\]]', alt))
+        if chrom == 'chr17':
+            end = re.search(r'(?:^|;)END=(\d+)', info)
+            kind = alt.strip('<>').split(':')[0] if alt.startswith('<') else 'BND'
+            rows.append((int(pos), int(end[1]) if end else int(pos) + len(ref) - 1, kind))
+inventory = ''.join(f'{pos}\t{end}\t{kind}\n' for pos, end, kind in sorted(rows))
+overlaps = sum(chrom == 'chr17' and 7571651 <= int(pos) <= 7590910 for chrom, pos in mates)
+inventory += f'{len(mates)}\t{overlaps}\n'
+assert hashlib.sha256(inventory.encode()).hexdigest() == '8196ba557af0dc165cf35342358a37a261afccfb4ed06cb067f6277aa5bd1520'
+PY
 python -c 'import pysam, sys; assert sum(1 for _ in pysam.VariantFile(sys.argv[1])) == 3081' plain.vcf
 
 # A small browser-style SVG (matplotlib with SVG text) rendered by every route v1.1 runs used.

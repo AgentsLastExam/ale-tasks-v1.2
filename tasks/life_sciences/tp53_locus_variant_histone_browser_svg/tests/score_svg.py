@@ -1,133 +1,5 @@
-"""Score a genome-browser SVG of the hg19 TP53 locus (v1.1's score_svg.py, rebuilt).
-
-Weights are v1.1's: a 0.20 base, coordinates 0.25, track labels 0.20, signal geometry 0.20,
-browser/build provenance 0.15, capped at 0.80 when any check fails. What differs from v1.1, and
-why (task.toml's conversion notes give the measurements and the calibration cases):
-
-- Rendered text only. The text checks read the content of <text> elements and their
-  <tspan>/<textPath>/<a> children: each <text> is one label, and each <tspan> with its own x or y
-  a label of its own at its own anchor, except that positioned single glyphs on one baseline join
-  into one label (Matplotlib's mathtext writes "7.5725" and "x10^6" one glyph per <tspan>; a
-  raised glyph is written after "^"). Text inside <defs>, <symbol>, <clipPath>, <mask>,
-  <marker>, <pattern>, <title>, <desc>, <metadata>, <style>, <script> or <foreignObject>, or under
-  display:none, visibility:hidden or collapse, a zero opacity, a zero font size, or with neither
-  fill nor stroke painted, or in another XML namespace than SVG's, does not count; v1.1 searched
-  every attribute value and all text, so hidden labels passed. Positions follow every
-  coordinate change a renderer applies: transform attributes, a CSS transform in style, and a
-  nested <svg>'s x, y and viewBox. Text styling
-  resolves as CSS does (TextStyles): presentation attributes, then the SVG's <style> rules (type,
-  *, .class and #id selectors, comma lists and descendant selectors, by specificity then order;
-  other selector syntax and @-rules are ignored; one linear pass, at most 1,000 rules and 5
-  million selector checks), then inline style, since the instruction leaves labels free of the
-  signal's no-CSS rule. XML white space collapses as SVG lays text out; thin and no-break spaces
-  are kept. Unpainted means none, transparent or a colour with a written zero alpha (a
-  three-argument rgba() is opaque), for text, tick marks and signal.
-- Track labels: the VCF lane takes v1.1's words or "SV"/"SVs"; the signal track's label must name
-  the mark (H3K27ac, K27ac, H3K27 acetylation), where v1.1 took any label with "k562", "chip",
-  "bigwig" or "histone", so a track labelled with another mark passed.
-- Coordinates: "chr17", both locus ends (each within 5 bp, in any label), and a ruler of at least
-  three distinct in-window positions, each from a label that writes exactly one in-window
-  position, as the instruction states. A ruler is a row of such labels on one baseline whose
-  positions rise or fall along x, or the longest chain of them across baselines (a staggered
-  ruler) whose x rises or falls strictly with position, either only when its fit misses none by
-  more than CHAIN_RESIDUAL of the span (rulers()), so notes listed in a column or at scattered x
-  are none, and each also without its lowest and highest position (end labels kept inside the
-  plot). v1.1 took any
-  three in-window values and one end from all labels together, so the locus title plus one tick,
-  or one annotation, passed. Positions are
-  whole numbers of four or more digits (commas, no-break, thin and narrow no-break spaces as
-  thousands separators removed, and plain spaces in a label that is only a space-grouped number;
-  "7,572,000bp" reads as 7,572,000, where v1.1's regex backtracked to 757,200), numbers with a kb,
-  kbp, Mb or Mbp unit or a k or M directly after them (7,575 kb; 7.575 M, as Matplotlib's
-  EngFormatter writes), and numbers in scientific notation. A bare tick number counts at an
-  axis-wide unit written as text in the same SVG: a scale multiplier label ("1e6", "x10^6"), a
-  bracketed unit ("(Mb)", "[kb]"), a label that is only a unit, or a kb/Mb (kilobase/megabase)
-  unit anywhere in a label naming a position axis (AXIS_WORD: position, coordinate, genomic,
-  chr17, chromosome, locus) unless it directly follows a standalone number, so a quantity such as
-  "19.26 kb" sets no unit, or a power-of-ten factor in such a label ("x10^6", "10^6", "1e6",
-  "millions"). Not read: bare decimals with no unit written anywhere, Matplotlib's
-  additive offset ("+7.57e6"), and ticks placed with dx-only <tspan>s, whose positions depend on
-  glyph widths. v1.1 counted only integers of four or more digits. When the signal matches, its x
-  extent must also be the locus span a ruler maps (ruler_alignment), read at the labels' anchors,
-  at their estimated middles (labels centred on their ticks by hand) or at their drawn tick
-  marks (labels written beside their ticks, each between its mark's neighbours at one offset),
-  or the coordinate check fails: v1.1 never compared the ruler with the signal, so a ruler 1 kb
-  off passed.
-- Provenance: v1.1's terms (UCSC, genome browser, IGV, WashU, hg19, GRCh37), with
-  "genome-browser" read as "genome browser".
-- Signal: v1.1 compared 24 point samples by Pearson correlation with a hidden profile, which the
-  one promoter peak decides. Here each candidate contour (a polyline, polygon or straight-segment
-  path subpath, or the silhouette of co-baselined bars, after transforms) that meets the
-  instruction's presentation minima (v1.1's: 12 samples as resolution() counts them, 400 x 30
-  units, 8 heights at 0.1), is visibly drawn and lies on the canvas (at least half its points
-  within the root viewport's height and its whole x extent within its width, the viewport
-  starting at (0, 0) without a viewBox) is compared by Spearman rank correlation with the
-  BigWig's profile of the window chr17:[7571650, 7590910) (0-based, half-open, 19,260 bp),
-  computed here from the verifier's own BigWig, and matches at rho >= SIGNAL_MIN_RHO = 0.75. The
-  best of these readings counts, each with uncovered bases skipped or counted as 0 and end
-  padding along the zero line trimmed or kept (trimmed only where it lies past the locus the
-  ruler maps, or without a ruler drops at most a tenth of the drawing), and read the way the
-  drawing grows: bars and areas
-  closed to a horizontal baseline must grow away from it (hanging charts downward), so a drawing
-  inverted against its own baseline does not match, while an open line may be drawn either way up
-  (|rho|):
-  - area means in n equal bins of the contour's own x extent against the window's n bins, n its
-    own number of samples within [MIN_BINS, MAX_BINS] = [24, 96];
-  - samples drawn one per bin, which area means straddle: 24 to 96 evenly spaced vertices as the
-    window's n bins, a polyline whose end vertex repeats its neighbour's height without it, a
-    line drawn through extra points along its segments at its corners (Douglas-Peucker within
-    CORNER_TOLERANCE, on the coarsest grid that redraws it), evenly spaced bars or a step
-    contour's flat runs one sample per bar, bridged into touching bars below 24, and a step drawn
-    with its steps halfway between samples (Matplotlib's step(where='mid')) at its samples;
-  - fixed-size genomic bins with a partial end bin, 24 or more, over the genomic interval each
-    bin covers against the BigWig's mean and maximum there (interval_rho), a point contour's
-    vertices read as bin centres, bin starts with a closing vertex or bin ends with an opening
-    one, and without end vertices that only extend it flat to the window's ends; the reading's
-    limits keep a drawing from choosing where its samples sit.
-  The direction is the ruler's: left to right, or only right to left when the ruler runs right
-  to left (a reverse-strand view). The ruler is the largest row of at least three labels that
-  each write one in-window position on one baseline, so position notes elsewhere do not count;
-  with no such row or an ambiguous one the ruler chain across baselines decides (a staggered
-  ruler), and without one both directions are read.
-- Bars count when axis-aligned after their transforms in either edge pairing (v1.1 rejected bars
-  drawn under rotate(-90)) and group by baseline (ends within BAR_BASELINE_TOLERANCE = 0.15 units
-  share one) and by the stroke set on them or an ancestor, as the instruction words it ("the same
-  explicit stroke value"); v1.1 gave unset rects the stroke none and kept panels, so a panel on
-  the plot baseline merged into the bars. Bars above and below one line are one signal (a
-  two-sided log10 chart), read as the signed silhouette and as either side alone. Each group is
-  read with and without each of four rect filters, its best reading counting: rects wider than
-  half its x extent (a track background), full-height rects over 4 times the median bar width
-  (panels, stripes), thin full-height rects over or between other bars (gridlines), and rects outside the
-  locus as the ruler row maps it (SPAN_TOLERANCE of the span plus the fit's largest residual: a
-  legend swatch). A contour's x positions merge within POSITION_TOLERANCE = 0.15 units, so bars
-  whose x and width were rounded apart count once per bar. Opacity on signal shapes and groups
-  reads as on text ("90%" is 0.9).
-- One signal: the signal matches only when every contour that meets the minima matches on its
-  own (a filled polygon and its outline both do), at most MAX_CANDIDATES = 20 of them (v1.1's
-  limit, kept to bound the work); taking the best contour let a shotgun of blind curves pass.
-  Steps that remove geometry or pick one reading are read with and without them; the steps that
-  stay destructive defend a demonstrated fabrication or apply a stated rule: this every-contour
-  rule and the 20-contour limit, one direction under a clear ruler (a mirrored signal), the
-  interval reading's limits (blind promoter zooms and fixed-size bins), the orientation of bars
-  and closed areas, the viewport and the ruler alignment (drawn views that misstate the signal),
-  and the instruction's visibility, rendered-text and presentation minima. Occlusion, labels on
-  the canvas and the VCF lane's content are not checked.
-- The text checks count only when the signal matches: without a matching signal an SVG gets at
-  most the 0.20 base (v1.1 gave up to 0.80 for text alone, so an empty <svg> with one attribute
-  of keywords scored 0.8).
-- Every problem with the delivered bytes (not XML, an unknown declared encoding, a wrong root,
-  an unparseable number) is a scored failure; v1.1 raised on an unknown encoding. A viewBox that
-  does not parse counts as absent and an unreadable preserveAspectRatio as the default, as
-  renderers treat them. A written number longer than NUMBER_MAX_CHARS = 20 characters is no
-  position, and the axis-title unit search makes one pass, so pathological labels score in
-  seconds; the readings that resample bars or steps count their samples before building them
-  and stop at their limits, so a tiny pitch beside a wide gap cannot exhaust memory. Any other
-  error while scoring is a failure scored 0.10 with its reason, so every delivery ends in a
-  reward.
-
-Unchanged from v1.1: an empty or whitespace-only file scores 0; bytes that are not XML or whose
-root is not <svg> score 0.10; a valid SVG that passes no core check scores 0.
-"""
+"""Score the static TP53 view: visible text and track results, ruler registration,
+and numerical BigWig summaries at the resolution of each eligible contour."""
 
 from __future__ import annotations
 
@@ -138,6 +10,9 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import Any
+
+from visibility import Paint
+from tracks import track_check
 
 CHROM = "chr17"
 START = 7571651          # 1-based, inclusive, as the instruction writes the locus
@@ -359,7 +234,7 @@ def _derive(state: dict[str, Any], elem: ET.Element, sheet: TextStyles | None = 
     derived = dict(state)
     for key in ("visibility", "fill", "stroke", "fill-opacity", "stroke-opacity", "font-size", "text-anchor",
                 "stroke-width"):
-        if key in own:
+        if key in own and own[key].lower() != 'inherit':
             derived[key] = own[key]
     derived["opacity"] = state["opacity"] * _fraction(own.get("opacity"))
     return derived
@@ -498,7 +373,7 @@ def _text_runs(top: ET.Element, top_state: dict[str, Any], sheet: TextStyles | N
     """What one <text> element draws: its own text, its inline children and their tails, as
     runs with their anchors in the element's coordinates. A child with its own x or y (a
     positioned <tspan>, as a ruler written in one <text> uses) starts a new run there; one with
-    only dx or dy continues the run after a space. Positioned single glyphs on one baseline join
+    a large relative offset starts a run after the preceding text. Positioned glyphs join
     into one label (_joined_glyphs)."""
     runs: list[tuple[list[str], tuple[float, float], float, list[float], str]] = [
         ([], _anchor(top), _font_px(top_state), _x_list(top), top_state.get("text-anchor", "start"))]
@@ -506,9 +381,13 @@ def _text_runs(top: ET.Element, top_state: dict[str, Any], sheet: TextStyles | N
     while stack:
         kind, item, state, chain = stack.pop()
         if kind == "run":
-            x, y, size, xs, text_anchor = item
-            previous = runs[-1][1]
-            runs.append(([], (previous[0] if x is None else x, previous[1] if y is None else y), size, xs, text_anchor))
+            xpos, ypos, delta, rise, size, xs, text_anchor = item
+            pieces, previous, font, old_xs, _ = runs[-1]
+            if xpos is None:
+                xpos = previous[0] + 2 * _half_width(''.join(pieces).strip(), old_xs, font)
+            if ypos is None:
+                ypos = previous[1]
+            runs.append(([], (xpos + delta, ypos + rise), size, xs, text_anchor))
             continue
         if kind == "string":
             if state is not None and _painted(state):
@@ -525,9 +404,12 @@ def _text_runs(top: ET.Element, top_state: dict[str, Any], sheet: TextStyles | N
                 child_state = _derive(state, child, sheet, child_chain)
                 stack.append(("enter", child, child_state, child_chain))
                 x, y = _first_number(child.get("x")), _first_number(child.get("y"))
-                if x is not None or y is not None:
+                delta = _first_number(child.get('dx')) or 0
+                rise = _first_number(child.get('dy')) or 0
+                if (x is not None or y is not None or abs(delta) >= _font_px(state)
+                        or (delta and re.fullmatch(r'[\d,. ]+', child.text or ''))):
                     run_state = child_state or state
-                    stack.append(("run", (x, y, _font_px(run_state), _x_list(child),
+                    stack.append(("run", (x, y, delta, rise, _font_px(run_state), _x_list(child),
                                           run_state.get("text-anchor", "start")), None, None))
                 elif "dx" in child.attrib or "dy" in child.attrib:
                     stack.append(("string", " ", state, None))
@@ -562,11 +444,13 @@ def _anchor(elem: ET.Element) -> tuple[float, float]:
             if _local(child.tag) == "tspan" and _first_number(child.get("x")) is not None:
                 x, y = _first_number(child.get("x")), _first_number(child.get("y"))
                 break
-    return (x or 0.0, y or 0.0)
+    return ((x or 0.0) + (_first_number(elem.get('dx')) or 0),
+            (y or 0.0) + (_first_number(elem.get('dy')) or 0))
 
 
 def rendered_text(root: ET.Element, centred: bool = False, half_widths: list[float] | None = None,
-                  marks: list[tuple[float, float, float]] | None = None) -> list[tuple[str, tuple[float, float] | None]]:
+                  marks: list[tuple[float, float, float]] | None = None, paint=None,
+                  shapes=None) -> list[tuple[str, tuple[float, float] | None]]:
     """Every drawn text run (a <text> element, or a positioned <tspan> in it) and its anchor in
     root user units, or with centred its estimated middle (_centre_x) on the anchor's baseline
     (None when a transform on its way cannot be read), in document order; half_widths, when
@@ -593,6 +477,14 @@ def rendered_text(root: ET.Element, centred: bool = False, half_widths: list[flo
                 matrix = None
         if tag == "text":
             for content, anchor, centre, half in _text_runs(elem, derived, sheet, chain):
+                if paint:
+                    if matrix is None:
+                        continue
+                    size = _font_px(derived)
+                    bounds = bounding_box([(pos, level) for pos in (centre - half, centre + half)
+                                           for level in (anchor[1] - size, anchor[1] + 0.2 * size)], matrix)
+                    if not paint.readable(bounds):
+                        continue
                 if half_widths is not None:
                     half_widths.append(half * math.hypot(matrix[0], matrix[1]) if matrix is not None else 0.0)
                 position = None
@@ -603,6 +495,10 @@ def rendered_text(root: ET.Element, centred: bool = False, half_widths: list[flo
                         position = None
                 items.append((content, position))
             continue
+        if shapes is not None and tag in GRAPHICAL_TAGS and matrix is not None and _shown(derived):
+            bounds = shape_box(elem, tag, matrix)
+            if bounds:
+                shapes[elem] = bounds
         if tag == "line" and marks is not None and matrix is not None and _stroked(derived):
             try:
                 ends = [(_length(elem.get(f"x{k}")) or 0.0, _length(elem.get(f"y{k}")) or 0.0) for k in (1, 2)]
@@ -610,9 +506,12 @@ def rendered_text(root: ET.Element, centred: bool = False, half_widths: list[flo
             except (ValueError, OverflowError):
                 continue
             if abs(x1 - x2) <= POSITION_TOLERANCE and y1 != y2:
-                marks.append(((x1 + x2) / 2, min(y1, y2), max(y1, y2)))
+                mark = ((x1 + x2) / 2, min(y1, y2), max(y1, y2))
+                if not paint or paint.marked(*mark):
+                    marks.append(mark)
             continue
-        stack.extend((child, derived, matrix, chain) for child in reversed(list(elem)))
+        if tag not in GRAPHICAL_TAGS:
+            stack.extend((child, derived, matrix, chain) for child in reversed(list(elem)))
     return items
 
 
@@ -732,6 +631,22 @@ def label_values(label: str, factors: set[int]) -> set[int]:
         values.update(_scaled(plain.strip(), factor) for factor in factors)
     values.discard(None)
     return values
+
+
+def offset_labels(items):
+    offsets = {round(float(_plain(text))) for text, _ in items
+               if re.fullmatch(r'\+[\d.]+(?:[eE]\+?\d+)?', _plain(text))
+               and re.fullmatch(NUMBER, _plain(text)) and 1e6 < float(_plain(text)) < 1e8}
+    if len(offsets) != 1:
+        return items
+    offset = offsets.pop()
+    out = []
+    for text, position in items:
+        value = _plain(text).replace('−', '-')
+        if BARE_NUMBER.fullmatch(value) and START <= float(value) + offset <= END:
+            text = str(round(float(value)) + offset)
+        out.append((text, position))
+    return out
 
 
 RULER_ROW_TOLERANCE = 0.5     # user units: tick labels whose anchors' y differ by this share a row
@@ -974,20 +889,9 @@ def coordinate_check(items: list[tuple[str, tuple[float, float] | None]]) -> tup
     return False, "; ".join(missing)
 
 
-def track_check(labels: list[str]) -> tuple[bool, str]:
-    lowered = re.sub(r"\s+", " ", " ".join(labels)).lower()
-    has_variant = (any(term in lowered for term in ("vcf", "variant", "snv", "encff960ssf", "structural"))
-                   or re.search(r"\bsvs?\b", lowered) is not None)
-    has_signal = re.search(r"k27[ _-]?ac", lowered) is not None      # H3K27ac, K27ac, H3K27 acetylation
-    if has_variant and has_signal:
-        return True, "variant and H3K27ac track labels are rendered"
-    missing = [name for name, ok in (("variant/VCF", has_variant), ("H3K27ac/BigWig", has_signal)) if not ok]
-    return False, "no rendered " + " or ".join(missing) + " track label"
-
-
 def provenance_check(labels: list[str]) -> tuple[bool, str]:
     lowered = re.sub(r"[\s-]+", " ", " ".join(labels)).lower()
-    if any(term in lowered for term in ("ucsc", "genome browser", "igv", "washu", "hg19", "grch37")):
+    if re.search(r'\b(ucsc|igv|washu|hg19|grch37)\b', lowered):
         return True, "browser or build provenance is rendered"
     return False, "no rendered genome-browser or hg19 provenance"
 
@@ -1111,6 +1015,34 @@ def _transform_points(points: list[tuple[float, float]], matrix: tuple) -> list[
     if not all(math.isfinite(value) and abs(value) <= 1e12 for point in result for value in point):
         raise ValueError("invalid transformed SVG coordinate")
     return result
+
+
+def bounding_box(points, matrix):
+    columns, rows = zip(*_transform_points(points, matrix))
+    return min(columns), min(rows), max(columns), max(rows)
+
+
+def shape_box(elem, tag, matrix):
+    def attr(name):
+        return _length(elem.get(name)) or 0
+
+    try:
+        if tag == 'rect':
+            points = [(col, row) for col in (attr('x'), attr('x') + attr('width'))
+                      for row in (attr('y'), attr('y') + attr('height'))]
+        elif tag == 'line':
+            points = [(attr('x1'), attr('y1')), (attr('x2'), attr('y2'))]
+        elif tag in {'ellipse', 'circle'}:
+            points = [(attr('cx') + sign * (attr('r') or attr('rx')),
+                       attr('cy') + sign * (attr('r') or attr('ry'))) for sign in (-1, 1)]
+        elif tag == 'path':
+            points = [point for path in _path_contours(elem.get('d', '')) for point in path]
+        else:
+            coords = _float_values(elem.get('points', ''))
+            points = list(zip(coords[::2], coords[1::2]))
+        return bounding_box(points, matrix) if points else None
+    except (ValueError, OverflowError):
+        return None
 
 
 def _path_contours(raw: str) -> list[list[tuple[float, float]]]:
@@ -1295,7 +1227,7 @@ def _baseline_groups(ends: list[tuple]) -> list[tuple[float, list[tuple]]]:
     whose ends differ by a rounding step at the instruction's 0.1-unit precision share one (y and
     height rounded apart put the bottoms of bars on B = 700/3 at 233.33 and 233.34). Each group's
     baseline is its median end."""
-    ordered = sorted(ends)
+    ordered = sorted(ends, key=lambda entry: entry[:-1])
     groups, start = [], 0
     for index in range(1, len(ordered) + 1):
         if index == len(ordered) or ordered[index][0] - ordered[start][0] > BAR_BASELINE_TOLERANCE:
@@ -1305,40 +1237,7 @@ def _baseline_groups(ends: list[tuple]) -> list[tuple[float, list[tuple]]]:
     return groups
 
 
-BAR_READING_MIN = 12          # evenly spaced bars read one sample per bar from this many
-BAR_PITCH_SPREAD = 0.25       # bar centres within this fraction of the mean pitch count as even
 SPAN_TOLERANCE = 0.02         # of the ruler's locus span: rects further outside it are not bars
-
-
-def bar_samples(bars: list[tuple[float, float, float]], zero: float) -> list[float] | None:
-    """The tips of BAR_READING_MIN to MAX_BINS evenly spaced bars, in x order, one sample per bar;
-    None otherwise. Even spacing: each gap between neighbouring bar centres is a whole number of
-    pitches (the median gap), within BAR_PITCH_SPREAD of a pitch, so a bin whose bar was left out
-    (a zero value drawn as nothing) reads as a zero sample at the zero line. Bars narrower than
-    their bins leave gaps that the silhouette reads as extra samples: 26 bin maxima with 20 % gaps
-    read as 51 area bins, rho 0.700; one sample per bar, 0.983."""
-    if len(bars) < BAR_READING_MIN:
-        return None
-    ordered = sorted(bars, key=lambda bar: bar[0] + bar[1])
-    centres = [(left + right) / 2 for left, right, _ in ordered]
-    gaps = [right - left for left, right in zip(centres, centres[1:])]
-    pitch = sorted(gaps)[len(gaps) // 2]
-    if pitch <= 0:
-        return None
-    total = 1
-    steps_of = []
-    for gap in gaps:
-        steps = round(gap / pitch)
-        if steps < 1 or abs(gap - steps * pitch) > BAR_PITCH_SPREAD * pitch:
-            return None
-        total += steps
-        if total > MAX_BINS:            # checked before any list is built: a tiny pitch and one wide gap
-            return None
-        steps_of.append(steps)
-    samples = [ordered[0][2]]
-    for steps, bar in zip(steps_of, ordered[1:]):
-        samples += [zero] * (steps - 1) + [bar[2]]
-    return samples
 
 
 def step_bars(points: list[tuple[float, float]]) -> tuple[list[tuple[float, float, float]], float] | None:
@@ -1365,12 +1264,9 @@ def step_bars(points: list[tuple[float, float]]) -> tuple[list[tuple[float, floa
     return bars, zero
 
 
-def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None = None
-                      ) -> list[tuple[str, list[tuple[list[tuple[float, float]], list[float] | None,
-                                                      tuple[list[tuple[float, float, float]], float] | None,
-                                                      str | None]]]]:
+def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None = None):
     """Every contour that could be the signal: (source, versions), each version (x-monotone
-    points, the tips of evenly spaced bars or None, the drawn bars as (left, right, tip) with
+    points, source elements, the drawn bars as (left, right, tip) with
     their zero line or None, and the side the drawing grows from its baseline: "up", "down", or
     None for an open line). A polyline, polygon or path subpath has one version; a bar group one
     per combination of its rect filters (_filtered_bars), span being the ruler's locus span (low,
@@ -1444,7 +1340,7 @@ def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None 
                 inside = span is None or not (right < span[0] - span[2] or left > span[1] + span[2])
                 for baseline, tip, direction in ((bottom, top, "up"), (top, bottom, "down")):
                     key = (direction, style["stroke"] if style["stroke-set"] else "<unset>")
-                    bars.setdefault(key, []).append((baseline, left, right, tip, inside))
+                    bars.setdefault(key, []).append((baseline, left, right, tip, inside, elem))
             elif tag in {"polyline", "polygon", "path"}:
                 if tag == "path":
                     contours = _path_contours(elem.get("d", ""))
@@ -1458,10 +1354,10 @@ def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None 
                     contour = _signal_contour(placed)
                     drawn = step_bars(contour)
                     side = _closed_side(placed) if tag != "polyline" else None
-                    versions = [(contour, bar_samples(*drawn) if drawn else None, drawn, side)]
+                    versions = [(contour, {elem}, drawn, side)]
                     middle = _mid_step_points(contour) if drawn else None
                     if middle:
-                        versions.append((middle, None, None, side))
+                        versions.append((middle, {elem}, None, side))
                     candidates.append((tag, versions))
         except (ValueError, OverflowError):
             continue
@@ -1495,7 +1391,12 @@ def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None 
             versions = []
             if index in partner:
                 _, below_baseline, below = found[partner[index]]
-                versions += _bar_versions(members + below, baseline, "up")
+                combined = {}
+                for member in members + below:
+                    elem = member[-1]
+                    if elem not in combined or abs(member[2] - baseline) > abs(combined[elem][2] - baseline):
+                        combined[elem] = member
+                versions += _bar_versions(list(combined.values()), baseline, "up")
                 versions += _bar_versions(below, below_baseline, "down")
             versions += _bar_versions(members, baseline, direction)
             if versions:
@@ -1506,11 +1407,13 @@ def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None 
 def _bar_versions(members: list[tuple], baseline: float, direction: str) -> list[tuple]:
     """A bar group's versions, one per distinct combination of its rect filters."""
     versions, seen = [], set()
-    for aligned in _filtered_bars(members, baseline):
+    for aligned in _filtered_bars([entry[:-1] for entry in members], baseline):
         key = tuple(aligned)
         if aligned and key not in seen:
             seen.add(key)
-            versions.append((_bar_contour(aligned, baseline, direction), bar_samples(aligned, baseline),
+            selected = set(aligned)
+            elements = {entry[-1] for entry in members if entry[:3] in selected}
+            versions.append((_bar_contour(aligned, baseline, direction), elements,
                              (aligned, baseline), direction))
     return versions
 
@@ -1584,26 +1487,6 @@ def eligible(points: list[tuple[float, float]]) -> bool:
             and len({round(value, 1) for value in ys}) >= 8)
 
 
-def area_means(points: list[tuple[float, float]], bins: int) -> list[float]:
-    """Mean height of an x-monotone polyline in `bins` equal bins of its own x extent (exact)."""
-    low, high = points[0][0], points[-1][0]
-    width = (high - low) / bins
-    sums = [0.0] * bins
-    for (x1, y1), (x2, y2) in zip(points, points[1:]):
-        if x2 <= x1:
-            continue
-        first = min(bins - 1, max(0, int((x1 - low) / width)))
-        last = min(bins - 1, max(0, int((x2 - low) / width)))
-        slope = (y2 - y1) / (x2 - x1)
-        for index in range(first, last + 1):
-            left = max(x1, low + index * width)
-            right = min(x2, high if index == bins - 1 else low + (index + 1) * width)
-            if right <= left:
-                continue
-            sums[index] += (y1 + slope * (left - x1) + y1 + slope * (right - x1)) / 2 * (right - left)
-    return [total / width for total in sums]
-
-
 def _ranks(values: list[float]) -> list[float]:
     order = sorted(range(len(values)), key=values.__getitem__)
     ranks = [0.0] * len(values)
@@ -1667,8 +1550,6 @@ def resolution(points: list[tuple[float, float]]) -> int:
     distinct, step = _positions(points)
     return distinct - 1 if step else distinct
 
-
-VERTEX_SPACING = 0.25    # vertex gaps within this fraction of their mean count as even
 
 
 CORNER_TOLERANCE = 0.05    # user units: a vertex this close to the chord of its run is no corner
@@ -1747,28 +1628,6 @@ def corner_grid(points: list[tuple[float, float]]) -> tuple[int, list[float] | N
     return count, (samples if MIN_BINS <= count <= MAX_BINS else None)
 
 
-def vertex_samples(points: list[tuple[float, float]]) -> list[float] | None:
-    """The heights of a point contour of MIN_BINS to MAX_BINS evenly spaced vertices, read as
-    its own samples of the window's bins (one vertex per bin, at its centre or spread end to
-    end), or None for a step contour or another shape. Area means in bins of the contour's own
-    extent straddle such samples: 25 bin means drawn as a polyline, log scale, rho 0.745."""
-    if not MIN_BINS <= len(points) <= MAX_BINS or points[-1][0] - points[0][0] <= 0:
-        return None
-    distinct, step = _positions(points)
-    if step or distinct != len(points):
-        return None
-    gaps = [right[0] - left[0] for left, right in zip(points, points[1:])]
-    mean = sum(gaps) / len(gaps)
-    if any(abs(gap - mean) > VERTEX_SPACING * mean for gap in gaps):
-        return None
-    return [y for _, y in points]
-
-
-def bins_for(points: list[tuple[float, float]]) -> int:
-    """Compare at the contour's own resolution, within [MIN_BINS, MAX_BINS]."""
-    return max(MIN_BINS, min(MAX_BINS, resolution(points)))
-
-
 PAD_RAMP_MAX = 0.05
 
 
@@ -1800,20 +1659,8 @@ def trimmed_versions(points: list[tuple[float, float]]) -> list[list[tuple[float
     return [points]
 
 
-_REFERENCE_CACHE: dict[int, dict[str, list[float]]] = {}
-
-
-INTERVAL_MIN_SAMPLES = 24       # coarser fixed-size bins are left to the bin readings
-INTERVAL_MAX_SAMPLES = 5_000    # contours with more drawn samples are read by bins only
-EVEN_SPREAD = 0.02              # centres this close to an even grid (share of the pitch) lie on it
-
-
-def _oriented(rho: float, sign: int | None) -> float:
-    """A rank correlation of screen heights (y grows downward) as the drawing's: |rho| for an open
-    line, which may be drawn either way up; for bars or an area closed to a baseline, rho with
-    values growing away from it (sign -1 upward, +1 hanging), so a drawing inverted against its
-    own baseline does not match."""
-    return abs(rho) if sign is None else sign * rho
+INTERVAL_MAX_SAMPLES = END - START + 1
+EVEN_SPREAD = 0.02
 
 
 def _point_spans(contour: list[tuple[float, float]]) -> list[tuple[list[tuple[float, float, float]], list[float]]]:
@@ -1866,20 +1713,6 @@ def _grid_pitch(centres: list[float]) -> float | None:
     return pitch
 
 
-def fixed_size_bins(centres: list[float]) -> bool:
-    """Whether sorted sample centres are fixed-size genomic bins with a partial end bin: every
-    sample but the first and last evenly spaced, no bin missing, each end sample at most one
-    pitch from its neighbour and at least one end off the grid (equal bins are not)."""
-    if len(centres) < 4:
-        return False
-    pitch = _grid_pitch(centres[1:-1])
-    if pitch is None:
-        return False
-    tolerance = max(EVEN_SPREAD * pitch, 1.0)
-    ends = (centres[1] - centres[0], centres[-1] - centres[-2])
-    return all(0 < gap <= pitch + tolerance for gap in ends) and any(abs(gap - pitch) > tolerance for gap in ends)
-
-
 def _filled_bars(bars: list[tuple[float, float, float]], zero: float) -> list[tuple[float, float, float]]:
     """Bars as one per bin, in x order: a bar a whole number of bar widths wide (the median width,
     within EVEN_SPREAD or one unit; a step contour's equal neighbours merge into one flat run) split
@@ -1914,73 +1747,6 @@ def _filled_bars(bars: list[tuple[float, float, float]], zero: float) -> list[tu
     return filled
 
 
-def interval_rho(spans: list[tuple[float, float, float]], profile_for, direction: str,
-                 ruler: tuple[float, float] | None, centres: list[float], sign: int | None = None) -> tuple[float, str]:
-    """Fixed-size genomic bins read as drawn: each sample (x span, height) against the BigWig
-    over the genomic interval its span covers, by |Spearman rho| over the interval means (either
-    gap convention) and maxima. x maps to the window by the ruler row's fit (intercept, slope of
-    x on position; reading_fit), or without a ruler row by the samples' own x extent (either
-    direction); the first and last spans run to the window's ends.
-
-    Bins of a fixed size rarely divide the window, so a partial end bin shifts every bin edge
-    off the equal bins the bin readings use (covered-base means in 700-bp aligned bins: rho
-    0.734 by bins, 0.999 by intervals). Each limit below keeps blind drawings from gaining
-    chances: only fixed-size bins with a partial end bin (fixed_size_bins), since equal bins are
-    read by the bin readings already and bins of free widths let a drawing put its samples where
-    it guesses the peak is (a few wide background bins and many narrow ones shaped as a peak
-    over the promoter, from gene knowledge alone, pass in up to 100 % of draws); at least
-    INTERVAL_MIN_SAMPLES samples; an end bin under half a bin left out, since it puts one free
-    sample at the promoter; the ruler's mapping alone when there is a ruler row; and no reading
-    when the mapped samples stop more than a bin short of either window end, since an end bin
-    would then stretch over unread data (narrow bars over the promoter under a stretched
-    ruler)."""
-    over = getattr(profile_for, "over", None)
-    centres = sorted(centres)
-    if (over is None or not INTERVAL_MIN_SAMPLES <= len(spans) <= INTERVAL_MAX_SAMPLES
-            or not fixed_size_bins(centres)):
-        return 0.0, ""
-    pitch = _grid_pitch(centres[1:-1])
-    if any(right - left > pitch + max(EVEN_SPREAD * pitch, 1.0) for left, right, _ in spans):
-        return 0.0, ""          # a sample wider than a bin: not fixed-size bins
-    spans = sorted(spans)
-    if centres[-1] - centres[-2] < 0.75 * pitch:        # a last bin under half a bin
-        spans = spans[:-1]
-    if centres[1] - centres[0] < 0.75 * pitch:
-        spans = spans[1:]
-    start, end = WINDOW0
-    low, high = min(left for left, _, _ in spans), max(right for _, right, _ in spans)
-    if high <= low:
-        return 0.0, ""
-    if ruler is not None and ruler[1] != 0:
-        maps = [("ruler", lambda x: (x - ruler[0]) / ruler[1] - 1)]
-    else:
-        maps = []
-        if direction != "reversed":
-            maps.append(("x extent", lambda x: start + (x - low) / (high - low) * (end - start)))
-        if direction != "forward":
-            maps.append(("x extent, reversed", lambda x: end - (x - low) / (high - low) * (end - start)))
-    best, how = -1.0, ""
-    for name, genomic in maps:
-        placed = sorted((min(genomic(left), genomic(right)), max(genomic(left), genomic(right)), height)
-                        for left, right, height in spans)
-        widths = sorted(right - left for left, right, _ in placed)
-        reach = widths[len(widths) // 2]
-        if abs(placed[0][0] - start) > reach or abs(placed[-1][1] - end) > reach:
-            continue
-        cuts, heights = [], []
-        for index, (left, right, height) in enumerate(placed):
-            left = start if index == 0 else max(start, min(end - 1, round(left)))
-            right = end if index == len(placed) - 1 else max(left + 1, min(end, round(right)))
-            cuts.append((left, right))
-            heights.append(height)
-        means = _quantized(heights)
-        for summary, profile in over(cuts).items():
-            rho = _oriented(spearman(means, profile), sign)
-            if rho > best:
-                best, how = rho, f"{len(spans)} samples over their genomic intervals ({name}, {summary})"
-    return (best, how) if how else (0.0, "")
-
-
 TRIM_UNRULED_SHARE = 0.10   # without a ruler row, a padding trim may drop at most this share of the extent
 
 
@@ -2000,77 +1766,7 @@ def _trim_counts(trimmed: list[tuple[float, float]], points: list[tuple[float, f
     return right - left >= (1 - TRIM_UNRULED_SHARE) * (points[-1][0] - points[0][0])
 
 
-def candidate_rho(points: list[tuple[float, float]], profile_for, direction: str = "forward",
-                  samples: list[float] | None = None,
-                  bars: tuple[list[tuple[float, float, float]], float] | None = None,
-                  ruler: tuple[float, float] | None = None, side: str | None = None) -> tuple[float, str]:
-    """Best Spearman rho of the contour's bin means against the BigWig's, over the gap
-    conventions, the padding trim and, for evenly spaced point contours and bars, the vertices or
-    bar tips read as their own samples, read in the ruler's direction (ruler_direction: left to
-    right, right to left, or either); profile_for(n) gives the BigWig bins. Bars and areas closed
-    to a baseline (side "up" or "down") must grow away from it; an open line is read either way
-    up (|rho|)."""
-    sign = {"up": -1, "down": 1}.get(side or "")
-    readings = []
-    versions = [(version, contour) for version, contour in enumerate(trimmed_versions(points))
-                if not version or _trim_counts(contour, points, ruler)]
-    for version, contour in versions:
-        trimmed = ", end padding trimmed" if version else ""
-        bins = bins_for(contour)
-        readings.append((f"{bins} bins", bins, _quantized(area_means(contour, bins)), trimmed))
-        shapes = [contour]
-        if len(contour) > 2 and math.isclose(contour[-1][1], contour[-2][1], rel_tol=0, abs_tol=1e-7):
-            shapes.append(contour[:-1])       # bin starts and a closing vertex at the window's end
-        if len(contour) > 2 and math.isclose(contour[0][1], contour[1][1], rel_tol=0, abs_tol=1e-7):
-            shapes.append(contour[1:])        # an opening vertex at the window's start and bin ends
-        for shape in shapes:
-            vertices = vertex_samples(shape)
-            if vertices is not None:
-                readings.append((f"{len(vertices)} vertices as bins", len(vertices), _quantized(vertices), trimmed))
-        grid = corner_grid(contour)
-        if grid is not None:
-            count, on_grid = grid
-            corner_bins = max(MIN_BINS, min(MAX_BINS, count))
-            if corner_bins != bins:          # area means at the line's own sample count
-                readings.append((f"{corner_bins} bins", corner_bins, _quantized(area_means(contour, corner_bins)), trimmed))
-            if on_grid is not None:
-                readings.append((f"{count} corners as bins", count, _quantized(on_grid), trimmed))
-    if samples is not None:
-        # the bars bridged into a step of one slot each, read as touching bars are: fewer than
-        # MIN_BINS bars at MIN_BINS bins, so gaps between bars cost and gain nothing
-        count = len(samples)
-        bins = max(MIN_BINS, min(MAX_BINS, count))
-        if bins == count:
-            readings.append((f"{count} bars as bins", count, _quantized(samples), ""))
-        else:
-            bridged = [point for index, value in enumerate(samples) for point in ((index, value), (index + 1, value))]
-            readings.append((f"{count} bars bridged, {bins} bins", bins, _quantized(area_means(bridged, bins)), ""))
-    best, how = -1.0, ""
-    for reading, count, means, trimmed in readings:
-        for gaps, profile in profile_for(count).items():
-            orders = [("left-to-right", means)] if direction != "reversed" else []
-            if direction != "forward":
-                orders.append(("reversed", means[::-1]))
-            for order, oriented in orders:
-                rho = _oriented(spearman(oriented, profile), sign)
-                if rho > best:
-                    best = rho
-                    how = f"{reading}, {gaps} gaps, {order}{trimmed}"
-    if bars:
-        filled = _filled_bars(*bars)
-        spans_read = [(filled, [(left + right) / 2 for left, right, _ in filled])]
-    else:
-        spans_read = [read for _, contour in versions if not _positions(contour)[1]
-                      for read in _point_spans(contour)]
-    for spans, centres in spans_read:
-        rho, reading = interval_rho(spans, profile_for, direction, ruler, centres, sign)
-        if reading and rho > best:
-            best, how = rho, reading
-    return best, how
-
-
-VIEWPORT_TOLERANCE = 0.01   # of the root viewport's width or height: points further outside are not drawn
-VIEWPORT_SHARE = 0.5        # a signal contour with less than this share of its points inside is not drawn
+VIEWPORT_TOLERANCE = 0.01
 
 
 def root_viewport(root: ET.Element) -> tuple[float, float, float, float]:
@@ -2087,19 +1783,12 @@ def root_viewport(root: ET.Element) -> tuple[float, float, float, float]:
 
 
 def _inside(points: list[tuple[float, float]], viewport: tuple[float, float, float, float]) -> bool:
-    """Whether the contour is drawn on the canvas: at least VIEWPORT_SHARE of its points inside the
-    root viewport's y range (a tall peak clipped at the top still counts), and its whole x extent,
-    as drawn or without end padding (trimmed_versions), inside its x range (a track running off
-    the canvas's side loses part of the window: root_width_900_signal_to_1500). The slack is
-    VIEWPORT_TOLERANCE of the viewport's size, or of the contour's own extent along an unbounded
-    axis."""
     if not points:
         return True
     x0, y0, width, height = viewport
     xs, ys = [x for x, _ in points], [y for _, y in points]
     slack_x = VIEWPORT_TOLERANCE * (width if math.isfinite(width) else max(xs) - min(xs))
-    slack_y = VIEWPORT_TOLERANCE * (height if math.isfinite(height) else max(ys) - min(ys))
-    if sum(y0 - slack_y <= y <= y0 + height + slack_y for y in ys) < VIEWPORT_SHARE * len(points):
+    if min(ys) < y0 - 0.15 or max(ys) > y0 + height + 0.15:
         return False
     return any(x0 - slack_x <= min(x for x, _ in contour) and max(x for x, _ in contour) <= x0 + width + slack_x
                for contour in trimmed_versions(points))
@@ -2123,50 +1812,310 @@ def _extents(points: list[tuple[float, float]], bars: Any) -> list[tuple[float, 
     return out
 
 
+def partitions(spans, direction):
+    """Convert touching intervals to genomic cuts, allowing global rounding conventions."""
+    if not 12 <= len(spans) <= END - START + 1:
+        return
+    low, high = spans[0][0], spans[-1][1]
+    if high <= low or any(left >= right for left, right, _ in spans):
+        return
+    edges = [low] + [(before[1] + after[0]) / 2 for before, after in zip(spans, spans[1:])] + [high]
+    width = END - START + 1
+    offsets = [(edge - low) / (high - low) * width for edge in edges]
+    heights = [tip for _, _, tip in spans]
+    if direction == 'reversed':
+        offsets = [width - offset for offset in reversed(offsets)]
+        heights.reverse()
+    tolerance = 0.16 * width / (high - low) + 1
+    grids = [offsets]
+    even = [width * index / len(spans) for index in range(len(offsets))]
+    native = [0] + [round(offset / 25) * 25 for offset in offsets[1:-1]] + [width]
+    for grid in (even, native):
+        if max(abs(first - second) for first, second in zip(offsets, grid)) <= tolerance:
+            grids.insert(0, grid)
+    seen = set()
+    for grid in grids:
+        for quantize in (round, math.floor, math.ceil):
+            cuts = tuple(START - 1 + quantize(round(offset, 6)) for offset in grid)
+            if cuts not in seen and all(left < right for left, right in zip(cuts, cuts[1:])):
+                seen.add(cuts)
+                yield cuts, heights
+
+
+def bar_layouts(bars, base):
+    ordered = sorted(set(bars))
+    if not ordered:
+        return
+    continuous = [ordered[0]]
+    for left, right, tip in ordered[1:]:
+        previous = continuous[-1][1]
+        if previous - left > 0.16:
+            return
+        if left - previous > 0.16:
+            continuous.append((previous, left, base))
+        continuous.append((left, right, tip))
+    yield continuous
+    if len(continuous) > len(ordered):
+        filled = _filled_bars(ordered, base)
+        centres = [(left + right) / 2 for left, right, _ in filled]
+        pitch = _grid_pitch(centres) if len(centres) >= 12 else None
+        if pitch and all(right - left <= pitch + 0.16 for left, right, _ in filled):
+            yield [(pos - pitch / 2, pos + pitch / 2, tip) for pos, (_, _, tip) in zip(centres, filled)]
+
+
+def point_layouts(contour, ruler):
+    grid = corner_grid(contour)
+    if grid and grid[1]:
+        pitch = (contour[-1][0] - contour[0][0]) / (grid[0] - 1)
+        yield [(pitch * index, pitch * (index + 1), tip) for index, tip in enumerate(grid[1])]
+    for spans, centres in _point_spans(contour):
+        if len(centres) < 12:
+            continue
+        pitch = _grid_pitch(centres)
+        if pitch:
+            yield [(index * pitch, (index + 1) * pitch, tip) for index, (_, _, tip) in enumerate(spans)]
+        yield spans
+        if ruler and ruler[1]:
+            low, high = sorted(ruler[0] + ruler[1] * edge for edge in WINDOW0)
+            if abs(centres[0] - low) <= centres[1] - centres[0] and abs(high - centres[-1]) <= centres[-1] - centres[-2]:
+                edges = [low] + [(first + second) / 2 for first, second in zip(centres, centres[1:])] + [high]
+                pitch = _grid_pitch(centres[1:-1])
+                if pitch:
+                    edges[1], edges[-2] = centres[1] - pitch / 2, centres[-2] + pitch / 2
+                yield [(left, right, tip) for left, right, (_, _, tip) in zip(edges, edges[1:], spans)]
+
+
+def readings(version, direction, ruler, declared):
+    points, _, bars, _ = version
+    if declared is not None:
+        try:
+            cuts = tuple(START - 1 + int(token) for token in declared.split())
+        except ValueError:
+            return
+        if (not cuts or (cuts[0], cuts[-1]) != WINDOW0 or not ruler
+                or any(left >= right for left, right in zip(cuts, cuts[1:]))):
+            return
+        if not bars:
+            samples = points if direction != 'reversed' else points[::-1]
+            if len(cuts) != len(samples) + 1:
+                return
+            for fraction in (0, 0.5, 1):
+                positions = [ruler[0] + ruler[1] * (left + fraction * (right - left))
+                             for left, right in zip(cuts, cuts[1:])]
+                if all(abs(pos - drawn) <= 0.3 + abs(ruler[1]) * 2
+                       for pos, (drawn, _) in zip(positions, samples)):
+                    yield cuts, [tip for _, tip in samples]
+                    return
+            return
+    if bars:
+        for layout in bar_layouts(*bars):
+            for edges, values in partitions(layout, direction):
+                if declared is None or cuts == edges:
+                    yield edges, values
+    for index, contour in enumerate(trimmed_versions(points)):
+        if index and not _trim_counts(contour, points, ruler):
+            continue
+        if _positions(contour)[1]:
+            runs = [(left, right, tip) for (left, tip), (right, other) in zip(contour, contour[1:])
+                    if right > left and abs(tip - other) <= 1e-7]
+            if runs and all(abs(first[1] - second[0]) <= 0.16 for first, second in zip(runs, runs[1:])):
+                for edges, values in partitions(runs, direction):
+                    if declared is None or cuts == edges:
+                        yield edges, values
+        elif not bars:
+            for layout in point_layouts(contour, ruler):
+                yield from partitions(layout, direction)
+
+
+def scales(root, labels):
+    functions = {'linear': float, 'sqrt': math.sqrt, 'log1p': math.log1p,
+                 'log10': lambda value: math.log10(value) if value > 0 else 0, 'asinh': math.asinh}
+    named = {name: func for name, func in functions.items() if re.search(r'\b' + name + r'\b', labels)}
+    if re.search(r'log(?:10|2)?\s*\(\s*(?:1\s*\+|[^()]+\+\s*1\s*\))', labels):
+        named = {'log1p': math.log1p}
+    if 'square root' in labels or 'square-root' in labels:
+        named = {'sqrt': math.sqrt}
+    declared = root.get('data-scale', '').lower()
+    if declared:
+        name, separator, raw = declared.partition(':')
+        if named and name not in named:
+            return {}
+        if separator:
+            if not re.fullmatch(NUMBER, raw):
+                return {}
+            factor = float(raw)
+            if not math.isfinite(factor) or factor <= 0:
+                return {}
+            if name == 'power':
+                return {declared: lambda value: value ** factor}
+            if name in {'log1p', 'asinh'}:
+                return {declared: lambda value: functions[name](factor * value)}
+        return {name: functions[name]} if name in functions else {}
+    return named or functions
+
+
+def vertical_ticks(items, points):
+    columns, rows = zip(*points)
+    low, high = min(rows), max(rows)
+    margin = max(8, (high - low) * 0.3)
+    left, right = min(columns), max(columns)
+    ticks = []
+    for content, position in items:
+        plain = _plain(content).replace('−', '-')
+        if not position or not BARE_NUMBER.fullmatch(plain) or abs(float(plain)) > 10000:
+            continue
+        xpos, ypos = position
+        if (low - margin <= ypos <= high + margin
+                and (left - 90 <= xpos <= left + 10 or right - 10 <= xpos <= right + 90)):
+            ticks.append((xpos, ypos, float(plain)))
+    groups = [[(pos, val) for col, pos, val in ticks if abs(col - edge) < 90] for edge in (left, right)]
+    return max(groups, key=len)
+
+
+def axis_matches(ticks, scale, intercept, slope, height):
+    if not ticks:
+        return True
+    for transform in (scale, float):
+        try:
+            errors = [pos - (intercept + slope * transform(value)) for pos, value in ticks]
+        except (ValueError, OverflowError):
+            continue
+        if max(map(abs, errors)) <= 9 + 0.02 * height and max(errors) - min(errors) <= 7 + 0.02 * height:
+            return True
+    return False
+
+
+def fit_values(observed, expected, scale, sign, base, ticks):
+    target = [scale(value) for value in expected]
+    if not all(math.isfinite(value) for value in target) or max(target) == min(target):
+        return None
+    mean = sum(target) / len(target) if base is None else 0
+    origin = sum(observed) / len(observed) if base is None else base
+    variance = sum((value - mean)**2 for value in target)
+    slope = sum((value - mean) * (pos - origin) for value, pos in zip(target, observed)) / variance
+    if not math.isfinite(slope) or sign * slope <= 0:
+        return None
+    intercept = origin - slope * mean
+    height = max(observed) - min(observed)
+    if not axis_matches(ticks, scale, intercept, slope, height):
+        return None
+    errors = [abs(pos - intercept - slope * value) for pos, value in zip(observed, target)]
+    boundary = max(expected) * 0.1
+    ratios = []
+    for strong in (False, True):
+        indices = [index for index, value in enumerate(expected) if (value >= boundary) == strong]
+        residual = sum(max(0, errors[index] - 0.12)**2 for index in indices)
+        energy = sum((slope * target[index])**2 for index in indices)
+        ratios.append(math.sqrt(residual / max(1, energy)))
+    distance = max(ratios[0] / 0.04, ratios[1] / 0.02, max(errors) / (0.15 + 0.06 * height))
+    return distance, errors, ratios, target, intercept
+
+
+def numerical_fit(version, root, reference, direction, ruler, items):
+    points, _, bars, side = version
+    ticks = vertical_ticks(items, points)
+    labels = ' '.join(content.lower() for content, _ in items)
+    transforms = scales(root, labels)
+    summaries = {'max', 'skip', 'zero', 'zoom'}
+    if re.search(r'(?:bin|per.bin)\s+max|\bmax(?:imum)?\s+per\b', labels):
+        summaries = {'max'}
+    elif re.search(r'\bmeans?\b', labels) and not re.search(r'\bmax(?:ima|imum)?\b', labels):
+        summaries.discard('max')
+    sign = 1 if side == 'down' else -1
+    if not side and ticks:
+        first, last = min(ticks), max(ticks)
+        if first[1] < last[1] or (first == last and first[1] == 0 and first[0] < min(pos for _, pos in points) + 9):
+            sign = 1
+    if not side and not ticks and re.search(r'values? increase down|inverted y.axis|reversed y.axis', labels):
+        sign = 1
+    base = bars[1] if bars and _local(next(iter(version[1])).tag) == 'rect' else None
+    best = None
+    for order in (('forward', 'reversed') if direction == 'either' else (direction,)):
+        seen = set()
+        for cuts, observed in readings(version, order, ruler, root.get('data-bin-edges')):
+            key = cuts, tuple(observed)
+            if key in seen:
+                continue
+            seen.add(key)
+            profiles = reference.over(list(zip(cuts, cuts[1:])))
+            if 'zoom' in summaries and reference.zoom and all(
+                    abs(edge - WINDOW0[0] - index * (END - WINDOW0[0]) / len(observed)) <= 1
+                    for index, edge in enumerate(cuts)):
+                profiles['zoom'] = reference.zoom(len(observed))
+            for summary, expected in profiles.items():
+                if summary not in summaries:
+                    continue
+                for name, scale in transforms.items():
+                    try:
+                        fit = fit_values(observed, expected, scale, sign, base, ticks)
+                    except (OverflowError, ZeroDivisionError, ValueError):
+                        continue
+                    if not fit:
+                        continue
+                    distance, errors, ratios, target, intercept = fit
+                    rms = math.sqrt(sum(error**2 for error in errors) / len(errors))
+                    if best and best[0][0] and (distance, rms) >= best[0][1:]:
+                        continue
+                    rho = sign * spearman(_quantized(observed), _quantized(target))
+                    passed = distance <= 1 and rho >= SIGNAL_MIN_RHO
+                    if best and (not passed, distance, rms) >= (not best[0][0], *best[0][1:]):
+                        continue
+                    details = {'summary': summary, 'scale': name, 'bins': len(observed), 'rho': round(rho, 6),
+                               'rms_svg_units': round(rms, 5), 'max_error_svg_units': round(max(errors), 5),
+                               'background_relative_error': round(ratios[0], 5), 'peak_relative_error': round(ratios[1], 5)}
+                    best = (passed, distance, rms), details, intercept
+                    if passed and max(errors) <= 0.12:
+                        return best
+    return best
+
+
 def signal_check(root: ET.Element, profile_for, direction: str = "forward",
                  span: tuple[float, float, float] | None = None,
-                 ruler: tuple[float, float] | None = None) -> tuple[bool, str, dict[str, Any]]:
+                 ruler: tuple[float, float] | None = None, *, items, paint) -> tuple[bool, str, dict[str, Any]]:
     """Every contour meeting the presentation minima must match (see the module docstring) and lie
     inside the root viewport."""
     graphical = sum(_local(elem.tag) in GRAPHICAL_TAGS for elem in root.iter())
     viewport = root_viewport(root)
-    matched: list[tuple[float, str, str]] = []
-    drawn: list[list[tuple[list[tuple[float, float]], Any]]] = []
-    count = outside = 0
+    fits, drawn, probes = [], [], []
+    elements = set()
     for source, versions in signal_candidates(root, span):
         readable = [version for version in versions if eligible(version[0])]
         if not readable:
             continue
-        count += 1
-        if count <= MAX_CANDIDATES:           # past the limit nothing counts; skip the work
-            if not any(_inside(version[0], viewport) for version in readable):
-                outside += 1
-                matched.append((0.0, source, "outside the root viewport"))
+        if len(fits) >= MAX_CANDIDATES:
+            return False, 'too many competing signal contours', {'eligible_candidates': len(fits) + 1}
+        chosen = None
+        for version in readable:
+            if not _inside(version[0], viewport):
                 continue
-            rho, how = max(candidate_rho(points, profile_for, direction, samples, bars, ruler, side)
-                           for points, samples, bars, side in readable)
-            matched.append((rho, source, how))
-            drawn.append([(points, bars) for points, _, bars, _ in readable])
-    best = max(matched, default=(0.0, "", ""))
-    worst = min(matched, default=(0.0, "", ""))
-    passing = sum(rho >= SIGNAL_MIN_RHO for rho, _, _ in matched)
-    info = {"best_rho": round(best[0], 4), "worst_rho": round(worst[0], 4), "source": worst[1],
-            "convention": worst[2], "eligible_candidates": count, "matching_candidates": passing,
+            fit = numerical_fit(version, root, profile_for, direction, ruler, items)
+            if fit and (chosen is None or fit[0][0] or fit[0][1] < chosen[0][1]):
+                chosen = fit
+                if fit[0][0]:
+                    points, shapes, bars, _ = version
+                    drawn.append([(points, bars)])
+                    elements.update(shapes)
+                    tips = ([((left + right) / 2, tip) for left, right, tip in bars[0]]
+                            if source == 'rect-group' else points)
+                    probes.append([(pos, tip, abs(tip - fit[2])) for pos, tip in tips])
+                    break
+        if chosen:
+            fits.append(dict(chosen[1], source=source, matched=chosen[0][0]))
+        else:
+            fits.append(dict(source=source, matched=False, rho=0, reason='viewport, axis or bin geometry'))
+    passing = sum(fit['matched'] for fit in fits)
+    info = {"best_rho": max((fit['rho'] for fit in fits), default=0),
+            "worst_rho": min((fit['rho'] for fit in fits), default=0), "fits": fits,
+            "eligible_candidates": len(fits), "matching_candidates": passing,
             "graphical_elements": graphical, "threshold": SIGNAL_MIN_RHO, "ruler_direction": direction,
             "drawn": drawn}
-    if count > MAX_CANDIDATES:
-        return False, (f"{count} signal-like contours, more than {MAX_CANDIDATES}: none counts"), info
-    if outside:
-        return False, (f"{outside} of {count} signal-like contour(s) lie outside the root viewport, "
-                       f"so they are not drawn"), info
-    if count and passing == count:
-        return True, (f"signal geometry matches the BigWig window ({count} signal-like contour(s), "
-                      f"lowest Spearman {worst[0]:.3f} >= {SIGNAL_MIN_RHO}; {worst[1]}, {worst[2]})"), info
-    if passing:
-        return False, (f"{passing} of {count} signal-like contours match the BigWig window, and every one "
-                       f"must (one signal contour; lowest Spearman {worst[0]:.3f} < {SIGNAL_MIN_RHO})"), info
-    return False, (f"no signal geometry matches the BigWig window (best Spearman {best[0]:.3f} < "
-                   f"{SIGNAL_MIN_RHO}; {count} eligible candidate(s), {graphical} graphical element(s))"), info
+    if not passing or passing != len(fits):
+        return False, f'{passing} of {len(fits)} eligible contours match numerically on canvas', info
+    mask = paint.mask(elements)
+    info['visible'] = all(paint.signal_visible(mask, samples) for samples in probes)
+    if not info['visible']:
+        return False, 'signal or dominant peak not visible in the final drawing', info
+    return True, 'visible contours agree with the BigWig across the window', info
 
 
 ALIGN_TOLERANCE = 0.03   # of the locus span the ruler maps
@@ -2177,21 +2126,6 @@ MARK_OFFSET_SPREAD = 0.25   # of the tick-mark pitch: labels beside their marks 
 
 def mark_rulers(labels: list[tuple[str, tuple[float, float] | None]], half_widths: list[float],
                 marks: list[tuple[float, float, float]]) -> list[list[tuple[float, int]]]:
-    """Each row of tick labels read at its tick marks. labels are the rendered labels at their
-    estimated middles, half_widths their estimated half-widths, marks the vertical <line>s drawn
-    (rendered_text: through the same styles, stylesheet and non-rendered containers as the labels;
-    ticks drawn as <path>s are not read). When as many distinct mark
-    positions reach within TICK_MARK_REACH of the row's baseline as the row has labels, the labels
-    in x order take the marks' x in order, read as a row is (ruler_readings), because a label
-    written beside its tick at a hand-measured offset ("7,575,000|",
-    ucsc_labels_left_of_ticks_measured) is read off its position at its anchor and its middle
-    alike. The pairing holds only when every label lies between its mark's neighbouring marks
-    and all labels sit at one offset from their marks (within MARK_OFFSET_SPREAD of the marks'
-    pitch), as labels placed beside their ticks by one rule do: labels drawn at another scale
-    than their marks, or a mark pitch off, are no such ruler (labels_drift_1600_scale_marks_correct),
-    and a ruler whose marks sit with its misplaced labels stays misplaced (ruler_off_1kb_tick_marks).
-    The marks are indexed by where their reach starts, rows of fewer than RULER_ROW_MIN labels are
-    not looked up, and the lookups stop after MARK_MAX_WORK marks checked (mark_flood_150k)."""
     half_at = {position: half for (_, position), half in zip(labels, half_widths) if position is not None}
     spans = sorted((top - TICK_MARK_REACH, bottom + TICK_MARK_REACH, x) for x, top, bottom in marks)
     starts = [start for start, _, _ in spans]
@@ -2208,17 +2142,32 @@ def mark_rulers(labels: list[tuple[str, tuple[float, float] | None]], half_width
         for x in sorted(x for _, end, x in spans[:reach] if end >= baseline):
             if not near or x - near[-1] > POSITION_TOLERANCE:
                 near.append(x)
-        if len(near) != len(row):
+        if len(near) < len(row):
             continue
         ordered = sorted((x, half_at.get((x, y), 0.0), value) for y, x, value in row)
-        gaps = sorted(right - left for left, right in zip(near, near[1:]))
-        offsets = [x - mark for (x, _, _), mark in zip(ordered, near)]
-        if max(offsets) - min(offsets) > MARK_OFFSET_SPREAD * gaps[len(gaps) // 2]:
-            continue
-        if not all((index == 0 or near[index - 1] < x - half) and (index == len(near) - 1 or x + half < near[index + 1])
-                   for index, (x, half, _) in enumerate(ordered)):
-            continue
-        out += ruler_readings([(mark, value) for mark, (_, _, value) in zip(near, ordered)])
+        subsets = [near] if len(near) == len(row) else []
+        if not subsets:
+            for side in (0, -1, 1):
+                selected = []
+                for pos, half, _ in ordered:
+                    target = pos + side * (half + 2)
+                    index = bisect.bisect_left(near, target)
+                    closest = min(near[max(0, index-1):index+1], key=lambda mark: abs(mark - target))
+                    if abs(closest - target) > max(6, half * 0.35):
+                        break
+                    selected.append(closest)
+                if len(set(selected)) == len(row):
+                    subsets.append(selected)
+        for subset in subsets:
+            gaps = sorted(right - left for left, right in zip(subset, subset[1:]))
+            offsets = [pos - mark for (pos, _, _), mark in zip(ordered, subset)]
+            if max(offsets) - min(offsets) > MARK_OFFSET_SPREAD * gaps[len(gaps) // 2]:
+                continue
+            if not all((index == 0 or subset[index - 1] < pos - half)
+                       and (index == len(subset) - 1 or pos + half < subset[index + 1])
+                       for index, (pos, half, _) in enumerate(ordered)):
+                continue
+            out += ruler_readings([(mark, value) for mark, (_, _, value) in zip(subset, ordered)])
     return out
 
 
@@ -2236,8 +2185,11 @@ def ruler_alignment(items: list[tuple[str, tuple[float, float] | None]],
     estimated middles (centred: labels centred on their ticks by hand) or at their tick marks
     (mark_rulers: labels written beside their ticks at a measured offset); with no ruler there is
     nothing to compare."""
-    rows = (rulers(items) + (rulers(centred) if centred is not None else [])
-            + (mark_rulers(centred, half_widths or [], marks) if centred is not None and marks else []))
+    rows = rulers(items) + (rulers(centred) if centred is not None else [])
+    marked = mark_rulers(centred, half_widths or [], marks) if centred is not None and marks else []
+    if marked:
+        positions = {value for row in marked for _, value in row}
+        rows = marked + [row for row in rows if sum(value in positions for _, value in row) < 3]
     if not rows or not drawn:
         return True, ""
     extents = [[extent for points, bars in versions for extent in _extents(points, bars)] for versions in drawn]
@@ -2273,7 +2225,7 @@ def parse_svg(svg_bytes: bytes) -> tuple[ET.Element | None, str]:
 
 
 def score_svg_bytes(svg_bytes: bytes, profile_for) -> SvgScoreResult:
-    """profile_for(n) returns the BigWig's bins for n bins (reference_bins on the window)."""
+    """Score a collected file against an independent window reference."""
     checks = {"non_empty": False, "valid_svg": False, "coordinate_evidence": False,
               "track_evidence": False, "graphical_evidence": False, "browser_provenance": False}
     if not svg_bytes or not svg_bytes.strip():
@@ -2284,26 +2236,30 @@ def score_svg_bytes(svg_bytes: bytes, profile_for) -> SvgScoreResult:
         return SvgScoreResult(0.10, checks, [problem])
     checks["valid_svg"] = True
     try:
-        items = rendered_text(root)
+        paint = Paint(root, root_viewport(root))
+        shapes = {}
+        items = rendered_text(root, paint=paint, shapes=shapes)
+        coordinates = offset_labels(items)
         labels = [content for content, _ in items]
-        checks["coordinate_evidence"], coordinate_note = coordinate_check(items)
-        checks["track_evidence"], track_note = track_check(labels)
+        checks["coordinate_evidence"], coordinate_note = coordinate_check(coordinates)
         checks["browser_provenance"], provenance_note = provenance_check(labels)
-        direction, row = ruler_row(items)
+        direction, row = ruler_row(coordinates)
+        half_widths, marks = [], []
+        centred = offset_labels(rendered_text(root, centred=True, half_widths=half_widths, marks=marks, paint=paint))
+        readings_at_marks = mark_rulers(centred, half_widths, marks)
+        row = max(readings_at_marks, key=len, default=row) or max(rulers(coordinates), key=len, default=None)
+        checks['track_evidence'], track_note = track_check(items, shapes, paint, locus_span(row), START, END)
         checks["graphical_evidence"], signal_note, signal = signal_check(root, profile_for, direction, locus_span(row),
-                                                                         reading_fit(row))
+                                                                         reading_fit(row), items=items, paint=paint)
         if checks["graphical_evidence"] and checks["coordinate_evidence"]:
-            half_widths: list[float] = []
-            marks: list[tuple[float, float, float]] = []
-            centred = rendered_text(root, centred=True, half_widths=half_widths, marks=marks)
-            checks["coordinate_evidence"], alignment_note = ruler_alignment(items, signal.pop("drawn"), centred,
+            checks["coordinate_evidence"], alignment_note = ruler_alignment(coordinates, signal.pop("drawn"), centred,
                                                                            marks, half_widths)
             if not checks["coordinate_evidence"]:
                 coordinate_note = alignment_note
         signal.pop("drawn", None)
     except RecursionError:
         return SvgScoreResult(0.10, checks, ["output.svg is nested too deeply to score"])
-    except Exception as exc:   # last resort: every delivery ends in a scored failure with its reason
+    except (ValueError, ArithmeticError) as exc:
         return SvgScoreResult(0.10, checks, [f"output.svg could not be scored: {type(exc).__name__}: {exc}"[:300]])
     notes = [coordinate_note, track_note, signal_note, provenance_note]
     text_checks = (checks["coordinate_evidence"], checks["track_evidence"], checks["browser_provenance"])
@@ -2321,11 +2277,8 @@ def score_svg_bytes(svg_bytes: bytes, profile_for) -> SvgScoreResult:
 
 
 class Reference:
-    """The window's BigWig signal as the signal readings compare with it: called with n, its
-    means in n equal bins (reference_bins, cached); over(spans), its means with either gap
-    convention and its maxima over the given 0-based half-open genomic spans."""
-
-    def __init__(self, intervals: list[tuple[int, int, float]]):
+    def __init__(self, intervals: list[tuple[int, int, float]], zoom=None):
+        self.zoom = zoom
         self.intervals = intervals
         start, end = WINDOW0
         values, covered = [0.0] * (end - start), [0] * (end - start)
@@ -2337,12 +2290,6 @@ class Reference:
         for value, flag in zip(values, covered):
             self.sums.append(self.sums[-1] + value)
             self.counts.append(self.counts[-1] + flag)
-        self.cache: dict[int, dict[str, list[float]]] = {}
-
-    def __call__(self, bins: int) -> dict[str, list[float]]:
-        if bins not in self.cache:
-            self.cache[bins] = reference_bins(self.intervals, bins)
-        return self.cache[bins]
 
     def over(self, spans: list[tuple[int, int]]) -> dict[str, list[float]]:
         start = WINDOW0[0]
@@ -2354,28 +2301,3 @@ class Reference:
             out["zero"].append(total / (b - a))
             out["max"].append(max(self.values[a:b]))
         return out
-
-
-def reference_bins(intervals: list[tuple[int, int, float]], bins: int) -> dict[str, list[float]]:
-    """BigWig mean signal in `bins` equal bins of the 0-based window, two gap conventions:
-    uncovered bases skipped ("skip"; a bin with no covered base is 0) or counted as 0 ("zero").
-    Maxima are compared over fixed-size intervals only (Reference.over): a maximum profile here
-    raises the blind-drawing rates."""
-    start, end = WINDOW0
-    length = end - start
-    edges = [start + length * index // bins for index in range(bins + 1)]
-    total = [0.0] * bins
-    covered = [0] * bins
-    for left, right, value in intervals:
-        left, right = max(left, start), min(right, end)
-        if right <= left or not math.isfinite(value):
-            continue
-        for index in range(bins):
-            overlap = min(right, edges[index + 1]) - max(left, edges[index])
-            if overlap > 0:
-                total[index] += overlap * value
-                covered[index] += overlap
-    return {
-        "skip": [t / c if c else 0.0 for t, c in zip(total, covered)],
-        "zero": [t / (edges[i + 1] - edges[i]) for i, t in enumerate(total)],
-    }

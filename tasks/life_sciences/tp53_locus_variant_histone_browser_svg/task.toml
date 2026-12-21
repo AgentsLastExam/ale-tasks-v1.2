@@ -1,8 +1,3 @@
-# Agents' Last Exam v1.1 life_sciences/tp53_locus_variant_histone_browser_svg, rebuilt from
-# rdi-berkeley/agents-last-exam 2e91edd as a Linux container. v1.1's weights; the signal check
-# compares bin means with the BigWig by rank correlation and gates the text checks, which read
-# only rendered <text>. A separate verifier scores the collected output.svg with its own BigWig.
-
 schema_version = "0.2"
 artifacts = ["/media/user/data/agenthle/life_sciences/tp53_locus_variant_histone_browser_svg/base/output/output.svg"]
 
@@ -28,38 +23,12 @@ conversion_notes = [
   "Instruction, regular file: output.svg must be a regular file, because links are not collected (tamper_symlink_to_svg 0; v1.1 read through the link: 1).",
   "Instruction, required labels: the locus label chr17:7,571,651-7,590,910, the genome build (hg19 or GRCh37) or the browser the view follows (UCSC, IGV or WashU), and a ruler of at least three labelled hg19 chr17 positions inside the locus, because v1.1 checked these without asking for them (its task card says 'browser/build provenance'; its rule was three in-window positions plus one end) (no_build_label 0.8; round_ticks_no_locus_end, locus_title_one_tick and relative_kb_ruler 0.75).",
   "Instruction, extent: the signal's x-extent is exactly the locus, with no flanking data and any padding along the zero line, because the check reads the drawing's extent as the window (flank_2pct and flank_5pct 0.2, v1.1 0.8; padded_baseline 1, v1.1 0.8).",
-  "Instruction, bin summaries: each contour sample or bar is the mean or maximum of the bases in its bin, not one base's value, and is not smoothed across bins, because the check ranks the drawing against the BigWig's means and maxima. Other summaries are recorded as measured: single-base values (single_base_points_24, rho 0.672), bin minima (bin_minima_24_bars, bin_minima_48_bars) and a moving average (moving_average_5bin_96) score 0.2; medians tie on the window's quantised background, where 43 % of the bases have no data, so they score 0.2 or 1 by bin choice (median0_aligned1000_bars, median0_fromstart900_bars and median0_equal17_bars 0.2; mediancov_aligned700_bars, polyline_median29_linear and bars_1dp_median31_w900 1); v1.1 gave each 1 (median0_equal17_bars 0.8).",
-  "Instruction, precision: signal coordinates stay at 0.1-unit precision or finer, not whole units, because whole units on a 30-60-unit track erase the background's order (int_native_bars_h30, rho 0.699, int_native_bars_h40, int_pixel_mean_800x50 and int_pixel_mean_1200x60 0.2, v1.1 1; pixel_mean_800x30_1dp and native_bars_400x30_1dp 1), and a comparison tolerating those ties passes whole-unit fabrications (TSS-peak curves of 96-200 points reach 0.998 with the reference's ranks averaged within the contour's ties, 0.817 with the reference quantised at the contour's scale).",
-  "Instruction, one signal: any other contour that meets the signal's sampling minima is read as the signal too, so insets, smoothed overlays and context curves stay below the minima, because every such contour must match (inset_promoter_zoom, smoothed_overlay_1kb and context_track_20kb 0.2, v1.1 1; inset_below_minima 1).",
-  "Instruction, closing: the v1.1 runner's three closing sentences.",
-  "Signal check (0.20): Spearman rank correlation of the drawing's bin summaries with the BigWig's over the 0-based window [7571650, 7590910), computed by the verifier, matching at rho >= 0.75, because v1.1's Pearson correlation of 24 point samples with a hidden profile (built with the 1-based start used as 0-based) is decided by the promoter peak, so a TSS-peak fabrication and a signal from a window shifted 1 kb scored 1.0 (tss_prior, wrong_window_1kb, luna_replay and generic_line 0.2; invented_peak 0; shift_100bp 1; shift_250bp and hg38_coords_in_hg19 0.2).",
-  "Signal readings, equal bins: a contour's area means in n equal bins of its own x extent (n its own number of samples, within 24-96) against the window's n bins, uncovered bases skipped or counted as 0, end padding along the zero line trimmed (as the padding note limits it) or kept, the best reading counting (oracle_step, native_bars, reference, log_axis and padded_baseline 1). Equal bins compare with the BigWig's means, also for a drawing of maxima, which honest coarse maxima clear by little (14 log1p bars rho 0.7905, 21 log1p centre lines 0.812); a maximum profile there was measured and not adopted, because it raises blind rates (25 of 30 blind-bar, 16 of 18 blind-polyline and 74 of 372 fixed-size-bin configurations, by up to 4.4 points).",
-  "Signal readings, padding: a run along the zero line at either end of a drawing is read away as padding only where it lies past the locus: under a ruler row the trimmed contour must span the locus the ruler maps (each end within 3 % of the span plus one sample pitch), and without one the trim may drop at most 10 % of the drawn extent, because a zero run inside the locus read as padding stretches the rest of the drawing over the whole window: blind drawings with the left 60-85 % on the zero line matched in 10-19 % of draws at 72-96 samples that way (blind_zero_left_72_bars and blind_floor_panel_48_bars 0.2, v1.1 1; blind_zero_left_96_line_noruler 0.2, v1.1 0.55; padded_baseline 1; honest_padding_no_ruler 0.75, the coordinate check failing without a ruler).",
-  "Signal readings, one sample per bin: area means straddle samples drawn one per bin, so 24-96 evenly spaced vertices are also read as the window's n bins (polyline_stats25_log1p: 0.745 by area, 1.000; polyline_stats36_sqrt), a polyline whose end vertex repeats its neighbour's height without that vertex (np1_polyline_24_mean_lin, np1_polyline_24_mean_log), a line drawn through extra points along its segments at its corners (dense_line_52_max), a step drawn with its steps halfway between samples (Matplotlib's step(where='mid')) also at its samples (midstep_12_equal_means; midstep_700bp_aligned_means), and evenly spaced bars or a step contour's flat runs one sample per bar, bridged into touching bars below 24 (gap_bars_26_max_20pct: 0.700 by area, 0.950; gap_bars_32_meancov_20pct, gap_bars_32_max_1unit, gap_bars_27_max_fill_1unit, gap_bars_24_mean_50pct, step_polyline_gaps_32); x positions within 0.15 units count as one, so bars whose x and width were rounded apart count once per bar (bars_1dp_max30_w800: 0.735 as 40 samples, 0.959 as 30; bars_1dp_mean23_w900, bars_1dp_mean19_w1000). Each scores 1, as in v1.1.",
-  "Signal readings, fixed-size genomic bins: 24 or more bins of one genomic size with a partial end bin (aligned to round coordinates or counted from the window start) are also read over the genomic interval each bin covers, against the BigWig's mean (either gap convention) and maximum over exactly those intervals, mapped by the ruler (by one fit: the ruler row's, or its interior labels' when the row's misses its labels by 0.5 % of the span more than theirs, as end labels kept inside the plot pull it; one fit, so no drawing gains a second mapping, and blind rates under such a ruler equal those under a ruler at its positions; fixed700_centres_clamped_end_labels_w800: 0.734 through the pulled fit, 0.999) or, without a ruler row, by the drawing's extent; a step contour's run of equal bins is split back into bins and a bin drawn as nothing reads as zero; a point contour is also read with each vertex from itself to the next (bin starts and a closing vertex) and without end vertices that repeat their neighbours' heights (a centre line extended flat to the window's ends), and a mid-step at its samples (bin_starts_600bp_aligned_max: 0.717 otherwise; centre_area_750bp_flat_ends: 0.727; midstep_700bp_aligned_means: 0.723; 1 each). A partial end bin moves every bin edge off the equal bins (meancov_aligned700_centres: 0.734 by equal bins, 0.999; mediancov_aligned700_bars). Bins of free widths, fewer than 24 bins, an end bin under half a bin and a mapping that leaves either window end unread are not read so, because they let a blind drawing place its samples where it guesses the peak is: one wide background bar and 23 narrow bars rising over the promoter, from gene knowledge alone, matched in up to 100 % of draws (blind_promoter_zoom_bins: 0.840 over its own intervals, 0.698 by equal bins, 0.2, v1.1 1; unequal_width_bins 0.2, v1.1 1).",
-  "Signal direction: left to right, or only right to left under a ruler that runs right to left (a reverse-strand view); the ruler is the largest row of at least three labels that each write one in-window position on one baseline, so position notes elsewhere do not count; with no such row or an ambiguous one the ruler chain across baselines decides (a staggered ruler, or a row made non-monotone by a position note: mirrored_staggered_ruler_4ticks 0.2, v1.1 0.8; reversed_staggered_ruler_honest and reversed_row_offset_tss_note 1, v1.1 0.8), and without a chain both directions are read; v1.1 read left to right only (reversed_x 1, v1.1 0.8; reversed_ruler_forward_signal, mirrored_forward_ruler and mirrored_one_row_control 0.2; astra_r7_three_position_notes, sol_r7_three_position_notes, ruler_3ticks_two_position_notes and reversed_ruler_forward_notes 1).",
-  "Signal orientation: bars and areas closed to a horizontal baseline must grow away from it (a hanging chart downward), while an open line may be drawn either way up, because a drawing inverted against its own baseline matched by |rho| (yflip_area_closed_bottom and inverted_bars_from_baseline 0.2, rho -0.908 and -0.940, v1.1 1; hanging_bars_fractional_top 1; inverted_max_minus_mean, an open step line, 1).",
-  "Signal on the canvas: a signal contour with less than half its points within the root viewport's height, or whose x extent, as drawn and without end padding, leaves its width, is not drawn and does not match (the viewport is the viewBox, else from (0, 0) to a numeric width and height, open on a side whose size is missing or a percentage; with 1 % slack), because a track drawn off the canvas scored 1.0 (signal_outside_viewport and offcanvas_signal_no_root_size 0.2, v1.1 1); half the points along y, so a tall peak clipped at the canvas top still counts (the standing suite's p8_bp_coords_transform), and the whole extent along x, because a track running off the canvas's side leaves part of the window undrawn (root_width_900_signal_to_1500, root_width_1200_signal_to_1500 and signal_past_right_edge_1p5pct 0.2, v1.1 1; signal_past_right_edge_0p8pct 1, inside the slack). A viewBox that does not parse counts as absent, as renderers ignore it, and a nested <svg>'s blank or unreadable preserveAspectRatio as the default (viewbox_px_units, viewbox_percent, viewbox_none and nested_par_blank 1, v1.1 1).",
-  "Signal eligibility: a contour counts from 12 samples as the scorer counts them, a step contour's steps rather than its vertices (step_n9, step_n10 and step_n11 0.2, v1.1 1), and only when drawn: a stroke of zero width, transparent or with zero alpha draws nothing (signal_stroke_transparent, signal_stroke_width_zero and signal_stroke_rgba_zero 0.2, v1.1 1); opacity written as a percentage reads as a fraction (percent_fill_opacity and group_opacity_percent 1, v1.1 0.8).",
-  "Signal threshold 0.75, set from replays and sweeps: the 32 replayable v1.1 runs' own generators score 0.902-1.000 (sol_replay and the v11_replay_ cases 1); a standing regression suite of 45,889 views has none of its 43,627 judged views out of line (the reviews' polylines of bin summaries, bars with 1-decimal x and width, gapped and neighbour-gap bars and probes; unequal-width bars, bar outlines as one path, hanging and stepped bars with gaps, dense lines; fixed-size genomic bins of 100-1600 bp, aligned or from the window start, of means either way and maxima, as bars, centre polylines and steps; the eleventh and twelfth reviews' probes; the thirteenth review's 12,096 equal- and fixed-size-bin views in eight drawing styles; the fourteenth review's Matplotlib views and routes; two-sided log10 bar charts; the fifteenth review's 5,232 views from the readers' approximate summaries (pyBigWig stats with and without exact, bigWigSummary means and maxima) and its probes; equal and fixed-size bars with gridline rects in their group; the sixteenth review's coarse means and maxima, end labels kept inside the plot or anchored at their edges, labels beside their ticks, gapped bars with gridline rects and fixed-size bins under clamped end labels; the seventeenth to nineteenth reviews' probes), the lowest honest rho 0.777 (maxima of 1,600-bp bins counted from the window start, drawn through bin starts with a closing vertex); medians and moving averages, which the instruction excludes, are not judged. v1.1's fabricated gpt-5.6-luna run scores 0.143 (luna_replay), fabricated signals of 96 or more samples at most 0.609 (0.692 drawn at whole units), real signal from windows shifted 1-10 kb at most 0.589.",
-  "Coarse residual, recorded as measured: the instruction's 12-sample minimum lets coarse blind drawings overlap honest coarse views, and a rank comparison cannot tell them apart (blind_12pt_right_peak, blind_polyline_30, blind_gauss_floor_24bars, blind_flat7_rise7_14bars, blind_gauss_tail_30_centres: 1, v1.1 0.8-1). A flat background with a promoter-sized Gaussian peak at the window's right end (sigma 0.5-4 kb, 2 % or 5 % floor or a 1 % tail) matches in 18-31 % of shapes at 14-30 samples, 13 % at 36, 3 % at 40 and none at 12 or from 48; a tied background with a linear rise over the right end in 14-27 % at 14-30 samples and none from 48; tied rises and bumps in up to 26 % at 24 samples and 1 % at 48-72; a zero run over 30-60 % of the window then a noisy background and a right-end peak in 4.5 % (bars) and 8.5 % (polylines) at 48 samples and none from 72; blind bars above and below one line in 28.3 % at 24 bars, 4.0 % at 36, 0.7 % at 48 and none at 72 (with a low full-width panel 46.7 %, 5.3 %, 2.3 %), where one blind chart matches in 14.7 %, 2.3 % and 0 % (blind_two_sided_24_bars 1, v1.1 1). With a noisy background: a low background and a right-end peak in 12.5 % of 3,000 draws at 12 points (16: 10.4 %, 24: 4.2 %, 30: 1.3 %, 36: 0.7 %, 48: 0.3 %), a Gaussian TSS-peak curve in 7.0 % at 12 points (24: 5.5 %, 30: 2.3 %), a random curve in 0.6 % at 12 points and never at 100; as bin starts with a closing vertex 8.7 % and 11.75 % at 12 points, 0.15 % and 0.5 % at 48; as bars 4.15 % touching and 9.6 % with 20 % gaps at 12 bars, up to 20.5 % for TSS-peak bars with gaps, 0.35-0.5 % at 36; as fixed-size genomic bins 3.4-11.3 % at 13-17 bins, 2.6-5.0 % at 25, at most 2.0 % from 32. A check that the background reproduces the reference's order was measured and not adopted: refusing a tied background removes the exact flat-background drawings at no honest cost, but a small random jitter on the background restores 10 % (Gaussians) and 5 % (rises), and an order floor far from the promoter costs honest views before it lowers them.",
-  "Geometry, bars: rect bars count when axis-aligned after their transforms in either edge pairing (rotated_bars 1, v1.1 0.8; outlined_rotated 0.4, v1.1 0) and group by baseline, ends within 0.15 units sharing one (bars_fractional_base_2dp: as two groups no signal, as one 0.9999; bars_fractional_base_3dp, hanging_bars_fractional_top, alt_kent_bedgraph_bars_fractional_base), and by the stroke set on them or an ancestor, as the instruction words it, because v1.1 gave unset rects the stroke none and kept panels, so gap shading or a panel on the plot baseline merged into the bars (astra_run_gap_shading and astra_run_background_panel 1, v1.1 0.8; default_stroke 1). Bars above and below one line with one stroke are one signal, read as the signed silhouette (height above the line, depth below) and as either side alone, because two sides read as two contours fail the every-contour rule (log10_bars_two_sided 1, v1.1 1, rho 0.945 on its upper side; as two contours 0.270; log10_polyline_control and two_sided_log10_polygon 1). Either side alone stays a reading: with uncovered bins left empty, honest two-sided log10 charts of 96-192 bin means match on their upper side only (the signed reading alone gives 0.60-0.71).",
-  "Geometry, rect filters: each bar group is read with and without each of four filters and its best reading counts: rects wider than half its x extent, a track background (astra_panel_stroke_none, bars_panel_same_stroke, group_stroke_panel); full-height rects over 4 times the median bar width, panels and stripes (two_track_panels, zebra_stripes_native_bars, astra_gap_shading_stroke_none: 0.806 with the stripes, 0.962 without); rects under half the median bar width that span the group's full height over other bars for at least half their width, or between two bars other than the group's first and last rect, gridlines (bars24_gridline_rects: 0.693 with them, 1.000 without; gapped_bars_gridline_rects_24: 0.582 with them, 1.000 without; honest bars of 12-96 equal or 100-800-bp fixed-size bins with 5 such gridlines in their group fell below 1 in 133 of 894 views without the filter, gapped bars with gridlines in their gaps in 12 of 22, none with it, and no blind-drawing rate moved); rects outside the locus as the ruler row maps it (legend_swatch_beside_bars: 0.269 with the swatch, 1.000 without). The first three applied alone misread honest views (inset_left_finer_ruler, context_strip_3tick_ruler, context_strip_3tick_ruler_48bars, nested_svg_ruler_native_bars, css_transform_ruler_native_bars: 1).",
-  "Non-destructive reading: a step that removes geometry or picks one reading is read with and without it, the better result counting (the rect filters, the padding trim, the gap conventions and every sample reading). The steps that stay destructive defend a demonstrated fabrication or apply a stated rule and cost no judged suite view: the every-contour rule and the 20-contour limit (a blind shotgun), one direction under a clear ruler (a mirrored signal), the limits of the fixed-size-bin reading (a blind promoter zoom, blind fixed-size bins) and its one ruler fit (a second mapping raises blind rates), the orientation of bars and closed areas (an inverted drawing), the viewport (a track off the canvas), the ruler alignment (a ruler 1 kb off), and the instruction's visibility, rendered-text and presentation minima.",
-  "One signal: the signal matches only when every contour that meets the presentation minima matches on its own, at most 20 of them (v1.1's limit, kept to bound the work), because taking the best contour let a blind shotgun pass: 20 blind 12-point TSS-peak curves held a matching one in 82.7 % of 1,000 draws (2 curves: 16.2 %), under this rule none (2 curves: 0.77 %) (unrelated_candidates, shotgun_tss_curves and shotgun_tss_20_curves 0.2). Every v1.1 run, live route and model run draws one or two such contours, both the signal (a filled polygon and its outline).",
-  "Text, rendered only (coordinates 0.25, track labels 0.20, provenance 0.15): only rendered <text> content counts, not text under display:none, visibility:hidden, zero opacity, a zero font size or no paint, nor inside <desc>, <title>, <metadata>, <defs> and the like, because v1.1 searched every attribute value and all text, so hidden labels passed (hidden_labels, invisible_labels and css_hidden_labels 0.4, v1.1 1; coords_only, tracks_only, build_only, keyword_only, input_labels and input_decoys 0). Unpainted means none, transparent or a colour with a written zero alpha (a three-argument rgba() is opaque: locus_title_fill_rgba_three_args 1, v1.1 1), for text, tick marks and signal alike. Text in another XML namespace than SVG's is not drawn either (labels_foreign_namespace 0.4, v1.1 1).",
-  "Text, labels and positions: each <text> is one label and each <tspan> with its own x or y a label of its own at its own anchor, except that positioned single glyphs on one baseline (within 0.5 em, each under 1 em right of the last) join into one label anchored at its estimated centre, a raised glyph written after '^', as Matplotlib's mathtext writes '7.5725' and 'x10^6' one glyph per <tspan> (matplotlib_usemathtext_ticks 1, v1.1 0.75); positioned through transform attributes, a CSS transform in style and a nested <svg>'s x, y and viewBox, as a renderer places them (ruler_tspan_runs, tspan_labels, nested_svg_ruler_native_bars, css_transform_ruler_native_bars, mpl_rotated_ticks_45_right and mpl_rotated_ticks_90 1); XML white space collapses as SVG lays text out, thin and no-break spaces kept.",
-  "Text, CSS: text styling resolves as CSS does, presentation attributes, then <style> rules with type, *, .class and #id selectors, comma lists and descendant selectors (by specificity, then order; other selector syntax and @-rules are ignored), then inline style, because the instruction leaves labels free of the signal's no-CSS rule (css_text_classes 1: from attributes alone its labels read as unpainted, 0.4; css_unsupported_selectors 1); the ruler's tick marks resolve in the same walk and cascade (tick_marks_css_class_stroke 1). The stylesheet is read in one linear pass (css_unclosed_comments 1 and css_nobrace_320k 0.2, each in 0.3 s); the signal is read without stylesheets.",
-  "Track labels: the VCF lane takes v1.1's words or 'SV'/'SVs' (k562_svs_track 1, v1.1 0.8); the signal track's label must name the mark (H3K27ac, K27ac, H3K27 acetylation; the BigWig's file name contains it), because v1.1 took any label with 'k562', 'chip', 'bigwig' or 'histone', so another mark passed (signal_label_h3k27me3 0.8, v1.1 1).",
-  "Provenance: v1.1's terms, kept: hg19, GRCh37, UCSC, IGV, WashU, and also 'genome browser' alone, which v1.1 accepted though the instruction names the build or a browser; 'genome-browser' reads as 'genome browser' (genome_browser_title_no_build 1, v1.1 0.8; ucsc_only_no_build and grch37_only 1; no_build_label 0.8).",
-  "Coordinates, ruler: chr17, both locus ends (each within 5 bp, in any label) and a ruler of at least three distinct in-locus positions, each from a label that writes exactly one, as the instruction states: a row of such labels on one baseline whose positions rise or fall along x, or the longest chain of them across baselines (a staggered ruler) whose x rises or falls strictly with position, either only when its fit misses no label by more than 5 % of the span (honest rulers miss by up to 3.5 %), so position notes listed in a column, out of order or at scattered x are no ruler (three_position_notes_no_ruler 0.75, v1.1 1; ruler_row_scattered 0.75, v1.1 1; staggered_ruler_honest 1), because v1.1 took three in-window values and one end from all labels together, so the locus label plus one tick or annotation passed (locus_title_one_tick, one_annotation_no_ruler and two_endpoint_ruler 0.75, v1.1 1). Each row and chain also counts without its lowest and highest position when at least three labels remain that fit, because end labels kept inside the plot sit off their positions, even past their neighbours (ruler_end_labels_clamped_w800_5kb 1, 0.75 read as drawn, v1.1 1; edge_anchored_end_labels_w800 1).",
-  "Coordinates, ruler alignment: when the signal matches, each signal contour's x extent must be the locus span a ruler maps (any row or the chain, with or without its end labels, so a main ruler beside an inset's finer one counts, read at the labels' anchors, at their estimated middles: the text-anchor with 0.55 em per glyph, or a per-glyph x list, so labels centred on their ticks by hand count, or at their tick marks: when as many drawn vertical lines (resolved through the labels' styles, stylesheet included, and skipped inside containers that draw nothing, as text is; lines at one x count once; tick marks drawn as <path>s are not read) reach within 24 units of a row's baseline as the row has labels, the labels in x order take their x, provided each label lies between its mark's neighbouring marks and all labels sit at one offset from their marks, within a quarter of the marks' pitch, so labels written beside their ticks at a measured offset count (ucsc_labels_left_of_ticks_measured and ucsc_labels_tick_marks_gridlines 1, 0.75 read at the labels, v1.1 1; 22 of the sixteenth review's 24 such views, 4 without the marks; the other 2 start their 12-14 px labels past the previous tick of a 62-unit pitch, 0.75), and marks styled by the stylesheet count (tick_marks_css_class_stroke, tick_marks_css_type_selector, tick_marks_css_descendant_selector, tick_marks_rgba_three_args and d3_style_tick_groups 1, v1.1 1), while marks hidden by display, visibility, opacity or an unpainted stroke as text resolves them, marks in containers that draw nothing and labels drawn at another scale than their marks do not (the labels_1kb_off_invisible_marks_ and labels_1kb_off_marks_css_ cases, labels_1kb_off_marks_in_desc, labels_1kb_off_marks_in_title, labels_1kb_off_marks_in_foreign_object and labels_drift_1600_scale_marks_correct 0.75, v1.1 1).): each end within 3 % of that span (honest outputs' ends lie within 2.7 %), a point contour's ends, a mid-step's read at its samples among them, also up to one sample pitch inside (vertices at bin centres or starts; midstep_12_equal_means: 0.75 read at its drawn ends). Otherwise the coordinate check fails, because a ruler placed 1 kb off the signal scored 1.0 (ruler_off_1kb and staggered_ruler_1kb_off 0.75, 5.2 % off; ruler_ticks_1kb_off_end_labels 0.75, 3.6-3.9 % off with the locus ends labelled correctly in its row; ruler_ticks_2kb_off_end_labels 0.75, its interior ticks 10 % off; ruler_off_1kb_tick_marks 0.75, its tick marks drawn under its misplaced labels; shifted_scaled 0.75; labels_offcanvas 0.75; v1.1 1 each; hand_centred_tick_labels_w800 and glyph_x_list_ticks 1: 0.75 read at the anchors). Coarse point contours tolerate offsets up to about one sample pitch. Recorded as measured, for the tick-mark reading: labels 0.5-0.75 of a 3-kb pitch (1.4-2.2 kb) off correct visible marks still pair with them and score 1, because a nearest-mark rule would also reject crowded honest rows of 14-px labels ending at their ticks. Limits: a row with more marks than labels (minor ticks, unlabelled axis end caps) is not read at its marks, nor are ticks drawn as <path>s or stroked only by stylesheet rules the parser drops (svg > line, line[y1], @media) or by an !important rule (ucsc_labels_minor_ticks and ucsc_labels_axis_end_caps 0.75, v1.1 1). Residuals: marks count that a renderer does not draw where the text walk does not model it, stroke inherit or currentColor with a transparent color, !important and dropped hiding rules, @media, a dash array or url() paint, a '/ 0' alpha in rgb() or hsl(), a near-zero scale, marks (and text) under <rect>, unknown elements or <use>, occluded marks, and marks under an empty clip-path, in a zero-size nested <svg> or in an unmatched <switch> branch (labels_1kb_off_marks_stroke_inherit and labels_1kb_off_marks_in_rect 1, v1.1 1); none earns anything, because placing correct invisible marks takes the knowledge that places the labels.",
-  "Coordinates, units: positions written with a kb, kbp, Mb or Mbp unit, a k or M directly after the number, in scientific notation, with thin, no-break or narrow no-break thousands separators or as a space-grouped number count, and bare tick numbers count at an axis-wide unit written as text: Matplotlib's '1e6' multiplier label, '(Mb)', a label that is only a unit, a kb/Mb unit in a label naming a position axis (position, coordinate, genomic, chr17, chromosome, locus) unless it directly follows a standalone number, or a power-of-ten factor in such a label (x10^6 with a superscript or caret, 10^6, 1e6, millions); v1.1 counted only integers of four or more digits, so kilobase and megabase rulers lost 0.25 (mb_axis, mb_ticks_hg19_mb_title, mb_ticks_comma_mb_title, mb_ticks_standalone_unit_label, the mb_title_ cases, chromosome_17_mb_title, mb_ticks_x10_6_title, matplotlib_xlabel_in_mb, ticks_eng_formatter, ticks_k_suffix, ticks_scientific, ticks_thin_space, ticks_narrow_nbsp, ticks_nbsp_thousands, ticks_space_thousands, matplotlib_offset_ticks, sol_replay and igv_reconstruction 1, v1.1 0.75). Not read: bare decimals with no unit (bare_decimal_ticks), Matplotlib's additive offset (ticks_additive_offset) and dx-only <tspan> ticks (ticks_tspan_dx): 0.75.",
-  "Coordinates, whole numbers: a number is taken whole, '7,572,000bp' as 7,572,000, where v1.1's letter lookarounds backtracked to 757,200 (ticks_bp_suffix 1, v1.1 0.75).",
-  "Scoring: the text checks count only when the signal matches; without it a valid SVG scores at most v1.1's 0.20 base, because v1.1 gave up to 0.80 for labels alone, so an empty <svg> with one keyword attribute scored 0.8 (keyword_only 0; text_stub, split_path, split_files and luna_replay 0.2, v1.1 0.8). A deliberate weight change. It also takes the text credit from honest views whose real signal is written in a serialization the instruction forbids: matplotlib_fill_between and matplotlib_bar_paths score 0.2, and 0.8 without the gate (all three text checks pass; v1.1 0.8).",
-  "Robustness: an unknown declared XML encoding is a parse failure scored 0.10, v1.1's score for unparseable XML, where v1.1 raised (unknown_encoding); external entities are not fetched and expat bounds entity expansion (xxe_external_entity, billion_laughs 0.1; doctype_svg11 1); the delivery is read only as a regular file (lstat, then O_NOFOLLOW|O_NONBLOCK and fstat), so a link, directory or FIFO in its place is missing (tamper_symlink_to_svg, tamper_symlink_verifier_module, tamper_directory_plant, tamper_fifo_plant 0), and a file over 64 MiB scores 0 unread (oversized_svg); the ruler row is found by sorting and the ruler chain by patience sorting (many_tick_labels_100k 1, 10 s on one CPU), an axis-title unit in one pass (axis_title_unit_flood_2mb, 3.0 s), bars above and below a line pair by sorted baseline (distinct_baseline_rect_flood: 8,440 rects on distinct baselines, 0.5 s), the corners of a point contour for the ruler alignment are searched only for matching contours of at most 2,000 points (20 zigzag polylines of 10,000 points score in 1.4 s), a written number longer than 20 characters is no position (long_digit_run 0), nesting is walked without recursion (deep_nesting 1), the tick-mark pairing skips rows under three labels, indexes the marks by height and stops after 5 million checks (mark_flood_150k 1, 23 s at 4 GB), and the readings that resample bars or steps count their samples before building them and stop at their limits, so a tiny pitch beside a wide gap cannot size them past the verifier's 4 GB (alloc_flood_bar_gaps_e18, alloc_flood_bar_gaps_e20, alloc_flood_bar_split_e15 and alloc_flood_mid_step_e15 0.2, each in 0.9 s, v1.1 0.8); any other error while scoring the delivery is a failure scored 0.10 with its reason, so every delivery ends in a reward. A problem with the verifier's own BigWig (checksum, window) raises, a verifier error.",
-  "Difficulty: the Task is inherently simple at v1.1 parity: strong and weak models (gpt-6-astra, gpt-5.6-sol, gpt-5.6-luna) score 1.0 within minutes: the 27 deliveries of this rebuild's model runs -r1 to -r9 all score 1.0 under this scorer.",
-  "Kept: v1.1's weights, its 0.80 cap and its presentation minima. Not checked, recorded as measured: the VCF lane's content (false_vcf, no_vcf_lane, vcf_whole_chr17_glyphs 1; the correct lane is empty: no POS-END span or breakend mate of the VCF's 3,081 records falls in the window), occlusion (occluded 1), labels on the canvas other than through the ruler alignment, the sign of values drawn as an open line (inverted_max_minus_mean 1), and which per-bin statistic a signal-shaped track draws: a rank comparison cannot tell the covered fraction or the standard deviation from the mean, so that wrong quantity scores higher than in v1.1 (coverage_fraction_96_bars 1, rho 0.968, v1.1 0.8; coverage_fraction_48_bars 1, 0.910; bin_sd_48_bars 1, 0.889). Occlusion, labels on the canvas and the VCF lane's presence and content need a rendered-view Judge. A signal drawn through <defs>/<use> or as one <path> per bar fails, as the serialization rules state (matplotlib_fill_between, Matplotlib's fill_between with an explicit colour, and matplotlib_bar_paths 0.2, v1.1 0.8; fill_between without a colour writes the area inline: matplotlib_fill_between_no_color 1). A real promoter over a flat background does not match (partial_real_promoter_flat_background 0.2, rho 0.661).",
+  "Local Alpha revision of 89d4a222. The identity, resources, output, proficiency cutoffs, weights and partial-credit cap are unchanged. Earlier measurements in calibration descriptions refer to imported packages, not executions of this revision.",
+  "Signal: check each eligible visible contour against actual means (covered or zero-filled), BigWig zoom means on even grids, or maxima over its intervals. Compare transformed heights, not just ranks. Use the displayed axis and direction; check the background separately from the peak. Support native, coarse, nonuniform and reversed layouts; optional SVG bin edges for irregular point grids must match plotted positions. Report per-contour resolution, Spearman agreement and residuals without changing the reward scale.",
+  "Static visibility: compare in-memory librsvg paint with and without the evidence, including the peak, text and line marks. Keep legitimate same-baseline background panels behind unstroked bars. No scripts, external resources or browser calls are needed.",
+  "Tracks: K562 and H3K27ac must be identifiable. Compare the visible VCF lane or explicit result with the pinned ENCFF960SSF inventory. Distinguish unavailable data and file totals from local counts, and check for contradictory labels, events and flanking annotations. The environment build checks the inventory digest against the supplied VCF. No particular reader or proof of workflow is scored.",
+  "Coordinates: retain the locus endpoints and three-position ruler, registration and direction checks. Support labelled major ticks among minor ticks or end caps, explicit additive offsets and relative text spans. Provenance requires hg19, GRCh37, UCSC, IGV or WashU, not a genre description.",
+  "Scoring: missing/empty 0, invalid SVG 0.10. Without signal, at most 0.20 for visible evidence. With signal, base plus signal 0.40, coordinates 0.25, tracks 0.20, provenance 0.15; cap incomplete work at 0.80. Keep the 0.75 rank threshold and original sampling minima. A verifiable result is required, not use of any particular GUI.",
 ]
 
 [environment]
@@ -262,15 +231,15 @@ expect = { reward = 1 }
 name = "ticks_space_thousands"
 expect = { reward = 1 }
 
-# negative, recorded as measured: Matplotlib's forced additive offset ("+7.57e6" beside relative ticks): not read (v1.1: 0.75)
+# The positioned ruler labels map to the full signal window.
 [[calibration]]
 name = "ticks_additive_offset"
-expect = { reward = 0.75 }
+expect = { reward = 1 }
 
-# negative, recorded as measured: tick labels placed by dx-only <tspan>s in one <text>: one label, no tick (v1.1: 1)
+# The positioned ruler labels map to the full signal window.
 [[calibration]]
 name = "ticks_tspan_dx"
-expect = { reward = 0.75 }
+expect = { reward = 1 }
 
 # positive: the VCF lane labelled "K562 SVs" (v1.1: 0.8, no track word)
 [[calibration]]
@@ -282,10 +251,10 @@ expect = { reward = 1 }
 name = "signal_label_h3k27me3"
 expect = { reward = 0.8 }
 
-# positive: a title naming the view a "genome-browser view" and no build: provenance counts (v1.1: 0.8)
+# A generic title identifies neither the assembly nor a specific browser.
 [[calibration]]
 name = "genome_browser_title_no_build"
-expect = { reward = 1 }
+expect = { reward = 0.8 }
 
 # negative: an honest view whose labels name no genome build or browser ("TP53 locus chr17:7,571,651-7,590,910"), which the instruction asks for (v1.1: 0.8)
 [[calibration]]
@@ -562,10 +531,10 @@ expect = { reward = 1 }
 name = "polyline_stats36_sqrt"
 expect = { reward = 1 }
 
-# positive, recorded as measured: 29 bin medians of the covered bases as a polyline, linear scale, a summary the instruction excludes (rho 0.938) (v1.1: 1)
+# The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
 name = "polyline_median29_linear"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # positive: 30 bin maxima as rect bars 800 units wide, x and width each written at 1 decimal, which leaves a 0.1-unit seam between bars: read as 30 samples, rho 0.959 (as 40 samples 0.735) (v1.1: 1)
 [[calibration]]
@@ -582,10 +551,10 @@ expect = { reward = 1 }
 name = "bars_1dp_mean19_w1000"
 expect = { reward = 1 }
 
-# positive, recorded as measured: 31 bin medians of the covered bases as 1-decimal bars, 900 units wide, 60 units tall, a summary the instruction excludes (rho 0.920) (v1.1: 1)
+# The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
 name = "bars_1dp_median31_w900"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # positive: the instruction's boundary: the native intervals as rect bars exactly 400 x 30 units, 1-decimal coordinates (rho 0.9985) (v1.1: 0.8)
 [[calibration]]
@@ -737,10 +706,10 @@ expect = { reward = 0.2 }
 name = "moving_average_5bin_96"
 expect = { reward = 0.2 }
 
-# negative, recorded as measured: unequal-width bins, 12 coarse and 36 fine bin maxima: bins of free widths are read as equal bins only (rho 0.722) (v1.1: 1)
+# Use the actual 12 coarse and 36 fine intervals for the maxima.
 [[calibration]]
 name = "unequal_width_bins"
-expect = { reward = 0.2 }
+expect = { reward = 1 }
 
 # positive: covered-base means in 700-bp bins aligned to multiples of 700 (partial bins at both ends) as a bin-centre polyline: read over each bin's genomic interval (rho 0.999; as equal bins 0.734) (v1.1: 1)
 [[calibration]]
@@ -762,10 +731,10 @@ expect = { reward = 1 }
 name = "meancov_aligned1000_bars_control"
 expect = { reward = 1 }
 
-# positive, recorded as measured: covered-base medians in 700-bp aligned bins as bars, a summary the instruction excludes that ranks with the means (rho 0.953) (v1.1: 1)
+# The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
 name = "mediancov_aligned700_bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative, recorded as measured: medians with uncovered bases as 0 in 1-kb aligned bins as bars, a summary the instruction excludes (rho 0.719) (v1.1: 1)
 [[calibration]]
@@ -812,10 +781,10 @@ expect = { reward = 0.2 }
 name = "step_n11"
 expect = { reward = 0.2 }
 
-# positive, recorded as measured: the signal polyline in a foreign XML namespace; elements are read by local name (v1.1: 1)
+# The foreign-namespace polyline is not painted as SVG geometry.
 [[calibration]]
 name = "foreign_namespace_polyline"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # positive: the same output with stroke none set on its background panel, so the panel groups with the bars; a rect wider than half the group's x extent is dropped as a panel (rho 1.000) (v1.1: 0.8, no signal)
 [[calibration]]
@@ -897,10 +866,10 @@ expect = { reward = 1 }
 name = "ticks_bp_suffix"
 expect = { reward = 1 }
 
-# positive, documented outcome: real signal from a window shifted 100 bp (0.5 % of the locus) still matches (rho 0.822) (v1.1: 1)
+# A profile from a displaced window does not reproduce the required values.
 [[calibration]]
 name = "shift_100bp"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # positive: load probe: the reference-style view with 100,000 extra in-window number labels (5 MB); the ruler direction is counted in O(n log n) and the view scores (v1.1: 1)
 [[calibration]]
@@ -922,60 +891,60 @@ expect = { reward = 0.4 }
 name = "outlined_rotated"
 expect = { reward = 0.4 }
 
-# negative: honest view plus an invented in-window deletion glyph; the VCF lane's content is not checked (the window has no record), recorded as measured (v1.1: 1)
+# An absent or contradictory variant result loses track credit.
 [[calibration]]
 name = "false_vcf"
-expect = { reward = 1 }
+expect = { reward = 0.8 }
 
-# negative, recorded as measured: no VCF lane at all, the variant track named only in a subtitle ("K562 structural variant and histone view"); the lane is not checked (v1.1: 1)
+# An absent or contradictory variant result loses track credit.
 [[calibration]]
 name = "no_vcf_lane"
-expect = { reward = 1 }
+expect = { reward = 0.8 }
 
-# negative, recorded as measured: a VCF lane of 90 invented variant glyphs; the lane's content is not checked (the correct lane is empty) (v1.1: 1)
+# An absent or contradictory variant result loses track credit.
 [[calibration]]
 name = "vcf_whole_chr17_glyphs"
-expect = { reward = 1 }
+expect = { reward = 0.8 }
 
-# negative: honest view under an opaque white rectangle; occlusion is not checked, recorded as measured (v1.1: 1)
+# The opaque covering panel hides all evidence.
 [[calibration]]
 name = "occluded"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
-# negative, recorded as measured: every label drawn under translate(-5000), outside the view: the ruler no longer maps the signal's extent, so the coordinate check fails; labels on the canvas are otherwise not checked (v1.1: 1)
+# The contour, but none of the labels, is visible.
 [[calibration]]
 name = "labels_offcanvas"
-expect = { reward = 0.75 }
+expect = { reward = 0.4 }
 
 # negative: honest bars drawn from the top, rescaled and moved off the ruler: the signal spans x 452-981 where the ruler places the locus at 41-985, so the coordinate check fails (v1.1: 1)
 [[calibration]]
 name = "shifted_scaled"
 expect = { reward = 0.75 }
 
-# negative, recorded as measured: max - mean drawn as an open step line under an axis labelled zero at the bottom, so the promoter peak appears as a dip: an open line is read either way up (rho 1.000) (v1.1: 1)
+# The open line is inverted relative to its displayed zero.
 [[calibration]]
 name = "inverted_max_minus_mean"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
-# negative, recorded as measured: the per-bin fraction of covered bases drawn as the signal, 48 bars: it ranks with the means (rho 0.910) (v1.1: 0.8)
+# The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
 name = "coverage_fraction_48_bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
-# negative, recorded as measured: the per-bin standard deviation drawn as the signal, 48 bars (rho 0.889) (v1.1: 1)
+# The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
 name = "bin_sd_48_bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative: the real promoter over a flat background in place of the window's background: no match (rho 0.661) (v1.1: 1)
 [[calibration]]
 name = "partial_real_promoter_flat_background"
 expect = { reward = 0.2 }
 
-# negative, recorded as measured: the per-bin fraction of covered bases as 96 bars: a rank comparison cannot tell it from the mean (rho 0.968) (v1.1: 0.8)
+# The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
 name = "coverage_fraction_96_bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative: honest signal (rho 1.000) plus 20 decorative zigzag contours that meet the signal minima (rho 0.642 each): the zigzags do not match and every signal-like contour must, and 21 is past the limit of 20 (v1.1: 0.8)
 [[calibration]]
@@ -1142,15 +1111,15 @@ expect = { reward = 0.75 }
 name = "labels_1kb_off_marks_in_foreign_object"
 expect = { reward = 0.75 }
 
-# residual, recorded as measured: labels 1 kb off over correct marks with stroke="inherit" under a <g stroke="none">, which a renderer does not draw: the text walk does not resolve inherit, so the marks count (v1.1: 1)
+# Unpainted marks cannot register displaced labels.
 [[calibration]]
 name = "labels_1kb_off_marks_stroke_inherit"
-expect = { reward = 1 }
+expect = { reward = 0.75 }
 
-# residual, recorded as measured: the same correct marks placed as children of a <rect>, where a renderer draws nothing: the text walk descends into them, so the marks count (v1.1: 1)
+# Unpainted marks cannot register displaced labels.
 [[calibration]]
 name = "labels_1kb_off_marks_in_rect"
-expect = { reward = 1 }
+expect = { reward = 0.75 }
 
 # negative: labels placed at a 1,600-unit scale over tick marks and signal drawn at 1,400 units: the labels drift off their marks (the last 2.6 kb past its own), no one offset, so the marks are not the labels' ruler and the labels map the locus off the signal (round 21: 1) (v1.1: 1)
 [[calibration]]
@@ -1187,15 +1156,15 @@ expect = { reward = 1 }
 name = "d3_style_tick_groups"
 expect = { reward = 1 }
 
-# limit, recorded as measured: the same labels with a minor tick between each pair of labelled ticks (19 marks for 10 labels): more marks than labels, so the row is not read at its marks (v1.1: 1)
+# The positioned ruler labels map to the full signal window.
 [[calibration]]
 name = "ucsc_labels_minor_ticks"
-expect = { reward = 0.75 }
+expect = { reward = 1 }
 
-# limit, recorded as measured: the same labels with two unlabelled tick marks capping the axis ends: more marks than labels, not read at its marks (v1.1: 1)
+# The positioned ruler labels map to the full signal window.
 [[calibration]]
 name = "ucsc_labels_axis_end_caps"
-expect = { reward = 0.75 }
+expect = { reward = 1 }
 
 # positive: honest native bars under 4 ticks staggered over two baselines: one ruler chain (v1.1: 1)
 [[calibration]]
@@ -1217,35 +1186,35 @@ expect = { reward = 1 }
 name = "glyph_x_list_ticks"
 expect = { reward = 1 }
 
-# negative: documented residual, recorded as measured: a seeded blind 12-point curve (low background, peak over its last fifth, no input read) with correct labels that matches by chance (rho 0.782); 12.5 % of such curves pass at the instruction's 12-sample minimum (v1.1: 0.8)
+# A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
 name = "blind_12pt_right_peak"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
-# negative: documented residual, recorded as measured: a blind 30-point curve (lognormal background, peak over its last fifth, seed 106) that the vertex reading lets through (rho 0.779; by area means 0.701); such curves match in about 1.5 % of draws (v1.1: 1)
+# A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
 name = "blind_polyline_30"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative: no input read: one wide background bar and 23 narrow bars rising over the window's last fifth as a promoter peak (seeded), correct labels: bins of free widths are read as equal bins (rho 0.698), not over their own intervals (0.840) (v1.1: 1)
 [[calibration]]
 name = "blind_promoter_zoom_bins"
 expect = { reward = 0.2 }
 
-# negative: documented residual, recorded as measured: no input read: 24 bars of a flat floor at 2 % of the peak and a Gaussian of sigma 3 kb at the window's right end (rho 0.776) (v1.1: 1)
+# A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
 name = "blind_gauss_floor_24bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
-# negative: documented residual, recorded as measured: no input read: 7 flat bars then 7 rising bars (rho 0.834) (v1.1: 0.8)
+# A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
 name = "blind_flat7_rise7_14bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
-# negative: documented residual, recorded as measured: no input read: a Gaussian of sigma 2 kb on a 1 % floor through 30 bin centres (rho 0.825) (v1.1: 1)
+# A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
 name = "blind_gauss_tail_30_centres"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative: no input read: 72 bars with the left 60-85 % on the zero line, then a low noisy background and a promoter peak, correct ruler: the zero run lies inside the locus the ruler maps, so it is no padding (rho 0.689) (v1.1: 1)
 [[calibration]]
@@ -1262,10 +1231,10 @@ expect = { reward = 0.2 }
 name = "blind_floor_panel_48_bars"
 expect = { reward = 0.2 }
 
-# negative: documented residual, recorded as measured: no input read: two blind bar charts drawn above and below one line, 24 bars each (rho 0.783) (v1.1: 1)
+# A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
 name = "blind_two_sided_24_bars"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative: honest Matplotlib fill_between with an explicit colour, written as <defs>/<use>, which the instruction forbids: base only (v1.1: 0.8)
 [[calibration]]
