@@ -72,7 +72,8 @@ for case in cases:
         **{k: case[k] for k in ("case_id", "motion", "mjlab_task", "motion_file", "checkpoint_file")},
         "verdict": answer["verdict"], "confidence": answer["confidence"],
         "evidence": {
-            "observation": answer["observation"],
+            "observation": (answer["observation"].replace(", as if the policy had not been trained", "")
+                            .replace("off its path and finally behind it", "laterally off its path")),
             "visual_demo_path": f"visual_demos/{cid}.mp4",
             "measurements": {k: measured[k] for k in ("mean_anchor_pos_error_m",
                                                       "last_quarter_mean_anchor_pos_error_m",
