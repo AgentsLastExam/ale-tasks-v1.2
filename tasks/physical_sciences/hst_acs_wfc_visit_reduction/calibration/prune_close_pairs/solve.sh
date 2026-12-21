@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+script=/media/user/data/agenthle/physical_sciences/hst_acs_wfc_visit_reduction/base/output/reduce_visit.py
+sed -i '/^    inp = Path(sys.argv/a\    if (inp / "visit_asn.csv").is_file(): inp = inp.parent' "$script"

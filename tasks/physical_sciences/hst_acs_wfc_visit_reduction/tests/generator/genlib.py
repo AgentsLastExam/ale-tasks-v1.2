@@ -1,4 +1,4 @@
-"""Shared pieces of the HST ACS/WFC visit generator and reference reducer (build-time only).
+"""Shared pieces of the HST ACS/WFC visit generator, reference reducer and response check.
 
 Forward model inferred from the v1.1 visible visit (acs_visit_f606w_lockman) by a joint fit of
 all four exposures (data minus model 7.5-19.7 e- rms per exposure against 5.6 e- read noise):
@@ -11,9 +11,30 @@ flagged 4096 in the DQ CSV; hot pixels (flag 16) carry no excess in v1.1.
 """
 from __future__ import annotations
 import math
+from pathlib import Path
 import numpy as np
 
 N = 72
+
+def write_flt(path, data, cards):
+    """A single-HDU FITS file laid out as v1.1's FLT files are: mandatory keywords, then the cards,
+    values right-justified in columns 11-30 without comments, float64 big-endian data."""
+    def card(key, value):
+        if isinstance(value, bool):
+            text = "T" if value else "F"
+        elif isinstance(value, str):
+            text = f"'{value}'"
+        else:
+            text = repr(value)
+        return f"{key:<8}= {text:>20}".ljust(80)
+    head = [card("SIMPLE", True), card("BITPIX", -64), card("NAXIS", 2), card("NAXIS1", data.shape[1]), card("NAXIS2", data.shape[0])]
+    head += [card(k, v) for k, v in cards] + ["END".ljust(80)]
+    block = "".join(head).encode("ascii")
+    block += b" " * (-len(block) % 2880)
+    payload = np.ascontiguousarray(data, dtype=">f8").tobytes()
+    payload += b"\0" * (-len(payload) % 2880)
+    Path(path).write_bytes(block + payload)
+
 
 def psf(xx, yy, x0, y0, s):
     return np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / (2 * s * s)) / (2 * math.pi * s * s)

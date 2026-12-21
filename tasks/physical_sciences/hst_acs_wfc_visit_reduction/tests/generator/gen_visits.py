@@ -55,26 +55,6 @@ aperture photometry.
 """
 
 
-def write_flt(path, data, cards):
-    """A single-HDU FITS file laid out as v1.1's FLT files are: mandatory keywords, then the cards,
-    values right-justified in columns 11-30 without comments, float64 big-endian data."""
-    def card(key, value):
-        if isinstance(value, bool):
-            text = "T" if value else "F"
-        elif isinstance(value, str):
-            text = f"'{value}'"
-        else:
-            text = repr(value)
-        return f"{key:<8}= {text:>20}".ljust(80)
-    head = [card("SIMPLE", True), card("BITPIX", -64), card("NAXIS", 2), card("NAXIS1", data.shape[1]), card("NAXIS2", data.shape[0])]
-    head += [card(k, v) for k, v in cards] + ["END".ljust(80)]
-    block = "".join(head).encode("ascii")
-    block += b" " * (-len(block) % 2880)
-    payload = np.ascontiguousarray(data, dtype=">f8").tobytes()
-    payload += b"\0" * (-len(payload) % 2880)
-    Path(path).write_bytes(block + payload)
-
-
 def place_sources(spec, rng):
     pts, flux = [], []
     def ok(x, y, sep=6.0):
@@ -197,7 +177,7 @@ def generate(spec, out: Path, cr_scale=1.0):
         raw = flat * (spec["bias"] + t * (spec["dark"] + hotmap + rate))
         for (py, px), q in hits.items(): raw[py, px] += q
         raw += rng.normal(0.0, spec["rn"], (N, N))
-        write_flt(vdir / "exposures" / f"{eid}_flt.fits", raw,
+        G.write_flt(vdir / "exposures" / f"{eid}_flt.fits", raw,
                   [("EXPTIME", int(t)), ("FILTER", spec["filter"]), ("RA0", spec["ra0"]), ("DEC0", spec["dec0"]), ("CCDGAIN", 2)])
         with open(vdir / "dq" / f"{eid}_dq.csv", "w", newline="") as fh:
             for row in dq: fh.write(",".join(str(int(v)) for v in row) + "\n")

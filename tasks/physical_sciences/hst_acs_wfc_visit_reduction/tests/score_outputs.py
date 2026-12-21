@@ -1,54 +1,10 @@
-"""Score the products one run of the submitted reduce_visit.py left, visit by visit.
+"""Score independent ACS products on the imported 106-point scale.
 
-v1.1's rubric (scripts/score_outputs.py at 2e91edd), with its items and weights, against
-references rebuilt from the generator's truth (tests/assets/reference/<visit>/):
-
-| item | points | rule |
-|---|---|---|
-| source_catalog.csv header | 5 | exactly source_id,x,y,ra_deg,dec_deg,flux_e_s,mag_ab,snr,sharpness,flags |
-| alignment_solution.csv header | 5 | exactly exposure_id,dx_pix,dy_pix,rms_pix,matched_sources |
-| drizzled_image.csv | 12 / 6 | 72 rows of 72 finite numbers; RMSE over all pixels <= the visit's full / partial line |
-| detection | 16 x completeness | reference stars matched within 1 px, one to one |
-| centroids | 10 / 5 | median position error <= CENTROID_FULL / CENTROID_PARTIAL px |
-| flux | 10 / 5 | median relative error <= 0.08 / 0.16 |
-| magnitude | 8 / 4 | median error <= 0.06 / 0.12 mag |
-| sky position | 8 / 4 | median error <= 0.04 / 0.08 arcsec (RA difference x cos(dec0), Dec difference) |
-| alignment | 10 / 5 | every exposure, one sign for the visit, max error <= 0.08 / 0.18 px |
-| QC cosmic rays, hot pixels | 3 + 3 | the DQ-bit totals exactly |
-| QC num_sources | 3 | equals the catalog's own number of rows |
-| QC astrometric RMS | 3 | agrees with the RMS recomputed from the delivered catalog (below) |
-| QC declared values | 4 | aperture 3, pixfrac 0.8, final scale = the context's, visit_id, filter, background |
-| report | 6 | 1.5 per phrase: calacs-style, AstroDrizzle-style, astrometric RMS, cosmic ray(s) |
-
-Changes from v1.1, each from the audit: the four medians run over every reference star, an
-unmatched star counting as a failure (v1.1: matched stars only, so a catalog of the twelve
-anchor stars kept full photometry credit); the five source items (52 points) are multiplied by
-min(1, purity / PURITY_MIN), purity being the share of catalog rows that match a star (v1.1 had
-no purity term: a row at every pixel scored 1.0); num_sources is checked against the catalog
-itself (v1.1: within 1 of the reference count); the image must be complete and finite and the
-RMSE runs over all pixels (v1.1's nanmean passed one finite pixel), against a reference mosaic
-drizzled from the noiseless truth with the DQ-masked exposure-time weights a correct reducer
-uses, with per-visit lines (v1.1: 8 / 25 e-/s everywhere): the RMSE that the same noiseless
-truth gives when every exposure is drizzled 0.10 px (full) or 0.25 px (partial) off on both
-axes (assets/reference/<visit>/image_lines.json; 10.8-12.7 and 27.0-28.5 e-/s), because a
-correct 3x3-median cosmic-ray repair sits at 8.0 e-/s on the undersampled F475W visit while
-whole-pixel shifts give 13-26; the declared astrometric RMS must agree with the verifier's recomputation from the
-delivered catalog (v1.1 compared it with an unmeasured constant 0.031): the RMS, over the
-anchors whose projected mosaic position (the visit's tangent-plane mapping,
-x = 36 + (ra - ra0) cos(dec0) / s, y = 36 + (dec - dec0) / s) has a catalog row within 1 px,
-of the distance to that nearest row, within max(RMS_ABS_TOL, RMS_REL_TOL x the recomputed
-value); the sky error multiplies the RA difference by cos(dec0) (v1.1 did not, harmless at its
-Dec of 2 deg but 1.65x at Dec +52.8); the declared values also include the final scale,
-visit_id and filter, and background_median_e_s within BACKGROUND_TOL e-/s of the truth's (the
-median of the reference mosaic: -0.0003, 0.0040 and 0.0286 e-/s; a reduction that skips bias,
-dark and flat reports 0.22-0.34); the visit's points are divided by 106 instead of being capped
-at 100. A visit without one of its five files scores 0, as in v1.1. A file that cannot be parsed
-(also a value Python cannot hold: an integer beyond float or of more than 4300 digits, JSON
-nested past the recursion limit, a CSV field over 131072 characters) fails the items that read it
-and nothing else (v1.1: the visit scored 0); files are UTF-8 with
-or without a byte-order mark, any line endings; a mosaic row that ends with a comma (one empty
-trailing field) is read as its 72 values. Matching is one to one, nearest pair first
-(v1.1: greedy in reference order).
+Reference stars, not submitted rows, are the denominator for accuracy. Each
+measurement retains the imported full/half tolerances; stars with another
+centre inside the science aperture count twice for detection and photometry.
+The original purity floor applies to all five science items. The single-path
+response check in control.py qualifies only the associated items.
 """
 from __future__ import annotations
 
@@ -57,7 +13,7 @@ import io
 import json
 import math
 import re
-import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -117,7 +73,13 @@ def parse_table(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
     if not rows:
         raise ParseError("empty table")
     header = [cell.strip() for cell in rows[0]]
-    return header, [dict(zip(header, (cell.strip() for cell in row))) for row in rows[1:]]
+    body = []
+    for row in rows[1:]:
+        values = dict(zip(header, (cell.strip() for cell in row)))
+        if len(row) > len(header):
+            values["__extra_cells__"] = ""
+        body.append(values)
+    return header, body
 
 
 def parse_image(data: bytes) -> np.ndarray:
@@ -146,11 +108,126 @@ def number(value) -> float | None:
     return out if math.isfinite(out) else None
 
 
-def report_points(text: str) -> float:
-    normalized = "".join(" " if unicodedata.category(c) == "Pd" or c in "­−" else c for c in text.casefold())
-    normalized = " ".join(normalized.split())
-    phrases = (r"calacs style", r"astrodrizzle style", r"astrometric rms", r"cosmic rays?")
-    return sum(1.5 for p in phrases if re.search(rf"(?<!\w){p}(?!\w)", normalized))
+def near(value, expected, tol=1e-6):
+    return value is not None and abs(value - expected) <= tol
+
+
+def report_text(data):
+    text = (data or b'').decode('utf-8', errors='replace').casefold()
+    return re.sub(r'[‐‑‒–—−]', '-', ' '.join(text.replace('`', '').replace('**', '').split()))
+
+
+def shift_direction(text: str):
+    signs = set()
+    for axis, origin, operator, offset in re.findall(
+            r"([xy])_mosaic\s*=\s*([xy])_(?:detector|det)\s*([+-])\s*d([xy])(?:_pix)?\b", text):
+        if axis != origin or axis != offset:
+            return 0
+        signs.add(1 if operator == "-" else -1)
+    if not signs:
+        if re.search(r"detector displacement", text):
+            signs.add(1)
+        if re.search(r"applied registration shifts?", text):
+            signs.add(-1)
+    if not signs:
+        return None
+    return signs.pop() if len(signs) == 1 else 0
+
+
+def compare_shifts(rows, truth, direction):
+    by_id = {row.get('exposure_id'): (number(row.get('dx_pix')), number(row.get('dy_pix'))) for row in rows}
+    if (len(by_id) != len(rows) or by_id.keys() != truth.keys() or direction == 0
+            or any(None in shift for shift in by_id.values())):
+        return math.inf, False, None
+    measured = np.array([by_id[key] for key in truth])
+    residuals = {sign: sign * measured - list(truth.values()) for sign in (1, -1)}
+    errors = {sign: float(np.max(np.abs(delta))) for sign, delta in residuals.items()}
+    chosen = direction or min(errors, key=errors.get)
+    supported = direction is not None and errors[chosen] < errors[-chosen]
+    return errors[chosen], supported, residuals[chosen]
+
+
+DECIMAL = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?"
+
+
+def mask_total_ok(text, kind, expected):
+    totals = re.findall(rf"{kind} pixels masked\s*[:=]\s*({DECIMAL})", text.replace('_', ' '))
+    for match_total in re.finditer(rf"\b(\d+) {kind} pixels\b", text):
+        prefix = text[max(0, match_total.start() - 50):match_total.start()]
+        suffix = text[match_total.end():match_total.end() + 90]
+        if re.search(r"(?:bit|dq|flag)\s*$", prefix) or re.search(r"per exposure|in each exposure", suffix):
+            continue
+        if re.search(r"over all|total|masked\s*$", prefix) or re.search(r"across|in total", suffix):
+            totals.append(match_total[1])
+    return all(number(value) == expected for value in totals)
+
+
+def rms_agrees(value, measured):
+    return (measured is not None and value is not None and value >= 0
+            and near(value, measured, max(RMS_ABS_TOL, RMS_REL_TOL * measured)))
+
+
+def report_checks(text, direction_ok, ref, recomputed, qc_rms, n_rows):
+    sentences = re.split(r'[.!?]\s+', text)
+
+    def mentions(pattern):
+        return re.search(pattern, text) is not None
+
+    def describes(subject, action):
+        return any(re.search(subject, clause) and re.search(action, clause) for clause in sentences)
+
+    def agrees(label, expected, tolerance=1e-6, unit=''):
+        values = re.findall(rf"\b(?:{label})\s*(?:[:=]|of|is|was)?\s*({DECIMAL}){unit}", text)
+        return all(near(number(value), expected, tolerance) for value in values)
+
+    correction = r"subtract|divi[ds]|correct|remov|/\s*flat|debias|flat.fielded|applied|calibrated"
+    calibration = (all(describes(word, correction) for word in ("bias", "dark", "flat"))
+                   and not mentions(r"(?:skip\w*|omit\w*|no|without) (?:the )?(?:bias|dark|flat)[ -](?:fielding|correction|subtraction)")
+                   and not mentions(r"not (?:divide by|subtract|correct for|apply) (?:the )?(?:bias|dark|flat)\b"
+                                    r"|(?:bias|dark|flat)(?: corrections?)? (?:was |is |were )?(?:skipped|omitted|not applied)")
+                   and agrees(r'bias_level_electrons', ref.bias, .01)
+                   and agrees(r'dark_current_electrons_per_s', ref.dark, .0005)
+                   and agrees(r'bias(?: level)?', ref.bias, .01, r'\s*(?:e-|electrons)(?!/s)')
+                   and agrees(r'dark(?: current)?', ref.dark, .0005, r'\s*(?:e-|electrons)/s')
+                   and agrees(r'background_median_e_s|median (?:sky|background)', ref.background, BACKGROUND_TOL))
+    coadd = (direction_ok and mentions(r"register|align|anchor|gaia|shift|translat")
+             and describes(r"combin|co[ -]?add|deposit|overlap|drops?|resampl|drizzl|stack|averag|project",
+                           r"weight|overlap|square|gaussian|kernel|mean|median|pixfrac|averag|rate|footprint")
+             and not mentions(r"not (?:align|register|coadd|combine|drizzle) (?:the )?(?:frames|exposures|images)")
+             and agrees(r'pixfrac|drop fraction', .8) and agrees(r'aperture radius|aperture_radius_pix', 3.)
+             and agrees(r'r', 3., unit=r'\s*(?:px|pix(?:els?)?) (?:circular )?aperture')
+             and agrees(r'final_scale_arcsec_per_pix', ref.pixel_scale))
+    flagged = r"4096|cosmic[ -]ray|particle hit|\bcr\b|\bdq\b|flagged (?:pixels|samples)"
+    masking = (describes(flagged, r"exclud|\bmask(?:ed|ing)?\b|reject|repair|zero weight|omit|discard|ignor|replac|remov|interpolat|veto")
+               and not mentions(r"(?:cosmic[ -]rays?|hot pixels|dq pixels) (?:were |are )?not (?:masked|excluded|rejected)"
+                                r"|not (?:mask|exclude|reject) (?:the )?(?:cosmic[ -]ray|hot pixel|dq|flagged)"
+                                r"|(?:skip\w*|omit\w*|no) (?:dq|cosmic[ -]ray|hot.pixel) masking")
+               and mask_total_ok(text, r"cosmic[ -]ray", ref.cr) and mask_total_ok(text, "hot", ref.hot))
+    rms_label = r'astrometric[ _]rms(?:_pix)?|(?:gaia|anchor) rms|rms (?:of the separation|against (?:the )?(?:gaia|anchor))|residual scatter'
+    rms_values = [value for clause in sentences for value in re.findall(
+        rf"(?:{rms_label})(?:[^;:=]{{0,100}}?(?:[:=]|\bis\b|\bwas\b)|\s+)\s*({DECIMAL})", clause)]
+    rms_values.extend(re.findall(rf"astrometric rms.{{0,350}}?measured value:\s*({DECIMAL})\s*pix", text))
+    rms = (mentions(r"anchor|gaia|astrometric_rms_pix") and agrees(r'(?:final )?source count|num_sources', n_rows)
+           and agrees(r'photometry:|catalog(?:ue)?(?: contains)?', n_rows, unit=r'\s+sources\b')
+           and not mentions(r'astrometric rms (?:was |is )?not (?:measured|computed|estimated)')
+           and (all(rms_agrees(number(value), recomputed) for value in rms_values) if rms_values else
+                describes(r'rms|root.mean.square|residual scatter', r'qc|quality control')
+                and rms_agrees(qc_rms, recomputed)))
+    return dict(calibration=calibration, registration_coadd=coadd, masking=masking, anchor_rms=rms)
+
+
+def table_score(out, item, header, rows, fields, diagnostics):
+    counts = Counter(row.get(fields[0]) for row in rows)
+    valid = sum(bool(row.get(fields[0])) and counts[row[fields[0]]] == 1
+                and set(row) == set(fields) and diagnostics(row) for row in rows)
+    points = 5.0 * valid / len(rows) if rows and header == fields else 0.0
+    out.add(item, points, header=[echo(name) for name in header[:20]] if header else header,
+            valid_diagnostic_rows=valid, rows=len(rows))
+
+
+def alignment_diagnostics(row):
+    rms, count = number(row.get("rms_pix")), number(row.get("matched_sources"))
+    return rms is not None and rms >= 0 and count is not None and count >= 0 and count.is_integer()
 
 
 def match(cat_xy: np.ndarray, ref_xy: np.ndarray, radius: float = MATCH_RADIUS_PIX):
@@ -200,6 +277,9 @@ class Reference:
     image_full: float
     image_partial: float
     background: float
+    zeropoint: float
+    bias: float
+    dark: float
 
     @classmethod
     def load(cls, visit: str, files: dict[str, bytes], context: dict, anchors_csv: bytes, image_lines: bytes) -> "Reference":
@@ -223,7 +303,8 @@ class Reference:
                    sources=sources, shifts={r["exposure_id"]: (float(r["dx_pix"]), float(r["dy_pix"])) for r in align},
                    cr=int(qc["cosmic_ray_pixels_masked"]), hot=int(qc["hot_pixels_masked"]), ra0=ra0, dec0=dec0, anchors=anchors,
                    image_full=float(lines["full"]), image_partial=float(lines["partial"]),
-                   background=float(qc["background_median_e_s"]))
+                   background=float(qc["background_median_e_s"]), zeropoint=float(context["ab_zeropoint"]),
+                   bias=float(context['bias_level_electrons']), dark=float(context['dark_current_electrons_per_s']))
 
 
 @dataclass
@@ -234,7 +315,7 @@ class VisitScore:
 
     def add(self, name: str, pts: float, **detail):
         self.points += pts
-        self.items[name] = {"points": round(pts, 4), **detail}
+        self.items[name] = {"points": pts, **detail}
 
 
 def score_visit(files: dict[str, bytes | None], ref: Reference) -> VisitScore:
@@ -242,7 +323,9 @@ def score_visit(files: dict[str, bytes | None], ref: Reference) -> VisitScore:
     missing = [n for n in REQUIRED_VISIT_FILES if files.get(n) is None]
     if missing:
         out.notes.append(f"missing or unreadable: {missing}")
-        return out
+    files = {name: files.get(name) or b"" for name in REQUIRED_VISIT_FILES}
+    text = report_text(files['reduction_report.md'])
+    direction = shift_direction(text)
 
     # source catalog
     rows, header = None, None
@@ -250,14 +333,12 @@ def score_visit(files: dict[str, bytes | None], ref: Reference) -> VisitScore:
         header, rows = parse_table(files["source_catalog.csv"])
     except ParseError as exc:
         out.notes.append(f"source_catalog.csv: {exc}")
-    out.add("source_schema", 5.0 if header == SOURCE_FIELDS else 0.0, header=[echo(h) for h in header[:20]] if header else header)
+    table_score(out, "source_schema", header, rows or [], SOURCE_FIELDS,
+                lambda row: number(row["snr"]) is not None and number(row["sharpness"]) is not None)
     cat_xy, cat_vals, bad_rows = [], [], 0
     for row in rows or []:
-        try:
-            vals = {k: float(row[k]) for k in ("x", "y", "ra_deg", "dec_deg", "flux_e_s", "mag_ab")}
-        except (KeyError, TypeError, ValueError):
-            vals = None
-        if vals is None or not all(math.isfinite(v) for v in vals.values()):
+        vals = {key: number(row.get(key)) for key in ("x", "y", "ra_deg", "dec_deg", "flux_e_s", "mag_ab")}
+        if vals["x"] is None or vals["y"] is None:
             bad_rows += 1
             cat_xy.append((math.inf, math.inf)); cat_vals.append(None)
             continue
@@ -269,21 +350,47 @@ def score_visit(files: dict[str, bytes | None], ref: Reference) -> VisitScore:
     completeness = len(pairs) / n_ref
     purity = len(pairs) / n_rows if n_rows else 0.0
     gate = min(1.0, purity / PURITY_MIN)
+    distances = np.linalg.norm(ref_xy[:, None] - ref_xy[None, :], axis=2)
+    np.fill_diagonal(distances, math.inf)
+    crowded = distances.min(axis=1) <= 3.0
+    weights = 1.0 + crowded
+    inconsistent = 0
     err = {"xy": [math.inf] * n_ref, "flux": [math.inf] * n_ref, "mag": [math.inf] * n_ref, "sky": [math.inf] * n_ref}
     for i, j, d in pairs:
         v, s = cat_vals[i], ref.sources[j]
         err["xy"][j] = d
-        err["flux"][j] = abs(v["flux_e_s"] - s["flux"]) / s["flux"]
-        err["mag"][j] = abs(v["mag_ab"] - s["mag"])
-        err["sky"][j] = math.hypot((v["ra_deg"] - s["ra"]) * math.cos(math.radians(ref.dec0)) * 3600.0,
-                                   (v["dec_deg"] - s["dec"]) * 3600.0)
-    med = {k: float(np.median(e)) for k, e in err.items()}
-    out.add("detection", 16.0 * completeness * gate, completeness=round(completeness, 4), purity=round(purity, 4),
+        flux, magnitude = v["flux_e_s"], v["mag_ab"]
+        if flux is not None and flux > 0:
+            err["flux"][j] = abs(flux - s["flux"]) / s["flux"]
+            if near(magnitude, ref.zeropoint - 2.5 * math.log10(flux), 0.01):
+                err["mag"][j] = abs(magnitude - s["mag"])
+            elif magnitude is not None:
+                inconsistent += 1
+        if v["ra_deg"] is not None and v["dec_deg"] is not None:
+            err["sky"][j] = math.hypot((v["ra_deg"] - s["ra"]) * math.cos(math.radians(ref.dec0)) * 3600.0,
+                                       (v["dec_deg"] - s["dec"]) * 3600.0)
+    found = np.isfinite(err["xy"])
+    anchored = np.linalg.norm(ref_xy[:, None] - np.array(ref.anchors)[None, :], axis=2).min(axis=1) <= MATCH_RADIUS_PIX
+    recovery = float(np.average(found, weights=weights))
+    reliability = min(gate, len(pairs) / max(1, n_rows - 1))
+    out.add("detection", 16.0 * recovery * reliability, completeness=completeness, purity=purity,
+            weighted_recovery=recovery, reliability=reliability, unmatched_rows=n_rows - len(pairs),
+            crowded_matched=int(sum(found & crowded)), crowded_total=int(sum(crowded)),
+            non_anchor_matched=int(sum(found & ~anchored)), non_anchor_total=int(sum(~anchored)),
             rows=n_rows, matched=len(pairs), reference_stars=n_ref, unparsable_rows=bad_rows)
-    out.add("centroids", tiered(med["xy"], CENTROID_FULL, CENTROID_PARTIAL, 10.0) * gate, median_pix=med["xy"])
-    out.add("flux", tiered(med["flux"], 0.08, 0.16, 10.0) * gate, median_rel=med["flux"])
-    out.add("magnitude", tiered(med["mag"], 0.06, 0.12, 8.0) * gate, median_mag=med["mag"])
-    out.add("sky_position", tiered(med["sky"], 0.04, 0.08, 8.0) * gate, median_arcsec=med["sky"])
+    for item, key, full, partial, points, unit in (
+            ("centroids", "xy", CENTROID_FULL, CENTROID_PARTIAL, 10, "pix"),
+            ("flux", "flux", 0.08, 0.16, 10, "rel"), ("magnitude", "mag", 0.06, 0.12, 8, "mag"),
+            ("sky_position", "sky", 0.04, 0.08, 8, "arcsec")):
+        errors = np.asarray(err[key])
+        stars = [tiered(value, full, partial, points) for value in errors]
+        earned = float(np.average(stars, weights=weights if key in ("flux", "mag") else None))
+        measured = errors[np.isfinite(errors)]
+        out.add(item, earned * gate, **{"median_" + unit: float(np.median(errors))},
+                measured=len(measured), worst_measured=float(measured.max()) if len(measured) else None,
+                crowded_full=int(sum((errors <= full) & crowded)), full=int(sum(errors <= full)),
+                half=int(sum((errors > full) & (errors <= partial))), lines=[full, partial])
+    out.items["magnitude"]["inconsistent"] = inconsistent
 
     # alignment
     header_a, align = None, None
@@ -291,23 +398,16 @@ def score_visit(files: dict[str, bytes | None], ref: Reference) -> VisitScore:
         header_a, align = parse_table(files["alignment_solution.csv"])
     except ParseError as exc:
         out.notes.append(f"alignment_solution.csv: {exc}")
-    out.add("alignment_schema", 5.0 if header_a == ALIGN_FIELDS else 0.0, header=[echo(h) for h in header_a[:20]] if header_a else header_a)
-    max_err = math.inf
-    if align is not None:
-        ids = [r.get("exposure_id") for r in align]
-        if len(ids) == len(set(ids)) and set(ids) == set(ref.shifts):
-            try:
-                by = {r["exposure_id"]: (float(r["dx_pix"]), float(r["dy_pix"])) for r in align}
-                errs = [max(abs(sign * by[k][a] - ref.shifts[k][a]) for k in ref.shifts for a in (0, 1)) for sign in (1, -1)]
-                if all(math.isfinite(e) for e in errs):
-                    max_err = min(errs)
-            except (KeyError, TypeError, ValueError):
-                pass
-    out.add("alignment", tiered(max_err, 0.08, 0.18, 10.0), max_error_pix=max_err)
+    table_score(out, "alignment_schema", header_a, align or [], ALIGN_FIELDS, alignment_diagnostics)
+    max_err, direction_ok, _ = compare_shifts(align or [], ref.shifts, direction)
+    out.add("alignment", tiered(max_err, 0.08, 0.18, 10.0), max_error_pix=max_err,
+            report_sign=direction, lines=[0.08, 0.18])
 
     # image
+    mosaic_background = None
     try:
         image = parse_image(files["drizzled_image.csv"])
+        mosaic_background = float(np.median(image))
         rmse = float(np.sqrt(np.mean((image - ref.image) ** 2)))
         out.add("image", tiered(rmse, ref.image_full, ref.image_partial, 12.0), rmse=rmse, lines=[ref.image_full, ref.image_partial])
     except ParseError as exc:
@@ -324,25 +424,23 @@ def score_visit(files: dict[str, bytes | None], ref: Reference) -> VisitScore:
     cr, hot, count, rms = (number(qc.get(k)) for k in ("cosmic_ray_pixels_masked", "hot_pixels_masked", "num_sources", "astrometric_rms_pix"))
     out.add("qc_cosmic_rays", 3.0 if cr is not None and cr == ref.cr else 0.0, value=echo(qc.get("cosmic_ray_pixels_masked")), expected=ref.cr)
     out.add("qc_hot_pixels", 3.0 if hot is not None and hot == ref.hot else 0.0, value=echo(qc.get("hot_pixels_masked")), expected=ref.hot)
-    out.add("qc_num_sources", 3.0 if count is not None and rows is not None and count == n_rows else 0.0, value=echo(qc.get("num_sources")), rows=n_rows)
+    out.add("qc_num_sources", 3.0 if rows and count == n_rows else 0.0, value=echo(qc.get("num_sources")), rows=n_rows)
     recomputed = catalog_anchor_rms(np.array(cat_xy, float).reshape(-1, 2), ref.anchors)
-    rms_ok = (rms is not None and recomputed is not None
-              and abs(rms - recomputed) <= max(RMS_ABS_TOL, RMS_REL_TOL * recomputed))
+    rms_ok = rms_agrees(rms, recomputed)
     out.add("qc_astrometric_rms", 3.0 if rms_ok else 0.0, value=echo(qc.get("astrometric_rms_pix")), recomputed=recomputed)
     radius, pixfrac, scale, bg = (number(qc.get(k)) for k in ("aperture_radius_pix", "pixfrac", "final_scale_arcsec_per_pix", "background_median_e_s"))
-    declared = (radius == 3.0 and pixfrac == 0.8 and scale is not None and abs(scale - ref.pixel_scale) <= 1e-9
+    declared = (near(radius, 3) and near(pixfrac, 0.8) and near(scale, ref.pixel_scale, ref.pixel_scale * 1e-6)
                 and qc.get("visit_id") == ref.visit and isinstance(qc.get("filter"), str)
                 and qc["filter"].strip().upper() == ref.filter.upper()
-                and bg is not None and abs(bg - ref.background) <= BACKGROUND_TOL)
+                and near(bg, ref.background, BACKGROUND_TOL)
+                and (mosaic_background is None or near(bg, mosaic_background, 2 * BACKGROUND_TOL)))
     out.add("qc_declared", 4.0 if declared else 0.0, expected_background=ref.background,
+            mosaic_median=mosaic_background,
             values={k: echo(qc.get(k)) for k in ("aperture_radius_pix", "pixfrac", "final_scale_arcsec_per_pix", "visit_id", "filter", "background_median_e_s")})
 
     # report
-    try:
-        text = files["reduction_report.md"].decode("utf-8", errors="ignore")
-    except AttributeError:
-        text = ""
-    out.add("report", report_points(text))
+    checks = report_checks(text, direction_ok, ref, recomputed, rms, n_rows)
+    out.add("report", 1.5 * sum(checks.values()), **checks)
     return out
 
 
