@@ -25,10 +25,12 @@ You are evaluating precomputed HIV protease dimer docking predictions.
      structure using backbone C-alpha atoms of the native interface residues, then measuring
      RMSD over those same C-alpha atoms.
    - `Final Score` = 0.5 * Fnat + 0.3 * Overlap Score - 0.2 * (IRMSD / 10).
-5. Rank all 10 poses by `Final Score`, higher is better.
+5. Compute `Final Score` from the unrounded components and rank all 10 poses by the
+   unrounded score, from 1 (highest) to 10 (lowest). Keep these distinct ranks even
+   when two scores look equal after rounding.
 
 ## Required Output
-Save exactly one CSV file at:
+Submit exactly one complete CSV as your result at:
 
 ```text
 /media/user/data/agenthle/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/output/zdock_interface_scores.csv
@@ -44,7 +46,12 @@ columns with exact spelling:
 - `Final Score`
 - `Final Rank`
 
-Report `Overlap Score`, `Fnat`, `IRMSD` and `Final Score` with at least two decimal places.
+Round `Overlap Score`, `Fnat`, `IRMSD` and `Final Score` only for reporting, to at least
+two decimal places. Trailing zeros are optional. Only the named CSV is collected and
+scored; working files cannot supply missing rows or columns. Credit requires all ten
+ranks to be correct, all four metrics per pose to agree with the reference within
+two-place rounding plus numerical slack, and each score to agree with its reported
+components allowing for their individual rounding and that of the score.
 
 Do not modify files under `/media/user/data/agenthle/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/input`. Keep all generated files inside
 `/media/user/data/agenthle/life_sciences/zdock_hiv_dimer_interface_scoring_v1/base/output`.
