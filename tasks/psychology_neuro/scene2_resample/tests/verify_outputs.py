@@ -1,12 +1,5 @@
 #!/usr/bin/env python
-# Patched copy of v1.1 tasks/psychology_neuro/scene2_resample/scripts/verify_outputs.py (2e91edd).
-# Changes, and nothing else:
-#   F3  every statistic must be finite (NaN/inf no longer pass the tolerance test)
-#   F5  NIfTI files are loaded with nibabel (any NIfTI-1/2 datatype; sform, else qform)
-#   F6  the agent CSV's mean and max are compared with a relative tolerance of 1e-4,
-#       voxel_count exactly; statistics derived here from the mask keep the 1e-6 tolerance
-#   F9  CSV files are read as utf-8-sig (a leading byte-order mark is ignored)
-#   F4  the statmap is read from --statmap (a read-only tests/assets copy), not the solver's input/
+"""Score ROI membership and map statistics against verifier-owned references."""
 import argparse
 import csv
 import json
@@ -20,11 +13,19 @@ from PIL import Image
 TOL = 1e-6
 CSV_RTOL = 1e-4
 STAT_KEYS = ('mean', 'max', 'voxel_count')
+REFERENCE_ROI = Path(__file__).parent / 'assets' / 'reference_roi.nii.gz'
+
+
+class RowCountError(ValueError):
+    """The statistics table does not contain exactly one ROI row."""
 
 
 def read_stats(path: Path):
     with path.open('r', encoding='utf-8-sig', newline='') as handle:
-        row = next(csv.DictReader(handle))
+        rows = csv.DictReader(handle)
+        row = next(rows, None)
+        if row is None or next(rows, None) is not None:
+            raise RowCountError('Expected one ROI row')
     return {key: float(row[key]) for key in STAT_KEYS}
 
 
@@ -40,29 +41,55 @@ def _csv_ok(key, value, ref):
     return abs(value - ref) <= CSV_RTOL * abs(ref)
 
 
-def score_stats(derived, reference, agent_csv):
-    reasons = []
-    derived_ok = True
-    csv_ok = agent_csv is not None
-    if not csv_ok:
-        reasons.append('unreadable_stats_csv')
+def stats_in_mask(stat_data, mask):
+    values = stat_data[mask]
+    return {'mean': float(values.mean()), 'max': float(values.max()), 'voxel_count': values.size}
 
-    for key in STAT_KEYS:
-        if not _derived_ok(derived[key], reference[key]):
-            derived_ok = False
-            reasons.append(f'derived_{key}_mismatch')
-        if csv_ok and not _csv_ok(key, agent_csv[key], reference[key]):
-            csv_ok = False
-            reasons.append(f'csv_{key}_mismatch')
 
-    score = (0.7 if derived_ok else 0.0) + (0.3 if csv_ok else 0.0)
-    return {'score': score, 'passed': score == 1.0, 'reasons': reasons or ['ok']}
+def score_roi(stat_data, mask, target, reference, csv_path):
+    mismatches = int(np.count_nonzero(mask != target))
+    mask_errors = ['mask_membership_mismatch'] if mismatches else []
+    derived = stats_in_mask(stat_data, mask)
+    mask_errors.extend(f'derived_{key}_mismatch' for key in STAT_KEYS
+                       if not _derived_ok(derived[key], reference[key]))
+
+    try:
+        agent_csv = read_stats(csv_path)
+    except RowCountError:
+        csv_errors = ['expected_one_stats_row']
+    except (OSError, KeyError, TypeError, ValueError, csv.Error):
+        csv_errors = ['unreadable_stats_csv']
+    else:
+        csv_errors = [f'csv_{key}_mismatch' for key in STAT_KEYS
+                      if not _csv_ok(key, agent_csv[key], reference[key])]
+
+    mask_score = 0.0 if mask_errors else 0.7
+    csv_score = 0.0 if csv_errors else 0.3
+    score = mask_score + csv_score
+    return {'score': score, 'passed': score == 1.0, 'mask_score': mask_score,
+            'csv_score': csv_score, 'mask_mismatched_voxels': mismatches,
+            'reasons': mask_errors + csv_errors or ['ok']}
 
 
 def load_nifti(path: Path):
     image = nib.load(str(path))
     data = np.asanyarray(image.dataobj)
     return data, np.asarray(image.affine, dtype=np.float64)
+
+
+def load_reference(statmap, ref_dir):
+    stat_data, stat_affine = load_nifti(statmap)
+    target_data, target_affine = load_nifti(REFERENCE_ROI)
+    if stat_data.shape != target_data.shape or not np.allclose(stat_affine, target_affine):
+        raise ValueError('Private ROI and statistical map grids disagree')
+    target = target_data > 0.5
+    if not target.any() or not np.isfinite(target_data).all():
+        raise ValueError('Invalid private ROI')
+    reference = read_stats(ref_dir / 'scene2_stats.csv')
+    expected = stats_in_mask(stat_data, target)
+    if not all(_derived_ok(expected[key], reference[key]) for key in STAT_KEYS):
+        raise ValueError('Private ROI statistics disagree with reference CSV')
+    return stat_data, stat_affine, target, reference
 
 
 def main():
@@ -88,7 +115,7 @@ def main():
         print(json.dumps({'score': 0.0, 'reasons': ['unreadable_resample_settings_png']}))
         return
 
-    stat_data, stat_affine = load_nifti(Path(args.statmap))
+    stat_data, stat_affine, target, reference = load_reference(Path(args.statmap), ref_dir)
     try:
         mask_data, mask_affine = load_nifti(out_dir / 'roi_mask_2mm_nn.nii.gz')
     except Exception as exc:  # nibabel raises several types for unreadable files
@@ -107,18 +134,7 @@ def main():
         print(json.dumps({'score': 0.0, 'reasons': ['empty_mask']}))
         return
 
-    values = stat_data[mask]
-    derived = {
-        'mean': float(values.mean()),
-        'max': float(values.max()),
-        'voxel_count': float(mask.sum()),
-    }
-    reference = read_stats(ref_dir / 'scene2_stats.csv')
-    try:
-        agent_csv = read_stats(out_dir / 'scene2_stats.csv')
-    except (OSError, StopIteration, KeyError, TypeError, ValueError, csv.Error):
-        agent_csv = None
-    print(json.dumps(score_stats(derived, reference, agent_csv)))
+    print(json.dumps(score_roi(stat_data, mask, target, reference, out_dir / 'scene2_stats.csv')))
 
 
 if __name__ == '__main__':
