@@ -12,7 +12,8 @@ Hard gates (any failure scores 0):
   column whose <name> contains "GFP". ImageNumber and ObjectNumber are finite whole numbers and
   (ImageNumber, ObjectNumber) is unique within each table.
 - Wells: ImageNumber numbers the 26 wells in the order of Translocation_doses_and_controls.csv,
-  from 1 as CellProfiler does or from 0; the base is 0 when any table uses ImageNumber 0.
+  from 1 as CellProfiler does or from 0. Every well needs matched, linked measurements covering
+  at least MIN_WELL_SUPPORT of both the reference and submitted nuclei in that well.
 - Linkage: a cell's rows in the three tables share (ImageNumber, ObjectNumber); each of Cells.csv
   and Cytoplasm.csv shares at least 99% of its keys with Nuclei.csv and the other way round.
 - Grounding against 4,860 independent reference nuclei (the released CellProfiler reference,
@@ -22,7 +23,7 @@ Hard gates (any failure scores 0):
   the Pearson correlation of the submitted and reference nuclear mean GFP, and of the cytoplasm
   mean GFP (the Cytoplasm.csv row with the nucleus's key), must reach MIN_NUCLEAR_CORR and
   MIN_CYTOPLASM_CORR, with finite values for at least MIN_MEASURED_SHARE of the pairs.
-  Correlation leaves the intensity scale free (raw 16-bit counts or 0-1). Those two correlations
+  A common GFP scale is required (raw 16-bit counts or 0-1). Those two correlations
   pool all wells, so differences between wells, which the dose metadata predicts, dominate them.
   The within-well statistic removes them: at least MIN_POSITIVE_MEANS_SHARE of the matched pairs
   must have positive nuclear and cytoplasm means, and over those pairs the within-well Spearman
@@ -33,7 +34,7 @@ Hard gates (any failure scores 0):
 - Ratio: in Nuclei.csv and in Cytoplasm.csv, Math_IntensityRatio equals the nuclear mean GFP
   divided by the cytoplasm mean GFP of that cell within RATIO_REL_TOL for at least
   MIN_RATIO_CONSISTENT of the rows (a row whose quotient is undefined, an empty cytoplasm, counts
-  as consistent when its ratio is empty, non-finite or 0).
+  as consistent when its ratio is empty, NaN or 0).
 - Controls: pooled over their wells, the share of Nuclei.csv rows with Math_IntensityRatio > 4.0
   is at least MIN_POSITIVE_CONTROL for the positive controls (PosNegCtrls 1) and at most
   MAX_NEGATIVE_CONTROL for the negative controls (PosNegCtrls 0). A measurement whose positive
@@ -42,9 +43,10 @@ Hard gates (any failure scores 0):
   of that well's Nuclei.csv rows with Math_IntensityRatio > 4.0 is recomputed from the table as
   written. minimum_dose must equal the smallest dose whose fraction is at least 0.80 and
   positive_percentage that fraction within FRACTION_TOL; when no dose reaches 0.80 both must be
-  null.
+  null. Both the controls and the dose decision must also hold using linked mean quotients.
 
-Thresholds (5 px; recall and precision 0.70; r 0.80 nuclear, 0.60 cytoplasm; positive means 0.75 and
+Historical checks of the imported build (not re-runs): thresholds (5 px; recall and precision
+0.70; r 0.80 nuclear, 0.60 cytoplasm; positive means 0.75 and
 within-well rank r 0.75; controls 0.50 and 0.10) leave room for the valid methods tried. The three
 model runs reach nuclear r >= 0.991, rank r 0.957-0.987 with every mean positive, positive
 controls 0.837-0.859 and negative controls <= 0.006. Scikit-image analyses with 5-15 px cells, a
@@ -69,7 +71,7 @@ ratios (0.57, rank r 0.01), a cytoplasm made up from the dose curve (cytoplasm r
 
 When the gates pass, the reward keeps v1.1's weights: 0.60 for the answer plus 0.40 times the mean
 of v1.1's per-table structure scores (row count within 25% of the reference's 4,860 objects 0.35;
-column families 0.35, Location_ for Cells and Correlation_, Intensity_, Location_, Math_ for
+measured feature families 0.35, Location_ for Cells and Correlation_, Intensity_, Location_, Math_ for
 Cytoplasm and Nuclei; at least 20 distinct ImageNumbers 0.15, now without v1.1's hidden
 ImageNumber >= 1; an ObjectNumber of at least 10 among the first 1,000 rows 0.15).
 """
@@ -103,6 +105,9 @@ MIN_CYTOPLASM_CORR = 0.60
 MIN_RANK_CORR = 0.75
 MIN_POSITIVE_MEANS_SHARE = 0.75
 MIN_MEASURED_SHARE = 0.95
+MIN_WELL_SUPPORT = 0.50
+MAX_CENTRE_DISTANCE = 32.0
+MIN_FEATURE_SHARE = 0.95
 MIN_POSITIVE_CONTROL = 0.50
 MAX_NEGATIVE_CONTROL = 0.10
 MIN_KEY_OVERLAP = 0.99
@@ -201,8 +206,8 @@ def _read_answer(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise Fail("missing answer.json")
     try:
-        answer = json.loads(path.read_bytes().decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        answer = json.loads(path.read_bytes().decode("utf-8-sig"), parse_int=float)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise Fail(f"answer.json is not JSON: {exc}") from None
     if not isinstance(answer, dict):
         raise Fail("answer.json must be a JSON object")
@@ -283,18 +288,149 @@ def _match(sub_xy: np.ndarray, ref_xy: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
-def _structure(name: str, table: Table) -> tuple[float, dict[str, Any]]:
-    """v1.1's per-table structure score (row count, column families, image and object ids)."""
+def _in_image(table: Table) -> np.ndarray:
+    return (table.x >= 0) & (table.x <= 639) & (table.y >= 0) & (table.y <= 639)
+
+
+def _locations(table: Table, nuclei: Table, present: np.ndarray) -> dict[str, Any]:
+    usable = _in_image(table) & present
+    coincident = 0.0
+    unsupported_coincidence = False
+    area_anomalies = None
+    area_column = next((name for name in ("AreaShape_Area", "Location_Area") if name in table.header), None)
+    if area_column:
+        area = np.array([_number(row.get(area_column)) for row in table.rows])
+        check = usable & (area > 0) & (area <= 640 ** 2) & (area == np.rint(area))
+        sums = area[check, None] * np.column_stack((table.x[check], table.y[check]))
+        compatible = np.zeros(len(table.rows), dtype=bool)
+        compatible[check] = (np.abs(sums - np.rint(sums)) <= 1e-4).all(axis=1)
+        area_anomalies = int((check & ~compatible).sum())
+    if table is not nuclei:
+        indices = np.array([nuclei.index.get(key, -1) for key in table.keys])
+        distance = np.hypot(table.x - nuclei.x[indices], table.y - nuclei.y[indices])
+        usable &= (indices >= 0) & _in_image(nuclei)[indices] & (distance <= MAX_CENTRE_DISTANCE)
+        if usable.any():
+            same = usable & (distance <= 1e-6)
+            coincident = float(same.sum() / usable.sum())
+            if coincident >= MIN_FEATURE_SHARE:
+                unsupported_coincidence = not area_column or compatible[same].mean() < MIN_FEATURE_SHARE
+    share = float(usable.sum() / max(1, present.sum()))
+    return {"usable_share": share, "coincident_nucleus_share": coincident if table is not nuclei else None,
+            "nonintegral_pixel_sums": area_anomalies,
+            "credited": share >= MIN_FEATURE_SHARE and not unsupported_coincidence}
+
+
+def _correlations(table: Table, present: np.ndarray) -> dict[str, Any]:
+    best = {"column": None, "usable_share": 0.0, "credited": False}
+    for column in table.header:
+        if not column.startswith("Correlation_"):
+            continue
+        metric = column.split("_", 2)[1].lower()
+        if metric in {"costes", "k", "manders", "overlap", "rwc", "slope"}:
+            continue
+        values = np.array([_number(row.get(column)) for row in table.rows])
+        valid = present & (np.abs(values) <= 1 + 1e-9)
+        count = 0
+        for image in np.unique(table.image[valid]):
+            measured = values[valid & (table.image == image)]
+            if measured.min() < measured.max():
+                count += measured.size
+        share = float(count / max(1, present.sum()))
+        if share > best["usable_share"]:
+            best = {"column": column, "usable_share": share, "credited": share >= MIN_FEATURE_SHARE}
+        if best["credited"]:
+            break
+    return best
+
+
+def _structure(name: str, table: Table, nuclei: Table) -> tuple[float, dict[str, Any]]:
     n = len(table.rows)
     low = max(1, int(REFERENCE_ROWS * (1 - ROW_TOLERANCE)))
     high = int(REFERENCE_ROWS * (1 + ROW_TOLERANCE))
     row = 1.0 if low <= n <= high else 0.0
-    families = FAMILIES[name]
-    family = sum(any(c.startswith(p) for c in table.header) for p in families) / len(families)
+    present = np.ones(n, dtype=bool)
+    if name == "Cytoplasm.csv":
+        present = np.isfinite(table.gfp) & (table.gfp != 0)
+    features = {"Location_": _locations(table, nuclei, present)}
+    if name != "Cells.csv":
+        features["Correlation_"] = _correlations(table, present)
+    family = 1 - sum(not feature["credited"] for feature in features.values()) / len(FAMILIES[name])
     image = 1.0 if len(set(table.image.tolist())) >= 20 else 0.0
     obj = 1.0 if table.object[:1000].max() >= 10 else 0.0
     score = 0.35 * row + 0.35 * family + 0.15 * image + 0.15 * obj
-    return score, {"rows": n, "row": row, "families": family, "images": image, "objects": obj}
+    return score, {"rows": n, "row": row, "families": family, "images": image, "objects": obj,
+                   "measurements": features}
+
+
+def _quotients(top: np.ndarray, bottom: np.ndarray) -> np.ndarray:
+    valid = np.isfinite(top) & np.isfinite(bottom) & (bottom != 0)
+    with np.errstate(over="ignore"):
+        return np.divide(top, bottom, where=valid, out=np.full(top.shape, np.nan))
+
+
+def _scale_diagnostics(wells, image, matched, quotients, nuclear, cytoplasm):
+    eligible = (matched[:, 1:] > 0).all(axis=1) & np.isfinite(matched[:, 1:]).all(axis=1)
+    positive_pairs = matched[eligible]
+    factors = positive_pairs[:, 1:3] / positive_pairs[:, 3:5]
+    relative = factors[:, 0] / factors[:, 1]
+    defined = np.isfinite(quotients)
+    signed_positive = defined & (quotients > POSITIVE_RATIO) & (nuclear < 0) & (cytoplasm < 0)
+    by_well = {}
+    for index, well in enumerate(wells):
+        selected = image == index
+        ratios = relative[positive_pairs[:, 0] == index]
+        by_well[well["well"]] = {
+            "positive_matched_pairs": int(ratios.size),
+            "median_relative_factor": float(np.median(ratios)) if ratios.size else None,
+            "undefined_quotients": int((selected & ~defined).sum()),
+            "positive_with_negative_means": int((selected & signed_positive).sum()),
+        }
+    return {
+        "median_relative_nuclear_to_cytoplasm_gain": float(np.median(relative)),
+        "median_nuclear_reference_factor": float(np.median(factors[:, 0])),
+        "median_cytoplasm_reference_factor": float(np.median(factors[:, 1])),
+        "positive_with_negative_means": int(signed_positive.sum()),
+        "by_well": by_well,
+    }
+
+
+def _decision(wells, image, ratios, details, source):
+    positive = np.isfinite(ratios) & (ratios > POSITIVE_RATIO)
+    controls = {}
+    for label, code in (("positive", 1.0), ("negative", 0.0)):
+        selected = np.isin(image, [index for index, well in enumerate(wells) if well["control"] == code])
+        count, total = int(positive[selected].sum()), int(selected.sum())
+        controls[label] = {"positive": count, "cells": total, "fraction": count / total}
+    details["controls"] = controls
+    if controls["positive"]["fraction"] < MIN_POSITIVE_CONTROL:
+        raise Fail(f"{source}: pooled positive-control fraction below {MIN_POSITIVE_CONTROL}")
+    if controls["negative"]["fraction"] > MAX_NEGATIVE_CONTROL:
+        raise Fail(f"{source}: pooled negative-control fraction above {MAX_NEGATIVE_CONTROL}")
+
+    series = {}
+    expected = None
+    for index, well in enumerate(wells):
+        if well["control"] != 0.5 or well["dose"] <= 0:
+            continue
+        selected = image == index
+        count, total = int(positive[selected].sum()), int(selected.sum())
+        series[well["well"]] = {"dose": well["dose"], "positive": count, "cells": total}
+        if count / total >= MIN_DOSE_FRACTION and (expected is None or well["dose"] < expected[0]):
+            expected = (well["dose"], count / total)
+    details["series"] = series
+    details["expected"] = {"minimum_dose": expected[0], "positive_percentage": expected[1]} if expected else None
+    return expected
+
+
+def _validate_assets(wells, ref):
+    panel = {well["well"] for well in wells}
+    if (len(wells) != 26 or len(panel) != 26 or panel != set(ref["well"])
+            or len(ref["well"]) != REFERENCE_ROWS
+            or not all(np.isfinite(ref[field]).all() for field in ("x", "y", "nuclear", "cytoplasm"))
+            or not all(math.isfinite(well["dose"]) for well in wells)
+            or {well["control"] for well in wells} != {0, 0.5, 1}
+            or sum(well["control"] == 0.5 and well["dose"] > 0 for well in wells) != 9):
+        raise ValueError("Incomplete or inconsistent verifier reference and well metadata")
 
 
 def score(output_dir: Path, reference_path: Path, metadata_path: Path) -> dict[str, Any]:
@@ -310,6 +446,7 @@ def score(output_dir: Path, reference_path: Path, metadata_path: Path) -> dict[s
 def _score(output_dir: Path, reference_path: Path, metadata_path: Path, details: dict[str, Any]) -> float:
     wells = _read_wells(metadata_path)
     ref = _read_reference(reference_path)
+    _validate_assets(wells, ref)
     answer = _read_answer(output_dir / "answer.json")
     tables = {name: Table(name, *_read_table(output_dir / name)) for name in CSV_NAMES}
     nuc, cyt, cel = tables["Nuclei.csv"], tables["Cytoplasm.csv"], tables["Cells.csv"]
@@ -322,6 +459,11 @@ def _score(output_dir: Path, reference_path: Path, metadata_path: Path, details:
     if not numbers <= allowed:
         raise Fail(f"ImageNumber outside {base}..{base + len(wells) - 1}: {sorted(numbers - allowed)[:5]}")
     details["image_number_base"] = base
+    missing = {name: [wells[number - base]["well"] for number in sorted(allowed - set(table.image.tolist()))]
+               for name, table in tables.items()}
+    if any(missing.values()):
+        details["missing_wells"] = missing
+        raise Fail(f"missing wells: {missing}")
 
     # Linkage: the three tables describe the same cells.
     nkeys = set(nuc.keys)
@@ -334,13 +476,20 @@ def _score(output_dir: Path, reference_path: Path, metadata_path: Path, details:
 
     # Grounding: nuclei match independent reference nuclei; GFP means correlate with theirs.
     cyto_of_nucleus = np.array([cyt.gfp[cyt.index[k]] if k in cyt.index else math.nan for k in nuc.keys])
+    measured_ratios = _quotients(nuc.gfp, cyto_of_nucleus)
+    supported = np.isfinite(measured_ratios) & np.array([key in cel.index for key in nuc.keys])
+    coverage = {}
+    in_image = _in_image(nuc)
     matched = 0
     pairs: list[tuple[int, float, float, float, float]] = []  # well, submitted and reference nuclear, cytoplasm
     for k, w in enumerate(wells):
         rsel = np.flatnonzero(ref["well"] == w["well"])
-        ssel = np.flatnonzero((nuc.image == base + k) & np.isfinite(nuc.x) & np.isfinite(nuc.y))
+        submitted = nuc.image == base + k
+        ssel = np.flatnonzero(submitted & in_image)
         found = _match(np.column_stack([nuc.x[ssel], nuc.y[ssel]]), np.column_stack([ref["x"][rsel], ref["y"][rsel]]))
         matched += len(found)
+        coverage[w["well"]] = {"submitted": int(submitted.sum()), "reference": len(rsel), "matched": len(found),
+                               "supported": sum(bool(supported[ssel[index]]) for index, _ in found)}
         for i, j in found:
             pairs.append((k, nuc.gfp[ssel[i]], cyto_of_nucleus[ssel[i]],
                           ref["nuclear"][rsel[j]], ref["cytoplasm"][rsel[j]]))
@@ -359,11 +508,17 @@ def _score(output_dir: Path, reference_path: Path, metadata_path: Path, details:
     rank_corr, positive_share = _within_well_rank_corr(arr[:, 1], arr[:, 2], arr[:, 3], arr[:, 4], arr[:, 0])
     grounding["within_well_rank_corr"] = round(rank_corr, 4) if math.isfinite(rank_corr) else None
     grounding["positive_means_share"] = round(positive_share, 4)
+    grounding["margins"] = {"recall": recall - MIN_RECALL, "precision": precision - MIN_PRECISION,
+                            "within_well_rank_corr": rank_corr - MIN_RANK_CORR if math.isfinite(rank_corr) else None}
+    details["well_support"] = coverage
     details["grounding"] = grounding
     if recall < MIN_RECALL:
         raise Fail(f"only {recall:.3f} of the reference nuclei have a submitted nucleus within {MATCH_RADIUS_PX:g} px")
     if precision < MIN_PRECISION:
         raise Fail(f"only {precision:.3f} of the submitted nuclei match a reference nucleus")
+    for well, counts in coverage.items():
+        if counts["supported"] < MIN_WELL_SUPPORT * max(counts["reference"], counts["submitted"]):
+            raise Fail(f"insufficient matched measurements in {well}: {counts}")
     for label, corr, share, minimum in checks:
         if share < MIN_MEASURED_SHARE:
             raise Fail(f"{label} mean GFP is missing for {1 - share:.3f} of the matched nuclei")
@@ -378,48 +533,26 @@ def _score(output_dir: Path, reference_path: Path, metadata_path: Path, details:
 
     # Ratio: Math_IntensityRatio is the nuclear mean over the cytoplasm mean of the same cell.
     nuc_of_cyto = np.array([nuc.gfp[nuc.index[k]] if k in nuc.index else math.nan for k in cyt.keys])
-    for table, top, bottom in ((nuc, nuc.gfp, cyto_of_nucleus), (cyt, nuc_of_cyto, cyt.gfp)):
-        with np.errstate(divide="ignore", invalid="ignore"):
-            quotient = top / bottom
+    for table, quotient in ((nuc, measured_ratios), (cyt, _quotients(nuc_of_cyto, cyt.gfp))):
+        with np.errstate(invalid="ignore"):
             defined = np.isfinite(quotient)
             close = np.isfinite(table.ratio) & (np.abs(table.ratio - quotient) <= RATIO_REL_TOL * np.abs(quotient))
-        consistent = np.where(defined, close, ~np.isfinite(table.ratio) | (table.ratio == 0))
+        consistent = np.where(defined, close, np.isnan(table.ratio) | (table.ratio == 0))
         share = float(consistent.mean())
         details[f"ratio_consistent_{table.name[:-4].lower()}"] = round(share, 4)
         if share < MIN_RATIO_CONSISTENT:
             raise Fail(f"{table.name}: Math_IntensityRatio equals nuclear / cytoplasm mean GFP in only {share:.3f} of the rows")
 
-    # Controls: at 4.0 the pooled positive controls must mostly be positive and the negative ones not.
-    def positive_count(k: int) -> tuple[int, int]:
-        sel = nuc.image == base + k
-        return int((np.isfinite(nuc.ratio[sel]) & (nuc.ratio[sel] > POSITIVE_RATIO)).sum()), int(sel.sum())
-
-    controls, fractions = {}, {}
-    for label, code in (("positive", 1.0), ("negative", 0.0)):
-        counts = [positive_count(k) for k, w in enumerate(wells) if w["control"] == code]
-        pos, n = sum(c[0] for c in counts), sum(c[1] for c in counts)
-        fractions[label] = pos / n if n else math.nan
-        controls[label] = {"positive": pos, "cells": n, "fraction": round(fractions[label], 4) if n else None}
-    details["controls"] = controls
-    if not fractions["positive"] >= MIN_POSITIVE_CONTROL:
-        raise Fail(f"{fractions['positive']:.3f} of the pooled positive-control cells are above {POSITIVE_RATIO:g} "
-                   f"(needs at least {MIN_POSITIVE_CONTROL})")
-    if not fractions["negative"] <= MAX_NEGATIVE_CONTROL:
-        raise Fail(f"{fractions['negative']:.3f} of the pooled negative-control cells are above {POSITIVE_RATIO:g} "
-                   f"(at most {MAX_NEGATIVE_CONTROL})")
-
-    # Answer: the instruction's rule applied to the submitted ratios.
-    series = {}
-    expected = None
-    for k, w in enumerate(wells):
-        if w["control"] != 0.5 or w["dose"] <= 0:
-            continue
-        pos, n = positive_count(k)
-        series[w["well"]] = {"dose": w["dose"], "positive": pos, "cells": n}
-        if expected is None and n > 0 and pos >= MIN_DOSE_FRACTION * n - 1e-9:
-            expected = (w["dose"], pos / n)
-    details["series"] = series
-    details["expected"] = {"minimum_dose": expected[0], "positive_percentage": round(expected[1], 6)} if expected else None
+    details["scale_diagnostics"] = _scale_diagnostics(
+        wells, nuc.image - base, arr, measured_ratios, nuc.gfp, cyto_of_nucleus
+    )
+    details["from_means"] = {}
+    expected = _decision(wells, nuc.image - base, nuc.ratio, details, "Nuclei.csv ratios")
+    measured = _decision(wells, nuc.image - base, measured_ratios, details["from_means"], "linked means")
+    if (expected[0] if expected else None) != (measured[0] if measured else None):
+        raise Fail("Nuclei.csv ratios and linked means give different minimum doses")
+    if expected and abs(expected[1] - measured[1]) > FRACTION_TOL:
+        raise Fail("Nuclei.csv ratios and linked means disagree on the fraction at the minimum dose")
     dose, fraction = answer["minimum_dose"], answer["positive_percentage"]
     if expected is None:
         if dose is not None or fraction is not None:
@@ -429,8 +562,10 @@ def _score(output_dir: Path, reference_path: Path, metadata_path: Path, details:
             raise Fail(f"minimum_dose {dose!r}; the submitted tables give {expected[0]:g}")
         if fraction is None or abs(fraction - expected[1]) > FRACTION_TOL:
             raise Fail(f"positive_percentage {fraction!r}; the submitted tables give {expected[1]:.4f}")
+        if abs(fraction - measured[1]) > FRACTION_TOL:
+            raise Fail(f"positive_percentage {fraction!r}; the linked means give {measured[1]:.4f}")
 
-    structure = {name: _structure(name, t) for name, t in tables.items()}
+    structure = {name: _structure(name, table, nuc) for name, table in tables.items()}
     details["structure"] = {name: {"score": round(s, 4), **d} for name, (s, d) in structure.items()}
     table_score = sum(s for s, _ in structure.values()) / len(structure)
     return round(0.60 + 0.40 * table_score, 6)
