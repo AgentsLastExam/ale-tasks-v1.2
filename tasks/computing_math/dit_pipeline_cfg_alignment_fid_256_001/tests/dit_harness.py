@@ -1,5 +1,5 @@
 """Run one DiTPipeline module on tiny random Diffusers 0.35.1 models and record what it hands the
-scheduler and the VAE.
+scheduler, the VAE and the caller.
 
 usage: python -I -B dit_harness.py <selftest|candidate|trusted> <spec.json>
 
@@ -14,7 +14,8 @@ A sub-run builds a DiT transformer (4 latent channels in, 8 out: noise and learn
 VAE, both tiny and random from the sub-run's model seed, and a fresh scheduler, wraps
 scheduler.step and vae.decode to record their arguments, and calls the pipeline once. The records
 are, for every step call, the timestep, the model output and the sample handed to step, and every
-latent handed to vae.decode. DDPM's variance noise is replaced by a fixed function of the timestep
+latent handed to vae.decode, together with the returned NumPy images. DDPM's variance noise is
+replaced by a fixed function of the timestep
 and the position in the latent, the same for every sample, so pipelines that run the conditional
 and unconditional halves in one batch or in two get the same noise. For a DDPM with
 variance_type="learned", which takes the square root of the variance channels, the model's
@@ -195,9 +196,27 @@ def load_module(path):
     return module
 
 
+def flag_signature(pipe):
+    """Describe the public signature separately from the scored behavior."""
+    try:
+        parameter = inspect.signature(pipe.__call__).parameters.get("cfg_on_3_channels")
+        if parameter is None:
+            return "no explicit parameter"
+        if parameter.kind not in (parameter.KEYWORD_ONLY, parameter.POSITIONAL_OR_KEYWORD):
+            return "not an explicit keyword parameter"
+        if parameter.default is not False:
+            return "declared default is not False"
+        if parameter.annotation not in (bool, "bool", "builtins.bool"):
+            return "bool annotation not confirmed"
+        return "explicit bool parameter with False default"
+    except Exception:
+        return "signature unavailable"
+
+
 def run_once(load, run):
     """Run one sub-run; return the arrays to save. load() returns the pipeline module."""
     steps, decodes, error = [], [], ""
+    arrays = {}
     try:
         transformer, vae = make_models(run["model_seed"], positive_variance=run["scheduler"] == "ddpm_learned")
         scheduler = make_scheduler(run["scheduler"])
@@ -209,11 +228,16 @@ def run_once(load, run):
                       num_inference_steps=run["steps"], output_type="np")
         if run["flag"] is not None:
             kwargs["cfg_on_3_channels"] = run["flag"]
+        else:
+            arrays["flag_signature"] = np.array(flag_signature(pipe))
         with torch.no_grad():
-            pipe(**kwargs)
+            images = pipe(**kwargs).images
+        if not isinstance(images, np.ndarray) or images.dtype.kind not in "fiu":
+            raise TypeError("output.images must be a numeric NumPy array for output_type='np'")
+        arrays["images"] = np.asarray(images)
     except BaseException as exc:  # the agent's code may raise anything, SystemExit included
         error = f"{type(exc).__name__}: {exc}"[:2000] or "error"
-    arrays = {"error": np.array(error), "n_steps": np.array(len(steps)), "n_decodes": np.array(len(decodes))}
+    arrays.update(error=np.array(error), n_steps=np.array(len(steps)), n_decodes=np.array(len(decodes)))
     for i, record in enumerate(steps):
         arrays[f"step{i}_ok"] = np.array(record is not None)
         if record is not None:
