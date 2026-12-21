@@ -62,20 +62,24 @@ The "Business Analytics" database contains four tables:
 
 ## Required Dashboard Components
 
+Author the dashboard and its live questions in the Metabase GUI, through the local API,
+or both. Charts 1 and 2 must be editable in the visual query builder; charts 3–6 may
+also use native SQL. Configure the displayed fields, not just the underlying queries.
+
 ### Chart 1: Monthly Revenue Trend (Line Chart)
 - Show total revenue per month for completed orders throughout 2024
 - X-axis: month (Jan 2024 to Dec 2024)
 - Y-axis: revenue in dollars
-- Use the visual query builder (not SQL) to create this chart
+- Save as a non-native query builder question (not SQL)
 
 ### Chart 2: Revenue by Product Category (Pie or Bar Chart)
 - Show revenue breakdown by product category for completed orders
 - Include all 5 categories
-- Use the visual query builder
+- Save as a non-native query builder question (not SQL)
 
 ### Chart 3: Top 10 Customers by Lifetime Value (Table or Bar Chart)
 - Display the top 10 customers ranked by their lifetime_value field
-- Show customer name (first + last) and lifetime value amount
+- Show customer name (first + last) and lifetime value amount. A table may use separate name columns and dollar-formatted amounts.
 - Sorted descending by lifetime value
 
 ### Chart 4: Conversion Funnel (Bar or Funnel Chart)
@@ -84,7 +88,7 @@ The "Business Analytics" database contains four tables:
 - This helps visualize where users drop off
 
 ### Chart 5: Orders by Device Type (Pie Chart)
-- Show the distribution of completed orders across device types
+- Show the distribution of completed orders across device types, using counts or equivalent shares
 - Include: desktop, mobile, tablet
 
 ### Chart 6: Orders by Acquisition Channel (Bar Chart)
@@ -110,7 +114,7 @@ These can be derived from the chart data or by running additional queries in Met
 - Create a new dashboard named "Business Analytics Overview"
 - Add all 6 charts to the dashboard
 - Add a text/heading card with the dashboard title
-- Arrange charts in a logical layout
+- Arrange the cards logically without overlap, within the dashboard grid. Keep the title, labels and measures readable. Allow at least four grid columns per card and three grid rows per chart. Tabs and scrolling are fine.
 
 ## Output
 
@@ -119,5 +123,7 @@ After building the dashboard, export the key metrics as a JSON file.
 Save to: /media/user/data/agenthle/business_finance/metabase_bi_dashboard_01/base/output/dashboard_metrics.json
 
 The JSON must conform to the schema defined in output_schema.json.
-All numerical values must be rounded to 2 decimal places.
+Use integer counts (including device counts) and list exactly ten customers in descending
+order of lifetime value. Amounts and percentages must be JSON numbers. Full precision
+is accepted; two decimal places are recommended for presentation only.
 Revenue calculations must only include orders with status = 'completed'.
