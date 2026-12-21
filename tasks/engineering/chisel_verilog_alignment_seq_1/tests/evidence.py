@@ -150,10 +150,18 @@ def emit(work, n, options):
     try:
         r = subprocess.run([FIRTOOL, str(FIR), *options, "-o", str(out)],
                            capture_output=True, text=True, timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise EvidenceError(f"firtool {' '.join(options)} timed out") from None
-    if r.returncode != 0 or not out.is_file():
-        raise EvidenceError(f"firtool {' '.join(options)} failed: {r.stderr.strip()[:200]}")
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"firtool timed out regenerating emission {n}") from exc
+    if r.returncode != 0:
+        reason = f"firtool exited {r.returncode} on emission {n}: {r.stderr.strip()[:200]}"
+        rejected = re.search(r"for the ['\"]?-{1,2}([\w-]+)['\"]? option:", r.stderr)
+        if r.returncode == 1 and rejected and rejected[1] in {
+            option.partition('=')[0].lstrip('-') for option in options
+        }:
+            raise EvidenceError(reason)
+        raise RuntimeError(reason)
+    if not out.is_file() or not out.stat().st_size:
+        raise RuntimeError(f"firtool did not produce emission {n}")
     return out
 
 
@@ -171,15 +179,17 @@ def prove(work, emission, module, wire, tag):
               f"tee -o {log} sat -tempinduct -prove __ale_ok 1 -set-init-zero -seq 1 -maxsteps 8")
     try:
         r = subprocess.run([YOSYS, "-q", "-p", script], capture_output=True, text=True, timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise EvidenceError(f"the proof of {module}.{wire} timed out") from None
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"the proof of {module}.{wire} timed out") from exc
+    if r.returncode != 0:
+        raise RuntimeError(f"Yosys exited {r.returncode} on {module}.{wire}: "
+                           f"{(r.stdout + r.stderr).strip()[-200:]}")
     result = log.read_text() if log.is_file() else ""
-    if "Induction step proven: SUCCESS!" in result:
-        return True
-    if r.returncode != 0 and not result:
-        raise EvidenceError(f"Yosys could not read the emission for {module}.{wire}: "
-                            f"{(r.stdout + r.stderr).strip()[-200:]}")
-    return False
+    proven = "Induction step proven: SUCCESS!" in result
+    refuted = "model found for base case: FAIL!" in result
+    if proven == refuted:
+        raise RuntimeError(f"Yosys returned no conclusive result for {module}.{wire}: {result.strip()[-200:]}")
+    return proven
 
 
 def check(evidence):
@@ -203,7 +213,7 @@ def check(evidence):
             if wire not in defs:
                 raise EvidenceError(f"{module} of {' '.join(options)} has no 1-bit wire {wire} with a defining statement")
             if not prove(work, emission, module, wire, f"{len(notes)}"):
-                raise EvidenceError(f"{module}.{wire} of {' '.join(options)} is not proven equal to stateReg == 2'h2")
+                raise EvidenceError(f"Yosys found a counterexample for {module}.{wire} of {' '.join(options)}")
             found = locations(defs[wire])
             notes.append(f"{' '.join(options)} {module}.{wire}: proven, {sorted(found)}")
             union |= found

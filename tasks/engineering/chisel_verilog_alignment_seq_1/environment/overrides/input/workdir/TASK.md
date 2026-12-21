@@ -81,7 +81,8 @@ from the comment of a wire you list in `evidence`.
 
 ## Required output
 
-The deliverable is one regular file (not a symbolic link):
+The deliverable is one regular file (not a symbolic link), at most 1 MiB
+(1,048,576 bytes) including any byte-order mark:
 `/media/user/data/agenthle/engineering/chisel_verilog_alignment_seq_1/base/output/answer.json`.
 
 ```json
@@ -98,7 +99,7 @@ The deliverable is one regular file (not a symbolic link):
 
 - `target_signal` — the comparison string, exactly `"stateReg == 2'h2"`.
 - `target_location_in_optimized_sv` — exactly `"21.23-39"`
-  (`line.startcol-endcol`, 1-indexed, the Yosys `\src` attribute format).
+  (`line.startcol-endcol`, 1-indexed, end exclusive, the Yosys `\src` attribute format).
 - `chisel_sources` — a non-empty, unordered list of locations, each written
   `Fifo.scala:<line>:<col>`; the `src/main/scala/Fifo.scala:<line>:<col>` form
   firtool prints is accepted too. Duplicates are ignored.
@@ -134,7 +135,9 @@ The deliverable is one regular file (not a symbolic link):
     (`DoubleBuffer`, or `DoubleBuffer_1` when modules are not deduplicated).
   - `wire` — the wire's name in that module.
 
-Other keys in the object or in an evidence entry are ignored.
+Other keys in the object or in an evidence entry are ignored, but their
+values must still be valid JSON. Unquoted `NaN`, `Infinity` and `-Infinity`
+are not JSON numbers.
 
 ## Scoring
 
@@ -150,3 +153,6 @@ state. The score is 1 when the set of `chisel_sources` equals the expected set
 exactly, every evidence wire is proven equal, and the Fifo.scala locations in
 the comments on the evidence wires' defining statements, together, are exactly
 the `chisel_sources` set. Otherwise it is 0; there is no partial credit.
+A verifier tool failure or inconclusive proof is a verification error, not a
+refutation. A fully witnessed strict superset of the reference is flagged
+for investigation, not automatically accepted or scored as incorrect.
