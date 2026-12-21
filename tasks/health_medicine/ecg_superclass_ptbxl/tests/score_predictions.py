@@ -4,9 +4,9 @@ v1.1 computed the macro F1 (mean of the per-label F1 scores) against the gold st
 1.0 at macro F1 >= 0.65, macro F1 / 0.65 below it. Its parse is kept as a gate (the header, one
 row per required ecg_id, every value binary), with these differences:
 
-- Scale: reward = clip((F1 - B) / (F_FULL - B), 0, 1). B = 0.436 is the macro F1 of predicting
-  every label 1 for every test record (0.43618), so zero work earns 0; the instruction defines B
-  but does not print it, as its value follows from the hidden label prevalences. F_FULL = 0.77 is
+- Scale: reward = clip((F1 - B) / (F_FULL - B), 0, 1). Compute B from the same gold as the
+  predictions: for each label, all-positive F1 is 2 * positives / (records + positives).
+  Keep the unclipped gain for comparison when Orbit rewards tie. F_FULL = 0.77 is
   the macro F1 of the reference solution (solution: a LightGBM + 1D CNN ensemble
   trained on the staged corpus, PTB-XL folds 1-8, with 4 CPUs in about 28 minutes, 0.7705),
   rounded down to 0.01; the instruction prints it without the method. v1.1 paid 0.671 for all
@@ -31,7 +31,6 @@ import math
 import re
 
 LABELS = ["NORM", "MI", "STTC", "CD", "HYP"]
-B = 0.436
 F_FULL = 0.77
 
 
@@ -99,7 +98,7 @@ def f1(pred: list[int], gold: list[int]) -> float:
     return 0.0 if denom == 0 else 2.0 * tp / denom
 
 
-def score(agent_bytes: bytes, gold_text: str, labels: list[str] = LABELS, b: float = B, f_full: float = F_FULL) -> dict:
+def score(agent_bytes: bytes, gold_text: str, labels: list[str] = LABELS, f_full: float = F_FULL) -> dict:
     """{"reward", "macro_f1", "per_label_f1", ...}, or {"reward": 0, "error"} for an ungradable file."""
     gold = parse_table(gold_text, labels)  # the verifier's own copy: a problem here raises
     try:
@@ -116,8 +115,21 @@ def score(agent_bytes: bytes, gold_text: str, labels: list[str] = LABELS, b: flo
         return {"reward": 0.0, "error": f"ecg_id set differs: {len(missing)} missing (e.g. {missing[:3]}), "
                                         f"{len(extra)} not in record_ids.csv (e.g. {[e[:40] for e in extra[:3]]})"}
     ids = sorted(gold)
-    per_label = {l: f1([agent[i][j] for i in ids], [gold[i][j] for i in ids]) for j, l in enumerate(labels)}
+    per_label = {}
+    predicted_positives = {}
+    baseline_scores = []
+    for index, label in enumerate(labels):
+        predictions = [agent[key][index] for key in ids]
+        targets = [gold[key][index] for key in ids]
+        per_label[label] = f1(predictions, targets)
+        predicted_positives[label] = sum(predictions)
+        positives = sum(targets)
+        baseline_scores.append(2 * positives / (len(ids) + positives))
+    baseline = sum(baseline_scores) / len(labels)
+    if baseline >= f_full:
+        raise ValueError("gold all-positive baseline must be below the full-credit target")
     macro = sum(per_label.values()) / len(labels)
-    reward = min(1.0, max(0.0, (macro - b) / (f_full - b)))
-    return {"reward": reward, "macro_f1": macro, "per_label_f1": per_label, "baseline_b": b, "f_full": f_full,
-            "rows": len(ids)}
+    gain = (macro - baseline) / (f_full - baseline)
+    return {"reward": min(1.0, max(0.0, gain)), "macro_f1": macro, "per_label_f1": per_label,
+            "predicted_positives": predicted_positives, "unclipped_gain": gain,
+            "baseline_b": baseline, "f_full": f_full, "rows": len(ids)}
