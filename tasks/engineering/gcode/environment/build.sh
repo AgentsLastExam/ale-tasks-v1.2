@@ -188,6 +188,7 @@ python3 - "$smoke/preview.json" <<'PY'
 import json, sys
 summary = json.loads(open(sys.argv[1]).read().strip().splitlines()[-1])
 assert summary["status"] == "native_replay_complete", summary
+assert json.load(open(summary["result"]))["cutting"]["clear_exemptions"] >= 1
 print("preview ok", summary["stock"])
 PY
 rm -rf "$smoke"

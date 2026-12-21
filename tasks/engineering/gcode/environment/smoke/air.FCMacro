@@ -36,9 +36,7 @@ try:
     operation = Custom.Create("SmokeAir", parentJob=job)
     operation.ToolController = controller
     operation.Source = "Text"
-    # A Custom operation's F is FreeCAD's mm/s: F10 is 600 mm/min, 0.05 mm a tooth at 12000 rpm,
-    # which the replay's cutting-parameter check accepts (it rejects a stopped spindle).
-    controller.SpindleSpeed = 12000.0
+    controller.SpindleSpeed = 0.0
     operation.Gcode = ["G0 Z10", "G0 X0 Y0", "G1 X5 Y0 Z10 F10", "G0 Z15"]
     document.recompute()
     assert operation.Path.Commands, "the Custom operation has no path"

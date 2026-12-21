@@ -81,13 +81,150 @@ def foreign_object(project):
     return None
 
 
-def export_project(project, library_root, output):
+def close_values(actual, expected, tolerance=1e-5):
+    return len(actual) == len(expected) and all(
+        math.isclose(left, right, rel_tol=1e-9, abs_tol=tolerance)
+        for left, right in zip(actual, expected)
+    )
+
+
+def face_metrics(face):
+    bounds = face.optimalBoundingBox(False)
+    return (face.Area, face.Length, *face.CenterOfMass,
+            bounds.XMin, bounds.YMin, bounds.ZMin, bounds.XMax, bounds.YMax, bounds.ZMax)
+
+
+def check_shape(actual, expected, label):
+    """Compare placed faces without depending on BREP serialization or face ordering."""
+    if (actual is None or actual.isNull() or not actual.isValid() or len(actual.Solids) != len(expected.Solids)
+            or len(actual.Faces) != len(expected.Faces)):
+        raise InvalidDelivery(f"{label} shape differs from the original")
+    remaining = [face_metrics(face) for face in reversed(expected.Faces)]
+    for face in actual.Faces:
+        metrics = face_metrics(face)
+        for index in reversed(range(len(remaining))):
+            if close_values(metrics, remaining[index]):
+                remaining.pop(index)
+                break
+        else:
+            raise InvalidDelivery(f"{label} has a changed or misplaced face")
+
+
+def job_models(job):
+    models = {}
+    for model in getattr(getattr(job, "Model", None), "Group", []):
+        sources = getattr(model, "Objects", [model])
+        if len(sources) != 1 or sources[0].Document != job.Document:
+            raise InvalidDelivery("Job model has no unique original source")
+        source = sources[0]
+        scale = tuple(getattr(model, "Scale", (1, 1, 1)))
+        if source.Name in models or not close_values(scale, (1, 1, 1), 1e-8):
+            raise InvalidDelivery("Duplicated or scaled job model")
+        models[source.Name] = (source, model)
+    return models
+
+
+def check_setup(job, original):
+    if not close_values(job.Placement.toMatrix().A, original.Placement.toMatrix().A, 1e-7):
+        raise InvalidDelivery("Job placement differs from the original")
+    stock = getattr(job, "Stock", None)
+    check_shape(getattr(stock, "Shape", None), original.Stock.Shape, "Job stock")
+    if getattr(stock, "StockType", None) == "FromBase":
+        if stock.Base != job.Model:
+            raise InvalidDelivery("Stock is not bound to the job model")
+        for name in ("ExtXneg", "ExtXpos", "ExtYneg", "ExtYpos", "ExtZneg", "ExtZpos"):
+            if abs(getattr(stock, name).Value - getattr(original.Stock, name).Value) > 1e-5:
+                raise InvalidDelivery(f"Stock extension {name} differs from the original")
+    models, expected = job_models(job), job_models(original)
+    if models.keys() != expected.keys():
+        raise InvalidDelivery("The job must use both original machining models")
+    for name, pair in models.items():
+        for actual, source in zip(pair, expected[name]):
+            check_shape(getattr(actual, "Shape", None), source.Shape, name)
+
+
+def check_reach(number, shapes, overhang, original_overhang):
+    if "Holder" not in shapes:
+        return
+    last = shapes.get("Shank", shapes["Cutter"])
+    reach = max(original_overhang, last.optimalBoundingBox(False).ZMax)
+    if overhang > reach + 1e-6:
+        raise InvalidDelivery(f"Tool {number} overhang {overhang:g} mm exceeds supported reach {reach:g} mm")
+
+
+def check_controller(controller, entry, original):
+    import FreeCAD
+    from tool_library import original_shapes
+
+    number = entry["number"]
+    try:
+        shapes = original_shapes(controller, entry["parameters"])
+        assembly = controller.OriginalAssembly
+        if assembly.OriginalToolId != entry["id"] or int(controller.Tool.Flutes) != entry["parameters"]["Flutes"]:
+            raise ValueError("Changed original assembly or flute count")
+        if assembly.Mount is None:
+            if assembly.Holder is not None:
+                raise ValueError("Original holder requires its mounting control")
+            overhang = float(assembly.HolderOverhang.Value)
+            if overhang != float(entry["original_overhang_mm"]):
+                raise ValueError("Holder-free assembly overhang differs from its source")
+        else:
+            overhang = float(assembly.Mount.Overhang.Value)
+        if not math.isfinite(overhang) or overhang < 0:
+            raise ValueError("Tool mounting overhang must be finite and nonnegative")
+    except (AttributeError, ValueError) as error:
+        raise InvalidDelivery(f"Tool {number} differs from its original: {error}") from error
+    expected = original_shapes(original)
+    if shapes.keys() != expected.keys():
+        raise InvalidDelivery(f"Tool {number} components differ from the original")
+    check_reach(number, expected, overhang, entry["original_overhang_mm"])
+    if "Holder" in expected:
+        expected["Holder"].translate(FreeCAD.Vector(0, 0, overhang - entry["original_overhang_mm"]))
+    for role in expected:
+        check_shape(shapes[role], expected[role], f"Tool {number} {role}")
+    return overhang
+
+
+def bind_operations(operations, controller_for, entries, originals):
+    controllers = {}
+    mounting = {}
+    rows = []
+    for operation in operations:
+        if "Invalid" in operation.State or not operation.Path.Commands:
+            raise InvalidDelivery(f"Saved operation {operation.Name} has no valid toolpath")
+        controller = controller_for(operation)
+        if controller is None:
+            raise InvalidDelivery(f"Saved operation {operation.Name} has no toolcontroller")
+        number = int(controller.ToolNumber)
+        identity = getattr(controller, "OriginalToolId", None)
+        entry = entries.get(identity)
+        if entry is None or number != entry["number"]:
+            raise InvalidDelivery("Operation uses a tool outside the original numbered library")
+        if controller.Name not in controllers:
+            overhang = check_controller(controller, entry, originals[number])
+            if abs(mounting.setdefault(number, overhang) - overhang) > 1e-7:
+                raise InvalidDelivery(f"Tool {number} has inconsistent mounting")
+            controllers[controller.Name] = controller
+        rows.append({
+            "name": operation.Name,
+            "tool": number,
+            "original_tool_id": identity,
+            "commands": len(operation.Path.Commands),
+            "holder_overhang_mm": mounting[number],
+            "spindle_rpm": float(controller.SpindleSpeed),
+        })
+    for controller in controllers.values():
+        controller.Proxy.execute(controller)
+    return rows, sorted(mounting)
+
+
+def export_project(project, library_root, output, source_document):
     import FreeCAD
     import FreeCADGui
     from Path.Base import Util
     from Path.Post.Processor import PostProcessorFactory
 
-    from tool_library import original_shapes, register_library
+    from tool_library import register_library
 
     project, library_root, output = map(Path, (project, library_root, output))
     if not project.is_file():
@@ -112,8 +249,12 @@ def export_project(project, library_root, output):
     manifest = register_library(library_root)
     entries = {entry["id"]: entry for entry in manifest["tools"]}
     FreeCADGui.activateWorkbench("CAMWorkbench")
-    document = FreeCAD.openDocument(str(project))
+    source = FreeCAD.openDocument(str(source_document))
+    document = None
     try:
+        original = source.Job
+        originals = {int(obj.ToolNumber): obj for obj in original.Tools.Group}
+        document = FreeCAD.openDocument(str(project))
         jobs = [
             obj for obj in document.Objects if hasattr(obj, "Tools") and hasattr(obj, "Operations")
         ]
@@ -123,51 +264,8 @@ def export_project(project, library_root, output):
         operations = [obj for obj in job.Operations.Group if Util.activeForOp(obj)]
         if not operations:
             raise InvalidDelivery("Saved project contains no active machining operation")
-        controllers = {}
-        operation_rows = []
-        for operation in operations:
-            if "Invalid" in operation.State or not operation.Path.Commands:
-                raise InvalidDelivery(f"Saved operation {operation.Name} has no valid toolpath")
-            controller = Util.toolControllerForOp(operation)
-            if controller is None:
-                raise InvalidDelivery(f"Saved operation {operation.Name} has no toolcontroller")
-            number = int(controller.ToolNumber)
-            identity = getattr(controller, "OriginalToolId", None)
-            entry = entries.get(identity)
-            if entry is None or number != entry["number"]:
-                raise InvalidDelivery("Operation uses a tool outside the original numbered library")
-            if number in controllers and controllers[number] is not controller:
-                raise InvalidDelivery("Distinct controllers share one executed tool number")
-            try:
-                original_shapes(controller)
-            except ValueError as error:
-                # A controller whose tool parameters or components differ from the original
-                # tool is a changed cutter, which the task forbids (v1.1 raised an error).
-                raise InvalidDelivery(f"Tool {number} differs from its original: {error}") from error
-            assembly = controller.OriginalAssembly
-            if assembly.Mount is None:
-                if assembly.Holder is not None:
-                    raise InvalidDelivery("Original holder requires its mounting control")
-                overhang = float(assembly.HolderOverhang.Value)
-                if overhang != float(entry["original_overhang_mm"]):
-                    raise InvalidDelivery("Holder-free assembly overhang differs from its source")
-            else:
-                overhang = float(assembly.Mount.Overhang.Value)
-            if not math.isfinite(overhang) or overhang < 0:
-                raise InvalidDelivery("Tool mounting overhang must be finite and nonnegative")
-            controllers[number] = controller
-            operation_rows.append(
-                {
-                    "name": operation.Name,
-                    "tool": number,
-                    "original_tool_id": identity,
-                    "commands": len(operation.Path.Commands),
-                    "holder_overhang_mm": overhang,
-                    "spindle_rpm": float(controller.SpindleSpeed),
-                }
-            )
-        for controller in controllers.values():
-            controller.Proxy.execute(controller)
+        check_setup(job, original)
+        operation_rows, numbers = bind_operations(operations, Util.toolControllerForOp, entries, originals)
         job.PostProcessorArgs = "--no-show-editor --no-header --precision 6 --no-tlo"
         job.SplitOutput = False
         processor = PostProcessorFactory.get_post_processor(job, "linuxcnc")
@@ -182,14 +280,16 @@ def export_project(project, library_root, output):
             "project_sha256": before,
             "nc_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
             "operations": operation_rows,
-            "tool_numbers": sorted(controllers),
+            "tool_numbers": numbers,
             "exporter": "FreeCAD native LinuxCNC postprocessor",
             "coordinate_contract": "Millimetre tool-tip virtual machine; no tool-length compensation",
             "paths_recomputed": False,
             "safety_checked": False,
         }
     finally:
-        FreeCAD.closeDocument(document.Name)
+        if document is not None and document != source:
+            FreeCAD.closeDocument(document.Name)
+        FreeCAD.closeDocument(source.Name)
     if hashlib.sha256(project.read_bytes()).hexdigest() != before:
         raise RuntimeError("Read-only export changed the submitted project")
     output.with_suffix(output.suffix + ".json").write_text(json.dumps(report, indent=2) + "\n")

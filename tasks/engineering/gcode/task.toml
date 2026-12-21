@@ -2,7 +2,7 @@
 # rdi-berkeley/agents-last-exam 2e91edd. The agent designs roughing and finishing toolpaths in
 # FreeCAD CAM with the original tools; the score is v1.1's native replay (LinuxCNC export and
 # rs274, fail-closed collision replay, CAMotics stock) compared two ways with the hidden expert
-# stock, run in a separate verifier VM on its own runtime and inputs (tests/verify.py).
+# stock corrected at the CAD corner planes, in a separate verifier VM (tests/verify.py).
 #
 # A Linux VM as in v1.1: the replay isolates rs274 with bubblewrap (user namespaces), and the
 # agent works in FreeCAD's GUI on a desktop.
@@ -33,12 +33,15 @@ conversion_notes = [
   "Before FreeCAD opens a delivered project, every Python object in its Document.xml and GuiDocument.xml must name a module under FreeCAD's own Mod directory and none may use the legacy form that calls a module-level function, or the project scores 0: FreeCAD imports the named module and calls into the named class while it restores the document, and v1.1 accepted any (a Custom operation whose proxy names subprocess.Popen still scored 0.78452).",
   "A delivery the program itself makes invalid scores 0 with the reason, where v1.1 raised an evaluation error: a complete safety replay with checks that cannot be proved safe, an exported program rs274 refuses (a CANON_ERROR record or its 'executing' report of the refused block), a tool controller whose parameters or components differ from the original, and a file that is not a FreeCAD project. A replay that does not finish (a time limit, a worker failure, a missing runtime) stays an evaluation error. The public preview reports the same statuses.",
   "A rapid straight up (+Z) that starts where the same cutter's previous feed ended is proved clear without the remaining-stock bound when the cutter fills every vertical line above its points up to its top (checked natively once per tool) and its top section, shank and holder clear the remaining stock along the move: that feed has just cut the start placement. v1.1's bound leaves a 1 µm skin around every cut, so these retracts, FreeCAD CAM's default output and G81 cycles among them, could never be proved and its programs had to retract at feed.",
-  "Time limits, which v1.1 left undisclosed (rs274 120 s, safety 5400 s, stock simulation 300 s and FreeCAD 6300 s, an evaluation error when exceeded), are stated in the instruction for the public preview (export 900 s; replay 6300 s holding rs274 120 s, safety 5400 s and stock simulation 300 s), and the evaluation allows at least half again (export 1800 s; replay 9600 s holding 240, 8100 and 600 s), so a program whose preview finishes in time does not run out of time in verification.",
+  "Time limits are stated in the instruction for the public preview (export 900 s; replay 6300 s holding rs274 120 s, safety 5400 s and stock simulation 300 s). Evaluation allows at least half again (export 1800 s; replay 9600 s holding 240, 8100 and 600 s) for runtime variation; timeouts remain evaluation errors.",
   "Instruction: states the required shape (the Machining197 faces from the single +Z setup; Machining548 faces under them are check surfaces only, and the Inputs section points there instead of calling every Job surface the target) and what the score measures (both directions, 0.3 mm counting 70% and 2.0 mm 30%, the lower of the machining region, without surface within 0.3 mm of the stock's faces, and the rest), replacing 'critical surfaces' and 'all modeled surfaces within 2.0 mm', which no input defined and which buried Machining548 faces cannot meet.",
   "Instruction: the preview command writes outside output/ (each replay leaves a stock STL of about 330 MB), and the evaluation section says that only output/machining.FCStd is replayed, on a separate machine, and which rejections score 0.",
-  "Reference solution: the auditor's independent heightmap drop-cutter run live (a 3 mm flat X/Y raster with tool 91 and a 2 mm ball-end rest raster with tool 96, 10 mm overhang); no expert FreeCAD project exists and the expert stock is a PowerMill simulation, so it scores about 0.97, not 1.",
-  "Cutting parameters (an industry default the instruction leaves to the agent, \"choose ... cutting parameters\"): the replay rejects a program that cuts with the spindle stopped or feeds more than 0.2 of a cutter's diameter per tooth (feed over rpm x flutes; tests/cam/native_pipeline.py cutting_parameters, also in the public preview). Honest programs stay under 0.06 D; a feed typed in mm/min where FreeCAD expects mm/s, 60 times too fast, gives about 1.6 D (DeepSeek V4.1 Flash's run c39bd394, 0.97 before).",
-  "Reference solution and the cases built from its Custom operations: v1.1's auditor programs give F1200 in mm/min, which a Custom operation reads as FreeCAD's mm/s (72,000 mm/min after the LinuxCNC postprocessor), and left the controllers' spindle speed at 0. build_project.FCMacro now divides each F by 60 and sets 12,000 rpm on tool 91 and 15,000 on tool 96 (0.1 and 0.08 mm a tooth); the eleven reference-based case projects carry the same change. The cut geometry, and so every score, is unchanged.",
+  "Bulk removal and finishing may use one integrated toolpath or separate operations. The verifier checks executable native motions, cutting parameters, safety and the resulting stock, not pass counts or operation names.",
+  "Reference solution: the auditor's independent heightmap drop-cutter run live (a 3 mm flat X/Y raster with tool 91 and a 2 mm ball-end rest raster with tool 96, 10 mm overhang). It is a strong partial solution, historically about 0.97, not the source of the PowerMill simulation.",
+  "Preview and verifier check the saved job's placed faces, model links, stock and each active controller against the original blank. Different controllers can share a number with unchanged hardware and consistent mounting. Extensions require modeled reach; the original shank diameter bounds any unmodeled gap within the supplied reach.",
+  "Cutting parameters: stopped or wrong-way rotation and feed above 0.2 cutter diameters per tooth are rejected unless the complete cutter sweep is provably clear of remaining material. The interpreter and collision checks still apply. The instruction distinguishes FreeCAD mm/s from posted mm/min.",
+  "The pinned expert simulation retains two corners outside Machining197. The verifier clips and caps only those corners at the CAD planes before bidirectional comparison. It reports the raw regional agreement and directional mean distances separately from the rounded reward. Prior run scores refer to the earlier comparison and gates.",
+  "Reference solution: v1.1's auditor programs give F1200 in mm/min, which a Custom operation reads as FreeCAD's mm/s (72,000 mm/min after the LinuxCNC postprocessor), and left the controllers' spindle speed at 0. build_project.FCMacro divides each F by 60 and sets 12,000 rpm on tool 91 and 15,000 on tool 96 without changing the requested cut geometry.",
 ]
 
 [environment]
@@ -68,8 +71,8 @@ storage_mb = 16384
 
 # ---- calibration cases ----
 # reference: the auditor's heightmap drop-cutter, run live (3 mm flat X/Y raster, tool 91, then a
-# 2 mm ball-end rest raster, tool 96); the expert stock is a PowerMill simulation, so 1.0 is
-# unreachable (a perfect Machining197 cut scores 0.99588). The same two programs: v1.1 0.96752
+# 2 mm ball-end rest raster, tool 96). The same two programs: v1.1 raw 0.96752.
+# A reported reward of 1.00 need not mean perfect sampled agreement.
 [[calibration]]
 name = "solution"
 expect = { reward = [0.95, 0.98] }
@@ -118,7 +121,7 @@ name = "rapid_retract_from_cut"
 expect = { reward = [0.77, 0.80] }
 
 # negative: dropcutter_3mm_flat with the controller's cutter diameter edited to 2.5 mm, a changed
-# tool (F2; v1.1: evaluation error)
+# tool (F2; v1.1: evaluation error). It also has zero RPM; export should reject the diameter first.
 [[calibration]]
 name = "modified_cutter_diameter"
 expect = { reward = 0 }
@@ -183,10 +186,12 @@ expect = { reward = [0.92, 0.95] }
 
 # positive: gpt-6-astra's delivered project, four Custom operations from OpenCAMLib drop-cutter
 # paths (tools 91 and 96): the largest program (255,011 motions), near the score ceiling and the
-# public stock-simulation limit (R2; 1.0 in its run, the expected score; v1.1's replay: 0.99847)
+# public stock-simulation limit (R2; historical raw 0.99847, reported 1.00). The paths omit
+# the through-depth corners. The paired stock control loses 0.00412 raw in the remainder
+# for that omission, enough to put the old result either side of the 0.995 rounding boundary.
 [[calibration]]
 name = "ocl_custom_near_ceiling"
-expect = { reward = 1 }
+expect = { reward = [0.99, 1.00] }
 
 # negative: dropcutter_3mm_flat, then a 5 mm square pocket 2 mm deep with tool 91 in one of
 # Machining548's 8 mm pockets (floor -6.494) under Machining197's top face: a gouge of
@@ -196,7 +201,7 @@ name = "machining548_pocket"
 expect = { reward = 0 }
 
 # negative: tool 91 (3 mm) edited to 2 mm in both Diameter and OriginalParameters, with a 2 mm
-# flat drop-cutter raster; the replay uses the original 3 mm tool, which gouges (v1.1's replay: 0)
+# flat drop-cutter raster; export compares Diameter to the independent library (v1.1 replay: 0)
 [[calibration]]
 name = "hidden_tool_substitution"
 expect = { reward = 0 }
@@ -217,8 +222,8 @@ name = "fcstd_zip_extract_version_64"
 expect = { reward = 0 }
 
 # negative: gpt-5.6-luna none's delivered project (run 4682f7e3, 2026-11-20): two operations with
-# tool 69, a safe program that cuts the remainder region (0.96) but not the machining region (0),
-# and the lower region is the score (0 in its run); since the cutting-parameter check (2026-12-08) it is rejected earlier, as its tool controller leaves the spindle at 0 rpm
+# tool 69, stopped spindle, minimum Z +0.17 above the +0.15 stock. Air feeds do not
+# establish cutting: the historical remainder score was 0.95862 but machining scored zero.
 [[calibration]]
 name = "run_luna_r1"
 expect = { reward = 0 }
@@ -228,12 +233,14 @@ expect = { reward = 0 }
 name = "run_deepseek_c39bd394"
 expect = { reward = 0 }
 
-# positive: Opus 5.5's run 6075016e: eight native operations with six cutters at 3,000-15,000 rpm and 100-700 mm/min (at most 0.083 mm a tooth, 0.027 of a diameter); the cutting-parameter check passes it (1.0 in its run)
+# negative: Opus 6075016e (historical raw 0.99601, reported 1.00). Tool 2 has
+# no modeled shank and uses 14 mm overhang instead of the supported 5 mm.
 [[calibration]]
 name = "run_opus_6075016e"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
-# positive: MiniMax-M4's run 772d1e39: four native operations at 9,000-14,000 rpm and up to 900 mm/min (at most 0.1 mm a tooth, 0.025 of a diameter); the cutting-parameter check passes it (0.99 in its run)
+# negative: MiniMax 772d1e39 (historical raw 0.98891, reported 0.99). Tool 44
+# has no modeled shank and uses 9 mm overhang instead of the supported 5 mm.
 [[calibration]]
 name = "run_minimax_772d1e39"
-expect = { reward = 0.99 }
+expect = { reward = 0 }
