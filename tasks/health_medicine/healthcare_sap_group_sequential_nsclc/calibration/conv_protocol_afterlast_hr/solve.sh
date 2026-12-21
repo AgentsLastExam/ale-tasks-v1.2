@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+output=/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output
+printf '\nFrom the task folder regenerate the tables and figures with `SAP_EVENT_BASIS=protocol_target SAP_FOLLOW_UP=after_last_enrolment SAP_CP=design_hr Rscript output/analysis.R`.\n' >> "$output/SAP.md"
