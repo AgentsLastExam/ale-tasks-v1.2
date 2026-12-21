@@ -214,10 +214,15 @@ def main() -> None:
         return
     for name, ok in review.checks.items():
         points[name] = 0.10 if ok else 0.0
+    branches = review.load.names
     result["netlist"] = {
         "module": review.module.element.name if review.module else None,
         "vin_net": review.module.vin if review.module else None,
-        "load": review.load.name if review.load else None,
+        "load": branches[0] if len(branches) == 1 else None,
+        "load_branches": branches,
+        "load_ohms": finite(review.load.ohms),
+        "feedback_ohms": finite(review.feedback.ohms),
+        "capacitances_f": review.capacitances,
         "violations": review.violations,
         "tran": {k: finite(v) for k, v in review.tran.items()},
         "text": netfile.read_bytes()[:20000].decode("utf-8", errors="replace"),
@@ -225,10 +230,8 @@ def main() -> None:
 
     # ---- simulation ----
     if not review.violations:
-        nets = {n for e in net.elements for n in e.nodes}
-        saves = (["V(out)"] if "out" in nets else []) + [f"I({r.name})" for r in review.out_resistors]
         simfile = work / "sim.net"
-        text, meters = scoring.simulation_netlist(net, review.module, saves)
+        text, meters = scoring.simulation_netlist(net, review.module, review.load)
         simfile.write_bytes(text.encode("utf-8"))
         started = time.monotonic()
         run = run_limited(runner, work, LTSPICE, f"-b {simfile}", SIM_TIMEOUT)
@@ -252,8 +255,7 @@ def main() -> None:
                 try:
                     traces = scoring.parse_raw(raw.read_bytes())
                     simulated = True
-                    measured = scoring.measure(traces, review.load.name if review.load else None,
-                                               meters, [r.name for r in review.out_resistors])
+                    measured = scoring.measure(traces, meters, branches)
                 except (ValueError, KeyError, IndexError) as error:
                     result["simulation"]["raw_error"] = str(error)
         delivers, why = scoring.module_delivers(measured)
