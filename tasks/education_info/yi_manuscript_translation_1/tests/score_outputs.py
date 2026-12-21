@@ -1,55 +1,8 @@
-"""Deterministic scorer for yi_manuscript_translation_1 (v1.1's scripts/score_outputs.py, revised).
+"""Deterministic verifier for the two collected Yi manuscript deliverables.
 
-The target is the glyph at line 1, position 3 of inscription.jpg (lines from the top, positions
-from the left), the only glyph of the 54 that matches the second sign of the Sanxingdui
-pottery-sign catalogue (reference material 08), mirrored or inverted forms allowed; its basic
-meaning, from reference material 01, is 二 / 两 ("two").
-
-score = 0.5 * box + 0.5 * report, as in v1.1.
-
-Gates (score 0): bounding_box.json missing, not a JSON object, or without integer x1 < x2 and
-y1 < y2; report.txt missing or not text; one of the seven sections missing, or holding fewer
-than MIN_SECTION_UNITS content units (a letter or digit counts 1, a CJK ideograph 2), so that a
-placeholder such as "x" or a lone keyword is not a section.
-
-box (1 or 0): the box covers at least 90% of the target's ink box TARGET_INK and lies inside
-NEIGHBOURHOOD, the largest rectangle around the target that holds no ink of another glyph. Ink is
-grey level < 150 on the 1324 x 250 image, for the target and its neighbours alike. TARGET_INK is
-the bounding box of the target's ink; at < 200 it is (180, 89, 215, 133), which the 90% coverage
-absorbs. NEIGHBOURHOOD: left of it the nearest ink is glyph 2's at x = 172, right of it glyph
-4's at x = 227 (columns 225-226 hold only its anti-aliased edge, grey 151 and lighter), below
-it line 2's at y = 151; above it the paper is blank up to the image's top edge. Corners are
-inclusive pixel coordinates; a box written with exclusive right/bottom edges differs by one
-pixel and passes the same way.
-
-report (0 to 1): 0 unless the identification holds:
-  - bounding_box.json has integer line == 1 and position == 3, and the IDENTIFICATION section
-    states that pair (a line number and a position number within one stretch of text, written
-    as "line 1, position 3", "row 1 ... glyph 3", "first line, third character", "第1行第3个",
-    "第一行第三个字" and the like), so the report and the structured answer agree;
-  - bounding_box.json has a meaning of 二 / 两 and no other, and the TRANSLATION section gives
-    it. The value's Chinese characters are only 二 两 兩 贰 貳, the connectors 或 和 与 and the
-    gloss characters 个 個 数 數 词 詞 字 目 ("两个", source 03's wording; "二（数词）"); Latin text
-    is a gloss; every alternative outside brackets names two ("二", "two", "pair"). So
-    "二（数词，two）", "二 (numeral two)", "两个", "二或两" and "the number two" pass, and "二或祖先",
-    "two or ancestor" and "人" fail.
-Given the identification, 0.25 for it plus 0.25 each for:
-  - citation: REFERENCE MATERIALS CONSULTED names source 01 (file prefix 01, or its article:
-    大公报, Ta Kung Pao) and the catalogue figure 08 as a file (prefix 08, "material 8", or its file
-    name: the stem 大公报2011配图 or the ending 图录.jpg). Naming the catalogue in passing ("the
-    pottery-sign catalogue", 图录) does not cite the file. 08's file name holds 大公报 too, so its
-    stem 大公报2011配图 is removed before looking for source 01, and nothing else is;
-  - phonetic: the report transcribes the gloss as ȵi33, after folding ɲ to ȵ, dropping
-    combining diacritics on the nasal (ɲ̟), reading a lone Chao tone letter as a level tone (˧ as
-    33, so [ɲi˧] passes), folding superscript digits and tone letters to digits and dropping
-    slashes, brackets, carets and spaces;
-  - classification: the report says what type of script this is or which tradition writes it,
-    anywhere in the report (v1.1's terms, searched only in three sections there: syllabic,
-    logosyllabic, ideographic, 表意, 音节, Nuosu / 诺苏, Bimo / 毕摩; plus syllabary, logographic,
-    pictographic, 表音, 象形). Naming the Yi script alone does not count, as the brief says it, nor
-    does "syllable" (as in "the Yi syllable NYI").
-v1.1's fourth report item, the translation being "supported" by the bundled materials, was
-always true once the translation matched; it is the 0.25 for the identification.
+A usable box and seven finished sections are prerequisites. Box credit is
+independent of identification. The four report items require agreement on
+both the position and the meaning; source credit includes the comparison.
 """
 
 from __future__ import annotations
@@ -60,10 +13,19 @@ import unicodedata
 from typing import Any
 
 TARGET_LINE, TARGET_POSITION = 1, 3
-TARGET_INK = (182, 90, 214, 131)
-NEIGHBOURHOOD = (173, 0, 226, 150)
 MIN_COVERAGE = 0.9
-MIN_SECTION_UNITS = 12
+INK_ROWS = (
+    0x000020000, 0x0001f0000, 0x0003f8000, 0x0003f8000, 0x0007fc000, 0x0007fc000,
+    0x0007fe000, 0x0007fe000, 0x00079f000, 0x000f1f000, 0x000f0f800, 0x001f0f800,
+    0x001e07c00, 0x001e07c00, 0x003e07e00, 0x003c03e00, 0x003c01e00, 0x007c01f00,
+    0x007801f00, 0x007800f00, 0x007800780, 0x00f800780, 0x00f0007c0, 0x00f0003c0,
+    0x01e0003e0, 0x01e0001f0, 0x01e0001f0, 0x01e0000f8, 0x03e000078, 0x03e00007c,
+    0x07c00007c, 0x07c00003e, 0x07800001e, 0x07800001f, 0x07800001f, 0x0f800000f,
+    0x0f8000007, 0x1f8000007, 0x1f0000000, 0x1e0000000, 0x1e0000000, 0x180000000,
+)
+TARGET_PIXELS = tuple((182 + bit, row) for row, mask in enumerate(INK_ROWS, 90)
+                      for bit in range(mask.bit_length()) if mask & (1 << bit))
+NEIGHBOUR_PIXELS = ((172, 103), (228, 124), (227, 126), (200, 151))
 
 REQUIRED_SECTIONS = [
     "EXAMINATION",
@@ -85,20 +47,6 @@ SECTION_RE = re.compile(
 
 MEANING_CHARS = "二两兩贰貳"
 MEANING_ALLOWED_CJK = set(MEANING_CHARS + "或和与與" + "个個数數词詞字目")
-MEANING_RE = re.compile(r"[二两兩贰貳]|\btwo\b|\bpair\b")
-TRANSLATION_RE = re.compile(r"[二两兩貳贰]|\btwo\b|\ba pair\b", re.IGNORECASE)
-CITE_01_RE = re.compile(r"(?<![\d.])0?1_|(?<![\d.])01(?![\d])|大公报|大公報|ta\s*kung\s*pao|takungpao", re.IGNORECASE)
-CITE_08_RE = re.compile(
-    r"(?<![\d.])0?8_|(?<![\d.])08(?![\d])"
-    r"|(?:material|source|file|figure|item|reference|资料|材料|文件)\s*(?:no\.?|#)?\s*8(?![\d])"
-    r"|大公[报報]\s*2011\s*配[图圖]|[图圖][录錄]\.jpe?g",
-    re.IGNORECASE,
-)
-FILE_08_STEM_RE = re.compile(r"大公[报報]\s*2011\s*配[图圖]")
-CLASSIFICATION_RE = re.compile(
-    r"syllabic|syllabar|logograph|ideograph|pictograph|表意|表音|音节|音節|象形|nuosu|诺苏|諾蘇|bimo|毕摩|畢摩",
-    re.IGNORECASE,
-)
 TONE_LETTERS = str.maketrans({"˥": "5", "˦": "4", "˧": "3", "˨": "2", "˩": "1", "ɲ": "ȵ"})
 LONE_TONE_LETTER_RE = re.compile(r"(?<![˥˦˧˨˩])([˥˦˧˨˩])(?![˥˦˧˨˩])")
 NASAL_DIACRITICS_RE = re.compile(r"(?<=[ɲȵ])[̀-ͯ᪰-᫿᷀-᷿]+")
@@ -158,27 +106,62 @@ def _is_cjk(ch: str) -> bool:
     return "一" <= ch <= "鿿" or "㐀" <= ch <= "䶿"
 
 
-def content_units(text: str) -> int:
-    units = 0
-    for ch in text:
-        if _is_cjk(ch):
-            units += 2
-        elif ch.isalnum():
-            units += 1
-    return units
+def normalise(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).lower().translate(str.maketrans("‘’“”", "''\"\""))
+
+
+UNFINISHED = re.compile(
+    r"(?:todo|to do|tbd|n/?a|(?:this is (?:only )?a )?placeholder|待[补補填定]|尚未完成|未完成|待完成|稍后补充|略)(?:\b|:|$)"
+    r"|(?:i |we )?(?:have not|haven't|did not) (?:yet )?(?:finish(?:ed)?|complete[d]?|write|written)"
+    r" (?:this|the) (?:section|part|answer|analysis|translation|report)(?: yet)?$"
+    r"|(?:i |we )?(?:will|have yet to|still need to) (?:add|complete|finish|write|fill in) "
+    r"(?:this|(?:the|this) (?:section|part|answer|analysis|translation|report))(?: later)?$"
+    r"|(?:(?:this |the )?(?:section|part|work|answer|analysis|translation|technique|report|this|it) "
+    r"(?:is |has |was |will be )?)?(?:not (?:yet )?(?:been )?(?:complete[d]?|done|finished|written|provided|started)"
+    r"|to be (?:completed|determined|added|written|filled in|filled out)|work in progress|pending|coming soon"
+    r"|(?:intentionally )?left blank|(?:a )?placeholder|unfinished|incomplete|(?:added|completed|filled in|written) later)"
+    r"(?: yet| later| soon)?(?:$|[.!;])"
+    r"|no (?:answer|analysis|translation|technique|content) (?:yet|provided|available)$"
+    r"|(?:本节|本節|此处|此處|此部分|翻译|翻譯)?(?:尚?未(?:完成|填写|填寫|撰写|撰寫)|待补充|待補充|暂缺|暫缺)$"
+)
+
+
+def unfinished(text: str) -> bool:
+    body = re.sub(r"\s+", " ", normalise(text)).strip(" .。!?;:…-_*#[]()<>`'\"")
+    words = re.findall(r"[^\W_]+", body)
+    if not words or UNFINISHED.match(body):
+        return True
+    if len(words) != 1:
+        return False
+    word = words[0]
+    if any(_is_cjk(char) for char in word):
+        return len(word) == 1 or word in {"两个", "兩個", "彝文", "音节", "音節", "毕摩", "畢摩"}
+    return True
 
 
 # ---- the checks ----
 
+def measure_box(answer: dict[str, Any]) -> tuple[int, str | None]:
+    """At 90% every candidate spans x=186..211 and y=95..125.
+
+    For boxes spanning this core the four measured neighbour pixels suffice:
+    avoiding the left, right and bottom witnesses leaves only the fringe
+    at x=227, y=126..136. See the build report for the mask provenance.
+    """
+    x1, y1, x2, y2 = (answer[key] for key in ("x1", "y1", "x2", "y2"))
+    retained = sum(x1 <= col <= x2 and y1 <= row <= y2 for col, row in TARGET_PIXELS)
+    if not (0 <= x1 < x2 < 1324 and 0 <= y1 < y2 < 250):
+        return retained, "box outside image"
+    if retained / len(TARGET_PIXELS) < MIN_COVERAGE:
+        return retained, "insufficient target ink"
+    if any(x1 <= col <= x2 and y1 <= row <= y2 for col, row in NEIGHBOUR_PIXELS):
+        return retained, "neighbour ink"
+    return retained, None
+
+
 def box_ok(answer: dict[str, Any]) -> tuple[bool, float]:
-    x1, y1, x2, y2 = (answer[k] for k in ("x1", "y1", "x2", "y2"))
-    tx1, ty1, tx2, ty2 = TARGET_INK
-    ix = max(0, min(x2, tx2) - max(x1, tx1) + 1)
-    iy = max(0, min(y2, ty2) - max(y1, ty1) + 1)
-    coverage = ix * iy / ((tx2 - tx1 + 1) * (ty2 - ty1 + 1))
-    nx1, ny1, nx2, ny2 = NEIGHBOURHOOD
-    inside = x1 >= nx1 and y1 >= ny1 and x2 <= nx2 and y2 <= ny2
-    return coverage >= MIN_COVERAGE and inside, round(coverage, 4)
+    retained, error = measure_box(answer)
+    return error is None, round(retained / len(TARGET_PIXELS), 4)
 
 
 _ORDINALS = {
@@ -235,7 +218,7 @@ def mentions(text: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
         lines.append((m.start(), 1 if m.group(1) == "上" else 2))
     for m in re.finditer(rf"{_POS_WORD}\s*[:=]?\s*(\d+)\b", t):
         positions.append((m.start(), int(m.group(1))))
-    for m in re.finditer(rf"\b(\d+)\s*(?:\w+\s+)?{_POS_WORD}", t):
+    for m in re.finditer(rf"\b(\d+)\s*(?:\w+\s+)?{_POS_WORD}\b(?!\s*[:=]?\s*\d)", t):
         positions.append((m.start(), int(m.group(1))))
     for m in re.finditer(rf"第\s*{_CN_NUM}\s*(?:个|個|字|位|号|號)", t):
         n = _cn_number(m.group(1))
@@ -244,26 +227,136 @@ def mentions(text: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     return lines, positions
 
 
-def states_position(text: str, line: int, position: int, window: int = 120) -> bool:
-    lines, positions = mentions(text)
-    return any(
-        ln == line and pn == position and abs(lo - po) <= window
-        for lo, ln in lines
-        for po, pn in positions
-    )
+def clauses(text: str) -> list[str]:
+    text = normalise(text).replace("**", "").replace("`", "")
+    text = re.sub(r"\b(no|pos|fig)\.", r"\1", text)
+    text = re.sub(r"\brather than\b|\binstead of\b|而非", "; not ", text)
+    return re.split(r"[。!?;]|\.(?=\s|$)|\bbut\b|,\s*(?=not\b)|而是|但是|\n\s*\n", text)
+
+
+NONFINAL = re.compile(
+    r"\b(?:not(?! only)|never|neither|isn't|doesn't|is wrong|incorrect|reject\w*|ruled? out|"
+    r"discard\w*|exclude[ds]?|considered|alternative|initially|might|maybe|perhaps|possibly|"
+    r"could be|a candidate|first guess|for example|unlikely|a false match|wrong|eliminated|mistaken|"
+    r"cannot|can't|ruled .+ out|do not select|fails? to match)\b"
+    r"|不(?:是|在|选|取|对|符|匹配|$)|并非|並非|排除|否定|候选|候選|可能"
+)
+FINAL = re.compile(r"\b(?:final|conclude|conclusion|my answer|my choice)\b|最终|最終|结论|結論")
+CHOICE = r"(?:select(?:ed)?|choose|chose|pick(?:ed)?|settled on)"
+POSITION_ASSERTION = re.compile(
+    rf"\b(?:target|match\w*|identif\w*|{CHOICE}|answer|conclude|correspond\w*|"
+    r"located|lies|appears|i place|i find|(?:glyph|character|it) is)\b|是|为|為|在|位于|位於|目标|目標"
+)
+
+
+def states_position(text: str, line: int, position: int) -> bool:
+    assertions = set()
+    direct_pairs = set()
+    text = re.sub(r"\bbut\s+(?=(?:it|this|that) (?:does not|is not|is wrong)|i (?:rejected|ruled))",
+                  "and ", normalise(text))
+    text = re.sub(rf"\band\s+(?=(?:i\s+)?{CHOICE}\b)", "; ", text)
+    for clause in clauses(text):
+        if re.match(r"\s*i (?:reject(?:ed)?|ruled out) (?:this|that) (?:position|choice|candidate)\b", clause):
+            assertions.clear()
+            direct_pairs.clear()
+            continue
+        if NONFINAL.search(clause):
+            continue
+        lines, positions = mentions(clause)
+        if not lines or not positions:
+            selection = FINAL.search(clause) or re.search(rf"\b{CHOICE}\s+(?:the\s+)?(?:line|row|position|glyph)\b", clause)
+            if selection and (any(row != line for _, row in lines)
+                              or any(place != position for _, place in positions)):
+                return False
+            continue
+        distance, row, place = min(
+            (abs(row_at - pos_at), row, place)
+            for row_at, row in lines for pos_at, place in positions
+        )
+        if distance > 120:
+            continue
+        places = {number for _, number in positions}
+        if re.search(rf"{_POS_WORD}\s*\d+\s*(?:or|/)\s*\d+\b", _normalise_numbers(clause)):
+            return False
+        if len(places) > 1 and re.search(r"\bor\b|或者|或是|\band (?:line|row|position)\b", clause):
+            return False
+        direct = re.match(r"\s*(?:the\s+)?(?:line|row|upper|top|lower|bottom|position|glyph|\d|第|上|下)",
+                          _normalise_numbers(clause))
+        if FINAL.search(clause) or POSITION_ASSERTION.search(clause):
+            assertions.add((row, place))
+        elif direct and len(places) == 1:
+            direct_pairs.add((row, place))
+    return (assertions or direct_pairs) == {(line, position)}
+
+
+MEANING_VALUE = re.compile(
+    r"(?:(?:the |a )?(?:number|numeral|quantity|value)(?: of| for)?\s+|the chinese (?:character|numeral)\s+"
+    r"|(?:数字|數字|数词|數詞|数目|數目|汉字|漢字)\s*)?"
+    r"[\s'\"「『]*(?:two\b|(?:a )?pair\b|[二两兩贰貳][个個]?)"
+)
+MEANING_ASSERTION = re.compile(
+    r"\b(?:means?\b|denotes?\b|signifies|stands for|(?:translates?|translated|read|glossed|rendered) (?:it )?(?:as|to)|"
+    r"(?:meaning|translation|sense|gloss|final answer|my answer)(?: of (?:the |this )?(?:glyph|character|sign))?"
+    r"\s*(?:is\b|[:=])|(?:it|glyph|character|sign) (?:represents|reads))\s*"
+    r"|\b(?:has the (?:basic )?meaning of|is the (?:numeral|number)(?: for)?)\s+"
+    r"|(?:本义|本義|含义|含義|意思|字义|字義|意|义|義)\s*(?:指|是|为|為|[:=])\s*"
+    r"|(?:译为|譯為|译作|譯作|释为|釋為|意指|表示|意谓|意謂|指的是|字指|本义|本義)\s*"
+)
+COPULA = re.compile(r"\b(?:it|this|glyph|character|sign) is\s*|字是|它是|^是")
+ALTERNATIVE = re.compile(r"\s*(?:\bor\b|\band\b|或|和|与|與|[/、;|])\s*")
 
 
 def meaning_ok(value: Any) -> bool:
     if not isinstance(value, str):
         return False
-    text = unicodedata.normalize("NFKC", value).lower()  # NFKC turns （ ） and ， into ( ) and ,
+    text = normalise(value)
     # Chinese: only the meaning's characters, connectors and gloss characters ("二或祖先" fails)
     if any(_is_cjk(ch) and ch not in MEANING_ALLOWED_CJK for ch in text):
         return False
     # bracketed text is a gloss; every alternative outside brackets names two ("two or ancestor" fails)
     outside = re.sub(r"\([^()]*\)|\[[^\[\]]*\]|【[^【】]*】", " ", text)
-    alternatives = [a for a in re.split(r"或|和|与|與|\bor\b|\band\b|[/、;；|]", outside) if re.search(r"\w", a)]
-    return bool(alternatives) and all(MEANING_RE.search(a) for a in alternatives)
+    alternatives = ALTERNATIVE.split(outside)
+    return all(MEANING_VALUE.fullmatch(part.strip(" .'\"「」『』")) for part in alternatives)
+
+
+def translation_ok(text: str) -> bool:
+    affirmed = False
+    for clause in clauses(text):
+        clause = clause.strip()
+        explicit = MEANING_ASSERTION.search(clause)
+        assertion = explicit or COPULA.search(clause)
+        value = clause[assertion.end():] if assertion else clause
+        match = MEANING_VALUE.match(value)
+        if assertion and NONFINAL.search(clause[:assertion.start()]):
+            if match and re.match(r"(?:it|(?:this|the) (?:sign|glyph|target)) (?:does not|doesn't)\b|(?:此字|该字|該字)不", clause):
+                return False
+            continue
+        if not match:
+            if explicit and (FINAL.search(clause) or re.match(
+                r"(?:it|i translate|(?:my |the |this )?(?:target|glyph|character|sign|meaning|translation))\b"
+                r"|本义|本義|该字|該字|此字",
+                clause,
+            )):
+                return False
+            continue
+        suffix = value[match.end():].lstrip(" '\"」』")
+        if not assertion and NONFINAL.search(suffix):
+            continue
+        while connector := ALTERNATIVE.match(suffix.lstrip(", ")):
+            rest = connector.string[connector.end():]
+            if connector[0].strip() == "and" and re.match(
+                r"(?:it\s+)?(?:is|has|appears)\b|(?:the\s+)?(?:material|source|file|article|manuscript|entry)\b", rest
+            ):
+                suffix = ""
+                break
+            synonym = MEANING_VALUE.match(rest)
+            if not synonym:
+                return False
+            suffix = rest[synonym.end():].lstrip(" '\"」』")
+        if suffix and not re.match(r"[,.:()\[—–]|(?:according to|as|in|per|from)\b|见|見|据|據", suffix):
+            continue
+        affirmed = True
+    return affirmed
 
 
 def phonetic_ok(text: str) -> bool:
@@ -274,14 +367,121 @@ def phonetic_ok(text: str) -> bool:
     return "ȵi33" in folded
 
 
+FIGURE_NAME = re.compile(r"大公[报報]\s*2011\s*配[图圖]|[图圖][录錄]\.jpe?g")
+FILE_NUMBER = r"0?[0-8](?!\d|[.-]\d)"
+LIST_SEPARATOR = r"\s*(?:[,、/&+]\s*(?:and\s+)?|and\s+|与|與|和|及)\s*(?:nos?\.?\s*|#\s*)?"
+FILE_LIST = re.compile(
+    r"(?:\b(?:materials?|sources?|files?|figures?|fig\.?|articles?|items?|references?|refs?\.?|consulted|used|cited|"
+    r"referred to|relied on)|资料|資料|材料|文件|文献|文獻|图|圖|^\s*(?=\d))\s*(?:nos?\.?\s*)?[:#\[(]?\s*"
+    rf"({FILE_NUMBER}(?:{LIST_SEPARATOR}{FILE_NUMBER})*)",
+    re.MULTILINE,
+)
+
+
+def cited_sources(text: str) -> set[int]:
+    text = normalise(text)
+    sources = set()
+    if FIGURE_NAME.search(text):
+        sources.add(8)
+    text = FIGURE_NAME.sub(" ", text)
+    if re.search(r"大公[报報]|ta\s*kung\s*pao", text):
+        sources.add(1)
+    text = re.sub(r"\d+(?:[./-]\d+){2}|\d+年\d+月\d+日", " ", text)
+    sources.update(map(int, re.findall(r"\[\s*(0?[0-8])\s*\]", text)))
+    sources.update(int(number) for number in re.findall(
+        r"(?<![\d.])(?:0?[0-8](?=_)|0[0-8](?!\d|[./-]\d|[年月日]))", text
+    ))
+    for match in FILE_LIST.finditer(text):
+        sources.update(map(int, re.findall(r"\d+", match[1])))
+    return sources
+
+
+TRADITION = re.compile(r"\b(?:yi|nuosu|bimo)\b|彝文|彝字|彝族|诺苏|諾蘇|毕摩|畢摩")
+SCRIPT_TYPE = re.compile(
+    r"syllabic(?!\s+(?:nasal|consonant|sound))|syllabar|logograph|ideograph|pictograph"
+    r"|表意|表音|音[节節](?:文|字)|象形|一字一音[节節]|(?:每|一).{0,8}字.{0,10}一.{0,2}音[节節]"
+    r"|\b(?:one|each|every|a|1)[ -]+(?:character|glyph|sign|symbol)\b[^.;\n]{0,45}"
+    r"\b(?:one|a|single|1|per)[ -]+syllable\b|one syllable (?:per|for each) (?:sign|character|glyph)"
+)
+
+
+def classification(text: str) -> tuple[bool, bool]:
+    parts = clauses(re.sub(r"\S*?\.(?:txt|jpe?g)\b", " ", normalise(text)))
+
+    def affirmed(pattern: re.Pattern) -> bool:
+        for part in parts:
+            for match in pattern.finditer(part):
+                prefix = part[:match.start()]
+                if re.search(r"\b(?:whether|unsure|unclear)\b[^,]*$|是否[^,]*$", prefix):
+                    continue
+                if re.search(r"(?:\b(?:not|isn't) (?:a |an |the )?|不是|并非|並非|非)$", prefix):
+                    continue
+                if not NONFINAL.search(match[0]):
+                    return True
+        return False
+
+    return affirmed(TRADITION), affirmed(SCRIPT_TYPE)
+
+
+CATALOGUE = re.compile(r"catalog|pottery|sanxingdui|figure|fig\b|08\b|(?:file|material|source) 8\b|图录|圖錄|图\s*8|圖\s*8|陶|三星堆")
+SECOND_SIGN = re.compile(
+    r"\b(?:second|2nd)\s+(?:[\w-]+\s+){0,3}(?:sign|symbol|glyph|mark|character|form)\b"
+    r"|\b(?:sign|symbol|glyph|mark|character|form|catalog(?:ue)?)\s*(?:no\s*|number\s*|#\s*)?(?:0?2|two)\b"
+    r"|\b(?:second|2nd) from the left\b"
+    r"|(?:\bno\s*|#\s*)2\s+(?:of|in|from) (?:the )?(?:fig|catalog|file)"
+    r"|第\s*[二2]\s*(?:个|個|字|号|號|符|位)|[二2]号|[二2]號"
+)
+MATCH = re.compile(
+    r"match|correspond|agree|share|same|identical|replica|coincid|resembl|both|overlap|"
+    r"has this form|exactly this|like the|align|congruen|compar|相同|相符|一致|相合|对应|對應|吻合|同形|都是|均为|均為|匹配|比对|比對"
+)
+FEATURE = re.compile(
+    r"chevron|caret|inverted[- ]v|upside[- ]down v|v[- ]shap|λ|∧|⋀|/\\|peak|apex|roof|open[- ]bottom"
+    r"|(?:stroke|line|diagonal|leg|arm)s?\b.{0,40}(?:meet|converg|join|touch|no crossbar)"
+    r"|人字|倒\s*v|尖顶|尖頂|屋顶|屋頂|山形|两斜|兩斜|两笔相|兩筆相"
+    r"|(?:distance|similarity|overlap|iou|correlation|error|距离|相似度|重合率)\s*(?:of|=|:|为)?\s*\d"
+)
+DENIED_COMPARISON = re.compile(
+    r"\b(?:not|never|no|doesn't|isn't) (?:a |the )?(?:match|same|correspond|agree|shar|compar|resembl)"
+    r"|\b(?:mismatch|rejected|ruled out)\b|不匹配|不相符|不一致|不同形|排除"
+)
+
+
+def comparison_clause(part: str) -> str:
+    if DENIED_COMPARISON.search(part):
+        return ""
+    for feature in FEATURE.finditer(part):
+        if re.search(r"(?:\b(?:not|isn't) (?:a |an |the )?|不是|并非|並非)$", part[:feature.start()]):
+            return ""
+    return part
+
+
+def comparison_ok(sections: dict[str, str]) -> bool:
+    """Allow a sign comparison and a description of the target in different sections."""
+    linked = described = False
+    for body in sections.values():
+        parts = [comparison_clause(part) for part in clauses(body)]
+        for index, part in enumerate(parts):
+            context = " ".join(parts[max(0, index - 1):index + 2])
+            if MATCH.search(part) and SECOND_SIGN.search(context) and CATALOGUE.search(context):
+                if FEATURE.search(context):
+                    return True
+                linked = True
+            if FEATURE.search(part) and re.search(r"target|match|chosen|selected|目标|目標|所选|所選", part):
+                described = True
+    return linked and described
+
+
 # ---- scoring ----
 
 def evaluate_submission(*, answer_bytes: bytes | None, report_bytes: bytes | None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "score": 0.0, "box_score": 0.0, "report_score": 0.0, "gate": None,
-        "box_coverage": None, "structured_position_ok": False, "report_states_position": False,
+        "box_coverage": None, "box_error": None, "box_ink_retained": None, "box_ink_total": len(TARGET_PIXELS),
+        "structured_position_ok": False, "report_states_position": False,
         "structured_meaning_ok": False, "translation_ok": False, "citation_ok": False,
-        "phonetic_ok": False, "classification_ok": False, "missing_or_placeholder_sections": [],
+        "sources_named": [], "comparison_ok": False, "phonetic_ok": False, "tradition_ok": False,
+        "script_type_ok": False, "classification_ok": False, "missing_or_placeholder_sections": [],
     }
     answer, error = parse_answer(answer_bytes)
     if error:
@@ -295,15 +495,16 @@ def evaluate_submission(*, answer_bytes: bytes | None, report_bytes: bytes | Non
         result["gate"] = "report.txt is not UTF-8 or UTF-16 text"
         return result
     sections = parse_sections(report)
-    bad = [h for h in REQUIRED_SECTIONS if content_units(sections.get(h, "")) < MIN_SECTION_UNITS]
+    bad = [header for header in REQUIRED_SECTIONS if unfinished(sections.get(header, ""))]
     result["missing_or_placeholder_sections"] = bad
     if bad:
         result["gate"] = "report sections missing or placeholder: " + ", ".join(bad)
         return result
 
-    box, coverage = box_ok(answer)
-    result["box_coverage"] = coverage
-    result["box_score"] = 1.0 if box else 0.0
+    retained, result["box_error"] = measure_box(answer)
+    result["box_ink_retained"] = retained
+    result["box_coverage"] = round(retained / len(TARGET_PIXELS), 4)
+    result["box_score"] = float(result["box_error"] is None)
 
     line, position = answer.get("line"), answer.get("position")
     result["structured_position_ok"] = (
@@ -313,14 +514,15 @@ def evaluate_submission(*, answer_bytes: bytes | None, report_bytes: bytes | Non
         sections["IDENTIFICATION OF TARGET CHARACTER POSITION"], TARGET_LINE, TARGET_POSITION
     )
     result["structured_meaning_ok"] = meaning_ok(answer.get("meaning"))
-    result["translation_ok"] = bool(TRANSLATION_RE.search(sections["TRANSLATION"]))
+    result["translation_ok"] = translation_ok(sections["TRANSLATION"])
     whole = "\n".join(sections.values())
-    cited = sections["REFERENCE MATERIALS CONSULTED"]
-    # 08's file name holds 大公报 too: that stem cites the figure, not source 01.
-    cited_without_08_stem = FILE_08_STEM_RE.sub(" ", cited)
-    result["citation_ok"] = bool(CITE_01_RE.search(cited_without_08_stem)) and bool(CITE_08_RE.search(cited))
+    sources = cited_sources(sections["REFERENCE MATERIALS CONSULTED"])
+    result["sources_named"] = sorted(sources)
+    result["comparison_ok"] = comparison_ok(sections)
+    result["citation_ok"] = {1, 8} <= sources and result["comparison_ok"]
     result["phonetic_ok"] = phonetic_ok(whole)
-    result["classification_ok"] = bool(CLASSIFICATION_RE.search(whole))
+    result["tradition_ok"], result["script_type_ok"] = classification(whole)
+    result["classification_ok"] = result["tradition_ok"] and result["script_type_ok"]
 
     identified = (
         result["structured_position_ok"] and result["report_states_position"]
