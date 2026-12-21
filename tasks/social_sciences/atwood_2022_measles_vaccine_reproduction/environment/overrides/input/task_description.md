@@ -20,8 +20,11 @@ reproduction report.
 The replication package was written for Stata 15 (see its README). Stata is not
 provided here. Translate the do-files that produce Table 2 faithfully (for
 example to Python), run the translation on the package's `raw_data/`, and report
-the resulting estimates unrounded. Do not copy the paper's values into the code
-outputs. Document in `execution_log.txt` what you ran.
+the resulting estimates unrounded. Equivalent implementations of the archived
+specification are welcome. Do not copy the paper's values into the code
+outputs. Document the raw inputs, estimation do-file, translation, estimation
+samples and computed results in `execution_log.txt`. Use the `task.json` keys
+and follow `TASK_PROMPT.md` for report consistency, precision and tolerances.
 
 ## Output
 

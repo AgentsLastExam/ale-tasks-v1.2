@@ -1,4 +1,4 @@
-"""Score the six report files with v1.1's scripts/score_outputs.py, as corrected there."""
+"""Verify the six report files against the Table 2 references and report contracts."""
 
 from pathlib import Path
 
