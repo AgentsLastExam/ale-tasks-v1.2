@@ -1,4 +1,4 @@
-"""Criterion 4 from the OBJ: is the Hall's north facade closed, not an open frame (numpy only).
+"""Criterion 4: is the Hall's north facade a solid cladding envelope (numpy only)?
 
 The OBJ is in millimetres, +Z up, ground floor at z=0 (verify.py's gates hold before this runs).
 The Judge decided this criterion from line renders that also draw edges behind up to two surfaces:
@@ -19,7 +19,9 @@ Hall's roof, or within SIDE_MM on both its left and its right: the view passes u
 between frame members into the building. A step back or a slanted wall has a nearer surface on
 one side only; a ray that meets nothing is infinitely deep. The facade is closed when at most
 MAX_OPEN of those cells are open: the calibration's closed facades measure 0-4% (doors and
-notches), north_facade_open's frame of columns and beams about 60%.
+notches), north_facade_open's frame of columns and beams about 60%. Repeat the check above
+the Foodcourt, whose wall can otherwise hide a missing Hall wall. In that upper band explicit
+glazing in the native model cannot stand in for opaque panels. No shader or relief is required.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from tower_levels import TOWER_MIN_MM, _hull
 
 CELL_MM = 250.0
 BAND_MM = (500.0, 6_000.0)
+UPPER_BAND_MM = (9_000.0, 10_500.0)
 HALL_MM = (9_000.0, 13_000.0)
 SIDE_MM = 3_000.0
 DEPTH_MM = 3_000.0
@@ -37,15 +40,18 @@ MAX_OPEN = 0.25
 HALL_COVER_MM = 1_000.0
 
 
-def _north_depth(vertices: np.ndarray, faces: np.ndarray, top: float):
+def _north_depth(vertices: np.ndarray, faces: np.ndarray, top: float, skip=None):
     """x and z cell centres up to `top`, and per cell the largest y of a face covering it."""
     tri = vertices[faces]
-    tri = tri[tri[:, :, 2].min(axis=1) <= top]
+    visible = tri[:, :, 2].min(axis=1) <= top
+    tri = tri[visible]
     if not len(tri):
         return np.empty(0), np.empty(0), np.empty((0, 0))
     xs = np.arange(tri[:, :, 0].min() + CELL_MM / 2, tri[:, :, 0].max(), CELL_MM)
     zs = np.arange(CELL_MM / 2, top, CELL_MM)
     depth = np.full((len(xs), len(zs)), -np.inf)
+    if skip is not None:
+        tri = tri[~skip[visible]]
     for (ax, ay, az), (bx, by, bz), (cx, cy, cz) in tri:
         det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
         if abs(det) < 1.0:  # seen edge-on from the north
@@ -66,37 +72,44 @@ def _north_depth(vertices: np.ndarray, faces: np.ndarray, top: float):
     return xs, zs, depth
 
 
-def north_facade(vertices: np.ndarray, faces: np.ndarray) -> dict:
-    """The share of open cells on the Hall's north facade; `passed` when it is closed."""
-    result = {"hall_width_m": 0.0, "open_share": None, "max_open": MAX_OPEN, "passed": False}
-    xs, zs, depth = _north_depth(vertices, faces, HALL_MM[1])
-    if not depth.size:
-        return result
+def _hall_columns(vertices, faces, xs, zs, depth):
     used = vertices[np.unique(faces)]
     hull = _hull(used[used[:, 2] >= TOWER_MIN_MM][:, :2])
     tower = np.zeros(len(xs), dtype=bool)
     if len(hull) >= 3:
         tower = (xs >= hull[:, 0].min() - CELL_MM) & (xs <= hull[:, 0].max() + CELL_MM)
-    hall = (np.isfinite(depth[:, zs >= HALL_MM[0]]).sum(axis=1) * CELL_MM >= HALL_COVER_MM) & ~tower
-    band = (zs >= BAND_MM[0]) & (zs <= BAND_MM[1])
-    if not hall.any() or not band.any():
-        return result
-    result["hall_width_m"] = round(float(hall.sum()) * CELL_MM / 1000, 1)
+    return (np.isfinite(depth[:, zs >= HALL_MM[0]]).sum(axis=1) * CELL_MM >= HALL_COVER_MM) & ~tower
 
-    # Nearest surface above each cell in its column (up to the Hall's roof), and the nearest
-    # within SIDE_MM to its left and to its right (any height in the band).
+
+def _open_share(depth, hall, band, opaque=None):
     above = np.maximum.accumulate(depth[:, ::-1], axis=1)[:, ::-1]
-    above = np.concatenate([above[:, 1:], np.full((len(xs), 1), -np.inf)], axis=1)[:, band]
+    above = np.concatenate([above[:, 1:], np.full((len(depth), 1), -np.inf)], axis=1)[:, band]
     cells = depth[:, band]
     nearest = cells.max(axis=1)
-    k = int(round(SIDE_MM / CELL_MM))
-    n = len(xs)
-    left = np.array([nearest[max(0, i - k):i].max() if i else -np.inf for i in range(n)])
-    right = np.array([nearest[i + 1:i + 1 + k].max() if i + 1 < n else -np.inf for i in range(n)])
+    radius = int(round(SIDE_MM / CELL_MM))
+    left = np.array([nearest[max(0, col - radius):col].max(initial=-np.inf) for col in range(len(depth))])
+    right = np.array([nearest[col + 1:col + 1 + radius].max(initial=-np.inf) for col in range(len(depth))])
     cover = np.maximum(np.minimum(left, right)[:, None], above)
-    with np.errstate(invalid="ignore"):
-        open_ = (cover - cells) > DEPTH_MM  # a ray that meets nothing is infinitely deep
-    share = float(open_[hall].mean())
-    result["open_share"] = round(share, 3)
-    result["passed"] = share <= MAX_OPEN
+    if opaque is not None:
+        cover = np.maximum(cover, cells)
+        cells = opaque[:, band]
+    missing = ~np.isfinite(cells) | (cells < cover - DEPTH_MM)
+    return float(missing[hall].mean())
+
+
+def north_facade(vertices: np.ndarray, faces: np.ndarray, glazing=None) -> dict:
+    result = {"hall_width_m": 0.0, "open_share": None, "upper_open_share": None,
+              "max_open": MAX_OPEN, "passed": False}
+    xs, zs, depth = _north_depth(vertices, faces, HALL_MM[1])
+    hall = _hall_columns(vertices, faces, xs, zs, depth)
+    if not hall.any():
+        return result
+    opaque = None
+    if glazing is not None and glazing.any():
+        _, _, opaque = _north_depth(vertices, faces, HALL_MM[1], skip=glazing)
+    lower = _open_share(depth, hall, (zs >= BAND_MM[0]) & (zs <= BAND_MM[1]))
+    upper = _open_share(depth, hall, (zs >= UPPER_BAND_MM[0]) & (zs <= UPPER_BAND_MM[1]), opaque)
+    result.update(hall_width_m=round(float(hall.sum()) * CELL_MM / 1000, 1),
+                  open_share=round(lower, 3), upper_open_share=round(upper, 3),
+                  passed=max(lower, upper) <= MAX_OPEN)
     return result
