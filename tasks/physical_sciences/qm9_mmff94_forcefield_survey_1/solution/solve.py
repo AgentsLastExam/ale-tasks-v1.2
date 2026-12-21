@@ -229,7 +229,7 @@ def main():
           flush=True)
     candidates, skipped = [], []
     with open(out / "force_field_failures.csv", "w", newline="") as fh, \
-            open(work / "phase1_skipped.csv", "w", newline="") as fs, Pool(args.workers) as pool:
+            open(out / "phase1_skipped.csv", "w", newline="") as fs, Pool(args.workers) as pool:
         writer, skip_writer = csv.writer(fh), csv.writer(fs)
         writer.writerow(["Molecule_ID", "SMILES", "QM9_Dist_A", "RDKit_Dist_A", "Discrepancy_A"])
         skip_writer.writerow(["Molecule_ID", "SMILES", "reason"])
@@ -337,17 +337,19 @@ def main():
 
     # ---- Phase 5
     n_pref = sum(c["failure_mode"] == "conformer_preference" for c in characterization)
-    numbers = ", ".join(f"rank {c['rank']}: {c['qm9_relaxed_heteroatom_distance']:.3f} A, "
-                        f"{c['qm9_relaxed_energy_above_global_min']:+.3f} kcal/mol" for c in characterization)
-    text = (f"Minimized with MMFF94 from its B3LYP geometry, {n_pref} of the five worst genuine failures keep the "
-            f"extended QM9 conformer (relaxed heteroatom distance and energy above the Phase 2 minimum: {numbers}). "
-            "Where the relaxed distance stays within 0.5 A of QM9, the QM9 conformer is itself an MMFF94 local "
-            "minimum and the failure is one of conformer preference: MMFF94 ranks a folded conformer with an "
-            "intramolecular O-H...O contact (heteroatom distance near 2.8 A) lower, by the energy shown, rather "
-            "than distorting the QM9 geometry.")
-    if n_pref < 5:
-        text += (f" The other {5 - n_pref} relax more than 0.5 A away from QM9: MMFF94 itself drives that "
-                 "conformer away (force-field distortion).")
+    numbers = "; ".join(
+        f"rank {entry['rank']}: shift {entry['qm9_relaxed_heteroatom_distance'] - row['qm9_dist']:+.4f} Å, "
+        f"gap {entry['qm9_relaxed_energy_above_global_min']:+.4f} kcal/mol"
+        for entry, row in zip(characterization, genuine[:5]))
+    text = (f"On relaxation {n_pref} of five retain the QM9 separation to <0.5 Å despite the large "
+            f"discrepancy of the best sampled structure (conformer preference); {5 - n_pref} show "
+            f"distortion on this coordinate. Relaxed minus QM9 distance and relaxed minus sampled energy: "
+            f"{numbers}. Positive gaps favor the sampled structure under MMFF94, weakly for near-zero "
+            "gaps; negative gaps would favor the relaxed QM9 start. Retention of one separation does not "
+            "establish stationarity of the input or preservation of other coordinates. The finite search "
+            "does not establish global optimality or quantum energy ordering. Rates are conditional on "
+            f"the screen ({len(skipped)} numerical skips); the leading scaffold mean rests on "
+            f"{scaffold_stats[scaffold_rank[0]]['count']} observation(s), not evidence of systematic bias alone.")
     phase5 = dict(
         survey_statistics=dict(total_molecules_scanned=retained, phase1_candidates=len(candidates),
                                genuine_ff_failures=len(genuine), sampling_artifacts=n_artifacts,

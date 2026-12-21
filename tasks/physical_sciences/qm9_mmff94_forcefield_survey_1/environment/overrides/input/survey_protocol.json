@@ -15,7 +15,7 @@
     "embedding": "AllChem.ETKDG() (v1), randomSeed=42, numThreads=1, all other defaults.",
     "optimization": "MMFFOptimizeMolecule(mmffVariant='MMFF94', maxIters=200). Keep the returned geometry for convergence codes 0 or 1.",
     "inclusion": "abs(RDKit_Dist_A - QM9_Dist_A) >= 1.0 before rounding; Discrepancy_A stores that nonnegative absolute difference.",
-    "failures": "Skip failed SMILES parsing, missing MMFF parameters, or EmbedMolecule returning -1. Record molecule ID and reason separately; no fallback embeddings or parameter changes."
+    "failures": "Skip failed SMILES parsing, missing MMFF parameters, or EmbedMolecule returning -1. Write phase1_skipped.csv in output with one Molecule_ID and reason per eligible molecule skipped (additional columns allowed); no fallback embeddings or parameter changes."
   },
   "phase2": {
     "embedding": "ETKDGv3, randomSeed=42, numThreads=1, pruneRmsThresh=-1, numConfs=200; other defaults.",
@@ -74,7 +74,7 @@
     "snap_energy_drop": "Signed E[k-1]-E[k+1] at the selected snap index. Preserve the sign; do not take an absolute value.",
     "delta_e": "quantum_forced_energy - mmff94_global_min_energy, using full precision before rounding.",
     "heteroatom_pair": "Element symbols joined with '-', e.g. 'N-O'; indices used internally are not this field.",
-    "plot": "Plot all 56 constrained target distances against their computed physical MMFF94 energies; mark the QM9 distance."
+    "plot": "Plot all 56 constrained target distances against their computed physical MMFF94 energies; visibly mark the QM9 distance even when outside the grid. PNGs must be readable and at least 200 by 150 pixels. Optional scan_distances and scan_energies arrays alongside data, in scan order, support numerical diagnostics."
   },
   "phase5": {
     "survey_statistics": [
@@ -91,14 +91,14 @@
       "top_functional_groups": "A list of five functional-group names: the five with the highest mean residual, in the Phase 3 ranking order."
     },
     "top5_characterization": {
-      "purpose": "For each Phase 4 molecule, decide whether its QM9 conformer is itself an MMFF94 local minimum that the force field merely ranks above another conformer, or whether MMFF94 drives the QM9 conformer away.",
+      "purpose": "For each Phase 4 molecule, assess retention of the QM9 pair separation on relaxation and compare the relaxed and best sampled MMFF94 geometries. The labels are operational, not tests of stationarity at the original coordinates.",
       "geometry": "Start from the molecule's QM9 XYZ coordinates in angstrom ('*^' read as 'e'). Map each XYZ atom onto the atom it corresponds to in the bond graph of AddHs(MolFromSmiles(second SMILES field)), the molecule of Phases 1-4, with XYZ bonds taken from interatomic distances (for example rdDetermineBonds.DetermineConnectivity). Every element-preserving isomorphism of the bond graph gives the same energy and distance. Set the conformer to these coordinates; do not embed.",
       "minimization": "props = MMFFGetMoleculeProperties(mol, mmffVariant='MMFF94'); ff = MMFFGetMoleculeForceField(mol, props) with its defaults; ff.Minimize(maxIts=10000, energyTol=1e-6, forceTol=1e-4) once, which must return 0 (converged). MMFFOptimizeMolecule(mol, mmffVariant='MMFF94', maxIters=10000) is the same minimization.",
       "molecules": "A list of five objects, one per Phase 4 rank, each {rank, molecule_id, qm9_relaxed_heteroatom_distance, qm9_relaxed_energy_above_global_min, failure_mode}; molecule_id as in top5_pes_summary.",
-      "qm9_relaxed_heteroatom_distance": "Distance in angstrom between the two N/O/F atoms of the minimized geometry.",
-      "qm9_relaxed_energy_above_global_min": "MMFF94 energy (CalcEnergy) of the minimized geometry minus the molecule's Phase 2 Global_Min_Energy_kcal, in kcal/mol, signed.",
+      "qm9_relaxed_heteroatom_distance": "Distance in angstrom between the two N/O/F atoms of the minimized geometry. Assessment tolerance: 0.001 angstrom.",
+      "qm9_relaxed_energy_above_global_min": "MMFF94 energy (CalcEnergy) of the minimized geometry minus the molecule's Phase 2 Global_Min_Energy_kcal, in kcal/mol, signed. Assessment tolerance on the minimized energy reconstructed using your Phase 2 baseline: 0.001 kcal/mol.",
       "failure_mode": "'conformer_preference' when abs(qm9_relaxed_heteroatom_distance - QM9 distance) < 0.5 angstrom, otherwise 'force_field_distortion'.",
-      "failure_mode_distinction": "Text explaining what the five results show about these failures, grounded in your numbers."
+      "failure_mode_distinction": "Explain the five outcomes using the sizes of the distance shifts and the signs and magnitudes of the relaxed-minus-sampled MMFF94 energy gaps. Discuss the limits of the geometric and energetic inferences. Rates and mean discrepancies are conditional on screening and retained observations; consider label counts."
     },
     "top5_pes_summary": "List of five objects with rank, molecule_id, heteroatom_pair and the seven Phase4 numeric fields, identical to Phase4 values."
   },

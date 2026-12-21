@@ -30,7 +30,16 @@ Write every result file directly inside:
 
 ## What You Must Produce
 
-The following 10 files under `/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output`:
+Deliver the ten primary files below and the auxiliary skip log in the output directory.
+**Completeness gate:** the entire score is zero if any primary file is missing
+or is not a regular file, a CSV or JSON cannot be read as UTF-8 or parsed,
+a nonempty Phase 2 CSV lacks `Classification`, Phase 4 lacks any of the five
+rank objects with parseable SMILES, or Phase 5 lacks any of its four top-level keys.
+The auxiliary log is collected for audit, not part of this gate. After the gate,
+the five phases contribute 10%, 25%, 25%, 30% and 10% respectively. Assessment
+includes cohort-wide accuracy, consistency across files, the plotted results
+and the scientific interpretation. Use full precision or at least six decimal
+places for numerical output; apply thresholds and rankings before rounding.
 
 1. `force_field_failures.csv` — Phase 1. For every QM9 molecule with exactly
    2 heteroatoms (O/N/F): embed one ETKDG conformer with `randomSeed=42`,
@@ -43,7 +52,8 @@ The following 10 files under `/media/user/data/agenthle/physical_sciences/qm9_mm
    and `MMFFOptimizeMolecule(mmffVariant='MMFF94', maxIters=200)`.
    `Discrepancy_A` is the absolute distance difference: include both directions.
    Skip a molecule if SMILES parsing, MMFF parameterization, or the standard
-   embedding call fails; record skipped IDs and reasons in an auxiliary file.
+   embedding call fails; record one row per skipped eligible molecule in
+   `phase1_skipped.csv` with columns `Molecule_ID, reason` (extra columns allowed).
    Do not use alternative embeddings or unbounded retries. Retain the geometry
    after 200 optimization iterations even if the convergence status is 1.
 2. `phase2_classified.csv` — Phase 2. For every Phase 1 row, run a 200-conformer
@@ -55,18 +65,23 @@ The following 10 files under `/media/user/data/agenthle/physical_sciences/qm9_mm
    Global_Min_Energy_kcal, Residual_Discrepancy_A, Classification`.
    Use one thread, `pruneRmsThresh=-1`, all other ETKDGv3 defaults, and
    `MMFFOptimizeMoleculeConfs(numThreads=1, mmffVariant='MMFF94', maxIters=200)`.
-   Select the lowest reported energy among all returned conformers, breaking
+   Use the original second SMILES for this embedding too, even if you report
+   equivalent canonical SMILES. Both CSVs must contain one row per candidate,
+   joined by ID, not row position. Request 200 conformers; select the lowest
+   reported energy among all returned conformers, breaking
    ties by conformer order. Here "global minimum" means the best of this
    prescribed finite search, not a proof of the mathematical global minimum.
 3. `phase3_scaffold_analysis.json` — Phase 3. Murcko-scaffold decomposition and
-   SMARTS-based functional-group tagging of the genuine failures. Mean/max/min
+   SMARTS-based functional-group tagging of the genuine failures. Count and mean/max/min
    residual discrepancy per scaffold and per functional group, plus the top-5
    worst molecules. Top-level keys: `survey_statistics`, `scaffold_analysis`,
    `top5_worst_molecules`, `all_genuine_failures`, in the shapes
    `survey_protocol.json` gives: `most_affected_scaffold` is a scaffold SMILES
    string (`"acyclic"` for none), and `functional_group_stats` an object keyed by
    group name. **This JSON must not include QM9 molecule IDs** — identify
-   molecules by SMILES and rank only.
+   molecules by SMILES and rank only. Rates and label means are conditional on
+   the screen and the observations retained, not population prevalence; interpret
+   a leading mean in light of its count.
 4. `phase4_pes_results.json` — Phase 4. For each of the top-5 worst genuine
    failures ranked by residual discrepancy, run a constrained MMFF94 PES scan
    compressing the Phase 1 heteroatom pair from 8.0 Å down to 2.5 Å in 0.1 Å
@@ -83,7 +98,10 @@ The following 10 files under `/media/user/data/agenthle/physical_sciences/qm9_mm
    Apply the independent-start scan, energy convention, and discrete derivative
    specified in `survey_protocol.json`; these define the reproducible scan.
 5. `pes_scan_rank1.png`, `pes_scan_rank2.png`, `pes_scan_rank3.png`,
-   `pes_scan_rank4.png`, `pes_scan_rank5.png` — one PES plot per top-5 molecule.
+   `pes_scan_rank4.png`, `pes_scan_rank5.png` — one readable PES plot per rank
+   (at least 200 × 150 pixels), showing the 56 physical energies against target
+   distance and marking the QM9 distance even if outside the scan interval.
+   Machine-readable scan arrays are optional, not a substitute for plots.
 6. `phase5_final_report.json` — Phase 5. Top-level keys `survey_statistics`,
    `scaffold_analysis`, `top5_characterization`, `top5_pes_summary`, with the
    fields `survey_protocol.json` lists. `phase1_candidates` is the number of rows
@@ -97,11 +115,17 @@ The following 10 files under `/media/user/data/agenthle/physical_sciences/qm9_mm
    molecule with `rank`, `molecule_id`, the minimized heteroatom distance
    `qm9_relaxed_heteroatom_distance`, its MMFF94 energy above the Phase 2 global
    minimum `qm9_relaxed_energy_above_global_min`, and `failure_mode`:
-   `conformer_preference` when the minimized distance stays within 0.5 Å of the
-   QM9 distance (the QM9 conformer is itself an MMFF94 local minimum and the force
-   field prefers another conformer), otherwise `force_field_distortion` (MMFF94
-   drives the QM9 conformer away). Add a `failure_mode_distinction` text field
-   explaining what these results show about the five failures.
+   `conformer_preference` for an absolute change from the QM9 distance **< 0.5 Å**,
+   otherwise `force_field_distortion`. These are operational labels for this
+   coordinate, not tests of stationarity at the original geometry. The relaxed
+   distance and the relaxed energy reconstructed by adding the signed gap to
+   your Phase 2 minimum are assessed to 0.001 Å and 0.001 kcal/mol respectively,
+   separately from the 0.5 Å classification rule. Under
+   `top5_characterization`, add `failure_mode_distinction` text interpreting
+   the five results using the sizes of the distance shifts and the signs and
+   magnitudes of the relaxed-minus-sampled MMFF94 energy gaps. Explain the
+   limits of the geometric and energetic inferences. Use consistent IDs and
+   distinct ranks across the Phase 4 and 5 reports.
 
 ## Runtime Expectations
 - Work within the run's wall-clock budget.
