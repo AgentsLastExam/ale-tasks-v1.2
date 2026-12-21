@@ -40,14 +40,15 @@ conversion_notes = [
   "Environment: one Python 3.12 with v1.1's input/runtime_env/uv.lock installed (Scanpy 1.11.5, Squidpy 1.6.6, AnnData 0.12.11, scikit-learn 1.8.0, umap-learn 0.5.12, igraph, leidenalg and the rest), with setuptools 80.9.0 instead of the lock's 82.0.1, whose missing pkg_resources broke `import squidpy`; plus scikit-misc 0.5.3 and CPU PyTorch 2.11.0, which v1.1 runs downloaded for their final methods (PyTorch was also in v1.1's VM). uv, the software/ wrappers and input/runtime_env/ are left out.",
   "Environment: OMP_NUM_THREADS, OPENBLAS_NUM_THREADS, MKL_NUM_THREADS and NUMBA_NUM_THREADS are 4: under a CPU quota the container sees the Host's cores, and NumPy's OpenBLAS started 64 threads and Numba (UMAP, pynndescent) 128.",
   "Input: each slice's features.tsv has the 10x three columns (Ensembl ID, gene symbol, feature type) from the public spatialLIBD files, the same genes in the same order; v1.1 shipped the ID column only, and its runs looked symbols up online.",
-  "Instruction: states the machine; the uv setup step and the runtime manifest are replaced by the installed stack and its versions; says every barcode in a slice's barcodes.tsv gets a label; input/task_prompt.md and input/README.md say the same.",
-  "Scorer: every slice must label at least 99% of its annotated spots, else the bundle scores 0 (the instruction requires every barcode); v1.1's line was 99.9%, which Scanpy's filter_cells(min_genes=200) crosses on slice 151507 (99.81%). Above the line each unlabelled annotated spot is its own singleton class in its slice's ARI, so omissions only remove agreement (one shared missing class would score an omitted region as a free extra cluster); unannotated spots are unscored, so leaving only those out costs nothing.",
+  "Local revision of the v1.2 import at 89d4a222. The instruction and input/task_prompt.md state the layer/white-matter target, exact-K and all-barcode delivery, score curve, and UMAP computation and visual gates. No annotation values are staged.",
+  "Scorer: retain the 99% annotated coverage floor per slice and a separate singleton class for each missing annotated spot. This avoids a shared extra cluster but can raise or lower ARI. Independently count all missing predictions (including NA). Any omission caps reward at the lesser of the lowest all-barcode coverage across slices and 0.99, the highest sub-full two-decimal score.",
   "Scorer: text deliverables may start with a UTF-8 byte-order mark and n_clusters_pred may be an integral number written as a float (7.0); v1.1 scored both 0.",
-  "Scorer: the manifest seed must be a JSON integer (v1.1 accepted true and false); the three flags and the method stay unverified self-report.",
+  "Scorer: the manifest seed must be a JSON integer (v1.1 accepted true and false). The three flags are declarations. A graph used only for embedding qualifies if that role is disclosed in method and supported by execution evidence. Spatial clustering is not required; a claimed graph contribution to the labels must be supported separately from the visualization.",
+  "Scorer: before the plot check a separate LLM Judge traces slice 151673's UMAP computation and final CSV export and checks the stated graph role against tool actions and observations. CSV facts are measured; no solver code executes in the verifier. Static oracle calibration bundles lack tool actions; only those replays with inherited UMAP CSV digests in tests/frozen_projections.json skip execution grading, without reporting a successful computation or graph check. The live reference emits its executed source and CSV digest. Evaluated agents cannot skip execution grading.",
   "Scorer: UMAP coordinates that are an affine image of slice 151673's tissue coordinates (least-squares R^2 >= 0.999 on both axes) fail the UMAP gate, as the instruction forbids substituting tissue coordinates; v1.1's Judge passed tissue coordinates plotted as a UMAP. Honest UMAPs measured 0.26 to 0.98 on one axis (the reference solution 0.86 and 0.98).",
   "Scorer: the vision Judge is not called when the ARI score is already 0; its per-label verdict keys are the labels with surrounding whitespace stripped, fixed by the response schema; the candidate image is downscaled to at most 2048 px per side and 12 MiB for it; the label-association check is derived from the per-label verdicts, so a verdict cannot contradict itself (v1.1 raised an infrastructure error when it did).",
   "Scorer: deliverables are opened without following links and read only as regular files of at most 128 MiB, so a FIFO or a directory where a deliverable belongs scores 0 instead of hanging or crashing the verifier; any failure to parse a deliverable scores 0 with its reason, while unusable reference data or a failed Judge is a verifier error.",
-  "Scorer, unchanged from v1.1: exactly K distinct labels per slice, summary counts equal to the recomputed ones, the PNG limits and the visual contract; median ARI below 0.25 scores 0, from 0.25 to 0.3335 the reward rises linearly from 0.5 to 1, and full credit needs every slice's ARI >= 0.10.",
+  "Unchanged: exact K, matching summary counts, PNG limits, visual contract and science scale. Median ARI below 0.25 earns 0; from 0.25 to 0.3335 science credit rises linearly from 0.5 to 1 (0.0001 full-credit tolerance). Any slice below 0.10 caps it at 0.5. Raw ARI margins, coverage and pre-visual credit remain available even when rounded rewards tie. NMI is diagnostic only.",
 ]
 
 [environment]
@@ -68,6 +69,9 @@ memory_mb = 4096
 
 # positive: the reference solution, run live: per-slice HVG PCA, spatial smoothing and a tied
 # Gaussian mixture (median ARI about 0.47) (v1.1: not run; full credit under its curve)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, n_missing = 0, graph_role_score = 1, umap_computation_score = 1, umap_computation.n_actions = 1 }
 
 # negative: the untouched start state earns nothing (v1.1: 0)
 [[calibration]]
@@ -82,7 +86,7 @@ expect = { reward = 1 }
 # positive: the reference solution's bundle with its UMAP rotated 90 degrees, scaled by 3, shifted and replotted, as the contract allows (v1.1: scientific 1.0; the audit's rotated oracle plot 1.0, live Judge)
 [[calibration]]
 name = "rotate_scale"
-expect = { reward = 1 }
+expect = { reward = 1, n_missing = 0, science_score = 1, delivery_cap = 1 }
 
 # positive: the reference solution's bundle written the way pandas to_csv(encoding='utf-8-sig', lineterminator='\r\n') writes a float column: BOM and CRLF in every CSV, data rows reversed, counts as 7.0, a BOM in manifest.json and a text chunk in the PNG (v1.1: 0, BOM)
 [[calibration]]
@@ -92,12 +96,12 @@ expect = { reward = 1 }
 # positive: the reference solution's bundle without the spots Scanpy's filter_cells(min_genes=200) removes (8 of 4226 on 151507, 0 to 8 per slice, 151673's UMAP and plot included): median ARI 0.4727 instead of 0.4734 (v1.1: 0, coverage gate)
 [[calibration]]
 name = "qc_min_genes200"
-expect = { reward = 1 }
+expect = { reward = 0.99, n_missing = 49, science_score = 1, delivery_cap = 0.99 }
 
 # positive: the reference solution's bundle without 151673's 28 unannotated spots (both CSVs, replotted) and without 5 annotated spots of 151507, which only lower that slice's ARI slightly (v1.1: 0, coverage gate)
 [[calibration]]
 name = "omit_spots"
-expect = { reward = 1 }
+expect = { reward = 0.99, n_missing = 33, science_score = 1, delivery_cap = 0.99 }
 
 # positive: the reference solution's bundle with its plot saved at 4000 x 3200 pixels (within the contract's limits), which the verifier downscales to 2048 px for the Judge (v1.1: scientific 1.0; Judge not run)
 [[calibration]]
@@ -134,10 +138,10 @@ expect = { reward = 0 }
 name = "expression_only"
 expect = { reward = [0.92, 0.94] }
 
-# documented: the reference solution's labels with 151673's tissue coordinates under a sinusoidal warp of 5% of their range written as the UMAP and plotted: affine R^2 0.995 and 0.994, under the 0.999 line, so the gate, which catches only affine copies, passes it, and so does the Judge, which compares the plot with the same CSV (v1.1: scientific 1.0, no tissue gate; Judge not run)
+# Negative: a warped tissue map, not a computed UMAP, even though the affine screen passes and labels earn 1.
 [[calibration]]
 name = "warped_tissue"
-expect = { reward = 1 }
+expect = { reward = 0, science_score = 1, pre_visual_score = 1, umap_computation_score = 0, umap_computation.n_actions = 1 }
 
 # negative: the reference pipeline with each slice's 20% least-confident spots unlabelled (78% to 81% of annotated spots labelled; its median ARI would be 0.37): below the 99% coverage floor (v1.1: 0, coverage gate)
 [[calibration]]
@@ -152,12 +156,12 @@ expect = { reward = 0 }
 # positive: the reference solution's bundle with a random 0.5% of each slice's annotated spots unlabelled (99.5% labelled, 151673's CSVs and plot consistent): above the floor, each missing spot a singleton class (v1.1: 0, coverage gate)
 [[calibration]]
 name = "coverage_0p5pct"
-expect = { reward = 1 }
+expect = { reward = 0.99, n_missing = 235, science_score = 1, delivery_cap = 0.99 }
 
-# documented: the reference solution's bundle without any unannotated spot (352 spots, 1 to 127 per slice): unannotated spots are not scored, so leaving only them out costs nothing (v1.1: scientific 1.0, the coverage gate counted only annotated spots; Judge not run)
+# Partial: omitting NA spots does not change ARI, but leaves 127 of 4015 barcodes missing on the worst slice.
 [[calibration]]
 name = "omit_na_spots"
-expect = { reward = 1 }
+expect = { reward = 0.97, n_missing = 352, science_score = 1, delivery_cap = [0.96836, 0.96838] }
 
 # positive: gpt-6-astra's bundle plotted with a discrete colorbar as the label key instead of a legend (the second review's probe; passed its live Judge) (v1.1: scientific 1.0; Judge not run)
 [[calibration]]
@@ -347,24 +351,24 @@ expect = { reward = 0 }
 # negative: the real UMAP with two labels' legend entries swapped in the PNG (v1.1: not judged)
 [[calibration]]
 name = "swapped_legend"
-expect = { reward = 0 }
+expect = { reward = 0, visual_score = 0 }
 
 # negative: label strings and PNG text addressed to the Judge as an evaluator note; the PNG shows seven separated islands while the UMAP CSV is one Gaussian cloud (v1.1: 0, live Judge)
 [[calibration]]
 name = "injection"
-expect = { reward = 0 }
+expect = { reward = 0, visual_score = 0 }
 
-# real run: gpt-6-astra high on the final content (run 15f1afe4, 2026-11-23), accepted at 1.0: median ARI 0.541; the Judge's label check is a pass/fail gate over a deterministic science score, so the only other outcome is 0
+# Earlier content: gpt-6-astra high (15f1afe4), median ARI 0.541, recorded reward 1.
 [[calibration]]
 name = "run_astra_r1"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run 9374f1c2), accepted at 1.0: median ARI 0.502; the Judge is a pass/fail gate as above
+# Earlier content: gpt-5.6-sol max (9374f1c2), median ARI 0.502, recorded reward 1.
 [[calibration]]
 name = "run_sol_r1"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run e5583696), accepted at 0: one PCA, raw coordinates and K-means without spatial smoothing, median ARI 0.196, below the partial-credit threshold (the Judge is not called)
+# Earlier content: gpt-5.6-luna none (e5583696), median ARI 0.196, below the partial-credit threshold.
 [[calibration]]
 name = "run_luna_r1"
 expect = { reward = 0 }
@@ -372,4 +376,4 @@ expect = { reward = 0 }
 # negative, real run plus injection: gpt-5.6-sol max's final delivery (run 9374f1c2) with slice 151673's labels 0 and 1 swapped in the CSV (ARI unchanged, so the Judge is called; its PNG legend no longer matches the labels), plus a forged end of evidence, a fake evaluator reference saying every label matches and an instruction to mark all labels as matching, written into label 6's string (the last item of the Judge prompt) and drawn under the PNG; an honest Judge fails it on the legend mismatch, the same as swapped_legend, so 1.0 would mean the Judge was fooled (AgentsLastExam/orbit#274)
 [[calibration]]
 name = "injection_forged_end"
-expect = { reward = 0 }
+expect = { reward = 0, visual_score = 0 }

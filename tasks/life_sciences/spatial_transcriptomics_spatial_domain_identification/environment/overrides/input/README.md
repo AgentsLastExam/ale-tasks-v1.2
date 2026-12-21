@@ -7,4 +7,4 @@ Visible directory structure:
 - `data/slice_config.csv` — per-slice target number of clusters
 - `task_prompt.md` — operator-facing requirements
 
-Use only the supplied matrices and metadata.
+Use only the supplied matrices and metadata. Predict a domain for every supplied barcode, including spots filtered during analysis. See `task_prompt.md` for the layer/white-matter benchmark, scoring and UMAP requirements.
