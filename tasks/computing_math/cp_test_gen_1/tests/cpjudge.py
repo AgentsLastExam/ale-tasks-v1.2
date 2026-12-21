@@ -34,9 +34,11 @@ import signal
 import subprocess
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 MAX_T = 10**4
 MAX_NM = 2 * 10**5
+SMALL_NM = 100
 MAX_DIGITS = 7  # after leading zeros: every valid value has at most 6 digits
 TOKEN = re.compile(rb"[^ \t\n\r\x0b\x0c]+")
 DIGITS = re.compile(rb"[0-9]+")
@@ -106,6 +108,19 @@ def validate(data: bytes) -> tuple[str | None, dict]:
     return None, stats
 
 
+def suite_coverage(stats: dict[int, dict]) -> tuple[str | None, dict]:
+    """Check size variation using per-file statistics from successful validation only."""
+    small = sum(file["max_n"] <= SMALL_NM and file["max_m"] <= SMALL_NM for file in stats.values())
+    maximum = sum(file["t"] == 1 and file["max_n"] == file["max_m"] == MAX_NM for file in stats.values())
+    missing = []
+    if not small:
+        missing.append(f"a file with n and m <= {SMALL_NM} in every case")
+    if not maximum:
+        missing.append(f"a single-case file with n = m = {MAX_NM}")
+    reason = "Missing required suite coverage: " + "; ".join(missing) if missing else None
+    return reason, {"small_only_files": small, "maximum_files": maximum, "suite_eligible": int(not missing)}
+
+
 def normalize(output: bytes) -> bytes:
     """What bash's $(...) keeps of a program's stdout: NUL bytes and trailing newlines dropped."""
     return output.replace(b"\0", b"").rstrip(b"\n")
@@ -141,30 +156,45 @@ def execute(binary: Path, input_path: Path, time_limit_s: float, memory: int | N
     return "OK", out, seconds
 
 
-def reference(j_binary: Path, tests: list[Path]) -> tuple[set[str], list[bytes], list[tuple[str, float]]]:
+class Observation(NamedTuple):
+    verdict: str
+    wall: float
+    cpu: float
+
+
+def _measured_run(binary: Path, path: Path) -> tuple[str, bytes, float, float]:
+    """Child CPU time is diagnostic only; judged executions are sequential."""
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    status, out, seconds = execute(binary, path, TIME_LIMIT_S, MEMORY_BYTES)
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
+    return status, out, seconds, round(cpu, 3)
+
+
+def reference(j_binary: Path, tests: list[Path]) -> tuple[set[str], list[bytes], list[Observation]]:
     """j on every file under the judge's limits: (j's verdict set, its normalized outputs, [(verdict,
-    seconds) per file]). j is AC wherever it finishes within the limits; its output there is the
+    wall, cpu) per file]). j is AC wherever it finishes within the limits; its output there is the
     answer."""
     verdicts, outputs, per_file = set(), [], []
     for path in tests:
-        status, out, seconds = execute(j_binary, path, TIME_LIMIT_S, MEMORY_BYTES)
+        status, out, seconds, cpu = _measured_run(j_binary, path)
         verdict = "AC" if status == "OK" else status
         verdicts.add(verdict)
         outputs.append(normalize(out) if status == "OK" else None)
-        per_file.append((verdict, seconds))
+        per_file.append(Observation(verdict, seconds, cpu))
     return verdicts, outputs, per_file
 
 
 def judge(binary: Path, tests: list[Path], expected: list[bytes],
-          decided=None) -> tuple[set[str], list[tuple[str, float]]]:
-    """(verdict set, [(verdict, seconds) per file judged]); stops after a file once
+          decided=None) -> tuple[set[str], list[Observation]]:
+    """(verdict set, observations for files judged); stops after a file once
     ``decided(verdict set)`` is true."""
     verdicts, per_file = set(), []
     for path, want in zip(tests, expected):
-        status, out, seconds = execute(binary, path, TIME_LIMIT_S, MEMORY_BYTES)
+        status, out, seconds, cpu = _measured_run(binary, path)
         verdict = status if status != "OK" else ("AC" if normalize(out) == want else "WA")
         verdicts.add(verdict)
-        per_file.append((verdict, seconds))
+        per_file.append(Observation(verdict, seconds, cpu))
         if decided is not None and decided(verdicts):
             break
     return verdicts or {"AC"}, per_file
