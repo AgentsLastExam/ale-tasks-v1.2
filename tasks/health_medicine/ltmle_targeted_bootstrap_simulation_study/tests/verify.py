@@ -20,10 +20,11 @@ is 1 when every step passes, else 0 (v1.1's binary score):
    after the first command, so the second must write it (v1.1 let 05's copy stand). The root
    parent then reads raw_results.csv, summary.csv and report.pdf from the scratch output/
    without following links: raw checked as in 2 against the hidden reference, summary derived
-   from it and within v1.1's tolerances of the hidden summary, report.pdf non-empty; and the
-   third command's return value, described by GROUPS_PROBE, must hold one group per sample
-   size of the plan (score_outputs.check_groups). Nothing the scripts print is read for the
-   score.
+   from it and within v1.1's tolerances of the hidden summary, report.pdf readable; and the
+   third command's return value, described by GROUPS_PROBE, must group the verified results
+   by plan sample size (score_outputs.check_groups). Nothing the scripts print is read for the
+   score. Before staging the scripts, vary one truth seed and compute both truths with the
+   supplied DGP. Only truth, bias and coverage can change; retain all stored fits and intervals.
 4. report.pdf (the public one): report_judge.py, a majority of three Judge reviews per point.
 
 Before every command run as an account (the rerun, poppler), the container's desktop and every
@@ -34,8 +35,12 @@ staged data is a verifier error, never a 0.
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import math
 import os
+import re
+import shlex
 import shutil
 import stat
 import sys
@@ -63,9 +68,17 @@ SCRIPTS = [
 ]
 RSCRIPT = "/opt/R/4.3.2/bin/Rscript"
 DGP = "LTMLE_Targeted_Bootstrap_Task_INPUT/01_data_generation_longitudinal.R"
-# v1.1's evaluation_contract.json: the canonical truth (compute_true_effect_mc under seed
-# 733330, moderate effect and positivity, tau 3) of every scenario of both plans.
-TRUTH = -0.15297
+TRUTH_PROBE = '''
+source(Sys.getenv("LTMLE_HIDDEN_SMOKE_DGP_SOURCE"))
+plan <- read.csv("fixture_smoke_plan.csv", stringsAsFactors = FALSE)
+stopifnot(all(plan$treatment_effect == "moderate"), all(plan$positivity_violation == "moderate"))
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+for (index in seq_len(nrow(plan))) {
+  set.seed(plan$tau_true_seed[index])
+  value <- compute_true_effect_mc(n_mc = 100000, tau = plan$tau[index], beta_psi = .5, beta_p = -1)
+  cat("truth", index, sprintf("%.17g", value), "\\n")
+}
+'''
 # v1.1's evaluation_contract.json hashes of its reference files, checked at every run.
 REFERENCE = {
     "public_plan.csv": "099cc854f88602b4d5b08a9177a8c88eef4902d932a845d59cba48ed7ab16561",
@@ -94,33 +107,7 @@ COMMANDS = [
 # by the third command above, and describes it for score_outputs.check_groups. 06b can only return
 # the object; it cannot write the description itself (review R2: forging groups.tsv scored 1.0).
 DESCRIBE = f"{RSCRIPT} --vanilla {{describe}} {{grouped_rds}} {{target}}"
-GROUPS_PROBE = r"""
-.argv <- commandArgs(trailingOnly = TRUE)
-g <- readRDS(.argv[1])
-clean <- function(x) gsub("[\t\r\n]", " ", paste(as.character(x), collapse = " "))
-sizes <- function(d) {
-  if (!is.data.frame(d)) return("")
-  hit <- names(d)[tolower(names(d)) %in% c("n", "sample_size")]
-  if (!length(hit)) return("")
-  v <- unique(suppressWarnings(as.numeric(as.character(d[[hit[1L]]]))))
-  paste(format(v[!is.na(v)], scientific = FALSE, trim = TRUE), collapse = ";")
-}
-kind <- if (is.data.frame(g)) "data.frame" else if (is.list(g)) "list" else class(g)[1L]
-lines <- paste("top", clean(kind), length(g), sep = "\t")
-if (is.data.frame(g)) {
-  lines <- c(lines, paste("column", sizes(g), sep = "\t"))
-} else if (is.list(g)) {
-  labels <- names(g)
-  if (is.null(labels)) labels <- rep("", length(g))
-  for (i in seq_along(g)) {
-    a <- attr(g[[i]], "n", exact = TRUE)
-    a <- if (is.numeric(a) && length(a) == 1L) format(a, scientific = FALSE) else ""
-    lines <- c(lines, paste("element", i, clean(labels[i]), as.integer(is.data.frame(g[[i]])),
-                            sizes(g[[i]]), a, sep = "\t"))
-  }
-}
-writeLines(lines, .argv[2], useBytes = TRUE)
-"""
+GROUPS_PROBE = (HERE / "describe_groups.R").read_text(encoding="utf-8")
 
 
 def _root_only(path: Path, what: str) -> None:
@@ -156,7 +143,6 @@ def _references() -> dict:
     return {
         "public_plan": public_plan,
         "hidden_plan": hidden_plan,
-        "hidden_plan_bytes": found["hidden_plan.csv"],
         "public_raw": so.parse_csv(found["public_raw_results.csv"], so.RAW_COLUMNS, "reference"),
         "public_summary": so.parse_csv(found["public_summary.csv"], so.SUMMARY_COLUMNS, "reference"),
         "hidden_raw": so.parse_csv(found["hidden_raw_results.csv"], so.RAW_COLUMNS, "reference"),
@@ -173,7 +159,7 @@ def _check_outputs(raw: bytes, summary: bytes, plan, reference_raw, reference_su
         summary_rows = so.parse_csv(summary, so.SUMMARY_COLUMNS, f"{what} summary.csv")
     except so.Invalid as exc:
         return str(exc), details
-    truth = {row["scenario"]: TRUTH for row in plan}
+    truth = {row["scenario"]: float(row["tau_true"]) for row in reference_raw}
     problems = so.validate_raw(raw_rows, plan, truth)
     if problems:
         details["problems"] = problems[:so.MAX_EXAMPLES]
@@ -188,8 +174,42 @@ def _check_outputs(raw: bytes, summary: bytes, plan, reference_raw, reference_su
     if problems:
         details["problems"] = problems[:so.MAX_EXAMPLES]
         return problems[0], details
+    details["truth"] = truth
     details["derived_summary"] = so.derive_summary(raw_rows, plan)
     return None, details
+
+
+def _rerun_reference(refs, output, home, tmp, env):
+    """Vary only the truth seed, not dataset, fit or resampling seeds, in the existing rerun."""
+    first, second = refs["hidden_plan"]
+    plan = [first, second | {"tau_true_seed": first["tau_true_seed"] + 1}]
+    with (output / "fixture_smoke_plan.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, so.PLAN_COLUMNS)
+        writer.writeheader()
+        writer.writerows(plan)
+    (output / "fixture_smoke_plan.csv").chmod(0o644)
+    command = f"{RSCRIPT} --vanilla -e {shlex.quote(TRUTH_PROBE)}"
+    run = isolation.run(output, command, home, tmp, 120.0, env)
+    values = re.findall(r"^truth (\d+) (\S+) *$", run.log_tail, re.M)
+    if run.timed_out or run.exit_code != 0 or [index for index, _ in values] != ["1", "2"]:
+        raise RuntimeError("could not compute independent rerun truths from the staged DGP")
+    original, changed = (float(value) for _, value in values)
+    if (not all(math.isfinite(value) and abs(value) <= 1 for value in (original, changed))
+            or abs(original - changed) <= 2 * so.TRUTH_TOLERANCE
+            or any(abs(float(row["tau_true"]) - original) > so.TRUTH_TOLERANCE for row in refs["hidden_raw"])):
+        raise RuntimeError("rerun truth probe did not reproduce the control and distinguish seeds")
+    raw = [row | {"tau_true": str(changed)} if row["scenario"] == second["scenario"] else row
+           for row in refs["hidden_raw"]]
+    recalculated = {(row["method"], row["scenario"]): row for row in so.derive_summary(raw, plan)}
+    summary = [row | {key: recalculated[row["method"], row["scenario"]][key] for key in ("bias", "coverage")}
+               if row["scenario"] == second["scenario"] else row for row in refs["hidden_summary"]]
+    return plan, raw, summary
+
+
+def _rerun_pages(root, home, tmp):
+    run = isolation.run(root, "/usr/bin/pdfinfo output/report.pdf", home, tmp, 60.0)
+    pages = re.search(r"^Pages:\s+(\d+)\s*$", run.log_tail, re.M)
+    return int(pages[1]) if not run.timed_out and run.exit_code == 0 and pages else 0
 
 
 def _owned(path: Path, account, mode: int) -> Path:
@@ -204,13 +224,18 @@ def _rerun(scripts: dict[str, bytes], refs: dict, account) -> tuple[str | None, 
     root = Path(tempfile.mkdtemp(prefix="ltmle-rerun-", dir="/var/tmp"))
     root.chmod(0o755)
     shutil.copytree(ASSETS / "input", root / "input")
+    contract = Path("input/public_benchmark/SCIENTIFIC_CONTRACT.md")
+    shutil.copyfile(BASE / contract, root / contract)
     for directory, names, files in os.walk(root / "input"):
         os.chmod(directory, 0o755)
         for name in files:
             os.chmod(os.path.join(directory, name), 0o644)
     output = _owned(root / "output", account, 0o755)
     home, tmp, probe = (_owned(root / name, account, 0o700) for name in ("home", "tmp", "probe"))
-    for name, data in {**scripts, "fixture_smoke_plan.csv": refs["hidden_plan_bytes"]}.items():
+    env = {"LTMLE_HIDDEN_SMOKE_DGP_SOURCE": str(root / "input" / DGP)}
+    plan, reference_raw, reference_summary = _rerun_reference(refs, output, home, tmp, env)
+    os.chown(output / "fixture_smoke_plan.csv", account.pw_uid, account.pw_gid)
+    for name, data in scripts.items():
         (output / name).write_bytes(data)
         os.chown(output / name, account.pw_uid, account.pw_gid)
     groups_file = probe / "groups.tsv"
@@ -221,9 +246,7 @@ def _rerun(scripts: dict[str, bytes], refs: dict, account) -> tuple[str | None, 
     commands = [command.replace("{grouped_rds}", str(grouped_rds)) for command in COMMANDS]
     describe = (DESCRIBE.replace("{describe}", str(describe_script))
                 .replace("{grouped_rds}", str(grouped_rds)).replace("{target}", str(groups_file)))
-    env = {"LTMLE_HIDDEN_SMOKE_DGP_SOURCE": str(root / "input" / DGP)}
-
-    details: dict = {"commands": []}
+    details: dict = {"commands": [], "distinct_truth_seeds": len({row["tau_true_seed"] for row in plan})}
     started = time.monotonic()
     for index, command in enumerate(commands, start=1):
         if index == 2:  # 06 must write summary.csv itself (v1.1 accepted 05's copy)
@@ -266,8 +289,7 @@ def _rerun(scripts: dict[str, bytes], refs: dict, account) -> tuple[str | None, 
         if why:
             return why, details
     failure, checked = _check_outputs(files["raw_results.csv"], files["summary.csv"],
-                                      refs["hidden_plan"], refs["hidden_raw"], refs["hidden_summary"],
-                                      "rerun")
+                                      plan, reference_raw, reference_summary, "rerun")
     details.update({key: value for key, value in checked.items() if key != "derived_summary"})
     if failure:
         return failure, details
@@ -276,11 +298,14 @@ def _rerun(scripts: dict[str, bytes], refs: dict, account) -> tuple[str | None, 
         return why, details
     if not report:
         return "the rerun left an empty report.pdf", details
+    details["report_pages"] = _rerun_pages(root, home, tmp)
+    if not details["report_pages"]:
+        return "the rerun did not regenerate a readable PDF with at least one page", details
     groups, why = isolation.read_regular(root, ("probe", "groups.tsv"), 1024 * 1024)
     if why:
         return "the evaluator could not describe what analyze_results_by_sample_size() returned", details
     details["groups"] = groups.decode("utf-8", "replace")
-    why = so.check_groups(groups, refs["hidden_plan"])
+    why = so.check_groups(groups, plan, checked["derived_summary"])
     if why:
         return f"rerun 06b: {why}", details
     shutil.rmtree(root, ignore_errors=True)
@@ -324,9 +349,11 @@ def main() -> None:
     if rerun.get("commands"):
         numbers["rerun_processes_killed"] = sum(command["processes_killed"] for command in rerun["commands"])
     if failure:
-        return _verdict(0.0, failure, stage="rerun", rerun=rerun, **numbers)
+        return _verdict(0.0, failure, stage="rerun", public={"comparison": public["comparison"]},
+                        rerun=rerun, **numbers)
 
-    review = report_judge.review(files["report.pdf"], refs["public_plan"], public["derived_summary"],
+    design = [row | {"tau_true": public["truth"][row["scenario"]]} for row in refs["public_plan"]]
+    review = report_judge.review(files["report.pdf"], design, public["derived_summary"],
                                  account, judge)
     numbers.update(review["numbers"])
     _verdict(1.0 if review["passed"] else 0.0, review["reason"],
