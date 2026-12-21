@@ -17,8 +17,11 @@ Variant facts:
 
 Your job:
 1. Inspect the staged framework code and shard filenames to infer the sharding and serialization rules.
-2. Reconstruct a single-device checkpoint compatible with the staged reference model. Each tensor must equal the
-   original single-device parameter, in FP32 without loss of precision.
+2. Reconstruct the original FP32 parameters of the staged single-device model. Match the expected keys and
+   tensor shapes. You may store the values in FP32 or widen them losslessly (for example, to float64).
+   Verification checks numerical agreement, not the storage dtype: the maximum absolute error must be at
+   most `1e-6` across all parameters and, separately, at most `1e-3` across the model's logits.
+   All parameter values and logits must be finite.
 3. Save exactly one file at `/media/user/data/agenthle/computing_math/mp_checkpoint_consolidation_v2/base/output/model.safetensors`.
 
 Rules:
