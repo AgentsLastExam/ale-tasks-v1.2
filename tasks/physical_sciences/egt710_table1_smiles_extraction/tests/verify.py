@@ -13,7 +13,8 @@ changed, and why (the Task's conversion notes carry the same list):
 - An error while comparing one row's values fails that row, with its reason; in v1.1 a single
   unusable cell (a signalling NaN) aborted the loop and discarded every row already matched.
 
-A record whose every cell is empty (a spreadsheet's trailing `,,` line) is skipped.
+Entirely empty records are skipped. Every other record must have exactly four fields;
+undeclared fields can shift the named columns when a reader infers an index.
 
 Blank or duplicate IDs, a missing file, an unparsable file and wrong columns remain whole-file
 failures, as in v1.1. A failure inside this scorer that is not the submission's fault raises, so
@@ -115,20 +116,19 @@ def read_table(raw: bytes) -> tuple[dict[str, dict[str, str]], str | None]:
     except UnicodeDecodeError as exc:
         return {}, f"the file is not UTF-8, UTF-16 or UTF-32 text: {exc}"
     try:
-        reader = csv.DictReader(io.StringIO(body, newline=""))
-        names = [text(name) for name in (reader.fieldnames or [])]
+        reader = csv.reader(io.StringIO(body, newline=""))
+        names = [text(name) for name in next(reader, [])]
         if names != COLUMNS:
             return {}, f"the columns must be exactly {COLUMNS}, in that order; found {names}"
         rows: dict[str, dict[str, str]] = {}
         for record in reader:
-            # A record whose every cell is empty, such as the trailing ',,' line a spreadsheet
-            # export leaves, is not a row; v1.1 read it as a blank ID and scored the file 0.
-            cells = [v for k, v in record.items() if k is not None and isinstance(v, str)]
-            cells += [v for v in (record.get(None) or []) if isinstance(v, str)]
-            if not any(text(v) for v in cells):
+            cells = [text(value) for value in record]
+            if not any(cells):
                 continue
-            row = {name: text(record.get(original, ""))
-                   for name, original in zip(names, reader.fieldnames or [])}
+            if len(cells) != len(names):
+                return {}, (f"CSV record ending on line {reader.line_num} has {len(cells)} "
+                            f"fields; expected {len(names)}")
+            row = dict(zip(names, cells))
             key = compound_id(row["Compound_ID"])
             if not key:
                 return {}, "a row has a blank Compound_ID"
