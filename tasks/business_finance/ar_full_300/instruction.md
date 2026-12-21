@@ -27,15 +27,15 @@ Output Files:
 1) /media/user/data/agenthle/business_finance/ar_full_300/base/output/downloads/
    - Copy each selected PDF here under its name in file_list.txt (300 files). Copy the files: symbolic links are not collected.
 2) /media/user/data/agenthle/business_finance/ar_full_300/base/output/final_dataset.xlsx
-   - One sheet.
-   - One row per person.
+   - One machine-readable sheet. Start with the column headers; empty lines and a single title in one cell above the header are also fine. Below it, use one row per person, with a nonblank identifier. Empty spacer rows are ignored.
+   - Save values or formulas with their correct results stored in the workbook. The evaluator reads the saved values without recalculating formulas. If your spreadsheet writer cannot store the results, write the computed values instead.
    - Exactly these columns (exact names, any order, no others and no index column):
      识别码, 证券代码, 股票简称, 姓名, 性别, 年龄, 国籍, 最高学历, 简历,
      2019薪酬, 2020薪酬, 2021薪酬, 2022薪酬, 2023薪酬, 2024薪酬,
      2019持股, 2020持股, 2021持股, 2022持股, 2023持股, 2024持股.
 
 Roster:
-- One row for every person whom the issuer's prospectus or any of its listed annual reports designates as core technical personnel (核心技术人员), including people who joined or left during 2019–2024, and nobody else: directors, supervisors and executives who are not core technical personnel are not included.
+- Include every person formally designated as core technical personnel (核心技术人员) in the issuer's prospectus or any listed annual report who held that role at any time from 2019 on, including people who joined or left during 2019–2024. Look for designations in personnel lists, sections, tables of roles or disclosures of changes. A person mentioned as core only in passing (e.g. in a pledge heading or award narrative), or only for a period before 2019, is optional. Exclude everyone else, including non-core officers and directors.
 - Take every value from the files selected above.
 
 Data Rules:
@@ -64,13 +64,14 @@ Data Rules:
 - `YYYY持股`: the 年末持股数 (shares held at the end of YYYY) that the YYYY annual report's table of holdings and pay of directors, supervisors, senior management and core technical personnel (董事、监事、高级管理人员和核心技术人员持股变动及报酬情况) prints for the person, as printed (some issuers include indirect holdings in that column), in shares (股); where the YYYY report does not list the person, the YYYY+1 report's 年初持股数.
 - Convert units where a table uses others (元 → 万元, 万股 → 股).
 - Try to fill each required field from evidence as completely as possible.
-- Use NaN only when the value cannot be reliably found.
+- Use NaN or an empty cell only when the value cannot be reliably found (use code 5 for undisclosed education). A disclosed zero is a value, not a blank. Do not substitute zero for an unavailable figure.
 - For numeric output values, keep at least 3 decimal places (0.001 precision) when applicable.
 
 Scoring:
 - Two halves of 50 points each. Every error costs 5 points, so ten errors in a half leave that half at 0.
 - Files: each file_list entry that is missing from `downloads/` or is not byte for byte the file the rule above selects is one error.
-- Workbook: values are checked on hidden samples of cells. Each sampled cell that does not match is one error, and so is each sheet beyond the first, each missing or extra column, each row for a person an earlier row already gives (the same `识别码`, or another accepted form of the same person's name), each row for a person who is not core technical personnel, and each core technical person without a row. The evaluator holds the complete roster: everyone the prospectus or a listed annual report formally designates as core technical personnel (its core technical personnel list or section, a personnel table giving the role, or a table or statement of changes to core technical personnel) and who held that role at some time from 2019 on. Someone called core technical personnel only in passing, such as in a lock-up pledge's heading or an award narrative, or who left before 2019, may be included or left out.
+- Workbook: hidden cell samples cover the required people, issuers and reporting years, including disclosed zeros and unavailable values. Each mismatched or absent sampled cell counts once. Each sheet beyond the first, each missing or extra column and each required person without a row also counts as one error. Missing rows or columns do not earn credit for their sampled cells.
+- Match people by `识别码` using the roster rules above. Each nonempty row with a missing or unrecognized identifier costs one error. A repeat of an earlier identifier or another accepted form of the same person costs one duplicate error instead; only the first row is used. A single row for an optional person incurs no inclusion penalty. Coverage and error counts are reported separately and do not change the two scoring floors.
 - Text is compared after Unicode NFKC normalization and with all whitespace removed, so line breaks and spaces inside a value do not matter; `识别码` and `姓名` also ignore letter case and accept every form of a two-name person's name listed above, and `国籍` also accepts the country followed by 籍 or 国籍 (中国籍, 中国国籍). Numbers must lie within 0.01 of the reference; `证券代码` compares as a number.
 - `简历` must equal a whole entry after that normalization and after removing a leading list number (such as 1、, （1） or ①) and then a leading name (in any of those forms, with 先生 or 女士 and the punctuation mark after it). Page headers, footers and page numbers that fall inside an entry are not part of it.
 
