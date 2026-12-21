@@ -1,0 +1,207 @@
+"""Offline regressions. BIA_TEST_REFERENCE can point to a local reference copy."""
+
+import csv
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import tomllib
+import unittest
+from xml.etree import ElementTree
+import zipfile
+
+from audit import STATEMENT_MILLIONS
+from score_outputs import CLASSIFIED_COLUMNS, score
+
+
+TASK = Path(__file__).resolve().parents[1]
+REFERENCE = Path(os.environ.get("BIA_TEST_REFERENCE", TASK / "tests/assets/reference"))
+LOG = tomllib.loads((TASK / "task.toml").read_text())["solution"]["env"]["BIA_REFERENCE_LOG"]
+
+
+class ScoringTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(dir=Path.cwd())
+        self.addCleanup(folder.cleanup)
+        self.output = Path(folder.name)
+        self.log = self.output / "execution_log.txt"
+        self.log.write_text(LOG)
+        self.register = self.output / "classified_events.csv"
+        self.capital = self.output / "capital_calculation.json"
+        for path in (self.register, self.capital):
+            shutil.copyfile(REFERENCE / ("gold_" + path.name), path)
+        with self.register.open(encoding="utf-8-sig") as stream:
+            self.rows = list(csv.DictReader(stream))
+        self.figures = json.loads(self.capital.read_text())
+
+    def check(self, reward):
+        report = score(self.output, REFERENCE)
+        json.dumps(report, allow_nan=False)
+        self.assertEqual(report["score"], reward, (report["failed_checks"], report["audit_errors"]))
+        return report
+
+    def save_rows(self):
+        with self.register.open("w", newline="", encoding="utf-8-sig") as stream:
+            writer = csv.DictWriter(stream, fieldnames=CLASSIFIED_COLUMNS)
+            writer.writeheader()
+            writer.writerows(self.rows)
+
+    def test_statement_snapshot(self):
+        with zipfile.ZipFile(TASK / "environment/overrides/input/capital_calculation_params.xlsx") as book:
+            sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet2.xml"))
+            params = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+            self.assertEqual(float(params.findtext(".//{*}c[@r='B2']/{*}v")), self.figures["alpha_coefficient"])
+        values = {
+            int(row.get("r")): tuple(int(cell.findtext("{*}v")) for cell in list(row)[-3:])
+            for row in sheet.findall(".//{*}row")[2:]
+        }
+        self.assertEqual(values, {row: tuple(value * 1_000_000 for value in amounts)
+                                  for row, amounts in STATEMENT_MILLIONS.items()})
+        self.assertEqual(self.check(1)["category_margin"], 6)
+
+    def test_incomplete_labels(self):
+        for column in CLASSIFIED_COLUMNS[1:3]:
+            original = self.rows[0][column]
+            for bad in ("", "  ", "X"):
+                with self.subTest(column=column, bad=bad):
+                    self.rows[0][column] = bad
+                    self.save_rows()
+                    result = self.check(0)
+                    self.assertEqual(result["complete_label_pairs"], 59)
+                    self.assertIn("register_complete", result["failed_checks"])
+            self.rows[0][column] = original
+
+    def test_accuracy_boundaries(self):
+        for column, prefix in zip(CLASSIFIED_COLUMNS[1:3], ("el", "bl")):
+            for row in self.rows[:6]:
+                row[column] = " " + prefix + ("2" if row[column].endswith("1") else "1") + " "
+        self.save_rows()
+        report = self.check(1)
+        self.assertEqual((report["category_margin"], report["business_line_margin"]), (0, 0))
+        for column, prefix, gate in zip(CLASSIFIED_COLUMNS[1:3], ("EL", "BL"),
+                                        ("category_accuracy", "business_line_accuracy")):
+            original = self.rows[6][column]
+            self.rows[6][column] = prefix + ("2" if original.endswith("1") else "1")
+            self.save_rows()
+            self.assertEqual(self.check(0)["failed_checks"], [gate])
+            self.rows[6][column] = original
+
+    def test_disputed_readings_still_count_as_disagreements(self):
+        by_id = {row["Event_ID"]: row for row in self.rows}
+        original = by_id["OR050"]["Loss_Event_Category"]
+        for number in range(1, 6):
+            row = by_id[f"OR{number:03d}"]
+            row["Loss_Event_Category"] = "EL1" if row["Loss_Event_Category"] != "EL1" else "EL2"
+        self.save_rows()
+        self.assertEqual(self.check(1)["category_correct"], 55)
+        by_id["OR050"]["Loss_Event_Category"] = "EL6"
+        self.save_rows()
+        self.assertEqual(self.check(1)["category_correct"], 54)
+        by_id["OR058"]["Loss_Event_Category"] = "EL2"
+        self.save_rows()
+        failure = self.check(0)
+        self.assertEqual(failure["category_correct"], 53)
+        self.assertEqual(failure["failed_checks"], ["category_accuracy"])
+        by_id["OR050"]["Loss_Event_Category"] = original
+        self.save_rows()
+        self.assertEqual(self.check(1)["category_correct"], 54)
+
+    def test_rule_evidence(self):
+        sources, event_rule, line_rule, *figures = LOG.splitlines()
+        sources = sources.replace(".xlsx", "").replace(".md", "").replace(
+            "operational_risk_events", "operational_risk_events (Event_Description_CN)"
+        )
+        for el_rule, bl_rule, reward in (
+            ("", line_rule, 0),
+            ("", "BL: match activity in the description to line definitions, then department, then BL5.", 0),
+            (event_rule, "", 0),
+            (event_rule, "BL: Activity is secondary to department; fallback BL5.", 0),
+            (event_rule, "BL: Department is secondary to activity; fallback BL5.", 1),
+            ("EL: Event_Description_CN -> Definition", "BL: activity > department > BL5", 1),
+            ("Event_Description_CN -> Definition", line_rule, 1),
+            ("Match each narrative to a category.", line_rule, 1),
+        ):
+            with self.subTest(el_rule=el_rule, bl_rule=bl_rule):
+                self.log.write_text("\n".join([sources, el_rule, bl_rule, *figures]))
+                self.assertEqual(self.check(reward)["failed_checks"], [] if reward else ["audit"])
+
+    def test_alternative_reconciliations(self):
+        self.figures["gross_income_years"]["2023"] = 0
+        self.figures["alpha_coefficient"] = "15%"
+        self.capital.write_text(json.dumps(self.figures))
+        self.check(1)
+        short = (LOG.splitlines()[0] + "\nEL: Event_Description_CN -> Definition\nBL: 1 > 2 > 3\n"
+                 "GI rows: R4 + R7 + R11 + R13 + R14\n"
+                 "2021: 2,850,000,000; 2022: 3.12e9; 2023: -456,000,000 (contribution 0)\n"
+                 "positive_gi_sum_cny: 5.97e9; number_of_years: 3; alpha_coefficient: 15%\n"
+                 "average_annual_gi_cny: 1990000000; or_regulatory_capital_cny: 298500000")
+        self.log.write_text(short)
+        self.check(1)
+        self.log.write_text(short.replace("R4 + R7 + R11", "R5 + R6 + R7 + R10 - R12"))
+        self.check(1)
+        worked = ("FY2021: 2955000000 - 64000000 - 41000000 = 2850000000\n"
+                  "FY2022: 3149000000 - (-18000000) - 47000000 = 3120000000\n"
+                  "FY2023: 104000000 - 520000000 - 40000000 = -456000000\n")
+        narrative = LOG[:LOG.index("GI rows:")] + worked + LOG[LOG.index("Positive GI sum"):]
+        self.log.write_text(narrative)
+        self.check(1)
+        self.log.write_text(narrative.replace("- (-18000000)", "- 18000000"))
+        self.assertEqual(self.check(0)["failed_checks"], ["audit"])
+
+    def test_incomplete_and_contradictory_audit(self):
+        self.figures["gross_income_years"]["2023"] = 0
+        self.capital.write_text(json.dumps(self.figures))
+        variants = ["Done", "", LOG + "\nCapital: 12", LOG + "\nFY2023: 0",
+                    LOG + "\nCapital: NaN", LOG + "\nCapital = 0.15 / 1990000000 = 298500000"]
+        for before, after in (
+            ("business_line_policy.md", ""), (LOG.splitlines()[1], ""),
+            (LOG.splitlines()[2], "BL: 2 -> 1 -> 3"), (LOG.splitlines()[3], ""),
+            ("- R12", "+ R12"), ("-456000000", "0"), ("-456000000", "-450000000"),
+            ("-456000000", "-456000000 (contribution -456000000)"),
+            ("+ 0 =", "- 456000000 ="), (" / 3", " / 2"), ("0.15 x", "0.12 x"),
+        ):
+            variants.append(LOG.replace(before, after))
+        for index, variant in enumerate(variants):
+            with self.subTest(index=index):
+                self.log.write_text(variant)
+                self.assertEqual(self.check(0)["failed_checks"], ["audit"])
+
+    def test_invalid_submission_preserves_diagnostics(self):
+        for invalid in ("NaN", "Infinity", "-Infinity", "1e400", None):
+            self.figures["or_regulatory_capital_cny"] = invalid
+            self.capital.write_text(json.dumps(self.figures))
+            self.assertFalse(self.check(0)["capital_correct"])
+        self.capital.unlink()
+        self.assertEqual(self.check(0)["category_correct"], 60)
+
+    def test_reconciliation_tolerance(self):
+        self.figures["gross_income_years"]["2021"] += 100
+        self.capital.write_text(json.dumps(self.figures))
+        self.check(1)
+        self.figures["gross_income_years"]["2021"] += 1
+        self.capital.write_text(json.dumps(self.figures))
+        self.assertIn("intermediates", self.check(0)["failed_checks"])
+        self.figures["gross_income_years"]["2021"] -= 101
+        self.figures["positive_gi_sum_cny"] *= 1.0009
+        self.figures["average_annual_gi_cny"] *= 0.9991
+        self.capital.write_text(json.dumps(self.figures))
+        self.assertIn("JSON totals do not reconcile", self.check(0)["audit_errors"])
+
+    def test_broken_references_are_not_candidate_zeros(self):
+        damaged = self.output / "reference"
+        damaged.mkdir()
+        for name in ("gold_classified_events.csv", "gold_capital_calculation.json", "capital_calculation_params.xlsx"):
+            shutil.copyfile(REFERENCE / name, damaged / name)
+        for path in damaged.iterdir():
+            with self.subTest(name=path.name):
+                path.write_text("broken")
+                with self.assertRaises((ValueError, zipfile.BadZipFile)):
+                    score(self.output, damaged)
+                shutil.copyfile(REFERENCE / path.name, path)
+        with self.assertRaises(FileNotFoundError):
+            score(self.output, REFERENCE, damaged / "missing.xlsx")
+
+
+if __name__ == "__main__":
+    unittest.main()
