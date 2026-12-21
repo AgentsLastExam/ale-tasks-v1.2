@@ -11,14 +11,20 @@ treatment authorization.
    is actually a CTV. Every other structure is carried over unchanged.
 2. Import into matRad — use the shipped pln_template.mat and
    machine/benchmark_6MV.mat.
-3. Optimize — fluence optimization (IPOPT) + Engel sequencing. DAO is
-   optional. Expect weight tuning to satisfy institutional_constraints.md.
+3. Optimize fluence (IPOPT) and sequence it into step-and-shoot apertures.
+   Seven-level Engel is the template default. Other methods and level counts
+   are equally acceptable; DAO is optional. The final apertures must reproduce
+   the replay weights with at most 25 delivering intervals per beam. Check the
+   final plan against institutional_constraints.md.
 4. Dose calc — matRad pencil-beam (SVDPB) at 3 mm.
 5. Export — DICOM RTPLAN, RTDOSE, RTSTRUCT with consistent FrameOfReference
-   UID across CT/RTSTRUCT/RTDOSE/RTPLAN.
+   UID across CT/RTSTRUCT/RTDOSE/RTPLAN. Export 39 fractions and explicit
+   first-control-point energy (NominalBeamEnergy), angles and isocenter.
 6. Independent QA — recompute DVH in Python via pydicom + pymedphys;
    render axial/sagittal/coronal isodose PNGs; produce report.md +
-   plan_metrics.json + beam_summary.csv.
+   plan_metrics.json + beam_summary.csv. Check the separate External maximum
+   in institutional_constraints.md, not just the ten CSV metrics. Report
+   actual findings, Bowel non-applicability and numeric planning decisions.
 
 ## Required outputs in output/
 - RTPLAN.dcm, RTDOSE.dcm, RTSTRUCT_corrected.dcm
@@ -46,7 +52,7 @@ treatment authorization.
 - institutional_constraints.md, repair_recipes.md
 - machine/benchmark_6MV.mat — frozen benchmark 6 MV beam model (+SHA256)
 - beam_model_notes.md — provenance and usage notes for the benchmark beam model
-- pln_template.mat — compact MAT file storing only the fixed non-objective planning knobs
+- pln_template.mat — planning settings, including overridable sequencing defaults
 - submission_template/ — blank output stubs for report, metrics, and decisions files
 - manifest.json — SHA256 for every other shipped file
 - README_AGENT.md

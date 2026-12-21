@@ -18,7 +18,8 @@ RUN apt-get update \
 # against from the system, as on v1.1's VM; without it matRad reports "IPOPT mex interface not
 # available for OCTAVE!".
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgfortran5=12.3.0-1ubuntu1~22.04.3 \
+    && apt-get install -y --no-install-recommends libgfortran5 \
+    && /opt/python/bin/python3 -I -c 'import ctypes; ctypes.CDLL("libgfortran.so.5")' \
     && rm -rf /var/lib/apt/lists/*
 
 # The task's pinned rtplan-matrad environment at /opt/rtplan-matrad, root-owned: conda-forge
