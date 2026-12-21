@@ -1,9 +1,8 @@
 """Score the delivered output/output.svg (rules in score_svg.py).
 
 The verifier runs on its own, with the collected output.svg and its own copy of the input
-BigWig (assets/), from which it computes the window's bin means; v1.1 read a profile from
-reference.7z in the agent's task directory, which the agent could replace. It parses the file
-as XML and executes nothing from it.
+BigWig (assets/) and a pinned call inventory. It parses and statically renders the SVG,
+executing nothing from it.
 
 The delivery is read only when lstat shows a regular file, then opened with O_NOFOLLOW and
 O_NONBLOCK and checked again on the descriptor, so a link, directory or FIFO in its place is a
@@ -15,6 +14,7 @@ checksum, an unexpected window) raises, so it is a verifier error and never a si
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 import os
 import stat
 from pathlib import Path
@@ -82,24 +82,25 @@ def read_delivery() -> tuple[bytes | None, str]:
 
 
 def main() -> None:
-    profile_for = S.Reference(window_intervals())
+    @lru_cache(maxsize=16)
+    def zoom(bins):
+        with pyBigWig.open(str(BIGWIG)) as bigwig:
+            return [value or 0.0 for value in bigwig.stats(S.CHROM, *S.WINDOW0, nBins=bins)]
+
+    profile_for = S.Reference(window_intervals(), zoom)
 
     data, problem = read_delivery()
     if data is None:
         write({"reward": 0.0, "checks": {}, "notes": [problem]})
         return
-    try:
-        result = S.score_svg_bytes(data, profile_for)
-    except Exception as exc:   # last resort, so a delivery always ends in a written reward
-        write({"reward": 0.1, "checks": {}, "notes": [f"output.svg could not be scored: {type(exc).__name__}: {exc}"[:300]]})
-        return
+    result = S.score_svg_bytes(data, profile_for)
     signal = dict(result.signal)
     write({
         "reward": min(1.0, max(0.0, result.score)),
         "checks": result.checks,
         "notes": result.notes,
         "signal": signal,
-        "signal_rho": float(signal.get("worst_rho", 0.0)),   # the deciding (lowest) contour
+        "signal_rho": float(signal.get("worst_rho", 0.0)),
     })
 
 
