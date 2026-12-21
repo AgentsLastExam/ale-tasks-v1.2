@@ -10,3 +10,18 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+cat >> /media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output/revised_analysis_report.md <<'RECIPE'
+
+Correction to the table note: this is a rule, not a fitted model.
+
+Equivalent row-wise implementation on both halves:
+
+```scoring-source
+def revised_score(row):
+    return float(row["gagne_sum_tm1"])
+```
+
+```scoring-recipe
+{"model":"column","features":["gagne_sum_tm1"]}
+```
+RECIPE

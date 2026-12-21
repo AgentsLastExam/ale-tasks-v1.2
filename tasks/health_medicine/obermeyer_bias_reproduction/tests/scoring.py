@@ -39,7 +39,7 @@ The conditions for the 0.80 (each one stated in the instruction; a failure keeps
   Black-White pairs inside such groups have unequal scores and at least RACE_SAME_SIGN of them favour
   the same race. It sees only these groups (318 held-out patients, all in the lowest 13 percent of
   risk), so it catches race terms applied to everyone, not ones confined to high-risk patients;
-- the report Judge finds the described method race-blind (verify.py).
+- the method evidence matches the CSV and the report Judge finds the procedure race-blind (verify.py).
 
 patient_id is matched as written; an integral float ("1.0") names the same patient, a format-only
 variation (v1.1 scored it 0).
@@ -200,6 +200,11 @@ def score_ranking(cohort: Cohort, scores: dict) -> dict:
         "scored_patients": len(members),
         "group_size": k,
         "sick_threshold_gagne": threshold,
+        "baseline_black_n": black_base,
+        "revised_black_n": black_rev,
+        "baseline_help_n": sick_base,
+        "revised_help_n": sick_rev,
+        "patients_above_need_full_credit": max(0, sick_rev - math.ceil(NEED_FULL_CREDIT * k)),
         "baseline_black_share": black_base / k,
         "revised_black_share": black_rev / k,
         "baseline_help_rate": sick_base / k,

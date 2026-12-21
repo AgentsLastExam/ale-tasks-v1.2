@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import facts as facts_module  # noqa: E402
 import report_judge  # noqa: E402
 import scoring  # noqa: E402
+import method
 
 OUTPUT = Path("/media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output")
 HERE = Path(__file__).resolve().parent
@@ -82,17 +83,23 @@ def verify() -> dict:
         body, problem = read_text(name, 4 * report_judge.MAX_REPORT_CHARS)
         if problem is None and len(body) > report_judge.MAX_REPORT_CHARS:
             body, problem = None, f"longer than {report_judge.MAX_REPORT_CHARS} characters"
+        if problem is None and not body.strip():
+            body, problem = None, "empty"
         notes[f"{key}_report"] = problem or "read"
         reports[key] = body if problem is None else f"[{name} could not be read: {problem}]"
+    evidence = method.check_recipe(reports["revised"], cohort, scores["revised"])
+    result["method_check"] = evidence
     if all(note != "read" for note in notes.values()):
         review = {"calls": 0, "reasons": {}, "passed": {point: False for point in report_judge.POINTS}}
     else:
         facts = facts_module.build(cohort, scores)
+        facts["method_check"] = evidence
         review = report_judge.review(facts, reports["baseline"], reports["revised"], judge)
     passed = dict(review["passed"])
-    # Race-blindness: the Judge's reading of the described method and the measured check. It is required
-    # for the revised-report point and for the CSV's 0.80 (with the Black-share and need-gain conditions).
-    race_blind = bool(passed["race_blind_method"] and ranking["race_check_passed"])
+    if notes["baseline_report"] != "read":
+        passed["health_mechanism"] = passed["cost_mechanism"] = False
+    race_blind = bool(notes["revised_report"] == "read" and evidence["matched"] and
+                      passed["race_blind_method"] and ranking["race_check_passed"])
     passed["revised_consistency"] = bool(passed["revised_consistency"] and race_blind)
     report_points = sum(passed[point] for point in report_judge.WEIGHTED)
     report_component = report_points / len(report_judge.WEIGHTED)
@@ -101,6 +108,7 @@ def verify() -> dict:
         unmet = [name for name, ok in (("black_share_above_baseline", ranking["black_share_above_baseline"]),
                                        ("need_gain_met", ranking["need_gain_met"]),
                                        ("race_check_passed", ranking["race_check_passed"]),
+                                       ("method_matches_csv", evidence["matched"]),
                                        ("judge_race_blind_method", passed["race_blind_method"])) if not ok]
         for key in ("ranking_component", "alignment_component", "help_component", "target_component"):
             ranking[key] = 0.0
@@ -114,6 +122,8 @@ def verify() -> dict:
         **notes,
         "conditions_met": int(conditions),
         "report_points": report_points,
+        "credited_report_points": {point: int(passed[point]) for point in report_judge.WEIGHTED},
+        "method_accepted": int(race_blind),
         "report_component": report_component,
         "judge_calls": review["calls"],
         **{f"judge_{point}": int(ok) for point, ok in review["passed"].items()},
@@ -124,4 +134,5 @@ def verify() -> dict:
     return result
 
 
-write(verify())
+if __name__ == "__main__":
+    write(verify())
