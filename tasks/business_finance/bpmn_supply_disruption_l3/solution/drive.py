@@ -68,6 +68,32 @@ original = rows("repository/process-definitions", key="monthlyProductionScheduli
 suite = json.load(open(suite_path, encoding="utf-8"))
 
 
+def path_exists(source, target, limit=None):
+    frontier = {source}
+    visited = set()
+    while frontier and limit != 0:
+        visited |= frontier
+        frontier = {flow.get('targetRef') for flow in root.iter(B + 'sequenceFlow')
+                    if flow.get('sourceRef') in frontier} - visited
+        if target in frontier:
+            return True
+        if limit is not None:
+            frontier -= writable.keys()
+            limit -= 1
+    return False
+
+
+def structural_check(identity):
+    inspection = 'task_qualityInspection'
+    if identity == 'S19':
+        return bool(original) and definition['key'] == suite['process_definition_key']
+    if identity == 'S65':
+        return path_exists(timers.get(inspection), 'task_expeditedQualityDecision', 2)
+    path = {'S20': ['task_skuSequencing', 'task_procurementAvailability', inspection, 'task_capacityConfirmation'],
+            'S37': ['gw_sourcingOutcome', inspection, 'gw_qualityGrade', 'task_capacityConfirmation']}[identity]
+    return all(path_exists(source, target) for source, target in zip(path, path[1:]))
+
+
 def typed(value, kind):
     if kind == "double":
         return float(value)
@@ -79,6 +105,15 @@ def typed(value, kind):
 
 
 def run(scenario, outputs):
+    waiver = outputs.get('quality_waiver_outcome', {})
+    restricted = waiver.get('waiver_decision') == 'accepted'
+    shares = {'sku_premium_pct': 0 if restricted else 34, 'sku_standard_pct': 0 if restricted else 33,
+              'sku_concentrate_pct': 100 if restricted else 33}
+    outputs = {**outputs, 'proposal': {**shares, 'mix_proposal': json.dumps(shares)},
+               'restrictions': {'material_restrictions': waiver.get('waiver_rationale', '')},
+               'confirmation': {'plan_status': 'CONFIRMED'},
+               'executive_reasons': {'executive_cost_rationale': 'Margin tolerance review of sourcing premium.',
+                                     'executive_waiver_rationale': 'Supplier risk and delivery deadline review.'}}
     pi = s.post(API + "runtime/process-instances", json={
         "processDefinitionId": definition["id"],
         "variables": [{"name": r, "value": "admin"} for r in sorted(roles)]}, timeout=30)
@@ -126,7 +161,8 @@ def run(scenario, outputs):
     history = get(f"history/historic-process-instances/{pid}")
     expected = scenario["replay"]["end"]
     ok = bool(history.get("endTime")) and (ends == {"endEvent"} if expected == "normal" else bool(ends - {"endEvent"}) and "endEvent" not in ends)
-    return {"pass": ok, "actual_path": path, "ended": bool(history.get("endTime")), "end_events": sorted(ends),
+    return {"pass": ok, 'validation': 'instance completion and expected end event',
+            "actual_path": path, "ended": bool(history.get("endTime")), "end_events": sorted(ends),
             "steps_executed": len(path), "timer_fired": fired}
 
 
@@ -134,7 +170,7 @@ results = []
 for scenario in suite["scenarios"]:
     row = {"scenario_id": scenario["id"], "description": scenario["description"]}
     if not scenario.get("replayed", True):
-        row.update({"pass": bool(original) if scenario["id"] == "S19" else True, "validation": "structural (not replayed)"})
+        row.update({'pass': structural_check(scenario['id']), 'validation': 'deployment or graph reachability (not replayed)'})
     else:
         outputs = scenario.get("task_outputs", {})
         row.update(run(scenario, outputs))
