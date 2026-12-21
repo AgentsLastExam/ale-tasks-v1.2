@@ -39,7 +39,11 @@ Write exactly these outputs under `/media/user/data/agenthle/business_finance/di
    undefined, or reported as the conventional `0.0` and `1.0`. Use
    `p_value_raw=1.0` when ranking that metric for BH correction.
    Use the pooled, two-sided two-proportion z test without continuity correction
-   and unpooled Wald 95% confidence intervals. `absolute_lift` is the treatment
+   and unpooled Wald 95% confidence intervals on the rate difference. Use
+   the standard normal 97.5th percentile (1.959964 or 1.96 is also fine)
+   for both endpoints; round only for export. Prefer six or more decimal
+   places in rate units; correctly rounded four-decimal bounds are accepted.
+   `absolute_lift` is the treatment
    rate minus the control rate; `relative_lift_pct` is the relative increase
    over control expressed as a percentage. `significant_at_05` means p < 0.05.
    Apply Benjamini-Hochberg step-up correction to the three secondary metrics
@@ -47,19 +51,28 @@ Write exactly these outputs under `/media/user/data/agenthle/business_finance/di
    `bh_threshold` is its BH critical value, and `bh_significant` is the
    resulting step-up rejection decision.
 
-3. `experiment_report.md` — Markdown report that includes:
+3. `experiment_report.md` — Markdown report (at most 120,000 characters) that includes:
    the required per-arm sample size (from a power analysis on
    `historical_metrics.csv`), a clear **Recommendation** section
    containing the word "ship" or "hold", and the observed absolute
    lift on the primary metric. Recommend **ship** only when the primary
    metric is significant at 0.05 and the treatment unsubscribe lift is
    at most 0.5 percentage points; otherwise recommend **hold**.
+   Explain how the observed primary significance and the observed unsubscribe
+   change against that limit lead to your decision. Concise prose or a table
+   is fine. Keep any other results you discuss consistent with the data;
+   separate business caveats from the policy decision.
    For power, use equal 1:1 allocation, two-sided alpha=0.05, 80% power,
    and the arithmetic mean of historical `open_rate` as the baseline rate.
    The minimum detectable effect is an absolute increase of 0.03.
    Report the normal-approximation two-proportion per-arm sample size,
-   rounded up to an integer. Cohen's h normal-power analysis with the same
-   inputs is also supported.
+   rounded up to an integer. For power, retain enough precision to obtain
+   the same integer as with full-precision normal quantiles.
+   Use the midpoint of the planned rates for pooled variance and the two
+   planned rates for unpooled variance. Mixed (pooled null, unpooled
+   alternative), pooled or unpooled normal approximations and Cohen's h
+   normal-power analysis with the same inputs are supported. Distinguish any
+   alternative estimates from observed enrollment or sensitivity scenarios.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.

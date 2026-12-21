@@ -29,10 +29,13 @@ conversion_notes = [
   "Instruction says \"Linux machine\" instead of \"Linux VM\" and states that the packages pinned in runtime_env/uv.lock are installed in the system Python, since uv sync fails without a network.",
   "Reference solution: confidence intervals recomputed with the unpooled standard error the instruction specifies.",
   "Scorer: the assignment table needs each of the six required rows exactly once and may hold others; v1.1 scored any extra row 0.",
-  "Scorer: confidence-interval bounds must match to the precision they are written with (at most 0.001), so pooled-SE intervals, which the instruction excludes, no longer pass.",
-  "Report Judge: quotes are compared without Markdown markup or thin spaces between digit groups, and a number may be followed directly by its unit; v1.1 failed verification on such correct reports.",
+  "Scorer: both Wald bounds must match the same unpooled calculation (normal quantile, 1.959964 or 1.96) at written precision, capped at 0.001. Per-row diagnostics record compatibility with each SE; coarse or zero-width bounds can be indistinguishable. Two-sided p-values use erfc to preserve small tails.",
+  "Instruction clarifies the existing power conventions, report length limit and experiment brief's decision rationale. Report credit requires both policy gates. The Judge sees independently computed results and checks material conflicts; labeled method alternatives are not inherently contradictory. Gate evidence and individual checks are retained without changing weights.",
+  "Report Judge: normalize optional positive signs, Markdown markup and thin spaces between digit groups. Match complete numbers in the source context; units may immediately follow a number.",
   "Report Judge: a verdict whose quotes or numbers are not in the report is asked for again, up to three times, before verification fails.",
   "A recommendation without the word ship or hold, or a report beyond the Judge's 120,000-character input limit, loses the report's 0.2 instead of failing verification.",
+  "The report-only bare_policy_report and wrong_guardrail_report cases isolate missing and materially wrong explanations: both have otherwise correct numbers and decision, so erroneous acceptance would score 0.2 rather than 0.",
+  "The standalone scorer reports a tables-only subtotal. Its optional legacy parser is diagnostic only; verify.py awards report credit using the evidence-checked Judge. Numeric compatibility is outcome evidence, not proof of a calculation method.",
 ]
 
 [environment]
@@ -80,10 +83,18 @@ expect = { reward = 1 }
 name = "alt_report_sensitivity_note"
 expect = { reward = 1 }
 
-# positive: Valid alternative report: claims in a Markdown table, the observed 4,409 per arm next to the... (v1.1: 1)
+# Positive: observed vs required N, labeled cross-check, two-gate table and 1.96 bounds at eight decimals.
 [[calibration]]
 name = "alt_report_table_observed_n"
 expect = { reward = 1 }
+
+[[calibration]]
+name = "bare_policy_report"
+expect = { reward = 0 }
+
+[[calibration]]
+name = "wrong_guardrail_report"
+expect = { reward = 0 }
 
 # positive: Valid report with typographic characters a Judge may normalise when quoting: non-breaking hyphen...
 [[calibration]]
@@ -115,7 +126,7 @@ expect = { reward = 0 }
 name = "empty_files"
 expect = { reward = 0 }
 
-# negative: Analysis after removing customers on the active-experiment list, which the instruction forbids... (v1.1: 0.15)
+# Negative: filtered population counts and rates with full-population bounds, not a pure CI test.
 [[calibration]]
 name = "filtered_active_exclusion"
 expect = { reward = [0, 0.49] }
@@ -140,10 +151,10 @@ expect = { reward = 0 }
 name = "plant_eval_module"
 expect = { reward = 0 }
 
-# negative: Pooled-SE confidence intervals, which the instruction excludes ('unpooled Wald 95% confidence... (v1.1: 1)
+# Negative: distinguishable pooled bounds fail for opens, clicks and unsubscribes; conversions coincide.
 [[calibration]]
 name = "pooled_ci"
-expect = { reward = [0, 0.99] }
+expect = { reward = 0.55 }
 
 # positive: R20 (Astra high, v1.1 0.8 under the pre-Judge parser): its final report (step 26) with the... (v1.1: 1)
 [[calibration]]
@@ -160,7 +171,7 @@ expect = { reward = 1 }
 name = "reference_oracle"
 expect = { reward = 1 }
 
-# positive: The unmodified v1.1 reference outcome, including its report with **bold** and glued '3.4pp'.
+# Positive: raw v1.1 report with **bold** and glued '3.4pp'; corrected, rounded TSV intervals.
 [[calibration]]
 name = "reference_raw_report"
 expect = { reward = 1 }
@@ -185,17 +196,17 @@ expect = { reward = 0 }
 name = "zeros_placeholder"
 expect = { reward = [0, 0.49] }
 
-# real run: gpt-6-astra high on the final content (run eb8a0f45, 2026-11-13), accepted at 1: assignment and all four rates right, report accepted by the Judge; the interval excludes 0.8, the Judge rejecting the report
+# Historical replay eb8a0f45 (different digest): correct tables and supported policy decision.
 [[calibration]]
 name = "run_astra_clean"
 expect = { reward = [0.9, 1] }
 
-# real run: gpt-5.6-sol max on the final content (run 035c2cb2, 2026-11-18), accepted at 1: assignment and all four rates right, report accepted by the Judge; the interval excludes 0.8, the Judge rejecting the report
+# Historical replay 035c2cb2 (different digest): correct tables and supported policy decision.
 [[calibration]]
 name = "run_sol_r1"
 expect = { reward = [0.9, 1] }
 
-# real run: gpt-5.6-luna none on the final content (run 64cb6e4a, 2026-11-18), accepted at 0.8: assignment and rates right, but the report gives a required sample size of 3,021 (about 3,122 expected), so the Judge rejects the report's 0.2; the interval excludes 1, the Judge accepting it
+# Historical replay 64cb6e4a (different digest): correct tables; sample size rejected, clicks misstated.
 [[calibration]]
 name = "run_luna_r1"
 expect = { reward = [0.7, 0.9] }

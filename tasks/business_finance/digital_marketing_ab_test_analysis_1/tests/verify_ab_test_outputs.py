@@ -19,6 +19,7 @@ METRIC_COLUMN_MAP = {
     "unsubscribed_rate": "unsubscribed",
 }
 Z_975 = NormalDist().inv_cdf(0.975)
+WALD_MULTIPLIERS = (Z_975, 1.959964, 1.96)
 POWER_SAMPLE_SIZE_LOWER_TOLERANCE = 2
 ASSIGNMENT_WEIGHT = 0.2
 RESULT_METRIC_WEIGHT = 0.15
@@ -78,11 +79,11 @@ NONCURRENT_SAMPLE_CLAIM_RE = re.compile(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Score the tables only. verify.py grades the report.")
     parser.add_argument("--input-dir", required=True)
     parser.add_argument("--reference-dir", required=True)
     parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--external-report", action="store_true")
+    parser.add_argument("--external-report", action="store_true", help="Skip legacy report diagnostics.")
     parser.add_argument("--report-byte-limit", type=int)
     return parser.parse_args()
 
@@ -175,8 +176,14 @@ def metric_stats(results_raw: Path) -> dict[str, dict[str, float | bool]]:
             else 0.0
         )
         z_stat = diff / se_pooled if se_pooled else 0.0
-        p_val = 2 * (1 - NormalDist().cdf(abs(z_stat)))
+        p_val = math.erfc(abs(z_stat) / math.sqrt(2))
         stats[metric_name] = {
+            "control_events": x_c,
+            "treatment_events": x_t,
+            "control_delivered": n_c,
+            "treatment_delivered": n_t,
+            "se_unpooled": se_unpooled,
+            "se_pooled": se_pooled,
             "control_rate": p_c,
             "treatment_rate": p_t,
             "absolute_lift": diff,
@@ -497,6 +504,18 @@ def extract_recommendation(text: str) -> str | None:
     return decisions.pop() if len(decisions) == 1 else None
 
 
+def matching_multipliers(row: dict[str, str], lift: float, standard_error: float) -> list[float]:
+    lower, upper = row.get("ci_lower_95", ""), row.get("ci_upper_95", "")
+    lower_tol = rounding_allowance(lower, 0.001)
+    upper_tol = rounding_allowance(upper, 0.001)
+    return [
+        multiplier for multiplier in WALD_MULTIPLIERS
+        if numeric_value_matches(lower, lift - multiplier * standard_error, tol=lower_tol)
+        and numeric_value_matches(upper, lift + multiplier * standard_error, tol=upper_tol)
+        and float(lower) <= float(upper)
+    ]
+
+
 def validate_metric_row(
     metric: str,
     row: dict[str, str],
@@ -506,24 +525,15 @@ def validate_metric_row(
     try:
         if parse_bool(row["is_primary"]) is not bool(expected["is_primary"]):
             return False
-        for key in (
-            "control_rate",
-            "treatment_rate",
-            "absolute_lift",
-            "ci_lower_95",
-            "ci_upper_95",
-        ):
-            # Interval bounds are held to the precision they are written with (at most 0.001), so
-            # pooled-SE intervals, which the instruction excludes, no longer pass as unpooled ones.
-            tol = rounding_allowance(row[key], 0.001) if key.startswith("ci_") else 0.001
-            if not numeric_value_matches(row[key], float(expected[key]), tol=tol):
+        rate_fields = ("control_rate", "treatment_rate", "absolute_lift")
+        for key in rate_fields:
+            if not numeric_value_matches(row[key], float(expected[key])):
                 return False
             if key in {"control_rate", "treatment_rate"} and not 0 <= float(row[key]) <= 1:
                 return False
 
-        if float(row["ci_lower_95"]) > float(row["ci_upper_95"]):
+        if not matching_multipliers(row, expected["absolute_lift"], expected["se_unpooled"]):
             return False
-        rate_fields = ("control_rate", "treatment_rate", "absolute_lift")
         rounding_error = sum(rounding_allowance(row[key], 0.001) for key in rate_fields)
         if (
             abs(
@@ -596,7 +606,8 @@ def validate_metric_row(
 
 
 def validate_result_rows(
-    output_path: Path, expected_stats: dict[str, dict[str, float | bool]]
+    output_path: Path, expected_stats: dict[str, dict[str, float | bool]],
+    ci_diagnostics: dict | None = None,
 ) -> dict[str, bool]:
     checks = dict.fromkeys(METRIC_COLUMN_MAP, False)
     try:
@@ -638,6 +649,11 @@ def validate_result_rows(
         row = by_metric[metric]
         if None not in row and None not in row.values():
             checks[metric] = validate_metric_row(metric, row, expected, bh_expected)
+            if ci_diagnostics is not None:
+                ci_diagnostics[metric] = {
+                    method: matching_multipliers(row, expected["absolute_lift"], expected[method])
+                    for method in ("se_unpooled", "se_pooled")
+                }
     return checks
 
 
@@ -695,7 +711,7 @@ def validate_assignment_csv(output_path: Path, results_raw: Path) -> bool:
     return to_bool(flag) == (pvalue > 0.01)
 
 
-def validate_report_md(
+def legacy_report_claims_match(
     output_path: Path,
     expected_stats: dict[str, dict[str, float | bool]],
     required_n: int,
@@ -757,19 +773,19 @@ def main() -> int:
     assignment_ok = required_files["assignment"].is_file() and validate_assignment_csv(
         required_files["assignment"], input_dir / "experiment_results_raw.csv"
     )
+    ci_diagnostics = {}
     if required_files["results"].is_file():
-        result_checks = validate_result_rows(required_files["results"], expected_stats)
+        result_checks = validate_result_rows(required_files["results"], expected_stats, ci_diagnostics)
     else:
         result_checks = dict.fromkeys(METRIC_COLUMN_MAP, False)
     results_ok = all(result_checks.values())
     report_size = (
         required_files["report"].stat().st_size if required_files["report"].is_file() else 0
     )
-    report_ok = (
-        not args.external_report
-        and required_files["report"].is_file()
-        and validate_report_md(required_files["report"], expected_stats, required_n, sample_bounds)
-    )
+    if not args.external_report and required_files["report"].is_file():
+        payload["legacy_report_claims_match"] = legacy_report_claims_match(
+            required_files["report"], expected_stats, required_n, sample_bounds
+        )
     reference_match = (
         (args.report_byte_limit is None or report_size <= args.report_byte_limit)
         and not payload["missing_files"]
@@ -778,14 +794,20 @@ def main() -> int:
             for key in required_files
         )
     )
-    scores = component_scores(assignment_ok, result_checks, report_ok)
+    scores = component_scores(assignment_ok, result_checks, report_ok=False)
+    bh = bh_correct({metric: expected_stats[metric]["p_value_raw"] for metric in SECONDARY_METRICS})
 
     payload.update(
         {
             "assignment_ok": assignment_ok,
             "results_ok": results_ok,
             "result_checks": result_checks,
-            "report_ok": report_ok,
+            "ci_compatible_multipliers": ci_diagnostics,
+            "metric_facts": {
+                metric: {**stats, **bh.get(metric, {})} for metric, stats in expected_stats.items()
+            },
+            "report_ok": False,
+            "score_scope": "tables_only",
             "reference_match": reference_match,
             "component_scores": scores,
             "required_n": required_n,
