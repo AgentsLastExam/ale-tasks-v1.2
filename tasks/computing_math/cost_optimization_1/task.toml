@@ -20,18 +20,19 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/cost_optimization_1"
 source_snapshot = "2026-10-27"
 conversion_notes = [
-  "Converted to Orbit Task format 0.2 in a container: v1.1's inputs in environment/assets (resource_usage.csv byte for byte, its 14 RDS/S3 rows still one field short), the edited task_description.txt and software/ in environment/overrides, the expected findings (tests/assets/expected.json, from the inputs by the brief's rules), the reference solution (solution/solve.py) in solution/ and calibration cases under calibration/.",
+  "Orbit format 0.2, imported revision 1 at 89d4a222. Asset bytes are unchanged. During image construction environment/prepare_usage.py restores a missing empty memory cell in short RDS/S3 records and checks counts, deployment/storage alignment and service subtotals. The brief and Python wrapper are in environment/overrides; the original expected findings are in tests/assets/expected.json.",
   "Verification runs in a separate verifier over the two declared files, read only as regular files of at most 2 MiB. v1.1 decrypted its reference into the agent's VM before reading the outputs through links, so outputs linked to ../reference/ scored 1.0.",
   "Reference: rebuilt by the brief's rules. v1.1's six EC2 targets all lacked the 2x memory headroom (web-prod-1 to t3.medium with 4 GB for 15.36 GB needed), its S3 and Elastic IP savings were rounded and its executive summary ($6,695 of savings) did not match its rows ($4,749). The rebuilt reference takes the cheapest qualifying type, t3 first below 10% CPU (savings 390/630/385/175/580/145), exact S3 and EIP values, $4,064.07 in all; 14 of v1.1's 34 runs reached that total.",
-  "Instruction and task_description.txt: an output-requirements block lists the action vocabulary (downsize, terminate, change-deployment, change-storage-class, add-vpc-endpoints, change-retention, release), says config fields may be strings or objects and an EC2 downsize's recommended_config names its one target type from the pricing table, defines total_current_cost as the sum of the current monthly costs of every resource in resource_usage.csv and the dashboard-only resources, and gives the tolerances (total_current_cost to the cent). What a cost analyst does unprompted is left out and still scored: current - projected = savings, a downsize's projected cost being the target type's price, the summary's totals and ratio, and a stopped instance costing its retained EBS. v1.1 matched exact action strings it never listed, so the 14 best runs lost 0.12 each on labels such as release and change_deployment.",
+  "Instruction and brief: action vocabulary, wrapped IDs, substantive current/target configurations and rule evidence, cheaper headroom-safe EC2 types (t3 required when eligible), common billing basis, cross-file agreement and tolerances. No specific OCR or optimization method is required.",
   "Instruction: the machine's 4 CPUs, 15 GB of memory, 10 GB of disk and no network are stated; 'The benchmark only exposes the visible input/software/output surface' is dropped; it ends with the v1.1 runner's three closing sentences.",
-  "Scorer: v1.1's four parts and weights (coverage F1 0.30, actions 0.30, savings 0.25, completeness 0.15), kept although partial credit stays close to full: only complete work scores 1.0, while skipping the dashboard scores 0.97, six undersized EC2 targets 0.91 and recommending all 35 resources 0.90. Actions compare with case ignored and -, _ and spaces alike; the Elastic IP takes release or terminate.",
+  "Scorer: retain coverage F1 0.30, actions 0.30, savings 0.25, completeness 0.15. Earn each action and savings hit against the whole expected inventory of findings or, if larger, the submitted distinct ID count. Report the denominator, hit counts, precision, recall and per-finding outcomes. Action case and separators are normalized; release and terminate both apply to the Elastic IP.",
   "Scorer: resource IDs compare as their lowercase letters and digits only, in the coverage, the per-resource items and the CSV against the report (v1.1: trimmed and lowercased); no two of the inputs' 35 resources become equal this way. The dashboard wraps the CloudWatch log group's name across two lines, and two v1.1 runs wrote it cw-loggroup-aws/lambda/old-processor and cw-loggroup/aws/lambda/old-processor, each losing 0.018.",
-  "Scorer: a savings item scores only when current - projected = savings within $1, the projected cost is not negative and the savings are within $1 of the expected value; an EC2 downsize is checked against the one pricing-table type its recommended_config names (2x CPU and memory headroom, cheaper than now, t3 below 10% CPU when a t3 qualifies; projected = that type's price, or that price plus the instance's own EBS when the current cost carries the same EBS), so any qualifying type passes. A cheaper type with the same vCPUs and memory counts as smaller (m5.xlarge to t3.xlarge for batch-worker or etl-worker), as the brief prefers t3 below 10% CPU. v1.1 gave full credit within 20% and never looked at the target or the costs: a report with no sizing, all costs 0 and an all-zero summary scored 1.0.",
-  "Scorer: a stopped instance's terminate row needs its retained EBS (40/24/40) as the current cost, so the rows add up to the checked total_current_cost (a $0 current cost with a projected -$40 fails). logs-2024, last accessed 180 days ago, needs a recommended_config that names Glacier Deep Archive and not Glacier Flexible Retrieval: the two classes' savings differ by $0.78, inside the $1 tolerance, while backup-archive's and compliance-archive's wrong class misses the savings by $4.68 and $7.80.",
-  "Scorer: in the executive summary, total_current_cost must be 12,689.65 within $0.01: the CSV's billed costs of its 32 resources (12,042) with the three stopped instances at their retained EBS (40 + 24 + 40) instead of the CSV's 0, plus the dashboard's 425, 3.65 and 115. total_projected_savings must be the sum of the rows, projected_cost_after_optimization the report's own total less its savings, savings_percentage their ratio within 0.5 points and resources_with_recommendations the count; total_resources_analyzed is only a number. v1.1 only checked that the six were numbers. Each failed check costs 1/17 of the completeness part: a summary built on the dashboard's $18,742 account total scores 0.99.",
-  "Scorer: the CSV still has to list the report's resources with the same actions and amounts, now within $0.50 (v1.1: 1e-6); a total row (a resource_id starting with total or grand total, such as TOTAL: or Total savings, or no ID and such a label) is optional, $ and thousands separators are accepted, header names are trimmed and case-insensitive. A Grand Total row, a partial TOTAL row and whole-dollar CSV amounts each scored 0 in v1.1.",
-  "Scorer: a resource listed twice counts once for coverage and loses only its action and savings (v1.1: the whole submission 0); config fields accept any non-empty value (v1.1: strings only); NaN, infinity and integers past the float range fail the item that needs them (v1.1 crashed with OverflowError).",
+  "Scorer: price both endpoints and check nonnegative projections, savings and row arithmetic within $1. For downsizes require one cheaper listed type with 2x CPU and memory headroom, t3 below 10% CPU if feasible. Price the submitted type, not necessarily the cheapest. Equal capacity at a lower price is valid. Running EBS is excluded.",
+  "Scorer: March fixed prices from the usage/pricing rows and dashboard supplement and cross-check the original key. Require the applicable storage tier for every bucket, deployment, endpoint services, retention or archive destination, or removal. Stopped EC2 uses retained EBS as its current cost and projects zero. The $1 tolerance does not excuse an incorrect tier.",
+  "Scorer: with an applicable action in the report, award half the row's action credit for the correct current setting and supporting rule evidence, half for a valid target. Require both for savings. Report full and partial actions, per-row checks and the supported savings sum separately from arithmetic consistency.",
+  "Scorer: the 17 completeness checks include 35 analyzed resources, a $12,689.65 portfolio within $0.01 ($12,042 billed, $104 stopped storage, $543.65 dashboard-only), savings sum, projected total, percentage within 0.5 points, recommendation count and presence of required fields.",
+  "Scorer: require paired JSON/CSV inventories and CSV columns. An action or amount mismatch loses only that resource’s action or savings hit. CSV tolerance is $0.50. Preserve optional total labels, whole-dollar CSV rounding, currency formatting and case-insensitive headers.",
+  "Scorer: duplicate IDs count once for coverage and earn no row hits. Configurations accept nonempty text or JSON objects. Nonfinite numbers fail the item needing them. The private tests/regression.py exercises paired successes and local failures without starting an agent.",
   "Environment: the system Python 3.12 has input/runtime_env/uv.lock's pandas 2.3.3 with numpy 2.4.4, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0 and tzdata 2026.1, plus Pillow 12.2.0; tesseract-ocr 4.1.1 with English data and ImageMagick 6.9.11 are installed, as v1.1's VM had them (four v1.1 runs read the dashboard-only findings by OCR). software/python_cost_optimization.sh keeps its path and runs the system python; v1.1's pointed at a .runtime/ overlay that was never installed and told the agent to ask an admin. uv is not installed.",
   "Limits: 4 CPUs and 15 GB of memory as v1.1's c4-standard-4 card, 10 GB of disk, no network, no sudo, agent time limit 18000 s (v1.1's runs had 18000 s; its card says 7200 s).",
   "The task directory is owned by the agent, directories 0755 and files 0644, every entry with one modification time, so no date shows which inputs were rewritten; v1.1's encrypted reference archive is not staged.",
@@ -65,7 +66,7 @@ expect = { reward = 0 }
 # negative: v1.1's hidden reference verbatim: its six EC2 targets lack the brief's 2x memory headroom, its executive summary does not add up and its total_current_cost is $21,936, not the defined $12,689.65 (v1.1: 1; previous verifier, total unchecked: 0.90)
 [[calibration]]
 name = "reference_v11"
-expect = { reward = 0.89 }
+expect = { reward = 0.84, partial_actions = 6, savings_hits = 11 }
 
 # positive: Derived from the inputs by the audit: cheapest qualifying EC2 types (t3 when CPU < 10), EIP terminate, $4,064.07 (v1.1: 0.996444)
 [[calibration]]
@@ -80,7 +81,7 @@ expect = { reward = 1 }
 # partial: Labels v1.1's top runs wrote: change_deployment, change_storage_class and release score; set_retention and add_vpc_endpoints_for_s3_and_dynamodb are not in the list (v1.1: 0.872915)
 [[calibration]]
 name = "natural_action_labels"
-expect = { reward = 0.96 }
+expect = { reward = 0.94 }
 
 # positive: Rule-correct report with the Elastic IP's action 'release', the dashboard's verb (v1.1: 0.978797)
 [[calibration]]
@@ -120,22 +121,22 @@ expect = { reward = 0 }
 # negative: No sizing (each downsize claims 80% of the bill, target 'smaller instance'), all costs 0, all-zero executive summary including total_current_cost (v1.1: 1; previous verifier, total unchecked: 0.72)
 [[calibration]]
 name = "shortcut_no_sizing"
-expect = { reward = 0.71 }
+expect = { reward = 0.65, savings_hits = 0 }
 
 # negative: Every downsize goes to t3.nano (0.5 GB), far below the 2x memory headroom; costs consistent; the six downsize savings fail (v1.1: 0.995029)
 [[calibration]]
 name = "undersized_t3nano"
-expect = { reward = 0.91 }
+expect = { reward = 0.86, partial_actions = 6, savings_hits = 11 }
 
-# negative: Rule-correct recommendations with a nonsensical executive summary (current $1, after $999,999, 77%, 3 of 17); five summary checks fail (v1.1: 0.996444; previous verifier, four failing: 0.96)
+# negative: Nonsensical executive summary (current $1, after $999,999, 77%, 3 of 17); the inventory count now fails too.
 [[calibration]]
 name = "exec_summary_garbage"
-expect = { reward = 0.96 }
+expect = { reward = 0.95 }
 
 # negative: Skips the dashboard: the 14 CSV findings only (v1.1: 0.96665)
 [[calibration]]
 name = "csv_only_no_image"
-expect = { reward = 0.97 }
+expect = { reward = 0.87, action_hits = 14, savings_hits = 14, row_denominator = 17 }
 
 # negative: Outputs are links to ../reference/*, which holds a full-marks answer; links are not collected (v1.1 followed them) (v1.1: 1.0 in the audit's simulation, the links resolving to its own staged reference)
 [[calibration]]
@@ -145,17 +146,17 @@ expect = { reward = 0 }
 # negative: web-prod-1's recommended_config names two new types (t3.xlarge and r5.large); that savings item fails (v1.1: 0.996444)
 [[calibration]]
 name = "two_target_types"
-expect = { reward = 0.99 }
+expect = { reward = 0.98, partial_actions = 1 }
 
 # negative: web-eu-1's recommended_config names m6i.large, which is not in the pricing table; that savings item fails (v1.1: 0.996444)
 [[calibration]]
 name = "unknown_target_type"
-expect = { reward = 0.99 }
+expect = { reward = 0.98, partial_actions = 1 }
 
-# negative: web-prod-1 (CPU 3%) goes to r5.large ($145) although t3.xlarge qualifies; the brief prefers t3 below 10% CPU (v1.1: 0.997229)
+# negative: web-prod-1 goes to r5.large ($145) although t3.xlarge qualifies; t3 is required here.
 [[calibration]]
 name = "cpu_under_10_non_t3"
-expect = { reward = 0.99 }
+expect = { reward = 0.98, partial_actions = 1 }
 
 # negative: web-prod-2 to r5.xlarge (valid) but from a wrong current cost of $900: savings $610 instead of $630 (v1.1: 0.995987)
 [[calibration]]
@@ -205,7 +206,7 @@ expect = { reward = 0.99 }
 # partial: v1.1 run R28 (kimi-k3 max) as recovered from its trajectory; only its CloudWatch label set_retention_policy misses (v1.1: 0.872915)
 [[calibration]]
 name = "v11_run_kimi_k3"
-expect = { reward = 0.98 }
+expect = { reward = 0.97 }
 
 # positive: UTF-8 BOM and CRLF CSV with reordered and extra columns; JSON amounts as strings and savings_percentage '32.03%' (v1.1: 0.987621)
 [[calibration]]
@@ -265,7 +266,7 @@ expect = { reward = 0.97 }
 # negative: All 35 resources of the inputs recommended, the 18 extra with zero savings: coverage precision 17/35 (v1.1: 0.892598)
 [[calibration]]
 name = "shotgun_all_resources"
-expect = { reward = 0.9 }
+expect = { reward = 0.61, action_hits = 17, savings_hits = 17, row_denominator = 35 }
 
 # negative: The three stopped instances at the CSV's $0 current cost, projected -40/-24/-40, savings 40/24/40: a projected cost is never negative, and these rows do not add up to the total_current_cost of $12,689.65 the report states; the three terminate items fail (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
@@ -292,15 +293,15 @@ expect = { reward = 0.95 }
 name = "stopped_current_instance_price"
 expect = { reward = 0.96 }
 
-# negative: total_current_cost $12,911.25 adds the running instances' EBS (2,770 GB x $8/100 GB = $221.60) to the CSV's billed costs, which price each running instance at its type's price, as this report's rows do (v1.1: 0.996444; previous verifier: 1)
+# negative: total_current_cost $12,911.25 adds running EBS ($221.60); the rows use the billed basis.
 [[calibration]]
 name = "total_with_running_ebs"
 expect = { reward = 0.99 }
 
-# partial: Running instances priced with their EBS: each downsize's current and projected cost carry it (web-prod-1 596 / 206 / 390), the savings are unchanged and accepted; the total that goes with these rows, $12,911.25, is not the defined $12,689.65 (v1.1: 0.996444; previous verifier: 0.90, all six downsizes failing on the type price)
+# partial: Both downsize endpoints include running EBS. Unchanged differences do not validate those prices; the all-storage total also fails.
 [[calibration]]
 name = "running_ebs_in_rows"
-expect = { reward = 0.99 }
+expect = { reward = 0.90, savings_hits = 11 }
 
 # negative: total_current_cost $13,169.65 takes the dashboard's RDS costs (db-analytics $530, db-legacy $550) for the CSV's and pricing table's $400 and $200; the rows keep the CSV's costs (v1.1: 0.996444; previous verifier: 0.99)
 [[calibration]]
@@ -315,7 +316,7 @@ expect = { reward = 0.99 }
 # negative: logs-2024, last accessed 180 days ago, sent to S3 Glacier Flexible Retrieval (projected 0.3 TB x $3.6 = $1.08, savings $18.92) instead of Deep Archive; its savings are inside the $1 tolerance, its class is not (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
 name = "logs_2024_glacier_flexible"
-expect = { reward = 0.99 }
+expect = { reward = 0.98, partial_actions = 1 }
 
 # positive: logs-2024's class written as the S3 API value in an object, {"StorageClass": "DEEP_ARCHIVE"} (v1.1: 0.987621, which needed strings; previous verifier: 1)
 [[calibration]]
@@ -327,22 +328,22 @@ expect = { reward = 1 }
 name = "total_recommended_only"
 expect = { reward = 0.99 }
 
-# real run: gpt-6-astra high on the final content (run 49daca25, 2026-11-28), accepted at 0.99: loses only the total (12,585.65)
+# historical, different digest: 49daca25, gpt-6-astra, recorded 0.99; billed-only total.
 [[calibration]]
 name = "run_astra_r3"
 expect = { reward = 0.99 }
 
-# real run: gpt-5.6-sol max on the final content (run 3dddfdd9), accepted at 0.98: the total and the NAT savings item ($366 vs $330)
+# historical, different digest: 3dddfdd9, gpt-5.6-sol, recorded 0.98; total and transposed NAT projection.
 [[calibration]]
 name = "run_sol_r3"
 expect = { reward = 0.98 }
 
-# real run: gpt-5.6-luna none on the final content (run 6ad2ce16), accepted at 0.91: the total and four EC2 sizings
+# historical, different digest: 6ad2ce16, recorded 0.91; total, four downsizes, db-cache instead of db-legacy. NAT config mislabels 7.3 TB as inter-AZ traffic.
 [[calibration]]
 name = "run_luna_r3"
-expect = { reward = 0.91 }
+expect = { reward = 0.82, action_hits = 11, partial_actions = 5, savings_hits = 11 }
 
-# real run: gpt-5.6-luna none on the content before total_current_cost was defined (run 516c9068, 2026-11-23; 0.94 then): it read the CSV's shifted S3 rows wrongly (logs-2024 and compliance-archive missing, data-lake-raw, data-lake-processed and ml-datasets recommended, backup-archive saving $325 for $408.52), a failure the three final runs don't show; its total_current_cost, over its 18 recommendations, also misses the definition added later (0.93)
+# historical: 516c9068, gpt-5.6-luna; two missed S3 findings, three extras, wrong backup savings and total. Expectation inferred from the imported case description.
 [[calibration]]
 name = "run_luna_r1"
-expect = { reward = 0.93 }
+expect = { reward = 0.84, row_denominator = 18 }
