@@ -1,6 +1,6 @@
 """Compare the model.blend Blender renders with the submitted OBJ in millimeters.
 
-v1.1's check with one change: the model.blend side comes from Blender's render evaluation of the
+The model.blend side uses physical scene units and Blender's render evaluation of the
 active view layer (a render through an engine that only collects the evaluated surfaces), so the
 model is what Blender renders, as the instruction states. Objects, collections and modifiers
 disabled for rendering, and collections excluded from the view layer, are not part of it; objects
@@ -23,10 +23,44 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from north_facade import north_facade
+
+
+def native_millimeters(points, units):
+    factor = 1.0 if units.system == "NONE" else 1000.0 * units.scale_length
+    if not np.isfinite(factor) or factor <= 0:
+        raise ValueError("Invalid Blender scene unit scale")
+    return points * factor, {"unit_system": units.system, "mm_per_blender_unit": factor}
+
+
+def explicit_glazing(material):
+    """Recognize clear glass/transparent surface shaders, not material names or viewport colors."""
+    if material is None or not material.use_nodes or material.node_tree is None:
+        return False
+    output = material.node_tree.get_output_node('CYCLES')
+    if not output or not output.inputs['Surface'].is_linked:
+        return False
+    shader = output.inputs['Surface'].links[0].from_node
+    if shader.mute:
+        return False
+    if shader.type in {'BSDF_GLASS', 'BSDF_TRANSPARENT', 'BSDF_REFRACTION'}:
+        return True
+    if shader.type != 'BSDF_PRINCIPLED':
+        return False
+    alpha = shader.inputs['Alpha']
+    transmission = shader.inputs['Transmission Weight']
+    metallic = shader.inputs['Metallic']
+    return ((not alpha.is_linked and alpha.default_value < 0.5) or
+            (not transmission.is_linked and not metallic.is_linked and
+             transmission.default_value * (1 - metallic.default_value) > 0.5))
+
 
 def evaluated_surface(graph=None):
     vertices = []
     triangles = []
+    glazed = []
+    native = graph is not None
     graph = graph or bpy.context.evaluated_depsgraph_get()
     for instance in graph.object_instances:
         instance_object = instance.object
@@ -39,14 +73,19 @@ def evaluated_surface(graph=None):
             mesh.calc_loop_triangles()
             offset = len(vertices)
             vertices.extend(tuple(instance.matrix_world @ vertex.co) for vertex in mesh.vertices)
-            triangles.extend(tuple(offset + index for index in triangle.vertices) for triangle in mesh.loop_triangles)
+            glass_slots = {index for index, slot in enumerate(instance_object.material_slots)
+                           if native and explicit_glazing(slot.material)}
+            for triangle in mesh.loop_triangles:
+                if triangle.material_index in glass_slots:
+                    glazed.append(len(triangles))
+                triangles.append(tuple(offset + index for index in triangle.vertices))
         finally:
             instance_object.to_mesh_clear()
     points = np.asarray(vertices, dtype=np.float64)
     faces = np.asarray(triangles, dtype=np.int64)
     if not len(faces) or not np.isfinite(points).all():
         raise ValueError("Geometry must contain finite, nonempty surfaces")
-    return points, faces
+    return points, faces, glazed
 
 
 class RenderedSurface(bpy.types.RenderEngine):
@@ -165,10 +204,11 @@ def main():
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     try:
         bpy.ops.wm.open_mainfile(filepath=args.blend, load_ui=False, use_scripts=False)
-        native_points, native_faces = rendered_surface()
+        native_points, native_faces, glazed = rendered_surface()
+        native_points, units = native_millimeters(native_points, bpy.context.scene.unit_settings)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.wm.obj_import(filepath=args.obj, forward_axis="Y", up_axis="Z")
-        obj_points, obj_faces = evaluated_surface()
+        obj_points, obj_faces, _ = evaluated_surface()
         origin = native_points.mean(axis=0)
         equivalent = corresponding_triangles(native_points - origin, native_faces, obj_points - origin, obj_faces)
         distances = {"native_to_obj_mm": equivalent, "obj_to_native_mm": equivalent}
@@ -177,8 +217,13 @@ def main():
                 "native_to_obj_mm": sampled_distance(native_points, native_faces, obj_points, obj_faces, origin),
                 "obj_to_native_mm": sampled_distance(obj_points, obj_faces, native_points, native_faces, origin),
             }
-        report = {"valid": max(distances.values()) <= 1.0, "tolerance_mm": 1.0, **distances,
-                  "native_triangles": len(native_faces), "obj_triangles": len(obj_faces)}
+        report = {"valid": max(distances.values()) <= 1.0, "tolerance_mm": 1.0, **units, **distances,
+                  "native_triangles": len(native_faces), "obj_triangles": len(obj_faces),
+                  "explicit_glazing_triangles": len(glazed)}
+        if report['valid'] and glazed:
+            mask = np.zeros(len(native_faces), dtype=bool)
+            mask[glazed] = True
+            report['opaque_north_facade'] = north_facade(native_points, native_faces, mask)
     except (ValueError, RuntimeError, OSError) as error:
         report = {"valid": False, "error": str(error)}
     Path(args.report).write_text(json.dumps(report, indent=2))

@@ -173,7 +173,7 @@ def select_plan_cuts(
     """Pick 4 plan cut heights from detected floors+weights.
 
     Convention:
-      - hall_ground:   z_min + floor_offset (always present)
+      - hall_ground:   z=0 + floor_offset (independent of subgrade geometry)
       - hall_first:    hall_mezz[0] + floor_offset (lowest hall mezzanine)
       - hall_second:   hall_mezz[1] + floor_offset (second hall mezzanine)
       - tower_typical: tower_floors[0] + floor_offset (lowest tower floor —
@@ -183,7 +183,8 @@ def select_plan_cuts(
     An explicit tower_cut_height uses the frozen reference cut in model units.
     """
     hall_mezz, tower, _ceiling = split_hall_tower(floors_with_w)
-    cuts: dict[str, float] = {"hall_ground": obj_z_min + floor_offset_mm}
+    hall_mezz = [height for height in hall_mezz if height > floor_offset_mm]
+    cuts: dict[str, float] = {"hall_ground": floor_offset_mm}
     if len(hall_mezz) >= 1:
         cuts["hall_first"] = hall_mezz[0] + floor_offset_mm
     if len(hall_mezz) >= 2:
