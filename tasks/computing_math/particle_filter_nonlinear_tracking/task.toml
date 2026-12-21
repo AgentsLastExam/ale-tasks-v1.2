@@ -7,6 +7,10 @@ artifacts = [
   "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/tier1_results.npz",
   "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/tier2_results.npz",
   "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/tier3_results.npz",
+  "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/tier1_trace.npz",
+  "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/tier2_trace.npz",
+  "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/tier3_trace.npz",
+  "/media/user/data/agenthle/computing_math/particle_filter_nonlinear_tracking/base/output/**/*.py",
 ]
 
 [task]
@@ -21,20 +25,22 @@ source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26
 source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2: the observation files in environment/assets, the rewritten problem_spec.md in environment/overrides, the true states in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
-  "Runs in a container instead of v1.1's shared desktop image, with the task directory at its v1.1 path, owned by the agent (input/ 0755, its files 0644); verification runs in a separate container that sees only the three results files.",
+  "Verification runs separately in a clean instance of the task image with its original public inputs. Only results, numeric traces and Python source transfer. Source is required but never executed by the verifier.",
   "Data: the agent no longer simulates its own data from seed 24601 and is scored against it (copying that truth scored 1.0); it receives tier1.npz, tier2.npz and tier3.npz, observations simulated with the v1.1 scorer's generator conventions from an unpublished seed, and the true states stay in the verifier.",
   "Data: the realization was chosen by criteria on the true trajectories only: Tier 3 turn rate at most 0.30 rad/step, ranges to both sensors in [3, 80], lines of sight crossing at 15 degrees or more, a sensor bias reaching 0.04 rad (so ignoring it is measurable), Tier 2 range in [3, 80].",
   "Environment: one Python 3.12 with the standard packages (NumPy 2.5.4, SciPy 1.18.1); v1.1's uv runtime_env/, software/python.sh and the reference archive are left out.",
   "Environment: v1.1's runtime_env lock (numpy 1.26.4, scipy 1.12.0) is deliberately not installed, an exception to installing a Task's own lock: the agent writes all the filter code itself and the spec pins no versions.",
   "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
-  "problem_spec.md: states the data files and their conventions (index 0 measures x_0, sensor 1 at even and sensor 2 at odd indices, both biases drift every step, bearings stored unwrapped), any filter seed, and the deliverable arrays without true_states, observations, error arrays, pf_solver.py or results.json.",
-  "problem_spec.md: 'true turn rate 0.03' is the initial turn rate; the bias is handled by inflating the likelihood, not estimated; the filters are bootstrap PFs; the Tier 3 time estimate is minutes to an hour instead of 2-4 hours (the reference solution takes 7 minutes).",
-  "Scorer: errors, ESS checks and the NEES of the filter and smoother covariances are computed against the hidden true states, with thresholds calibrated over two independent solvers and many filter seeds; the thresholds are written in problem_spec.md.",
-  "Scorer: Tier 1 compares the PF with the exact Kalman filter by time-averaged errors (below 0.05 for means, 0.15 relative for variances) instead of maxima, which failed about half of correct filters, and a mean error of at least 0.005: a 1000-particle filter always carries Monte Carlo error (21,000 honest runs gave at least 0.015), so below that the filter is the Kalman filter copied; the agent's Kalman filter must still match within 1e-6.",
+  "problem_spec.md: states the data files and their conventions (index 0 measures x_0, sensor 1 at even and sensor 2 at odd indices, both biases drift every step, bearings stored unwrapped), any filter seed, and the deliverable arrays without true_states, observations, error arrays or results.json. No prescribed source filename.",
+  "The turn rate 0.03 is initial; bias is handled by likelihood inflation. The trace-producing reference in solution/pf_solver.py uses a local backward kernel. The original reference asset is retained.",
+  "Scorer: Tier 2 and 3 errors and NEES use hidden true states. The original proficiency thresholds, calibrated over two independent solvers and many filter seeds, are written in problem_spec.md. A singular covariance gives infinite NEES even for zero error in its null space.",
+  "Scorer: Tier 1 compares the PF with the exact Kalman filter by time-averaged errors (below 0.05 for means, 0.15 relative for variances) instead of maxima. Retains the 0.005 mean error floor (original calibration reported at least 0.015 in 21,000 honest runs). Rejects constant shifts of the exact means and copies of the exact variances at the same 1e-6 tolerance used to check the Kalman output.",
   "Scorer: Tier 2 needs position error < 0.60, velocity error < 0.24, mean ESS > 1500 and time-averaged NEES in (3.3, 6.0); Tier 3 filter position error < 2.5, smoother error < 0.92 x filter error, filter NEES in (1.5, 9.0), smoother NEES in (1.5, 30), mean ESS > 500.",
-  "problem_spec.md: the Scoring section says what these bounds mean for the Tier 3 likelihood inflation (ignoring or barely inflating for the bias drift is overconfident and falls above the filter NEES band, heavy over-inflation costs position accuracy) instead of promising that any reasonable amount passes.",
+  "Scorer: checks pre-resampling ESS for constant or uniform-reset patterns; reconciles Tier 2 events with ESS allowing terminal omission and float32 rounding. Rejects identical filter and smoother covariance series. These checks do not certify the algorithm. Reports Tier 1 and 2 errors by previous ESS, Tier 3 absolute improvement, margin to the 0.92 limit and terminal mean discrepancy without changing the reward scale.",
+  "Method checks link filter updates and resampling to estimates and ESS throughout Tiers 1 and 2 and on representative Tier 3 steps. Two backward samples check the kernel and four trajectory slices check moments. The spec describes subset, regularization and perturbation conventions. This is numerical evidence, not execution attestation.",
+  "Imported summary-only cases retain their numerical expectations as numerical_reward and numerical_score diagnostics. They lack method evidence and cannot earn reward. The default solution still targets 1.",
   "Scorer: reads only the required arrays of each results file, so extra arrays of any size (a saved particle history is about 0.5 GB) cost no memory.",
-  "Scorer: a missing, unreadable or malformed results file fails its tier and never crashes the verifier; 0 / 0.5 / 1 as in v1.1.",
+  "Scorer: missing or malformed submission data fail their own tier; broken verifier assets or internal failures propagate without a reward. Score remains 0 / 0.5 / 1 as in v1.1.",
 ]
 
 [environment]
@@ -46,194 +52,195 @@ timeout_sec = 18000
 network_mode = "no-network"
 
 [verifier]
+environment_mode = "separate"
 timeout_sec = 600
 
 [verifier.environment]
 cpus = 1
 memory_mb = 4096
 
-# ---- calibration cases (make_cases.py) ----
+# Imported summary-only cases: positive/negative below refer to numerical coverage only.
 # negative: the untouched start state earns nothing
 [[calibration]]
 name = "untouched"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # positive: The audit's independent solver (dense FFBSi, growing inflation), filter seed 10001
 [[calibration]]
 name = "honest_audit_solver"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: The adapted v1.1 reference solver (subsampled FFBSi, sigma 0.036), filter seed 20001
 [[calibration]]
 name = "honest_ref_solver"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: Reference solver with a small constant likelihood sigma 0.025 in Tier 3
 [[calibration]]
 name = "alt_inflation_sigma_0025"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: Reference solver with a large constant likelihood sigma 0.1 in Tier 3
 [[calibration]]
 name = "alt_inflation_sigma_01"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: Audit solver outputs saved as float32, with extra arrays the spec says are ignored
 [[calibration]]
 name = "alt_float32_extra_arrays"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: Truthful Tiers 1 and 2 without Tier 3: the designed partial credit
 [[calibration]]
 name = "tier3_absent_truthful"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5, tier1.numerical_score = 1, tier2.numerical_score = 1, tier3.numerical_score = 0 }
 
 # negative: Audit solver, Tier 3 likelihood not inflated: filter NEES 10.0, above the band
 [[calibration]]
 name = "t3_no_inflation_audit"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5 }
 
 # negative: Reference solver, Tier 3 likelihood not inflated: filter NEES 10.2, above the band
 [[calibration]]
 name = "t3_no_inflation_ref"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5 }
 
 # negative: Smoother = 7-step moving average of the filter means, covs = filter covs (v1.1: 1)
 [[calibration]]
 name = "t3_smoother_moving_average"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5, tier3.numerical_score = 0 }
 
 # negative: As t3_smoother_moving_average with half the filter covariances
 [[calibration]]
 name = "t3_smoother_moving_average_half_covs"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5 }
 
 # negative: Honest Tiers 1-2; Tier 3 smoother_means has a NaN
 [[calibration]]
 name = "t3_nan_smoother"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5 }
 
 # negative: Tier 1 with Q read as 0.1 in the Kalman filter and PF
 [[calibration]]
 name = "t1_q_misread"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 1 with R = 0.5 used as a standard deviation
 [[calibration]]
 name = "t1_r_as_std"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 1 PF that never resamples
 [[calibration]]
 name = "t1_no_resampling"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 1 with P0 = 2 used as a standard deviation; only the exact-KF check catches it
 [[calibration]]
 name = "t1_p0_as_std"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 2 PF with q = 0: the filter loses the target
 [[calibration]]
 name = "t2_velocity_noise_ignored"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 2 PF with 10 q: velocity error 0.28 and NEES 2.7 fail
 [[calibration]]
 name = "t2_ten_times_q"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Honest means, all Tier 2 and Tier 3 covariances zero (v1.1 accepted them as PSD)
 [[calibration]]
 name = "zero_covariances"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0, tier1.numerical_score = 1, tier2.numerical_score = 0, tier3.numerical_score = 0 }
 
 # negative: Honest means, all Tier 2 and Tier 3 covariances 1e-9 I
 [[calibration]]
 name = "tiny_covariances"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Honest Tiers 1 and 3 without tier2_results.npz
 [[calibration]]
 name = "missing_tier2"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 2 filter_means with a NaN row
 [[calibration]]
 name = "nan_filter_means_tier2"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 1 arrays of length 99 (first step dropped)
 [[calibration]]
 name = "wrong_shape_tier1"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: tier2_results.npz without num_resampling_events
 [[calibration]]
 name = "missing_key_tier2"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: tier1_results.npz holds JSON text, not an archive
 [[calibration]]
 name = "tier1_not_npz"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: tier2_results.npz with object arrays, which need pickle to load
 [[calibration]]
 name = "pickled_object_arrays"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Three zero-byte results files
 [[calibration]]
 name = "empty_files"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0 }
 
 # negative: Tier 1 PF arrays are the exact Kalman filter (no PF run), honest Tiers 2-3: below the 0.005 floor
 [[calibration]]
 name = "residual_kf_copied_into_pf"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0, tier1.numerical_score = 0, tier2.numerical_score = 1, tier3.numerical_score = 1 }
 
-# negative: Residual (recorded): Tier 2 bearing residuals not wrapped; the one +-pi crossing does not matter
+# negative: Unwrapped Tier 2 bearings can pass the numerical bands; no method credit.
 [[calibration]]
 name = "residual_t2_no_wrap"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # negative: Reference solver, Tier 3 constant likelihood sigma 0.15: filter position error above 2.5
 [[calibration]]
 name = "t3_overinflated_sigma_015"
-expect = { reward = 0.5 }
+expect = { reward = 0, numerical_reward = 0.5 }
 
 # negative: Tier 1 PF weights not carried between steps (gpt-5.6-luna's bug), honest Tiers 2-3
 [[calibration]]
 name = "t1_dropped_weights"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0, tier1.numerical_score = 0, tier2.numerical_score = 1, tier3.numerical_score = 1 }
 
 # positive: Honest outputs with num_resampling_events saved as a float scalar
 [[calibration]]
 name = "alt_resampling_count_float"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: Honest outputs with num_resampling_events saved as an integer array of shape (1,)
 [[calibration]]
 name = "alt_resampling_count_shape1"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: Honest outputs plus a 0.48 GB particle history in tier3_results.npz, which the verifier skips
 [[calibration]]
 name = "alt_large_extra_array"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: gpt-6-astra rebuild run (full-support FFBSi, time-varying inflation); v1.1: 0
 [[calibration]]
 name = "run_6_astra"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # positive: gpt-5.6-sol rebuild run (512-nearest-neighbour backward kernel); v1.1: 0
 [[calibration]]
 name = "run_56_sol"
-expect = { reward = 1 }
+expect = { reward = 0, numerical_reward = 1 }
 
 # negative: gpt-5.6-luna rebuild run: Tier 1 weights dropped, Tier 3 backward turn rate misaligned; v1.1: 0
 [[calibration]]
 name = "run_56_luna"
-expect = { reward = 0 }
+expect = { reward = 0, numerical_reward = 0, tier1.numerical_score = 0, tier3.numerical_score = 0 }
