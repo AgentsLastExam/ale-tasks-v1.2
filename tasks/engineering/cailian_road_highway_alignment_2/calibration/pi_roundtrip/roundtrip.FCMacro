@@ -1,0 +1,65 @@
+import json
+import os
+from pathlib import Path
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+
+import freecad.road.init_gui
+from freecad.road.geometry.alignment.alignment import Alignment
+from freecad.road.make import make_alignment, make_profile_frame
+from road_compat import export_metrics
+
+
+def snapshot(model):
+    assert model.align_pis[-1]['station'] == model.get_sta_end()
+    geometry = [(element.get_type(), element.get_length(), element.sta_start,
+                 [element.get_point_at_distance(element.get_length() * part) for part in (0, 0.5, 1)])
+                for element in model.get_elements()]
+    profile, = model.get_profiles().surface_profiles
+    return json.dumps([geometry, model.align_pis, model.station_equations, profile.data], sort_keys=True)
+
+
+def roundtrip():
+    from Road.geometry.alignment.alignment import Alignment as EditorAlignment
+
+    assert EditorAlignment is Alignment
+    Gui.activateWorkbench('RoadWorkbench')
+    document = App.ActiveDocument
+    terrain, = [obj for obj in document.Objects if getattr(getattr(obj, 'Proxy', None), 'Type', None) == 'Road::Terrain']
+    points = json.loads((Path(os.environ['CAILIAN_PI_CASE']) / 'points.json').read_text())
+    records = [{'point': point, 'radius': 86.0} for point in points]
+    alignment = make_alignment.create('Round-trip case')
+    alignment.Model = EditorAlignment.from_pis(records)
+    frame = make_profile_frame.create()
+    group, = [obj for obj in alignment.Group if obj.Proxy.Type == 'Road::Profiles']
+    group.addObject(frame)
+    frame.Terrains = [terrain]
+    document.recompute()
+    before = snapshot(alignment.Model)
+    legacy = json.loads(json.dumps(alignment.Model.to_dict()))
+    legacy['AlignPIs'][-1]['station'] = None
+    assert snapshot(Alignment(legacy)) == before
+
+    output = Path(os.environ['CAILIAN_SOFTWARE']).parent / 'output'
+    drawing = output / 'alignment.FCStd'
+    table = output / 'alignment_metrics.tsv'
+    name = alignment.Name
+    document.saveAs(str(drawing))
+    export_metrics(alignment, table)
+    original = table.read_bytes()
+    App.closeDocument(document.Name)
+    reopened = App.openDocument(str(drawing))
+    restored = reopened.getObject(name)
+    assert snapshot(restored.Model) == before
+    export_metrics(restored, table)
+    assert table.read_bytes() == original
+    App.closeDocument(reopened.Name)
+    (output / 'roundtrip.ok').touch()
+
+
+try:
+    roundtrip()
+finally:
+    QtCore.QTimer.singleShot(100, QtCore.QCoreApplication.quit)
