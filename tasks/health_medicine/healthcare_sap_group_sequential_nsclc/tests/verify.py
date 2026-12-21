@@ -3,8 +3,8 @@
 The eight deliverables are read from the collected output directory into private copies.
 design.R (R 4.5.3 + gsDesign 3.9.0, in this image) recomputes the design the bundle declares;
 sap_score.py scores the bundle and describes the points. The protocol is the verifier's own
-copy (assets/protocol.json). The Judge answers seven yes/no questions about SAP.md, analysis.R
-and the two plots, which it receives as private copies (the plots re-encoded by sap_score.py).
+copy (assets/protocol.json). The Judge reviews SAP.md, analysis.R, the multiplicity text
+and the two plots alongside the submitted tables and independently computed design.
 A failed Judge call raises, so the verification ends in an error rather than a score.
 """
 
