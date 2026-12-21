@@ -23,7 +23,7 @@ Your job is to rebuild the analytic cohort and export exactly these files under 
 Write them as regular files: symbolic links are not followed.
 
 Requirements:
-1. Follow the exact cohort construction, variable derivations, and model definitions in `task_spec.txt`.
+1. Follow the exact cohort construction, variable derivations, and model definitions in `task_spec.txt`. For the cardiac term of `MM_count`, use the maximum of the observed indicators, the sole observed indicator if only one is known, and zero if neither is known. A missing non-cardiac term makes the count missing.
 2. Use `output_contract.json` for the exact output filenames, column order, formulas, and metadata fields.
 3. In every summary row, report the association for a one-unit increase in `MM_count`:
    - Fit the stated unweighted logistic model by unpenalized maximum likelihood, with an intercept and model-based (non-robust) covariance.
@@ -32,7 +32,7 @@ Requirements:
    - `p_value` is the two-sided normal Wald test of `beta = 0`: `2 * Phi(-abs(beta / SE))`, where `Phi` is the standard normal cumulative distribution function.
    - `n` is the model's participant count and `events` is its count of `ulcer = 1` participants.
    - Leave `or_change_pct_vs_modelA_subset` blank for both Model A rows. For Model B, use `100 * (OR_B / OR_A_subset - 1)`.
-   - Set `sddsrvyr_values` to `1`. Metadata must identify `LBXHP1`, its `log1p` transform, the listed NSAID keyword-matching rule, and the unweighted fit without survey weights, PSU, or strata.
+   - Set `sddsrvyr_values` to `1`. Use the standard metadata values at the end of `task_spec.txt` in every row to identify `LBXHP1`, its `log1p` transform, the participant-level case-insensitive RXDDRUG substring rule using the specified list, and the unweighted fit without survey weights, PSU, or strata.
    - Preserve numerical precision when exporting; do not round estimates, intervals, or p-values for display.
 4. Write only the required task outputs under `/media/user/data/agenthle/health_medicine/nhanes_confounder_sensitivity_analysis/base/output`.
 

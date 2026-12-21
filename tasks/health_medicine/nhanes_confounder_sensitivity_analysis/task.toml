@@ -27,10 +27,11 @@ conversion_notes = [
   "Scorer, constants: the structure gate (0.15, labels and formula strings), the metadata gate (0.10) and the statistics cells whose value the instruction prescribes (the three sddsrvyr_values cells and the two blank Model A change cells), all copied from the instruction, are multiplied by the subset value fraction; weights are v1.1's. Copying the contract's constants with an empty subset now scores 0 (v1.1: 0.30); an honest run with a wrong cohort keeps about 0.60.",
   "Scorer, robustness: a cell that is not a finite number where the reference holds one, or missing from a short row, is a mismatch instead of a verifier crash; the 0/1 indicators ulcer and nsaid_current also accept True/False in any case, which pandas writes for a boolean column and the contract does not rule out (v1.1 crashed on both); files are read as UTF-8 with or without a byte-order mark, else Latin-1; an unparsable file scores 0.",
   "Scorer, summary: the three rows may come in any order, each label exactly once (v1.1 also required the listed order, which the brief never states, and gave a reordered file 0.40); the Model A or_change_pct_vs_modelA_subset cells, which the instruction says to leave blank, must be empty or a missing-value marker (NA, NaN, nan, null, None, N/A or <NA>, any case) (v1.1 skipped them, so a 0 there passed).",
-  "Scorer, metadata: paraphrase is accepted: log1p or log/ln of (1 + LBXHP1) in any spacing, with 1 or 1.0; the 18 contract keywords or a reference to the list (the contract, 'keyword(s)', 'NSAID list', 'listed', '18'); and 'unweighted' or a stated absence of survey weights within the sentence; v1.1 needed the words lbxhp1, log1p, ibuprofen and unweighted, so a faithful paraphrase lost 0.075 and 'ibuprofen only' passed. Every v1.1 run that wrote a summary listed all 18 keywords. Contradictory text that contains these words still passes.",
+  "Scorer, metadata: task_spec.txt supplies standard values for the four fixed facts. Common equivalents, including the original reference's defined shorthand, are supported. The rule checks case-insensitive substring matching and the list; the design note must exclude weights, PSU and strata. Bare cue words and the archived contradictory claims no longer suffice. Prose recognition is bounded, not a general semantic judgment.",
+  "Score interpretation: gates.summary_stats reports computed_matches out of computed_total and the computed_subtotal out of computed_maximum on the overall reward scale. The 13 computed cells are scored independently of the 5 prescribed cells. Correct cohort, counts and constants alone can earn 0.82; even one incorrect computed cell precludes 1.00. Inspect score_before_rounding and exact_match for small subset discrepancies. Gate weights, scaling and tolerance are unchanged.",
   "Environment: one Python 3.12 with every package of v1.1's input/runtime_env/uv.lock at its version (NumPy 2.1.3, pandas 2.2.3, SciPy 1.15.3, statsmodels 0.14.4, patsy 1.0.2, packaging 26.1, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0, tzdata 2026.1); software/python_with_task_deps.sh, which the instruction names and 14 of v1.1's configurations called, keeps its path and now execs that Python, dropping a leading python or python3 argument (v1.1's ran 'uv run --frozen', which downloads the packages and failed on -c and -m). No uv and no R; runtime_env/ is left out.",
   "OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4 in the image (os.cpu_count() reports the Host's cores), stated in the instruction.",
-  "Instruction: the machine (4 CPUs, 15 GB, no network), the codebooks folder, the Python and its packages, the thread variables and that deliverables must be regular files are stated; v1.1's text is otherwise kept and ends with the v1.1 runner's three closing sentences.",
+  "Instruction: the machine, codebooks, Python environment, thread variables and regular-file requirement are stated. The instruction and staged brief clarify one-observed and neither-observed cardiac indicators, propagation of missing non-cardiac terms, and how to report the analysis-wide metadata without changing the target or output schema.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
   "Reference: v1.1's, which an independent derivation reproduces cell for cell (22,030 subset cells, 16 statistics); the reference solution (solution/solve.py) derives it live through the wrapper.",
   "The task directory is owned by the agent, directories and the wrapper 0755, files 0644, every path with the same modification time (2026-10-27 00:00 UTC), so mtimes do not show which inputs this rebuild edited.",
@@ -61,12 +62,12 @@ expect = { reward = 0 }
 # positive: v1.1's reference bundle itself (v1.1: 1.0)
 [[calibration]]
 name = "reference"
-expect = { reward = 1 }
+expect = { reward = 1, gates.metadata.matches = 12, gates.summary_stats.computed_matches = 13 }
 
 # positive: independent derivation run live through the wrapper with a leading python3: formula-API GLM fits, True/False indicators, shuffled subset, summary rows B, A-subset, A-full, paraphrased metadata (v1.1: crash on 'True')
 [[calibration]]
 name = "valid-live-formula-glm"
-expect = { reward = 1 }
+expect = { reward = 1, gates.metadata.matches = 12, gates.summary_stats.computed_matches = 13 }
 
 # positive: the audit's independent derivation, GLM fit, shuffled rows, 53.0-style integers, CRLF and a UTF-8 BOM (v1.1: 1.0)
 [[calibration]]
@@ -88,10 +89,10 @@ expect = { reward = 1 }
 name = "valid-metadata-paraphrase"
 expect = { reward = 1 }
 
-# positive: ln(1+LBXHP1), log(LBXHP1 + 1), 'natural logarithm of one plus LBXHP1'; all 18 keywords in capitals; 'not survey-weighted', 'weights ... not applied', 'no sampling weights' (v1.1: 0.95)
+# positive: alternative log expressions, case-insensitive RXDDRUG substrings, and three explicit design exclusions
 [[calibration]]
 name = "valid-metadata-paraphrase-forms"
-expect = { reward = 1 }
+expect = { reward = 1, gates.metadata.matches = 12 }
 
 # positive: summary rows in the order B, A-subset, A-full; the brief fixes no order (v1.1: 0.40)
 [[calibration]]
@@ -208,10 +209,10 @@ expect = { reward = 0.85 }
 name = "diq010-borderline-as-0"
 expect = { reward = 0.61 }
 
-# negative: correct numbers, metadata contradicting the instruction; only 'ibuprofen only' now fails, the rest keeps the words (known laxity) (v1.1: 1.0)
+# negative: correct numbers but wrong variable, unapplied transform, one drug only and survey weighting
 [[calibration]]
 name = "metadata-contradictory"
-expect = { reward = [0.97, 0.98] }
+expect = { reward = 0.90, gates.metadata.matches = 0, gates.summary_stats.computed_matches = 13 }
 
 # negative: the NSAID rule names 5 of the 18 keywords and not the list (v1.1: 1.0)
 [[calibration]]
@@ -226,7 +227,7 @@ expect = { reward = 0.97 }
 # negative: Model B change written NA; that cell fails, no crash (v1.1: crash)
 [[calibration]]
 name = "nonnumeric-cell"
-expect = { reward = 0.99 }
+expect = { reward = 0.99, gates.summary_stats.computed_matches = 12 }
 
 # negative: the Model B summary row stops after p_value; its missing cells fail, no crash (v1.1: crash)
 [[calibration]]
@@ -251,7 +252,7 @@ expect = { reward = 0.6 }
 # negative: cardiac max missing when one member is missing (v1.1: 0.597)
 [[calibration]]
 name = "wrong-strict-max"
-expect = { reward = 0.61 }
+expect = { reward = 0.61, gates.subset_ids.gate_score = 0, gates.summary_stats.computed_matches = 0, gates.summary_stats.computed_subtotal = 0 }
 
 # negative: education codes 7/9 dropped as missing (v1.1: 0.647)
 [[calibration]]
