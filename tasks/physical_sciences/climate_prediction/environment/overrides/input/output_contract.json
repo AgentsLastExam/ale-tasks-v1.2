@@ -55,6 +55,27 @@
     "tas",
     "pr"
   ],
+  "preprocessing": {
+    "sample_order": "Pair the training rows. scenario_major: all 1021 months in chronological order per scenario. month_major: all three scenarios per month in chronological order. Use the same scenario permutation throughout. Test inputs and predictions: ssp245 indices 901 to 1020 inclusive, in order.",
+    "grid": "Broadcast CO2 and CH4. For SO2 and BC rename latitude/longitude to y/x, keeping indices; linear interpolation onto y/x is also accepted (periodic, extrapolated, clamped, original or zero-filled last longitude). Use the same alignment on both splits.",
+    "metadata_file": "processed/metadata.json",
+    "metadata_fields": {
+      "train_ssps": "Required: array listing ssp126, ssp370 and ssp585 once each in saved order.",
+      "train_layout": "scenario_major (default) or month_major.",
+      "storage": "Object with keys train_inputs, train_outputs, test_inputs. Each value independently names one storage mode below. Omit for all raw.",
+      "normalization": "Required even for raw exports: object with input_mean, input_std (5 numbers each), output_mean, output_std (2 each), in channel order. Always report per-channel means and population standard deviations over all training samples and spatial cells of the unencoded, aligned arrays, member 0 for outputs. Use float64 accumulation and serialize full precision. Cell and min-max parameters need not be listed: they are recomputed from training data.",
+      "other_fields": "Optional. If supplied, test_ssp, target_member_id, test_months, train_scenario_order, shapes, input_vars, output_vars and channel orders must agree with the export. For compatibility, in the absence of storage, an array_units value of 'training-channel z-scores' for a tensor means zscore rather than raw."
+    },
+    "storage_modes": {
+      "raw": "Unscaled staged values.",
+      "zscore": "(value - training mean) / training population std per channel.",
+      "cell_zscore": "As zscore, reducing over training samples only, separately for each channel and grid cell.",
+      "minmax": "(value - training min) / (training max - training min) per channel, without clipping.",
+      "cell_minmax": "As minmax, reducing over training samples only, separately for each channel and grid cell."
+    },
+    "precision": "Use finite numbers; replace zero denominators with 1. Compute parameters on unencoded training data only, using float64 reductions. Prefer float32 or float64 for storage; raw aerosols underflow in float16. Undo other transforms (e.g. calendar-month anomalies) and shuffles for export, not necessarily inside your model.",
+    "scoring": "All six files, correct array shapes, training statistics and consistent preprocessing tensors are prerequisites for scoring. An incorrect but present CSV loses only its 5% share."
+  },
   "test_predictions_shape": [
     120,
     2,

@@ -8,7 +8,7 @@ Build a climate-emulation pipeline from a staged CMIP6-derived Zarr store and pr
 2. Open the staged Zarr store at `/media/user/data/agenthle/physical_sciences/climate_prediction/base/input/data.zarr/` with cftime-aware decoding.
 3. Build training tensors from scenarios `ssp126`, `ssp370`, and `ssp585` across all months.
 4. Build test inputs from the last 120 months of `ssp245`.
-5. Use `member_id = 0` for target tensors.
+5. Export `member_id = 0` targets. You may also use the other visible members of the training scenarios to fit your predictor.
 6. Broadcast scalar forcings (`CO2`, `CH4`) to the `(48, 72)` spatial grid.
 7. Rename `latitude`/`longitude` dimensions to `y`/`x` for spatial inputs.
 8. Fit normalization on the training split only.
@@ -37,11 +37,17 @@ Save all required files under `/media/user/data/agenthle/physical_sciences/clima
 - `processed/metadata.json`, `processed/test_predictions.npy`
 - `submissions/kaggle_submission.csv`
 
-`processed/test_predictions.npy` holds finite values in physical units, `tas` in K and `pr` in mm/day as in `data.zarr`, and `submissions/kaggle_submission.csv` holds the same values, flattened in the contract's row order. The three tensors hold the data of steps 3-8 in the shapes and channel order the contract gives, raw or normalized with statistics of the training split.
+`processed/test_predictions.npy` holds finite values in physical units, `tas` in K and `pr` in mm/day as in `data.zarr`, and `submissions/kaggle_submission.csv` holds the same values, flattened in the contract's row order.
+
+For the three preprocessing tensors, follow `preprocessing` in `output_contract.json`:
+
+- Pair training input and target rows. Keep months chronological, either in scenario blocks or with scenarios interleaved in a fixed order each month. Test inputs and predictions run from February 2090 through January 2100, in order.
+- Each tensor can independently be raw, z-scored or min-max scaled per channel or per grid cell. Use only the corresponding training data for **all** scales, even if train and test use different storage modes. Save finite values; float32 or float64 is recommended. Seasonal or nonlinear transformations and shuffles are fine inside your model; undo them for export.
+- In `processed/metadata.json` give `train_ssps` in saved order and the four `normalization` arrays of training-channel means and population standard deviations, even for raw exports. Declare non-default `train_layout` and `storage` as specified in the contract. Compute statistics before encoding, after grid alignment, with float64 accumulation and enough digits for the small aerosol values.
 
 The visible `data.zarr` masks every `ssp245` target label (`tas`, `pr`), the held-out test window included, as NaN. Use the training split to learn a predictor.
 
-The three tensors are checked against `data.zarr`. Your predictions are scored against member 0's own simulated `ssp245` fields over the 120 test months, by the RMSE of the monthly fields and of the 120-month mean map of `tas` and `pr`; most of the weight goes to how much closer your `tas` mean map comes than a per-calendar-month climatology of the training scenarios, a baseline that models no forcing.
+All six files must be present. Wrong array shapes, invalid preprocessing metadata or tensors inconsistent with the staged data prevent scoring. A present but incorrect CSV loses only the CSV share (5%). Predictions are scored against member 0's simulated `ssp245` fields coarsened to the target grid, by RMSE of the monthly fields and of the 120-month mean map of `tas` and `pr`. Most weight goes to how much closer your `tas` mean map comes than a per-calendar-month climatology of the training scenarios, a baseline that models no forcing. Skill beyond full credit, seasonal rain error and negative precipitation are reported for diagnosis only.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.
