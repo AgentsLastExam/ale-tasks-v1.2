@@ -39,7 +39,22 @@
     "tile_pitch": 2.0,
     "anchor_to_end_tile": 1.0,
     "tolerance": 0.1,
-    "min_tile_separation": 1.5
+    "min_tile_separation": 1.5,
+    "rounding_allowance": 0.00001
+  },
+  "roof_profile": {
+    "min_height_above_lift_through_checkpoint_m": 2,
+    "max_height_reversal_m": 0.5,
+    "max_height_step_m": "step_distance_m * sin(35 degrees) + 0.1"
+  },
+  "graybox_rules_m": {
+    "min_free_width": 0.5,
+    "clearance_band": [0.4, 1.6],
+    "landing_pad_band": [0.6, 1.6],
+    "max_slice_length": 0.25,
+    "min_cover_height_and_width": 0.5,
+    "cover_test_height": 0.5,
+    "max_cover_lane_gap": 1.5
   },
   "floor_cell_rules": {
     "max_thickness_m": 0.5,

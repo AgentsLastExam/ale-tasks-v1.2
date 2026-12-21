@@ -14,14 +14,17 @@ Every rule here is stated in the instruction and in input/TASK_PROMPT.md:
   end steps of 1 m and tile steps of 2 m (each +-0.1 m) and no two tiles of the strip closer
   than 1.5 m. A tile's centre is the centre of its world-space bounding box; an anchor's
   position its origin. A strip is 2 m x its tile count long; that is what the chain proves.
-- Routes: the sum of shortest paths between consecutive waypoints over all strips.
+- Routes: the sum of shortest paths between consecutive waypoints over all strips. A shortest
+  roof itinerary stays elevated until SecurityCheckpoint and descends to ExtractionLift.
+- Graybox usability: clear cross-sections along the chains and usable cover near circulation.
 - Zone budgets: the tile count of the strip between each zone's two anchors, as the starter pairs
   them (v1.1's measure); the zone label in a tile's name is free. Cover budgets count cover
   blocks by the zone label in their names.
 - Sightlines: eye points 1.6 m above the anchor origins (glTF +Y); the sniper segment must cross
   a BLOCKER_ triangle, the roof segment no triangle at all.
 - Handoff: each route section's ``route_length_m`` value, the first number after the ``:`` (or
-  the table cell ``|``) that follows the key, equals the measured length (+-0.05).
+  the table cell ``|``) that follows the key, equals the measured length (+-0.05). Filled
+  cover and tunnel count fields agree with mesh counts, not target numbers or tile labels.
 
 Problems in the agent's files raise ``Fail`` (the check fails, reward 0); anything else is a
 verifier error and propagates.
@@ -44,6 +47,12 @@ PITCH = 2.0
 END = 1.0
 TOL = 0.1
 MIN_SEP = 1.5
+ROUNDING = 1e-5
+ROOF_DROP = 2.0
+PROFILE_SLACK = 0.5
+PASSAGE_WIDTH = 0.5
+PASSAGE_BOTTOM = 0.4
+COVER_GAP = 1.5
 FLOOR_SIDES = (1.5, 2.5)
 FLOOR_THICKNESS = 0.5
 FLOOR_TILT_DEG = 35.0
@@ -263,7 +272,7 @@ def _chain(start: np.ndarray, end: np.ndarray, centres: list[np.ndarray]) -> lis
     n = len(centres)
 
     def near(a, b, length):
-        return abs(float(np.linalg.norm(a - b)) - length) <= TOL
+        return abs(float(np.linalg.norm(a - b)) - length) <= TOL + ROUNDING
 
     first = [i for i in range(n) if near(start, centres[i], END)]
     last = {i for i in range(n) if near(end, centres[i], END)}
@@ -383,20 +392,144 @@ def is_floor_cell(shape: dict) -> bool:
             and shape["tilt_deg"] <= FLOOR_TILT_DEG + eps)
 
 
-def _shortest(graph: dict, start: str, goal: str) -> float:
+def _distances(graph: dict, start: str) -> dict:
     best = {start: 0.0}
     queue = [(0.0, start)]
     while queue:
         cost, node = heapq.heappop(queue)
-        if node == goal:
-            return cost
         if cost > best.get(node, math.inf):
             continue
         for nxt, weight in graph.get(node, ()):
             if cost + weight < best.get(nxt, math.inf):
                 best[nxt] = cost + weight
                 heapq.heappush(queue, (cost + weight, nxt))
-    return math.inf
+    return best
+
+
+def roof_profile(anchors, graph, paths):
+    """Propagate the least restrictive running peak (negative trough on descent) on shortest paths."""
+    waypoints = ROUTES['roof_reroute']
+    if not all(name in anchors for name in waypoints):
+        return False, {'error': 'missing roof waypoint'}
+    base = anchors[waypoints[-1]][1]
+    peak = anchors[waypoints[0]][1]
+    report = {'waypoint_heights_above_lift_m': {name: round(anchors[name][1] - base, 4)
+                                                 for name in waypoints}}
+    for start, end in zip(waypoints, waypoints[1:]):
+        descending = start == 'SecurityCheckpoint'
+        remaining = _distances(graph, end)
+        best = {start: -anchors[start][1] if descending else peak}
+        for node in sorted(remaining, key=remaining.get, reverse=True):
+            if node not in best:
+                continue
+            for nxt, weight in graph[node]:
+                if remaining[node] != weight + remaining[nxt]:
+                    continue
+                points = paths[node, nxt]
+                heights = points[:, 1]
+                if not descending and min(heights) < base + ROOF_DROP - ROUNDING:
+                    continue
+                steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+                if np.any(abs(np.diff(heights)) > steps * math.sin(math.radians(FLOOR_TILT_DEG)) + TOL + ROUNDING):
+                    continue
+                signed = -heights if descending else heights
+                peaks = np.maximum.accumulate(np.maximum(best[node], signed))
+                if max(peaks - signed) <= PROFILE_SLACK + ROUNDING:
+                    best[nxt] = min(best.get(nxt, math.inf), peaks[-1])
+        if end not in best:
+            return False, {**report, 'no_profile_on_shortest_leg': [start, end]}
+        peak = best[end]
+    return True, report
+
+
+def _clip(poly, axis, limit, sign):
+    """Clip a convex polygon to sign * (coordinate - limit) >= 0."""
+    out = []
+    previous = poly[-1]
+    before = sign * (previous[axis] - limit)
+    for point in poly:
+        after = sign * (point[axis] - limit)
+        if (before < 0) != (after < 0):
+            out.append(previous + (point - previous) * (before / (before - after)))
+        if after >= 0:
+            out.append(point)
+        previous, before = point, after
+    return out
+
+
+def passage(start, end, width, triangles, owners, pads=()):
+    """Project obstacle triangles in short swept cross-sections onto the lateral axis."""
+    delta = end - start
+    length = math.hypot(delta[0], delta[2])
+    if length < ROUNDING:
+        return 0., ['vertical step']
+    forward = delta[[0, 2]] / length
+    side = [-forward[1], forward[0]]
+    points = triangles - start
+    along = points[:, :, [0, 2]] @ forward
+    frame = np.stack((along, points[:, :, 1] - along * (delta[1] / length),
+                      points[:, :, [0, 2]] @ side), axis=2)
+    half = width / 2
+    low, high = frame.min(axis=1), frame.max(axis=1)
+    relevant = np.all((low <= [length, EYE, half]) & (high >= [0, PASSAGE_BOTTOM, -half]), axis=1)
+    worst, obstacles = width, []
+    if not relevant.any():
+        return worst, obstacles
+    bounds = np.linspace(0, length, math.ceil(length / 0.25) + 1)
+    for left, right in zip(bounds, bounds[1:]):
+        intervals = []
+        for index in np.flatnonzero(relevant & (low[:, 0] <= right) & (high[:, 0] >= left)):
+            poly = frame[index]
+            bottom = 0.6 if owners[index] in pads else PASSAGE_BOTTOM
+            for axis, limit, sign in ((0, left, 1), (0, right, -1), (1, bottom, 1), (1, EYE, -1)):
+                poly = _clip(poly, axis, limit, sign)
+                if not poly:
+                    break
+            if poly:
+                offsets = [point[2] for point in poly]
+                if min(offsets) <= half and max(offsets) >= -half:
+                    intervals.append((max(-half, min(offsets)), min(half, max(offsets)), owners[index]))
+        cursor, gap = -half, 0.
+        for begin, stop, _ in sorted(intervals):
+            gap = max(gap, begin - cursor)
+            cursor = max(cursor, stop)
+        gap = max(gap, half - cursor)
+        if gap < worst:
+            worst, obstacles = gap, sorted({item[2] for item in intervals})[:6]
+    return worst, obstacles
+
+
+def cover_placement(triangles, lanes):
+    """Proximity to the nominal lane at usable height, allowing unmodelled graybox shoulders."""
+    points = triangles.reshape(-1, 3)
+    lower, upper = points.min(0), points.max(0)
+    width = max((upper - lower)[[0, 2]])
+    height = upper[1] - lower[1]
+    footprint = _hull(points[:, [0, 2]])
+    closest = math.inf
+    for start, end, lane_width in lanes:
+        bottom = lower[1] - 0.5 - ROUNDING
+        top = upper[1] - 0.5 + ROUNDING
+        if min(start[1], end[1]) > top or max(start[1], end[1]) < bottom:
+            continue
+        if abs(end[1] - start[1]) > ROUNDING:
+            limits = np.sort((np.array([bottom, top]) - start[1]) / (end[1] - start[1]))
+            start, end = start + np.clip(limits, 0, 1)[:, None] * (end - start)
+        gap = _footprint_distance(footprint, start[[0, 2]], end[[0, 2]]) - lane_width / 2
+        closest = min(closest, max(0., gap))
+    ok = min(width, height) >= 0.5 - ROUNDING and closest <= COVER_GAP + ROUNDING
+    return bool(ok), {'width_m': round(width, 4), 'height_m': round(height, 4),
+                      'lane_gap_m': round(closest, 4) if math.isfinite(closest) else None}
+
+
+def _footprint_distance(hull, start, end):
+    """Distance of a segment from a convex footprint via their Minkowski difference."""
+    poly = _hull(np.vstack((hull - start, hull - end)))
+    edges = np.roll(poly, -1, axis=0) - poly
+    if len(poly) >= 3 and np.all(poly[:, 0] * edges[:, 1] >= poly[:, 1] * edges[:, 0]):
+        return 0.
+    factor = -np.sum(poly * edges, axis=1) / np.maximum(np.sum(edges**2, axis=1), 1e-20)
+    return np.linalg.norm(poly + np.clip(factor, 0, 1)[:, None] * edges, axis=1).min()
 
 
 def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
@@ -409,12 +542,24 @@ def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
     anchors: dict[str, np.ndarray] = {}
     tiles: list[dict] = []
     covers: Counter = Counter()
+    cover_meshes = {}
+    all_tris, owner, pads = [], [], set()
     blockers: list[str] = []
     for node in g.nodes:
         name = node["name"] if isinstance(node["name"], str) else ""
+        tris = g.world_triangles(node)
+        if not np.isfinite(tris).all() or not np.isfinite(node['world']).all():
+            raise Fail(f'Non-finite world geometry: {name}')
+        if len(tris):
+            all_tris.append(tris)
+            owner.extend([name] * len(tris))
+            span = np.ptp(tris.reshape(-1, 3), axis=0)
+            pad = (not name.startswith(PREFIXES) and span[1] <= FLOOR_THICKNESS + ROUNDING
+                   and min(span[0], span[2]) >= FLOOR_SIDES[0] - ROUNDING)
+            if pad:
+                pads.add(name)
         if not name.startswith(PREFIXES):
             continue
-        tris = g.world_triangles(node)
         if name.startswith("ANCHOR_"):
             m = ANCHOR_RE.match(name)
             if not m:
@@ -441,6 +586,8 @@ def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
                 object_problems.append(f"cover name {name!r} is not COVER_<zone>__<NN>")
                 continue
             covers[m["zone"]] += 1
+            if m['zone'] in COVER_BUDGETS:
+                cover_meshes[name] = tris
         else:
             blockers.append(name)
 
@@ -462,14 +609,22 @@ def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
         strips[tuple(sorted((a, b)))].append(tile)
     strip_report = {}
     graph: dict[str, list] = defaultdict(list)
+    paths, lanes = {}, defaultdict(list)
+    tris = np.concatenate(all_tris) if all_tris else np.zeros((0, 3, 3))
+    owner = np.array(owner, dtype=object)
+    obstacle = np.array([not name.startswith('TILE_') for name in owner], dtype=bool)
+    obstacles, owners = tris[obstacle], owner[obstacle]
+    low, high = obstacles.min(1), obstacles.max(1)
+    checks['passages_clear'] = True
     for (a, b), members in sorted(strips.items()):
         centres = [t["centre"] for t in members]
         too_close = [
             [members[i]["name"], members[j]["name"]]
             for i in range(len(centres)) for j in range(i + 1, len(centres))
-            if np.linalg.norm(centres[i] - centres[j]) < MIN_SEP
+            if np.linalg.norm(centres[i] - centres[j]) < MIN_SEP - ROUNDING
         ]
-        ok = not too_close and _chain(anchors[a], anchors[b], centres) is not None
+        order = None if too_close else _chain(anchors[a], anchors[b], centres)
+        ok = order is not None
         key = f"{a}--{b}"
         strip_report[key] = {"tiles": len(members), "length_m": 2.0 * len(members), "chain_ok": ok}
         if too_close:
@@ -482,13 +637,44 @@ def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
         else:
             graph[a].append((b, 2.0 * len(members)))
             graph[b].append((a, 2.0 * len(members)))
+            points = np.array([anchors[a], *(centres[index] for index in order), anchors[b]])
+            paths[a, b], paths[b, a] = points, points[::-1]
+            steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+            expected = np.full(len(steps), PITCH)
+            expected[[0, -1]] = END
+            strip_report[key]['max_step_error_m'] = round(max(abs(steps - expected)), 6)
+            strip_report[key]['height_range_m'] = [round(min(points[:, 1]), 4), round(max(points[:, 1]), 4)]
+            widths = [members[index]['shape']['sides_m'][0] for index in order]
+            widths = [widths[0], *widths, widths[-1]]
+            results = []
+            for index, (start, end) in enumerate(zip(points, points[1:])):
+                width = min(widths[index:index + 2])
+                lanes[a, b].append((start, end, width))
+                padding = [width / 2, EYE, width / 2]
+                nearby = np.all((low <= np.maximum(start, end) + padding) &
+                                (high >= np.minimum(start, end) - padding), axis=1)
+                results.append(passage(start, end, width, obstacles[nearby], owners[nearby], pads))
+            narrowest, hits = min(results)
+            strip_report[key]['min_free_width_m'] = round(narrowest, 4)
+            if narrowest < PASSAGE_WIDTH - ROUNDING:
+                checks['passages_clear'] = False
+                strip_report[key]['obstructions'] = hits
     checks["strips_are_chains"] = bool(strips) and not strip_problems
+    checks['roof_profile'], profile = roof_profile(anchors, graph, paths)
+    cover_report = {}
+    checks['usable_cover'] = True
+    reachable = _distances(graph, 'ExtractionLift')
+    circulation = [lane for pair, segments in lanes.items() if pair[0] in reachable for lane in segments]
+    for name, mesh in cover_meshes.items():
+        usable, details = cover_placement(mesh, circulation)
+        checks['usable_cover'] &= usable
+        cover_report[name] = {'usable': usable, **details}
 
     routes = {}
     for route, chain in ROUTES.items():
         total = 0.0
         for left, right in zip(chain, chain[1:]):
-            total += _shortest(graph, left, right) if left in anchors and right in anchors else math.inf
+            total += _distances(graph, left).get(right, math.inf)
         routes[route] = total
         checks[f"route_{route}"] = abs(total - ROUTE_TARGETS[route]) < 1e-6
 
@@ -499,14 +685,6 @@ def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
         checks[f"cover_{zone}"] = covers.get(zone, 0) == want
 
     # sightlines against every mesh triangle of the scene
-    all_tris, owner = [], []
-    for node in g.nodes:
-        tris = g.world_triangles(node)
-        if len(tris):
-            all_tris.append(tris)
-            owner.extend([node["name"] if isinstance(node["name"], str) else ""] * len(tris))
-    tris = np.concatenate(all_tris) if all_tris else np.zeros((0, 3, 3))
-    owner = np.array(owner, dtype=object)
     sight = {}
     up = np.array([0.0, EYE, 0.0])
     for line, (a, b, want) in SIGHTLINES.items():
@@ -524,6 +702,8 @@ def measure_gltf(gltf_path: Path, output_root: Path) -> dict:
         "problems": (object_problems + strip_problems)[:40],
         "route_lengths_m": {k: (v if math.isfinite(v) else None) for k, v in routes.items()},
         "strips": strip_report,
+        'roof_profile': profile,
+        'cover_placement': cover_report,
         "zone_tiles": zones,
         "tile_labels": dict(Counter(t["zone"] for t in tiles)),
         "tiles_not_floor_cells": not_cells[:20],
@@ -550,20 +730,86 @@ def _nearest_steps(pts: list[np.ndarray]) -> list[float]:
 
 
 def object_table(g: Gltf) -> list[dict]:
-    """Prefixed objects with their world origin (glTF axes), for the .blend comparison."""
+    """Prefixed objects with world origins and surfaces, not included in the JSON report."""
     rows = []
     for node in g.nodes:
         name = node["name"]
         if isinstance(name, str) and name.startswith(PREFIXES):
             rows.append({"name": name, "origin": [float(v) for v in node["world"][:3, 3]],
-                         "mesh": node["mesh"] is not None})
+                         "mesh": node["mesh"] is not None, 'triangles': g.world_triangles(node)})
     return rows
+
+
+def _surface_matches(source, target, tolerance):
+    """Check vertices, edge midpoints and face centres against the other triangle surface."""
+    samples = np.concatenate((source.reshape(-1, 3), source.mean(axis=1),
+                              ((source + np.roll(source, 1, axis=1)) / 2).reshape(-1, 3)))
+    samples = np.unique(samples, axis=0)
+    low = target.min(axis=1) - tolerance
+    high = target.max(axis=1) + tolerance
+    batch = max(1, 100000 // len(target))
+    for start in range(0, len(samples), batch):
+        chunk = samples[start:start + batch]
+        indices, faces = np.nonzero(((chunk[:, None] >= low) & (chunk[:, None] <= high)).all(axis=2))
+        if len(np.unique(indices)) != len(chunk):
+            return False
+        vertices = target[faces]
+        edges = np.roll(vertices, -1, axis=1) - vertices
+        offsets = chunk[indices, None] - vertices
+        normal = np.cross(edges[:, 0], edges[:, 1])
+        norm = np.linalg.norm(normal, axis=1)
+        inside = (np.sum(np.cross(edges, offsets) * normal[:, None], axis=2) >= 0).all(axis=1)
+        close = inside & (norm > 0) & (abs(np.sum(offsets[:, 0] * normal, axis=1)) <= norm * tolerance)
+        fraction = np.sum(edges * offsets, axis=2) / np.maximum((edges**2).sum(axis=2), 1e-20)
+        to_edge = offsets - np.clip(fraction, 0, 1)[:, :, None] * edges
+        close |= ((to_edge**2).sum(axis=2) <= tolerance**2).any(axis=1)
+        if len(np.unique(indices[close])) != len(chunk):
+            return False
+    return True
+
+
+def same_surface(first, second, tolerance):
+    first, second = [np.asarray(mesh, dtype=float).reshape(-1, 3, 3) for mesh in (first, second)]
+    if not len(first) or not len(second):
+        return len(first) == len(second)
+    if not np.isfinite(first).all() or not np.isfinite(second).all():
+        return False
+    for bound in (np.min, np.max):
+        if np.any(abs(bound(first, axis=(0, 1)) - bound(second, axis=(0, 1))) > tolerance):
+            return False
+    if first.shape == second.shape and np.all(np.linalg.norm(first - second, axis=2) <= tolerance):
+        return True
+    return _surface_matches(first, second, tolerance) and _surface_matches(second, first, tolerance)
+
+
+def source_sightlines(rows):
+    """Recheck the two eye rays on evaluated, prefixed source geometry."""
+    result = {}
+    for line, (start, end, want) in SIGHTLINES.items():
+        if not all('ANCHOR_' + name in rows for name in (start, end)):
+            result[line] = False
+            continue
+        origin, goal = [np.asarray(rows['ANCHOR_' + name]['origin']) + [0, EYE, 0] for name in (start, end)]
+        hit = any(segment_hits(origin, goal, np.asarray(row['triangles'], dtype=float)).any()
+                  for name, row in rows.items() if want == 'open' or name.startswith('BLOCKER_'))
+        result[line] = hit if want == 'blocked' else not hit
+    return result
 
 
 # ---------------------------------------------------------------- handoff
 
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s*(.*?)\s*#*\s*$")
-_LENGTH = re.compile(r"route_length_m[^:|\n]*[:|][^0-9+\-\n]*([+-]?\d+(?:\.\d+)?)")
+_NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
+_SEPARATOR = r"(?::[*`_]*\s*\|?|\|)"
+_LENGTH = re.compile(rf"\b_*route_length_m_*\b[^:|\n]*{_SEPARATOR}[^\d+\-|\n]*?({_NUMBER})")
+_COUNT_SOURCES = {
+    'relay_cover_count': ('cover_counts', 'relay_bay'),
+    'atrium_cover_count': ('cover_counts', 'atrium'),
+    'extraction_cover_count': ('cover_counts', 'extraction'),
+    'service_tunnel_tile_count': ('zone_tiles', 'service_tunnel'),
+}
+_COUNT = re.compile(rf"^\s*(?:[-+*|]\s*)?[*`_]*({'|'.join(_COUNT_SOURCES)})[*`_]*\s*"
+                    rf"(?:\([^)]*\)\s*)?{_SEPARATOR}([^|\n]*)")
 
 
 def handoff_lengths(text: str) -> dict[str, float | None]:
@@ -586,3 +832,27 @@ def handoff_lengths(text: str) -> dict[str, float | None]:
                     found[route] = values[0]
                     break
     return found
+
+
+def check_handoff(text: str, geometry: dict) -> tuple[dict, dict]:
+    stated = handoff_lengths(text)
+    checks = {}
+    for route, value in stated.items():
+        measured = geometry['route_lengths_m'].get(route)
+        checks[f'handoff_{route}'] = (value is not None and measured is not None
+                                      and abs(value - measured) <= HANDOFF_TOL)
+
+    counts = {}
+    for line in text.splitlines():
+        match = _COUNT.search(line)
+        if not match or not match[2].strip(' \t*`_'):
+            continue
+        key = match[1]
+        group, zone = _COUNT_SOURCES[key]
+        measured = geometry[group].get(zone, 0)
+        number = re.search(_NUMBER, match[2])
+        value = float(number[0]) if number else None
+        counts.setdefault(key, {'measured': measured, 'stated': []})['stated'].append(value)
+        check = f'handoff_{key}'
+        checks[check] = checks.get(check, True) and value == measured
+    return checks, {'handoff_route_length_m': stated, 'handoff_counts': counts}
