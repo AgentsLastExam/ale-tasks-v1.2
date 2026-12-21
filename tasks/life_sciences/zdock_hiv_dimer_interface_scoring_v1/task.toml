@@ -22,11 +22,10 @@ conversion_notes = [
   "Environment: one Python 3.12 with the standard packages (NumPy 2.5.4, SciPy 1.18.1, pandas 3.1.1 and the rest) and Biopython 1.88, which v1.1's task card lists and its default interpreters lacked (15 v1.1 runs failed to import it); v1.1's extra interpreters, the ColabFold and CUA venvs and the runner source in the home directory are gone. No docking or scoring tool is installed.",
   "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4) and 10 GB of disk, stated in the instruction's first sentence; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
   "Every file and directory of the task directory has one modification time; the task directory is owned by the agent, directories 0755 and files 0644.",
-  "Instruction: the first sentence states the machine, 'on a Linux VM' is dropped, and one sentence asks for the four metrics with at least two decimals; the rest is v1.1's text, the 'HIV protease' wording included, and ends with the v1.1 runner's three closing sentences.",
-  "Scorer: v1.1's all-or-nothing rule with its column, row, pose-id and exact-rank checks and its Overlap (0.01), Fnat (0.05) and Final Score (0.05) tolerances; the IRMSD tolerance is 0.1 A instead of 0.5 A, which accepted wrong atom sets (chain A's interface C-alpha only, every interface heavy atom) and IRMSD rounded to whole Angstrom, while one decimal and a backbone N/CA/C/O fit still pass.",
-  "Scorer: the submitted Final Rank must follow the submitted Final Score, with scores that agree within the rounding of their written digits counted as tied (0.56 and 0.561134 either way); v1.1 compared ranks with the reference only, so two poses' scores could be swapped under unchanged ranks.",
+  "Instruction: states the machine, the single assessed CSV, ranking before formatting and at least two-place reporting precision without mandatory padding. Working files remain confined to the output directory.",
+  "Scorer: retains v1.1's all-or-nothing rule and column, row, pose-id and exact-rank checks. Each reference comparison allows 0.005 plus 0.00001 for numerical variation (IRMSD in Angstrom). This distinguishes the specified C-alpha metric from the broader backbone metric without prescribing a fit algorithm.",
+  "Scorer: each Final Score must agree with the submitted components within the sum of their weighted half-unit rounding allowances and the score's rounding allowance, plus 0.000001. Each allowance ignores trailing zeros and is capped at 0.005. Submitted scores must respect rank order up to display rounding; ties on display never waive exact ranks. Per-field match counts and the maximum formula residual are diagnostics, not partial credit.",
   "Scorer: the CSV's encoding follows its byte-order mark, UTF-8 with or without one or UTF-16 with one (v1.1 read UTF-8 only); the deliverable is read without following links and only as a regular file, so a link, directory or FIFO at its path scores 0, and every malformed table scores 0 with its reason; an unusable reference is a verifier error.",
-  "Instruction states only Task-specific conventions; ranking by the unrounded Final Score (poses 2 and 4 both round to 0.56, and ranking the rounded scores breaks their tie by pose order) is enforced by the verifier unstated.",
 ]
 
 [environment]
@@ -78,10 +77,10 @@ expect = { reward = 1 }
 name = "biopython_route"
 expect = { reward = 1 }
 
-# positive: IRMSD fitted and measured on interface backbone N/CA/C/O (0.023 A off), the widest honest variant (v1.1: 1)
+# negative: a broader backbone selection changes the specified metric beyond reporting precision (v1.1: 1)
 [[calibration]]
 name = "backbone_fit_irmsd"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
 # positive: correct values at eight decimals, as a v1.1 luna run printed them (v1.1: 1)
 [[calibration]]
@@ -93,30 +92,30 @@ expect = { reward = 1 }
 name = "round_2dp"
 expect = { reward = 1 }
 
-# positive: IRMSD at one decimal (error up to 0.05 A), the coarsest precision 0.1 A admits (v1.1: 1)
+# negative: rounding IRMSD to one decimal loses required accuracy (v1.1: 1)
 [[calibration]]
 name = "irmsd_one_decimal"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
-# positive: IRMSD +0.09 A on every pose (Final Score following), inside the new 0.1 A tolerance (v1.1: 1)
+# negative: IRMSD +0.09 A on every pose, even with consistent Final Scores (v1.1: 1)
 [[calibration]]
 name = "irmsd_plus_009"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
-# positive: Overlap shifted by exactly its 0.01 tolerance (v1.1: 1)
+# negative: Overlap shifted by the former 0.01 tolerance (v1.1: 1)
 [[calibration]]
 name = "overlap_edge"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
-# positive: Fnat shifted by exactly its 0.05 tolerance (v1.1: 1)
+# negative: Fnat shifted by the former 0.05 tolerance (v1.1: 1)
 [[calibration]]
 name = "fnat_edge"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
-# positive: Final Score shifted by exactly its 0.05 tolerance on every pose, ranks unchanged (v1.1: 1)
+# negative: systematic 0.05 score offset, ranks unchanged but inconsistent with components (v1.1: 1)
 [[calibration]]
 name = "score_edge"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
 # positive: UTF-8 byte-order mark and CRLF line endings (v1.1: 1)
 [[calibration]]
@@ -173,12 +172,12 @@ expect = { reward = 0 }
 name = "interface_heavy_atom_irmsd"
 expect = { reward = 0 }
 
-# negative: IRMSD +0.5 A on every pose: inside v1.1's 0.5 A, outside 0.1 A (v1.1: 1)
+# negative: IRMSD +0.5 A on every pose, the v1.1 tolerance (v1.1: 1)
 [[calibration]]
 name = "irmsd_edge"
 expect = { reward = 0 }
 
-# negative: IRMSD +0.11 A on every pose (Final Score following), just outside 0.1 A (v1.1: 1)
+# negative: IRMSD +0.11 A on every pose with corresponding Final Scores (v1.1: 1)
 [[calibration]]
 name = "irmsd_plus_011"
 expect = { reward = 0 }
@@ -368,17 +367,17 @@ expect = { reward = 0 }
 name = "hetatm_included"
 expect = { reward = 0 }
 
-# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run a28fcbbe, Orbit main, gVisor), accepted at 1
+# historical: gpt-6-astra a28fcbbe, different package digest, complete accurate table (reward 1)
 [[calibration]]
 name = "run_astra_r3"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content after the user's 2026-12-02 instruction change (run 30ae5f65, Orbit main, gVisor), accepted at 1
+# historical: gpt-5.6-sol 30ae5f65, different package digest, complete accurate table (reward 1)
 [[calibration]]
 name = "run_sol_r3"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content after the user's 2026-12-02 instruction change (run caff83e6, Orbit main, gVisor), accepted at 0: a complete table whose Fnat and IRMSD miss the reference on every pose (22 of 50 values outside tolerance)
+# historical: gpt-5.6-luna caff83e6, different package digest, 9 Fnat, 10 IRMSD and 3 Final Score misses under the then-current checks (reward 0)
 [[calibration]]
 name = "run_luna_r3"
 expect = { reward = 0 }
