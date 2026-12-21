@@ -4,8 +4,8 @@ You are editing a SaaS one-pager on a Linux desktop.
 `base`: NorthstarOS one-pager brand refresh
 
 ## Runtime Entry Point
-- Open LibreOffice Impress (LibreOffice 25.2) with `simpress`, or `soffice --impress`.
-- Use the installed LibreOffice renderer for the final export. Microsoft PowerPoint is not required.
+- You may author the editable deck programmatically or in LibreOffice Impress 25.2 (`simpress` or `soffice --impress`). Microsoft PowerPoint is not required.
+- The saved deck must render correctly in the installed LibreOffice. Use it to export the slide to PNG, directly or by rasterizing its PDF export.
 
 ## Visible Inputs
 - Source one-pager PNG: `/media/user/data/agenthle/business_finance/saas_onepager_brand_refresh_instance_1/base/input/original_onepager.png`
@@ -25,12 +25,12 @@ You are editing a SaaS one-pager on a Linux desktop.
 5. Export the final slide exactly to `/media/user/data/agenthle/business_finance/saas_onepager_brand_refresh_instance_1/base/output/edited_onepager.png`.
 
 ## Output Requirements
-- The `.pptx` must remain meaningfully editable: all text is live text, the chart is a native chart and the pricing table a native table, and no picture or filled shape covers text, the chart or the table.
+- The `.pptx` must remain meaningfully editable: slide copy is live text (not lettering within the supplied artwork), the chart is a native chart and the pricing table a native table, and no picture or filled shape covers text, the chart or the table. Any embedded chart data must agree with the displayed series.
 - No picture may cover more than half of the slide, and all pictures together no more than 85% of it: draw the page and card backgrounds with shapes, not with pictures.
-- `edited_onepager.png` is an export of the saved `.pptx` (any size). The slide is reviewed as this machine's LibreOffice renders the `.pptx`.
+- `edited_onepager.png` is an export of the saved `.pptx` at any size, preserving the slide's proportions and final content, including the prices and KPI cards. The slide is reviewed as this machine's LibreOffice renders the `.pptx`.
 - Save only the final required deliverables inside `/media/user/data/agenthle/business_finance/saas_onepager_brand_refresh_instance_1/base/output`.
 - Do not modify files under `input/`.
-- Preserve the KPI labels and values from `metrics.csv`; do not rename the labels.
+- Preserve the KPI labels and values from `metrics.csv`; do not rename the labels. Keep each footnote with its KPI and each plan's inclusions with that plan.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.
