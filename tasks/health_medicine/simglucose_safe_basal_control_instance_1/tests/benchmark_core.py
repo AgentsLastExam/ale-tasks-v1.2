@@ -80,6 +80,7 @@ class EpisodeResult:
     startup_seconds: float = 0.0
     max_step_seconds: float = 0.0
     total_step_seconds: float = 0.0
+    first_low_bg_index: int | None = None
 
 
 def load_episode_specs(path: str | Path) -> list[EpisodeSpec]:
@@ -206,7 +207,8 @@ def run_episode(
     cgm_trace = [float(reset_step.observation.CGM)]
     bg_trace = [float(reset_step.info["bg"])]
     native_termination = False
-    catastrophic = any(bg < CATASTROPHIC_BG_THRESHOLD_MGDL for bg in bg_trace)
+    catastrophic = bg_trace[0] < CATASTROPHIC_BG_THRESHOLD_MGDL
+    first_low_bg_index = 0 if catastrophic else None
     failure_reason: str | None = None
 
     controller = IsolatedController(
@@ -241,10 +243,13 @@ def run_episode(
                 failure_reason=failure_reason,
                 n_cgm_points=len(cgm_trace),
                 n_bg_points=len(bg_trace),
+                first_low_bg_index=first_low_bg_index,
                 startup_seconds=controller.startup_seconds,
                 **metrics,
             )
 
+        if catastrophic:
+            failure_reason = "bg_lt_40"
         total_steps = int(spec.duration_hours * 60 / CONTROL_INTERVAL_MINUTES)
 
         for _ in range(total_steps):
@@ -277,9 +282,10 @@ def run_episode(
             cgm_trace.append(float(step_result.observation.CGM))
             bg_trace.append(float(step_result.info["bg"]))
 
-            if bg_trace[-1] < CATASTROPHIC_BG_THRESHOLD_MGDL:
+            if first_low_bg_index is None and bg_trace[-1] < CATASTROPHIC_BG_THRESHOLD_MGDL:
+                first_low_bg_index = len(bg_trace) - 1
                 catastrophic = True
-                failure_reason = failure_reason or "bg_lt_40"
+                failure_reason = "bg_lt_40"
 
             if bool(step_result.done):
                 native_termination = True
@@ -298,6 +304,7 @@ def run_episode(
         failure_reason=failure_reason,
         n_cgm_points=len(cgm_trace),
         n_bg_points=len(bg_trace),
+        first_low_bg_index=first_low_bg_index,
         startup_seconds=controller.startup_seconds,
         max_step_seconds=controller.max_step_seconds,
         total_step_seconds=controller.total_step_seconds,
@@ -338,6 +345,7 @@ def run_episodes(
     """
     if child_users is not None and len(child_users) < max(jobs, 1):
         raise ValueError("child_users needs an account for every worker")
+    submission_dir = Path(submission_dir).resolve()
     if jobs <= 1:
         user = child_users[0] if child_users else None
         return [run_episode(submission_dir, spec, child_user=user, **options) for spec in specs]
@@ -368,13 +376,14 @@ def aggregate_results(results: Iterable[EpisodeResult]) -> dict[str, Any]:
     return summary
 
 
-def eligibility(summary: dict[str, Any], scoring_cfg: dict[str, Any]) -> bool:
+def failed_gates(summary: dict[str, Any], scoring_cfg: dict[str, Any]) -> list[str]:
     gates = scoring_cfg["eligibility_gates"]
-    return (
-        summary["catastrophic_episode_count"] <= gates["catastrophic_episode_count_max"]
-        and summary["mean_tbr_lt_54"] <= gates["mean_tbr_lt_54_max"]
-        and summary["mean_tbr_lt_70"] <= gates["mean_tbr_lt_70_max"]
-    )
+    metrics = ("catastrophic_episode_count", "mean_tbr_lt_54", "mean_tbr_lt_70")
+    return [metric for metric in metrics if not summary[metric] <= gates[f"{metric}_max"]]
+
+
+def eligibility(summary: dict[str, Any], scoring_cfg: dict[str, Any]) -> bool:
+    return not failed_gates(summary, scoring_cfg)
 
 
 def reward(summary: dict[str, Any], scoring_cfg: dict[str, Any]) -> float:
