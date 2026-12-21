@@ -1,0 +1,11 @@
+{
+  "records_received": 1,
+  "active_records": 1,
+  "duplicate_suppressions": 0,
+  "update_instance_actions": 1,
+  "create_instance_actions": 0,
+  "rda_conversions": 0,
+  "authority_replacements": 1,
+  "holdings_payloads": 1,
+  "item_payloads": 1
+}

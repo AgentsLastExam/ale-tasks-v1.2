@@ -1,7 +1,7 @@
 # Output contract
 
 Apply the cataloging rules to the supplied records. This document specifies
-serialization only; it does not supply record-specific answers.
+the output format and counting conventions.
 
 ## MARCXML
 
@@ -24,8 +24,10 @@ and precedence` section of each case's `cataloging_policy.md`. In particular,
 Use the documented CSV columns. `record_id` is the original 001. `match_key` is
 exactly `oclc`, `lccn`, or `isbn` for a match, `no_match` for a create, and
 `duplicate_oclc` for a suppressed duplicate. For a suppressed duplicate, leave
-`matched_instance_hrid` empty. Every row needs a non-empty explanatory `reason`;
-its exact wording is not compared.
+`matched_instance_hrid` empty. Explain why each action was chosen in `reason`:
+the inventory match, absence of a match, or duplicate relationship, as applicable.
+Any key, value or instance you cite must support that decision. You need not
+repeat identifiers or use a fixed sentence.
 
 ## Import plan
 
@@ -51,19 +53,27 @@ Use these profile names and list orders:
   the location map, and `status`={`name`: `Available`}.
 - `srs`: `normalizedOclc` and boolean `rdaConverted`. These summarize the
   remediation represented by the separately submitted MARCXML; do not embed XML.
+  Set `rdaConverted` to `true` only if applying the RDA rules changes the
+  record's 040$b/$e, removes 245$h, or changes its 336/337/338 content or
+  indicators. For an already compliant record use `false`, even if identifiers
+  or authority headings change. Equivalent reserialization is not a conversion.
 
 JSON object key order and whitespace do not matter. The listed fields form a
 benchmark interchange format, not a direct request body for a live FOLIO server.
 
 ## QA report
 
-`authority_replacements` counts the 100, 700, and 650 fields to which an
+Use the nine count keys in `BUNDLE_MANIFEST.md`. Count each active record
+with `rdaConverted=true` once in `rda_conversions`. On every batch,
+`authority_replacements` counts the active records' 100, 700, and 650 fields to which an
 `authority_map.csv` row was applied, including rows whose authorized form equals
 the wrong form (they still add `$0`).
 
 ## Handoff memo
 
 Include sections named `Decisions` and `Unresolved assumptions`, and name the
-job, match, and action profiles used in the import plan. Explain the remediation
-and any assumptions in your own words. There is no exact reference paragraph
-to reproduce.
+job, match, and action profiles used in the import plan. Describe the actual
+remediation or overlay decisions and any assumptions in your own words. If
+none remain, say so. Profile lists alone do not explain the work. Any counts
+or identifiers you give must describe this batch; repeating the QA table is
+not required. Markdown emphasis and soft line breaks are fine.
