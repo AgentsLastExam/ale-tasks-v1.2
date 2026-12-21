@@ -4,7 +4,13 @@
 
 Compute the trajectory for transferring a spacecraft from a circular low Earth orbit (LEO) to geostationary Earth orbit (GEO) using three increasingly difficult methods. The spacecraft carries a low-thrust electric propulsion system.
 
-You must implement all orbital mechanics from scratch: Keplerian dynamics, thrust modeling, numerical integration of equations of motion, and (for Tier 3) optimal control via Pontryagin's minimum principle. No astrodynamics libraries are permitted.
+Implement the orbital mechanics yourself: the impulsive calculation, force and mass-flow models, propagation of the equations of motion, and (for Tier 3) optimal control via Pontryagin's minimum principle. You may use general-purpose integrators, numerical optimizers, linear algebra, symbolic tools and compiled code. You must not delegate the orbital mechanics or transfer optimization to an astrodynamics or trajectory-optimization package.
+
+### Implementation evidence
+
+In addition to the four numerical files, retain the actual source in `output/implementation/` under the task root. Include the code that computes the three tiers and writes the delivered histories and reports, including any custom kernels. Make the entry points, build/run commands and settings used for this transfer identifiable in the source, a script or brief accompanying notes. If you used intermediate solutions, include the code and settings to obtain them rather than large checkpoints. No particular language, file layout, solver or development log is required. Include source, not just executables, a method claim or a script that copies precomputed answers.
+
+The source is collected for inspection of the implementation and its connection to the delivered results. The automated binary score tests the numerical work below. It does not execute submitted code or certify package use, authorship or process cleanup. A numerical pass alone does not establish compliance with the implementation requirement.
 
 ## Spacecraft and Orbit Parameters
 
@@ -100,6 +106,8 @@ whole transfer, not only the final state.
 ```
 
 Field definitions:
+- `method`: a nonblank description of the method used; `tangential_thrust_spiral` is one valid label.
+- `transfer_time_days`: `transfer_time_s` divided by 86400.
 - `dv_total_m_s`: the integrated delta-v, v_e * ln(m_0 / m_f).
 - `n_revolutions`: the revolutions the spacecraft makes, i.e. the total angle its position vector
   sweeps about the orbit normal from t = 0 to the final state, divided by 2*pi, as an integer
@@ -133,7 +141,7 @@ The control q=[q_r,q_t,q_n] is a dimensionless thrust-fraction vector in the
 radial, transverse and normal orbital frame. Its norm is between zero and one;
 actual thrust is T_max*q. Coasting and partial or full throttle are allowed.
 
-The required filenames are the four listed in the output contract. Tier 3 arrays have these columns:
+The four numerical filenames are listed in the output contract. Tier 3 arrays have these columns:
 
 ```text
 tier3_trajectory.npy:
@@ -157,7 +165,7 @@ The tier3 JSON object contains:
 
 ```text
 formulation: "full_mee_j2_minimum_fuel_v2"
-method: description of the method actually used
+method: nonblank description of the method actually used
 final_sma_km, final_eccentricity, final_inclination_deg
 dv_total_m_s, transfer_time_days, final_mass_kg, fuel_consumed_kg
 initial_costates: seven SI costates in the array order above
@@ -184,6 +192,8 @@ All reported scalars must describe the saved trajectory.
 ## Acceptance criteria
 
 The score is binary: all four files must exist and every check below must pass.
+Include all specified fields in `results.json`. Both `tier2.method` and `tier3.method`
+must be nonblank strings. No particular numerical solver name is required.
 
 ### Tier 1
 
@@ -202,7 +212,11 @@ The score is binary: all four files must exist and every check below must pass.
   reported final mass matches the last row, and m_0 minus the reported fuel, within 2 kg, and
   m_0 exp(-dv_total_m_s/v_e) within 15 kg. `dv_total_m_s` is within 10% of `edelbaum_dv_m_s` and
   within 250 m/s + 5% of an accurate solution's. `edelbaum_dv_m_s` is within 1 m/s of its
-  definition and `n_revolutions` within 1 of the swept revolutions.
+  definition and `n_revolutions` a JSON integer (no decimal point or exponent) within 1 of the
+  swept revolutions. Using the values written to JSON, `transfer_time_days` must agree with
+  `transfer_time_s / 86400` within 0.01 days and `dv_ratio_to_edelbaum` with
+  `dv_total_m_s / edelbaum_dv_m_s` within 2e-6 (absolute). Retain enough digits in the operands
+  as well as in the ratio.
 - History: the transfer time is within 3% of an accurate solution's. At 25 evenly spaced times (the
   saved rows at or just after them) the saved states are compared with the accurate solution: the
   median position error must be at most 2500 km, the median velocity error at most 350 m/s and the
@@ -249,10 +263,25 @@ Hamiltonian times t_f/m_0.
   each of the 14 components; the Richardson corrections, summed the same way, at most 1e-5, which is
   what the output sampling limits above are for. Costate components are divided by
   max(1, largest |ell_j| over the rows) before summing.
-- Independent replay: once everything above passes, the stored control is integrated from the
-  initial state in Cartesian ECI coordinates with central gravity, J2 and the mass flow (DOP853,
-  relative and absolute tolerance 3e-11 in units of R_E, sqrt(mu/R_E) and m_0, steps of at most
-  300 s) over the 300 days. It must not reach Earth's surface; its final orbit must meet the target
-  [relative p error, f, g, h, k] with a norm of at most 1e-4; and at up to 2001 evenly spaced rows
-  its position and velocity must agree with the stored states, converted to ECI, within a relative
-  1e-3, and its mass within 1e-4 * m_0.
+- Independent replay: after the other Tier 3 checks pass, the verifier propagates the prescribed
+  initial state in Cartesian ECI coordinates with central gravity, J2 and mass flow for 300 days.
+  It uses one `scipy.integrate.ode` instance with `dop853`, `rtol=atol=3e-11`,
+  `first_step=300`, `max_step=300` (seconds), `nsteps=10000`. Position, velocity and mass are
+  scaled by R_E, sqrt(mu/R_E) and m_0 respectively; time is in seconds.
+  **Every control knot is an integration stop**, not just an output time. The verifier clips
+  timestamps to [0, 25920000], calls `integrate` to each next knot and carries the propagated
+  state forward, never resetting it to a saved row. During each call only that interval's two
+  RTN vectors define the linear control, without renormalization, in the replayed orbit's frame.
+  A single whole-span integration with dense output at the knots can give different errors.
+  The verifier uses SciPy 1.18.1; local results with SciPy 1.11.4 need not be bit-identical.
+  This describes the verifier, not a required solution method.
+- Replay limits: the propagation must succeed, stay above Earth's surface and keep positive mass.
+  The Euclidean norm of the replayed terminal [relative p error, f, g, h, k] must be at most
+  1e-4. Compare at the distinct zero-based indices `np.linspace(0, N-1, min(2001, N), dtype=int)`,
+  including both endpoints. For position and velocity separately, the maximum over those rows of
+  `norm(replayed - saved) / norm(replayed)` must be at most 1e-3 (Euclidean norms, saved states
+  converted to ECI). The maximum absolute mass difference divided by m_0 must be at most 1e-4.
+
+Verification reports Tier 3 measurements for the stages reached. Summed defect and Richardson
+correction vectors follow the array's state-then-costate column order, excluding time. An absent
+measurement or a replay marked `not_run` does not mean that check passed.
