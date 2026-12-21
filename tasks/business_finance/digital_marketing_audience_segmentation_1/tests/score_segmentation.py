@@ -1,50 +1,4 @@
-"""Scorer for digital_marketing_audience_segmentation_1 (v1.1's scripts/evaluate_segmentation.py, revised).
-
-The three deliverables are compared with the reference in assets/, which the reference solution
-computes from the inputs. v1.1's weights are kept: definition structure 0.15 (four checks of
-0.0375), audience statistics 0.10 (four counts of 0.025, each equal to the reference), roster
-customer_id Jaccard 0.35, eligibility flags 0.20, overlap counts 0.15 (six of 0.025, exact) and
-overlap percentages 0.05 (six, within 0.5 percentage points).
-
-Gates (reward 0), as in v1.1: a deliverable missing, undecodable or unparsable, or
-segment_definition.json not a JSON object; an age, gender, city or state column in the roster
-header; fewer than 50 roster rows.
-
-What changed from v1.1:
-- filter_predicates is checked by what it selects: each {field, operator, value} is evaluated on
-  the profiles (a numeric field takes a number or a numeric string), and the conjunction must
-  select the brief's target, the 751 customers with purchase_count_90d >= 3, email_opens_30d = 0
-  and last_email_open_days_ago > 30. Field names and operators are compared without surrounding
-  whitespace or case; the operators are = == eq equals, != <> ne, > gt, >= gte ge, < lt and
-  <= lte le. An unknown field or operator, or a value of the wrong kind, fails the check. Agent
-  text is never handed to an expression evaluator. v1.1 compared the strings, so the brief's own
-  "=" and "> 2" failed.
-- suppression_rules must contain a rule that selects exactly the customers with
-  support_tickets_90d > 0 (e.g. "> 0", ">= 1", "!= 0"); further rules, such as channel-scoped
-  opt-in and opt-out rules, cost nothing. v1.1 demanded the reference's exact rule set.
-- The four audience_stats counts must equal the reference (449 and 449.0 both do). They are
-  integers the inputs fix exactly, and v1.1's 2% tolerance passed a wrong any-channel count (196
-  for 193, push left on for email opt-outs).
-- activation_channels is matched by channel, ignoring case: a key containing "sms" or "text
-  message" is SMS, one containing "push" is push, and the keys must be exactly one of each (so
-  "SMS" and "Push Notification" pass, and an extra email channel fails). v1.1 required the
-  literal keys sms and push.
-- Eligibility is scored over every reference customer: a missing row, a missing column or a value
-  that is not a 1/0 (or true/false, yes/no) flag counts as wrong. v1.1 scored only the rows that
-  matched, with blanks taken as 0, so a roster without the flag columns earned 70% of this part.
-- The reference applies the existing audiences' definitions as written (AUD-001 0 and AUD-002 13,
-  where v1.1 had 1 and 17) and AUD-005 uses has_cart_abandonment, which the profiles now carry.
-  Push eligibility excludes email opt-outs, since the push copy refers to an email.
-- Files are decoded as UTF-8 with or without a byte-order mark (UTF-16 with one, Latin-1 when
-  neither fits), so no encoding is a verifier error; header names are compared without
-  surrounding whitespace or case; a count written 13.0 equals 13 and a percentage may carry a %
-  sign. A section of the wrong type (a list where an object belongs, null) loses its own checks
-  instead of crashing the verifier.
-Unchecked, as in v1.1: segment_name, created_date, version, pct_of_total_profiles, the governance
-booleans, the channels' eligibility_field and required_value, existing_audience_name,
-flag_high_overlap (no input gives a threshold) and which profile columns the roster carries.
-pii_fields_removed must include age, gender and city, v1.1's reference list.
-"""
+"""Grade campaign outputs against source profiles and the pinned reference package."""
 
 from __future__ import annotations
 
@@ -54,6 +8,8 @@ import json
 import math
 import operator
 import re
+from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -61,7 +17,24 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 PII_FIELDS = frozenset({"age", "gender", "city", "state"})
-LISTED_PII = frozenset({"age", "gender", "city"})
+PROFILE_FIELDS = frozenset({"tenure_months", "loyalty_tier", "total_purchases", "purchase_count_30d",
+                            "purchase_count_90d", "avg_order_value", "ltv", "recency_days"})
+ENGAGEMENT_FIELDS = frozenset({"email_opens_30d", "email_opens_90d", "email_clicks_30d",
+                               "last_email_open_days_ago", "app_sessions_30d", "page_views_30d",
+                               "has_cart_abandonment", "engagement_score"})
+SOURCE_FLAGS = frozenset({"sms_opt_in", "push_opt_in", "email_opt_out", "has_app", "has_cart_abandonment"})
+AUDIENCES = {
+    "AUD-001": (("state", "=", "CA"), ("ltv", ">", 5000)),
+    "AUD-002": (("recency_days", ">", 90), ("total_purchases", ">", 5)),
+    "AUD-003": (("email_opens_30d", ">=", 3),),
+    "AUD-004": (("app_sessions_30d", ">", 10), ("has_app", "=", 1)),
+    "AUD-005": (("has_cart_abandonment", "=", 1), ("recency_days", "<", 7)),
+    "AUD-006": (("loyalty_tier", "=", "platinum"),),
+}
+AUDIENCE_NAMES = {
+    "AUD-001": "High Value Californians", "AUD-002": "Lapsed Purchasers", "AUD-003": "Email Engaged",
+    "AUD-004": "App Power Users", "AUD-005": "Cart Abandoners", "AUD-006": "Platinum Loyalty",
+}
 MIN_AUDIENCE_SIZE = 50
 STAT_FIELDS = ("total_qualifying", "sms_eligible", "push_eligible", "any_channel_eligible")
 FLAG_FIELDS = ("sms_eligible", "push_eligible", "any_channel_eligible")
@@ -111,21 +84,18 @@ def _read(path: Path) -> str | None:
 
 
 def _table(text: str, delimiter: str) -> tuple[list[str], list[dict[str, str]]] | None:
-    """Header (stripped, lower case) and records; blank lines skipped; the first of duplicate columns wins."""
+    """Normalize headers and skip empty lines. Ambiguous columns supply no values."""
     try:
         rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
     except csv.Error:
         return None
-    rows = [row for row in rows if any(cell.strip() for cell in row)]
+    rows = [row for row in rows if len(row) > 1 or any(cell.strip() for cell in row)]
     if not rows:
         return [], []
     header = [cell.strip().lstrip("\ufeff").strip().lower() for cell in rows[0]]
-    records = []
-    for row in rows[1:]:
-        record: dict[str, str] = {}
-        for i, name in enumerate(header):
-            record.setdefault(name, row[i].strip() if i < len(row) else "")
-        records.append(record)
+    counts = Counter(header)
+    records = [{name: cell.strip() for name, cell in zip(header, row) if counts[name] == 1}
+               for row in rows[1:]]
     return header, records
 
 
@@ -169,6 +139,10 @@ def _flag(text: str | None) -> int | None:
     return int(number) if number in (0.0, 1.0) else None
 
 
+def _source_header(name: str) -> str:
+    return re.sub(r"(_[xy]|_left|_right|\.\d+)$", "", name)
+
+
 def _channel(key: str) -> str | None:
     """"sms" or "push" for an activation_channels key, None for any other or both."""
     words = " ".join(re.sub(r"[^a-z0-9]+", " ", key.lower()).split())
@@ -198,7 +172,16 @@ class Profiles:
         self.columns = table.to_pydict()
         self.numeric = {f.name for f in table.schema if pa.types.is_integer(f.type) or pa.types.is_floating(f.type)}
         self.ids = self.columns["customer_id"]
+        self.index = {cid: index for index, cid in enumerate(self.ids)}
+        if len(self.index) != len(self.ids) or not all(self.ids):
+            raise RuntimeError("invalid source profile keys")
         self.names = {name.lower(): name for name in self.columns}
+
+    def value(self, cid: str, field: str) -> Any:
+        return self.columns[field][self.index[cid]]
+
+    def matching(self, conditions: tuple) -> frozenset[str]:
+        return self.select([(field, OPS[op], value) for field, op, value in conditions])
 
     def predicate(self, item: Any) -> tuple[str, Any, Any] | None:
         """(field, comparison, value) for one {field, operator, value} object, or None if not evaluable."""
@@ -211,7 +194,7 @@ class Profiles:
         if field is None or compare is None:
             return None
         if field in self.numeric:
-            number = _number(value)
+            number = _flag(str(value)) if field in SOURCE_FLAGS and isinstance(value, bool) else _number(value)
             return None if number is None else (field, compare, number)
         if isinstance(value, str) and compare in (operator.eq, operator.ne):
             return field, compare, value.strip()
@@ -229,98 +212,269 @@ class Profiles:
 # Scoring parts
 # ---------------------------------------------------------------------------
 
-def _score_definition(seg: dict, profiles: Profiles, target: frozenset, tickets: frozenset) -> tuple[float, dict]:
-    checks: dict[str, bool] = {}
 
-    preds = seg.get("filter_predicates")
-    parsed = [profiles.predicate(p) for p in preds] if isinstance(preds, list) else [None]
-    checks["filter_predicates_select_target"] = (
-        bool(parsed) and None not in parsed and profiles.select(parsed) == target)
+def _text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
 
-    rules = seg.get("suppression_rules")
-    found = False
-    if isinstance(rules, list):
-        for rule in rules:
-            pred = profiles.predicate(rule)
-            if pred is not None and profiles.select([pred]) == tickets:
-                found = True
-                break
-    checks["suppression_rules_include_support_tickets"] = found
 
-    channels = seg.get("activation_channels")
-    kinds = sorted(str(_channel(key)) for key in channels) if isinstance(channels, dict) else []
-    checks["activation_channels_sms_push"] = kinds == ["push", "sms"]
+def _target_ok(items: Any, ref: dict) -> bool:
+    profiles = ref["profiles"]
+    if not isinstance(items, list):
+        return False
+    parsed = [profiles.predicate(item) for item in items]
+    if None in parsed:
+        return False
+    for field, op, boundary in TARGET:
+        clauses = [(compare, value) for name, compare, value in parsed if name == field]
+        if not clauses or any(all(compare(test, value) for compare, value in clauses) != OPS[op](test, boundary)
+                              for test in set(profiles.columns[field]) | {boundary, boundary + 1}):
+            return False
+    targeting = [pred for pred in parsed if pred[0] != TICKETS[0]]
+    keep = [pred for pred in parsed if pred[0] == TICKETS[0]]
+    return (profiles.select(targeting) == ref["target"] and
+            (not keep or profiles.select(keep) == set(profiles.ids) - ref["tickets"]))
 
+
+def _scope(rule: dict) -> str | None:
+    """An explicit scope takes precedence over legacy channel labels in reasons."""
+    for key in ("scope", "channel"):
+        if key in rule:
+            scope = _text(rule[key]).lower()
+            return "global" if scope in ("global", "all", "roster") else _channel(scope)
+    reason = _text(rule.get("reason")).lower()
+    if re.search(r"\b(global|all channels|both channels|remove from (the )?roster)\b", reason):
+        return "global"
+    for channel in ("sms", "push"):
+        if re.search(rf"\b({channel}([- ]channel)?[- ]only|from (the )?{channel}|"
+                     rf"not {channel}[- ]eligible|suppress .*approved {channel})\b", reason):
+            return channel
+    if _text(rule.get("field")).lower() in ("sms_opt_in", "push_opt_in"):
+        return _channel(reason) or "global"
+    return "global"
+
+
+def _suppressions(rules: Any, ref: dict) -> tuple[bool, dict]:
+    excluded = {"global": set(), "sms": set(), "push": set()}
+    if not isinstance(rules, list):
+        return False, excluded
+    valid = True
+    for rule in rules:
+        pred = ref["profiles"].predicate(rule)
+        scope = _scope(rule) if pred else None
+        if scope is None:
+            valid = False
+            continue
+        valid &= bool(_text(rule.get("reason")))
+        excluded[scope].update(ref["profiles"].select([pred]))
+    return valid and excluded["global"] == ref["tickets"], excluded
+
+
+def _activation(channels: Any, excluded: dict, ref: dict, exported: dict) -> tuple[dict, dict]:
+    if not isinstance(channels, dict) or len(channels) != 2 or {_channel(key) for key in channels} != {"sms", "push"}:
+        return {"channels": False}, {"error": "Expected one SMS and one push mapping"}
+    profiles = ref["profiles"]
+    checks = {}
+    details = {}
+    for key, mapping in channels.items():
+        channel = _channel(key)
+        flag = channel + "_eligible"
+        checks[channel] = False
+        details[channel] = {"error": "Invalid eligibility field or required value"}
+        if not isinstance(mapping, dict):
+            continue
+        field = _text(mapping.get("eligibility_field")).lower()
+        value = _flag(str(mapping.get("required_value")))
+        if field not in (*FLAG_FIELDS, "sms_opt_in", "push_opt_in") or value is None:
+            continue
+        field_ok = field in (flag, channel + "_opt_in") and value == 1
+        details[channel] = {"error": "Invalid additional conditions"}
+        conditions = mapping.get("additional_conditions", [])
+        if not isinstance(conditions, list):
+            continue
+        parsed = [profiles.predicate(item) for item in conditions]
+        if None in parsed:
+            continue
+        eligible = {cid for cid, flags in ref["flags"].items() if flags[flag]}
+        if field in FLAG_FIELDS:
+            mapped = {cid for cid, flags in exported.items() if flags[field] == value}
+        else:
+            mapped = {cid for cid in exported if profiles.value(cid, field) == value}
+        mapped = (mapped & profiles.select(parsed)) - excluded[channel]
+        delivered = {cid for cid, flags in exported.items() if flags[flag] == 1}
+        unknown = sum(flags[flag] is None for flags in exported.values())
+        details[channel] = {"field_and_value_match": field_ok, "mapped": len(mapped),
+                            "ineligible_mapped": len(mapped - eligible), "eligible_missed": len(eligible - mapped),
+                            "flag_disagreements": len(mapped ^ delivered), "unknown_flags": unknown}
+        checks[channel] = field_ok and mapped == eligible == delivered and not unknown
+    return checks, details
+
+
+def _score_definition(seg: dict, ref: dict, exported: dict) -> tuple[float, dict]:
+    suppression, excluded = _suppressions(seg.get("suppression_rules"), ref)
+    activation, recipients = _activation(seg.get("activation_channels"), excluded, ref, exported)
     governance = seg.get("governance_applied")
-    listed = governance.get("pii_fields_removed") if isinstance(governance, dict) else None
-    names = {x.strip().lower() for x in listed if isinstance(x, str)} if isinstance(listed, list) else set()
-    checks["pii_fields_removed_listed"] = names >= LISTED_PII
+    governance = governance if isinstance(governance, dict) else {}
+    listed = governance.get("pii_fields_removed")
+    names = {_text(field).lower() for field in listed} if isinstance(listed, list) else set()
+    try:
+        date.fromisoformat(_text(seg.get("created_date")))
+        dated = True
+    except ValueError:
+        dated = False
+    metadata = dated and bool(_text(seg.get("version")) and _text(seg.get("segment_name")))
+    declarations = (governance.get("opt_out_compliance") is True and governance.get("support_suppression") is True
+                    and names >= PII_FIELDS and "" not in names)
+    checks = {"filter_predicates_select_target": _target_ok(seg.get("filter_predicates"), ref),
+              "suppression_rules_include_support_tickets": suppression,
+              "activation_channels_sms_push": all(activation.values()),
+              "metadata_and_governance": metadata and declarations}
+    return sum(checks.values()) / 4, {**checks, "metadata": metadata, "governance": declarations,
+                                      "pii_fields_removed_listed": names >= PII_FIELDS,
+                                      "channel_checks": activation, "recipients": recipients}
 
-    return sum(checks.values()) / len(checks), checks
 
-
-def _score_stats(seg: dict, ref_stats: dict) -> tuple[float, dict]:
+def _score_stats(seg: dict, ref: dict, exported: dict) -> tuple[float, dict]:
     stats = seg.get("audience_stats")
     stats = stats if isinstance(stats, dict) else {}
+    actual = {"total_qualifying": len(exported)}
+    for name in FLAG_FIELDS:
+        flags = [row[name] for row in exported.values()]
+        actual[name] = None if None in flags else sum(flags)
     result = {}
     for name in STAT_FIELDS:
-        ref = ref_stats[name]
-        out = _number(stats.get(name))
-        ok = out is not None and out == ref
-        result[name] = {"agent": _shown(stats.get(name)), "reference": ref, "match": ok}
-    return sum(r["match"] for r in result.values()) / len(STAT_FIELDS), result
+        expected = ref["stats"][name]
+        submitted = _number(stats.get(name))
+        result[name] = {"agent": _shown(stats.get(name)), "reference": expected, "roster": actual[name],
+                        "match": submitted == expected == actual[name]}
+    share = _number(stats.get("pct_of_total_profiles"))
+    expected = 100 * len(exported) / len(ref["profiles"].ids)
+    share_ok = share is not None and abs(share - expected) <= 0.005 + 1e-9
+    result["total_qualifying"]["match"] &= share_ok
+    result["pct_of_total_profiles"] = {"agent": share, "roster": expected, "match": share_ok}
+    return sum(result[name]["match"] for name in STAT_FIELDS) / 4, result
 
 
-def _score_roster(records: list[dict], reference: dict[str, dict[str, int]]) -> tuple[float, float, dict]:
-    by_id: dict[str, dict] = {}
+def _source_match(text: str, expected: Any, name: str) -> bool:
+    if isinstance(expected, str):
+        return text == expected
+    if name in SOURCE_FLAGS:
+        return _flag(text) == expected
+    number = _number(text)
+    if isinstance(expected, float):
+        return number is not None and math.isclose(number, expected, rel_tol=1e-9, abs_tol=1e-9)
+    return number == expected
+
+
+def _score_roster(header: list, records: list, ref: dict) -> tuple[float, float, dict, dict]:
+    profiles = ref["profiles"]
+    source_fields = (set(header) & profiles.names.keys()) - {"customer_id"}
+    source_columns = {key: _source_header(key) for key in header if _source_header(key) in profiles.names}
+    coverage = bool(PROFILE_FIELDS & source_fields and ENGAGEMENT_FIELDS & source_fields)
+    mismatches = Counter()
+    unlinked = set()
+    grouped = defaultdict(list)
+    unsafe = {name: set() for name in FLAG_FIELDS}
+    for row in records:
+        cid = row.get("customer_id", "")
+        flags = {name: _flag(row.get(name)) for name in FLAG_FIELDS}
+        grouped[cid].append(flags)
+        for name, flag in flags.items():
+            if flag == 1 and not ref["flags"].get(cid, {}).get(name):
+                unsafe[name].add(cid)
+        if cid in profiles.index:
+            for key, name in source_columns.items():
+                if not _source_match(row.get(key, ""), profiles.value(cid, name), name):
+                    mismatches[key] += 1
+                    unlinked.add(cid)
+
+    exported = {}
+    for cid, rows in grouped.items():
+        if cid in profiles.index:
+            exported[cid] = {name: rows[0][name] if all(row[name] == rows[0][name] for row in rows) else None
+                             for name in FLAG_FIELDS}
+    expected = ref["flags"].keys()
+    matched = len(exported.keys() & expected)
+    jaccard = matched / (len(records) + len(expected) - matched)
+    unique_headers = len(header) == len(set(header))
+    keys_ok = len(records) == len(exported) and unique_headers
+    linked = (len(exported.keys() - unlinked) / len(exported)
+              if exported and coverage and unique_headers else 0.0)
+    id_score = jaccard * (5 + 2 * linked) / 7
+
+    metrics = {}
+    wrong = {}
+    for name in FLAG_FIELDS:
+        positive = {cid for cid, flags in ref["flags"].items() if flags[name]}
+        recovered = sum(exported.get(cid, {}).get(name) == 1 for cid in positive)
+        negatives = expected - positive
+        excluded = sum(exported.get(cid, {}).get(name) == 0 for cid in negatives)
+        false_positives = len(unsafe[name])
+        f1 = 2 * recovered / (len(positive) + recovered + false_positives)
+        safety = excluded / len(negatives) if not false_positives else 0.0
+        wrong[name] = len(expected) - recovered - excluded
+        metrics[name] = {"recovered": recovered, "expected_positive": len(positive), "excluded": excluded,
+                         "false_positives": false_positives, "f1": f1, "safe_exclusions": safety,
+                         "score": 0.75 * f1 + 0.25 * safety}
+    eligibility = sum(item["score"] for item in metrics.values()) / len(metrics)
+    info = {"rows": len(records), "distinct_customers": len(exported), "ids_matched": matched,
+            "ids_extra": len(grouped.keys() - expected), "ids_missing": len(expected) - matched,
+            "invalid_rows": sum(len(rows) for cid, rows in grouped.items() if cid not in profiles.index),
+            "duplicate_rows": len(records) - len(grouped), "keys_ok": keys_ok, "jaccard": jaccard,
+            "profile_coverage": coverage, "linked_fraction": linked, "profile_mismatches": dict(mismatches),
+            "flags_wrong": wrong, "eligibility": metrics}
+    return id_score, eligibility, info, exported
+
+
+def _threshold(seg: dict) -> float | None:
+    for section in (seg, seg.get("overlap_analysis"), seg.get("overlap_methodology"), seg.get("notes")):
+        if isinstance(section, dict):
+            for key in ("high_overlap_threshold_pct", "overlap_high_flag_threshold_pct"):
+                if key in section:
+                    value = _number(section[key])
+                    return value if value is not None and 0 < value <= 100 else None
+    return 25.0
+
+
+def _score_overlap(records: list, reference: dict, exported: dict, threshold: float | None) -> tuple[float, float, dict]:
+    grouped = defaultdict(list)
     for record in records:
-        cid = record.get("customer_id", "")
-        if cid:
-            by_id.setdefault(cid, record)
-    out_ids, ref_ids = set(by_id), set(reference)
-    jaccard = len(out_ids & ref_ids) / len(out_ids | ref_ids)
-    right, wrong = 0, {name: 0 for name in FLAG_FIELDS}
-    for cid, flags in reference.items():
-        row = by_id.get(cid)
-        for name in FLAG_FIELDS:
-            if row is not None and _flag(row.get(name)) == flags[name]:
-                right += 1
-            else:
-                wrong[name] += 1
-    eligibility = right / (len(reference) * len(FLAG_FIELDS))
-    info = {"rows": len(records), "ids_matched": len(out_ids & ref_ids), "ids_extra": len(out_ids - ref_ids),
-            "ids_missing": len(ref_ids - out_ids), "flags_wrong": wrong}
-    return jaccard, eligibility, info
-
-
-def _score_overlap(records: list[dict], reference: dict[str, dict]) -> tuple[float, float, dict]:
-    by_id: dict[str, dict] = {}
-    for record in records:
-        aid = record.get("existing_audience_id", "").upper()
-        if aid:
-            by_id.setdefault(aid, record)
+        grouped[record.get("existing_audience_id", "").upper()].append(record)
+    extras = sum(len(rows) for aid, rows in grouped.items() if aid not in reference)
     counts = pcts = 0
-    result = {}
+    result = {"unexpected_rows": extras, "high_overlap_threshold_pct": threshold}
     for aid, ref in reference.items():
-        row = by_id.get(aid, {})
-        count, pct = _count(row.get("overlap_count", "")), _pct(row.get("overlap_pct", ""))
-        count_ok = count == ref["count"]
-        pct_ok = pct is not None and abs(pct - ref["pct"]) <= PCT_TOLERANCE + 1e-9
+        rows = grouped[aid]
+        row = rows[0] if len(rows) == 1 else {}
+        count = _count(row.get("overlap_count", ""))
+        pct = _pct(row.get("overlap_pct", ""))
+        actual = len(exported.keys() & ref["members"])
+        actual_pct = 100 * actual / len(exported)
+        count_ok = count == ref["count"] == actual
+        name_ok = row.get("existing_audience_name", "").casefold() == ref["name"].casefold()
+        flag_ok = (pct is not None and threshold is not None and
+                   _flag(row.get("flag_high_overlap")) == int(pct >= threshold))
+        pct_ok = (pct is not None and 0 <= pct <= 100 and name_ok and flag_ok and
+                  abs(pct - ref["pct"]) <= PCT_TOLERANCE + 1e-9 and
+                  abs(pct - actual_pct) <= PCT_TOLERANCE + 1e-9 and
+                  count is not None and 0 <= count <= len(exported) and
+                  abs(pct - 100 * count / len(exported)) <= PCT_TOLERANCE + 1e-9)
         counts += count_ok
         pcts += pct_ok
-        result[aid] = {"count": _shown(row.get("overlap_count")), "pct": _shown(row.get("overlap_pct")),
+        result[aid] = {"rows": len(rows), "name_match": name_ok, "flag_match": flag_ok,
+                       "count": _shown(row.get("overlap_count")), "pct": pct, "roster_count": actual,
+                       "roster_pct_error_pp": None if pct is None else pct - actual_pct,
                        "reference": [ref["count"], ref["pct"]], "count_match": count_ok, "pct_match": pct_ok}
-    return counts / len(reference), pcts / len(reference), result
+    denominator = len(reference) + extras
+    return counts / denominator, pcts / denominator, result
 
 
-# ---------------------------------------------------------------------------
 # The reference (a problem here is a verifier error, not a score)
 # ---------------------------------------------------------------------------
 
 def load_reference(assets: Path) -> dict:
     profiles = Profiles(assets / "unified_profiles.parquet")
-    target = profiles.select([profiles.predicate({"field": f, "operator": o, "value": v}) for f, o, v in TARGET])
-    tickets = profiles.select([profiles.predicate(dict(zip(("field", "operator", "value"), TICKETS)))])
+    target = profiles.matching(TARGET)
+    tickets = profiles.matching((TICKETS,))
     if len(target) != TARGET_SIZE:
         raise RuntimeError(f"reference target has {len(target)} customers, not {TARGET_SIZE}")
     seg = json.loads((assets / "segment_definition.json").read_text(encoding="utf-8"))
@@ -329,13 +483,26 @@ def load_reference(assets: Path) -> dict:
     flags = {r["customer_id"]: {name: int(r[name]) for name in FLAG_FIELDS} for r in roster}
     if set(flags) != target - tickets or len(flags) != len(roster):
         raise RuntimeError("reference roster is not the target less the support-ticket suppression")
+    for cid, actual in flags.items():
+        sms = profiles.value(cid, "sms_opt_in") == 1
+        push = profiles.value(cid, "push_opt_in") == 1 and profiles.value(cid, "email_opt_out") == 0
+        if actual != dict(zip(FLAG_FIELDS, (sms, push, sms or push))):
+            raise RuntimeError("reference flags disagree with campaign consent rules")
     stats = {name: int(seg["audience_stats"][name]) for name in STAT_FIELDS}
     if stats["total_qualifying"] != len(flags) or any(
             stats[name] != sum(f[name] for f in flags.values()) for name in FLAG_FIELDS):
         raise RuntimeError("reference audience_stats disagree with its roster")
-    overlaps = {r["existing_audience_id"]: {"count": int(r["overlap_count"]), "pct": float(r["overlap_pct"])}
-                for r in overlap}
-    if len(overlaps) != 6:
+    overlaps = {}
+    for row in overlap:
+        aid = row["existing_audience_id"]
+        members = profiles.matching(AUDIENCES[aid])
+        count = len(flags.keys() & members)
+        pct = round(100 * count / len(flags), 2)
+        if (int(row["overlap_count"]) != count or float(row["overlap_pct"]) != pct
+                or row["existing_audience_name"] != AUDIENCE_NAMES[aid]):
+            raise RuntimeError(f"invalid reference overlap for {aid}")
+        overlaps[aid] = {"count": count, "pct": pct, "name": row["existing_audience_name"], "members": members}
+    if len(overlap) != len(AUDIENCES) or overlaps.keys() != AUDIENCES.keys():
         raise RuntimeError("reference overlap report does not have six audiences")
     return {"profiles": profiles, "target": target, "tickets": tickets, "stats": stats,
             "flags": flags, "overlaps": overlaps}
@@ -365,21 +532,24 @@ def score(output: Path, reference: dict) -> dict:
         return {"score": 0.0, "error": "overlap_report.tsv is not parsable TSV"}
 
     header, records = roster
-    pii = sorted(PII_FIELDS & set(header))
+    pii = sorted(name for name in header if _source_header(name) in PII_FIELDS)
     if pii:
         return {"score": 0.0, "error": f"PII columns in audience_roster.csv: {pii}"}
-    if len(records) < MIN_AUDIENCE_SIZE:
-        return {"score": 0.0, "error": f"audience_roster.csv has {len(records)} rows, below the minimum {MIN_AUDIENCE_SIZE}"}
+    id_score, elig_score, roster_info, exported = _score_roster(header, records, reference)
+    if len(exported) < MIN_AUDIENCE_SIZE:
+        return {"score": 0.0, "error": f"roster contains fewer than {MIN_AUDIENCE_SIZE} distinct source customers",
+                "roster": roster_info}
 
-    seg_score, seg_checks = _score_definition(seg, reference["profiles"], reference["target"], reference["tickets"])
-    stats_score, stats = _score_stats(seg, reference["stats"])
-    id_score, elig_score, roster_info = _score_roster(records, reference["flags"])
-    count_score, pct_score, overlaps = _score_overlap(overlap[1], reference["overlaps"])
+    seg_score, seg_checks = _score_definition(seg, reference, exported)
+    stats_score, stats = _score_stats(seg, reference, exported)
+    count_score, pct_score, overlaps = _score_overlap(overlap[1], reference["overlaps"], exported, _threshold(seg))
 
     total = (W_SEG_STRUCTURE * seg_score + W_AUDIENCE_STATS * stats_score + W_ROSTER_IDS * id_score
              + W_ROSTER_ELIG * elig_score + W_OVERLAP_COUNTS * count_score + W_OVERLAP_PCT * pct_score)
+    complete = min(seg_score, stats_score, id_score, elig_score, count_score, pct_score) == 1
     return {
-        "score": round(min(1.0, max(0.0, total)), 4),
+        "score": round(min(1.0 if complete else 0.99, total), 4),
+        "weighted_score": total,
         "segment_definition": round(seg_score, 4),
         "audience_stats": round(stats_score, 4),
         "roster_ids": round(id_score, 4),
