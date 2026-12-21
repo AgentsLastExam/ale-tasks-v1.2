@@ -21,14 +21,16 @@ conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container: the video and the Code of Points in environment/assets, the reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Reference: v1.1's eight elements in the order the video shows them, B469, A270, A340, A148, the flair, B589, A157, B5118 (sum 7.0). v1.1's key put the flair (37-40 s) third, before the helicopter (26-30 s) and the straddle cut (30-31 s), so no correct answer could pass; three v1.1 runs wrote the video's order and scored 0.",
   "Reference: the flair row accepts A309 or A319, two Flair elements worth 0.9 that the footage does not tell apart; v1.1's key had A319.",
-  "Instruction: credited_value is the element's own value (0 if not credited), a connection bonus is neither a row nor added to one, and 7.0-7.2 is the plain sum of the column; v1.1 called it the D-score, which in the Code of Points includes connection bonuses and is divided for a trio. It says what meets_minimum_standard holds, names the installed tools, and ends with the standard ending instead of v1.1's infeasible.txt sentence.",
-  "Instruction: the table goes at the top of the workbook's first sheet, its four columns in any order; 'write exactly one spreadsheet' becomes 'write one spreadsheet', since only the .xlsx is collected.",
+  "Instruction: credited_value is the element's own value after any downgrade (0 if not credited). A connection bonus is neither a row nor added to one. The 7.0-7.2 range is for the undivided sum before any accepted reductions, not the trio D-score.",
+  "Judging tolerance: the scorer retains the supplied reference and allows a withheld A270 credit or a one-step rotation downgrade from B589 to B588 or B5118 to B5117. For a downgrade the code and name may identify the attempted or credited variant. Only matched reductions adjust the sum check; report the actual credited total. These are allowances for uncertain timing and orientation, not official rulings.",
+  "Instruction: reserve the first worksheet for the header and element rows, its four columns in any order. Notes and totals belong on another sheet or in comments; only the .xlsx is collected.",
   "Environment: ffmpeg 4.4.2, which decodes the HEVC recording and applies its rotation, ImageMagick, PyMuPDF 1.28.2, OpenCV 4.13 (headless) and the standard Python layer with openpyxl; v1.1 had no openpyxl, which 24 of its configurations installed from the network or found missing. v1.1's software/ READMEs, which described VLC, LibreOffice, Python and xdg-open links that did not exist, are left out.",
   "Environment: VLC 3.0.16 and LibreOffice Calc 7.3.7 with its GTK 3 front end, which the v1.1 task card lists and v1.1's VM had, for agents that work in the GUI; their first-start dialogs (VLC's privacy and network access question, LibreOffice's tip of the day and what's-new notice) are answered in the agent's profile, and the env-gui-check case opens both on the desktop as the agent, offline.",
   "Limits: no network, no administrator rights, agent time limit 18000 s.",
   "Scorer: the workbook's first worksheet is read and the four columns are found by their header names, in any order; v1.1 read the active sheet and required the listed order, neither of which its instruction said.",
   "Scorer: FIG codes are compared without whitespace and in upper case, so the Code of Points' printed form 'A 309' counts; empty header cells are ignored; a missing output, a directory or an unreadable file scores 0 where v1.1 raised.",
-  "Scorer: element_name must be non-blank, and meets_minimum_standard must read as yes or no (Y/N, yes/no, true/false, 1/0 and similar) and agree with the value, yes exactly when credited_value is above 0 (Code of Points 4.5, 4.7); v1.1 required both columns and never read them.",
+  "Scorer: check recognizable movement terms against the FIG code, allowing short and paraphrased names. The code identifies the exact variant. meets_minimum_standard must read as yes or no (Y/N, yes/no, true/false, 1/0 and similar) and agree with the value, yes exactly when credited_value is above 0 (Code of Points 4.5, 4.7); v1.1 required both columns and never read them.",
+  "Workbook contract: read literals or saved formula results without recalculation. Accept numeric credits or decimal-point numeric text; normalize to tenths only within 1e-9 of a tenth. The sum is a cross-check. Reward remains binary; report positional code/value matches separately, including for wrong-length tables.",
   "Verification runs in a separate verifier over the collected workbook, with the reference in tests/assets; v1.1's reference archive sat in the agent's task directory, where an unencrypted replacement scored 1.",
 ]
 
@@ -81,7 +83,7 @@ expect = { reward = 0 }
 # negative: Correct elements, B589 and A157 swapped (v1.1: 0)
 [[calibration]]
 name = "wrong_order_rows_6_7_swapped"
-expect = { reward = 0 }
+expect = { reward = 0, ordered_pair_matches = 6 }
 
 # negative: First seven elements, final jump B5118 left out, total 6.2 (v1.1: 0)
 [[calibration]]
@@ -156,7 +158,7 @@ expect = { reward = 1 }
 # positive: Correct rows with free-text names, values as text ('0.80') and boolean flags (v1.1: 0)
 [[calibration]]
 name = "alt_free_names_text_values_bool_flags"
-expect = { reward = 1 }
+expect = { reward = 1, ordered_pair_matches = 8 }
 
 # positive: Correct rows with flags yes, TRUE, 1, Met, y, Yes., True, 1.0 (v1.1: 0)
 [[calibration]]
@@ -191,7 +193,7 @@ expect = { reward = 0 }
 # negative: Correct rows plus a ninth 'Total' row with the sum 7.0 (v1.1: 0)
 [[calibration]]
 name = "total_row_appended"
-expect = { reward = 0 }
+expect = { reward = 0, ordered_pair_matches = 8, actual_rows = 9 }
 
 # negative: First jump coded B439 (gainer 2 1/2 twist, 0.9) instead of B469 (0.9); total 7.0 (v1.1: 0)
 [[calibration]]

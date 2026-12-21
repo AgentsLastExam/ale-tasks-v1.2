@@ -2,11 +2,12 @@
 
 Based on v1.1's scripts/verify_outputs.py (2e91edd). Kept from v1.1: the first row is the
 header, which must name the four instructed columns and nothing else; there must be exactly 8
-non-blank element rows; credited_value is read as a number rounded to 0.1; the column must sum
-to 7.0-7.2 inclusive; and the 8 (FIG_code, credited_value) pairs must equal the reference's in
-order. The score is 1 or 0.
+non-blank element rows; credited_value is in tenths; and the 8 (FIG_code, credited_value)
+pairs must match in order. The score is 1 or 0.
 
 Changed:
+- Keep the 7.0-7.2 check before reductions. Only the disputed hold and late rotations
+  allow reduced credits, and only against the corresponding reference element.
 - The workbook's first worksheet is read, where the instruction says the table goes, and the
   four columns are found by their header names, in any order. v1.1 read the active sheet and
   required the names in the listed order, neither of which its instruction said.
@@ -20,8 +21,10 @@ Changed:
   one of the four names still fails, as a fifth column did in v1.1.
 - A missing output, a directory, or a file that is not a readable XLSX scores 0 with a reason,
   where v1.1 raised.
-- The two instructed columns v1.1 never checked are checked for consistency, not against the
-  reference. element_name must be non-blank. meets_minimum_standard must read as yes or no and
+- Check the distinctive movement in element_name, not exact prose. The code identifies the
+  variant. Read saved cell results only; allow storage noise, not rounding to a different value.
+  Report positional pair matches independently of the other checks and the binary reward.
+- meets_minimum_standard must read as yes or no and
   agree with credited_value: yes exactly when the value is above 0, since the Code of Points
   (4.5, 4.7) gives no value to an element below its minimum requirement. Accepted spellings:
   a boolean, the number 1 or 0, or text that, ignoring case, surrounding whitespace and a
@@ -32,6 +35,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -48,6 +52,35 @@ EXPECTED_ROW_COUNT = 8
 MIN_TOTAL = Decimal("7.0")
 MAX_TOTAL = Decimal("7.2")
 TENTH = Decimal("0.1")
+STORAGE_NOISE = Decimal("1e-9")
+LOWER_ROTATION = {"B589": "B588", "B5118": "B5117"}
+MOVEMENT_FAMILY = {lower: base for base, lower in LOWER_ROTATION.items()}
+MOVEMENT_FAMILY["A319"] = "A309"
+
+MOVEMENTS = {
+    "B469": r"(?:off\s*axis|off\s*axial|oaj|oa jump)",
+    "A270": r"(?:planche|planch|pl\s+.*wenson)",
+    "A340": r"(?:helicopter|heli|copter)",
+    "A148": r"(?:stradd?le\s*cut|strad\s+cut|cut\s+(?:in\s+)?straddle)",
+    "A309": r"(?:air\s*)?fl(?:air|are)s?",
+    "B589": r"(?:pike|piked|pikejump)",
+    "A157": r"(?:hi(?:gh)?\s*v|explosive\s+v)",
+    "B5118": r"(?:straddlejump|strad(?:dled?)?\b.*\b(?:jump|jmp|leap)|jump\b.*\bstraddle)",
+}
+
+ROTATIONS = {
+    "B469": (540,), "A340": (360, 360), "A148": (180,),
+    "A309": (180, 360), "B589": (360, 180), "A157": (180,), "B5118": (360,),
+    "B588": (180, 180), "B5117": (180,),
+}
+ANGLES = {"half": 180, "1/2": 180, "0.5": 180, "full": 360, "1/1": 360,
+          "1 1/2": 540, "3/2": 540, "1.5": 540, "one and a half": 540,
+          "one and half": 540, "one and one half": 540, "1 and 1/2": 540, "1 and a half": 540,
+          "double": 720, "2/1": 720, "2": 720}
+ANGLE_PATTERN = re.compile(
+    r"(?<![\w./])(" + "|".join(map(re.escape, sorted(ANGLES, key=len, reverse=True)))
+    + r"|\d{2,3})(?:\s*(?:°|deg(?:rees?)?))?\s*(?:airborne\s+)?(turn|twist)s?\b"
+)
 
 YES_WORDS = {"y", "yes", "true", "t", "1", "1.0", "met", "meets", "pass", "passed", "ok", "✓", "✔"}
 NO_WORDS = {"n", "no", "false", "f", "0", "0.0", "not met", "unmet", "does not meet", "fail",
@@ -70,9 +103,59 @@ def _credit(value: Any) -> Decimal:
         number = Decimal(str(value).strip())
         if not number.is_finite():
             raise ValueError
-        return number.quantize(TENTH)
+        rounded = number.quantize(TENTH)
     except (InvalidOperation, ValueError):
         raise ValueError(f"credited_value is not a number: {str(value)[:40]!r}") from None
+    if abs(number - rounded) > STORAGE_NOISE:
+        raise ValueError("credited_value is not in tenths")
+    return rounded
+
+
+def _name_matches(name: Any, code: str) -> bool:
+    """Recognize the principal movement and reject common explicit variant conflicts."""
+    text = unicodedata.normalize("NFKC", str(name).replace("½", " 1/2")).casefold()
+    text = text.replace("&", " and ")
+    text = re.sub(r"[\s_\-‐‑–—]+", " ", text.replace("⁄", "/"))
+    text = re.sub(r"(?<=\d) */ *(?=\d)", "/", text)
+    text = re.sub(r"(?<=\d),(?=\d)", ".", text)
+    words = re.sub(r"[^a-z0-9]+", " ", text)
+    family = MOVEMENT_FAMILY.get(code, code)
+    if family not in MOVEMENTS:
+        raise RuntimeError(f"No movement check for reference code {code}")
+    found = {key for key, pattern in MOVEMENTS.items() if re.search(rf"\b{pattern}\b", words)}
+    if found != {family}:
+        return False
+    if re.search(r"\b(?:to|into|lands? in) (?:a |the )?(?:vertical |frontal )?split\b", words):
+        return False
+    if code != "A270" and re.search(r"\bwenson\b", words):
+        return False
+    if code == "A270" and re.search(r"\b(?:frontal split|legs together) planche\b", words):
+        return False
+    if code == "A157":
+        if re.search(r"\b(?:reverse (?:tuck )?cut|static)\b", words):
+            return False
+        if re.fullmatch(r"hi(?:gh)?\s*v support", words.strip()):
+            return False
+    air_flair = re.search(r"\bair\s*fl(?:air|are)s?\b", words)
+    if code == "A309" and air_flair:
+        return False
+    rotations = ANGLE_PATTERN.findall(text)
+    if code == "A319" and rotations and not air_flair:
+        return False
+    if code in ROTATIONS and rotations:
+        expected = ROTATIONS[code]
+        turns = [ANGLES[angle] if angle in ANGLES else int(angle) for angle, _ in rotations]
+        if len(expected) == 2 and len(turns) == 1:
+            component = expected[0] if rotations[0][1] == "turn" else expected[1]
+            if code == "B588" and rotations[0][1] == "turn":
+                return turns[0] == component
+            return turns[0] in (component, sum(expected))
+        if len(expected) == 2 and len(turns) == 2:
+            if rotations[0][1] != rotations[1][1]:
+                return tuple(turns if rotations[0][1] == "turn" else turns[::-1]) == expected
+            return sorted(turns) == sorted(expected)
+        return all(angle in (*expected, sum(expected)) for angle in turns)
+    return True
 
 
 def _flag(value: Any) -> bool | None:
@@ -91,13 +174,23 @@ def _flag(value: Any) -> bool | None:
 
 
 def _read_rows(path: Path) -> list[list[Any]]:
-    workbook = load_workbook(path, data_only=True)
+    workbook = load_workbook(path, data_only=True, keep_links=False)
     if not workbook.worksheets:
         return []
     rows = [list(row) for row in workbook.worksheets[0].iter_rows(values_only=True)]
+    formulas = load_workbook(path, data_only=False, keep_links=False)
+    for row in formulas.worksheets[0].iter_rows():
+        for cell in row:
+            if cell.data_type == "f" and _is_blank(rows[cell.row - 1][cell.column - 1]):
+                rows[cell.row - 1][cell.column - 1] = MissingResult(cell.coordinate)
     while rows and all(_is_blank(cell) for cell in rows[-1]):
         rows.pop()
     return rows
+
+
+class MissingResult:
+    def __init__(self, address: str):
+        self.address = address
 
 
 def _parse(path: Path) -> dict[str, Any]:
@@ -112,6 +205,9 @@ def _parse(path: Path) -> dict[str, Any]:
     if not rows:
         return {"ok": False, "reason": "workbook is empty"}
 
+    for cell in rows[0]:
+        if isinstance(cell, MissingResult):
+            return {"ok": False, "reason": "formula has no saved value", "cell": cell.address}
     header = ["" if cell is None else str(cell).strip() for cell in rows[0]]
     named = [h for h in header if h != ""]
     if sorted(named) != sorted(EXPECTED_HEADER):  # each of the four names once, nothing else
@@ -120,32 +216,31 @@ def _parse(path: Path) -> dict[str, Any]:
     columns = [header.index(name) for name in EXPECTED_HEADER]
 
     data_rows = [row for row in rows[1:] if any(not _is_blank(cell) for cell in row)]
+    parsed = []
+    problems = []
     for index, row in enumerate(data_rows, start=1):
-        if any(not _is_blank(cell) for i, cell in enumerate(row) if i not in columns):
-            return {"ok": False, "reason": "data outside the four columns", "row_index": index}
-    if len(data_rows) != EXPECTED_ROW_COUNT:
-        return {"ok": False, "reason": "row_count_mismatch", "expected_rows": EXPECTED_ROW_COUNT,
-                "actual_rows": len(data_rows)}
-
-    parsed, total = [], Decimal("0.0")
-    for index, row in enumerate(data_rows, start=1):
-        name, code, value, flag = (row[i] if i < len(row) else None for i in columns)
+        if any(not _is_blank(cell) for pos, cell in enumerate(row) if pos not in columns):
+            problems.append({"reason": "data outside the four columns", "row_index": index})
+        for cell in row:
+            if isinstance(cell, MissingResult):
+                problems.append({"reason": "formula has no saved value", "cell": cell.address})
+        name, code, value, flag = (row[pos] for pos in columns)
         try:
             credit = _credit(value)
         except ValueError as error:
-            return {"ok": False, "reason": str(error), "row_index": index}
+            problems.append({"reason": str(error), "row_index": index})
+            credit = None
         if _is_blank(name):
-            return {"ok": False, "reason": "element_name is blank", "row_index": index}
+            problems.append({"reason": "element_name is blank", "row_index": index})
         meets = _flag(flag)
         if meets is None:
-            return {"ok": False, "reason": "meets_minimum_standard is not yes or no",
-                    "row_index": index, "value": str(flag)[:40]}
-        if meets != (credit > 0):
-            return {"ok": False, "reason": "meets_minimum_standard disagrees with credited_value",
-                    "row_index": index, "credited_value": float(credit)}
-        parsed.append((_code(code), credit))
-        total += credit
-    return {"ok": True, "pairs": parsed, "credited_total": total}
+            problems.append({"reason": "meets_minimum_standard is not yes or no",
+                             "row_index": index, "value": str(flag)[:40]})
+        elif credit is not None and meets != (credit > 0):
+            problems.append({"reason": "meets_minimum_standard disagrees with credited_value",
+                             "row_index": index, "credited_value": float(credit)})
+        parsed.append((_code(code), credit, name))
+    return {"ok": True, "rows": parsed, "problems": problems}
 
 
 def load_reference(path: Path) -> list[tuple[set[str], Decimal]]:
@@ -157,21 +252,45 @@ def load_reference(path: Path) -> list[tuple[set[str], Decimal]]:
     return reference
 
 
+def _accepted_pairs(codes: set[str], expected: Decimal) -> set[tuple[str, Decimal]]:
+    pairs = {(code, expected) for code in codes}
+    if "A270" in codes:
+        pairs.add(("A270", Decimal(0)))
+    for code in codes & LOWER_ROTATION.keys():
+        reduced = expected - TENTH
+        pairs.update(((code, reduced), (LOWER_ROTATION[code], reduced)))
+    return pairs
+
+
 def score_output(output: Path, reference_path: Path) -> dict[str, Any]:
     reference = load_reference(reference_path)
     agent = _parse(output)
     if not agent["ok"]:
         return {"score": 0.0, **{k: v for k, v in agent.items() if k != "ok"}}
 
-    total = agent["credited_total"]
-    if total < MIN_TOTAL or total > MAX_TOTAL:
-        return {"score": 0.0, "reason": "credited_total out of range", "credited_total": float(total)}
+    rows = agent["rows"]
+    matches = [(code, credit) in _accepted_pairs(codes, expected)
+               for (code, credit, _), (codes, expected) in zip(rows, reference)]
+    report = {"score": 0.0, "ordered_pair_matches": sum(matches),
+              "expected_rows": len(reference), "actual_rows": len(rows)}
+    if len(rows) != len(reference):
+        return {**report, "reason": "row_count_mismatch"}
+    if agent["problems"]:
+        return {**report, **agent["problems"][0]}
 
-    for index, ((code, credit), (codes, expected)) in enumerate(zip(agent["pairs"], reference), start=1):
-        if code not in codes or credit != expected:
-            return {"score": 0.0, "reason": "ordered_match_failed", "mismatch_index": index,
-                    "agent_row": [code[:20], float(credit)],
-                    "reference_row": ["/".join(sorted(codes)), float(expected)],
-                    "credited_total": float(total)}
-    return {"score": 1.0, "reason": "pass", "credited_total": float(total),
-            "row_count": len(agent["pairs"])}
+    total = sum(credit for _, credit, _ in rows)
+    report["credited_total"] = float(total)
+    reductions = sum(expected - credit for matched, (_, credit, _), (_, expected)
+                     in zip(matches, rows, reference) if matched)
+    if not MIN_TOTAL <= total + reductions <= MAX_TOTAL:
+        return {**report, "reason": "credited_total out of range"}
+    if not all(matches):
+        first = matches.index(False)
+        code, credit, _ = rows[first]
+        return {**report, "reason": "ordered_match_failed", "mismatch_index": first + 1,
+                "agent_row": [code[:20], float(credit)]}
+    for index, (code, _, name) in enumerate(rows, start=1):
+        if not _name_matches(name, code):
+            return {**report, "reason": "element_name does not identify the coded movement",
+                    "row_index": index}
+    return {**report, "score": 1.0, "reason": "pass", "row_count": len(rows)}
