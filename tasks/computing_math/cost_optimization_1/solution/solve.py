@@ -4,7 +4,6 @@ Run with the task's wrapper (software/python_cost_optimization.sh), so it uses t
 pandas; the three dashboard-only findings are confirmed in the image with Pillow and Tesseract.
 """
 
-import csv
 import json
 import re
 import subprocess
@@ -17,14 +16,7 @@ from PIL import Image
 BASE = Path("/media/user/data/agenthle/computing_math/cost_optimization_1/base")
 INPUT, OUTPUT = BASE / "input", BASE / "output"
 
-# resource_usage.csv: the 14 RDS and S3 rows have 17 fields under an 18-column header. The cell
-# they omit is the empty avg_memory_pct before monthly_cost_usd; with it restored, every cost
-# lines up with the pricing table (db-prod-main 2100 = db.r5.2xlarge-multiaz).
-with open(INPUT / "resource_usage.csv", newline="") as handle:
-    header, *rows = list(csv.reader(handle))
-fixed = [row[:8] + [""] + row[8:] if len(row) == len(header) - 1 else row for row in rows]
-assert all(len(row) == len(header) for row in fixed)
-usage = pd.DataFrame(fixed, columns=header)
+usage = pd.read_csv(INPUT / "resource_usage.csv")
 for column in ["vcpus", "avg_cpu_pct", "avg_memory_pct", "monthly_cost_usd", "days_since_last_activity",
                "avg_connections", "max_connections", "storage_tb", "last_access_days", "ebs_storage_gb"]:
     usage[column] = pd.to_numeric(usage[column], errors="coerce")

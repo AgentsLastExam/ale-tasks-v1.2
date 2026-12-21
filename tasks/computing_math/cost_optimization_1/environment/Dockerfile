@@ -38,7 +38,10 @@ RUN python -m pip install --no-cache-dir \
 ARG BASE=/media/user/data/agenthle/computing_math/cost_optimization_1/base
 COPY --chown=user:user assets/base/input/ ${BASE}/input/
 COPY --chown=user:user overrides/ ${BASE}/
-RUN chmod -R u=rwX,go=rX ${BASE} \
+COPY prepare_usage.py /tmp/prepare_usage.py
+RUN python /tmp/prepare_usage.py ${BASE}/input/resource_usage.csv \
+    && rm /tmp/prepare_usage.py \
+    && chmod -R u=rwX,go=rX ${BASE} \
     && chmod 0755 ${BASE}/software/python_cost_optimization.sh \
     && install -d -o user -g user ${BASE}/output \
     && chown user:user /media/user/data/agenthle /media/user/data/agenthle/computing_math \

@@ -21,9 +21,11 @@ You are an AWS cost optimization analyst working on Linux. The machine has 4 CPU
 
 ## Output Requirements
 - `action` is one of `downsize`, `terminate`, `change-deployment`, `change-storage-class`, `add-vpc-endpoints`, `change-retention`, `release` (one per rule and per kind of dashboard finding; hyphens, underscores and spaces are treated alike).
-- `current_config` and `recommended_config` may be strings or JSON objects. For an EC2 downsize, `recommended_config` names the target instance type as written in the pricing table (for example `m5.large`), and no instance type other than the current one.
-- In `executive_summary`, `total_current_cost` is the sum of the current monthly costs of all resources analyzed: every resource in `resource_usage.csv` and the dashboard-only resources.
-- `savings_summary.csv` has one row per recommendation, with the same `resource_id`, `action` and amounts as `optimization_report.json`.
+- `current_config` and `recommended_config` may be strings or JSON objects. Identify the relevant current setting and the actual destination (or removal); support each `reason` with resource-specific facts as described in the brief. For an EC2 downsize, name exactly one new target type from the pricing table; the current type may also be mentioned. A cheaper type with the required headroom qualifies even at equal capacity. Below 10% CPU, use t3 if a cheaper t3 qualifies.
+- For each resource, an applicable action can earn partial credit for a justified decision or a valid target. Savings credit requires both, as well as correct prices. An empty or unsupported explanation cannot justify the decision or its savings, even when the files agree.
+- Count and cost every CSV resource and every dashboard-only resource once in `executive_summary`. Recommend only warranted changes. Use the full dashboard Resource cell for `resource_id`, joining wrapped lines.
+- Use the same monthly USD basis in the recommendations and `total_current_cost`: CSV billed costs override overlapping dashboard or list prices. Replace stopped EC2 zero bills with retained EBS charges per the brief; project zero on termination. Do not add running EBS to either cost column; use the target instance price for downsizes. For dashboard-only resources use the detailed current and inclusive projected costs, not headline totals.
+- `savings_summary.csv` has one row per recommendation, with the same `resource_id`, `action` and amounts as `optimization_report.json`. Missing or unreadable files (limit 2 MiB each), missing CSV columns or unpaired resource rows receive no credit for the submission. Individual action or cost discrepancies lose the corresponding credit on that resource.
 - Amounts are checked to within $1 ($0.50 between the two files, `total_current_cost` to the cent) and `savings_percentage` to within 0.5 percentage points.
 
 ## Environment

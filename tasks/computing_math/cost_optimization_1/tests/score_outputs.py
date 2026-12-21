@@ -29,67 +29,19 @@ inputs, nor the aliases, are equal after this.
 
 Coverage: F1 between the distinct resource IDs of the recommendations and the 17 expected IDs.
 
-Actions: per matched resource, the action with case ignored and "-", "_" and spaces treated
-alike equals the expected token (v1.1 compared exact strings against a vocabulary its brief never
-gave). Mean over matched resources.
+Count each expected finding once, never per attempt. Half of its action credit is for a
+supported choice of action, half for a valid implementation. Extra recommendations reduce
+precision and can dilute both hit rates. CSV errors invalidate only the corresponding hit.
 
-Savings: per matched resource, 1 when all of these hold, else 0 (v1.1 gave full credit within 20%
-of a reference whose six EC2 targets broke the 2x rule, and never looked at the target, the costs
-or their arithmetic):
-- current_monthly_cost - projected_monthly_cost is within $1 of monthly_savings, and
-  projected_monthly_cost is not negative;
-- EC2 downsize: recommended_config (a string, or an object read as its JSON text) names exactly one
-  instance type of the pricing table other than the current one. That type must give vCPUs >=
-  2 x vCPUs x avg_cpu_pct / 100 and memory >= 2 x memory x avg_memory_pct / 100, cost less than the
-  instance's current monthly cost, and be a t3 type when avg_cpu_pct < 10 and some t3 type
-  qualifies. monthly_savings is then within $1 of the current cost minus its price, and
-  projected_monthly_cost within $1 of its price, or of its price plus the instance's own EBS
-  (ebs_storage_gb / 100 x $8: 16 / 40 / 16 / 8 / 40 / 8) when current_monthly_cost carries that
-  same EBS on top of the CSV's cost; the savings are the same either way. Any qualifying type is
-  accepted, not only the cheapest: the brief asks for a smaller type with headroom, not the
-  cheapest one.
-- EC2 terminate of the three stopped instances: current_monthly_cost within $1 of the retained EBS
-  (40 / 24 / 40), what a stopped instance still costs; the CSV's $0 is its compute only. With
-  projected cost not negative, this is the one form of these rows that adds up to the
-  total_current_cost below.
-- logs-2024 (last accessed 180 days ago): recommended_config names Glacier Deep Archive and not
-  Glacier Flexible Retrieval (read like the EC2 target: its lowercase letters and digits contain
-  "deeparchive" and not "flexible"). The two classes' savings differ by $0.78, inside the $1
-  tolerance; for backup-archive and compliance-archive the wrong class is $4.68 and $7.80 off and
-  fails on the savings.
-- every finding other than a downsize: monthly_savings within $1 of its value above.
-Mean over matched resources.
+Savings require a supported action, the operational target, both priced endpoints, the savings
+and row arithmetic. EC2 is priced against the submitted qualifying type, not the cheapest
+one. Only stopped instances carry EBS. The fixed March facts below supplement the original
+asset, which need not include endpoints or an explicit tier for every bucket.
 
-Completeness: v1.1's 17 checks.
-- The six executive_summary fields are numbers; besides, total_current_cost is within $0.01 of
-  12,689.65 (assets/expected.json), the brief's sum of the current monthly costs of all 35 resources
-  analyzed: the CSV's billed costs of its 32 resources (12,042), with the three stopped EC2
-  instances at their retained EBS (40 + 24 + 40) instead of the CSV's $0, plus the dashboard's
-  nat-gw-prod-01 425, eip-unused-3 3.65 and log group 115. total_projected_savings is within $1 of
-  the sum of monthly_savings over the recommendations, projected_cost_after_optimization within $1
-  of total_current_cost - total_projected_savings, savings_percentage within 0.5 percentage points
-  of total_projected_savings / total_current_cost x 100 (whole-percent rounding passes), and
-  resources_with_recommendations equals the number of recommendations (or of distinct resources);
-  these three use the report's own total_current_cost. total_resources_analyzed is only a number.
-- Every recommendation has resource_id, resource_type, name, action and reason as non-empty text,
-  current_config and recommended_config as any non-empty value (v1.1 required strings), and the
-  three costs as numbers.
-- savings_summary.csv has the seven columns.
-
-Gates (score 0), as v1.1: a missing or unreadable report or CSV, a report that is not an object,
-no recommendations array, a negative total_current_cost or total_projected_savings, savings above
-the current cost, a CSV column missing, or CSV rows that are not the report's resources with the
-same actions and amounts. Relaxed from v1.1: amounts agree within $0.50 (v1.1: 1e-6), so a CSV
-rounded to whole dollars passes; a total row (a resource_id that starts with "total" or "grand
-total", trimmed and case-insensitive, such as "TOTAL:", "Total savings" or "Grand Total (USD)", or
-no resource_id and such a label in another cell; no resource ID starts with "total") is optional
-and its cells are ignored; a
-resource listed several times needs as many rows in both files and its amounts are not compared;
-header names are trimmed and case-insensitive; an amount the report itself does not give as a
-number is not compared (its own checks fail instead).
-
-A resource listed more than once in the recommendations counts once for coverage, and its action
-and savings score 0 (v1.1 scored the whole submission 0).
+Completeness retains the 17 checks, including portfolio arithmetic and exact inventory count.
+Current settings and explanations are assessed locally. Recognition is not a prose judge.
+Missing or unusable files, structurally unpaired inventories and impossible aggregate costs
+remain gates. A repeated ID counts once for coverage and earns neither row hit.
 
 Numbers are JSON numbers (not booleans) or text with an optional "$", thousands separators and a
 trailing "%". NaN, infinity, integers past the float range and other text are not numbers: the
@@ -120,8 +72,24 @@ PERCENT_TOLERANCE = 0.5
 TOTAL_LABEL = re.compile(r"(?:grand\s+)?total")
 NUMBER = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 NOT_ALNUM = re.compile(r"[^0-9a-z]+")
-# S3 classes a recommended_config can name, by a mark in its lowercase letters and digits.
-STORAGE_CLASSES = {"glacier-deep-archive": "deeparchive", "glacier-flexible": "flexible"}
+INVENTORY_SIZE = 35
+STOPPED = {'i-4e5f6g7h8i9j': ('r5.xlarge', 45, 500), 'i-8i9j0k1l2m3n': ('t3.large', 30, 300),
+           'i-5p6q7r8s9t0u': ('m5.2xlarge', 60, 500)}
+BUCKETS = {'backup-archive': (90, 1.8, 415), 'logs-2024': (180, 0.3, 20),
+           'compliance-archive': (120, 3.0, 69)}
+FIXED_COSTS = {
+    **{rid: (gb / 100 * 8, 0) for rid, (_, _, gb) in STOPPED.items()},
+    **{rid: (bill, round(tb * (1 if days >= 180 else 3.6), 2))
+       for rid, (days, tb, bill) in BUCKETS.items()},
+    'db-legacy': (200, 0), 'db-staging': (1050, 1050 / 2),
+    'nat-gw-prod-01': (425, 95), 'eip-unused-3': (3.65, 0), 'cw-loggroup-old-processor': (115, 5),
+}
+INSTANCE = re.compile(r'\b[a-z]+\d[a-z\d-]*\.(?:nano|micro|small|medium|large|\d*xlarge|metal)\b', re.I)
+IDLE_IP = (r'idle|unused|unattached|unassigned|unassociated|unbound|notinuse|'
+           r'(?:never|not|no)(?:been)?(?:attach|associat|assign)|'
+           r'(?:associated|attached)(?:withinstance|toinstance)?(?:false|none|null)')
+OLD_LOGS = (r'neverexpir|retentionnever|forever|indefinite|infinite|unlimited|noexpir|noretention|'
+            r'orphan|deleted|decommission|210days|dayssince(lastingestion)?210|retention(?:in)?daysnull')
 
 
 class Gate(Exception):
@@ -166,13 +134,7 @@ def nonempty_text(value: Any) -> bool:
 
 
 def nonempty_value(value: Any) -> bool:
-    if value is None:
-        return False
-    if isinstance(value, str):
-        return bool(value.strip())
-    if isinstance(value, (dict, list)):
-        return bool(value)
-    return True
+    return nonempty_text(value) or (isinstance(value, dict) and bool(value))
 
 
 def norm_action(value: Any) -> str:
@@ -262,9 +224,15 @@ class Expected:
             self.alias[key] = key
             for alias in f.get("aliases", []):
                 self.alias[id_key(alias)] = key
-        names = sorted(self.types, key=len, reverse=True)
-        self.type_pattern = re.compile(
-            r"(?<![A-Za-z0-9.])(" + "|".join(re.escape(n) for n in names) + r")(?![A-Za-z0-9])", re.I)
+        fixed = {row['resource_id']: row for row in self.findings.values() if 'current_type' not in row}
+        if fixed.keys() != FIXED_COSTS.keys():
+            raise ValueError('Unexpected fixed-price inventory')
+        for rid, (current, projected) in FIXED_COSTS.items():
+            for field, amount in zip(COST_FIELDS, (current, projected, current - projected)):
+                if field in fixed[rid] and not near(amount, to_number(fixed[rid][field]), 0.01):
+                    raise ValueError(f'March prices disagree with expected.json for {rid}: {field}')
+            if 'monthly_savings' not in fixed[rid]:
+                raise ValueError(f'Missing expected savings for {rid}')
 
     def canonical(self, value: Any) -> str | None:
         if not nonempty_text(value):
@@ -274,72 +242,240 @@ class Expected:
 
     def qualifies(self, finding: dict, name: str) -> bool:
         vcpus, memory, price = self.types[name]
-        need_cpu = 2 * finding["vcpus"] * finding["avg_cpu_pct"] / 100
-        need_mem = 2 * finding["memory_gb"] * finding["avg_memory_pct"] / 100
+        need_cpu, need_mem = required_capacity(finding)
         return (vcpus >= need_cpu - 1e-9 and memory >= need_mem - 1e-9
                 and price < finding["current_monthly_cost"])
 
     def targets(self, config: Any, current: str) -> set[str]:
-        return {m.group(1).lower() for m in self.type_pattern.finditer(config_text(config))} - {current}
+        return set(INSTANCE.findall(config_text(config).lower())) - {current}
 
 
 def config_text(config: Any) -> str:
-    return config if isinstance(config, str) else json.dumps(config, default=str)
+    return config if isinstance(config, str) else json.dumps(config, ensure_ascii=False, default=str)
 
 
-def storage_classes(config: Any) -> set[str]:
-    key = id_key(config_text(config))
-    return {name for name, mark in STORAGE_CLASSES.items() if mark in key}
+def required_capacity(finding: dict) -> tuple[float, float]:
+    return (2 * finding['vcpus'] * finding['avg_cpu_pct'] / 100,
+            2 * finding['memory_gb'] * finding['avg_memory_pct'] / 100)
+
+
+def agrees_with_fields(config: Any, **facts: float) -> bool:
+    if not isinstance(config, dict):
+        return True
+    for field, value in config.items():
+        expected = facts.get(id_key(field))
+        if expected is not None:
+            amount = re.sub(r'\s*(?:gi?b|ti?b|vcpus?|days?)$', '', str(value).strip(), flags=re.I)
+            if not near(to_number(amount), expected, 0.005):
+                return False
+    return True
+
+
+def agrees_with_type(config: Any, name: str, cores: float, memory: float) -> bool:
+    if not agrees_with_fields(config, vcpus=cores, memorygb=memory, memorygib=memory):
+        return False
+    specs = re.search(re.escape(name) + r'\s*\(?\s*(\d+)\s*vcpus?[ ,/]+([\d.]+)\s*gi?b',
+                      config_text(config).lower())
+    return not specs or (to_number(specs[1]) == cores and to_number(specs[2]) == memory)
+
+
+def bucket_size(rid: str, config: Any) -> bool:
+    size = BUCKETS[rid][1]
+    volumes = re.findall(r'(?<![\w./])(\d*\.\d+|\d+)\s*tb\b', config_text(config).lower())
+    return agrees_with_fields(config, storagetb=size) and all(near(float(value), size, 0.005) for value in volumes)
+
+
+def fixed_target(rid: str, config: Any) -> bool:
+    if not nonempty_value(config):
+        return False
+    text = config_text(config).lower()
+    key = id_key(text)
+    if rid in BUCKETS:
+        if re.search(r'instant|glacierir|intelligenttiering|standardia', key):
+            return False
+        deep = 'deeparchive' in key
+        other = re.sub(r'(?:glacier[ _-]*)?deep[ _-]*archive', '', text)
+        flexible = 'flexibleretrieval' in key or 'glacier' in other
+        return ((deep, flexible) == (BUCKETS[rid][0] >= 180, BUCKETS[rid][0] < 180)
+                and bucket_size(rid, config))
+    if rid == 'db-staging':
+        types = set(INSTANCE.findall(text))
+        return types <= {'r5.xlarge'} and bool(re.search(
+            r'singleaz|singleavailabilityzone|oneaz|multiaz(?:false|disabled|off|0)|disablemultiaz', key))
+    if rid == 'nat-gw-prod-01':
+        services = 's3' in key and ('dynamodb' in key or 'ddb' in key)
+        return services and ('endpoint' in key or 'vpce' in key or (isinstance(config, dict) and 'services' in key))
+    if rid == 'cw-loggroup-old-processor':
+        return bool(re.search(r'(?<!\d)(?:30|thirty)[\s-]*(?:days?\b|d\b)', text)
+                    or re.search(r'retention(?:(?:in)?days)?30(?!\d)|glacier', key))
+    if re.search(r'(?:terminate|release|delete|remove)(?:instance|database|address)?false|'
+                 r'(?:donot|not)(?:terminate|release|delete|remove)', key):
+        return False
+    if rid == 'eip-unused-3':
+        return key in {'na', 'none', 'notapplicable'} or bool(re.search(r'releas|terminat|deallocat|remov|returntopool', key))
+    if rid in STOPPED and re.search(
+            r'(?:keep|retain|preserve)(?:the|all)?(?:ebs|volumes?)(?!false)|'
+            r'(?:deleteebs(?:volumes?)?|deleteontermination)false|ebs(?:volumes?)?retained$', key):
+        return False
+    return key in {'na', 'none', 'notapplicable'} or bool(re.search(r'terminat|delet|decommission|remov', key))
+
+
+def current_setting(finding: dict, config: Any) -> bool:
+    text = config_text(config).lower()
+    key = id_key(text)
+    types = set(INSTANCE.findall(text))
+    rid = finding['resource_id']
+    if 'current_type' in finding:
+        return (types == {finding['current_type']} and 'stopped' not in key
+                and agrees_with_type(config, finding['current_type'], finding['vcpus'], finding['memory_gb']))
+    if rid in STOPPED:
+        return (types <= {STOPPED[rid][0]} and bool(types or 'stopped' in key or 'ebs' in key)
+                and ('running' not in key or 'notrunning' in key)
+                and agrees_with_fields(config, ebsstoragegb=STOPPED[rid][2]))
+    if rid in BUCKETS:
+        return ('standard' in key and 'standardia' not in key and 'glacier' not in key
+                and bucket_size(rid, config))
+    if rid in ('db-staging', 'db-legacy'):
+        expected_type = 'r5.xlarge' if rid == 'db-staging' else 't3.medium'
+        return (types <= {expected_type} and not re.search(r'singleaz|singleavailabilityzone|multiaz(?:false|disabled|off)', key)
+                and bool(types or re.search(r'multiaz|multiavailabilityzone', key)))
+    if rid == 'nat-gw-prod-01':
+        return (bool(re.search(r'nat|85tb|73tb|tb(?:permonth)?85|s3dynamodb', key))
+                and agrees_with_fields(config, monthlydataprocessedtb=8.5, interaztb=1.2, interaztraffictb=1.2,
+                                       s3dynamodbtraffictb=7.3))
+    if rid == 'eip-unused-3':
+        return bool(re.search(IDLE_IP, key))
+    if re.search(r'retention(?:in)?days[1-9]|retention[1-9]\d*days?|\d+days?retention', key):
+        return False
+    return bool(re.search(OLD_LOGS, key) or '450gb' in key or 'storedgb450' in key)
+
+
+def states_days(text: str, days: int, threshold: int, access: bool = False) -> bool:
+    text = text.replace('_', ' ')
+    text = re.sub(r'(\d+)\s+days?\s+or\s+(?:more|longer)', r'at least \1 days', text)
+    field = r'(?:days ?since ?last ?access|last ?access ?days)' if access else r'days ?since ?last ?activity'
+    reported = re.findall(field + r'[\s"\':=]+(\d+)', text)
+    reported += re.findall(r'(?:access(?:ed)?|idle|stopped|inactive|no activity)'
+                           r'(?: for| in| was|:)?\s+(\d+)\s*d(?:ays?)?\b', text)
+    if reported:
+        return all(to_number(value) == days for value in reported)
+    return bool(re.search(rf'(?<![\d.]){days}(?:\.0+)?\s*[-+]?\s*d(?:ays?)?\b|'
+                          rf'days[\s"\':=]+{days}\b|'
+                          rf'(?:(?:at least|>=|≥)\s*{threshold}|\b{threshold}\+)\s*d(?:ays?)?\b', text)
+                or days > threshold and re.search(rf'(?:more than|over|>)\s*{threshold}\s*d(?:ays?)?\b', text))
+
+
+def capacity_evidence(text: str, label: str, pct: float, need: float, unit: str) -> bool:
+    value = rf'(?<![\d.]){pct:g}(?:\.0+)?(?![\d.])'
+    percent = r'(?:%|percent|pct)'
+    reported = re.findall(rf'{label}[ _]?{percent}[\s"\':=]+(\d+(?:\.\d+)?)|'
+                          rf'{label}(?: utilization| usage| load)?(?: averages?| is| of| at)?'
+                          rf'[\s"\':=]+(\d+(?:\.\d+)?)\s*{percent}', text)
+    if any(float(field or prose) != pct for field, prose in reported):
+        return False
+    if re.search(rf'{label}[^\d,;]{{0,25}}{value}\s*{percent}|'
+                 rf'{label}[ _]?{percent}[\s"\':=]+{value}', text):
+        return True
+    for value in re.findall(rf'(?<![\w.])(\d*\.\d+|\d+)\s*{unit}\b', text):
+        if near(float(value), need, 0.005) or near(float(value), need / 2, 0.005):
+            return True
+    return False
+
+
+def rule_evidence(finding: dict, rec: dict) -> bool:
+    reason = rec.get('reason')
+    if not nonempty_text(reason):
+        return False
+    reason = reason.lower()
+    text = reason + ' ' + config_text(rec.get('current_config')).lower()
+    key = id_key(text)
+    rid = finding['resource_id']
+    if 'current_type' in finding:
+        cpu, memory = finding['avg_cpu_pct'], finding['avg_memory_pct']
+        need_cpu, need_mem = required_capacity(finding)
+        text = re.sub(r'cpu\s*(?:and|/)\s*(?:memory|mem|ram)\s*(?:are|at|:|=)?\s*'
+                      r'(\d+(?:\.\d+)?)%?\s*(?:and|/)\s*(\d+(?:\.\d+)?)%',
+                      r'cpu \1%; memory \2%', text)
+        text = re.sub(r'((?:cpu|memory|mem|ram)\s*[:=]?\s*\d+(?:\.\d+)?\s*%)|'
+                      r'(?<![\d.<>≥≤])(\d+(?:\.\d+)?)\s*(?:%|percent|pct)\s*'
+                      r'(?:avg\.?\s*)?(cpu|memory|mem|ram)\b',
+                      lambda match: (match[1] or f'{match[3]} {match[2]}%') + ';', text)
+        return (bool(re.search(r'cpu|utili[sz]|headroom|load|capacity|demand|siz|low usage', reason))
+                and capacity_evidence(text, 'cpu', cpu, need_cpu, r'v?cpus?')
+                and capacity_evidence(text, r'(?:mem(?:ory)?|ram)', memory, need_mem, r'gi?b'))
+    if rid in STOPPED:
+        return (bool(re.search(r'stop|idle|inactiv|unused|ebs|storage|volume', reason))
+                and states_days(text, STOPPED[rid][1], 30))
+    if rid == 'db-legacy':
+        reported = re.findall(r'\b(\d+)\s+(?:(?:avg|average|active)\s+)?connections?\b|'
+                              r'(?<!max_)(?<!max )(?<!max)connections?[\s"\':=]+(\d+)', text)
+        if any(to_number(before or after) != 0 for before, after in reported):
+            return False
+        return (bool(re.search(r'connect|idle|inactiv|unused|activity|dormant', reason))
+                and bool(re.search(r'(?<!\d)(?:0|no|zero)(?:avg|average|active)?connections?|'
+                                   r'connections?(?:avg|average)?(?:0(?!\d)|zero)', key))
+                and states_days(text, 60, 30))
+    if rid == 'db-staging':
+        return (bool(re.search(r'stag|non.?prod|multi.?az|redundan|standby|availability', reason))
+                and bool(re.search(r'stag|nonprod|notprod', key))
+                and bool(re.search(r'multiaz|multiavailabilityzone', key)))
+    if rid in BUCKETS:
+        days = BUCKETS[rid][0]
+        return (bool(re.search(r'access|cold|unused|dormant|inactive|stale|read|old|idle|untouched', reason))
+                and states_days(text, days, 180 if days >= 180 else 90, access=True))
+    if rid == 'nat-gw-prod-01':
+        return (bool(re.search(r'traffic|nat|rout|process|transfer|bypass|endpoint', reason))
+                and (('s3' in key and ('dynamodb' in key or 'ddb' in key)) or '7.3' in text))
+    if rid == 'eip-unused-3':
+        return bool(re.search(IDLE_IP, id_key(reason)) or (
+            re.search(r'address|allocation|elastic ip|eip', reason) and re.search(IDLE_IP, key)))
+    return bool(re.search(OLD_LOGS, id_key(reason)) or (
+        re.search(r'logs?|retention|ingest|lambda|expir', reason) and re.search(OLD_LOGS, key)))
 
 
 def near(a: float | None, b: float | None, tolerance: float) -> bool:
     return a is not None and b is not None and abs(a - b) <= tolerance + 1e-9
 
 
-def savings_item(exp: Expected, finding: dict, rec: dict) -> tuple[bool, str]:
-    current = to_number(rec.get("current_monthly_cost"))
-    projected = to_number(rec.get("projected_monthly_cost"))
-    savings = to_number(rec.get("monthly_savings"))
-    if current is None or projected is None or savings is None:
-        return False, "a cost is not a number"
-    if not near(current - projected, savings, MONEY_TOLERANCE):
-        return False, f"current - projected = {current - projected:.2f}, not monthly_savings {savings:.2f}"
-    if projected < 0:
-        return False, f"projected_monthly_cost {projected:.2f} is negative"
+def target_prices(exp: Expected, finding: dict, config: Any) -> tuple[tuple[float, float] | None, str]:
     if "current_type" not in finding:
-        if "current_monthly_cost" in finding:
-            want = float(finding["current_monthly_cost"])
-            if not near(current, want, MONEY_TOLERANCE):
-                return False, f"current_monthly_cost {current:.2f}, expected the retained EBS {want:.2f}"
-        if "target_storage_class" in finding:
-            named = storage_classes(rec.get("recommended_config"))
-            if named != {finding["target_storage_class"]}:
-                return False, (f"recommended_config names {sorted(named) or 'no Glacier class'}, "
-                               f"not {finding['target_storage_class']} alone")
-        target = float(finding["monthly_savings"])
-        if not near(savings, target, MONEY_TOLERANCE):
-            return False, f"monthly_savings {savings:.2f}, expected {target:.2f}"
-        return True, "ok"
-    found = exp.targets(rec.get("recommended_config"), finding["current_type"])
-    if len(found) != 1:
-        return False, ("recommended_config names no instance type of the pricing table" if not found
-                       else f"recommended_config names several types: {sorted(found)}")
-    name = found.pop()
-    if not exp.qualifies(finding, name):
-        return False, f"{name} lacks 2x CPU/memory headroom or is not cheaper"
-    if finding["avg_cpu_pct"] < 10 and not name.startswith("t3."):
-        if any(n.startswith("t3.") and exp.qualifies(finding, n) for n in exp.types):
-            return False, f"{name} is not t3 although CPU < 10% and a t3 type qualifies"
-    price = exp.types[name][2]
-    ebs = float(finding["ebs_monthly_cost"])
-    with_ebs = (near(current - finding["current_monthly_cost"], ebs, MONEY_TOLERANCE)
-                and near(projected, price + ebs, MONEY_TOLERANCE))
-    if not (near(projected, price, MONEY_TOLERANCE) or with_ebs):
-        return False, f"projected {projected:.2f} is not the {name} price {price:.2f} (or it plus the EBS {ebs:.2f})"
-    target = finding["current_monthly_cost"] - price
-    if not near(savings, target, MONEY_TOLERANCE):
-        return False, f"monthly_savings {savings:.2f}, expected {target:.2f} for {name}"
-    return True, f"ok ({name})"
+        rid = finding['resource_id']
+        if not fixed_target(rid, config):
+            return None, 'recommended_config does not specify the applicable change'
+        baseline, price = FIXED_COSTS[rid]
+    else:
+        found = exp.targets(config, finding["current_type"])
+        if not nonempty_value(config) or len(found) != 1 or not found <= exp.types.keys():
+            return None, "recommended_config must name one new listed instance type"
+        name = found.pop()
+        if not agrees_with_type(config, name, *exp.types[name][:2]):
+            return None, 'stated target capacity disagrees with the pricing table'
+        if not exp.qualifies(finding, name):
+            cores, memory, price = exp.types[name]
+            need_cpu, need_mem = required_capacity(finding)
+            return None, (f'{name} supplies {cores:g} vCPU, {memory:g} GB for ${price:g}; '
+                           f'need at least {need_cpu:g} vCPU and {need_mem:g} GB '
+                           f"for less than ${finding['current_monthly_cost']:g}")
+        if finding["avg_cpu_pct"] < 10 and not name.startswith("t3."):
+            if any(candidate.startswith("t3.") and exp.qualifies(finding, candidate) for candidate in exp.types):
+                return None, f"{name} is not t3 although CPU < 10% and a t3 type qualifies"
+        baseline, price = finding["current_monthly_cost"], exp.types[name][2]
+    return (baseline, price), 'ok'
+
+
+def savings_item(rec: dict, baseline: float, price: float) -> tuple[bool, str]:
+    current, projected, savings = (to_number(rec.get(field)) for field in COST_FIELDS)
+    if current is None or projected is None or savings is None:
+        return False, 'a cost is not a number'
+    if not near(current - projected, savings, MONEY_TOLERANCE):
+        return False, f'current - projected = {current - projected:.2f}, not monthly_savings {savings:.2f}'
+    if projected < 0:
+        return False, f'projected_monthly_cost {projected:.2f} is negative'
+    for field, amount, expected in zip(COST_FIELDS, (current, projected, savings),
+                                        (baseline, price, baseline - price)):
+        if not near(amount, expected, MONEY_TOLERANCE):
+            return False, f"{field} {amount:.2f}, expected {expected:.2f}"
+    return True, 'ok'
 
 
 # ---- the CSV against the report -------------------------------------------------------------
@@ -361,8 +497,6 @@ def check_csv(exp: Expected, header: list[str], rows: list[dict[str, str]],
             continue
         if not rid:
             raise Gate("savings_summary.csv has a row without resource_id")
-        if not norm_action(row.get("action")):
-            raise Gate(f"savings_summary.csv row {rid!r} has no action")
         csv_by_id.setdefault(exp.canonical(rid), []).append(row)
     if not csv_by_id:
         raise Gate("savings_summary.csv has no resource rows")
@@ -371,6 +505,7 @@ def check_csv(exp: Expected, header: list[str], rows: list[dict[str, str]],
         only_json = sorted(by_id[k][0]["resource_id"].strip() for k in set(by_id) - set(csv_by_id))
         raise Gate("savings_summary.csv and optimization_report.json list different resources: "
                    f"only in CSV {only_csv[:5]}, only in JSON {only_json[:5]}")
+    disagreements = {}
     for key, recs in by_id.items():
         crow = csv_by_id[key]
         rid = recs[0]["resource_id"].strip()
@@ -379,15 +514,19 @@ def check_csv(exp: Expected, header: list[str], rows: list[dict[str, str]],
         if len(recs) > 1:
             continue
         rec, row = recs[0], crow[0]
+        errors = []
         if norm_action(row.get("action")) != norm_action(rec.get("action")):
-            raise Gate(f"{rid}: CSV action {shown(row.get('action'))!r} differs from the report's")
+            errors.append('action')
         for column, field in zip(CSV_COLUMNS[4:], COST_FIELDS):
             want = to_number(rec.get(field))
             if want is None:
                 continue  # the report's own value is unusable; that item already fails there
             if not near(to_number(row.get(column)), want, CSV_TOLERANCE):
-                raise Gate(f"{rid}: CSV {column} {shown(row.get(column))!r} differs from {field} {want}")
-    return {"csv_resource_rows": sum(len(v) for v in csv_by_id.values()), "csv_total_rows": total_rows}
+                errors.append(column)
+        if errors:
+            disagreements[exp.ids.get(key, rid)] = errors
+    return {"csv_resource_rows": sum(len(v) for v in csv_by_id.values()), "csv_total_rows": total_rows,
+            'csv_disagreements': disagreements}
 
 
 # ---- scoring --------------------------------------------------------------------------------
@@ -433,7 +572,8 @@ def _score(exp: Expected, report_data: bytes | None, csv_data: bytes | None) -> 
     coverage = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
 
     per_resource = {}
-    action_hits = savings_hits = 0
+    action_hits = partial_actions = savings_hits = 0
+    supported_savings = 0.0
     for rid in sorted(matched):
         finding = exp.findings[rid]
         if len(by_id[rid]) > 1:
@@ -441,14 +581,37 @@ def _score(exp: Expected, report_data: bytes | None, csv_data: bytes | None) -> 
                                           "why": f"listed {len(by_id[rid])} times"}
             continue
         rec = by_id[rid][0]
-        action_ok = norm_action(rec.get("action")) in finding["actions"]
-        savings_ok, why = savings_item(exp, finding, rec)
-        action_hits += action_ok
+        errors = csv_details['csv_disagreements'].get(exp.ids[rid], [])
+        label_ok = norm_action(rec.get('action')) in finding['actions']
+        current_ok = current_setting(finding, rec.get('current_config'))
+        reason_ok = rule_evidence(finding, rec)
+        prices, why = target_prices(exp, finding, rec.get('recommended_config'))
+        justified = current_ok and reason_ok
+        credit = (int(justified) + int(prices is not None)) / 2 if label_ok and 'action' not in errors else 0
+        savings_ok = False
+        if not label_ok:
+            why = 'report action does not apply to this resource'
+        elif not current_ok:
+            why = 'incorrect or missing current setting'
+        elif not reason_ok:
+            why = 'missing or unsupported explanation'
+        elif prices is not None:
+            savings_ok, why = savings_item(rec, *prices)
+        if savings_ok and set(errors) - {'action'}:
+            savings_ok, why = False, 'CSV amounts differ from report'
+        action_hits += credit == 1
+        partial_actions += credit == 0.5
         savings_hits += savings_ok
-        per_resource[exp.ids[rid]] = {"action": action_ok, "action_given": shown(rec.get("action")),
+        if savings_ok:
+            supported_savings += to_number(rec['monthly_savings'])
+        per_resource[exp.ids[rid]] = {"action": credit == 1, "action_given": shown(rec.get("action")),
+                                      'action_credit': credit, 'report_action': label_ok,
+                                      'current_setting': current_ok, 'rule_evidence': reason_ok,
+                                      'target': prices is not None,
                                       "savings": savings_ok, "why": why}
-    action_score = action_hits / len(matched) if matched else 0.0
-    savings_score = savings_hits / len(matched) if matched else 0.0
+    denominator = max(len(reference), len(predicted))
+    action_score = (action_hits + 0.5 * partial_actions) / denominator
+    savings_score = savings_hits / denominator
 
     rec_savings = [to_number(r.get("monthly_savings")) for r in recs]
     savings_sum = sum(rec_savings) if recs and None not in rec_savings else None
@@ -464,7 +627,7 @@ def _score(exp: Expected, report_data: bytes | None, csv_data: bytes | None) -> 
         "summary_savings_percentage": (
             current_total is not None and current_total > 0 and savings_total is not None
             and near(percent, savings_total / current_total * 100, PERCENT_TOLERANCE)),
-        "summary_total_resources_analyzed": to_number(summary.get("total_resources_analyzed")) is not None,
+        "summary_total_resources_analyzed": to_number(summary.get("total_resources_analyzed")) == INVENTORY_SIZE,
         "summary_resources_with_recommendations": count is not None and count in (len(recs), len(predicted)),
     }
     every = bool(recs_raw) and len(recs) == len(recs_raw)
@@ -482,6 +645,14 @@ def _score(exp: Expected, report_data: bytes | None, csv_data: bytes | None) -> 
     return {
         "reward": round(min(1.0, max(0.0, reward)), 6),
         "coverage_f1": round(coverage, 6),
+        'coverage_precision': round(precision, 6),
+        'coverage_recall': round(recall, 6),
+        'action_hits': action_hits,
+        'partial_actions': partial_actions,
+        'savings_hits': savings_hits,
+        'row_denominator': denominator,
+        'supported_reasons': sum(item.get('rule_evidence', False) for item in per_resource.values()),
+        'recognized_current_settings': sum(item.get('current_setting', False) for item in per_resource.values()),
         "action_score": round(action_score, 6),
         "savings_score": round(savings_score, 6),
         "completeness_score": round(completeness, 6),
@@ -490,6 +661,7 @@ def _score(exp: Expected, report_data: bytes | None, csv_data: bytes | None) -> 
         "duplicate_resource_ids": sorted(given[k] for k, v in by_id.items() if len(v) > 1),
         "per_resource": per_resource,
         "failed_completeness_checks": sorted(k for k, v in checks.items() if not v),
-        "summary_recomputed": {"sum_of_monthly_savings": None if savings_sum is None else round(savings_sum, 2)},
+        'summary_recomputed': {'sum_of_monthly_savings': None if savings_sum is None else round(savings_sum, 2),
+                               'supported_monthly_savings': round(supported_savings, 2)},
         **csv_details,
     }
