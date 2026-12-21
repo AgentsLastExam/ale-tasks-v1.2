@@ -9,6 +9,7 @@ smallest dose reaching 0.80, or null for both keys when none does.
 
 import csv
 import json
+import math
 import shutil
 import sys
 from pathlib import Path
@@ -21,16 +22,19 @@ for name in ("Nuclei.csv", "Cytoplasm.csv", "Cells.csv"):
     shutil.copyfile(cp_out / name, out / name)
 
 wells = list(csv.DictReader(open(metadata, newline="")))
-nuclei = pd.read_csv(out / "Nuclei.csv")
+nuclei = pd.read_csv(out / "Nuclei.csv", float_precision="round_trip")
+if set(nuclei["ImageNumber"]) != set(range(1, len(wells) + 1)):
+    raise ValueError("Nuclear measurements must cover the full well panel")
 answer = {"minimum_dose": None, "positive_percentage": None}
 for number, well in enumerate(wells, 1):
     dose, control = float(well["Dose"]), float(well["PosNegCtrls"])
     if control != 0.5 or dose <= 0:
         continue
     ratios = nuclei.loc[nuclei["ImageNumber"] == number, "Math_IntensityRatio"]
-    fraction = float((ratios > 4.0).sum()) / len(ratios) if len(ratios) else 0.0
-    print(f"{well['Well']} dose {dose:g}: {int((ratios > 4.0).sum())}/{len(ratios)} = {fraction:.4f}")
-    if len(ratios) and fraction >= 0.80:
+    positive = sum(math.isfinite(ratio) and ratio > 4.0 for ratio in ratios)
+    fraction = positive / len(ratios)
+    print(f"{well['Well']} dose {dose:g}: {positive}/{len(ratios)} = {fraction:.4f}")
+    if fraction >= 0.80:
         answer = {"minimum_dose": dose, "positive_percentage": round(fraction, 4)}
         break
 (out / "answer.json").write_text(json.dumps(answer) + "\n")
