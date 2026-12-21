@@ -1,15 +1,15 @@
 """Score output\\circuit.asc from LTspice's own netlist of it and the verifier's own simulation.
 
-The weights and thresholds are v1.1's. What is read, and from where, is new:
+The eight checkpoint weights are v1.1's:
 
 L1, 0.40, from the netlist LTspice writes for the schematic (connections, not drawing positions):
 - 0.10 a DC 5.0 V source between the module's Vin net and ground;
-- 0.10 a resistor of 5985-7315 ohm (6.65 k +-10%) between the module's FB net and ground;
-- 0.10 a resistor of 0.1485-0.1515 ohm (0.15 +-1%) between the net "out" and ground;
-- 0.10 capacitors between the Vin net and ground, between out and ground, and between the
+- 0.10 equivalent resistance of 5985-7315 ohm between the module's FB net and ground;
+- 0.10 equivalent resistance of 0.1485-0.1515 ohm between the net "out" and ground;
+- 0.10 positive capacitors between the Vin net and ground, between out and ground, and between the
   module's Track/SS net and ground (all three).
 Values are read as SPICE does (suffixes such as k, m, u, meg; LTspice's 6k65; trailing units;
-a {name} defined by a numeric .param). Optional pins (RUN, MODE, PGOOD, the remote-sense
+static arithmetic and chained .param definitions). Optional pins (RUN, MODE, PGOOD, the remote-sense
 amplifier, ...) are not checked, so local and remote sensing both pass.
 
 L2, 0.60, from the verifier's own simulation, and 0 if the netlist breaks a rule below:
@@ -17,12 +17,11 @@ L2, 0.60, from the verifier's own simulation, and 0 if the netlist breaks a rule
   keyword, and the verifier's simulation ran. The stop time is the .tran's only numeric argument,
   or else its second (.tran Tstep Tstop ...). Comments are not netlisted, so a commented .tran
   does not count.
-- 0.20 the mean of V(out) over 0.7-1.0 ms is within +-5% of 1.5 V;
-- 0.15 (only with the previous) V(out)'s peak-to-peak over that window is below 30 mV;
-- 0.15 (only with the voltage) the mean |current| of the 0.15 ohm load resistor over that window
-  is within +-10% of 10 A.
-Means and peak-to-peak are over the raw file's points in the window, as in v1.1, which needs
-at least 10 of them. The verifier simulates the schematic's circuit with its own analysis,
+- 0.20 V(out) first rises to 99% of target by 0.62 ms and its 0.7-1.0 ms mean is within +-5%;
+- 0.15 (only with the late mean in range) V(out)'s peak-to-peak is below 30 mV;
+- 0.15 (only with the late mean in range) the mean total load current is within +-10% of 10 A.
+Time-weighted means and peak-to-peak include interpolated window boundaries. At least 10
+distinct samples in the window are required. The verifier uses its own analysis,
 ".tran 1m startup", whatever the schematic's own .tran says, and its own .save of V(out), the
 currents of out's resistors to ground and of its meters (see the delivery gate);
 it drops the schematic's other analyses, .save/.probe, .meas, .four, .step (one run, with the
@@ -59,7 +58,10 @@ inductor, with the module off), fails it.
 from __future__ import annotations
 
 import math
+import operator
 import re
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 V_IN = 5.0
@@ -70,6 +72,9 @@ RFB_RANGE = (6650.0 * 0.9, 6650.0 * 1.1)
 RLOAD_RANGE = (0.15 * 0.99, 0.15 * 1.01)
 TSTOP, TSTOP_TOL = 1e-3, 1e-4
 WINDOW = (0.7e-3, 1.0e-3)
+START_V = 1.485
+START_LIMIT = 0.62e-3
+TIME_EPS = 1e-12
 MIN_POINTS = 10
 
 # SpiceOrder -> pin name of the stock LTM4648.asy (the other ports have no pin).
@@ -196,7 +201,7 @@ class Netlist:
     elements: list[Element] = field(default_factory=list)
     directives: list[tuple[str, list[str], int]] = field(default_factory=list)
     comments: list[tuple[str, int]] = field(default_factory=list)
-    params: dict[str, float] = field(default_factory=dict)
+    params: dict[str, str] = field(default_factory=dict)
 
 
 def _node_count(kind: str, tokens: list[str]) -> int:
@@ -233,12 +238,14 @@ def parse(text: str) -> Netlist:
             command = head.lower()
             net.directives.append((command, tokens[1:], index))
             if command in (".param", ".params"):
+                key = None
                 for assignment in tokens[1:]:
                     if "=" in assignment:
                         key, _, value = assignment.partition("=")
-                        number = spice_number(value.strip("{}"))
-                        if number is not None:
-                            net.params[key.strip().lower()] = number
+                        key = key.strip().lower()
+                        net.params[key] = value
+                    elif key is not None:
+                        net.params[key] += " " + assignment
             continue
         kind = head[0].upper()
         count = _node_count(kind, tokens)
@@ -247,13 +254,64 @@ def parse(text: str) -> Netlist:
     return net
 
 
+_EXPR_TOKEN = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[\wµμ]*|[a-z_]\w*|\S")
+_OPS = {"+": (1, operator.add), "-": (1, operator.sub),
+        "*": (2, operator.mul), "/": (2, operator.truediv)}
+
+
 def value_of(net: Netlist, text: str | None) -> float | None:
-    if text is None:
+    """Resolve constant arithmetic only; never execute netlist expressions as code."""
+    if not text:
         return None
-    text = text.strip()
-    if text.startswith("{") and text.endswith("}"):
-        return net.params.get(text[1:-1].strip().lower())
-    return spice_number(text)
+    number = spice_number(text)
+    if number is not None:
+        return number if math.isfinite(number) else None
+    cache = {}
+    active = set()
+
+    def evaluate(expression):
+        tokens = iter(_EXPR_TOKEN.findall(expression.lower()))
+        token = next(tokens, None)
+
+        def advance():
+            nonlocal token
+            previous, token = token, next(tokens, None)
+            return previous
+
+        def parse_value(precedence):
+            item = advance()
+            if item in ("+", "-"):
+                value = parse_value(3) * (-1 if item == "-" else 1)
+            elif item in ("(", "{", "'"):
+                value = parse_value(0)
+                if advance() != {"(": ")", "{": "}", "'": "'"}[item]:
+                    raise ValueError("unbalanced expression")
+            elif item in net.params and item not in active:
+                if item not in cache:
+                    active.add(item)
+                    cache[item] = evaluate(net.params[item])
+                    active.remove(item)
+                value = cache[item]
+            else:
+                value = spice_number(item or "")
+                if value is None or not math.isfinite(value):
+                    raise ValueError("not a static number")
+            while token in _OPS and _OPS[token][0] >= precedence:
+                rank, operation = _OPS[advance()]
+                value = operation(value, parse_value(rank + 1))
+                if not math.isfinite(value):
+                    raise ValueError("nonfinite expression")
+            return value
+
+        result = parse_value(0)
+        if token is not None:
+            raise ValueError("unsupported expression")
+        return result
+
+    try:
+        return evaluate(text)
+    except (ValueError, ArithmeticError, RecursionError):
+        return None
 
 
 def between(element: Element, a: str, b: str) -> bool:
@@ -309,11 +367,14 @@ def _model(element: Element) -> str:
     return next((t.lower() for t in element.rest if "=" not in t), "")
 
 
-def tran_stop(tokens: list[str]) -> tuple[float | None, bool]:
+def tran_stop(net: Netlist, tokens: list[str]) -> tuple[float | None, bool]:
     """(stop time, has startup) of a .tran's arguments."""
-    numbers = [spice_number(t) for t in tokens if spice_number(t) is not None]
-    words = [t.lower() for t in tokens if spice_number(t) is None]
-    stop = numbers[0] if len(numbers) == 1 else numbers[1] if len(numbers) >= 2 else None
+    words = [token.lower() for token in tokens]
+    numbers = [value_of(net, token) for token in words
+               if token not in {"startup", "uic", "steady", "nodiscard", "stepresponse"}]
+    stop = None
+    if 1 <= len(numbers) <= 4 and all(number is not None for number in numbers):
+        stop = numbers[0] if len(numbers) == 1 else numbers[1]
     return stop, "startup" in words
 
 
@@ -350,11 +411,96 @@ def connected_outside(net: Netlist, module: Module, source: Element | None, a: s
 
 
 @dataclass
+class Resistance:
+    branches: list[Element] = field(default_factory=list)
+    ohms: float | None = None
+
+    @property
+    def names(self) -> list[str]:
+        return [branch.name for branch in self.branches]
+
+    def within(self, limits: tuple[float, float]) -> bool:
+        return self.ohms is not None and limits[0] * (1 - 1e-12) <= self.ohms <= limits[1] * (1 + 1e-12)
+
+
+def resistance_to_ground(net: Netlist, terminal: str) -> Resistance:
+    """Reduce two-terminal resistor banks; meter only branches touching the terminal."""
+    if terminal == GROUND:
+        return Resistance()
+    boundary = {terminal, GROUND}
+    attached = defaultdict(list)
+    blocked = set()
+    for part in net.elements:
+        if part.kind == 'R' and len(part.nodes) == 2:
+            for node in part.nodes:
+                attached[node].append(part)
+        else:
+            blocked.update(part.nodes)
+
+    seen = set()
+    bank = []
+    for branch in attached[terminal]:
+        if branch.line in seen:
+            continue
+        group = []
+        visited = set()
+        pending = [branch]
+        while pending:
+            part = pending.pop()
+            if part.line in seen:
+                continue
+            seen.add(part.line)
+            group.append(part)
+            for node in part.nodes:
+                if node not in visited and node not in boundary and node not in blocked:
+                    pending.extend(attached[node])
+                visited.add(node)
+        if GROUND in visited and not (visited - boundary) & blocked:
+            bank.extend(group)
+
+    result = Resistance([part for part in bank if terminal in part.nodes])
+    neighbors = defaultdict(dict)
+
+    def connect(left, right, conductance):
+        total = neighbors[left].get(right, 0.0) + conductance
+        neighbors[left][right] = neighbors[right][left] = total
+
+    for part in bank:
+        value = value_of(net, part.value)
+        if value is None or value <= 0:
+            return result
+        if part.nodes[0] != part.nodes[1]:
+            connect(*part.nodes, 1 / value)
+
+    pending = list(neighbors.keys() - boundary)
+    while pending:
+        node = pending.pop()
+        if node not in neighbors or len(neighbors[node]) > 2:
+            continue
+        links = neighbors.pop(node)
+        for other in links:
+            del neighbors[other][node]
+            if other not in boundary:
+                pending.append(other)
+        if len(links) == 2:
+            left, right = links
+            series = 1 / links[left] + 1 / links[right]
+            if not math.isfinite(series) or series <= 0:
+                return result
+            connect(left, right, 1 / series)
+
+    if neighbors.keys() == boundary and GROUND in neighbors[terminal]:
+        result.ohms = 1 / neighbors[terminal][GROUND]
+    return result
+
+
+@dataclass
 class Review:
     module: Module | None
     source: Element | None
-    load: Element | None
-    out_resistors: list[Element]
+    load: Resistance
+    feedback: Resistance
+    capacitances: dict[str, list[float]]
     checks: dict[str, bool]
     violations: list[str]
     tran: dict
@@ -367,6 +513,8 @@ def review(net: Netlist, stock_asy: str) -> Review:
     checks = {"source_5v_on_vin": False, "rfb_fb_to_ground": False, "rload_out_to_ground": False,
               "caps_vin_out_ss": False}
     good_sources = []
+    feedback = Resistance()
+    capacitances = {}
     if module:
         for e in net.elements:
             if e.kind == "V" and len(e.nodes) == 2:
@@ -377,19 +525,15 @@ def review(net: Netlist, stock_asy: str) -> Review:
                         (e.nodes == [GROUND, module.vin] and abs(volts + V_IN) <= 1e-6):
                     good_sources.append(e)
         checks["source_5v_on_vin"] = bool(good_sources) and module.vin != GROUND
-        checks["rfb_fb_to_ground"] = module.fb != GROUND and any(
-            e.kind == "R" and between(e, module.fb, GROUND)
-            and (v := value_of(net, e.value)) is not None and RFB_RANGE[0] <= v <= RFB_RANGE[1]
-            for e in net.elements)
-        caps = [e for e in net.elements if e.kind == "C"]
-        checks["caps_vin_out_ss"] = all(
-            node != GROUND and any(between(c, node, GROUND) for c in caps)
-            for node in (module.vin, out, module.ss))
-    loads = [e for e in net.elements if e.kind == "R" and between(e, out, GROUND)
-             and (v := value_of(net, e.value)) is not None and RLOAD_RANGE[0] <= v <= RLOAD_RANGE[1]]
-    checks["rload_out_to_ground"] = bool(loads)
-    load = next((e for e in loads if e.name.lower() == "rload"), loads[0] if loads else None)
-    out_resistors = [e for e in net.elements if e.kind == "R" and between(e, out, GROUND)]
+        feedback = resistance_to_ground(net, module.fb)
+        checks["rfb_fb_to_ground"] = feedback.within(RFB_RANGE)
+        for node in (module.vin, out, module.ss):
+            capacitances[node] = [value for part in net.elements if part.kind == "C"
+                                  and node != GROUND and between(part, node, GROUND)
+                                  and (value := value_of(net, part.value)) is not None and value > 0]
+        checks["caps_vin_out_ss"] = all(capacitances.values())
+    load = resistance_to_ground(net, out)
+    checks["rload_out_to_ground"] = load.within(RLOAD_RANGE)
 
     # ---- rules ----
     autolib = None
@@ -428,10 +572,10 @@ def review(net: Netlist, stock_asy: str) -> Review:
     analyses = [(c, a) for c, a, _ in net.directives if c in ANALYSES]
     tran = {"analyses": [c for c, _ in analyses], "stop": None, "startup": False, "ok": False}
     if len(analyses) == 1 and analyses[0][0] == ".tran":
-        stop, startup = tran_stop(analyses[0][1])
+        stop, startup = tran_stop(net, analyses[0][1])
         tran.update(stop=stop, startup=startup,
                     ok=stop is not None and abs(stop - TSTOP) < TSTOP_TOL and startup)
-    return Review(module, source, load, out_resistors, checks, violations, tran)
+    return Review(module, source, load, feedback, capacitances, checks, violations, tran)
 
 
 _AUTOLIB = re.compile(r"ModelFile attribute of instance (\S+) \((.*)\)\s*$", re.I)
@@ -465,12 +609,14 @@ def _unused(taken: set[str], base: str) -> str:
     return name
 
 
-def simulation_netlist(net: Netlist, module: Module, saves: list[str]) -> tuple[str, Meters]:
+def simulation_netlist(net: Netlist, module: Module, load: Resistance) -> tuple[str, Meters]:
     """The schematic's netlist with the verifier's analysis, saves and meters: the module's
     VOUT and VIN ports are moved to private nodes, each joined to its net by a 0 V source,
     so the simulation shows the current the module delivers and the power it takes."""
     dropped = {index for command, _, index in net.directives if command in DROPPED}
-    taken = {e.name.lower() for e in net.elements} | {n for e in net.elements for n in e.nodes}
+    nets = {node for part in net.elements for node in part.nodes}
+    saves = (["V(out)"] if "out" in nets else []) + [f"I({name})" for name in load.names]
+    taken = {part.name.lower() for part in net.elements} | nets
     vout_node = _unused(taken, "ale_meter_vout")
     vin_node = _unused(taken, "ale_meter_vin")
     meters = Meters(_unused(taken, "Vale_meter_vout"), _unused(taken, "Vale_meter_vin"), module.vin)
@@ -562,46 +708,88 @@ def parse_raw(data: bytes) -> dict[str, list[float]]:
     return dict(zip(names, columns))
 
 
-def measure(traces: dict[str, list[float]], load_name: str | None, meters: Meters | None = None,
-            out_resistors: list[str] | None = None) -> dict:
-    lower = {k.lower(): v for k, v in traces.items()}
-    time = [abs(t) for t in lower.get("time", [])]
-    vout = lower.get("v(out)")
-    result = {"points": 0, "v_mean": None, "ripple_mv": None, "i_mean": None,
+def measure(traces: dict[str, list[float]], meters: Meters, out_resistors: list[str]) -> dict:
+    lower = {key.lower(): values for key, values in traces.items()}
+    time = [abs(stamp) for stamp in lower.get("time", [])]
+    result = {"points": 0, "window_covered": False, "startup_ms": None, "startup_ok": False,
+              "v_mean": None, "ripple_mv": None, "i_mean": None,
               "i_module_mean": None, "i_out_mean": None, "p_out_mean": None,
               "p_module_in_mean": None}
-    if not time or vout is None:
+    if (not time or not all(map(math.isfinite, time)) or
+            any(prev > curr for prev, curr in zip(time, time[1:]))):
+        result["error"] = "missing or invalid transient time axis"
         return result
-    idx = [i for i, t in enumerate(time) if WINDOW[0] <= t <= WINDOW[1]]
-    result["points"] = len(idx)
-    if len(idx) < MIN_POINTS:
+    result.update(first_ms=time[0] * 1000, last_ms=time[-1] * 1000)
+    vout = lower.get("v(out)", [])
+    if len(vout) != len(time) or not all(map(math.isfinite, vout)):
+        result["error"] = "missing or invalid V(out)"
         return result
 
-    def mean(values: list[float]) -> float | None:
-        return sum(values) / len(values) if all(math.isfinite(v) for v in values) else None
+    if time[0] <= TIME_EPS and vout[0] < START_V:
+        for index in range(1, len(time)):
+            if vout[index] >= START_V:
+                fraction = (START_V - vout[index - 1]) / (vout[index] - vout[index - 1])
+                crossing = time[index - 1] + fraction * (time[index] - time[index - 1])
+                result.update(startup_ms=crossing * 1000, startup_ok=crossing <= START_LIMIT + TIME_EPS)
+                break
 
-    window = [vout[i] for i in idx]
-    if not all(math.isfinite(v) for v in window):
+    start, stop = WINDOW
+    if time[0] > start + TIME_EPS or time[-1] < stop - TIME_EPS:
+        result["error"] = "incomplete 0.7-1.0 ms measurement window"
         return result
-    result["v_mean"] = sum(window) / len(window)
-    result["ripple_mv"] = (max(window) - min(window)) * 1000.0
-    current = lower.get(f"i({load_name.lower()})") if load_name else None
-    if current is not None:
-        result["i_mean"] = mean([abs(current[i]) for i in idx])
-    # Everything out feeds into ground through resistors: the load and any other.
-    others = [lower.get(f"i({name.lower()})") for name in (out_resistors or [])]
-    if all(c is not None for c in others):
-        drawn = [sum(abs(c[i]) for c in others) for i in idx]
-        result["i_out_mean"] = mean(drawn)
-        result["p_out_mean"] = mean([vout[i] * d for i, d in zip(idx, drawn)])
-    if meters is not None:
-        i_vout = lower.get(f"i({meters.vout.lower()})")
-        i_vin = lower.get(f"i({meters.vin.lower()})")
-        v_vin = lower.get(f"v({meters.vin_net.lower()})")
-        if i_vout is not None:
-            result["i_module_mean"] = mean([i_vout[i] for i in idx])
-        if i_vin is not None and v_vin is not None:
-            result["p_module_in_mean"] = mean([v_vin[i] * i_vin[i] for i in idx])
+    time[0] = min(start, time[0])
+    time[-1] = max(stop, time[-1])
+    first, end = bisect_left(time, start), bisect_right(time, stop)
+    stamps = time[first:end]
+    result.update(points=len(set(stamps)), window_covered=True)
+    if result["points"] < MIN_POINTS:
+        result["error"] = "too few distinct samples in the measurement window"
+        return result
+    if time[first] > start:
+        stamps.insert(0, start)
+    if time[end - 1] < stop:
+        stamps.append(stop)
+    durations = [right - left for left, right in zip(stamps, stamps[1:])]
+
+    def window(name):
+        values = lower.get(name.lower(), [])
+        if len(values) != len(time):
+            raise ValueError(f"missing or truncated {name}")
+
+        def interpolate(index, at):
+            fraction = (at - time[index - 1]) / (time[index] - time[index - 1])
+            return values[index - 1] * (1 - fraction) + values[index] * fraction
+
+        samples = values[first:end]
+        if time[first] > start:
+            samples.insert(0, interpolate(first, start))
+        if time[end - 1] < stop:
+            samples.append(interpolate(end, stop))
+        if not all(map(math.isfinite, samples)):
+            raise ValueError(f"nonfinite {name}")
+        return samples
+
+    def mean(values):
+        total = math.fsum((left + right) * duration for left, right, duration
+                          in zip(values, values[1:], durations)) / (2 * (stop - start))
+        if not math.isfinite(total):
+            raise ValueError("nonfinite window mean")
+        return total
+
+    try:
+        voltage = window("v(out)")
+        result["v_mean"] = mean(voltage)
+        result["ripple_mv"] = (max(voltage) - min(voltage)) * 1000.0
+        drawn = [0.0] * len(stamps)
+        for name in out_resistors:
+            drawn = [total + abs(amps) for total, amps in zip(drawn, window(f"i({name})"))]
+        result["i_mean"] = result["i_out_mean"] = mean(drawn)
+        result["p_out_mean"] = mean([volts * amps for volts, amps in zip(voltage, drawn)])
+        result["i_module_mean"] = mean(window(f"i({meters.vout})"))
+        source = zip(window(f"v({meters.vin_net})"), window(f"i({meters.vin})"))
+        result["p_module_in_mean"] = mean([volts * amps for volts, amps in source])
+    except (ValueError, OverflowError) as error:
+        result["error"] = str(error)
     return result
 
 
@@ -631,13 +819,14 @@ def module_delivers(m: dict) -> tuple[bool, str]:
 def l2_points(tran_ok: bool, simulated: bool, m: dict) -> dict[str, float]:
     points = {"tran_and_simulation": 0.10 if tran_ok and simulated else 0.0,
               "output_voltage": 0.0, "output_ripple": 0.0, "load_current": 0.0}
-    v = m.get("v_mean")
-    if v is not None and V_OUT * (1 - V_TOL) <= v <= V_OUT * (1 + V_TOL):
-        points["output_voltage"] = 0.20
-        r = m.get("ripple_mv")
-        if r is not None and r < RIPPLE_MAX * 1000.0:
+    voltage = m.get("v_mean")
+    if voltage is not None and abs(voltage - V_OUT) <= V_OUT * V_TOL + 1e-12:
+        if m.get("startup_ok"):
+            points["output_voltage"] = 0.20
+        ripple = m.get("ripple_mv")
+        if ripple is not None and ripple < RIPPLE_MAX * 1000.0 - 1e-12:
             points["output_ripple"] = 0.15
-        i = m.get("i_mean")
-        if i is not None and I_LOAD * (1 - I_TOL) <= i <= I_LOAD * (1 + I_TOL):
+        current = m.get("i_mean")
+        if current is not None and abs(current - I_LOAD) <= I_LOAD * I_TOL + 1e-12:
             points["load_current"] = 0.15
     return points
