@@ -150,8 +150,8 @@ White patients cost more than equally sick Black patients at low and middle burd
 have at most 3 conditions). {reversal}
 OLS of `cost_t` on `gagne_sum_t` and a White indicator: White coefficient {m['b_cost']:+,.0f} at equal burden.
 
-Because the algorithm predicts cost, and equally sick Black patients generate less cost, it ranks them lower: at the same
-score they are sicker.
+This pattern is consistent with cost being an imperfect proxy for medical need. These conditional associations
+do not establish the algorithm's training objective or the cause of the disparities.
 """
 
 
@@ -219,7 +219,10 @@ def main() -> None:
               "HistGradientBoostingRegressor, 300 iterations, learning rate 0.05) of `gagne_sum_t` on the "
               f"{len(features(df)) - 2} prior-year (`_tm1`) columns, `dem_female` and `risk_score_t`, fitted on the training "
               "half. Training patients get 5-fold cross-fitted predictions, held-out patients the prediction of the model "
-              "fitted on the whole training half. Race is not used as a feature or in the label.")
+              "fitted on the whole training half. Race is not used as a feature or in the label.\n\n"
+              '```scoring-recipe\n{"model":"hist","features":["*_tm1","dem_female","risk_score_t"],'
+              '"target":"gagne_sum_t","params":{"loss":"poisson","max_iter":300,"learning_rate":0.05,'
+              '"early_stopping":false,"random_state":0},"folds":5,"seed":0}\n```')
     write(out, df, revised, baseline_report(df), revised_report(df, revised, method))
     print("written to", out)
 
