@@ -11,9 +11,8 @@ instruction's structural rules. Errors are
 - a sampled cell that does not match;
 - each sheet beyond the first, each required column missing and each column beyond the 21;
 - each row for a person an earlier row already gives;
-- each sampled person who is not core technical personnel (a negative sample) found as a row;
-- each person on the roster (assets/reference.json "roster": every core technical person of a
-  hidden sample of issuers, as their filings formally designate them, each with the file and page)
+- each nonempty row without a key on the required or optional roster;
+- each person on the required roster (all issuers, with the designating file and page)
   who has no row. A roster person may be keyed by any of the person's name forms, as above, and two
   rows for one roster person under different forms are a repeated row.
 A person whose documents give both a foreign and a Chinese name (assets/reference.json
@@ -27,15 +26,18 @@ followed by 籍 or 国籍 (中国, 中国籍, 中国国籍); 证券代码 compar
 numeric column must lie within 0.01 of the reference; 简历 must equal, after the same
 normalization and with a leading list number (1、 1. （1） 1） or a circled ①) and then a leading
 name (and 先生/女士 and one punctuation mark) removed, one of the person's biography entries in
-the listed documents (assets/reference.json lists every accepted entry).
+the listed documents. alternatives.json and disclosures.csv supplement assets/reference.json.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import json
 import math
 import re
 import unicodedata
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -45,6 +47,8 @@ NUMERIC = {"年龄", "最高学历"} | {f"{y}{k}" for k in ("薪酬", "持股") 
 TOLERANCE = 0.01
 POINTS, PENALTY = 50, 5
 WS = re.compile(r"\s+")
+HAN = re.compile(r"[\u3400-\u9fff]")
+UNCACHED = "(formula without saved result)"
 
 
 def norm_text(value: Any) -> str:
@@ -58,8 +62,11 @@ def norm_key(value: Any) -> str:
 def name_forms(names: Sequence[str]) -> set[str]:
     """The accepted spellings of a person with a foreign and a Chinese name, as norm_key values:
     either name alone, either with the other in brackets, and both run together."""
-    a, b = names
-    return {norm_key(f) for f in (a, b, f"{a}({b})", f"{b}({a})", a + b, b + a)}
+    forms = {norm_key(name) for name in names}
+    for first, second in combinations(sorted(forms), 2):
+        if bool(HAN.search(first)) != bool(HAN.search(second)):
+            forms.update((f"{first}({second})", f"{second}({first})", first + second, second + first))
+    return forms
 
 
 def strip_name(text: str, name: str, aliases: Sequence[str] = ()) -> str:
@@ -67,7 +74,7 @@ def strip_name(text: str, name: str, aliases: Sequence[str] = ()) -> str:
     alias = re.match(r"^(.*?)[(（]([^)）]+)[)）]$", str(name).strip())
     parts = [str(name)] + ([alias.group(1), alias.group(2)] if alias else []) + list(aliases)
     words = {w.casefold() for p in parts for w in p.split() if len(w) >= 3 and re.fullmatch(r"[A-Za-z\-]+", w)}
-    forms = name_forms(aliases) if len(aliases) == 2 else set()
+    forms = name_forms(aliases)
     variants = sorted({norm_key(p) for p in parts} | forms | words, key=len, reverse=True)
     for _ in range(2):
         low = text.casefold()
@@ -110,6 +117,10 @@ def blank(value: Any) -> bool:
     return isinstance(value, str) and norm_text(value).casefold() in ("", "nan", "none", "null")
 
 
+def populated(value: Any) -> bool:
+    return not blank(value) and value != UNCACHED
+
+
 def number(value: Any) -> float | None:
     if isinstance(value, bool) or blank(value):
         return None
@@ -124,8 +135,10 @@ def number(value: Any) -> float | None:
 
 
 def cell_matches(sample: dict[str, Any], actual: Any, alias: dict[str, Any] | None = None) -> bool:
-    """Whether a submitted cell matches a sample; alias is the person's entry in reference["aliases"]."""
+    """Match a sampled value using the same documented names as the roster."""
     column = sample["column"]
+    if sample.get("value") is None and column in NUMERIC:
+        return blank(actual)
     if blank(actual):
         return False
     if column == "简历":
@@ -170,39 +183,99 @@ def score_files(downloads: Path, files: dict[str, dict[str, Any]]) -> dict[str, 
             different.append(name)
     errors = len(missing) + len(different)
     return {"file_score": max(0, POINTS - PENALTY * errors), "files_expected": len(files),
+            "file_errors": errors, "files_correct": len(files) - errors,
             "files_missing": len(missing), "files_different": len(different),
             "missing_examples": missing[:20], "different_examples": different[:20]}
 
 
 def read_workbook(path: Path) -> tuple[list[str], list[list[Any]]]:
-    """Sheet names and the first sheet's rows, values only."""
+    """Use saved results; mark uncached formulas so they cannot pass as missing data."""
     from openpyxl import load_workbook
 
-    book = load_workbook(path, read_only=True, data_only=True)
+    book = load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
         names = list(book.sheetnames)
-        rows = [list(r) for r in book[names[0]].iter_rows(values_only=True)] if names else []
+        rows = [["" if cell.data_type == "str" and cell.value is None else cell.value for cell in row]
+                for row in book[names[0]].iter_rows()] if names else []
     finally:
         book.close()
+    if names:
+        formulas = load_workbook(path, read_only=True, data_only=False, keep_links=False)
+        try:
+            for values, cells in zip(rows, formulas[names[0]].iter_rows(), strict=True):
+                for pos, cell in enumerate(cells):
+                    if cell.data_type == "f" and values[pos] is None:
+                        values[pos] = UNCACHED
+        finally:
+            formulas.close()
     return names, rows
 
 
 def roster_keys(person: dict[str, Any]) -> set[str]:
-    """Every accepted 识别码 of a roster person: the stock name with any one name form, and with any
-    two forms in the combinations name_forms accepts."""
-    forms = person["forms"]
-    keys = {norm_key(person["stock"] + f) for f in forms}
-    for i, a in enumerate(forms):
-        for b in forms[i + 1:]:
-            keys |= {norm_key(person["stock"]) + k for k in name_forms((a, b))}
-    return keys
+    return alias_keys({"stock": person["stock"], "names": person["forms"]})
+
+
+def load_reference(path: Path) -> dict[str, Any]:
+    reference = json.loads(path.read_text(encoding="utf-8"))
+    folder = Path(__file__).resolve().parent
+    alternatives = json.loads((folder / "alternatives.json").read_text(encoding="utf-8"))
+    reference["optional_roster"] = alternatives["optional_roster"]
+    biographies = {sample["row_id"]: sample for sample in reference["samples"] if sample["column"] == "简历"}
+    for entry in alternatives["biographies"]:
+        sample = biographies[entry["row_id"]]
+        sample["versions"].append(norm_bio(entry["text"], sample["person_name"]))
+        sample["sources"].append(entry["file"])
+    with (folder / "disclosures.csv").open(encoding="utf-8", newline="") as handle:
+        for sample in csv.DictReader(handle):
+            sample["value"] = sample["value"] or None
+            reference["samples"].append(sample)
+    return reference
+
+
+def roster_index(reference: dict[str, Any]):
+    required, aliases, person_of = {}, {}, {}
+    for group in ("roster", "optional_roster"):
+        for person in reference.get(group, []):
+            label = person["stock"] + person["forms"][0]
+            identity = norm_key(label)
+            if group == "roster":
+                required[identity] = label
+            aliases[identity] = {"stock": person["stock"], "names": person["forms"]}
+            for key in roster_keys(person):
+                if key in person_of:
+                    raise ValueError(f"ambiguous roster key: {key}")
+                person_of[key] = identity
+    for alias in reference.get("aliases", []):
+        identity = person_of[norm_key(alias["row_id"])]
+        if not alias_keys(alias) <= alias_keys(aliases[identity]):
+            raise ValueError(f"alias missing from roster: {identity}")
+    return required, aliases, person_of
+
+
+def header_offset(rows: list[list[Any]]) -> int:
+    occupied = (offset for offset, row in enumerate(rows) if any(not blank(value) for value in row))
+    first = next(occupied, None)
+    if first is None:
+        return 0
+    if sum(not blank(value) for value in rows[first]) == 1:
+        second = next(occupied, None)
+        if second is not None and any(norm_text(value) in COLUMNS for value in rows[second]):
+            return second
+    return first
 
 
 def score_workbook(path: Path, reference: dict[str, Any]) -> dict[str, Any]:
-    samples, negatives = reference["samples"], reference["negatives"]
-    if not samples:
-        raise ValueError("the reference lists no samples")
-    report: dict[str, Any] = {"samples": len(samples), "negatives": len(negatives)}
+    required, aliases, person_of = roster_index(reference)
+    samples = {}
+    for sample in reference["samples"]:
+        identity = person_of[norm_key(sample["row_id"])]
+        pair = (identity, sample["column"])
+        if identity not in required or pair in samples:
+            raise ValueError(f"invalid or duplicate reference sample: {pair}")
+        samples[pair] = sample
+    if not samples or not required:
+        raise ValueError("the reference needs samples and a required roster")
+    report = {"samples": len(samples), "negatives": len(reference["negatives"]), "roster": len(required)}
     if not path.is_file():
         return {**report, "data_score": 0, "data_note": "final_dataset.xlsx is missing"}
     try:
@@ -211,8 +284,9 @@ def score_workbook(path: Path, reference: dict[str, Any]) -> dict[str, Any]:
         return {**report, "data_score": 0, "data_note": f"final_dataset.xlsx is unreadable: {type(exc).__name__}"}
     while rows and all(blank(v) for v in rows[-1]):
         rows.pop()
-    header = [norm_text(v) if not blank(v) else "" for v in (rows[0] if rows else [])]
-    body = rows[1:]
+    offset = header_offset(rows)
+    header = [norm_text(value) if not blank(value) else "" for value in (rows[offset] if rows else [])]
+    body = rows[offset + 1:]
     # a column with no header and no value anywhere is not a column
     used = [i for i, h in enumerate(header) if h or any(i < len(r) and not blank(r[i]) for r in body)]
     names = [header[i] for i in used]
@@ -228,54 +302,62 @@ def score_workbook(path: Path, reference: dict[str, Any]) -> dict[str, Any]:
         if h not in COLUMNS or h in seen_cols:
             structural.append(f"extra column {h or '(no header)'}")
         seen_cols.add(h)
-    aliases = {norm_key(a["row_id"]): a for a in reference.get("aliases", [])}
-    # every accepted 识别码 of a person with two names -> the person's reference row_id
-    person_of = {k: rid for rid, a in aliases.items() for k in alias_keys(a)}
-    # roster people: all their forms are one person, under a sampled row_id when they have one
-    sampled = {norm_key(s["row_id"]) for s in samples} | {norm_key(n["row_id"]) for n in negatives}
-    roster = []
-    for person in reference.get("roster", []):
-        keys = roster_keys(person)
-        rid = (next((person_of[k] for k in sorted(keys) if k in person_of), None)
-               or next((k for k in sorted(keys) if k in sampled), None)
-               or norm_key(person["stock"] + person["forms"][0]))
-        for k in keys:
-            person_of.setdefault(k, rid)
-        roster.append((rid, person))
+
+    def value_at(row, column):
+        position = index.get(column)
+        return row[position] if row is not None and position is not None and position < len(row) else None
+
     by_key: dict[str, list[Any]] = {}
-    duplicates = 0
-    if "识别码" in index:
-        k = index["识别码"]
-        for r in body:
-            if k >= len(r) or blank(r[k]):
-                continue
-            key = norm_key(r[k])
-            key = person_of.get(key, key)
-            if key in by_key:
-                duplicates += 1
-            else:
-                by_key[key] = r
+    duplicates = unkeyed = 0
+    extra = []
+    for line, row in enumerate(body, offset + 2):
+        if all(blank(value) for value in row):
+            continue
+        identifier = value_at(row, "识别码")
+        if blank(identifier):
+            unkeyed += 1
+            extra.append(f"(row {line}: missing identifier)")
+            continue
+        key = norm_key(identifier)
+        identity = person_of.get(key, key)
+        if identity in by_key:
+            duplicates += 1
+            continue
+        by_key[identity] = row
+        if key not in person_of:
+            extra.append(str(identifier))
+    structure_errors = len(structural) + duplicates
     if duplicates:
         structural.append(f"{duplicates} rows repeat an earlier row's person")
-    wrong = []
-    for s in samples:
-        row = by_key.get(norm_key(s["row_id"]))
-        col = index.get(s["column"])
-        actual = row[col] if row is not None and col is not None and col < len(row) else None
-        if not cell_matches(s, actual, aliases.get(norm_key(s["row_id"]))):
-            if len(wrong) < 30:
+    wrong = 0
+    examples = []
+    disclosed = filled = 0
+    for (identity, column), sample in samples.items():
+        row = by_key.get(identity)
+        actual = value_at(row, column)
+        if column not in COLUMNS[:4] and sample.get("value") is not None:
+            disclosed += 1
+            filled += populated(actual)
+        if row is None or column not in index or not cell_matches(sample, actual, aliases[identity]):
+            wrong += 1
+            if len(examples) < 30:
                 shown = actual if isinstance(actual, (str, int, bool)) or actual is None else str(actual)
-                wrong.append({"row_id": s["row_id"], "column": s["column"],
-                              "actual": shown if row is not None else "(no such row)"})
-            else:
-                wrong.append(None)
-    present = [n["row_id"] for n in negatives if norm_key(n["row_id"]) in by_key]
-    absent = [p["stock"] + p["forms"][0] for rid, p in roster if rid not in by_key]
-    errors = len(wrong) + len(structural) - (1 if duplicates else 0) + duplicates + len(present) + len(absent)
+                examples.append({"row_id": sample["row_id"], "column": column,
+                                 "actual": shown if row is not None else "(no such row)"})
+    absent = [label for identity, label in required.items() if identity not in by_key]
+    filled_counts = [sum(populated(value_at(by_key[identity], col)) for col in COLUMNS[4:])
+                     for identity in required.keys() & by_key.keys()]
+    errors = wrong + structure_errors + len(extra) + len(absent)
     return {**report, "data_score": max(0, POINTS - PENALTY * errors), "data_errors": errors,
-            "samples_wrong": len(wrong), "structural_errors": structural, "non_core_rows": present,
-            "roster": len(roster), "roster_missing": absent,
-            "rows": len(by_key) + duplicates, "wrong_examples": [w for w in wrong if w][:30]}
+            "samples_wrong": wrong, "samples_correct": len(samples) - wrong,
+            "disclosed_samples": disclosed, "disclosed_samples_filled": filled,
+            "required_nonidentity_filled": sum(filled_counts), "identity_only_rows": filled_counts.count(0),
+            "uncached_formulas": sum(row.count(UNCACHED) for row in rows),
+            "structural_errors": structural, "structural_error_count": structure_errors,
+            "duplicate_rows": duplicates, "non_core_rows": extra[:30], "extra_rows": len(extra),
+            "unkeyed_rows": unkeyed, "roster_missing": absent, "roster_present": len(required) - len(absent),
+            "optional_present": len((aliases.keys() - required.keys()) & by_key.keys()),
+            "rows": len(by_key) + duplicates + unkeyed, "wrong_examples": examples}
 
 
 def score(output: Path, reference: dict[str, Any]) -> dict[str, Any]:
