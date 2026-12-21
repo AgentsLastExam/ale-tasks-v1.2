@@ -288,6 +288,7 @@ mkdir -p "$out/inputs/qe" "$out/inputs/bgw"
 cp qe/bands/MoSe2_bands.dat.gnu "$out/MoSe2_bands.dat.gnu"
 cp bgw/sigma/eqp1.dat bgw/sigma/sigma_hp.log "$out/"
 cp bgw/absorption_x/eigenvalues.dat bgw/absorption_x/eigenvalues_noeh.dat bgw/absorption_x/absorption_noeh.dat "$out/"
+cp bgw/absorption_x/absorption_eh.dat "$out/absorption_production.dat"
 for d in scf bands wfn wfnq wfn_fi wfnq_fi_x wfnq_fi_y; do
   mkdir -p "$out/inputs/qe/$d"
   cp qe/$d/*.in "$out/inputs/qe/$d/"
