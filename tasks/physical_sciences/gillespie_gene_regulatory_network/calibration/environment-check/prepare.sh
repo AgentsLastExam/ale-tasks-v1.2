@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Runs as the agent after solve.sh has put the reference output in place; any failed check deletes
-# it, so this case earns 1 only when the image is as the instruction says: one Python 3.12 with
+# it, so this case earns the frozen reference score only with the declared image: Python 3.12 with
 # NumPy 2.4.4 and nothing banned, no uv, 4 threads, no network, the rebuilt spec, and no reference
 # material anywhere the agent can read (outside the calibration cases themselves).
 here=$(cd "$(dirname "$0")" && pwd)
