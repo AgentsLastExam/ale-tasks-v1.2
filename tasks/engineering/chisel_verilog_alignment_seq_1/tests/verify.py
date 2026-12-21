@@ -3,9 +3,9 @@
 The deliverable is OUTPUT below, collected from the solver; the expected locations are
 assets/answer.json: the union of the source-location comments on the two wires of DoubleBuffer
 that equal stateReg == 2'h2 in firtool 1.138.0's unoptimized emission with values preserved,
-{26:27, 30:22, 46:20, 59:51}. Across the option sets the audit (41), the review (about 55) and this
-build (48, every whitelisted option) ran, every equal wire of the same instance has a comment
-inside this set, and together they give exactly this set.
+{26:27, 30:22, 46:20, 59:51}. Previous option sweeps support this set but are not exhaustive.
+An otherwise complete answer proving additional locations contradicts the key: flag it for
+investigation rather than silently scoring it wrong or accepting a new reference.
 
 Gates; failing any scores 0 with its reason:
 - OUTPUT is a regular file (not a link, directory or FIFO; it is never followed) of at most
@@ -28,8 +28,6 @@ import os
 import re
 import stat
 from pathlib import Path
-
-from orbit_verify import write
 
 import evidence
 
@@ -68,10 +66,14 @@ def read_deliverable():
     return data, None
 
 
+def reject_constant(token):
+    raise ValueError(f"{token} is not a JSON number")
+
+
 def score(data, expected):
     """(reward, details) for the bytes of answer.json."""
     try:
-        answer = json.loads(data.decode("utf-8-sig"), parse_constant=str)
+        answer = json.loads(data.decode("utf-8-sig"), parse_constant=reject_constant)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         return 0, {"reason": f"answer.json is not valid UTF-8 JSON: {short(str(exc))}"}
     if not isinstance(answer, dict):
@@ -99,7 +101,7 @@ def score(data, expected):
         return 0, {"reason": f"evidence: {exc}"}
     details = {"submitted": sorted(found)[:100],
                "missing": sorted(expected - found), "extra": sorted(found - expected)[:100]}
-    if found != expected:
+    if not expected <= found:
         return 0, {"reason": "location set differs from the expected set", **details}
     try:
         union, notes = evidence.check(answer["evidence"])
@@ -109,10 +111,14 @@ def score(data, expected):
     if union != found:
         return 0, {"reason": "the evidence wires' comment locations "
                              f"{sorted(union)} are not the chisel_sources set", **details}
+    if found != expected:
+        raise RuntimeError(f"Proven locations outside the reference: {sorted(found - expected)}; {notes}")
     return 1, {"reason": "location set equals the expected set and the evidence proves it", **details}
 
 
 def main():
+    from orbit_verify import write
+
     expected = set(json.loads(Path("assets/answer.json").read_text())["chisel_sources"])
     data, reason = read_deliverable()
     reward, details = (0, {"reason": reason}) if data is None else score(data, expected)
