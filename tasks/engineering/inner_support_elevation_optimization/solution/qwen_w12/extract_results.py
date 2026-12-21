@@ -56,6 +56,7 @@ def extract_case(pos: int):
     stations_out = []
     profiles_out = []
     csv_rows = []
+    geometry = json.loads((case_dir / 'crown_geometry.json').read_text())
 
     max_settlement_mm = 0.0
     dbc_settlements = {}
@@ -89,7 +90,7 @@ def extract_case(pos: int):
         for z in z_levels:
             key = (round(mx, 4), round(my, 4), round(z, 4))
             nid_shell, nid_soil = shell_nodes_by_xyz[key][0]
-            u_m = result.displacement(nid_shell)
+            u_m = result.displacement(nid_soil) - baseline[nid_soil]
             ux_mm, uy_mm, uz_mm = (u_m * 1000.0).tolist()
             dh_mm = math.hypot(ux_mm, uy_mm)
             max_disp_mm = max(max_disp_mm, dh_mm)
@@ -101,28 +102,20 @@ def extract_case(pos: int):
             csv_rows.append([name, mx, my, z, ux_mm, uy_mm, uz_mm])
 
         # Crown trace from z = 6.5 to z = 7.0 at (mx, my)
-        key_65 = (round(mx, 4), round(my, 4), 6.5)
-        nid_shell_65, nid_soil_65 = shell_nodes_by_xyz[key_65][0]
-        u_65 = result.displacement(nid_shell_65)
-        rx = result.rotations["ROTATION_X"][nid_shell_65]
-        ry = result.rotations["ROTATION_Y"][nid_shell_65]
-        rz = result.rotations["ROTATION_Z"][nid_shell_65]
-        for z_crown in (6.5, 7.0):
-            dz = z_crown - 6.5
-            u_c = np.array([
-                u_65[0] + dz * ry,
-                u_65[1] - dz * rx,
-                u_65[2],
-            ])
-            ux_mm, uy_mm, uz_mm = (u_c * 1000.0).tolist()
-            dh_mm = math.hypot(ux_mm, uy_mm)
-            max_disp_mm = max(max_disp_mm, dh_mm)
-            profiles_out.append({
-                "monitor": name,
-                "xyz_m": [float(mx), float(my), float(z_crown)],
-                "u_m": [float(v) for v in u_c],
-            })
-            csv_rows.append([name, mx, my, z_crown, ux_mm, uy_mm, uz_mm])
+        for beam in geometry:
+            if beam['system'] != 'outer' or [mx, my, 6.5] not in beam['reference_axis_m']:
+                continue
+            endpoint = beam['reference_axis_m'].index([mx, my, 6.5])
+            node = result.elements[beam['element']][2][endpoint]
+            axis = result.nodes[node] + result.displacement(node) - beam['stage1_axis_displacement_m'][endpoint]
+            rotation = [result.rotations['ROTATION_' + coord][node] for coord in 'XYZ']
+            for level in (6.5, 7.0):
+                offset = np.asarray(beam['native_initial_frame'])[:, 2] * (level - 6.5)
+                point = [mx, my, level]
+                motion = axis - point + offset + np.cross(rotation, offset)
+                max_disp_mm = max(max_disp_mm, 1000 * math.hypot(*motion[:2]))
+                profiles_out.append({'monitor': name, 'xyz_m': point, 'u_m': motion.tolist()})
+                csv_rows.append([name, *point, *(1000 * motion)])
         cx_max_disps[name] = max(
             math.hypot(row["u_m"][0], row["u_m"][1]) * 1000.0
             for row in profiles_out if row["monitor"] == name

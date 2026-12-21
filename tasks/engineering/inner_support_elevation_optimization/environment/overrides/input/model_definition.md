@@ -1,4 +1,4 @@
-# Deterministic A-zone model contract, updated 2026-11-19
+# Deterministic A-zone model contract, updated 2026-12-18
 
 This adaptation keeps the original input bytes and source manifest unchanged.
 The fourteen strata, material constants, excavation depths, water milestones,
@@ -42,6 +42,11 @@ are exposed, before further excavation. Final water/excavation depths are
 22.1/21.6 m. There is no fifth outer brace or second inner support.
 Retain material state and installation offsets. Only a completed common
 Stage 7 checkpoint may branch into independent alternatives.
+Resolve every cut in the mesh, including the final inner bottom. Removed cells
+must be within the cut footprint; native bottom and removed volume are checked
+at each milestone against the target depth and polygon area. The depth tolerance
+is 1e-7 m; the volume allowance is perimeter × plan tolerance × cut depth plus
+area × depth tolerance (inner cuts measured from -10.10 m).
 
 ## Deterministic admissibility
 
@@ -85,8 +90,13 @@ them receives zero.
   by shared endpoint coordinates, includes perimeter waler members and contains
   a diagonal cross-pit member and at least two wall attachments. All endpoints
   lie inside or on the respective pit. Inner crown segments cover only its
-  perimeter. Collinear subdivisions are
-  allowed; join member intersections. Continuous outer-waler coverage between
+  perimeter. Both the inner brace perimeter and the separate inner crown list
+  must form the complete joined ring. Equivalent collinear subdivisions are
+  allowed; the runner uses the brace perimeter subdivision for every Stage 8
+  crown. Split all intersecting interior members at exactly shared endpoint
+  coordinates, including T junctions. No free interior ends or overlapping
+  spans. A strut ending on a perimeter waler can connect through the wall's
+  rigid attachments. Continuous outer-waler coverage between
   registered profiles is not an additional gate in this adaptation.
 - Exactly ten DBC and ten CX registrations are finite and at least 1 m apart
   within each group. DBC points are at +6.50 m, strictly outside the outer pit,
@@ -117,7 +127,8 @@ The task VM has 8 vCPU and 30 GiB RAM. The original solver window remains
 evaluator VM, which receives only the family inputs and deliverables:
 `answer.json`, `case_summary.csv`, the memo, the five images, `family.json`,
 `model.mdpa`, `Materials.json`, and each case's
-`native_model.mdpa`, `native_nodal_fields.tsv` and raw monitor table. It
+`native_model.mdpa`, `native_nodal_fields.tsv`, raw monitor table and inspection
+products, plus any inert rerun utilities listed in `native_interface.md`. It
 receives no restart checkpoints. Its speed can differ from the task VM's in
 either direction, so replay times measured in the task VM are estimates, not
 guarantees. Independent native replay receives
@@ -152,8 +163,8 @@ exhaustion, regardless of whether that diagnostic reaches its own limit.
 
 After the replay, the evaluator reads your delivered `native_model.mdpa` and
 `native_nodal_fields.tsv` with one worker's 4 GiB and 900 seconds; delivered
-fields that cannot be read within them count as unreadable, which forfeits the
-native-project check.
+products that cannot be checked within them count as unreadable for native
+project and saved-case completeness credit.
 
 ## Observation definitions
 

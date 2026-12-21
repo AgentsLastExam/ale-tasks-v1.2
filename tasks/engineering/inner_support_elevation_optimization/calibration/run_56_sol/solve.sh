@@ -10,3 +10,13 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+base=/media/user/data/agenthle/engineering/inner_support_elevation_optimization/base
+cat >> "$base/output/support_position_engineering_memo.md" <<'MEMO'
+
+Inspection of the historical snapshot: the custom wrappers mentioned above were not
+captured. From the family directory, for each N = 0 through 4 run
+`OMP_NUM_THREADS=1 python ../../software/scripts/native_family_runner.py . check_N --until full --position N --max-iterations 1000`
+with N replaced by the position. Inspect the native fields with the installed
+result reader, using the Stage 1 baseline from check_N; compare against the
+saved monitoring.csv. This route needs no custom wrapper.
+MEMO

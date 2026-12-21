@@ -21,6 +21,43 @@ from native_member_sections import (
 )
 
 
+def audit_excavation(runner, system, elevation):
+    from native_input_adapter import contains
+    from native_model_contract import distance
+
+    polygon = runner.family[f"{system}_polygon"]
+    edges = np.array(list(zip(polygon, polygon[1:] + polygon[:1])), dtype=float)
+    area = abs(sum(start[0]*end[1] - start[1]*end[0] for start, end in edges)) / 2
+    boundary = sum(np.linalg.norm(end - start) for start, end in edges)
+    top = 6.5 if system == "outer" else -10.1
+    bottom, volume = top, 0.0
+    checked = set()
+    for identifier in runner.excavated:
+        element = runner.part.GetElement(identifier)
+        geometry = element.GetGeometry()
+        lowest = min(node.Z0 for node in geometry)
+        if system == "inner" and lowest >= top - 1e-7:
+            continue
+        if element.Is(runner.Kratos.ACTIVE) or max(node.Z0 for node in geometry) > top + 1e-7:
+            raise ValueError(f"Invalid {system} excavation element {identifier}")
+        for node in geometry:
+            point = (node.X0, node.Y0)
+            if point not in checked:
+                if not contains(point, polygon) and min(
+                    distance(point, *edge) for edge in edges
+                ) > PERIMETER_TOLERANCE_M:
+                    raise ValueError(f"Excavation element {identifier} outside {system} pit")
+                checked.add(point)
+        bottom = min(bottom, lowest)
+        volume += geometry.DomainSize()
+    expected = area * (top - elevation)
+    budget = boundary * PERIMETER_TOLERANCE_M * (top - elevation) + area * 1e-7
+    if abs(bottom - elevation) > 1e-7 or abs(volume - expected) > budget:
+        raise ValueError(f"Incomplete {system} excavation: bottom {bottom}/{elevation} m, "
+                         f"volume {volume}/{expected} m3")
+    return {"bottom_m": bottom, "removed_m3": volume, "target_m3": expected}
+
+
 def compare_native_fields(actual_fields, reference_fields):
     result = {
         "passed": True,
@@ -653,6 +690,10 @@ class FamilyRunner:
         rotations = (Kratos.ROTATION_X, Kratos.ROTATION_Y, Kratos.ROTATION_Z)
         beam_nodes = {}
         beam_baselines = {}
+        from native_model_contract import distance as span_distance
+
+        polygon = self.family[f"{system}_polygon"]
+        perimeter = np.asarray(list(zip(polygon, polygon[1:] + polygon[:1])))
         attached = 0
         max_initial_residual = 0.0
         for segment in segments:
@@ -729,6 +770,9 @@ class FamilyRunner:
                             relation,
                             Kratos.Vector([offset]),
                         )
+                elif any(span_distance(np.array(point), *edge) <= PERIMETER_TOLERANCE_M
+                         for edge in perimeter):
+                    raise ValueError(f"No wall attachment at {point} for {label}")
                 beam_nodes[key] = node
         role_properties = {}
         for member in members:
@@ -890,6 +934,8 @@ class FamilyRunner:
                     "removed_elements": len(identifiers),
                 }
             )
+            if substep == first_substep + len(groups) - 1:
+                self.receipt.setdefault("cut_checks", {})[label] = audit_excavation(self, system, elevation)
             self.step(f"{label}_excavate_{substep}")
 
     def run(self, until):
