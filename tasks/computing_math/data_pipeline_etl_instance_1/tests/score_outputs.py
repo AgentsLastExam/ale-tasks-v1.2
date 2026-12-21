@@ -9,7 +9,8 @@ input/raw_corrections/transaction_corrections.csv applied, matched row for row b
 ETLs) is compared through natural keys:
 
 1. schema_correct: the four tables with at least the spec's columns (further tables, views,
-   indexes and columns are allowed); dim_dates holds the 182 days 2024-01-01..2024-06-30 in
+   indexes and columns are allowed), numeric storage and unique integral dimension keys;
+   dim_dates holds the 182 days 2024-01-01..2024-06-30 in
    date_key order with date_key the YYYYMMDD integer, full_date an ISO date (a time part is
    allowed), year/month/day/quarter, day_of_week the English name or its three-letter
    abbreviation in any case, and is_weekend 0/1; exactly one customer_id 0 row carrying as many
@@ -21,7 +22,7 @@ ETLs) is compared through natural keys:
    of the reference's 520 customer_ids and 55 product_ids exactly once, and dim_dates the 182
    days. A further dimension row is allowed when its natural id is in neither the sources nor the
    reference and no fact references its key (an unused "Unknown Product" member, say).
-3. data_quality_checks: v1.1's five (no duplicate transaction_id, no NULL quantity or
+3. data_quality_checks: some facts, v1.1's five (no duplicate transaction_id, no NULL quantity or
    unit_price, |total - q * p * (1 - d)| <= 0.01, every key resolves), and every fact row matches
    the reference row with its transaction_id: customer_id and product_id reached through the
    candidate's own dimensions, date_key, quantity, unit_price and discount_pct (within 1e-6),
@@ -36,8 +37,8 @@ ETLs) is compared through natural keys:
      surrounding space and case ignored; base_price and cost_price within 1e-6; registration_date
      as a date (an ISO date, a time part allowed). The ghost customers have no name, email or
      registration_date in the sources: their registration_date must be NULL or '' (a date
-     would be invented), and their names, like their emails, must be all NULL (or '') or all
-     one shared placeholder (such as 'Unknown'), the consistency rule 12 asks of categories.
+     would be invented). Each missing field may use one consistent placeholder or be left
+     missing. A shared display-name template may incorporate each ghost's customer_id.
    - the 4 empty categories either all NULL (or '') or all one shared label (prompt rule 12:
      "consistently"; the spec: "may remain missing or use a consistent fill label").
 5. revenue_matches: SUM(total_amount) within 0.01% of the reference's 7,246,127.51 (v1.1: 2%;
@@ -57,14 +58,15 @@ ETLs) is compared through natural keys:
    required duplicates_removed + null_rows_dropped + fact rows = 6,727; with those two fixed it
    only repeats row_counts_match, and the feed's added transactions break it.)
 
-Not compared (free): surrogate key values and row order, which label (or NULL) the 4 empty
-categories share and which placeholder (or NULL) the ghosts' names and emails share, the 9
+Not compared (free): surrogate key numbering and row order, which label (or NULL) the 4 empty
+categories share and the choice of ghost placeholders or name template, the 9
 empty subcategories, and the Unknown Customer's email and registration_date (rule 7 prescribes
 its name, segment and country_code, which are compared).
 
 The three deliverables must be regular files (no links, FIFOs or directories) of at most
-256 MiB (warehouse.db) and 8 MiB (each JSON); otherwise, or when one is missing, the reward is
-0, as v1.1's gate was. Only warehouse.db itself is read, so a database must be closed (its WAL
+256 MiB (warehouse.db) and 8 MiB (each JSON). Without an assessable database there is no
+credit. A missing or invalid JSON file fails only the shared sidecar check.
+Only warehouse.db itself is read, so a database must be closed (its WAL
 checkpointed) before the run ends. Every check catches what the candidate's files raise and fails
 alone (v1.1 zeroed the whole bundle on a BOM, an unquoted table name or a text is_weekend);
 queries stop after 120 s and tables over 100,000 rows are not loaded. A reference that does not
@@ -76,6 +78,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sqlite3
 import stat
 import tempfile
@@ -121,6 +124,10 @@ ROW_AMOUNT_TOLERANCE = 0.01
 ROW_VALUE_TOLERANCE = 1e-6
 SIDECAR_MONEY_TOLERANCE = 0.01
 EPS = 1e-9
+FORMULA_VIOLATIONS = """SELECT count(*) FROM fact_transactions
+    WHERE (abs(total_amount - quantity * unit_price * (1 - discount_pct)) <= 0.01) IS NOT TRUE"""
+INVALID_ACTIVITY = """SELECT count(*) FROM dim_products
+    WHERE typeof(is_active) NOT IN ('integer', 'real') OR is_active NOT IN (0, 1)"""
 
 REQUIRED_REPORT_KEYS = {
     "extraction": list(RAW_INPUT_COUNTS),
@@ -224,7 +231,7 @@ def is_number(value: Any) -> bool:
 
 def count_equal(value: Any, expected: int) -> bool:
     # v1.1 compared counts with ==, so 5914.0 matched 5914; strings and objects never do.
-    return isinstance(value, (int, float)) and value == expected
+    return is_number(value) and value == expected
 
 
 def flag_equal(value: Any, expected: bool) -> bool:
@@ -285,8 +292,11 @@ def read_regular(path: Path, limit: int) -> bytes:
 
 
 def load_json(data: bytes, name: str) -> dict[str, Any]:
+    def invalid_constant(token: str) -> None:
+        raise ValueError(f"{token} is not a JSON number")
+
     try:
-        payload = json.loads(data)  # detects UTF-8 (with or without BOM), UTF-16 and UTF-32
+        payload = json.loads(data, parse_constant=invalid_constant)
     except (ValueError, RecursionError, UnicodeError) as error:
         raise Unsatisfied(f"{name} is not valid JSON: {str(error)[:200]}") from None
     if not isinstance(payload, dict):
@@ -409,16 +419,42 @@ class Reference:
 # ---------------------------------------------------------------- the six checks
 
 
+def check_numeric_storage(conn: sqlite3.Connection) -> None:
+    for table, key, integers, measures in (
+            ("dim_customers", "customer_key", ("customer_key", "customer_id"), ()),
+            ("dim_products", "product_key", ("product_key", "product_id"), ("base_price", "cost_price")),
+            ("fact_transactions", None, ("customer_key", "product_key", "date_key", "quantity"),
+             ("unit_price", "discount_pct", "total_amount"))):
+        columns = integers + measures
+        seen = set()
+        invalid = Counter()
+        for row in bounded_rows(conn, table, ", ".join(columns)):
+            for name, value in zip(columns, row):
+                if value is None:
+                    if name == key:
+                        invalid[f"NULL {key}"] += 1
+                elif not is_number(value) or (name in integers and as_int(value) is None):
+                    invalid[f"invalid numeric storage for {name}"] += 1
+                elif name == key:
+                    if value in seen:
+                        invalid[f"repeated {key}"] += 1
+                    seen.add(value)
+        if invalid:
+            raise Unsatisfied(f"{table} (rows per issue): {dict(invalid)}")
+
+
 def check_schema(conn: sqlite3.Connection, ref: Reference) -> str:
     tables = {row[0] for row in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+        "SELECT lower(name) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
     for table, columns in EXPECTED_TABLE_COLUMNS.items():
         if table not in tables:
             raise Unsatisfied(f"no table {table}")
-        have = {row[0] for row in conn.execute("SELECT name FROM pragma_table_info(?)", (table,))}
+        have = {row[0] for row in conn.execute(
+            "SELECT lower(name) FROM pragma_table_xinfo(?) WHERE hidden IN (0, 2, 3)", (table,))}
         if columns - have:
             raise Unsatisfied(f"{table} lacks {sorted(columns - have)}")
 
+    check_numeric_storage(conn)
     rows = conn.execute("""SELECT date_key, full_date, year, month, day, day_of_week, is_weekend, quarter
                            FROM dim_dates ORDER BY date_key LIMIT ?""", (CALENDAR_DAYS + 1,)).fetchall()
     if len(rows) != CALENDAR_DAYS:
@@ -428,7 +464,7 @@ def check_schema(conn: sqlite3.Connection, ref: Reference) -> str:
         name = DAY_NAMES[expected.weekday()]
         try:
             full_ok = isinstance(full, str) and parse_date_text(full) == expected
-            weekend_ok = int(weekend) == (1 if expected.weekday() >= 5 else 0)
+            weekend_ok = weekend == (1 if expected.weekday() >= 5 else 0)
         except (ValueError, TypeError, OverflowError):
             full_ok = weekend_ok = False
         if not (key == date_key(expected) and full_ok and weekend_ok
@@ -484,13 +520,15 @@ def check_row_counts(conn: sqlite3.Connection, ref: Reference) -> str:
 
 
 def check_quality(conn: sqlite3.Connection, ref: Reference) -> str:
+    fact_count = scalar(conn, "SELECT count(*) FROM fact_transactions")
+    if not fact_count:
+        raise Unsatisfied("no fact rows to assess")
     v11 = {
         "duplicate transaction_ids": scalar(
             conn, "SELECT count(*) - count(DISTINCT transaction_id) FROM fact_transactions"),
         "NULL quantities": scalar(conn, "SELECT count(*) FROM fact_transactions WHERE quantity IS NULL"),
         "NULL unit_prices": scalar(conn, "SELECT count(*) FROM fact_transactions WHERE unit_price IS NULL"),
-        "formula violations": scalar(conn, """SELECT count(*) FROM fact_transactions
-            WHERE abs(total_amount - (quantity * unit_price * (1 - discount_pct))) > 0.01"""),
+        "formula violations": scalar(conn, FORMULA_VIOLATIONS),
         "unresolved keys": scalar(conn, """SELECT count(*) FROM fact_transactions f
             LEFT JOIN dim_customers c ON c.customer_key = f.customer_key
             LEFT JOIN dim_products p ON p.product_key = f.product_key
@@ -522,7 +560,19 @@ def check_quality(conn: sqlite3.Connection, ref: Reference) -> str:
         detail = {name: n for name, n in wrong.items() if n}
         raise Unsatisfied(f"{unknown_ids} facts with a transaction_id not in the reference; "
                           f"facts differing from the reference: {detail}")
-    return "ok"
+    return f"ok: {fact_count}/{len(ref.facts)} reference facts supplied and matched"
+
+
+def consistent_ghost_names(names: list[tuple[int, str | None]]) -> bool:
+    if len({name for _, name in names}) <= 1:
+        return True
+    templates = set()
+    for customer_id, name in names:
+        parts = re.split(rf"(?<!\d)0*{customer_id}(?!\d)", name or "")
+        if len(parts) == 1:
+            return False
+        templates.add(tuple(parts))
+    return len(templates) == 1
 
 
 def check_standardization(conn: sqlite3.Connection, ref: Reference) -> str:
@@ -531,12 +581,10 @@ def check_standardization(conn: sqlite3.Connection, ref: Reference) -> str:
             OR segment NOT IN ('basic','premium','standard','unknown')"""),
         "invalid country codes": scalar(conn, """SELECT count(*) FROM dim_customers WHERE country_code IS NULL
             OR length(country_code) != 2 OR country_code NOT IN ('US','GB','CA','DE','XX')"""),
-        "is_active not 0/1": scalar(conn, "SELECT count(*) FROM dim_products WHERE is_active NOT IN (0, 1)"),
+        "is_active not 0/1": scalar(conn, INVALID_ACTIVITY),
         "non-canonical suppliers": scalar(conn, """SELECT count(*) FROM dim_products WHERE supplier IS NOT NULL
             AND supplier NOT IN ('Supplier A','Supplier B','Supplier C','Supplier D')"""),
     }
-    if any(v11.values()):
-        raise Unsatisfied(", ".join(f"{n} {name}" for name, n in v11.items() if n))
     customers, products = read_customers(conn), read_products(conn)
     wrong: Counter = Counter()
 
@@ -568,12 +616,15 @@ def check_standardization(conn: sqlite3.Connection, ref: Reference) -> str:
     empty = {row[3] for pid in ref.empty_category_ids for row in products.get(pid, ())}
     if len(empty) > 1:
         wrong["empty categories not all NULL or all one label"] += 1
-    for index, name in ((2, "name"), (3, "email")):
-        if len({row[index] for cid in ref.missing_ghost[name] for row in customers.get(cid, ())}) > 1:
-            wrong[f"ghost {name}s not all NULL or all one placeholder"] += 1
-    if wrong:
-        raise Unsatisfied(f"dimension values other than the reference's (rows per column): {dict(wrong)}")
-    return "ok"
+    names = [(cid, row[2]) for cid in ref.missing_ghost["name"] for row in customers.get(cid, ())]
+    if not consistent_ghost_names(names):
+        wrong["inconsistent ghost names"] += 1
+    if len({row[3] for cid in ref.missing_ghost["email"] for row in customers.get(cid, ())}) > 1:
+        wrong["inconsistent ghost emails"] += 1
+    domains = {name: count for name, count in v11.items() if count}
+    if domains or wrong:
+        raise Unsatisfied(f"domain violations: {domains}; dimension mismatches by field: {dict(wrong)}")
+    return f"ok: {len(ref.customers)} customer and {len(ref.products)} product IDs checked"
 
 
 def check_revenue(conn: sqlite3.Connection, ref: Reference) -> str:
@@ -610,8 +661,7 @@ def measure(conn: sqlite3.Connection) -> dict[str, Any]:
         "date_max": "SELECT max(date_key) FROM fact_transactions",
         "null_quantity": "SELECT count(*) FROM fact_transactions WHERE quantity IS NULL",
         "null_unit_price": "SELECT count(*) FROM fact_transactions WHERE unit_price IS NULL",
-        "formula_violations": """SELECT count(*) FROM fact_transactions
-            WHERE abs(total_amount - (quantity * unit_price * (1 - discount_pct))) > 0.01""",
+        "formula_violations": FORMULA_VIOLATIONS,
         "unresolved_fk": """SELECT count(*) FROM fact_transactions f
             LEFT JOIN dim_customers c ON c.customer_key = f.customer_key
             LEFT JOIN dim_products p ON p.product_key = f.product_key
@@ -625,7 +675,7 @@ def measure(conn: sqlite3.Connection) -> dict[str, Any]:
             OR length(country_code) != 2 OR country_code NOT IN ('US','GB','CA','DE','XX')""",
         "invalid_supplier_rows": """SELECT count(*) FROM dim_products WHERE supplier IS NOT NULL
             AND supplier NOT IN ('Supplier A','Supplier B','Supplier C','Supplier D')""",
-        "invalid_boolean_rows": "SELECT count(*) FROM dim_products WHERE is_active NOT IN (0, 1)",
+        "invalid_boolean_rows": INVALID_ACTIVITY,
         "null_category_rows": "SELECT count(*) FROM dim_products WHERE category IS NULL",
         "active_products": "SELECT count(*) FROM dim_products WHERE is_active = 1",
     }.items()}
@@ -745,13 +795,16 @@ def run(check, *args) -> tuple[bool, str]:
 def score_output_bundle(*, output_dir: Path, reference_db: Path) -> dict[str, Any]:
     ref = Reference(reference_db)
     raw: dict[str, bytes] = {}
+    file_errors = []
     for name in REQUIRED_FILES:
         try:
             raw[name] = read_regular(output_dir / name, MAX_BYTES[name])
         except Unsatisfied as reason:
-            return {"reward": 0.0, **dict.fromkeys(CRITERIA, 0), "reason": str(reason)}
+            file_errors.append(str(reason))
         except OSError as error:
-            return {"reward": 0.0, **dict.fromkeys(CRITERIA, 0), "reason": f"{name}: {error}"}
+            file_errors.append(f"{name}: {error}")
+    if "warehouse.db" not in raw:
+        return {"reward": 0.0, **dict.fromkeys(CRITERIA, 0), "reason": "; ".join(file_errors)}
 
     results: dict[str, tuple[bool, str]] = {}
     with tempfile.TemporaryDirectory(prefix="etl-verify-") as scratch:
@@ -771,6 +824,8 @@ def score_output_bundle(*, output_dir: Path, reference_db: Path) -> dict[str, An
                 results[name] = run(check, conn, ref) if conn is not None else (False, opened)
 
             def sidecars() -> str:
+                if file_errors:
+                    raise Unsatisfied("; ".join(file_errors))
                 if conn is None:
                     raise Unsatisfied(opened)
                 report = load_json(raw["data_quality_report.json"], "data_quality_report.json")
