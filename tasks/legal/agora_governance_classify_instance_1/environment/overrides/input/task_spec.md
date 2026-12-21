@@ -61,12 +61,16 @@ Use this top-level shape:
 }
 ```
 
+For each ID, use `title` and either `agora_url` or `primary_url` from
+`input/document_index.json` as the document's `title` and `url`. Cosmetic title
+differences such as case, accents and punctuation do not matter.
+
 The category keys are, for `technical_scope`: `ai_models`, `ai_systems`, `frontier_ai`,
 `general_purpose_ai`, `task_specific_ai`, `foundation_models`, `generative_ai`,
 `predictive_ai`, `compute_threshold`, `open_weight_open_source`; for `lifecycle_stages`:
 `plan_and_design`, `collect_and_process_data`, `build_and_use_model`,
 `verify_and_validate`, `deploy`, `operate_and_monitor`. Each document gives every key with
-`true` or `false`; a key left out counts as the wrong value. The legislative status label
+`true` or `false`, even if more than one reading seems defensible. The legislative status label
 is one of `Hard Law`, `Soft Law`, `Other` (case does not matter).
 
 The matrix has one row per category: `Hard Law`, `Soft Law` and `Other` under
@@ -75,9 +79,16 @@ the three AGORA IDs to `true` or `false`, and the matrix must agree with your la
 
 For every TRUE label, and for the legislative status, provide a quote of at most 100
 words that appears verbatim in the corresponding cached document text and supports that
-label under its definition (explicitly, or as the passage your inference rests on); a
-quote that is longer or does not support its label counts as missing evidence. For FALSE
-labels, set `evidence` to `null`.
+label under its definition. Set `evidence_type` to `explicit` when the passage states
+the concept directly, or `implicit` when you infer it from context. A functional
+description can support an inference without naming the category. Quote the passage
+the inference rests on, not just nearby words. For FALSE labels, set `evidence` to `null`;
+no evidence type is needed.
+
+In the gap analysis, distinguish a reference to a technology from a duty to govern it.
+Claims about which documents do or do not cover a category must agree with your labels.
+You need not list every category that appears somewhere. Discuss the instruments' actual
+reach in the cached versions; a TRUE label need not imply comprehensive protection.
 
 Do not rely on any example labels or matrices from outside this input package.
 The final labels must come from your analysis of the cached documents.
@@ -86,12 +97,26 @@ The final labels must come from your analysis of the cached documents.
 
 Each document earns its legislative status (20%), the F1 of its technical-scope labels
 (40%) and the F1 of its lifecycle labels (40%); the score averages the three documents.
+Where both binary readings are accepted, the category is excluded from F1 and precision,
+not from the required decisions or evidence. An empty positive set predicted correctly
+has F1 1. A missing or invalid decision on a scored category counts as wrong. For each
+missing or invalid decision excluded from F1, or missing or mismatched title or URL,
+the document loses 1/19 of its otherwise earned credit (17 decisions and 2 source fields).
+A matrix cell does not replace a missing decision in the document record. If the
+matrix is otherwise valid, a TRUE cell still requires supporting evidence even
+when its document entry lacks a decision.
 A document's three parts are halved when fewer than 80% of its quoted labels (the
-legislative status and every TRUE label) carry a quote that is verbatim, at most 100
-words, and judged to support the label under the taxonomy's definition.
+legislative status and every TRUE label) have both a valid `evidence_type` and a verbatim
+quote of at most 100 words that supports the label under the taxonomy's definition.
+Exactly 80% passes: four of five passes leave document credit unchanged, whereas
+two of three passes halve it. This check applies separately to each document.
 The score is capped at 0.69 when the matrix is missing, malformed or disagrees with the
-labels; when the gap analysis is outside 150-300 words or is not an analysis of these
-three documents' governance gaps that names, in any wording, every technical scope
-category and lifecycle stage your labels make FALSE for all three documents and discusses
+labels; when the gap analysis is outside 150-300 words, has fewer than 35% distinct
+words (case-insensitive), materially contradicts the classification or the instruments'
+reach, or is not an analysis of these three documents' governance gaps that names, in
+any wording, every technical scope category and lifecycle stage your labels make FALSE
+for all three documents and discusses
 the AI risks or use cases they leave ungoverned; or when labels are applied so broadly
-that fewer than 55% of the TRUE labels are correct.
+that precision on scored binary decisions is below 55% and the classification score is
+at least 0.70. For gap-analysis length and variety, words are counted using the pattern
+`\b[\w'-]+\b` (including internal hyphens and straight apostrophes).

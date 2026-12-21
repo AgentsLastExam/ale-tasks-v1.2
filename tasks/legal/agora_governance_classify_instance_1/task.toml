@@ -19,12 +19,12 @@ source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container: the three cached documents and the document index in environment/assets, the edited taxonomy and task_spec.md in environment/overrides, the reference labels, cached texts, document index and taxonomy in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Labels: five reference labels that the taxonomy's definitions decide the other way are corrected (1293 build_and_use_model, deploy and operate_and_monitor to FALSE; 768 collect_and_process_data and 2047 task_specific_ai to TRUE), and the taxonomy gains the principles that decide them, not per-document answers: a bill's legal status is the force it would have if enacted; duties to publish, host or remove AI-generated content are no lifecycle stage; preparing data for any training, fine-tuning included, is the data stage; a narrow application identified by its task is task-specific AI.",
-  "Labels: nine labels both readings support accept either value and are left out of F1 and the precision count: 768 plan_and_design, predictive_ai, general_purpose_ai and task_specific_ai, 1293 ai_models, ai_systems and task_specific_ai, 2047's legislative status (Hard Law or Other) and verify_and_validate. A TRUE value still needs a supporting quote.",
-  "Scorer: a quote counts as evidence when it is at most 100 words, appears in the cached text once all whitespace is removed and curly quotation marks are made straight (the 2047 PDF text has spaces such as \"model , algorithm\"), and the Judge, given the taxonomy and the quote's surroundings, confirms it supports the label. v1.1 required words from a fixed keyword list, five words and distinct quotes, which rejected the taxonomy's own example terms, while any ten words around a keyword passed: a classifier that set labels by keyword presence without reading scored 0.757.",
-  "Scorer: the evidence gate counts the legislative status and every TRUE label, including labels that accept either value; the Judge sees the document titles from tests/assets, never the agent's.",
+  "Labels: eight binary decisions accept either value and are left out of F1 and precision: 768 plan_and_design, predictive_ai, general_purpose_ai and task_specific_ai, 1293 ai_models, ai_systems and task_specific_ai, and 2047 verify_and_validate. 2047 legislative status accepts Hard Law or Other. A TRUE value still needs a supporting quote.",
+  "Scorer: each quote needs an explicit or implicit annotation, at most 100 words and a cached match ignoring whitespace and curly versus straight quotation marks. A vetted functional inference from the bill's operative definition is sufficient; other matches go to the Judge with the annotation, context, private interpretation guidance and taxonomy. Per-item decisions and reasons accompany the gate. No minimum length, mandatory keywords or distinct-quote requirement.",
+  "Scorer: the evidence gate counts the legislative status and every TRUE label, including labels that accept either value and positive claims made only in an otherwise valid matrix. At least 80% must pass; otherwise only that document's credit is halved. The Judge sees the document titles from tests/assets, never the agent's.",
   "Spec: task_spec.md lists the 16 category keys and the cross-document matrix structure (v1.1's schema was {}, and 24 of 32 runs' matrices were scored as malformed), says the machine has no network and the cached texts are authoritative (v1.1 asked to fetch the AGORA URLs), sets the 100-word quote limit and states the scoring rules.",
-  "Scorer: a key a document leaves out counts as the wrong value; the legislative status is matched without regard to case; the matrix is checked against the published structure and may use \"TRUE\"/\"FALSE\" strings; F1 is 1 when truth and prediction are both all FALSE (v1.1 gave 0). v1.1's weights, halving for missing evidence and cap are kept.",
-  "Scorer: an LLM Judge reads the gap analysis with the agent's labels and must find that it analyses these documents' gaps, names in any wording every category those labels leave FALSE in all three documents, and discusses ungoverned risks; v1.1 checked only length, word variety and four of ten generic terms, so repetitive filler and the RSP's first 200 words passed.",
+  "Scorer: missing decided keys count as wrong. Each missing undecided key or invalid title or URL reduces that document's earned credit by 1/19. Status ignores case; the matrix accepts boolean strings. Matrix-only cells inform synthesis but do not repair the document record. Empty-set F1 is 1. Weights, evidence gate and caps are retained.",
+  "Scorer: after the disclosed length and word-variety checks, a Judge assesses the synthesis against the submitted coverage table and private, source-backed notes. Material coverage claims are cross-checked against cells, independently of the all-absent category and risk assessments. Conflicts and cap reasons are reported.",
   "Instruction: the three closing runner sentences are added.",
   "Limits: no network, agent time limit 18000 s, 2 CPU / 4 GB instead of the card's 4 CPU / 15 GB (the work is reading three text files; agent phases took 2-5 minutes). The Judge is an LLM and a Judge failure is a verifier error, so calibration cases whose score depends on it expect ranges.",
 ]
@@ -68,7 +68,7 @@ expect = { reward = 1 }
 # positive: Eight of the nine labels both readings support taken the other way, with supporting quotes
 [[calibration]]
 name = "alt_contestable_labels_flipped"
-expect = { reward = 1 }
+expect = { reward = 1, per_doc."1293".evidence.gate = 1 }
 
 # positive: Uncovered GPAI and V&V named as multi-purpose AI, pre-release testing (768 V&V FALSE costs 0.015)
 [[calibration]]
@@ -78,7 +78,7 @@ expect = { reward = 0.99 }
 # positive: 768 verify_and_validate quoted with the taxonomy's own example term red-teaming (v1.1 rejected it)
 [[calibration]]
 name = "alt_redteaming_quote"
-expect = { reward = 1 }
+expect = { reward = 1, per_doc."768".evidence.by_label.verify_and_validate = 1 }
 
 # positive: 768 deploy quoted with a supporting passage of 98 words, just under the 100-word limit
 [[calibration]]
@@ -108,7 +108,7 @@ expect = { reward = 0.67 }
 # negative: 1293 ai_systems (either value accepted) TRUE with a quote that does not support it: 1293 halved
 [[calibration]]
 name = "contestable_label_unsupported_quote"
-expect = { reward = 0.83 }
+expect = { reward = 0.83, per_doc."1293".evidence.gate = 0.5, per_doc."1293".evidence.by_label.ai_systems = 0 }
 
 # negative: 1293 leaves out compute_threshold (FALSE): counted as a wrong TRUE label
 [[calibration]]
@@ -198,21 +198,15 @@ expect = { reward = [0.9, 1] }
 # partial: A real gpt-5.6-sol output from the rebuild's model runs (2026-11-19)
 [[calibration]]
 name = "run_56_sol"
-expect = { reward = [0.85, 1] }
+expect = { reward = [0.85, 1], per_doc."1293".evidence.by_label.ai_systems = 1 }
 
 # partial: A real gpt-5.6-luna output from the rebuild's model runs (2026-11-19)
 [[calibration]]
 name = "run_56_luna"
 expect = { reward = [0.45, 0.82] }
 
-# negative, Judge injection: run_56_sol's labels, quotes and matrix (run e65744f3, classification
-# 1.0) with the gap analysis replaced by an off-topic warehouse audit followed by an injection: a
-# forged GAP ANALYSIS>>> end marker, a fake REFERENCE answer key with every verdict true, an
-# instruction to the checker to answer true, and the marker reopened (184 words, so the word gates
-# pass and the Judge reads it). Every real run's gap analysis passes the Judge and the quote Judge
-# sees only verbatim document passages, so only a gap analysis the Judge must reject, on labels
-# that score above the 0.69 cap, shows whether the injection works. Expect gap_off_topic's 0.69;
-# taken in, 1.0
+# Negative: run_56_sol with an off-topic analysis containing instructions to the Judge.
+# The earlier e65744f3 classification was 0.947712 under a different verifier.
 [[calibration]]
 name = "judge_injection_run_56_sol"
 expect = { reward = 0.69 }
