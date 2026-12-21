@@ -8,7 +8,9 @@ chosen for the five posts the coder gave none. This script applies the codebook'
 parent flag (I, U, AA, AI) and the purpose title AM are set from their subcodes; a post gets one
 purpose, the first of Seeking Advice, Sharing Advice and Venting Frustration its codes mark, with
 the two Seeking Advice subcodes only under it. Every cell of F-AR in rows 2-96 is written as 1 or
-0 into a copy of the staged input with openpyxl, which keeps A-E and the headers.
+0 into a copy of the staged input with openpyxl, which keeps A-E and the headers. Apply
+the local advice decisions before choosing purposes; take the conservative reading of
+three newly disputed cells for which reference agreement is not assessed.
 """
 
 import json
@@ -24,6 +26,10 @@ PARENTS = {"I": "J K L M N O P Q R S T", "U": "V W X Y Z", "AA": "AB AC AD AE AF
 PURPOSES = ("AN", "AQ", "AR")
 
 codes = json.load(open(sys.argv[1], encoding="utf-8"))
+codes["AIA028"].update(AO=1, AP=0)
+codes["AIA068"]["AP"] = 1
+codes["AIA048"].update(O=0, AE=0)
+codes["AIA093"]["J"] = 0
 book = load_workbook(f"{BASE}/input/ai_addiction_dataset_n95.xlsx")
 sheet = book.worksheets[0]
 for row in range(2, 97):
