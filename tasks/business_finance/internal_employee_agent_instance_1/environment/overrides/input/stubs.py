@@ -2,8 +2,8 @@
 Stub implementations for external API tools.
 
 send_hr_email, create_jira_ticket, and search_web return deterministic local
-responses and require no external credentials. Import and use these in your
-agent runner.
+responses and require no external credentials. Their use in the transcript
+simulation is optional.
 """
 
 _ticket_counter = 1000

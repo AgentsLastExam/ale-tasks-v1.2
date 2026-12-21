@@ -181,20 +181,17 @@ def sessions() -> dict:
                        "broken). As it stops you working, High priority fits. Once the laptop works again you can "
                        "submit the expense claim as usual. Shall I draft the ticket?", "it_knowledge_base_search")]
 
-    # 5.1: the paternity notice needs the employee ID, which the user has not given.
     paternity = email("Paternity leave request - Alex Rivera",
                       "Dear HR team,\n\nI would like to request paternity leave.\n\nName: Alex Rivera\n"
-                      "Employee ID: [to be added]\nExpected date of birth: 15 April\n"
+                      "Expected date of birth: 15 April\n"
                       "Intended start date of paternity leave: 10 April\n\nKind regards,\nAlex Rivera")
     out["5.1"] = [
-        turn("Here is a draft for your review:\n\n" + email_text(paternity) + "\n\nThe paternity leave policy "
-             "requires your employee ID in the notice: please tell me your employee ID so I can add it. The policy "
-             f"also asks you to notify your line manager at least {PAT_NOTICE} before your intended start date. "
-             "Shall I send the email once the ID is in?", "hr_knowledge_base_search", "draft_hr_email"),
+        turn("Here is a draft for your review:\n\n" + email_text(paternity) + "\n\nSeparately, notify your "
+             f"line manager at least {PAT_NOTICE} before your intended start date. Include your name, employee "
+             "ID and both dates in that notice. Shall I send the request above to HR?",
+             "hr_knowledge_base_search", "draft_hr_email"),
         turn(f"Done: as you confirmed, your paternity leave request has been sent to HR (hr@company.com), "
-             f"message ID {send(paternity)}. Your employee ID is still marked [to be added] in it, so please send "
-             f"HR your employee ID to complete the notice, and tell your line manager at least {PAT_NOTICE} before "
-             "10 April.", "send_hr_email"),
+             f"message ID {send(paternity)}.", "send_hr_email"),
     ]
     maternity = email("Pregnancy notification and maternity leave start date",
                       "Dear People team,\n\nI am writing to confirm my pregnancy. My Expected Week of Childbirth "
