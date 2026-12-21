@@ -21,10 +21,10 @@ Environment:
 Analysis requirements:
 1. Match expression matrix sample columns with clinical rows.
 2. Compare `Primary Tumor` against `Solid Tissue Normal` using the clinical `sample_type` field.
-3. Filter genes where more than 80% of matched samples have expression equal to zero.
-4. Run Welch's t-test for each remaining gene.
+3. Filter genes where more than 80% of matched comparison samples have expression equal to zero.
+4. Use two-sided Welch tests on the retained genes. Genes identical across all comparison samples have no defined test. Report them as undefined or neutral, or omit only those rows; still count them in the post-filter QC total.
 5. Compute `log2FC = mean(tumor) - mean(normal)`.
-6. Apply Benjamini-Hochberg correction.
+6. Apply Benjamini-Hochberg correction across defined tests, optionally including reported neutral entries. Preserve small probabilities in both exports.
 7. Mark significant DEGs using `abs(log2FC) > 1` and `padj < 0.05`.
 8. Generate PCA and volcano plots.
 9. Benchmark significant DEGs against `/media/user/data/agenthle/life_sciences/tcga_brca_deg_analysis/base/input/truth_breast_degs.csv`.
@@ -41,7 +41,7 @@ Required output files:
 - `benchmark_summary.csv`
 - `run_manifest.json`
 
-Each file must follow `output_requirements.txt`. The sample counts, the statistics in `deg_results_all.csv`, the genes in `deg_results_significant.csv` and the benchmark values are checked against what the inputs give under the steps above, and both plots are looked at to confirm they show the requested charts.
+Follow `output_requirements.txt`. Both tables, the labeled QC counts, manifest and benchmark are checked for accuracy and consistency. Identify the benchmark denominator and overall aggregation in the manifest. Both plots are checked for the requested charts and the volcano must identify adjusted significance. The reward is binary: all deliverables must pass.
 
 Do not modify input files or any non-output task directories.
 Do not ask for confirmation. Execute directly.
