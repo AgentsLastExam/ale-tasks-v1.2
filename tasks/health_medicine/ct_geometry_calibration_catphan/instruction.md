@@ -37,6 +37,9 @@ matches the reference image.
 - `/media/user/data/agenthle/health_medicine/ct_geometry_calibration_catphan/instance_1/output/geometry_calibrated.json` — calibrated parameters
 - `/media/user/data/agenthle/health_medicine/ct_geometry_calibration_catphan/instance_1/output/reconstructed_calibrated.npy` — final reconstruction
 
+Each file may be at most 16 MiB (16,777,216 bytes). Write the JSON as UTF-8 and the image
+as a single `.npy` array of finite real numbers (integer or floating-point, no pickle).
+
 ## Geometry File Format
 
 `geometry_calibrated.json` is a JSON object. These keys (case-sensitive) are read and must hold
@@ -46,15 +49,21 @@ not applied.
 
 | Key | Meaning | If absent |
 |---|---|---|
-| `SAD` | source-to-rotation-axis distance in mm (LEAP's `sod`); `0 < SAD < SDD` | required |
+| `SAD` | source-to-rotation-axis distance in mm (LEAP's `sod`); `0 < SAD < SDD <= 100000` | required |
 | `SDD` | source-to-detector distance in mm (LEAP's `sdd`) | required |
-| `DU` | detector column pitch in mm (LEAP's `pixelWidth`) | `1.0` |
+| `DU` | detector column pitch in mm (LEAP's `pixelWidth`); `0 < DU <= 100` | `1.0` |
 | `offset` | detector offset in mm, as in `reconstruct.py`: `centerCol = 0.5*(1024-1) + offset/DU` | `0.0` |
 | `centerCol` | LEAP's `centerCol` directly, instead of `offset`; if both are given they must agree to within 1e-6 | from `offset` |
 | `tau` | LEAP's center-of-rotation offset `tau` in mm | `0.0` |
 | `offsetX`, `offsetY` | LEAP's volume offsets in mm (`set_volume`) | `0.0` |
-| `views` | the sinogram rows to reconstruct from: distinct row indices 0–359, in the order used | all 360 rows in order |
+| `views` | a list of 2–360 distinct integer row indices from 0–359, in the order used | all 360 rows in order (also if `null`) |
 | `angles` | the projection angles in degrees (LEAP's `phis`) of the views used, replacing `reconstruct.py`'s: either a list with one number per view, or an object `{"start": a, "step": d, "count": n}` meaning `a + k*d` for `k = 0, ..., n-1`, computed in float64 | `reconstruct.py`'s angles of those rows: row `i` at `-i` degrees |
+
+The effective `centerCol`, whether supplied or derived, must be within ±100000 columns.
+Each of `tau`, `offsetX` and `offsetY` must be within ±10000 mm. For regular angles, `count`
+must be an integer equal to the number of selected views. Each angle, listed or computed,
+must be within ±100000 degrees before conversion to float32. These are inclusive format
+limits, not suggested search ranges. LEAP must accept the geometry and return a finite reconstruction.
 
 Everything else is fixed as in `reconstruct.py`: a flat detector of 1024 columns with row pitch
 0.8 mm and `centerRow` 0, and a 512x512x1 volume of 0.8 mm voxels. For example, the nominal
@@ -83,6 +92,14 @@ The task is complete when both hold:
    from the evaluator's reconstruction is at most 2e-4. Write the parameters at the precision
    you reconstructed with (Python's `json.dump` keeps floats exact); rounded parameters give a
    different reconstruction.
+
+Reward is 1 if both conditions hold and 0 otherwise. The evaluator reports the replay's
+SSIM, MSE and largest absolute pixel error against the reference, separately from the
+submitted array's largest absolute difference from the replay. For each threshold, a
+nonnegative reported margin means it was met. The replay's largest error against the
+reference is diagnostic only. The 2e-4 tolerance checks numerical agreement
+with the replay, not how the array was produced. An exact match to the reference neither
+waives the two conditions nor disqualifies a reconstruction.
 
 ## Software
 - `python` is Python 3.12 with LEAP 1.26 (CPU build: `leaptorch`, `leapctype`), PyTorch 2.11.0 (CPU), NumPy, SciPy, scikit-image, imageio, Pillow and Matplotlib installed; g++ and binutils are available.
