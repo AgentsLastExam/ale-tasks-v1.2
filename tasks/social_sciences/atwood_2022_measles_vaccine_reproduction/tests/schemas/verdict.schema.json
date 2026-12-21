@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "verdict.json",
+  "type": "object",
+  "required": ["task_id", "matched", "total", "match_rate", "verdict"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "matched": {"type": "integer", "minimum": 0},
+    "total": {"type": "integer", "minimum": 0},
+    "match_rate": {"type": "number", "minimum": 0, "maximum": 1},
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "fully_reproducible",
+        "largely_reproducible",
+        "partially_reproducible",
+        "not_reproducible"
+      ]
+    },
+    "justification": {"type": ["string", "null"]}
+  }
+}

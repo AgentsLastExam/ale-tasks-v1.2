@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "code_coefficients.json",
+  "type": "object",
+  "required": ["task_id", "coefficients"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "coefficients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["outcome", "code_estimate", "source_file"],
+        "properties": {
+          "outcome": {"type": "string"},
+          "code_estimate": {"type": "number"},
+          "code_se": {"type": ["number", "null"]},
+          "source_file": {"type": "string"},
+          "source_line": {"type": ["integer", "null"]},
+          "notes": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}
