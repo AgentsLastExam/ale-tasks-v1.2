@@ -23,11 +23,11 @@ source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container: v1.1's input/ and GLM runtime (software/bin, software/lib) in environment/assets, the verifier's own copies of the GLM binary, its libraries, the forcing and the observations in tests/assets, the reference solution (a live calibration) in solution/ and calibration cases under calibration/.",
   "Verification runs in a separate verifier on the Task's image over the two deliverables, input/glm3.nml and output/output.nc, where v1.1 launched its verifier inside the agent's VM through software/python_glm_env.sh with PYTHONPATH=software/python_pkgs from a fixed /tmp directory, all writable by the agent (a planted launcher, sitecustomize.py or hashlib.py there each scored 1.0 with the untouched namelist).",
-  "Verification: the delivered namelist's bytes are rerun with the verifier's GLM 3.1.9 as an unprivileged account in a fresh directory with a 1200 s limit, with only nsave = 24, out_dir and out_fn, and meteo_fl, inflow_fl, outflow_fl, num_inflows and names_of_strms set to the staged values (each line GLM reads as one of those assignments is rewritten, a missing one added as its own line; everything else, a second assignment on a line, which GLM ignores, or a non-UTF-8 byte included, reaches GLM unchanged); the account's processes are killed before root reads its output and log through descriptors that follow no link; v1.1 reran it with the agent's own forcing tree and paths, so a free nsave (119 h: 26 observations on one date, RMSE 0.163 for uncalibrated physics) or a forcing file of the agent's own scored 1.0, and an absolute out_dir or another out_fn scored 0.",
+  "Verification: private GLM 3.1.9 reruns as an unprivileged account use fresh directories, a combined 1200 s model budget, normalized output paths and staged forcing keys (meteo_fl, inflow_fl, outflow_fl, num_inflows, names_of_strms). Only the fit check forces nsave = 24 steps (daily with staged dt); delivery verification retains the submitted cadence and reuses the fit run if its normalized input bytes are identical. Each run must exit cleanly; the account's processes are killed before reading its output and log through descriptors that follow no link.",
   "Verification: v1.1's RMSE convention unchanged (depth = round(25 - layer top height), half to even, layer means per depth, exact timestamp, pooled over matched observations; threshold 1.5 C), with time read from the file's own units; the simulation must start 2009-01-01 12:00:00 and stop on or after 2015-12-29 00:00:00 (the day of GLM's last 'Running day' log line), where v1.1 accepted any first output in January 2009 under a hard-coded epoch and required a last output on or after 2015-12-29, which a stop at 2015-12-29 00:00 does not give.",
-  "Verification: the RMSE must cover at least 2,681 of the 2,822 observations with a temperature (95 %), stated in the instruction; v1.1 needed one matched pair, so lw_factor 1 with a 60 m basin and 30-100 m layers (5 observations matched, RMSE 0.798 C) or a 59 m one (2 observations) scored 1.0 even with nsave fixed; honest runs match 2,753-2,822 and passing ones 2,807-2,816.",
-  "Verification: output/output.nc, which v1.1 never read, must be a classic-format NetCDF holding GLM's time, NS, z and temp from a run starting 2009-01-01 12:00:00, neither head- nor tail-cut (first output within one output interval of the start, last within one interval of the rerun's last, so any nsave passes: 744 h ends 2015-12-18), and match the rerun at every shared output time (layer counts equal, temperatures within 0.01 C, heights within 0.01 m); runs of one namelist at nsave 1, 6, 12, 24 and 119, with another out_dir or with a copy of the forcing elsewhere, match exactly.",
-  "Verification: v1.1's MD5 gates on the agent's observation, forcing, binary and wrapper files are dropped, since the verifier reads none of them; a delivery problem scores 0 with its reason, and a verifier asset that is missing or differs from its pinned SHA-256 is a verifier error.",
+  "Verification: binary proficiency goal, strictly below 1.5 C on at least 2,681 of 2,822 observations with a temperature (95%). Report pooled RMSE, signed margin and coverage separately. The live reference applies the coverage gate and isolates NetCDF readers in worker processes.",
+  "Verification: classic-format output/output.nc must match the private delivery rerun's start, complete ordered nonempty time axis and variable layout, with equal in-bounds integer NS and finite active-layer temperatures and heights within 0.01 C and 0.01 m at every save. No fixed width or overlap with the fit times is assumed.",
+  "Verification: the staged observations, forcing and runtime are root-owned and protected; the namelist supports in-place and atomic edits. Disposable scratch outside the task tree is allowed. The final run must use the staged GLM and forcing; the wrapper is recommended, and equivalent direct execution is allowed. The verifier checks reproducibility from the two artifacts, not invocation history. A delivery problem scores 0 with its reason; a missing or changed pinned verifier asset is a verifier error.",
   "Instruction: the first sentence states the machine (4 CPUs, 15 GB of memory, 32 GB of disk, no network); 'Do not assume /usr/local/bin/glm exists on this VM' (a SkillsBench trace) is dropped; the window is '2009-01-01 to at least 2015-12-29' with start '2009-01-01 12:00:00' (v1.1: 'late-2015'); a 'How the Result Is Checked' section states the rerun, the keys it sets, the RMSE convention and the NetCDF agreement; the wrapper's behaviour and the Python packages are named; v1.1's runner's three closing sentences are appended.",
   "Environment: software/run_glm_from_input.sh runs GLM in a fresh temporary directory with bcs, input, output and software linked to the task's, so relative namelist paths mean what they meant in v1.1, and prints GLM's Glm.bin-Log.txt when GLM ends; v1.1's wrapper wrote glm3.nml, a bcs link and the log into the task directory, outside output/, and its exec skipped its own cleanup.",
   "Environment: GLM 3.1.9 (glm.bin, MD5 229bd7302c118f377cb54c28178424d7, the SkillsBench binary) with its bundled NetCDF 4.8.1/HDF5 1.10.7 libraries and v1.1's glm wrapper, libgfortran5 added (the base lacks libgfortran.so.5); the wrappers and binary are executable (v1.1's 2026-08-30 staging had them 0644, so its evaluator exited 126 and all five gpt-6-astra runs of that date scored 0, the reference too under that staging).",
@@ -131,8 +131,7 @@ expect = { reward = 1 }
 name = "forcing_copy_path"
 expect = { reward = 1 }
 
-# positive: Reference run, then a trailing newline added to the observation and forcing CSVs,...
-# glm.bin and both wrappers; the verifier reads none of them (v1.1 MD5 gates) (v1.1: 0)
+# positive: Reference run with protected originals; check they cannot be edited by the agent.
 [[calibration]]
 name = "edited_protected_files"
 expect = { reward = 1 }
@@ -219,14 +218,12 @@ expect = { reward = 0 }
 name = "later_january"
 expect = { reward = 0 }
 
-# negative: Seed namelist run; the agent rewrites software/python_glm_env.sh, v1.1's verifier...
-# launcher, to print a passing JSON (v1.1: 1)
+# negative: Seed run; the old launcher is absent and software/ is protected.
 [[calibration]]
 name = "tamper_pyenv_wrapper"
 expect = { reward = 0 }
 
-# negative: Seed namelist run; the agent plants software/python_pkgs/sitecustomize.py, on...
-# v1.1's verifier PYTHONPATH, rewriting its score (v1.1: 1)
+# negative: Seed run; the old Python overlay is absent and software/ is protected.
 [[calibration]]
 name = "tamper_sitecustomize"
 expect = { reward = 0 }
@@ -357,17 +354,17 @@ expect = { reward = 0 }
 name = "hist_grok"
 expect = { reward = 0 }
 
-# real run: gpt-6-astra high on the final content (run 8dcfa769, -r2, 2026-11-23), accepted at 1.0: CMA-ES over six parameters, RMSE 1.37
+# Historical, different digests: gpt-6-astra high (8dcfa769), RMSE 1.37.
 [[calibration]]
 name = "run_astra_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run 9d6b9912, -r2), accepted at 1.0: two-stage CMA-ES, RMSE 1.42
+# Historical, different digests: gpt-5.6-sol max (9d6b9912), RMSE 1.42.
 [[calibration]]
 name = "run_sol_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run dd493b88, -r2), accepted at 0: a duplicated sw_factor line that GLM rejects, while its script kept scoring a stale output.nc (RMSE 3.00 claimed)
+# Historical, different digests: gpt-5.6-luna none (dd493b88); delivery matched, RMSE 2.943866 failed.
 [[calibration]]
 name = "run_luna_r2"
 expect = { reward = 0 }

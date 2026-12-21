@@ -5,6 +5,14 @@
 # build), reproducing v1.1's baseline RMSE 8.299831 by the scoring convention.
 set -euo pipefail
 BASE=$1
+test -w "$BASE/input/glm3.nml"
+test -O "$BASE/input/glm3.nml"
+test -w "$BASE/input"
+test -k "$BASE/input"
+test -w "$BASE/output"
+for protected in "$BASE" "$BASE/input/field_temp_oxy.csv" "$BASE/input/bcs" "$BASE/software"; do
+  test ! -w "$protected"
+done
 python - <<'PY'
 import cftime, cma, matplotlib, netCDF4, numpy, pandas, scipy
 print("numpy", numpy.__version__, "pandas", pandas.__version__, "scipy", scipy.__version__,
