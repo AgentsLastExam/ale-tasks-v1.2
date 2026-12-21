@@ -31,6 +31,7 @@ starter_project/
 # 2. Inspect reports
 ls flow/reports/sky130hd/ibex/base/
 less flow/reports/sky130hd/ibex/base/6_finish.rpt      # final timing and power
+less flow/logs/sky130hd/ibex/base/6_report.json
 cat  flow/reports/sky130hd/ibex/base/6_drc_count.rpt   # KLayout DRC violation count
 less flow/logs/sky130hd/ibex/base/6_lvs.log            # KLayout LVS verdict
 
@@ -39,7 +40,7 @@ less flow/logs/sky130hd/ibex/base/6_lvs.log            # KLayout LVS verdict
 ./run_flow.sh run
 ```
 
-Each successful `./run_flow.sh run` that reaches signoff and writes a matching `pass<N>.stamp` counts as one **flow pass** against the 12-pass budget.
+Use `6_report.json` for worst slack, TNS and violation counts, not rounded text or the first reported path. Nominal DRC or LVS failure (including missing results) caps the reward at 0.50.
 
 ## Edit allowlist
 
@@ -66,7 +67,7 @@ A `config.mk` with any other line (an unlisted variable, `include`, `override`, 
 
 ## Flow-pass counting
 
-The run wrapper (`run_flow.sh run`) snapshots the current `config.mk` to `flow/logs/sky130hd/ibex/base/config.mk.pass<N>` BEFORE invoking `make run`, and writes a `pass<N>.stamp` file (UTC timestamp) AFTER a successful `make run` completes. The evaluator counts *stamps* — so only full `make` → GDSII invocations that actually reached signoff count against your 12-pass budget. Partial stages (`make floorplan`, `make place`, etc.) are for interactive debugging and do not consume your budget because they do not emit a stamp. A `config.mk.pass<N>` snapshot without a matching `pass<N>.stamp` is ignored (and flagged in the score detail).
+`./run_flow.sh run` snapshots `config.mk` to `flow/logs/sky130hd/ibex/base/config.mk.pass<N>` and writes `pass<N>.stamp` (UTC time and final metrics) on success. Retain 1–12 reproducible pairs, including alternatives used in the comparison. The budget counts the handoff, not local invocations. Keep scratch copies under `output/workspace/` and respect the same frozen files there. See `SPEC.md` for report checks, numbering and final selection.
 
 ## Common ORFS variables you'll probably want to tune
 
@@ -89,11 +90,11 @@ ORFS flow-variable reference (local copy):
 
 ## Final submission handoff
 
-After your final full flow pass, copy the required deliverables into the task root `output/` directory:
+Copy your selected design, journal and retained pairs into the task root `output/` directory:
 
 - `output/config.mk`
 - `output/JOURNAL.md`
-- `output/flow/logs/sky130hd/ibex/base/config.mk.pass*` (if any completed pass exists)
-- `output/flow/logs/sky130hd/ibex/base/pass*.stamp` (if any completed pass exists)
+- `output/flow/logs/sky130hd/ibex/base/config.mk.pass*`
+- `output/flow/logs/sky130hd/ibex/base/pass*.stamp`
 
 You do not need to copy `flow/results/` or `flow/reports/` into the final submission.

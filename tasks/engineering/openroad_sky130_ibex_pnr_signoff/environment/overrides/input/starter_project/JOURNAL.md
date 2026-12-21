@@ -1,6 +1,6 @@
 # Tuning Journal
 
-One section per completed full flow pass (one with a `pass<N>.stamp`), numbered in order: `## Pass 1` is your first completed pass. The evaluator parses this file and cross-checks your `before → after` deltas against the per-pass `config.mk` snapshots stored in `flow/logs/sky130hd/ibex/base/config.mk.pass<N>` (the `run_flow.sh` wrapper snapshots `config.mk` at the start of every pass): each section records the changes from the previous completed pass (from the starter `config.mk` for Pass 1). Numbering every snapshot, stamped or not, is also accepted.
+Use one section per retained snapshot/report pair (1–12). Pass 1 compares against the starter, later passes against the preceding retained settings. Include the alternatives used to justify your choice. See `SPEC.md` for equivalent numbering and measurement formats.
 
 ## Required schema per section
 
@@ -9,10 +9,11 @@ One section per completed full flow pass (one with a `pass<N>.stamp`), numbered 
 - **Observation**: <report file(s) + metric values>
 - **Hypothesis**: <physical-design effect>
 - **Change**: <VARIABLE>: <before> → <after>  (one line per variable; `unset` or the default for a variable not set before)
-- **Result**: <gate(s) that moved + metric value(s) after re-run>
+- **Result**: <current values from the stamp, e.g. power_mw=<number> setup_wns_ns=<number>>
+- **Comparison**: <interpret the change from the prior pass or starter>
 ```
 
-Leave sections you didn't run empty. Do not fabricate observations.
+Leave unused sections empty. Document retained repeats. Do not fabricate observations. You may select any retained configuration or add `## Untested final from Pass N` with the deltas and a separate line explaining your rationale.
 
 ---
 
@@ -35,8 +36,6 @@ Leave sections you didn't run empty. Do not fabricate observations.
 ## Pass 7
 
 ## Pass 8
-
-_(At most 12 completed full flow passes are allowed.)_
 
 ## Pass 9
 
