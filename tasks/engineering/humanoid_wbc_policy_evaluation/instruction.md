@@ -42,6 +42,13 @@ same, step for step, every time it runs, with or without `--video`, whatever
 `OMP_NUM_THREADS` says. A playback you run outside `play.py` reproduces it only with the
 same seed and 4 PyTorch threads. Evaluate the seed-28 playbacks.
 
+Evaluate the bundled runtime as supplied, not the original training setup. For cases
+01–03 the legacy loader does not restore separate observation-normalization state.
+In case 02 the motion's body ordering puts the nominal reference anchor near foot
+height at the start. Do not repair the loader, reorder the motion or substitute a
+different metric. Interpret the recorded behavior alongside the specified measurements;
+the measurements alone do not establish a fall, recovery or the cause of a failure.
+
 ## Measurements
 For a case whose `video_command` has `--video-length N`, let e_k (k = 1, ..., N) be
 mjlab's own anchor tracking error after the k-th `env.step()` of `play.py`'s video loop:
@@ -71,19 +78,22 @@ An unrecovered fall that prevents completion is failed, even if tracking was
 initially good. For a get-up motion, judge the recovery, not the scripted fall.
 Descriptions must be grounded in the recorded robot/reference behavior.
 Only describe terrain contacts or obstacle completion when the relevant
-geometry is visible. A playback reset does not count as a physical recovery.
+geometry is visible. The default lowstairs view omits the terrain; compare the
+robot with the reference. A playback reset does not count as a physical recovery.
 
 ## How Each Case Counts
 The 8 cases count equally. A case earns credit only if its `motion`, `mjlab_task`,
 `motion_file` and `checkpoint_file` equal `policy_cases.json`'s, its video is its own (no
 two cases give the same video file) and decodes to exactly N frames, its
 `--video-length` (the supplied `video_command` records exactly that many, at any
-resolution), its measurements agree with the replay, and its video shows a playback of that
-case. For the last check the verifier looks at four frames of each video and rejects it only
-when they clearly do not show the simulated robot, or clearly show another case's scene or
-motion; picture quality, resolution, colours, shadows and the robot's own failure never count
-against a video. A case that earns credit is then scored on its verdict and on its
-observation.
+resolution), its measurements agree with the replay, and its video shows the complete
+playback of that checkpoint in order. The verifier checks samples across the clip against
+the scene and timed robot/reference behavior. Clear substitutions (even a re-encoded demo
+in the same scene), missing phases and frozen or looped replacements do not count.
+Pixel identity, resolution, colours and shadows are not criteria. A failed rollout is
+as valid as a successful one. A qualifying case is scored on its verdict (70%) and
+`evidence.observation` (30%). Describe the decisive behavior in the observation;
+optional `evidence.notes` can clarify it but cannot replace it.
 
 ## Output Requirements
 - The final answer must include `policy_evaluation_report.json` and a
