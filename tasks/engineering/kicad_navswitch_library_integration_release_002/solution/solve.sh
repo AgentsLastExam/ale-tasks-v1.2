@@ -11,8 +11,10 @@ B=SparkFun_Qwiic_Navigation
 mkdir -p "$OUT"
 cp -r "$BASE/input/project/." "$OUT/"
 cd "$OUT"
+test -s nav_local_footprints.pretty/PCA9554_PW_local.kicad_mod
+grep -Fq '(symbol "PCA9554PW_local"' nav_local_symbols.kicad_sym
+test "$(grep -Fc '"nav_local_footprints:PCA9554_PW_local_BROKEN"' "$B.kicad_sch")" = 1
 sed -i 's/"nav_local_footprints:PCA9554_PW_local_BROKEN"/"nav_local_footprints:PCA9554_PW_local"/' "$B.kicad_sch"
-grep -q '"nav_local_footprints:PCA9554_PW_local"' "$B.kicad_sch"
 /usr/bin/python3 "$here/place_u4.py" "$OUT"
 kicad-cli sch erc --format json -o erc.json "$B.kicad_sch"
 kicad-cli pcb drc --format json --refill-zones --schematic-parity -o drc.json "$B.kicad_pcb"

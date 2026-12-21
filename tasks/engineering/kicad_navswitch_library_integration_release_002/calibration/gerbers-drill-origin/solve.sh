@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+cd /media/user/data/agenthle/engineering/kicad_navswitch_library_integration_release_002/base/output
+kicad-cli pcb export drill --drill-origin plot -o drill/ SparkFun_Qwiic_Navigation.kicad_pcb
