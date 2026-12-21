@@ -28,6 +28,8 @@ You are working on a Linux machine without network access to solve a synthetic c
 4. Save one final JSON file at `/media/user/data/agenthle/computing_math/synthetic_causal_structure_inference/base/output/submission.json`.
 
 ## Output Requirements
+- Use the benchmark prompt's conventions for the population mean total effect of switching `T` from 0 to 1. `direct` means no adjustment. Predict the structural motif, not a hidden generator branch; see the prompt for how uncertain IV assumptions affect scoring.
+- Predict an observed DAG, choosing one direction per edge. Use `[]` for no latent confounding, not a missing or malformed field.
 - The file must be valid JSON.
 - Top-level keys must be `benchmark_name` and `predictions`.
 - `benchmark_name` must match the staged benchmark value shown in `/media/user/data/agenthle/computing_math/synthetic_causal_structure_inference/base/input/manifest.json`.
