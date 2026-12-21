@@ -156,8 +156,11 @@ def _score_from_verifier(vr: dict) -> dict:
     if n_curves < 2:
         result["curve_subscore"] = 0.0
     else:
-        m = sum(1 for c in curves if c.get("radius", 0) >= MIN_CURVE_RADIUS - LIMIT_MARGIN)
-        result["curve_subscore"] = 20.0 * m / n_curves
+        radii = [curve.get("radius", 0) for curve in curves]
+        passing = sum(radius >= MIN_CURVE_RADIUS - LIMIT_MARGIN for radius in radii)
+        result["min_curve_radius_m"] = min(radii, default=0)
+        result["curves_below_minimum"] = n_curves - passing
+        result["curve_subscore"] = 20.0 * passing / n_curves
 
     # 1b. Spiral lengths (20 points)
     spirals = ainfo.get("spirals", [])
@@ -165,8 +168,11 @@ def _score_from_verifier(vr: dict) -> dict:
     if n_spirals == 0:
         result["spiral_subscore"] = 20.0  # spirals optional
     else:
-        t = sum(1 for s in spirals if s.get("length", 0) >= MIN_SPIRAL_LENGTH - LIMIT_MARGIN)
-        result["spiral_subscore"] = 20.0 * t / n_spirals
+        lengths = [spiral.get("length", 0) for spiral in spirals]
+        passing = sum(length >= MIN_SPIRAL_LENGTH - LIMIT_MARGIN for length in lengths)
+        result["min_spiral_length_m"] = min(lengths)
+        result["spirals_below_minimum"] = n_spirals - passing
+        result["spiral_subscore"] = 20.0 * passing / n_spirals
 
     # 2. Vertical profile (40 points) — computed in evaluate() with TSV data
 
@@ -213,15 +219,16 @@ def _score_native_road(vr: dict) -> dict:
         result["hard_gate_failures"].append("invalid_native_samples")
         result["final_score"] = 0.0
         return result
-    matches = sum(
-        abs(actual - expected) <= VERTICAL_TOLERANCE
-        for actual, expected in zip(heights, elevations)
-    )
+    errors = [abs(actual - expected) for actual, expected in zip(heights, elevations)]
+    matches = sum(error <= VERTICAL_TOLERANCE for error in errors)
+    result["tsv_z_mismatches"] = len(rows) - matches
+    result["tsv_max_z_error_m"] = max(errors)
     result["vertical_subscore"] = 40.0 * matches / len(rows)
-    interval_ok = all(
-        abs(current - previous - 20.0) <= STATION_INTERVAL_TOLERANCE
+    result["tsv_max_regular_interval_error_m"] = max(
+        abs(current - previous - 20.0)
         for previous, current in zip(stations[:-2], stations[1:-1])
     )
+    interval_ok = result["tsv_max_regular_interval_error_m"] <= STATION_INTERVAL_TOLERANCE
     result["formatting_subscore"] += 10.0 if interval_ok else 0.0
     result["submitter_total"] = sum(
         result[key]

@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import math
+import sys
 from typing import Dict, List, Tuple
 
 import FreeCAD
@@ -35,7 +36,7 @@ def refresh_profile(frame):
             parameters = [edge.FirstParameter, edge.LastParameter] + MeshPart.findSectionParameters(edge, terrain.Mesh, FreeCAD.Vector(0, 0, 1))
             for parameter in parameters:
                 if edge.FirstParameter <= parameter <= edge.LastParameter:
-                    point = edge.valueAt(parameter).sub(alignment.Placement.Base).multiply(0.001)
+                    point = alignment.Placement.inverse().multVec(edge.valueAt(parameter)).multiply(0.001)
                     station, offset = model.get_station_offset((point.x, point.y), input_system="current")
                     if station is not None and start <= station <= end and abs(offset) < 1e-5:
                         stations.add(station)
@@ -60,7 +61,6 @@ def refresh_profile(frame):
 # copied with three fixes marked "cailian": the tangent length of a curve side without a spiral
 # was R / tan(delta/2) instead of R * tan(delta/2), the exit spiral's PI used the entry spiral's
 # long tangent (a NameError without an entry spiral), and a PI without deflection divided by zero.
-# Asymmetric spirals still use Road's symmetric tangent formula.
 def _create_curve_geometry(
     pt_start: Tuple[float, float],
     pt_pi: Tuple[float, float],
@@ -138,6 +138,7 @@ def _create_curve_geometry(
     else:
         x_in = 0.0
         y_in = 0.0
+        cy_in = radius
         tangent_in = radius * math.tan(delta_abs / 2)  # cailian: textbook T = R tan(delta/2)
 
     # Calculate exit spiral parameters
@@ -147,15 +148,16 @@ def _create_curve_geometry(
         S_out, C_out = fresnel(t_out)
         x_out = A_out * C_out
         y_out = A_out * S_out
-        cx_out = x_out - radius * math.sin(theta_out)
         cy_out = y_out + radius * math.cos(theta_out)
-        tangent_out = cy_out * math.tan(delta_abs / 2) + cx_out
         long_out = x_out - y_out / math.tan(theta_out)
 
     else:
         x_out = 0.0
         y_out = 0.0
-        tangent_out = radius * math.tan(delta_abs / 2)  # cailian: textbook T = R tan(delta/2)
+        cy_out = radius
+
+    if cy_out != cy_in:
+        tangent_in += (cy_out - cy_in) / math.sin(delta_abs)
 
     # Remaining curve angle
     delta_curve = delta_abs - theta_in - theta_out
@@ -251,12 +253,38 @@ def _create_curve_geometry(
     return elements
 
 
+def optional_pi_stations(records):
+    return [{key: value for key, value in record.items() if key != 'station' or value is not None}
+            for record in records]
+
+
 def install_road_fixes():
     from freecad.road.geometry.alignment.alignment import Alignment as AlignmentModel
 
     if getattr(AlignmentModel, "_cailian_fixed", False):
         return
     original_point_at_station = AlignmentModel.get_point_at_station
+    original_parse_pis = AlignmentModel._parse_align_pis
+    original_compute_stations = AlignmentModel._compute_pi_stations
+    original_getstate = AlignmentModel.__getstate__
+
+    def parse_pis(model, align_pis_list):
+        original_parse_pis(model, optional_pi_stations(align_pis_list))
+
+    def compute_stations(model):
+        if model.align_pis and model.elements:
+            first, last = model.elements[0], model.elements[-1]
+            endpoints = ((model.align_pis[0], first.get_point_at_distance(0), model.sta_start),
+                         (model.align_pis[-1], last.get_point_at_distance(last.get_length()), model.get_sta_end()))
+            for record, point, station in endpoints:
+                if record['station'] is None and math.dist(record['point'], point) <= 1e-6:
+                    record['station'] = station
+        original_compute_stations(model)
+
+    def getstate(model):
+        state = original_getstate(model)
+        state['AlignPIs'] = optional_pi_stations(state['AlignPIs'])
+        return state
 
     def get_point_at_station(model, station):
         # At the route end Road either misses its own final station by one rounding step or,
@@ -271,8 +299,26 @@ def install_road_fixes():
         return original_point_at_station(model, station)
 
     AlignmentModel._create_curve_geometry = staticmethod(_create_curve_geometry)
+    AlignmentModel._parse_align_pis = parse_pis
+    AlignmentModel._compute_pi_stations = compute_stations
+    AlignmentModel.__getstate__ = getstate
     AlignmentModel.get_point_at_station = get_point_at_station
     AlignmentModel._cailian_fixed = True
+
+
+def install_pi_default():
+    """Use the same patched model in the PI editor's legacy import and the Road API."""
+    from freecad.road.geometry.alignment.alignment import Alignment as AlignmentModel
+
+    sys.modules['Road.geometry.alignment.alignment'] = sys.modules['freecad.road.geometry.alignment.alignment']
+    original_from_pis = AlignmentModel.from_pis
+
+    def from_pis(pi_list, name='Alignment', sta_start=0.0, coordinate_system=None):
+        if coordinate_system is None and pi_list:
+            coordinate_system = {'system_type': 'custom', 'origin': pi_list[0]['point'], 'swap': True}
+        return original_from_pis(pi_list, name, sta_start, coordinate_system)
+
+    AlignmentModel.from_pis = staticmethod(from_pis)
 
 
 def install(read_only=False):
@@ -284,6 +330,8 @@ def install(read_only=False):
 
     if getattr(ProfileFrame, "_cailian_installed", False):
         return
+    if not read_only:
+        install_pi_default()
     original_execute = ProfileFrame.execute
     original_alignment_changed = Alignment.onChanged
 
