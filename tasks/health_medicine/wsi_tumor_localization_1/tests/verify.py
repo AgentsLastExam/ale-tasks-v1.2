@@ -10,8 +10,9 @@ following links or blocking), a file over 64 MB, bytes that are not UTF-8 JSON (
 byte-order mark is accepted), JSON Python cannot hold (an integer literal over 4300 digits,
 nesting past the recursion limit), a top-level value that is not an object, a missing x or y, or
 one that is not an int or float (a string, null, true or false: v1.1 took true as 1) or is not
-finite (NaN, Infinity, an integer beyond the float range). Other keys are ignored. An unusable
-reference is a verifier error: it raises and no reward is written.
+finite (NaN, Infinity, an integer beyond the float range). Other keys are ignored. For a parsed
+point, in_bounds checks the level-0 dimensions asserted by environment/smoke_test.py. Off-slide
+points score 0. An unusable reference is a verifier error: it raises and no reward is written.
 """
 
 import json
@@ -29,6 +30,7 @@ from score_point import distance_to_tumor, parse_annotation, reward_for_distance
 
 OUTPUT = Path("/media/user/data/agenthle/health_medicine/wsi_tumor_localization_1/center_point/output/prediction.json")
 MAX_BYTES = 64 * 1024 * 1024
+SLIDE_WIDTH, SLIDE_HEIGHT = 97792, 221184
 
 
 def read_delivery(path: Path):
@@ -85,11 +87,15 @@ if problem is None:
         point = (x, y) if problem is None else None
 if point is None:
     write({"reward": 0.0, "point_valid": 0, "error": problem})
+elif not (0 <= point[0] < SLIDE_WIDTH and 0 <= point[1] < SLIDE_HEIGHT):
+    write({"reward": 0.0, "point_valid": 1, "in_bounds": 0, "x": point[0], "y": point[1],
+           "error": "point outside level-0 slide bounds"})
 else:
     distance = distance_to_tumor(*point, rings)
     write({
         "reward": reward_for_distance(distance),
         "point_valid": 1,
+        "in_bounds": 1,
         "x": point[0],
         "y": point[1],
         "distance_px": round(distance, 1),
