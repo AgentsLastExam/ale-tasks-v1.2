@@ -36,6 +36,8 @@ conversion_notes = [
   "Scorer: any exception while reading the delivered files scores 0 with the reason; v1.1's parser raised RecursionError out of the evaluation on deeply nested input.",
   "Verification runs in a separate verifier over the collected output/ directory (links are not collected), reading only the four text files; it never opens a topology or trajectory. v1.1 read the hidden reference from the agent's VM; reference.7z is not staged.",
   "The task directory is owned by the agent, directories 0755 and files 0644, the wrapper 0755.",
+  "Local revision of 89d4a222: retain binary grading and all reference tolerances. Resolve the three stages from one submission directory, with a single staged input directory and product identities at use. Check CPPTRAJ resets, actual ante complex output, guarded pair builds, MD controls and explicit reference files, multistep preparation in both phases and scheduled full-system output. Check retained production and report products after copies or moves. Allow file tests on canonical external analysis inputs and record assumed roles separately from generated products. No scientific adequacy cutoff or new execution requirement.",
+  "Accept equivalent overwrite and executable tests. Check GB table completeness by verbosity and reconcile means at printed precision. Report planned MD counts and per-backend numerical errors without changing reward. Static checks and numerical agreement are evidence of consistency, not proof of execution or convergence. The instruction clarifies prerequisites, path conventions and tool compatibility.",
 ]
 
 [environment]
