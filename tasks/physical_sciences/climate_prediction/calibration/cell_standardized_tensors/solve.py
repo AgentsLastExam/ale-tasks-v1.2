@@ -238,6 +238,7 @@ def main():
     saved = preds.astype(np.float32)
     np.save(out / "processed/test_predictions.npy", saved.transpose(0, 1, 3, 2) if args.transpose_grid else saved)
     meta = {
+        "storage": dict.fromkeys(("train_inputs", "train_outputs", "test_inputs"), "cell_zscore"),
         "input_vars": list(INPUT_VARS), "output_vars": list(OUTPUT_VARS), "train_ssps": list(TRAIN_SSPS),
         "test_ssp": "ssp245", "target_member_id": 0, "test_months": 120,
         "method": Path(args.predictions).name if args.predictions else args.method,

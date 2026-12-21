@@ -247,6 +247,8 @@ def main():
         "normalization": {"input_mean": in_mean.tolist(), "input_std": in_std.tolist(),
                           "output_mean": out_mean.tolist(), "output_std": out_std.tolist()},
     }
+    if kind == "blocks_reordered":
+        meta["train_ssps"] = list(order)
     (out / "processed/metadata.json").write_text("{}" if args.metadata == "empty" else json.dumps(meta, indent=1))
     if args.csv != "none":
         y, x = ds.y.values, ds.x.values
