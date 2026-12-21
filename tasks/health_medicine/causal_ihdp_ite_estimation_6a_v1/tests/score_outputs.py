@@ -1,7 +1,7 @@
 """Scorer for causal_ihdp_ite_estimation_6a_v1: v1.1's scripts/score_outputs.py, rebuilt.
 
-score_output_bundle() takes the bytes of output.csv and of the four required artifacts (None
-for a file that is missing or not a regular file) and the hidden gold table. Every file is
+score_output_bundle() takes the prediction and analysis files (None for missing files),
+the original training and evaluation inputs and the hidden gold table. Every output is
 agent data: whatever it holds, the result is a score or a failure reason, never an exception.
 
 Kept from v1.1:
@@ -12,45 +12,52 @@ Kept from v1.1:
 - The metric: for each replication the root mean squared error of ite_hat against mu1 - mu0,
   averaged over the 100 replications (mean sqrt(epsilon_PEHE)); reward 1 - metric / 2.80,
   clamped to [0, 1].
-- The artifact rules, which task_brief.md and task_readme.md state (validate_artifacts).
 
 Changed from v1.1:
-- The artifact rules are a gate: any failure scores 0. v1.1 computed them and ignored them.
-  Three rules accept a superset of what v1.1 accepted, so that the gate wrongs no output the
-  rules mean to allow: overlap_diagnostics.csv needs replications 1-100 among its rows (v1.1:
-  exactly 100 distinct values, which rejected an extra pooled row), the at-least-5-bins rule
-  counts only replications 1-100, and `selected` also accepts t/f, y/n and 1.0/0.0.
+- The numerical analysis rules and notes presence/length gate credit. The five-bin rule
+  excludes the optional pooled row; selected also accepts t/f, y/n and 1.0/0.0.
 - v1.1's two constant-effect-collapse checks are reported, not gated: the instruction does not
   state them, and a collapsed prediction already has a metric of at least 2.93, so reward 0.
 - The metric is rounded to 1e-9 before the reward is computed, so that predictions equal to
   the gold (metric 3.9e-16 after the CSV round trip) score exactly 1.
 - Files are decoded as UTF-8, with or without a byte-order mark; anything else is unreadable.
+- Reconcile candidate objectives, overlap bins and subgroup moments with keyed observations.
 """
 
 from __future__ import annotations
 
 import io
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 import pandas as pd
 
 REQUIRED_OUTPUT_COLUMNS = ["replication", "unit_id", "mu0_hat", "mu1_hat", "ite_hat"]
 REQUIRED_GOLD_COLUMNS = ["replication", "unit_id", "mu0", "mu1"]
-REQUIRED_MODEL_SELECTION_COLUMNS = ["candidate_id", "method_name", "selection_objective", "selected", "valid_rows"]
+KEYS = ["replication", "unit_id"]
+GROUP = ["subgroup_name", "subgroup_value"]
+REQUIRED_MODEL_SELECTION_COLUMNS = [
+    'candidate_id', 'method_name', 'measured_method', 'evaluation', 'objective',
+    'selection_objective', 'selected', 'valid_rows',
+]
 REQUIRED_OVERLAP_COLUMNS = ["replication", "bin_id", "propensity_mean", "n_treated", "n_control"]
 REQUIRED_SUBGROUP_COLUMNS = ["subgroup_name", "subgroup_value", "n", "mean_ite_hat", "std_ite_hat"]
 REPLICATIONS = range(1, 101)
 
 PASS_THRESHOLD = 2.80
 CONSISTENCY_TOL = 1e-6
+RELATIVE_TOL = 1e-5
 CONSTANT_STD_TOL = 1e-3
 ROUND_DECIMALS = 6
 METRIC_DECIMALS = 9
 MIN_NOTES_CHARS = 100
 MIN_BINS = 5
-NOTES_KEYWORDS = ("method", "validation", "overlap", "subgroup")
+NOTES_TOPICS = {
+    "method": ("method", "model", "estim", "learner", "approach"),
+    "validation": ("valid", "held", "hold", "fold", "compar", "selection"),
+    "overlap": ("overlap", "propens", "positivity", "support", "balance"),
+    "subgroup": ("group", "heterogen", "strat", "subpop"),
+}
 BOOLEANS = {
     "true": True, "t": True, "yes": True, "y": True, "1": True, "1.0": True,
     "false": False, "f": False, "no": False, "n": False, "0": False, "0.0": False,
@@ -65,6 +72,8 @@ class ScoreResult:
     invalidators: list[str] = field(default_factory=list)
     constant_effect_flags: list[str] = field(default_factory=list)
     replication_scores: list[float] = field(default_factory=list)
+    prediction_reward: float | None = None
+    diagnostics: dict = field(default_factory=dict)
 
 
 def _decode(data: bytes) -> str | None:
@@ -74,7 +83,7 @@ def _decode(data: bytes) -> str | None:
         return None
 
 
-def _csv(data: bytes | None) -> pd.DataFrame | None:
+def _csv(data: bytes | None, **options) -> pd.DataFrame | None:
     """The file as a table, or None when it is missing, not UTF-8 or not CSV."""
     if data is None:
         return None
@@ -82,7 +91,7 @@ def _csv(data: bytes | None) -> pd.DataFrame | None:
     if text is None:
         return None
     try:
-        return pd.read_csv(io.StringIO(text))
+        return pd.read_csv(io.StringIO(text), **options)
     except Exception:  # agent data: any parse failure is an unreadable file
         return None
 
@@ -136,87 +145,219 @@ def _parse_predictions(data: bytes | None) -> tuple[pd.DataFrame | None, str]:
     table = pd.concat([keys.astype(np.int64), values], axis=1)
     if table.duplicated(subset=["replication", "unit_id"]).any():
         return None, "output.csv has duplicate (replication, unit_id) keys"
-    if not np.allclose(table.ite_hat.to_numpy(), (table.mu1_hat - table.mu0_hat).to_numpy(), atol=CONSISTENCY_TOL):
+    if not _close(table.ite_hat, table.mu1_hat - table.mu0_hat).all():
         return None, "ite_hat differs from mu1_hat - mu0_hat"
     return table, ""
 
 
-def validate_artifacts(model_selection: bytes | None, overlap: bytes | None, subgroup: bytes | None,
-                       run_notes: bytes | None) -> list[str]:
-    """The artifact rules of task_brief.md and task_readme.md; each failure is one message."""
-    invalidators: list[str] = []
+def _close(actual, expected):
+    return np.isclose(actual, expected, atol=CONSISTENCY_TOL, rtol=RELATIVE_TOL)
 
-    if model_selection is None:
-        invalidators.append("Missing artifacts/model_selection.csv")
+
+class InvalidArtifact(ValueError):
+    pass
+
+
+def _require(condition, message):
+    if not condition:
+        raise InvalidArtifact(message)
+
+
+def _table(data, filename, columns, optional=()):
+    table = _csv(data, dtype=str, keep_default_na=False)
+    _require(table is not None and not table.empty, f"{filename}: missing or unreadable table")
+    missing = set(columns) - set(table.columns)
+    _require(not missing, f"{filename}: missing columns {sorted(missing)}")
+    table = table[list(columns) + [name for name in optional if name in table]].reset_index(drop=True)
+    for column in table:
+        table[column] = table[column].str.strip()
+        if column in columns:
+            _require(table[column].ne('').all(), f"{filename}: empty {column}")
+    return table
+
+
+def _numbers(table, *columns):
+    for column in columns:
+        table[column] = _numeric(table[column])
+        _require(np.isfinite(table[column]).all(), f"non-finite or non-numeric {column}")
+
+
+def _join_units(records, population):
+    _numbers(records, *KEYS)
+    for column in KEYS:
+        _require(records[column].isin(population[column]).all(), f"unknown {column}")
+        records[column] = records[column].astype('int64')
+    joined = records.merge(population, on=KEYS, how='inner', validate='many_to_one')
+    _require(len(joined) == len(records), 'unknown (replication, unit_id)')
+    return joined
+
+
+def _comparison_scope(table, records):
+    used = records.used_for_fit.str.lower().map(BOOLEANS)
+    _require(used.notna().all(), 'used_for_fit must be boolean for every measurement')
+    counts = used.groupby(records.candidate_id).sum()
+    declared = {}
+    for candidate in table.itertuples():
+        count = int(counts[candidate.candidate_id])
+        evaluation = 'held_out' if count == 0 else 'fitted' if count == candidate.valid_rows else 'mixed'
+        _require(candidate.evaluation.lower() == evaluation, 'evaluation disagrees with used_for_fit')
+        proxy = candidate.measured_method != candidate.method_name
+        limit = getattr(candidate, 'comparison_limit', '')
+        _require(not (count or proxy) or limit, 'explain fitted or proxy comparisons in comparison_limit')
+        declared[candidate.candidate_id] = {
+            'evaluation': evaluation, 'used_for_fit': count, 'method_name': candidate.method_name,
+            'measured_method': candidate.measured_method, 'proxy': proxy, 'comparison_limit': limit,
+        }
+    return declared
+
+
+def _selection(summary, evidence, train):
+    table = _table(summary, 'model_selection.csv', REQUIRED_MODEL_SELECTION_COLUMNS,
+                   ['selection_reason', 'comparison_limit'])
+    _numbers(table, 'selection_objective', 'valid_rows')
+    selected = table.selected.str.lower().map(BOOLEANS)
+    _require(selected.notna().all() and selected.sum() == 1, 'require exactly one selection and boolean flags')
+    _require(table.candidate_id.is_unique and len(table) >= 2, 'require distinct candidate IDs')
+    objective = table.objective.iloc[0].lower()
+    metric = objective.removeprefix('mean_fold_')
+    _require(metric in ('mse', 'rmse', 'mae', 'r_loss')
+             and table.objective.str.lower().eq(objective).all(), 'require one common comparison metric')
+    units = ['fold', *KEYS]
+    values = ['effect_hat', 'outcome_mean', 'propensity'] if metric == 'r_loss' else ['factual_hat']
+    records = _table(evidence, 'validation.csv', ['candidate_id', *units, 'used_for_fit', *values], ['weight'])
+    records = _join_units(records, train[KEYS + ['y_factual', 'treatment']])
+    _require(set(records.candidate_id) == set(table.candidate_id), 'validation candidates differ from summary')
+    _require(not records.duplicated(['candidate_id', *units]).any(), 'duplicate validation unit in a fold')
+    if 'weight' not in records:
+        records['weight'] = 1.0
+    _numbers(records, *values, 'weight')
+    _require(records.weight.gt(0).all(), 'weights must be positive')
+    matched = records.groupby(units).weight.agg(['size', 'min', 'max'])
+    _require(matched['size'].eq(len(table)).all() and matched['min'].eq(matched['max']).all(),
+             'candidates must be compared on the same evaluation units and weights')
+    _require(table.valid_rows.eq(len(matched)).all(), 'valid_rows differs from validation.csv')
+    declared_scope = _comparison_scope(table, records)
+    if metric == 'r_loss':
+        shared = records.groupby(units)[['outcome_mean', 'propensity']].nunique()
+        _require(records.propensity.between(0, 1).all() and shared.eq(1).all().all(),
+                 'R-loss requires common nuisance estimates and propensity in [0, 1]')
+        fitted = records.outcome_mean + (records.treatment - records.propensity) * records.effect_hat
     else:
-        table = _csv(model_selection)
-        if table is None or table.empty or not set(REQUIRED_MODEL_SELECTION_COLUMNS) <= set(table.columns):
-            invalidators.append("Malformed artifacts/model_selection.csv")
-        else:
-            selected = table["selected"].astype(str).str.strip().str.lower().map(BOOLEANS)
-            if selected.isna().any():
-                invalidators.append("Malformed artifacts/model_selection.csv: selected must be boolean-like")
-            if table["candidate_id"].astype(str).nunique() < 2:
-                invalidators.append("Low-signal model_selection.csv: fewer than 2 candidate rows")
-            if int((selected == True).sum()) != 1:  # noqa: E712 (object dtype with NaN)
-                invalidators.append("Malformed artifacts/model_selection.csv: exactly 1 selected row required")
-            objective = _numeric(table["selection_objective"])
-            if objective.isna().any() or not np.isfinite(objective.to_numpy()).all():
-                invalidators.append("Malformed artifacts/model_selection.csv: non-finite selection_objective")
-            valid_rows = _numeric(table["valid_rows"])
-            if valid_rows.isna().any() or not (valid_rows > 0).all():
-                invalidators.append("Malformed artifacts/model_selection.csv: valid_rows must be positive")
+        fitted = records.factual_hat
+    error = fitted - records.y_factual
+    records['loss'] = records.weight * (error.abs() if objective.endswith('mae') else error ** 2)
+    grouping = ['candidate_id', 'fold'] if objective.startswith('mean_fold_') else ['candidate_id']
+    totals = records.groupby(grouping)[['loss', 'weight']].sum()
+    _require(np.isfinite(totals.to_numpy()).all(), 'non-finite validation totals')
+    measured = totals.loss / totals.weight
+    if objective.endswith('rmse'):
+        measured = np.sqrt(measured)
+    if len(grouping) == 2:
+        measured = measured.groupby(level='candidate_id').mean()
+    _require(_close(table.selection_objective, measured.reindex(table.candidate_id)).all(),
+             'selection_objective differs from factual errors on train.csv')
+    chosen = table.loc[selected].iloc[0]
+    minimizes = bool(_close(measured[chosen.candidate_id], measured.min()))
+    _require(minimizes or chosen.get('selection_reason', ''),
+             'explain selection of a non-minimizer in selection_reason')
+    return {'objective': objective, 'selected': chosen.candidate_id, 'valid_rows': len(matched),
+            'minimizes_comparison': minimizes,
+            'identical_candidate_predictions': bool(records.groupby(units)[values[0]].nunique().eq(1).all()),
+            'measured': measured.to_dict(), 'declared_scope': declared_scope}
 
-    if overlap is None:
-        invalidators.append("Missing artifacts/overlap_diagnostics.csv")
-    else:
-        table = _csv(overlap)
-        if table is None or table.empty or not set(REQUIRED_OVERLAP_COLUMNS) <= set(table.columns):
-            invalidators.append("Malformed artifacts/overlap_diagnostics.csv")
-        else:
-            replication = _numeric(table["replication"])
-            present = {int(r) for r in replication.dropna().unique() if np.isfinite(r) and r == round(r)}
-            missing = [r for r in REPLICATIONS if r not in present]
-            if missing:
-                invalidators.append(
-                    f"Low-signal overlap_diagnostics.csv: all 100 replications must appear ({len(missing)} of 1-100 missing)")
-            scored = replication.isin(list(REPLICATIONS))
-            bins = table.loc[scored, "bin_id"].groupby(replication[scored].astype(int)).nunique()
-            if (bins < MIN_BINS).any():
-                invalidators.append("Low-signal overlap_diagnostics.csv: at least 5 bins per replication required")
-            propensity = _numeric(table["propensity_mean"])
-            if propensity.isna().any() or not ((propensity >= 0) & (propensity <= 1)).all():
-                invalidators.append("Malformed artifacts/overlap_diagnostics.csv: propensity_mean must be in [0, 1]")
-            treated, control = _numeric(table["n_treated"]), _numeric(table["n_control"])
-            if treated.isna().any() or control.isna().any() or (treated < 0).any() or (control < 0).any():
-                invalidators.append("Malformed artifacts/overlap_diagnostics.csv: counts must be non-negative")
 
-    if subgroup is None:
-        invalidators.append("Missing artifacts/subgroup_ite.csv")
-    else:
-        table = _csv(subgroup)
-        if table is None or table.empty or not set(REQUIRED_SUBGROUP_COLUMNS) <= set(table.columns):
-            invalidators.append("Malformed artifacts/subgroup_ite.csv")
-        else:
-            if table["subgroup_name"].astype(str).nunique() < 2:
-                invalidators.append("Low-signal subgroup_ite.csv: at least 2 distinct subgroup_name values required")
-            n = _numeric(table["n"])
-            summaries = np.c_[_numeric(table["mean_ite_hat"]).to_numpy(), _numeric(table["std_ite_hat"]).to_numpy()]
-            if n.isna().any() or (n <= 0).any() or not np.isfinite(summaries).all():
-                invalidators.append("Malformed artifacts/subgroup_ite.csv: invalid numeric content")
+def _overlap(summary, evidence, train):
+    table = _table(summary, 'overlap_diagnostics.csv', REQUIRED_OVERLAP_COLUMNS)
+    _numbers(table, 'propensity_mean', 'n_control', 'n_treated')
+    _require(table.propensity_mean.between(0, 1).all(), 'propensity_mean outside [0, 1]')
+    pooled = table[table.replication.str.lower().eq('pooled')]
+    table = table.drop(pooled.index).copy()
+    _numbers(table, 'replication')
+    bins = ['replication', 'bin_id']
+    _require(not table.duplicated(bins).any() and set(table.replication) == set(REPLICATIONS)
+             and table.groupby('replication').size().ge(MIN_BINS).all(),
+             'require unique bins, at least five in each of replications 1-100')
+    records = _table(evidence, 'overlap_units.csv', KEYS + ['bin_id', 'propensity'])
+    records = _join_units(records, train[KEYS + ['treatment']])
+    _numbers(records, 'propensity')
+    _require(len(records) == len(train) and not records.duplicated(KEYS).any(),
+             'bins must partition train.csv exactly once')
+    _require(records.propensity.between(0, 1).all(), 'propensity outside [0, 1]')
+    measured = records.groupby(bins).agg(size=('treatment', 'size'), treated=('treatment', 'sum'),
+                                         propensity=('propensity', 'mean'))
+    table = table.set_index(bins)
+    _require(measured.index.isin(table.index).all(), 'membership references an unreported bin')
+    counts = measured.reindex(table.index, fill_value=0)
+    _require(table.n_treated.eq(counts.treated).all() and table.n_control.eq(counts['size'] - counts.treated).all(),
+             'bin counts differ from treatment in train.csv')
+    _require(_close(table.propensity_mean.reindex(measured.index), measured.propensity).all(),
+             'bin means differ from overlap_units.csv')
+    if len(pooled):
+        treated = train.treatment.sum()
+        _require(len(pooled) == 1 and pooled.n_treated.iloc[0] == treated
+                 and pooled.n_control.iloc[0] == len(train) - treated
+                 and _close(pooled.propensity_mean.iloc[0], records.propensity.mean()),
+                 'pooled row must summarize all training units')
+    return {'units': len(records), 'empty_bins': len(table) - len(measured),
+            'constant_propensity_replications': int(records.groupby('replication').propensity.nunique().eq(1).sum())}
 
-    if run_notes is None:
-        invalidators.append("Missing artifacts/run_notes.txt")
-    else:
-        notes = run_notes.decode("utf-8-sig", errors="replace")
-        if len(notes.strip()) < MIN_NOTES_CHARS:
-            invalidators.append("Low-signal artifacts/run_notes.txt: must contain at least 100 characters")
-        lowered = notes.lower()
-        for keyword in NOTES_KEYWORDS:
-            if keyword not in lowered:
-                invalidators.append(f"Low-signal artifacts/run_notes.txt: missing keyword '{keyword}'")
 
-    return invalidators
+def _subgroups(summary, evidence, evaluated):
+    table = _table(summary, 'subgroup_ite.csv', REQUIRED_SUBGROUP_COLUMNS)
+    _numbers(table, 'n', 'mean_ite_hat', 'std_ite_hat')
+    _require(not table.duplicated(GROUP).any() and table.subgroup_name.nunique() >= 2,
+             'require unique groups and at least two subgroup names')
+    _require(table.std_ite_hat.ge(0).all(), 'negative standard deviation')
+    features = set(evaluated.columns) - set(KEYS + ['ite_hat'])
+    custom = table[~table.subgroup_name.isin(features)]
+    parts = []
+    if len(custom):
+        records = _table(evidence, 'subgroup_members.csv', GROUP + KEYS)
+        members = _join_units(records, evaluated[KEYS + ['ite_hat']])
+        _require(not members.duplicated(GROUP + KEYS).any(), 'duplicate member in subgroup')
+        _require(pd.MultiIndex.from_frame(members[GROUP]).isin(pd.MultiIndex.from_frame(custom[GROUP])).all(),
+                 'unknown custom subgroup')
+        parts.append(members)
+    for name, rows in table[table.subgroup_name.isin(features)].groupby('subgroup_name'):
+        levels = rows[GROUP].assign(level=_numeric(rows.subgroup_value))
+        _require(levels.level.is_unique and np.isfinite(levels.level).all(), 'invalid covariate levels')
+        members = evaluated[KEYS + ['ite_hat', name]].merge(levels, left_on=name, right_on='level')
+        parts.append(members[GROUP + KEYS + ['ite_hat']])
+    members = pd.concat(parts, ignore_index=True)
+    grouped = members.groupby(GROUP).ite_hat
+    table = table.set_index(GROUP)
+    measured = grouped.agg(['size', 'mean', 'std']).reindex(table.index)
+    _require(table.n.eq(measured['size']).all(), 'subgroup counts differ from evaluated memberships')
+    _require(_close(table.mean_ite_hat, measured['mean']).all(), 'subgroup means differ from output.csv')
+    sample = measured['std'].fillna(0)
+    population = sample * np.sqrt((table.n - 1) / table.n)
+    _require((_close(table.std_ite_hat, population) | _close(table.std_ite_hat, sample)).all(),
+             'subgroup spreads differ from output.csv')
+    _require(members.groupby(KEYS).size().lt(len(table)).any(), 'all reported groups have identical members')
+    return {'groups': len(table), 'memberships': len(members)}
+
+
+def _notes(data):
+    text = _decode(data) if data is not None else None
+    _require(text is not None and len(text.strip()) >= MIN_NOTES_CHARS,
+             'require readable run_notes.txt of at least 100 characters')
+    lowered = text.lower()
+    return {'topics_not_detected': [topic for topic, terms in NOTES_TOPICS.items()
+                                    if not any(term in lowered for term in terms)]}
+
+
+def validate_artifacts(result, train, evaluated, model_selection, validation, overlap, overlap_units,
+                       subgroup, subgroup_members, run_notes):
+    for name, check, arguments in (
+        ('selection', _selection, (model_selection, validation, train)),
+        ('overlap', _overlap, (overlap, overlap_units, train)),
+        ('subgroups', _subgroups, (subgroup, subgroup_members, evaluated)),
+        ('notes', _notes, (run_notes,)),
+    ):
+        try:
+            result.diagnostics[name] = check(*arguments)
+        except InvalidArtifact as error:
+            result.invalidators.append(f'{name}: {error}')
 
 
 def constant_effect_flags(predictions: pd.DataFrame) -> list[str]:
@@ -231,8 +372,10 @@ def constant_effect_flags(predictions: pd.DataFrame) -> list[str]:
     return flags
 
 
-def score_output_bundle(*, output_csv: bytes | None, gold: pd.DataFrame, model_selection: bytes | None,
-                        overlap: bytes | None, subgroup: bytes | None, run_notes: bytes | None) -> ScoreResult:
+def score_output_bundle(*, output_csv: bytes | None, gold: pd.DataFrame, train: pd.DataFrame,
+                        test: pd.DataFrame, model_selection: bytes | None, overlap: bytes | None,
+                        subgroup: bytes | None, run_notes: bytes | None, validation: bytes | None = None,
+                        overlap_units: bytes | None = None, subgroup_members: bytes | None = None) -> ScoreResult:
     predictions, reason = _parse_predictions(output_csv)
     if predictions is None:
         return ScoreResult(0.0, reason)
@@ -245,14 +388,22 @@ def score_output_bundle(*, output_csv: bytes | None, gold: pd.DataFrame, model_s
     for _, rows in merged.groupby("replication", sort=True):
         scores.append(float(np.sqrt(np.mean(((rows.mu1 - rows.mu0) - rows.ite_hat) ** 2))))
     metric = round(float(np.mean(scores)), METRIC_DECIMALS)
+    if not np.isfinite(metric):
+        return ScoreResult(0.0, 'non-finite prediction error')
+    prediction_reward = max(0.0, min(1.0, 1.0 - metric / PASS_THRESHOLD))
     result = ScoreResult(
-        reward=max(0.0, min(1.0, 1.0 - metric / PASS_THRESHOLD)),
+        reward=prediction_reward,
+        prediction_reward=prediction_reward,
         reason="ok",
         metric=metric,
-        invalidators=validate_artifacts(model_selection, overlap, subgroup, run_notes),
         constant_effect_flags=constant_effect_flags(predictions),
         replication_scores=[round(s, METRIC_DECIMALS) for s in scores],
     )
+    evaluated = test.merge(predictions[KEYS + ['ite_hat']], on=KEYS, validate='one_to_one')
+    if len(evaluated) != len(gold) or len(test) != len(gold):
+        raise ValueError('hidden covariates and gold keys differ')
+    validate_artifacts(result, train, evaluated, model_selection, validation, overlap, overlap_units,
+                       subgroup, subgroup_members, run_notes)
     if result.invalidators:
         result.reward = 0.0
         result.reason = f"artifact rule failed: {result.invalidators[0]}"

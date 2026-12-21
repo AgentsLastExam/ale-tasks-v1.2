@@ -110,10 +110,15 @@ def replication_work(replication, train, test):
     x, t, y = train[X].to_numpy(float), train.treatment.to_numpy(int), train.y_factual.to_numpy(float)
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=replication)
     sse = np.zeros(len(CANDIDATES))
-    for fit_idx, held_idx in folds.split(x, t):
+    validation = []
+    for fold, (fit_idx, held_idx) in enumerate(folds.split(x, t)):
         for k, candidate in enumerate(CANDIDATES):
             model = candidate().fit(x[fit_idx], t[fit_idx], y[fit_idx])
-            sse[k] += float(np.sum((_factual(model, x[held_idx], t[held_idx]) - y[held_idx]) ** 2))
+            factual_hat = _factual(model, x[held_idx], t[held_idx])
+            sse[k] += float(np.sum((factual_hat - y[held_idx]) ** 2))
+            validation.append(train.iloc[held_idx][['replication', 'unit_id']].assign(
+                candidate_id=f'C{k + 1}', fold=f'{replication}-{fold}', factual_hat=factual_hat,
+                used_for_fit=np.isin(held_idx, fit_idx)))
     fitted = [candidate().fit(x, t, y) for candidate in CANDIDATES]
     predictions = [model.predict(test[X].to_numpy(float)) for model in fitted]
 
@@ -122,7 +127,8 @@ def replication_work(replication, train, test):
     overlap = [{"replication": replication, "bin_id": b, "propensity_mean": float(propensity[bins == b].mean()),
                 "n_treated": int(t[bins == b].sum()), "n_control": int((1 - t[bins == b]).sum())}
                for b in range(5)]
-    return replication, sse, len(y), predictions, overlap
+    units = train[['replication', 'unit_id']].assign(bin_id=bins, propensity=propensity)
+    return replication, sse, len(y), predictions, overlap, pd.concat(validation), units
 
 
 def main():
@@ -143,7 +149,7 @@ def main():
     rows_used = int(sum(res[2] for res in results))
     chosen = int(np.argmin(sse))
     parts = []
-    for replication, _, _, predictions, _ in results:
+    for replication, _, _, predictions, *_ in results:
         rows = groups[replication]
         mu0, mu1 = predictions[chosen]
         parts.append(pd.DataFrame({"replication": replication, "unit_id": rows.unit_id.to_numpy(),
@@ -156,10 +162,13 @@ def main():
     artifacts = Path(args.artifacts)
     artifacts.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([{"candidate_id": f"C{k + 1}", "method_name": candidate.name,
-                   "selection_objective": float(sse[k] / rows_used), "selected": k == chosen,
+                   "measured_method": candidate.name, "evaluation": "held_out",
+                   "objective": "mse", "selection_objective": float(sse[k] / rows_used), "selected": k == chosen,
                    "valid_rows": rows_used} for k, candidate in enumerate(CANDIDATES)]
                  ).to_csv(artifacts / "model_selection.csv", index=False)
     pd.DataFrame([row for res in results for row in res[4]]).to_csv(artifacts / "overlap_diagnostics.csv", index=False)
+    pd.concat([res[5] for res in results]).to_csv(artifacts / 'validation.csv', index=False)
+    pd.concat([res[6] for res in results]).to_csv(artifacts / 'overlap_units.csv', index=False)
     joined = out.merge(test[["replication", "unit_id", "x7", "x10", "x14"]], on=["replication", "unit_id"])
     subgroups = []
     for name in ("x7", "x10", "x14"):
@@ -169,8 +178,8 @@ def main():
     pd.DataFrame(subgroups).to_csv(artifacts / "subgroup_ite.csv", index=False)
     (artifacts / "run_notes.txt").write_text(
         f"Method: per-replication outcome models refit from input/train.csv; selected {CANDIDATES[chosen].name}.\n"
-        "Validation: 5-fold cross-validated factual mean squared error per replication, summed over the 100 "
-        "replications, for each candidate (model_selection.csv).\n"
+        "Validation: 5-fold cross-validation per replication, minimizing pooled factual mean squared error "
+        "over held-out observations (model_selection.csv).\n"
         "Overlap: logistic-regression propensity scores on each replication's training rows, five quantile bins "
         "with treated and control counts (overlap_diagnostics.csv).\n"
         "Subgroup: mean and population standard deviation of ite_hat by x7, x10 and x14 (subgroup_ite.csv).\n")

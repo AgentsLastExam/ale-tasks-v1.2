@@ -34,38 +34,22 @@ When your `predict.sh` runs, it must create:
 
 - `output/output.csv`
 - `output/artifacts/model_selection.csv`
+- `output/artifacts/validation.csv`
 - `output/artifacts/overlap_diagnostics.csv`
+- `output/artifacts/overlap_units.csv`
 - `output/artifacts/subgroup_ite.csv`
+- `output/artifacts/subgroup_members.csv` for custom groups
 - `output/artifacts/run_notes.txt`
 
 `output/output.csv` must have exactly these columns:
 
 `replication,unit_id,mu0_hat,mu1_hat,ite_hat`
 
-and `ite_hat` must equal `mu1_hat - mu0_hat` row by row.
+and `ite_hat` must equal `mu1_hat - mu0_hat` row by row within `1e-6 + 1e-5 * abs(mu1_hat - mu0_hat)`.
 
-Artifact requirements:
+Follow **Required artifacts** in `input/task_readme.md` for the exact schemas and checks. Support the candidate comparison with keyed measurements, partition the training observations into propensity bins, and summarize ITEs from the supplied test directory, not the dummy run. Explain all three analyses and the inference method in the notes (at least 100 characters; no literal keywords required).
 
-- `output/artifacts/model_selection.csv`
-  - required columns: `candidate_id`, `method_name`, `selection_objective`, `selected`, `valid_rows`
-  - at least 2 candidate rows
-  - exactly 1 selected row
-  - finite numeric `selection_objective`
-  - positive `valid_rows`
-- `output/artifacts/overlap_diagnostics.csv`
-  - required columns: `replication`, `bin_id`, `propensity_mean`, `n_treated`, `n_control`
-  - all 100 replications must appear
-  - at least 5 bins per replication
-  - `propensity_mean` must lie in `[0, 1]`
-  - `n_treated` and `n_control` must be non-negative
-- `output/artifacts/subgroup_ite.csv`
-  - required columns: `subgroup_name`, `subgroup_value`, `n`, `mean_ite_hat`, `std_ite_hat`
-  - at least 2 distinct `subgroup_name` values
-  - positive `n`
-  - finite numeric treatment-effect summaries
-- `output/artifacts/run_notes.txt`
-  - at least 100 characters
-  - must mention `method`, `validation`, `overlap`, and `subgroup`
+Fitted and proxy comparisons qualify. Identify the method actually measured, distinguish fitted from held-out rows, and disclose any limits on interpreting the error for the final estimator.
 
 ## Working rules
 
