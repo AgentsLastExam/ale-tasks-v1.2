@@ -19,8 +19,13 @@ locally on this machine. No network access is required or permitted.
    - `violations`: list, one entry per offending Action field. Every field record is one
      entry, even when another record under the same Action has the same field name. Each entry
      must include `severity` (CRITICAL or HIGH), `policy_clause` (the
-     specific clause from the policy markdown: the Mapping Guide's policy basis
-     for the `data_type`, or the section the Guide files it under; wording is yours),
+     Mapping Guide's policy basis for the `data_type` or its parent policy section).
+     You may quote or paraphrase either. A basis from the Guide's **Policy Basis**
+     column is sufficient, even if its name coincides with the type. Otherwise,
+     repeating the `data_type`, severity or a bare example is not a citation. If you
+     use an example, identify the applicable basis or obligation as well. A different
+     privacy requirement does not count. The check is automated; the basis or section
+     title alone is an unambiguous citation. Also include
      `action_domain` (the backend domain, i.e. the part of the
      `"<domain> , <api_name>"` key in `pp_action_data_entities.json` before the
      first `", "`, without the trailing space), `api_name` (the rest of the key),
@@ -54,7 +59,8 @@ locally on this machine. No network access is required or permitted.
   strings: the domain, a space, `", "` (comma + single space), then the API name.
   Split on the first `", "` only (some `api_name` values contain commas) and strip
   the surrounding spaces.
-- Write only to `/media/user/data/agenthle/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/output`.
+- Write both reports to `/media/user/data/agenthle/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/output`.
+  You may use temporary files or scripts in other writable locations, outside the input directory.
 
 ## Scoring
 Each file is worth half the score; if either file is missing or unreadable, the score is 0.
