@@ -5,6 +5,7 @@ metadata:
   labels:
     app: webapp
 data:
+  API_URL: /api
   DB_HOST: {{ .Values.config.dbHost }}
   DB_NAME: {{ .Values.config.dbName }}
   DB_PORT: {{ .Values.config.dbPort | quote }}

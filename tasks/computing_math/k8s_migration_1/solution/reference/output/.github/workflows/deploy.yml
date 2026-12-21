@@ -91,7 +91,7 @@ jobs:
 
   deploy:
     name: Deploy to Kubernetes
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, minikube]
     needs: [test, security]
     if: github.ref == 'refs/heads/main'
     steps:
@@ -102,40 +102,34 @@ jobs:
         with:
           version: "3.14.0"
 
-      - name: Configure kubectl
-        uses: azure/k8s-set-context@v3
+      - uses: actions/download-artifact@v4
         with:
-          kubeconfig: ${{ secrets.KUBECONFIG }}
+          name: docker-images
+
+      - name: Deliver scanned images to Minikube
+        run: |
+          minikube image load frontend.tar
+          minikube image load backend.tar
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install webapp ./output/helm/webapp-chart \
-            --set frontend.tag=${{ github.sha }} \
-            --set backend.tag=${{ github.sha }} \
+          helm upgrade --install webapp ./helm/webapp-chart -n webapp --create-namespace \
+            --set-string frontend.tag=${{ github.sha }} \
+            --set-string backend.tag=${{ github.sha }} \
             --wait --timeout=300s
-
-  verify:
-    name: Verify Deployment
-    runs-on: ubuntu-latest
-    needs: deploy
-    steps:
-      - name: Configure kubectl
-        uses: azure/k8s-set-context@v3
-        with:
-          kubeconfig: ${{ secrets.KUBECONFIG }}
 
       - name: Check rollout status
         run: |
-          kubectl rollout status deployment/frontend --timeout=120s
-          kubectl rollout status deployment/backend --timeout=120s
+          kubectl -n webapp rollout status deployment/frontend --timeout=120s
+          kubectl -n webapp rollout status deployment/backend --timeout=120s
+          kubectl -n webapp rollout status statefulset/db --timeout=120s
 
       - name: Verify pods are running
-        run: kubectl get pods -o wide
+        run: kubectl -n webapp get pods -o wide
 
       - name: Verify services
-        run: kubectl get svc
+        run: kubectl -n webapp get svc
 
       - name: Health check
         run: |
-          kubectl run curl-test --image=curlimages/curl --restart=Never --rm -i -- \
-            curl -sf http://backend-service:5000/health
+          curl -fsS "http://$(minikube ip):30080/api/items"
