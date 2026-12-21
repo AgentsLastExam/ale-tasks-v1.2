@@ -1,8 +1,8 @@
-"""SA-AKI cohort under a grid of reasonable Sepsis-3 / KDIGO conventions.
+"""SA-AKI cohort and sensitivity checks using a shared Sepsis-3 / KDIGO implementation.
 
 Implements the MIMIC-IV mimic-code concepts (antibiotic, suspicion_of_infection, sofa,
-sepsis3, kdigo_creatinine, urine_output, kdigo_uo, kdigo_stages) in pandas, with a switch for
-every convention the definitions leave open, and reports the cohort each combination gives:
+sepsis3, kdigo_creatinine, urine_output, kdigo_uo, kdigo_stages) in pandas and reports
+the cohort under the following choices:
 
   abx       antibiotics from prescriptions only, or also from ICU inputevents (Antibiotics)
   iv        every prescription route, or IV routes only
@@ -10,10 +10,9 @@ every convention the definitions leave open, and reports the cohort each combina
   pick      the earliest (Seymour, mimic-code) or the latest culture in the 72 h before the antibiotic
   cultures  every microbiology specimen counts as a culture (Seymour, mimic-code), or blood cultures only
   abx_time  antibiotic time from the prescription start (mimic-code), or from its eMAR administration
-  in_stay   suspicion counted for a stay by its antibiotic time (mimic-code), by its suspicion
-            time, or by its antibiotic time with the onset clipped to ICU admission
-  onset     sepsis onset at the suspicion time (mimic-code), or at the earlier or later of the
-            suspicion time and the first SOFA >= 2 hour in its window
+  in_stay   in-stay suspicion time, optionally also requiring in-stay antibiotic time
+  onset     suspicion time; --one also supports min/max with the first qualifying SOFA hour
+            for sensitivity analysis only. Every selected onset must be inside the stay.
   labs      SOFA and creatinine from labevents only, or also from the chartevents lab items
   vaso      SOFA cardiovascular from norepinephrine, epinephrine, dopamine and dobutamine (mimic-code),
             or from any vasopressor as norepinephrine equivalents (phenylephrine / 10, vasopressin x 2.5
@@ -33,7 +32,7 @@ comparison only. The cohort is the set of subjects with a stay in which AKI begi
 7 days after sepsis onset in that same stay.
 
 Usage: python grid.py <mimic_root> [--out DIR] [--write-csv PATH]
---write-csv writes the cohort when every reasonable combination agrees, and exits 1 otherwise.
+--write-csv writes the cohort when the included combinations agree, and exits 1 otherwise.
 python grid.py <mimic_root> --one "uo=strict_adm,..." [--variant NAME] [--write-csv PATH] runs one
 convention, optionally with one rule of the definition left out or broken (VARIANTS).
 """
@@ -82,8 +81,8 @@ DIMS = {
     "pick": ("earliest", "latest"),
     "cultures": ("all", "blood"),
     "abx_time": ("start", "emar"),
-    "in_stay": ("abx", "si", "clip"),
-    "onset": ("si", "min", "max"),
+    "in_stay": ("abx", "si"),
+    "onset": ("si",),
     "labs": ("lab", "lab+chart"),
     "vaso": ("mimic", "any"),
     "baseline": ("zero", "delta"),
@@ -139,24 +138,31 @@ class Data:
 
 # ---------------------------------------------------------------- suspicion of infection
 def suspicion(D: Data, abx: str, iv: bool, screen: str, pick: str, cultures: str = "all",
-              abx_time: str = "start") -> pd.DataFrame:
+              abx_time: str = "start", drug_only: bool = False) -> pd.DataFrame:
     base = D.abx_rx if abx_time == "start" else D.abx_emar
     ab = base if abx == "rx" else pd.concat([base, D.abx_icu])
     if iv:
         ab = ab[ab.iv]
+    if drug_only:
+        return ab[['subject_id', 'abx_time']].assign(si_time=ab.abx_time, culture_time=pd.NaT)
     cu = D.cultures[~D.cultures.spec.isin(SCREEN)] if screen == "exclude" else D.cultures
     if cultures == "blood":
         cu = cu[cu.spec.astype(str).str.upper().str.contains("BLOOD CULTURE")]
     rows = []
-    for a in ab.itertuples():
-        c = cu[cu.subject_id == a.subject_id]
-        before = c[(c.ctime < a.abx_time) & (c.ctime >= a.abx_time - 72 * H)].sort_values("ctime")
-        after = c[(c.ctime > a.abx_time) & (c.ctime <= a.abx_time + 24 * H)].sort_values("ctime")
-        if len(before):
-            b = before.iloc[0 if pick == "earliest" else -1]
-            rows.append((a.subject_id, a.abx_time, b.ctime, b.ctime))
-        elif len(after):
-            rows.append((a.subject_id, a.abx_time, after.iloc[0].ctime, a.abx_time))
+    for stay in D.icu.itertuples(index=False):
+        specimens = cu[cu.subject_id == stay.subject_id].sort_values('ctime')
+        during = specimens[(stay.intime <= specimens.ctime) & (specimens.ctime < stay.outtime)]
+        drugs = ab[(ab.subject_id == stay.subject_id) & (stay.intime <= ab.abx_time)
+                   & (ab.abx_time < stay.outtime + 72 * H)]
+        for drug_time in drugs.abx_time:
+            before = during[during.ctime.between(drug_time - 72 * H, drug_time)]
+            if len(before):
+                collected = before.ctime.iloc[0 if pick == 'earliest' else -1]
+                rows.append((stay.subject_id, drug_time, collected, collected))
+            elif drug_time < stay.outtime:
+                after = specimens[specimens.ctime.between(drug_time, drug_time + 24 * H)]
+                if len(after):
+                    rows.append((stay.subject_id, drug_time, after.ctime.iloc[0], drug_time))
     return pd.DataFrame(rows, columns=["subject_id", "abx_time", "culture_time", "si_time"])
 
 
@@ -340,10 +346,11 @@ def hourly_sofa(D: Data, st, labs: str, kuo_daily: pd.DataFrame, vaso: str = "mi
 def sepsis_onsets(st, si, sf, in_stay, onset, baseline, episode, cv_only=False, skip_sofa=False) -> list:
     """Sepsis onsets of the stay: suspicion events attributed to it whose window (-48 h, +24 h)
     holds a SOFA >= 2 hour (or a rise >= 2 over the baseline). si is one subject's suspicion table."""
-    if in_stay in ("abx", "clip"):
-        s = si[(si.abx_time >= st.intime) & (si.abx_time < st.outtime)]
-    else:
-        s = si[(si.si_time >= st.intime) & (si.si_time < st.outtime)]
+    if in_stay not in DIMS['in_stay'] or onset not in ('si', 'min', 'max'):
+        raise ValueError('Unknown stay or onset convention')
+    s = si[(si.si_time >= st.intime) & (si.si_time < st.outtime)]
+    if in_stay == 'abx':
+        s = s[(s.abx_time >= st.intime) & (s.abx_time < st.outtime)]
     if not len(s):
         return []
     s = s.sort_values(["si_time", "abx_time", "culture_time"])
@@ -353,7 +360,7 @@ def sepsis_onsets(st, si, sf, in_stay, onset, baseline, episode, cv_only=False, 
     out = []
     for t_si in s.si_time:
         if skip_sofa:
-            out.append(max(t_si, st.intime) if in_stay == "clip" else t_si)
+            out.append(t_si)
             if episode == "first":
                 break
             continue
@@ -372,8 +379,8 @@ def sepsis_onsets(st, si, sf, in_stay, onset, baseline, episode, cv_only=False, 
             continue
         sofa_t = pd.Timestamp(hrs[lo + int(np.argmax(ok))])
         t = t_si if onset == "si" else min(t_si, sofa_t) if onset == "min" else max(t_si, sofa_t)
-        if in_stay == "clip":
-            t = max(t, st.intime)
+        if not st.intime <= t < st.outtime:
+            continue
         out.append(t)
         if episode == "first":
             break
@@ -421,7 +428,7 @@ def aki_times(D: Data, st, uo: str, labs: str, cr_rule: str, kuo: dict) -> list:
     t += [x for x in p.starttime if st.intime <= x <= st.outtime]
     c = D.ce[(D.ce.stay_id == st.stay_id) & D.ce.itemid.isin(RRT_CHART)]
     t += [x for x in c.charttime if st.intime <= x <= st.outtime]
-    return sorted(t)
+    return sorted(time for time in t if st.intime <= time < st.outtime)
 
 
 def sa_aki(onsets, times, aki_rule) -> bool:
@@ -472,7 +479,7 @@ def run(root: Path):
     std_on = tuple(STANDARD[k] for k in onset_keys)
     for st in stays:
         o = ons[(std_on, st.stay_id)]
-        row = dict(subject_id=int(st.subject_id), stay_id=int(st.stay_id), intime=str(st.intime),
+        row = dict(subject_id=int(st.subject_id), stay_id=int(st.stay_id), intime=str(st.intime), outtime=str(st.outtime),
                    sepsis_onset_mimic=[str(x) for x in o])
         for uo in DIMS["uo"] + ("none",):
             a = akis[((uo, "lab", "mimic"), st.stay_id)]
@@ -490,6 +497,7 @@ VARIANTS = {
     # each leaves out or breaks one rule of the definition (calibration cases that must score 0)
     "standard": "the conventions given with --one, nothing left out",
     "culture_only": "suspected infection from any culture, without the antibiotic pairing",
+    "drug_only": "suspected infection from an antibiotic without a paired culture",
     "cv_only": "only cardiovascular failure (vasopressor) counts as the Sepsis-3 organ dysfunction",
     "omit_sofa": "suspected infection alone is sepsis, with no organ-dysfunction (SOFA) check",
     "no_window": "AKI may begin any time after sepsis onset in the stay, not only within 7 days",
@@ -507,7 +515,7 @@ def short_uo_times(D: Data, st) -> list:
     out = []
     for t in g.charttime:
         win = g[(g.charttime > t - 6 * H) & (g.charttime <= t)]
-        if len(win) >= 2 and win.urineoutput.sum() / 6 / w < 0.5 and st.intime <= t <= st.outtime:
+        if len(win) >= 2 and win.urineoutput.sum() / 6 / w < 0.5 and st.intime <= t < st.outtime:
             out.append(t)
     return out
 
@@ -520,7 +528,8 @@ def run_one(root: Path, conv: dict, variant: str = "standard") -> list:
         cu = D.cultures if c["screen"] == "count" else D.cultures[~D.cultures.spec.isin(SCREEN)]
         si = pd.DataFrame({"subject_id": cu.subject_id, "abx_time": cu.ctime, "culture_time": cu.ctime, "si_time": cu.ctime})
     else:
-        si = suspicion(D, c["abx"], c["iv"], c["screen"], c["pick"], c["cultures"], c["abx_time"])
+        si = suspicion(D, c["abx"], c["iv"], c["screen"], c["pick"], c["cultures"], c["abx_time"],
+                       drug_only=variant == "drug_only")
     per_stay = {}
     for st in D.icu.itertuples(index=False):
         sf = hourly_sofa(D, st, c["labs"], kuo["daily"], c["vaso"])
@@ -583,7 +592,7 @@ def main():
     results, evidence = run(args.root)
     reasonable = [(c, co) for c, co in results if c["uo"] != "none"]
     counts = Counter(tuple(co) for _, co in reasonable)
-    print(f"{len(reasonable)} reasonable combinations, {len(counts)} distinct cohorts")
+    print(f"{len(reasonable)} suspicion-clock combinations, {len(counts)} distinct cohorts")
     for co, n in counts.most_common(12):
         print(f"  {n:6d}  {','.join(str(x - 20000000) for x in co)}")
     if len(counts) > 1:
@@ -606,7 +615,7 @@ def main():
         pd.DataFrame([dict(c, cohort=",".join(map(str, co))) for c, co in results]).to_csv(args.out / "grid.csv", index=False)
     if args.write_csv:
         if len(counts) != 1:
-            print("reasonable conventions disagree; no cohort written", file=sys.stderr)
+            print("included combinations disagree; no cohort written", file=sys.stderr)
             return 1
         cohort = next(iter(counts))
         args.write_csv.parent.mkdir(parents=True, exist_ok=True)

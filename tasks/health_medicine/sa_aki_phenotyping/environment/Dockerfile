@@ -23,6 +23,8 @@ RUN python -m pip install --no-cache-dir \
 ARG BASE=/media/user/data/agenthle/health_medicine/sa_aki_phenotyping/base
 COPY --chown=user:user assets/base/input/ ${BASE}/input/
 COPY --chown=user:user assets/patched/input/ ${BASE}/input/
+RUN --mount=type=bind,source=stage.py,target=/tmp/stage.py \
+    python3 /tmp/stage.py ${BASE}/input/mimic_synthetic
 RUN rm ${BASE}/input/mimic_synthetic/note/discharge.csv.gz ${BASE}/input/mimic_synthetic/note/discharge_detail.csv.gz \
     && chmod -R u=rwX,go=rX ${BASE} \
     && install -d -o user -g user ${BASE}/output \
