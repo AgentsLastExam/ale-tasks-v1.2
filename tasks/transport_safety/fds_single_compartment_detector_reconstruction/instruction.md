@@ -14,7 +14,7 @@ Complete the reconstruction CLI so it can run with this exact contract:
 python reconstruct_fire_case.py --input-dir <scenario_input_dir> --output-dir <output_dir>
 ```
 
-Use the visible project files and the documented reconstruction contract. Your implementation must generalize to scenario directories with the same schema; do not hard-code the visible case ID or output values.
+Use the visible project files and the documented reconstruction contract. Complete the scenario represented by `partial_fds/compartment_template.fds`; filling a copy and generating an equivalent deck from the scenario data are both acceptable. Your implementation must generalize to scenario directories with the same schema; do not hard-code the visible case ID or output values.
 
 ## Required Final Submission
 Write your completed submission package to:
@@ -33,8 +33,10 @@ For each scenario, your CLI must write these files into the CLI `--output-dir`:
 - `grid_sensitivity.csv`
 - `engineering_memo.md`
 
+Use the contract's seven memo sections, explain the trace-based ramp and a model limitation, and cite a detector and labelled mesh and tenability findings consistent with your CSVs. See the contract for prose and table formats and partial credit.
+
 ## Important Rules
-- Do not modify files under `/media/user/data/agenthle/transport_safety/fds_single_compartment_detector_reconstruction/base/input`.
+- `/media/user/data/agenthle/transport_safety/fds_single_compartment_detector_reconstruction/base/input` is read-only. Work on a copy in your home or a scratch directory.
 - Use `/media/user/data/agenthle/transport_safety/fds_single_compartment_detector_reconstruction/base/output` only for your final submitted files.
 - The CLI must run offline with the Python 3.12 standard library only (`python` and `python3` are Python 3.12).
 - FDS 6.10.1 and Smokeview 6.10.1 are installed in `/opt/fds-smv-6.10.1` (`fds` and `smokeview` are on the PATH, and also at `/media/user/data/agenthle/transport_safety/fds_single_compartment_detector_reconstruction/base/software/fds` and `.../software/smokeview`); their manuals are `/opt/fds-smv-6.10.1/Documentation/*.pdf` (start with `FDS_User_Guide.pdf`) and example decks are in `/opt/fds-smv-6.10.1/Examples/`. Using them is optional.
@@ -50,7 +52,7 @@ For each scenario, your CLI must write these files into the CLI `--output-dir`:
 - Each obstruction as an `OBST` with its `id` and `xb`.
 - Each detector as a `DEVC` with its `detector_id`, `XYZ` at its datasheet location and a `PROP_ID` naming a `PROP` record parameterised from its datasheet row.
 - At least one `SLCF` record; no `TODO`, `TBD`, `__` or `PLACEHOLDER` anywhere in the file; `TAIL` is optional.
-- Numbers are read as FDS reads them and compared as numbers: lengths within 0.005 m, `T` within 0.01 s, `F` within 0.0001, `T_END` within 0.01 s, `HRRPUA` within 0.5%, the fire vent's area within 5% and `PROP` values within 0.05.
+- The scenario checker reads ordinary namelist assignments, including one-based indexed parts of `IJK`, `XB` and `XYZ`; it is not a complete FDS parser. Start each record on its own line; records may span lines. Numbers are compared numerically: lengths within 0.005 m, `T` within 0.01 s, `F` within 0.0001, `T_END` within 0.01 s, `HRRPUA` within 0.5% and `PROP` values within 0.05. For the fire vent, both heights must be within 0.005 m, each horizontal centre coordinate within 0.010 m and area within 5%; the two horizontal spans must differ by at most 0.020 m to allow endpoint rounding.
 
 The deck is checked in two parts:
 - Gate, that the deck describes this scenario: FDS 6.10.1 set-up, run on the deck with `T_END` set to 0, prints no `ERROR` and reaches `STOP: Set-up only` (FDS exits with status 0 even after an input error, so check its output; you can run the same check yourself); the required records, no placeholder, and the `FIRE_SURF`, `FIRE_VENT`, `HRR_RAMP`, opening, obstruction and detector IDs are present; and `CHID`, `T_END`, the `MESH` `IJK` and `XB`, the openings' boundary planes, the obstructions' `XB` and the detectors' `XYZ` are right. A deck that fails the gate scores 0 for its whole scenario.
@@ -59,7 +61,7 @@ The deck is checked in two parts:
 ## How the Evaluator Runs It
 - After you finish, `output/` is copied into a fresh copy of this machine: its regular files and directories, never symbolic links.
 - For each scenario, the evaluator copies the scenario's input files into a new read-only directory with a neutral name and runs `python3 reconstruct_fire_case.py --input-dir <that directory> --output-dir <a new empty directory>` from `output/`, as another unprivileged account, with a new empty home directory, no network access, the FDS and thread variables this machine sets (`I_MPI_FABRICS=shm`, `FI_PROVIDER_PATH`, `OMP_NUM_THREADS=4`) and a limit of 30 seconds. A run that is still going after 30 seconds or exits with a non-zero status scores 0 for that scenario, and processes it leaves running are stopped, and files it leaves in `/tmp`, `/var/tmp` or `/dev/shm` deleted, when it exits.
-- Each of the seven outputs must then be a non-empty regular file (not a link) of at most 4 MiB, or the scenario scores 0. Files are read as UTF-8 with or without a byte-order mark; nothing the CLI prints is read.
+- All seven files are required. A missing or empty deck, or any output that is a link, a non-regular file or larger than 4 MiB, scores 0 for the scenario. After the CLI and deck pass, a missing or empty companion file earns 0 for its component. Missing detector, grid or tenability rows also lose the corresponding memo citation credit. Independent components keep their original weights. Files are read as UTF-8 with or without a byte-order mark; nothing the CLI prints earns credit.
 - The visible scenario is 55% of the score and hidden scenarios of the same schema share the other 45%. Within a scenario, out of 100: deck 18 (graded, once it passes the gate), HRR 14, detectors 22, tenability 18, grid 14, manifest 6 and memo 8, compared with the contract's tolerances.
 
 Complete the task fully autonomously; no user will intervene.

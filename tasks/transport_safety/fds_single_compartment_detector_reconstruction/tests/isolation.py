@@ -470,8 +470,9 @@ def run(cwd: Path, program: list[str], home: Path, time_limit_s: float,
 
 def read_regular(root: Path, parts: tuple[str, ...], limit: int) -> tuple[bytes | None, str | None]:
     """Read root/parts... when every directory on the way is a directory, not a link, and the
-    file is a regular file of at most ``limit`` bytes; otherwise (None, why). The account's
-    processes are dead by now, so nothing changes the tree while it is read."""
+    file is a regular file of at most ``limit`` bytes. A missing leaf returns (b"", why);
+    an unsafe path or size returns (None, why). The account's processes are dead by now,
+    so nothing changes the tree while it is read."""
     current = root
     for name in parts[:-1]:
         current = current / name
@@ -485,7 +486,7 @@ def read_regular(root: Path, parts: tuple[str, ...], limit: int) -> tuple[bytes 
     try:
         info = os.lstat(path)
     except FileNotFoundError:
-        return None, f"{path} is missing"
+        return b"", f"{path} is missing"
     if not stat.S_ISREG(info.st_mode):
         return None, f"{path} is not a regular file"
     if info.st_size > limit:
