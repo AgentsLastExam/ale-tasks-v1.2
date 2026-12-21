@@ -69,8 +69,8 @@ python eval/run_eval.py \
   ```bash
   python -c "import importlib.util as u, torch; s = u.spec_from_file_location('user_policy', '<submission>/policy.py'); m = u.module_from_spec(s); s.loader.exec_module(m); p = m.Policy('<submission>/checkpoint.pt', 'cuda:0'); c = torch.zeros(4, 3, device='cuda:0'); print(p.inference({'command': c, 'state': torch.zeros(4, 78, device='cuda:0')})['action'].shape)"
   ```
-- **Determinism check:** per-seed metrics across the two runs must
-  agree to `atol=1e-4` (floating-point tolerance). Larger drift =
+- **Determinism check:** each unrounded per-seed metric across the two
+  runs must agree to `atol=1e-4` (absolute tolerance). Larger drift =
   reject (submission introduced non-determinism, e.g. uninitialised
   buffer, dropout in eval, stochastic sampling).
 
@@ -80,6 +80,10 @@ Let `L = lin_vel_rmse_xy` (m/s), `A = ang_vel_mae_z` (rad/s),
 `F = fall_rate` — all computed as the 10-seed mean from the reference
 command above, in each of the two runs.
 
+- Within a seed, `F` is the fraction of robot-time lost from each
+  robot's first termination through the end of the rollout, including
+  the termination step. It is not the fraction of robots that fell.
+  `L` and `A` exclude that lost time.
 - **Primary score:** `S = L + A` (lower is better).
 
 ## 5. Pass/fail (this decides the score)
@@ -92,15 +96,23 @@ Reference baseline: `S_base = 0.3324 + 0.1850 = 0.5174`, `F_base = 0.0`.
 | **Fail** | any other outcome |
 
 A submission that passes every gate above and lands in the Pass band in
-both runs scores 1; anything else scores 0.
+both runs scores 1; anything else scores 0. The grader can stop the
+first sweep once the ten-seed means cannot pass, and skips the second
+if the first fails.
 
 ## 6. Comparison arithmetic (leaves no room for subjectivity)
 
-- All metrics are rounded to **4 decimal places** before comparison
-  (banker's rounding, `numpy.round`).
-- Comparisons use the rounded values.
-- `per_seed` arrays are aligned by seed index, not by order — the
-  grader reads `results["per_seed"]["seeds"]` as the key.
+- **Pass band only:** use Python's `round` on the ten-seed means.
+  Compare `round(F, 4)` and `round(round(L, 4) + round(A, 4), 4)`
+  to their respective limits, inclusive.
+- **Repeatability:** both complete sweeps use seeds 0 through 9 in
+  order. Compare the raw `L`, `A` and `F` for each matching seed, not
+  the rounded values or sweep averages.
+- The verification record retains the raw per-seed values and means.
+  For a complete, finite sweep it also reports the unrounded sum and
+  both margins (limit minus rounded measurement). These diagnostics
+  do not change the binary reward. Early-stop means cover only the
+  evaluated seeds, not a full sweep.
 
 ## 7. Resource limits (hard reject on violation)
 
