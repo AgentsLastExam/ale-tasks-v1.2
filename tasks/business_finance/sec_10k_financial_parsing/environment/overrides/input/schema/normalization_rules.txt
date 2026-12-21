@@ -1,11 +1,11 @@
 Normalization Rules:
 
-All monetary values must be in raw USD, not millions or billions.
+Scale each printed amount exactly to raw USD, not millions or billions.
 Example: filing states "Revenue: 391,035" with header "in millions"
 → output 391035000000
 Parenthetical values are negative: "(1,234)" → -1234
 EPS values in USD, rounded to exactly 2 decimal places
-If a field is genuinely not reported in the filing, use null (not 0)
+If a field is genuinely not reported in the filing, include it as null (not 0)
 Remove commas and currency symbols before converting to integer
 Use the most recent fiscal year's data if the filing contains
 comparative multi-year tables
