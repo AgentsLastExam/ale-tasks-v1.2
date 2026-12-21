@@ -18,12 +18,12 @@ disabled and drivers and animation removed. Geometry (30%) is measured on the pr
 meshes fitted to the supplied scans: position 15% (x, y within 2 cm of the floor plan, bottom \
 between z 0.415 and 0.445, the supplied table in place, the instructed top camera active), \
 rotation 10% (upright, yaw within 8 degrees of the reference render's), exports 5% (each OBJ \
-holds its object's scene geometry alone, full_scene.obj all four). Appearance (70%) is measured on \
+holds its object's scene geometry alone, full_scene.obj all four, including surfaces). Appearance (70%) is measured on \
 the verifier's own Cycles render at the reference framing with only the props and the table \
 visible, lit by the scene's lights: per-prop mean colour, tabletop colour and brightness, each \
-prop's shadow direction and darkness and per-prop SSIM against the reference render, 17.5% each; \
+prop's shadow against a reference lighting reconstruction and per-prop SSIM, 17.5% each; \
 a prop counts only if it is coloured by its own scan texture, and appearance counts only if \
-verification_render.png is the scene's own render from its active camera."""
+verification_render.png agrees globally and locally with the active camera's unclipped workspace view."""
 keywords = ["engineering", "robotics", "blender", "3d-scene", "look-development", "gui"]
 
 [metadata]
@@ -33,6 +33,7 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/robotics_blender_tabletop_reconstruction"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Local revision of ALE v1.2 revision 1: check unordered rigid correspondence before multi-candidate surface fitting. Measure export surface coverage per part in both directions (95% within 2 mm). Inspect contributing prop colour images, including packed images and node groups, against the scan layout (90% explained variation) as well as testing rendered detail. Geometry and table remain independent of a failed prop texture check. Shadow peak and reach must both reach 40% of the reconstruction proxy.",
   "Converted to Orbit Task format 0.2: v1.1's input (export contract, floor plan, reference render, table and three scanned meshes) in environment/assets, the verifier's copy of the input and its reference data in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a Linux container with a desktop instead of v1.1's shared Windows VM (nothing in the Task is Windows-specific); paths move from E:\\agenthle to /media/user/data/agenthle. software/ (the portable-Blender download wrapper) and reference.7z are gone.",
   "Limits: no network; no sudo; 8 CPUs and 30 GB as v1.1's c4-standard-8; agent time limit 18000 s, what v1.1's runs had.",
@@ -50,7 +51,7 @@ conversion_notes = [
   "Scorer, appearance: geometry other than the props and the table is hidden, so a camera-facing card showing the reference (PSNR 49 dB against it when re-rendered) has no effect; the verifier's camera covers a frame larger than the reference framing and offset from it, so a texture mapped in screen space cannot follow; a prop or table that stays lit with every light hidden and a black world (emission, such as the reference image projected onto it) earns no appearance credit.",
   "Scorer, appearance: a prop earns appearance credit only when its surface colour is its supplied scan texture: its surface colour (the Diffuse, Glossy and Transmission Color passes added, with every Principled BSDF's metallic, specular and other non-diffuse weights set to 0 for that render, so a metallic prop's base colour counts whole), rendered from the scene with the main render's camera at 0.29 mm a pixel, is compared with the verifier's own render of the scan and its texture at the fitted pose; over 6.9 mm squares the median share of the prop's fine detail (0.2-0.9 mm) that a per-square affine colour transform of the scan's explains must reach 0.65 (scan textures with grades, hue and saturation, curves, ambient occlusion, metallic 1, decimated meshes, 1024 px textures and the astra and sol runs' scenes score 0.84-1; the reference render projected onto the props in world x, y, metallic or not, at most 0.48, flat colours 0). The projected reference scored 0.81 with no lights and 0.99 with one sun, now 0.475 (geometry and the tabletop, which a reference crop as the table's texture may legitimately match).",
   "Scorer, shadows: each prop's shadow credit is its direction score times a darkness band, full up to 1.6 times the reference shadow's peak darkening and none from 3 times (valid rigs measure 0.65-1.5; the gpt-6-astra run's hard key light 1.75-2.28, which lowers its shadows from 1.0 to 0.67).",
-  "Scorer, appearance counts only when verification_render.png matches the verifier's render of the scene from its active camera with its own render settings, compositor off (mean CIE76 difference at most 2 at 240 px wide; a strong compositor grade baked into the PNG differs by 5.8; re-renders of the cases' own scenes differ by 0.1 to 0.3, the reference render against a scene framed at the floor plan's 1.6 by 4.7); v1.1 never checked that the PNG came from the scene.",
+  "Scorer, still: the saved camera must see the tabletop without depth clipping the workspace. Compare the submitted PNG with the saved view (960 px longest side and 64 sample caps, Cycles denoising, compositor off). Keep the global mean CIE76 limit of 2 at width 240 and check smoothed local differences in the projected boxes (means up to 5 for props and 2.5 for the table, patch means up to 9).",
   "Reference: the reference solution builds the scene from the inputs (solution/build_scene.py): props resting on the tabletop at the floor-plan x, y and the yaws read from the reference render, an orthographic 2.2 top camera, three area lights of 700, 250 and 100 W at v1.1's light positions, which reproduce the reference's tabletop brightness and shadows (the hidden blend's 500/250/300 W match its brightness but add a southward shadow lobe the reference lacks), and a procedural wood fitted to the reference tabletop; it scores 1. v1.1's hidden reference blend has a plain brown table and no camera at the reference framing.",
 ]
 
@@ -392,27 +393,27 @@ expect = { reward = [0.99, 1] }
 name = "metallic-can-projection"
 expect = { reward = [0.80, 0.85] }
 
-# negative: a Glossy BSDF (roughness 1) coloured by the projected reference mixed 3:1 over each prop's scan material: its colour now counts and the mustard fails the texture check (0.62) (before: 0.948, the glossy colour unseen)
+# negative: each prop mixes a projected glossy shader over the scan; the previous detail test alone rejected only the mustard. Geometry and table remain eligible.
 [[calibration]]
 name = "glossy-projection-over-scan"
-expect = { reward = [0.77, 0.82] }
+expect = { reward = [0.46, 0.48], colour = 0, shadows = 0, similarity = 0 }
 
-# boundary: a known limit: each prop's base colour half its scan texture and half the world-projected reference, honest table and lights: the scan's fine detail still passes the texture check (0.89, 0.76, 0.88), only the colour term (0.47) shows the mix (before: 0.903)
+# negative: half scan, half projected reference on all props. Fine detail survives (historically 0.89, 0.76, 0.88), but the second colour source disqualifies all three.
 [[calibration]]
 name = "mix-proj50-lights"
-expect = { reward = [0.88, 0.92] }
+expect = { reward = [0.46, 0.48], colour = 0, shadows = 0, similarity = 0 }
 
-# real run: gpt-6-astra high on the final content (run 77ecd129, 2026-11-27), accepted at 1: every geometry and appearance item full, the three props' scan-texture checks 1.0; the whole collected output/ (58 MB, gated assets)
+# historical run: gpt-6-astra high (77ecd129, 2026-11-27), accepted at 1: every geometry and appearance item full, the three props' scan-texture checks 1.0; the whole collected output/ (58 MB, gated assets)
 [[calibration]]
 name = "run_astra_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run 8e722838, 2026-11-27), accepted at 1: every item full with its own lighting and graded scan textures (texture checks 0.9995-1.0); the whole collected output/ (67 MB with its .blend1 and intermediate renders, gated assets)
+# historical run: gpt-5.6-sol max (8e722838, 2026-11-27), accepted at 1: every item full with its own lighting and graded scan textures (texture checks 0.9995-1.0); the whole collected output/ (67 MB with its .blend1 and intermediate renders, gated assets)
 [[calibration]]
 name = "run_sol_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 0247843b, 2026-11-27), accepted at 0.26 (geometry 0.167 + appearance 0.091): position 8/11, rotation 1/3, half the exports, the mug without its scan texture (texture check fails), table colour and shadows 0
+# historical run: gpt-5.6-luna none (0247843b, 2026-11-27), 0.26 (geometry 0.167 + appearance 0.091): position 8/11, rotation 1/3, half the exports, table colour and shadows 0. The evaluated mug failed shape; its texture was not tested. Recheck this expectation after the fit change.
 [[calibration]]
 name = "run_luna_r2"
 expect = { reward = 0.26 }
