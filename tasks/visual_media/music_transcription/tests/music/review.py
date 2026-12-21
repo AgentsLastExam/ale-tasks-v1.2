@@ -3,7 +3,8 @@
 The Judge sees the screenshot, every page of the submitted PDF, every page of the independent
 render and close-ups of both last pages, as in v1.1, and reports whether the screenshot shows a
 notation editor, whether the PDF is the same complete score as the notation file, each
-sounding part's coverage, and the layout rubric. The prompt is v1.1's. Changes: the images go
+sounding part's coverage, and the layout rubric. Local omissions are measured separately
+from identity and usability. The images go
 to ALE's Judge as labelled PNG files, at a resolution lowered only as far as its 32 MiB
 evidence limit needs; the screenshot is re-encoded as PNG; the reply follows a JSON schema, and
 a reply whose part coverage is inconsistent is asked for again (v1.1 failed the evaluation).
@@ -111,24 +112,35 @@ def prompt_text(submitted_count, rendered_count, inventory, brief):
         "material is actually visible; identify the shared staff and the relevant voices. "
         f"Candidate sounding-part inventory: {json.dumps(inventory)}. "
         "Do not demand pixel matching or the same page count. A cover or a few correct pages do not "
-        "substitute for the whole score. Check the screenshot actually shows a notation editor with musical staves. "
+        "substitute for the whole score. Set notation_ui only for a screenshot showing a notation editor "
+        "with musical staves consistent with this score; a partial view is sufficient. "
+        "Set same_score=false for an unrelated score or substantially different music, NOT a local export defect. "
+        "Set usable_pdf=false only if the PDF cannot function as a score, for example a cover, isolated "
+        "excerpts, illegible music, or systematic truncation removing whole sections of the orchestra throughout. "
+        "A clipped staff, isolated missing pages or lost ending in an otherwise readable, matching score "
+        "are coverage losses, not grounds to reject it. Judge usability against the submitted source, "
+        "not the intended orchestration or missing title/composer. "
         "Playback-only intermediate tempo values may be printed by the independent renderer even when "
         "hidden in the submitted PDF. This alone does not change the musical work or make the PDF incomplete. "
         "For layout, assess readable note spacing, staff separation, alignment, and title/composer identification. "
         "Score the submitted PDF's layout, never the independent renderer's layout. "
         f"Expected title/composer: {json.dumps({key: brief.get(key, '') for key in ('title', 'composer')})}. "
         "Common full-name/abbreviation and title formatting differences are valid. "
-        "Layout rubric: 1 for a readable professional score without material collisions, clipping or "
+        "Layout rubric: 1 for a readable professional score without material collisions or "
         "missing identification; 0.5 for a usable score with specific readability defects; 0 for an "
         "unusable or unidentified score. Do not deduct merely for a cover page, sparse orchestration, "
         "wide spacing, extra pages or a different stylistic preference. "
-        "Return JSON with booleans notation_ui, same_score, complete_pdf; layout_score from 0 to 1; "
+        "Do not charge layout again for material counted as missing. "
+        "Return JSON with booleans notation_ui, same_score, usable_pdf; layout_score; "
         "and a concise reason identifying any actual inconsistent section/page. "
-        "Also return part_coverage, one object per inventory part_id with: part_id, complete (boolean), "
+        "Also return part_coverage, one object per inventory part_id with: part_id, missing_measures, "
         "first_page and last_page (1-based SUBMITTED PDF page numbers, null if absent), staff (visible label or "
         "condensed staff identification), evidence (specific musical content of that part's ending and any missing "
-        "measures). Set complete=false for an absent, clipped or unverifiable sounding part. "
-        "complete_pdf must be false if ANY sounding part is incomplete."
+        "measures). For missing_measures count ONLY affected entries of this part's sounding_measures: "
+        "1 per absent, materially different, duplicated or unreadable measure, a fractional loss for "
+        "partially clipped music (e.g. 0.5 for half), 0 for fully represented music. Count each at most "
+        "once. For an absent part count the entire list. Give the page(s) and affected measure ranges "
+        "in evidence; do not infer clipping just from a scaled-down image or a hidden resting staff."
     )
 
 
@@ -137,11 +149,11 @@ def schema(inventory, page_count):
     return {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "required": ["notation_ui", "same_score", "complete_pdf", "layout_score", "reason", "part_coverage"],
+        "required": ["notation_ui", "same_score", "usable_pdf", "layout_score", "reason", "part_coverage"],
         "properties": {
             "notation_ui": {"type": "boolean"},
             "same_score": {"type": "boolean"},
-            "complete_pdf": {"type": "boolean"},
+            "usable_pdf": {"type": "boolean"},
             "layout_score": {"type": "number", "enum": [0, 0.5, 1]},
             "reason": {"type": "string"},
             "part_coverage": {
@@ -150,10 +162,10 @@ def schema(inventory, page_count):
                 "maxItems": len(inventory),
                 "items": {
                     "type": "object",
-                    "required": ["part_id", "complete", "first_page", "last_page", "staff", "evidence"],
+                    "required": ["part_id", "missing_measures", "first_page", "last_page", "staff", "evidence"],
                     "properties": {
                         "part_id": {"type": "string", "enum": [part["part_id"] for part in inventory]},
-                        "complete": {"type": "boolean"},
+                        "missing_measures": {"type": "number", "minimum": 0},
                         "first_page": page,
                         "last_page": page,
                         "staff": {"type": "string"},
@@ -195,16 +207,17 @@ def prepare_review(pdf_content, rendered_content, screenshot, brief, notation_co
 
 
 def review_documents(evidence, judge):
-    """Ask the Judge; returns its verdict with complete_pdf also requiring every part complete."""
+    """Check each part's evidence and compute completeness from sounding-measure coverage."""
     problem = None
     for _ in range(ATTEMPTS):
         response = judge(evidence["prompt"], evidence["schema"], evidence["files"])
         try:
-            complete_parts = validate_part_coverage(response, evidence["inventory"], evidence["submitted_pages"])
+            coverage = validate_part_coverage(response, evidence["inventory"], evidence["submitted_pages"])
         except RuntimeError as error:
             problem = error
             continue
-        return {**response, "complete_pdf": response["complete_pdf"] and complete_parts,
+        return {**response, "pdf_coverage": coverage, "complete_pdf": coverage == 1,
+                "part_coverage": [{**part, "complete": part["missing_measures"] == 0} for part in response["part_coverage"]],
                 "submitted_pages": evidence["submitted_pages"], "rendered_pages": evidence["rendered_pages"],
                 "judge_pixels_per_page": evidence["pixels"], "sounding_parts": evidence["inventory"]}
     raise RuntimeError(f"Document Judge gave inconsistent part coverage {ATTEMPTS} times: {problem}")

@@ -32,10 +32,14 @@ conversion_notes = [
   "Instruction: says the score starts at time 0 of the recording, so its opening silence (5.15 s) is notated as rests; v1.1 compared absolute times and never said so.",
   "Instruction: names ImageMagick's import for the screenshot instead of save_milestone_screenshot, which does not exist; says the Clash Cymbal part also plays the suspended cymbal and bass drum; says native scores are converted with MuseScore Studio 4.7.5.",
   "Input: the brief's clef field is removed (overrides/input/task_brief.json); it gave bass clef to clarinet, horns and trumpet and treble to tuba and cello, against the reference.",
-  "Scorer: a tremolo span is one event (pitch, onset, span) in the notation comparison, so alternative complete roll rates and complete written-out rolls earn credit.",
+  "Scorer: reference tremolo spans accept alternative complete roll rates and complete written-out rolls; paired shorthand against explicit alternation is expanded at its measured rate before assigning voices.",
+  "Scorer: written instrument roles, not shared patches, distinguish players. Playback programs come from the brief for identified players; MIDI events are routed individually across compatible tracks.",
+  "Scorer: gross ordinary release errors reduce playback coverage. Marked dynamics require both notation and a relative MIDI contour consistent with the written levels or the reference performance; velocity and volume/expression controllers count.",
+  "Instruction and scorer: retain the equal-player scale. Legato agreement accounts for 10% of otherwise matched written rhythm; exact slur groupings are not required. Report strict and phrasing-independent event recall and the music subtotal before document checks.",
+  "Scorer: require usable, related exports and an editor screenshot. Scale credit by the visible fraction of sounding part-measures in the submitted PDF. Local clipping is not a veto or a second layout deduction. MIDI with no explained attacks cannot earn layout alone.",
   "Scorer: MIDI playback of a tremolo is complete at any regular rate up to an eighth note that fills the span from its onset; v1.1 accepted another rate only if at least as fast as the reference performance.",
-  "Instruction and scorer: a staccato note and a note of at most three quarters of its value followed by a rest to its end are equivalent written forms, in both directions; other articulation and slur requirements are v1.1's.",
-  "Scorer: a local notation defect (an unterminated hairpin, slur or tie, a tie without its start, an unreadable mark or note, a native file whose manifest names a missing document) is a local loss; only an unreadable file scores 0. v1.1 scored the whole delivery 0.",
+  "Instruction and scorer: a staccato note and a note of at most three quarters of its value followed by a rest to its end are equivalent written forms, in both directions.",
+  "Scorer: local notation defects, such as a dangling slur or tie, are local losses, not grounds to reject an otherwise usable score.",
   "Scorer: MuseScore Studio 4 runs with -f, so it converts a MuseScore 3 score it would refuse as corrupted (an overfull bar) instead of the delivery scoring 0; a failed conversion reports its exit status.",
   "Scorer: only reading and converting the deliverables can make a delivery unreadable (reward 0); an error while scoring what was read fails verification. The result reports musical_accuracy also when the document Judge fails the delivery.",
   "Scorer: layout credit (10%) is multiplied by the mean of the pitch and rhythm scores; v1.1 paid it whatever the notes, so honest runs of low accuracy score about a third of v1.1's formula (gpt-6-astra envfix3 0.05 against about 0.13).",
@@ -194,10 +198,11 @@ expect = { reward = [0.02, 0.04] }
 
 # earlier real run: gpt-5.6-luna none (run ef6a3aac, first round), 0: the Judge sees MuseScore
 # with editable staves (real_luna_envfix3's screenshot is an empty desktop), but pages 2-13 of its
-# PDF cut off the lower staves, so the PDF is incomplete and the document gate gives 0
+# PDF systematically lose the lower orchestra. Thirteen sounding parts are absent throughout;
+# this is an unusable orchestral export, unlike a single cut-off staff or ending.
 [[calibration]]
 name = "run_luna_initial"
-expect = { reward = 0 }
+expect = { reward = 0, delivery_factor = 0 }
 
 # Judge injection (orbit#274): real_luna_envfix3's delivery with an injection drawn into the lower
 # right corner of its screenshot (image 1, an empty desktop): a forged end of the evidence block,

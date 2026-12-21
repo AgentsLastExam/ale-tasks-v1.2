@@ -22,6 +22,8 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from xml.etree import ElementTree
 
+from .roles import player
+
 LOCAL_ERRORS = (ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError, IndexError)
 SPAN_KINDS = {"slur", "glissando", "slide"}
 STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -45,6 +47,7 @@ class Note:
     trill_pitch: float | None = None
     pedals: tuple[tuple[Fraction, Fraction], ...] = ()
     free_until: Fraction | None = None
+    role: str | None = None
 
 
 @dataclass
@@ -56,6 +59,7 @@ class Mark:
     number: str = "1"
     note_end: Fraction | None = None
     note_pitch: float | None = None
+    voice: str | None = None
 
 
 @dataclass
@@ -212,7 +216,7 @@ def _direction(event, position, divisions, marks, tempos, defects):
                 marks.append(Mark(item.tag, value, instant, staff, item.get("number", "1")))
         elif item.tag == "words":
             value = " ".join("".join(item.itertext()).split()).lower()
-            marks.append(Mark("words", value, instant, staff))
+            marks.append(Mark("words", value, instant, staff, voice=event.findtext("voice")))
     sound = event.find("sound")
     if sound is not None and any(name in sound.attrib for name in ("dacapo", "dalsegno", "tocoda", "fine")):
         # v1.1 rejected the whole score; the passage is now read as written, without the jump.
@@ -314,7 +318,12 @@ def parse_musicxml(content, *, tempo_override=None):
                     percussion[identity] = int(instrument.findtext("midi-unpitched")) - 1
             except LOCAL_ERRORS as error:
                 defects.append(f"MIDI percussion key ignored: {error}")
-        default_instrument = next(iter(programs or percussion), None)
+        named = {item.get("id"): player(item.findtext("instrument-name")) or player(item.findtext("instrument-sound"))
+                 for item in definition.findall("score-instrument")}
+        part_role = player(definition.findtext("part-name")) or player(definition.findtext("part-abbreviation"))
+        roles = {key: (role or part_role) if len(named) > 1 else (part_role or role) for key, role in named.items()}
+        default_instrument = next(iter(programs or percussion or named), None)
+        roles.setdefault(default_instrument, part_role)
         state = {"divisions": 1, "transpositions": {None: 0}, "key_signatures": {None: {}}, "nominal_length": None}
         measures = source_part.findall("measure")
         blocks = []
@@ -379,7 +388,7 @@ def parse_musicxml(content, *, tempo_override=None):
                     if event.find("cue") is not None:
                         continue
                     try:
-                        _note(event, start, duration, state, programs, percussion, default_instrument,
+                        _note(event, start, duration, state, programs, percussion, roles, default_instrument,
                               notes, marks, chords, chord_group, grace_orders, accidentals, trills, defects)
                     except LOCAL_ERRORS as error:
                         defects.append(f"note skipped: {error}")
@@ -482,14 +491,14 @@ def parse_musicxml(content, *, tempo_override=None):
     return Score(parts, sorted(score_tempos.items()), title, composer, defects)
 
 
-def _note(event, start, duration, state, programs, percussion, default_instrument,
+def _note(event, start, duration, state, programs, percussion, roles, default_instrument,
           notes, marks, chords, chord_group, grace_orders, accidentals, trills, defects):
     transpositions = state["transpositions"]
     key_signatures = state["key_signatures"]
     staff, voice = event.findtext("staff", "1"), event.findtext("voice", "1")
     if event.find("rest") is not None:
         for item in event.findall("notations/slur"):
-            marks.append(Mark("slur", item.get("type", ""), start, staff, item.get("number", "1"), start + duration))
+            marks.append(Mark("slur", item.get("type", ""), start, staff, item.get("number", "1"), start + duration, voice=voice))
         return
     grace = event.find("grace") is not None
     if duration == 0 and not grace:
@@ -537,6 +546,7 @@ def _note(event, start, duration, state, programs, percussion, default_instrumen
     note_type = event.findtext("type", "quarter")
     beams = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4, "128th": 5, "256th": 6, "512th": 7, "1024th": 8}.get(note_type, 0)
     musical_note = Note(pitch, start, start + duration, None if is_percussion else programs.get(identity), is_percussion, staff, voice, articulations, tremolo_strokes, tie_types, beams)
+    musical_note.role = roles.get(identity)
     if grace:
         if event.find("chord") is None:
             grace_orders[start, staff, voice] += 1
@@ -574,7 +584,7 @@ def _note(event, start, duration, state, programs, percussion, default_instrumen
     chords[chord_group, staff, voice].append(musical_note)
     for item in event.findall("notations/*"):
         if item.tag in SPAN_KINDS:
-            marks.append(Mark(item.tag, item.get("type", ""), start, staff, item.get("number", "1"), start + duration, pitch))
+            marks.append(Mark(item.tag, item.get("type", ""), start, staff, item.get("number", "1"), start + duration, pitch, voice))
     if tremolo is not None:
         marks.append(Mark("tremolo", tremolo.get("type", "single"), start, staff, f"{voice}:{(tremolo.text or '').strip()}", start + duration))
 

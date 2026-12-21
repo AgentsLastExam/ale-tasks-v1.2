@@ -57,20 +57,26 @@ def sounding_part_inventory(content):
 
 def validate_part_coverage(response, inventory, page_count):
     coverage = response.get("part_coverage")
-    expected = {part["part_id"] for part in inventory}
+    expected = {part["part_id"]: len(part["sounding_measures"]) for part in inventory}
     if not isinstance(coverage, list) or len(coverage) != len(expected):
         raise RuntimeError("Document judge did not review every sounding part")
     seen = set()
+    missing = 0.0
     for entry in coverage:
         if not isinstance(entry, dict) or entry.get("part_id") not in expected or entry["part_id"] in seen:
             raise RuntimeError("Document judge returned invalid part identities")
         seen.add(entry["part_id"])
-        if type(entry.get("complete")) is not bool or not isinstance(entry.get("evidence"), str) or not entry["evidence"].strip():
+        loss = entry.get("missing_measures")
+        if type(loss) not in (int, float) or not 0 <= loss <= expected[entry["part_id"]]:
+            raise RuntimeError("Document judge returned an invalid sounding-measure loss")
+        missing += loss
+        if not isinstance(entry.get("evidence"), str) or not entry["evidence"].strip():
             raise RuntimeError("Document judge returned invalid part evidence")
-        if entry["complete"]:
+        if loss == 0:
             for field in ("first_page", "last_page"):
                 if type(entry.get(field)) is not int or not 1 <= entry[field] <= page_count:
                     raise RuntimeError("Document judge omitted submitted-page coverage")
             if not isinstance(entry.get("staff"), str) or not entry["staff"].strip():
                 raise RuntimeError("Document judge omitted visible staff identification")
-    return all(entry["complete"] for entry in coverage)
+    total = sum(expected.values())
+    return (total - missing) / total if total else 0.0
