@@ -8,7 +8,9 @@ Task directory:
 Visible inputs:
 - AnnData matrix: `/media/user/data/agenthle/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/tms_marrow_unlabeled.h5ad`
 - Allowed labels: `/media/user/data/agenthle/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/allowed_labels.txt`
-- Label definitions: `/media/user/data/agenthle/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/label_definitions.tsv`, one row per allowed label. A label whose reference meaning differs from its name, or follows a convention of the reference annotation, has a row saying what the cells of that class are, with marker genes higher in the class than in its neighbouring classes ("High:"; a row that compares the class with particular classes names them) and markers low or absent in it that a neighbouring class expresses ("Low or absent:"), with gene symbols as in the AnnData; every other label has its standard meaning
+- Label definitions: `/media/user/data/agenthle/life_sciences/tms_marrow_cell_type_annotation_instance_1/base/input/label_definitions.tsv`, one row per allowed label. Use the reference meanings given there. In particular, "BM CD8 + CD4 T cell" names a population distinct from "BM CD4 T cell"; it does not require detecting both transcripts in each cell.
+
+Where provided, "High:" and "Low or absent:" describe expression relative to neighbouring classes, using gene symbols from the AnnData. They describe populations, not per-cell cutoffs. For cells near a developmental boundary, choose the single best-fitting reference label.
 
 Software:
 - `python` (Python 3.12) has Scanpy 1.10.4, AnnData 0.10.9, harmonypy 0.0.10, python-igraph 0.11.9, leidenalg 0.10.2, scikit-misc, scikit-learn 1.5.2, SciPy 1.14.1, NumPy 1.26.4, pandas 2.2.3, statsmodels, umap-learn, Matplotlib and seaborn installed.
@@ -29,6 +31,8 @@ Relevant metadata available in the AnnData object includes:
 This task is graded against hidden reference labels. "MPP Fraction B" and "MPP Fraction B + C" count as one class: for a cell of either, either label is correct. A submission counts as successful only if it is format-valid and achieves both, over the 20 classes this leaves:
 - macro F1 >= 0.75
 - overall accuracy >= 0.85
+
+Reward is 1 for success and 0 otherwise. Macro F1 is the unweighted mean of all 20 class F1 scores, including zero for any class never predicted. Both thresholds apply before rounding. For valid tables the verifier also reports the metrics, their signed margins above or below the cutoffs, and per-class results to distinguish submissions with the same reward. The unmerged 21-label metrics are diagnostic only.
 
 Do not ask for confirmation. Execute directly.
 
