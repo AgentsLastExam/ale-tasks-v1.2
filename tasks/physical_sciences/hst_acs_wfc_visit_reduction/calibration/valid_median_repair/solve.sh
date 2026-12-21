@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+script=/media/user/data/agenthle/physical_sciences/hst_acs_wfc_visit_reduction/base/output/ref_reducer.py
+sed -i 's/masked across/masked and repaired by a local median for coaddition across/' "$script"
