@@ -30,13 +30,13 @@ def verify() -> dict:
     structure = crf_score.score_structure(text, reference)
     forms = structure.pop("forms", None)
     if not structure["pass"]:
-        return {"reward": 0, "reason": "structured cells do not match the reference", "structure": structure}
+        return {"reward": 0, "reason": "CSV or row checks failed", "structure": structure}
     prose = prose_judge.review(forms, ASSETS, llm_judge)
     return {
         "reward": 1 if prose["pass"] else 0,
         "reason": "all rows match and every form passes the prose review" if prose["pass"]
-        else "a form fails the prose review (a contradicting Ongoing-branch rule, or more than a quarter "
-        "of its rows flagged)",
+        else "a form has a wrong or missing transfer, a missing condition, or more than a quarter "
+        "of its notes lack applicable evidence",
         "structure": structure,
         "prose": prose,
     }
