@@ -4,6 +4,10 @@ set -euo pipefail
 base=$1
 cd "$HOME"
 
+test ! -w "$base/input"
+test ! -w "$base/input/forecast_output_template.csv"
+test -w "$base/output"
+grep -qx '## Evaluation' "$base/input/TASK_INSTRUCTIONS.md"
 bash "$base/software/bootstrap_runtime.sh"
 test "$(command -v python3)" = /usr/local/bin/python3
 "$base/software/python_with_task_deps.sh" - "$base" <<'PY'

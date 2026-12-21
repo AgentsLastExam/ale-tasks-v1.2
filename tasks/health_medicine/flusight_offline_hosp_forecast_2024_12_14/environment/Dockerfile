@@ -32,8 +32,7 @@ ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 LOKY_MAX_CPU_COUN
 
 # The v1.1 task directory: input/ from the v1.1 data release (assets/), this rebuild's
 # task_prompt.md and source_provenance.md and the two offline software/ wrappers (overrides/),
-# and an empty output/. No reference archive. Owned by the agent; directories and the two
-# wrappers 0755, files 0644.
+# and an empty output/. No reference archive. The agent can read, but not edit, the inputs.
 ARG BASE=/media/user/data/agenthle/health_medicine/flusight_offline_hosp_forecast_2024_12_14/base
 COPY --chown=user:user assets/base/input/ ${BASE}/input/
 COPY --chown=user:user overrides/ ${BASE}/
@@ -47,6 +46,9 @@ RUN printf '%s\n' \
         "f921e1aadc3aa426350b06842f514f5399e7a2082b60ca9453d954822fa07ede  ${BASE}/input/runtime_env/pyproject.toml" \
         "d4159664810509220f138cba391641e75d4fc4c95a7be5f96587cf06a1f6df76  ${BASE}/input/runtime_env/uv.lock" \
         | sha256sum -c - \
+    && grep -qx '## Evaluation' ${BASE}/input/task_prompt.md \
+    && printf '\n' >> ${BASE}/input/TASK_INSTRUCTIONS.md \
+    && sed -n '/^## Evaluation$/,$p' ${BASE}/input/task_prompt.md >> ${BASE}/input/TASK_INSTRUCTIONS.md \
     && test -z "$(find /media/user/data -iname 'reference*')" \
     && install -d -o user -g user ${BASE}/output \
     && chown user:user /media/user/data/agenthle /media/user/data/agenthle/health_medicine \
@@ -56,6 +58,7 @@ RUN printf '%s\n' \
         /media/user/data/agenthle/health_medicine/flusight_offline_hosp_forecast_2024_12_14 \
     && find ${BASE} -type d -exec chmod 0755 {} + \
     && find ${BASE} -type f -exec chmod 0644 {} + \
+    && chown -R root:root ${BASE}/input \
     && chmod 0755 ${BASE}/software/bootstrap_runtime.sh ${BASE}/software/python_with_task_deps.sh
 
 # Build check, as the agent with a scratch HOME: the packages import at their versions through

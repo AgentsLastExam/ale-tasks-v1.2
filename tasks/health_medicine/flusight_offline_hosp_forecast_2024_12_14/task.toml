@@ -26,7 +26,9 @@ conversion_notes = [
   "Instruction and task_prompt.md: 'Linux VM' becomes 'Linux environment'. source_provenance.md no longer names the public file that holds the hidden targets; it says finalized values from public CDC FluSight / NHSN data.",
   "Instruction: ends with the v1.1 runner's three closing sentences.",
   "Limits: no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); 4 CPUs and 15 GB of memory, v1.1's c4-standard-4, with OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS and LOKY_MAX_CPU_COUNT 4.",
-  "The task directory is owned by the agent, directories and the two wrappers 0755 and files 0644.",
+  "The task directory is agent-owned except for input/, which is root-owned to prevent accidental edits. Directories and the two wrappers are 0755 and files 0644. Snapshot-only data use is an offline conduct requirement. Only submission.csv is collected; no independent proof of data origin is required or scored.",
+  "The instruction and staged task_prompt.md describe the structural gates, national exclusion, WIS and persistence normalization. After checking the original input hashes, the image appends the same evaluation section to TASK_INSTRUCTIONS.md. The verifier rejects surplus cells under the existing eight-column contract. Assets and the accuracy formula are unchanged.",
+  "Verification preserves the unrounded losses, coverage and MAE and also reports national WIS, non-US mean interval width and counts of observations below and above the interval, and clipped reward before rounding. One origin relative to zero-width persistence does not measure generalization or establish 95% calibration.",
 ]
 
 [environment]
@@ -58,10 +60,10 @@ expect = { reward = 0 }
 name = "solution"
 expect = { reward = [0.55, 0.65], primary_metric_mean_wis_95_excluding_us = [145, 160] }
 
-# positive: the finalized counts as zero-width forecasts, the only way to full marks (v1.1: 1.0)
+# positive: the finalized counts as zero-width forecasts; other losses near zero can round to full marks
 [[calibration]]
 name = "reference-perfect"
-expect = { reward = 1 }
+expect = { reward = 1, primary_metric_mean_wis_95_excluding_us = 0, diagnostics = { unrounded_reward = 1, mean_wis_95_us_only = 0, observations_below_95_excluding_us = 0, observations_above_95_excluding_us = 0 } }
 
 # negative: a zero-byte submission.csv (v1.1: 0)
 [[calibration]]
@@ -111,14 +113,14 @@ expect = { reward = 0.66 }
 # calibration point: every location times the US two-week growth 1.427^h, [0.5x, 2x]; above 19 of 33 v1.1 runs (v1.1: 0.737)
 [[calibration]]
 name = "naive-national-growth"
-expect = { reward = 0.74, primary_metric_mean_wis_95_excluding_us = [102.60, 102.61] }
+expect = { reward = 0.74, primary_metric_mean_wis_95_excluding_us = [102.60, 102.61], diagnostics.unrounded_reward = [0.7367, 0.7369] }
 
 # calibration point: naive-national-growth with the four US rows 0/0/0; US rows are required, not scored (v1.1: 0.737)
 [[calibration]]
 name = "us-row-zero"
-expect = { reward = 0.74, primary_metric_mean_wis_95_excluding_us = [102.60, 102.61] }
+expect = { reward = 0.74, primary_metric_mean_wis_95_excluding_us = [102.60, 102.61], diagnostics.unrounded_reward = [0.7367, 0.7369] }
 
-# calibration point: the finalized US totals (public, post-reference) split by last-week state shares, [0.6x, 1.7x]: perfect national memory's ceiling (v1.1: 0.786)
+# calibration point: finalized US totals split by last-week state shares, [0.6x, 1.7x]; one hindsight example, not a ceiling (v1.1: 0.786)
 [[calibration]]
 name = "memorised-us-anchor"
 expect = { reward = 0.79 }
