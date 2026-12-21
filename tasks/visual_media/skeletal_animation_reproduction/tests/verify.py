@@ -1,7 +1,7 @@
 """Score final.blend and preview.mp4 in a separate verifier (skelanim/evaluate.py says how).
 
-The reference animation (Singing.fbx), the clean reference video, the input OBJ's vertex positions
-(anchor.npy) and the reference camera (camera.json) are this verifier's own copies in assets/;
+The reference animation (Singing.fbx), the clean reference video and Singing.obj are the
+verifier's copies in assets/; the fitted camera is in skelanim/reference_camera.json.
 Blender 5.0.1 is in its image. The deliverables are the collected files; a link or anything but a
 regular file counts as missing. The visual Judge is called here.
 """
