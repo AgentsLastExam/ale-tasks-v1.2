@@ -12,7 +12,8 @@ try:
 
     request = json.loads(Path(os.environ['ALE_CAM_PREVIEW_REQUEST']).read_text())
     if request['phase'] == 'export':
-        result = export_native(request['project'], request['library_root'], request['work_dir'])
+        result = export_native(request['project'], request['library_root'], request['work_dir'],
+                               request['source_document'])
         code = 0 if result['status'] == 'exported' else 2
     else:
         exported = Path(request['exported'])

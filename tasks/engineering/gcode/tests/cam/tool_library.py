@@ -140,13 +140,14 @@ def restore_document(document, library_root):
     return len(restored)
 
 
-def original_shapes(controller):
+def original_shapes(controller, parameters=None):
     import FreeCAD
 
     tool = controller.Tool
     if tool.ToolBitID != controller.OriginalToolId:
         raise ValueError("Controller tool no longer matches its original components")
-    parameters = json.loads(controller.OriginalParameters)
+    if parameters is None:
+        parameters = json.loads(controller.OriginalParameters)
     for name in (
         "Diameter",
         "Length",
