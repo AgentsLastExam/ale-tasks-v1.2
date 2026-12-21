@@ -7,7 +7,10 @@
     {"name": "base", "operation_parameters": "input/network_config/operation_parameters.json", "output_directory": "output"},
     {"name": "congested", "operation_parameters": "input/network_config/operation_parameters_congested.json", "output_directory": "output/congested"}
   ],
-  "scenario_rule": "Each scenario runs the same model with its own operation parameters and writes every required file to its own output_directory.",
+  "scenario_rule": "Each scenario runs the same model with its own operation parameters and writes every required file to its own output_directory. NetworkX 3.6.1 defines the path order, including ties; the library is optional. Equivalent algorithms must reproduce that order and the specified results for each declared seed.",
+  "scoring": "Each scenario earns half the total independently. It requires a valid manifest, exactly the completed trips with every field correct, and a report consistent with those rows. No partial credit within a scenario.",
+  "encoding": "UTF-8, with or without a byte-order mark, for all required files.",
+  "integer_values": "Integer CSV fields and Total passengers may use decimal or scientific notation if the value is exactly integral. The manifest seed must be a JSON integer.",
   "required_files": [
     {
       "path": "passenger_records.csv",
@@ -35,7 +38,8 @@
       "type": "text",
       "required_lines": ["R2 = <float>", "RMSE = <float> minutes", "Total passengers = <int>", "std(sim-real) = <float>"],
       "metrics": "Duration R2, RMSE and population standard deviation, computed on completed rows; all finite.",
-      "precision": "Report each metric to at least two decimal places."
+      "units": "Follow the RMSE value with minutes (minute, min or mins also accepted). std(sim-real) is in minutes; its minute label is optional. R2 is dimensionless. Explanatory text may follow. Every repeated metric line must also be correct.",
+      "precision": "Give the exact completed count. Round R2, RMSE and std(sim-real) to nearest, accurate to at least two decimal places; do not truncate. Trailing zeros may be omitted. Extra digits claim extra precision: each value must agree within half a unit of its last printed place (at most 0.005), plus numerical roundoff. Scientific notation is interpreted after applying its exponent."
     },
     {
       "path": "simulation_manifest.json",

@@ -33,16 +33,19 @@ readiness on the next platform, without adding access or egress again.
 
 ## Routes and Randomness
 
-Enumerate at most `k_shortest_paths` node-simple paths using **NetworkX 3.6.1**
-`shortest_simple_paths(..., weight="weight")`. The directed routing graph
+The required order of node-simple paths is defined by **NetworkX 3.6.1**
+`shortest_simple_paths(..., weight="weight")` on the graph below. NetworkX
+itself is optional. Equivalent algorithms must reproduce the same path order
+and seeded simulation results. The directed routing graph
 has physical station names as string nodes, plus one tuple node
 `(line_id, zero_based_segment_index)` per directed segment. First insert all
 station nodes in Unicode lexicographic order; then all tuple nodes in sorted
 tuple order. In sorted tuple order, insert origin-station -> tuple-node with
 weight running-time plus dwell, then tuple-node -> destination-station with
 weight zero. This preserves parallel services while prohibiting station loops.
-Use the first k paths in the generator's order, including its deterministic
-tie order. Origin equal to destination instead has one empty route.
+Take the first `k_shortest_paths` paths in that order, including the deterministic
+tie order, or all paths if fewer exist. Origin equal to destination instead has
+one empty route.
 
 Merge consecutive segments of the same directional service into a ride leg.
 The route's free-flow time T is the sum of running times plus intermediate

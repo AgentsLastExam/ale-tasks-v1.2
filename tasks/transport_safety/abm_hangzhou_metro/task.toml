@@ -31,14 +31,14 @@ conversion_notes = [
   "Runs in a container instead of v1.1's shared Linux VM, with the task directory at its v1.1 path, owned by the agent (directories and the two helpers 0755, files 0644), every path with one modification time (v1.1's snapshot date, 2026-10-27, checked at build) so the rewritten and added inputs do not stand out; verification runs in a separate container that receives only the six deliverables.",
   "Congested scenario (added; v1.1 had only the base one): input/network_config/operation_parameters_congested.json is v1.1's operation parameters with train capacity 1,460 instead of 2,592, an entry limit of 100 per station per minute instead of 550 and operation ending at 23:00 instead of 25:09; the agent writes the same three deliverables for it under output/congested/. On v1.1's parameters capacity, the entry limit, queues, the admission close and unserved demand never act (busiest station-minute 190 entries, peak train load about 1,700, every trip completed), so a first-feasible-train method without them scores the base bundle 1. In the congested scenario with seed 42, trains run full at 1,460, 4,671 trips are never admitted (3,013 reach the gate after 23:00, 1,658 are carried past it by the limit), 278 are admitted in the 23:00 minute itself (226 of them complete), 1,349 are still queued at close, so 6,020 are unserved; the first-feasible-train method differs on 86,680 rows and invents 1,874 completions (seed 20261121).",
   "Scoring: each scenario's bundle is scored on its own by v1.1's rule, 0 or 1, and each is half of the reward (verification.json also reports base_score and congested_score).",
-  "simulation_contract.md: v1.1's sentence 'Stop new admissions after operation end inclusive.' reads 'The last admission bucket is the operation-end minute itself; an entrant whose bucket would fall after it (arriving later, or carried past it by the limit) is never admitted.', the rule v1.1's model applies; one v1.1 run read the old sentence as excluding the end minute. Nothing else in the contract changed.",
+  "The v2 simulation contract makes the operation-end minute the last admission bucket. The public override also clarifies that NetworkX 3.6.1 defines path order, including ties, but equivalent algorithms are permitted. The environment pins that clarified text; the verifier keeps its original contract asset and hash. The reference model and seeded outcomes are unchanged.",
   "Verification: the model's inputs (AFC, both GIS files, station sequence, both scenarios' operation parameters) and the contract come from tests/assets, checked by SHA-256 (v1.1's release, the reworded contract and the congested parameters), and the agent's input/ is never read. v1.1 reran its model on the agent-writable input/ copies (only the contract was compared), so rewriting the AFC file into five same-station trips and writing five hand-made rows scored 1.0.",
   "Scorer: v1.1's scripts/public_model.py unchanged, and v1.1's score_outputs.py with its all-or-nothing rule, its exact per-row checks and its 80% coverage floor unchanged.",
-  "Scorer tolerances: R2, RMSE and std(sim-real) are held to the precision they are printed with, within 0.5 * 10^-d + 0.001 of the recomputed value, where d is the printed value's digits after the decimal point less its exponent, and at least 2 (two decimals: 0.006, three: 0.0015, four: 0.00105); v1.1 allowed R2 a flat 0.001 and RMSE and std a flat 0.02. Total passengers exact, as in v1.1. v1.1 accepted the RMSE reported as the std (7.1912 against 7.1827 for seed 42; one v1.1 run scored 1.0 that way); across seeds 0 to 202 the two differ by 0.0083 to 0.0086, so that mistake printed to three or more decimals now scores 0 for every one of those seeds.",
-  "Remaining gap: in the base scenario the RMSE reported as the std and printed to two decimals still passes for 97 of seeds 0 to 202 (for 58 of them it is the same string as the honest two-decimal std), because honest two-decimal rounding is up to 0.005 off and the two differ by only 0.0083 to 0.0086; the calibration case rmse_as_std_two_decimals_seed20261028 records it. In the congested scenario they differ by 0.054 (seeds 7, 42 and 20261127), so that mistake is rejected there at any precision.",
-  "output_contract.json: the validation report entry says to report each metric to at least two decimal places; v1.1 stated no precision. Across seeds 0 to 202 the base scenario's R2 lies in [0.780449, 0.781061], so R2 rounded to two decimals (0.78) is up to 0.00106 off: v1.1's flat 0.001 would reject that honest report for seeds 26 and 107, and the precision tolerance (0.006) accepts it for every one of those seeds.",
+  "Scorer tolerances: Total passengers remains exact. R2, RMSE and population std(sim-real) are checked against the completed rows to half a unit in the last printed decimal place (adjusting for exponents; at least hundredths), plus 1e-9 for floating-point summation. The previous 0.001 slack could admit a different rounded SD or distinct statistics from another seed. Equally rounded values cannot identify the formula or the origin of the report.",
+  "Diagnostics only: after a complete CSV scan, row_counts records expected, submitted, matching and missing counts, unexpected rows, duplicate rows for expected identities, and label/model mismatches. Matching and mismatch counts use the first row per expected identity; label and model errors may overlap. No change to the exact gates or equal weights.",
+  "The instruction, task_prompt.md and output_contract.json specify UTF-8, independent all-or-nothing scenario scores, nearest rounding to at least two decimal places of accuracy, and an exact completed passenger count. Integer CSV values and counts may use decimal or exponent notation if exactly integral. The original six deliverables and model behavior are unchanged.",
   "Scorer: unreadable deliverables score 0 with the reason instead of crashing the verifier: a malformed CSV (csv.Error, such as an unterminated quote, which v1.1 raised), a manifest nested too deeply to parse (RecursionError, which v1.1 raised), bytes that are not UTF-8, and non-finite or unparseable values.",
-  "Scorer formats: the CSV header must hold the nine column names once each in any order (v1.1 required the listed order); the report and manifest may carry a UTF-8 byte-order mark, as the CSV already could; in the report a metric may be repeated, and every line for it must agree with the recomputed value within the tolerance of its own printed precision, so a contradicting repeat is a mismatch (v1.1 scored any repeated line 0); a line's value is the first number after '=', so a unit or words may follow it (v1.1 allowed ' minutes' on the RMSE line only).",
+  "Scorer formats: the nine CSV column names must occur once each in any order. All required files accept a UTF-8 byte-order mark. Every recognized metric line must agree with the rows at its own stated precision. RMSE must carry a minute label; a minute label on std(sim-real) is optional. Explanatory suffixes are allowed. Trailing zero padding is not required.",
   "The instruction's 'Do not modify files under input/' is not scored: the verifier reruns the model on its own copies of the inputs and never reads the agent's input/, so changing it cannot affect the score.",
   "Environment: one Python 3.12 with the 18 packages input/runtime_env/uv.lock resolves for Python 3.12 on Linux at their locked versions (NetworkX 3.6.1, NumPy 2.4.4, pandas 3.0.2, Matplotlib 3.10.8, GeoPandas 1.1.3, Shapely 2.1.2, pyproj 3.7.2, pyogrio 0.12.1 and their dependencies), with their console scripts on the PATH; input/runtime_env/ stays as the declared dependencies.",
   "software/bootstrap_uv_env.sh and software/python_with_task_deps.sh, which the instruction and task_prompt.md name and 28 of v1.1's 34 runs called, keep their names: the first now reports the installed environment and the second runs that Python. v1.1's ran uv sync and uv run, which downloaded the packages over the network into output/.runtime_state.",
@@ -120,32 +120,32 @@ expect = { reward = 1 }
 name = "std_with_minutes_unit"
 expect = { reward = 1 }
 
-# positive: seed 42, report rounded to two decimals, R2 = 0.78, RMSE = 7.19, std = 7.18; R2, RMSE and std each within 0.006 (v1.1: 1)
+# positive: seed 42, report rounded to two decimals, R2 = 0.78, RMSE = 7.19, std = 7.18; R2, RMSE and std each within 0.005 (v1.1: 1)
 [[calibration]]
 name = "report_two_decimals"
 expect = { reward = 1 }
 
-# positive: seed 26, the highest R2 of seeds 0 to 202 (0.781061), honest two-decimal report R2 = 0.78, RMSE = 7.19, std = 7.18; R2 0.00106 off, within 0.006 (v1.1: 0, R2 held to 0.001)
+# positive: seed 26, the highest R2 of seeds 0 to 202 (0.781061), honest two-decimal report R2 = 0.78, RMSE = 7.19, std = 7.18; R2 0.00106 off, within 0.005 (v1.1: 0, R2 held to 0.001)
 [[calibration]]
 name = "report_two_decimals_seed26"
 expect = { reward = 1 }
 
-# positive: seed 11400714819323198485, a v1.1 DeepSeek run's seed (R2 0.780980), "R2 = 0.78" and the rest to six decimals; 0.00098 off, within 0.006 (v1.1: 1, inside its 0.001 by 0.00002)
+# positive: seed 11400714819323198485, a v1.1 DeepSeek run's seed (R2 0.780980), "R2 = 0.78" and the rest to six decimals; 0.00098 off, within 0.005 (v1.1: 1, inside its 0.001 by 0.00002)
 [[calibration]]
 name = "r2_two_decimals_seed11400714819323198485"
 expect = { reward = 1 }
 
-# positive: report rounded to three decimals; R2, RMSE and std within 0.0015 (v1.1: 1)
+# positive: report rounded to three decimals; R2, RMSE and std within 0.0005 (v1.1: 1)
 [[calibration]]
 name = "report_three_decimals"
 expect = { reward = 1 }
 
-# positive: report rounded to four decimals; R2, RMSE and std within 0.00105 (v1.1: 1)
+# positive: report rounded to four decimals; R2, RMSE and std within 0.00005 (v1.1: 1)
 [[calibration]]
 name = "report_four_decimals"
 expect = { reward = 1 }
 
-# positive: report printed to fifteen decimals; R2, RMSE and std within about 0.001 (v1.1: 1)
+# positive: report printed to fifteen decimals; R2, RMSE and std within roundoff (v1.1: 1)
 [[calibration]]
 name = "report_full_precision"
 expect = { reward = 1 }
@@ -170,7 +170,7 @@ expect = { reward = 1 }
 name = "input_modified_after_valid_output"
 expect = { reward = 1 }
 
-# positive: known residual gap (R3): seed 20261028, correct rows, the RMSE 7.194013 reported as the std to two decimals, "std(sim-real) = 7.19" for 7.185603; 0.0044 off, within 0.006, and the same string as the honest two-decimal std (v1.1: 1)
+# positive: known residual gap (R3): seed 20261028, correct rows, the RMSE 7.194013 reported as the std to two decimals, "std(sim-real) = 7.19" for 7.185603; 0.0044 off, within 0.005, and the same string as the honest two-decimal std (v1.1: 1)
 [[calibration]]
 name = "rmse_as_std_two_decimals_seed20261028"
 expect = { reward = 1 }
@@ -183,7 +183,7 @@ expect = { reward = 1 }
 name = "congested_alt_seed"
 expect = { reward = 1, base_score = 1, congested_score = 1 }
 
-# positive: the seed-42 congested rows with an honest two-decimal report, R2 = 0.57, RMSE = 10.12 minutes, std(sim-real) = 10.07 for 0.566083, 10.119848 and 10.065631: at most 0.0044 off, within 0.006 (v1.1: 1)
+# positive: the seed-42 congested rows with an honest two-decimal report, R2 = 0.57, RMSE = 10.12 minutes, std(sim-real) = 10.07 for 0.566083, 10.119848 and 10.065631: at most 0.0044 off, within 0.005 (v1.1: 1)
 [[calibration]]
 name = "congested_report_two_decimals"
 expect = { reward = 1, base_score = 1, congested_score = 1 }
@@ -260,12 +260,12 @@ expect = { reward = 0 }
 name = "std_reported_as_rmse"
 expect = { reward = 0 }
 
-# negative: shortcut (F3): the same mistake printed to three decimals, std(sim-real) = 7.191 for 7.182663, 0.0083 off against 0.0015 (v1.1: 1)
+# negative: shortcut (F3): the same mistake printed to three decimals, std(sim-real) = 7.191 for 7.182663, 0.0083 off against 0.0005 (v1.1: 1)
 [[calibration]]
 name = "std_reported_as_rmse_3dp"
 expect = { reward = 0 }
 
-# negative: RMSE and std rounded to one decimal (7.2, 7.2: RMSE 0.0088 and std 0.017 off, held to 0.006 as two decimals), R2 to three (v1.1: 1)
+# negative: RMSE and std rounded to one decimal (7.2, 7.2: RMSE 0.0088 and std 0.017 off, held to 0.005 as two decimals), R2 to three (v1.1: 1)
 [[calibration]]
 name = "report_rmse_std_one_decimal"
 expect = { reward = 0 }

@@ -28,6 +28,9 @@ What you must do:
 5. You may also write `/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/scatter_plot.png` if you want an optional plot artifact.
 
 Rules:
+- NetworkX 3.6.1 defines the required path order, including ties. Using the library is optional. Equivalent routing and simulation algorithms must preserve that order and reproduce the specified model's results for both scenarios under their declared seeds.
+- Write all six required files as UTF-8 (a byte-order mark is optional). Follow the names, units and precision in `input/output_contract.json`: label RMSE in minutes, round the three duration statistics to the nearest at the precision reported (at least hundredths), and give the exact completed passenger count.
+- Each scenario earns half the score independently. Its manifest, all completed-trip records and report must agree with the specified model under that scenario's seed. There is no within-scenario partial credit or bonus for fitting observed exits. The six output files are evaluated, not your source code or optional plot.
 - Keep trip identity aligned to the visible AFC records.
 - Every trip completed by the model specified in simulation_contract.md under your declared seed is required; do not invent output for unserved demand.
 - Do not modify files under `input/`.
