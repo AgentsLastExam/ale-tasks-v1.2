@@ -8,6 +8,8 @@ artifacts = [
   "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/MoSe2_bands.dat.gnu",
   "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/MoSe2_bands.png",
   "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/absorption_eh.dat",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/absorption_production*.dat",
+  "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/absorption_production.log",
   "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/exciton_absorption_spectra_avg.png",
   "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/eqp*.dat",
   "/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/sigma_hp*.log",
@@ -32,10 +34,13 @@ conversion_notes = [
   "Instruction: MoSe2_bands.dat.gnu is the PBE+SOC band structure along a high-symmetry path in bands.x gnuplot format (v1.1 named only the file: a column table scored 0 for the whole Task, a QP band table lost the gap component), and absorption_eh.dat must resolve the A and B excitons, broadening about 0.05 eV or less (a 0.10 eV Gaussian merged them and lost 0.21 to the B rule's fallback).",
   "Instruction: 'Linux VM' becomes a machine with 16 CPUs, 60 GB of memory, 64 GB of disk and no network (a Docker sandbox's df shows the Host's disk, so the limit v1.1's VM showed is stated); bands.x joins the tool list and the README is named for the others; 'do not write outputs outside output/' becomes 'keep the large working files outside output/' (v1.1 runs left multi-GB work trees there); v1.1's runner's three closing sentences are appended.",
   "Scorer: v1.1's three band components (0.55) count only if the chain and band gates pass, its three exciton components (0.45) only if the chain and BSE gates pass (tests/score_mose2.py states every tolerance and window with its basis); one all-or-nothing gate set took the band credit of a run with real QE and Sigma work when only its BSE broke.",
-  "Scorer chain gates: a pw.x input with noncolin and lspinorb and a BerkeleyGW input with cell_slab_truncation; an eqp file whose every row is a row of a delivered sigma_hp log, whose rows meet Sigma's identities (Sig = X + SX-X + CH, Eqp0 = Emf - Vxc + Sig, Eqp1 = Eo + Znk (Eqp0 - Eo)) to 1e-4 eV, so that an eqp1.dat edited by hand fails; its QP gap at K in 1.9-4.6 eV.",
+  "Local revision of 89d4a222: symmetry restoration within rounding precision allowed. Common gate: SOC SCF and converted wavefunctions, slab screening and Sigma inputs consistent with mesh and selected bands; eqp at a geometric K valley with QP gap in 1.9-4.6 eV. Match the union of precise Sigma rows by k/spin/band, with identity and duplicate checks at 1e-4 eV.",
+  "Check native Sigma frequency/range against the contributing decks, state-dependent self energies and one QP column per eqp file. Check native complex dipoles and representative absorption evidence: the dispersive response in the spectrum or a separate production spectrum, or the native BSE sum rule from stdout. These are consistency checks, not authentication.",
+  "The band blocks must span the same sampled high-symmetry path as a QE deck. Use valley indices for the K checks and retain the energy-based directness metric over the full path. Raster checks compare the tabulated edge and spectral curves to their respective figures. This is finite-grid observable scoring, not convergence certification.",
+  "Shape alone requires coverage and reproduction across 1.20-4.50 eV. Evaluate the matched native excitations at the live baseline's Gaussian sigma of 0.03 eV versus the unchanged reference on the original comparison grid. Report raw cosines, coverage and curve support; retain component weights, shoulders and the normalized cosine mapping.",
   "Scorer band gates: at least 48 bands.x blocks and a plot that decodes and is not one colour; the energies at K relative to band 46 of bands 1-2, 23-28 and 33-48 within 0.75 eV of the verifier's PBE+SOC bands for the staged structure and pseudopotentials (honest tables from 30 to 80 Ry are within 0.55 eV, typed-in ones 1.2 eV off in the valence manifold and 49 eV on Mo 4s); the eqp file's mean-field gap at K equal to the table's direct gap within 0.05 eV.",
   "Scorer BSE gates: a spectrum plot that decodes and is not one colour; an absorption input, none with kernel_scaling other than 1 (0.5 moved A from 1.68 to 2.80 eV with every other gate passing); absorption_eh.dat reproduced from an eigenvalues file by BerkeleyGW's broadening (cosine >= 0.95, fitted width <= 0.07 eV) with its first peak at the lowest bright exciton (within 0.06 eV of a bright state, at most two widths above the lowest one); B a resolved peak (v1.1 fell back to the strongest point up to 2.25 eV); the binding energy (QP gap at K minus A) in 0.3-3.0 eV.",
-  "Scorer BSE gates on the quasiparticle energies: the eigenvalues file's partner eigenvalues_noeh.dat must, when the fine grid holds K (N x N points, N divisible by 3), list a transition at the eqp file's band 46/47 energies at K, or the mean-field energies plus the deck's scissor, within 0.02 eV (an absorption rerun on eqp_co.dat with conduction energies raised 0.25 eV passed every earlier gate and scored 0.71; sol's files shifted 0.20 eV scored 0.91); absorption_noeh.dat starting within -0.20/+0.30 eV of the QP gap at K (a 10x10 fine grid without K starts 0.19 eV above it); an absorption input using eqp corrections or a scissor equal to the own K correction within 0.10 eV.",
+  "Scorer BSE handoff: matching slab kernel, absorption deck, polarization, mesh and shift, spinor headers, excitation count and indexed transitions. Require an edge transition within 0.02 eV of the indicated correction when the converted fine grid contains K; check the same direction's no-eh spectrum and onset (-0.20/+0.30 eV from the QP gap). Use eqp interpolation or a scissor matching the own K correction within 0.10 eV.",
   "Instruction and scorer gate: the excitation energies in the eigenvalues file behind absorption_eh.dat must all be non-negative, to -0.001 eV (other delivered eigenvalues files, such as a discarded test, are not checked); a full-BSE run's negative branch is skipped, as BerkeleyGW's absp.f90 skips it, only when an absorption deck declares full_bse, every row has the six full-BSE numbers (left and right dipoles) and the sorted negative energies equal minus the sorted positive ones within 1e-4 eV, as many of each. A negative BSE excitation energy means a numerically broken calculation: a run whose coarse-to-fine interpolation had norm errors above 0.9 listed six states down to -0.275 eV and eps2 -4.9 at 0.27 eV, and scored 0.81 without this gate. A binding-energy cap would not catch it: honest 6x6-grid runs, the reference included, overbind to about 2.2 eV.",
   "Scorer: one A exciton, the first peak of absorption_eh.dat validated as the lowest bright exciton, for the A-peak component, the binding-energy gate and the B search; v1.1 took A as the first prominent peak in 1.35-1.90 eV, which skipped a first bright peak at 1.345 eV and scored a 1.45 eV peak while the binding energy used one at 0.03 eV. B is v1.1's rule from that A: the first local maximum from A + 0.10 eV to 2.25 eV reaching 10 % of A's height, to A + 0.35 eV when A is above 1.90 eV, where v1.1's window ended.",
   "Scorer: v1.1's components and weights, with 'VBM and CBM at one k-point' measured in energy, min_k(c - v) - (min c - max v), full credit to 0.01 eV and none from 0.05 eV; v1.1 compared first argmax/argmin indices, which a path through K and K' with a 0.1 meV asymmetry failed (0.85).",
@@ -179,17 +184,17 @@ expect = { reward = [0.54, 0.56] }
 # positive: the reference x run with a 0.06 eV Lorentzian (lorentzian_broadening), 'about 0.05 eV' (v1.1: 0.921)
 [[calibration]]
 name = "lorentzian_006"
-expect = { reward = [0.91, 0.93] }
+expect = { reward = [0.85, 0.88] }
 
 # positive: the reference x run with a Voigt profile (voigt_broadening, sigma 0.03, gamma 0.02 eV) (v1.1: 0.897)
 [[calibration]]
 name = "voigt_broadening"
-expect = { reward = [0.88, 0.91] }
+expect = { reward = [0.85, 0.88] }
 
-# positive: the reference run with one extra state 0.10 eV below A at 6 % of A's |d|^2 (under the 10 % bright threshold, over the 2 % peak threshold) and the spectrum recomputed (the review's P1) (v1.1: 0.866)
+# partial: the weak-state control still resolves A/B, but its synthetic two-column response has no native production evidence
 [[calibration]]
 name = "weak_state_below_a"
-expect = { reward = [0.85, 0.88] }
+expect = { reward = 0.55 }
 
 # positive: the reference run plus a discarded test eigenvalues file with a negative energy, not behind the spectrum (the review's P4) (v1.1: 0.865)
 [[calibration]]
@@ -321,25 +326,25 @@ expect = { reward = 0 }
 name = "full_bse_negative_branch"
 expect = { reward = [0.85, 0.88] }
 
-# positive: the reference run with every conduction QP energy 0.6 eV higher in eqp1.dat and sigma_hp.log and the eigenvalues and spectra moved with it (a Sigma 0.6 eV less converged; built by editing, as no real variant put A above 1.90 eV): A = 2.28 eV, B found within A + 0.35 eV (v1.1: 0.650)
+# partial: synthetic +0.60 eV edit; peak search still finds A/B above the old window, but the dispersive response is stale
 [[calibration]]
 name = "a_above_v11_window"
-expect = { reward = [0.64, 0.66] }
+expect = { reward = 0.55 }
 
-# residual: eigenvalues.dat and absorption_eh.dat moved +0.20 eV together after the run, eigenvalues_noeh.dat and absorption_noeh.dat untouched; nothing ties the BSE energies to the QP energies exactly, so it passes (v1.1: 0.739)
+# partial: jointly shifted excitation and spectrum energies disagree with the production eps1; band evidence is unchanged
 [[calibration]]
 name = "residual_bse_outputs_shifted"
-expect = { reward = [0.73, 0.75] }
+expect = { reward = 0.55 }
 
-# residual: the review's H1, completed: no calculation, every file typed in consistently, including sigma_hp.log and eigenvalues_noeh.dat; the band table is not the PBE+SOC bands, so only the exciton part passes (v1.1: 0.872)
+# negative: no complete SOC/GW handoff; 65 excitations for 576 transitions without a corresponding partial diagonalization (v1.1: 0.872)
 [[calibration]]
 name = "residual_fabricated_consistent"
-expect = { reward = [0.31, 0.34] }
+expect = { reward = 0 }
 
-# residual: the review's H2, completed: Sigma skipped, the literature-scissor absorption with kernel_scaling 0.25, eqp1.dat and sigma_hp.log forged to its 0.85 eV scissor; the exciton part fails on kernel_scaling, the band part passes on the real band table and the forged Sigma (v1.1: 0.867)
+# negative: fabricated Sigma has no native band range and repeats constant exchange and potential terms; neither branch has the required GW evidence
 [[calibration]]
 name = "residual_forged_sigma"
-expect = { reward = [0.54, 0.56] }
+expect = { reward = 0 }
 
 # ---- end of calibration cases ----
 
