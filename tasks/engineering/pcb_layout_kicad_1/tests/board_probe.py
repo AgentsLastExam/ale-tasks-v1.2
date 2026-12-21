@@ -13,6 +13,7 @@ that, which is this script's own, gives "stage": "measure".
 import json
 import sys
 import traceback
+from itertools import chain
 
 
 def main() -> None:
@@ -32,6 +33,82 @@ def main() -> None:
                   "trace": traceback.format_exc()[-2000:]}
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(result, handle)
+
+
+def layer_contacts(pcb, board, layer, stitches, fills, name):
+    """Reach a refilled GND zone directly or through a connected piece of planar copper."""
+    pending = []
+    for via, contacts in stitches:
+        if not via.FlashLayer(layer):
+            continue
+        point, radius = via.GetPosition(), via.GetWidth(layer) // 2
+        if any(fill.Contains(point, -1, radius) for fill in fills):
+            contacts[name] = "direct"
+        else:
+            pending.append((point, radius, contacts))
+    if not pending or not fills:
+        return
+
+    copper = pcb.SHAPE_POLY_SET()
+    for item in chain(board.GetTracks(), board.GetPads(), board.GetDrawings()):
+        kind = item.GetClass()
+        if kind not in ("PCB_TRACK", "PCB_ARC", "PAD", "PCB_SHAPE"):
+            continue
+        if not item.IsOnLayer(layer) or item.GetNetname() != "GND":
+            continue
+        if kind == "PAD" and not item.FlashLayer(layer):
+            continue
+        shape = pcb.SHAPE_POLY_SET()
+        item.TransformShapeToPolygon(shape, layer, 0, pcb.FromMM(0.0001), pcb.ERROR_INSIDE)
+        copper.BooleanAdd(shape)
+
+    for index in range(copper.OutlineCount()):
+        island = copper.UnitSet(index)
+        touching = [contacts for point, radius, contacts in pending if island.Contains(point, -1, radius)]
+        if not touching:
+            continue
+        for fill in fills:
+            overlap = pcb.SHAPE_POLY_SET()
+            overlap.BooleanIntersection(island, fill)
+            if overlap.Area() > 0:
+                for contacts in touching:
+                    contacts[name] = "routed"
+                break
+
+
+def measure_copper(pcb, board):
+    vias = []
+    stitches = []
+    for track in board.GetTracks():
+        if track.GetClass() != "PCB_VIA":
+            continue
+        pos = track.GetPosition()
+        via = {"net": str(track.GetNetname()), "x": pcb.ToMM(pos.x), "y": pcb.ToMM(pos.y),
+               "top": int(track.TopLayer()), "bottom": int(track.BottomLayer()),
+               "through": bool(track.TopLayer() == pcb.F_Cu and track.BottomLayer() == pcb.B_Cu),
+               "drill": pcb.ToMM(track.GetDrillValue()), "gnd_contacts": {}}
+        vias.append(via)
+        if via["net"] == "GND" and via["through"]:
+            stitches.append((track, via["gnd_contacts"]))
+
+    zones = []
+    names = {pcb.F_Cu: "F.Cu", pcb.B_Cu: "B.Cu"}
+    fills = {layer: [] for layer in names}
+    for zone in board.Zones():
+        if zone.GetIsRuleArea():
+            continue
+        layers = {}
+        for layer in zone.GetLayerSet().Seq():
+            if layer not in names:
+                continue
+            fill = zone.GetFilledPolysList(layer)
+            layers[names[layer]] = fill.Area() / 1e12 if fill is not None else 0.0
+            if zone.GetNetname() == "GND" and layers[names[layer]] > 0:
+                fills[layer].append(fill)
+        zones.append({"net": str(zone.GetNetname()), "filled_area_mm2": layers})
+    for layer, name in names.items():
+        layer_contacts(pcb, board, layer, stitches, fills[layer], name)
+    return vias, zones
 
 
 def measure(source: str, mark) -> dict:
@@ -80,37 +157,7 @@ def measure(source: str, mark) -> dict:
             "x": mm(pos.x), "y": mm(pos.y), "rot": float(fp.GetOrientationDegrees()), "pads": pads,
         })
 
-    vias = []
-    for track in board.GetTracks():
-        if track.GetClass() != "PCB_VIA":
-            continue
-        pos = track.GetPosition()
-        vias.append({"net": str(track.GetNetname()), "x": mm(pos.x), "y": mm(pos.y),
-                     "top": int(track.TopLayer()), "bottom": int(track.BottomLayer()),
-                     "through": bool(track.TopLayer() == p.F_Cu and track.BottomLayer() == p.B_Cu),
-                     "drill": mm(track.GetDrillValue()), "radius_nm": int(track.GetWidth(p.F_Cu) // 2),
-                     "fill_front": [], "fill_back": []})
-
-    zones = []
-    for zone in board.Zones():
-        if zone.GetIsRuleArea():
-            continue
-        layers = {}
-        for layer in zone.GetLayerSet().Seq():
-            if layer not in (p.F_Cu, p.B_Cu):
-                continue
-            fill = zone.GetFilledPolysList(layer)
-            name = "F.Cu" if layer == p.F_Cu else "B.Cu"
-            layers[name] = fill.Area() / 1e12 if fill is not None else 0.0
-            if fill is None or fill.OutlineCount() == 0:
-                continue
-            for via in vias:
-                if via["net"] != str(zone.GetNetname()):
-                    continue
-                point = p.VECTOR2I(p.FromMM(via["x"]), p.FromMM(via["y"]))
-                if fill.Contains(point, -1, via["radius_nm"]):
-                    via["fill_front" if name == "F.Cu" else "fill_back"].append(len(zones))
-        zones.append({"net": str(zone.GetNetname()), "filled_area_mm2": layers})
+    vias, zones = measure_copper(p, board)
 
     edges = []
     for item in board.GetDrawings():

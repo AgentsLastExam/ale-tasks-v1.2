@@ -25,7 +25,7 @@ conversion_notes = [
   "Instruction: paths are Linux paths; it states the enclosure (the outline inside the 64.7 x 45.1 mm rectangle centred on the hole pattern, the inside of the SN-25 base at its floor from Polycase's drawing SN-25-01, which is not shipped), the hole size and pattern tolerances, the ground requirement (GND zones on both layers filled in the saved board, each layer's zone outlines covering at least 80 % of the board, two stitching vias), the design rules (KiCad 10.0.8's defaults for a new project with a 0.2 mm board minimum clearance that local settings cannot go below) DRC uses whatever the agent's project sets, and which parity findings count; it names KiCad's version, pcbnew's Python and the Freerouting jars.",
   "Scorer: verification runs in a separate sandbox and reads the board only as a regular file; v1.1 ran DRC in a fixed folder the agent could write, where a planted project that ignored every rule scored an unrouted board 1.0.",
   "Scorer: DRC uses the verifier's own project (the rules above), refills zones and checks parity against the verifier's copy of the schematic; it fails on error-severity violations, unconnected items, missing or duplicate footprints, net conflicts, a footprint library ID other than the schematic's, and a local clearance below 0.2 mm, but not on values, attributes or board-only footprints. v1.1 ran DRC on the bare board without parity or refill and failed on warnings, so boards with no circuit scored 1.0 and boards whose zones were filled under their own 0.3 mm edge rule scored 0.",
-  "Scorer: the structure is measured with pcbnew: a closed outline inside the enclosure rectangle centred on the hole pattern, exactly four 3.2-3.4 mm round holes on a 40.005 x 32.004 mm rectangle (sides 0.13 mm, diagonals 0.19 mm) inside it, GND zones filled in the saved board and covering at least 80 % of the board on each layer, and at least two GND vias inside both GND fills. v1.1 matched text, counted any two vias and required 20 track segments; that fallback is dropped. v1.1's scoring stays: 1.0 when DRC and structure pass, 0.5 when only DRC passes, 0 otherwise, the board read from mini_encabulator.kicad_pcb or else the first .kicad_pcb in output/.",
+  "Scorer: the structure is measured with pcbnew: a closed outline inside the enclosure rectangle centred on the hole pattern, exactly four 3.2-3.4 mm round holes on a 40.005 x 32.004 mm rectangle (sides 0.13 mm, diagonals 0.19 mm) inside it, GND zones filled in the saved board with outlines covering at least 80 % of the board on each outer layer, and at least two through GND vias each reaching refilled GND copper on both outer layers, directly or by same-layer GND copper without another via. v1.1 matched text, counted any two vias and required 20 track segments; that fallback is dropped. v1.1's scoring stays: 1.0 when DRC and structure pass, 0.5 when only DRC passes, 0 otherwise, the board read from mini_encabulator.kicad_pcb or else the first .kicad_pcb in output/.",
   "Reference solution: v1.1's gold board with R3 renamed R4 as in the schematic and four GND stitching vias added (it had none), refilled in KiCad 10.0.8.",
 ]
 
@@ -228,17 +228,19 @@ expect = { reward = 1 }
 name = "live-freerouting-210-headless"
 expect = { reward = 1 }
 
-# real run: gpt-6-astra high on the final content (run 84ea1906), accepted at 1: DRC and structure pass
+# Recovered Codex boards: the runs used different instructions and grading (digest 5f5ec517).
+# Historical rewards below are not results on this task; expect gives the separate replay target.
+# gpt-6-astra high (84ea1906), historical 1; expect a clean, structurally compliant board.
 [[calibration]]
 name = "run_astra"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run 5da74c9c), accepted at 1: DRC and structure pass; its output also holds KiCad's .history tree, kept as collected
+# gpt-5.6-sol max (5da74c9c), historical 1; expect a clean, structurally compliant board. Includes KiCad history.
 [[calibration]]
 name = "run_sol"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 5b406391), accepted at 0: its script never registered the nets, so DRC reports errors and schematic parity findings
+# gpt-5.6-luna none (5b406391), historical 0; expect DRC and schematic parity failure on the netless board.
 [[calibration]]
 name = "run_luna"
 expect = { reward = 0 }
