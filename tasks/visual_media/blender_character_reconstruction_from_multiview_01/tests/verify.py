@@ -1,13 +1,14 @@
 """Score the reconstructed character in a separate verifier with Blender 5.0.1.
 
-The deliverables are read from the collected submission; the reference OBJ, the staged views,
-the scale guide and the camera guide are this verifier's own copies in assets/.
+The deliverables are read from the collected submission; the reference OBJ, scale guide
+and camera guide are this verifier's own copies in assets/.
 
 Gates (reward 0): any of the four files missing or empty (v1.1); the OBJ yields no mesh face
 after Blender's default OBJ import (v1.1: no vertex); the GLB does not import with Blender's glTF
 importer, or holds a different model than the OBJ (its bounding box more than GLB_BBOX_TOLERANCE
 from the OBJ's on any side, or less than COVERAGE_MIN of the OBJ's surface within
-COVERAGE_DISTANCE of it); final.blend does not open (v1.1), or its geometry does not cover the
+COVERAGE_DISTANCE of it, or a local surface patch is missing); final.blend does not open
+(v1.1), or its geometry does not cover the
 OBJ by the same measure. Both bounding boxes are taken over the vertices of faces: the glTF
 exporter leaves loose edges and vertices out by default, so one stray loose edge in the OBJ
 (which Blender's OBJ importer reads back; a lone vertex it drops) must not decide the gate.
@@ -30,9 +31,9 @@ Each Blender run reads one file. A run on a deliverable runs as the unprivileged
 a scratch directory (the verifier itself runs as root), so nothing in a file can reach the
 reference or the result. A deliverable Blender cannot process fails: an error loading it, or
 Blender dying (a crash, or the sandbox's memory running out) or overrunning DELIVERABLE_BUDGET
-at any step on it (load, extract, query, render); the result's failure names the file, the step
+at any step on it (load, extract, query); the result's failure names the file, the step
 and Blender's exit. Only a failure on the verifier's own reference is a verifier error. The
-cheap gates run before the OBJ's five renders.
+cheap gates run before the five silhouette comparisons.
 """
 
 from __future__ import annotations
@@ -48,8 +49,6 @@ from pathlib import Path
 
 import numpy as np
 
-from orbit_verify import write
-
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import scoring  # noqa: E402
@@ -62,9 +61,6 @@ ASSETS = HERE / "assets"
 BLENDER = "/opt/blender-5.0.1/blender"
 WEIGHTS = {"geometry": 0.55, "silhouette": 0.35, "bbox": 0.10}
 NOBODY = 65534
-# All Blender runs on the deliverables share this many seconds; the reference's run and the
-# measures need under two minutes of the verifier's 3600. Normal deliverables take 5-10 minutes,
-# most of it the five renders.
 DELIVERABLE_BUDGET = 3000
 REFERENCE_TIMEOUT = 600
 
@@ -87,7 +83,6 @@ class Probe:
         self.root = root
         self.untrusted = os.geteuid() == 0
         shutil.copy(HERE / "blender_probe.py", root / "blender_probe.py")
-        shutil.copy(ASSETS / "validation_views.json", root / "validation_views.json")
         self.threads = str(cpu_count())
         self.deadline = time.monotonic() + DELIVERABLE_BUDGET
 
@@ -97,7 +92,7 @@ class Probe:
                 os.chown(item, NOBODY, NOBODY, follow_symlinks=False)
 
     def run(self, kind: str, source: Path, *, name: str = "", trusted: bool = False,
-            render: bool = False, query: np.ndarray | None = None) -> tuple[dict, Path]:
+            query: np.ndarray | None = None) -> tuple[dict, Path]:
         name = name or kind
         work = self.root / name
         work.mkdir()
@@ -105,12 +100,10 @@ class Probe:
         home.mkdir()
         out = work / "out"
         args = ["--kind", kind, "--input", str(source), "--out-dir", str(out)]
-        if render:
-            args += ["--views", str(self.root / "validation_views.json")]
         if query is not None:
             np.save(work / "query.npy", query)
             args += ["--query", str(work / "query.npy"),
-                     "--query-distance", str(scoring.COVERAGE_DISTANCE)]
+                     "--query-distance", str(scoring.LOCAL_DISTANCE + 1e-6)]
         command = [BLENDER, "-b", "--factory-startup", "--disable-autoexec", "-noaudio",
                    "-t", self.threads, "--python-exit-code", "1",
                    "--python", str(self.root / "blender_probe.py"), "--", *args]
@@ -156,8 +149,17 @@ def load_geometry(out: Path) -> tuple[np.ndarray, np.ndarray]:
         return data["vertices"].astype(np.float64), data["triangles"].astype(np.int64)
 
 
-def coverage(distances: np.ndarray) -> float:
-    return float(np.mean(np.isfinite(distances) & (distances <= scoring.COVERAGE_DISTANCE)))
+def covers_obj(result: dict, kind: str, query: np.ndarray, out: Path) -> bool:
+    overall, local = scoring.companion_coverage(query, np.load(out / "query_distance.npy"))
+    result[f"{kind}_coverage"] = overall
+    result[f"{kind}_local_coverage_min"] = local
+    if overall < scoring.COVERAGE_MIN:
+        result["failure"] = f"{FILES[kind]} does not cover enough of the OBJ's surface"
+        return False
+    if local < scoring.LOCAL_MIN:
+        result["failure"] = f"{FILES[kind]} is missing a local region of the OBJ's surface"
+        return False
+    return True
 
 
 def face_vertices(vertices: np.ndarray, triangles: np.ndarray) -> np.ndarray:
@@ -196,7 +198,6 @@ def verify() -> dict:
         probe.own(incoming)
         os.chmod(root, 0o755)
 
-        # The OBJ: its geometry after the default import (rendered last, after the cheap gates).
         status, obj_out = probe.run("obj", incoming / FILES["obj"])
         result["obj"] = status
         if blender_failed(result, status, FILES["obj"]):
@@ -206,7 +207,10 @@ def verify() -> dict:
             return result
         obj_vertices, obj_triangles = load_geometry(obj_out)
         obj_points = scoring.sample_surface(obj_vertices, obj_triangles, scoring.SAMPLES, seed=1)
-        query = obj_points[:scoring.COVERAGE_SAMPLES] if len(obj_points) else obj_vertices[:scoring.COVERAGE_SAMPLES]
+        if not len(obj_points):
+            result["failure"] = "the OBJ has no finite positive-area face"
+            return result
+        query = obj_points[:scoring.COVERAGE_SAMPLES]
 
         # The GLB: it loads, and it holds the OBJ's model.
         status, glb_out = probe.run("glb", incoming / FILES["glb"], query=query)
@@ -224,10 +228,10 @@ def verify() -> dict:
         offset = float(max(np.abs(glb_faces.min(axis=0) - obj_faces.min(axis=0)).max(),
                            np.abs(glb_faces.max(axis=0) - obj_faces.max(axis=0)).max()))
         result["glb_bbox_offset"] = offset
-        result["glb_coverage"] = coverage(np.load(glb_out / "query_distance.npy"))
-        if offset > scoring.GLB_BBOX_TOLERANCE or result["glb_coverage"] < scoring.COVERAGE_MIN:
-            result["failure"] = ("the GLB and the OBJ, each through Blender's default importer, "
-                                 "do not hold the same model")
+        if not covers_obj(result, "glb", query, glb_out):
+            return result
+        if offset > scoring.GLB_BBOX_TOLERANCE:
+            result["failure"] = "the GLB and OBJ face bounding boxes disagree"
             return result
 
         # final.blend: it opens, and its geometry covers the OBJ.
@@ -238,18 +242,8 @@ def verify() -> dict:
         if not status.get("loaded"):
             result["failure"] = "final.blend does not open in Blender 5.0.1"
             return result
-        result["blend_coverage"] = coverage(np.load(blend_out / "query_distance.npy"))
-        if result["blend_coverage"] < scoring.COVERAGE_MIN:
-            result["failure"] = "final.blend does not contain the OBJ's model"
+        if not covers_obj(result, "blend", query, blend_out):
             return result
-
-        # The OBJ's five validation renders.
-        status, render_out = probe.run("obj", incoming / FILES["obj"], name="render", render=True)
-        if blender_failed(result, status, FILES["obj"]):
-            result["render"] = status
-            return result
-        if not status.get("rendered"):
-            raise RuntimeError(f"the OBJ imported once but not for rendering: {status}")
 
         # The reference, imported the same way.
         status, reference_out = probe.run("obj", ASSETS / "reconstructed_character.obj",
@@ -266,12 +260,8 @@ def verify() -> dict:
             obj_points, obj_vertices, reference_points,
             (float(ranges["min_scale_factor"]), float(ranges["max_scale_factor"])))
         views = json.loads((ASSETS / "validation_views.json").read_text())
-        silhouettes = {}
-        for view in views["per_view_cameras"]:
-            name = Path(view["output_image_path"]).name
-            silhouettes[view["view_name"]] = scoring.iou(
-                scoring.silhouette(ASSETS / "views" / name),
-                scoring.silhouette(render_out / "renders" / name))
+        silhouettes = scoring.silhouette_scores((obj_vertices, obj_triangles),
+                                                (reference_vertices, reference_triangles), views)
         bbox = scoring.bbox_score(obj_vertices, guide)
 
     silhouette = float(np.mean(list(silhouettes.values())))
@@ -288,4 +278,7 @@ def verify() -> dict:
     return result
 
 
-write(verify())
+if __name__ == "__main__":
+    from orbit_verify import write
+
+    write(verify())

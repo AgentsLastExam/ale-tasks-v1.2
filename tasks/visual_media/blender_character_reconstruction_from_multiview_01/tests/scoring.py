@@ -20,27 +20,23 @@ and glTF (+Y up). Distances are in world units; the reference character is 10.0 
   turned reach 0.548 that way (gpt-5.6-luna's GLB) and 0.620 (v1.1's kimi-k3 run), while the
   v1.1 atlas-alpha models, nearly the same front and back, fit 0.66 or better as delivered and
   so are caught when turned (atlas-alpha high's turned-back copy fits only 1.2% better).
-- Silhouette: per view, the intersection over union of the character's mask in the candidate's
-  render and in the staged view. A mask is every pixel not in the background region that
-  touches the image border, the background being pixels within 1 grey level of the border's
-  median (the rendered background is 118 with a dither of +-1). The same function makes both
-  masks. A wider band leaks into the dimly lit clay: at +-3 the reference's own re-render loses
-  4% of its back view.
+- Silhouette: per view, rasterize both unscaled surfaces at the staged camera and resolution.
+  Compare opaque triangle coverage, including enclosed negative space, independently of shading.
 - Bounding box: v1.1's measure with the centre compared in X and Y only (the guide's feet are
   on Z = 0, so a scale within the guide's tolerance moves the centre in Z): 0.4 x centre score
   (falls to 0 at 4 x the guide's 0.05 offset) + 0.6 x the mean per-axis extent score (falls to 0
   at 35% off).
 - Consistency of the GLB and final.blend with the OBJ: the share of COVERAGE_SAMPLES points of
   the OBJ's surface within COVERAGE_DISTANCE of the other file's surface (exact distances,
-  computed in Blender), and for the GLB its bounding box against the OBJ's.
+  computed in Blender), a local check for missing parts, and for the GLB its box against the OBJ's.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image
-from scipy import ndimage
+from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation
 
 TAU = 0.1
 SAMPLES = 200_000
@@ -50,7 +46,9 @@ COVERAGE_SAMPLES = 20_000
 COVERAGE_DISTANCE = 0.1
 COVERAGE_MIN = 0.90
 GLB_BBOX_TOLERANCE = 0.25
-BACKGROUND_LEVELS = 1
+LOCAL_DISTANCE = 0.25
+LOCAL_SAMPLES = 100
+LOCAL_MIN = 0.50
 
 
 def clean(vertices: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -135,13 +133,77 @@ def geometry_score(candidate: np.ndarray, candidate_vertices: np.ndarray, refere
     return result
 
 
-def silhouette(path) -> np.ndarray:
-    grey = np.asarray(Image.open(path).convert("L"), dtype=np.int16)
-    border = np.concatenate([grey[0], grey[-1], grey[:, 0], grey[:, -1]])
-    near = np.abs(grey - int(np.median(border))) <= BACKGROUND_LEVELS
-    labels, _ = ndimage.label(near)
-    touching = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
-    return ~np.isin(labels, touching[touching > 0])
+def companion_coverage(points: np.ndarray, distances: np.ndarray) -> tuple[float, float]:
+    """Global agreement and worst local agreement, both measured from the OBJ."""
+    if distances.shape != (len(points),) or len(points) < LOCAL_SAMPLES:
+        raise ValueError("Incomplete companion distance query")
+    global_share = float(np.mean(distances <= COVERAGE_DISTANCE))
+    nearby = distances <= LOCAL_DISTANCE
+    if nearby.all():
+        return global_share, 1.0
+    neighbors = cKDTree(points).query(points, k=LOCAL_SAMPLES)[1]
+    return global_share, float(nearby[neighbors].mean(axis=1).min())
+
+
+def clip_polygon(polygon, axis, boundary, direction):
+    """Clip a convex polygon to one plane of the camera volume."""
+    clipped = []
+    previous = polygon[-1]
+    for current in polygon:
+        inside = direction * (current[axis] - boundary) >= 0
+        if inside != (direction * (previous[axis] - boundary) >= 0):
+            fraction = (boundary - previous[axis]) / (current[axis] - previous[axis])
+            clipped.append(previous + fraction * (current - previous))
+        if inside:
+            clipped.append(current)
+        previous = current
+    return clipped
+
+
+def silhouette(vertices: np.ndarray, triangles: np.ndarray, view: dict, resolution) -> np.ndarray:
+    """Union of two-sided triangles in a Blender orthographic camera (local -Z forward)."""
+    if view["camera_type"] != "ORTHO":
+        raise ValueError("Expected orthographic validation cameras")
+    width, height = resolution
+    rotation = Rotation.from_euler("xyz", view["camera_rotation_euler"]).as_matrix()
+    projected = (vertices - view["camera_position"]) @ rotation
+    pixels = max(width, height) / view["orthographic_scale"]
+    projected *= [pixels, -pixels, -1]
+    projected += [(width - 1) / 2, (height - 1) / 2, 0]
+    near, far = view["clip_range"]
+    lower = np.array([-0.5, -0.5, near])
+    upper = np.array([width - 0.5, height - 0.5, far])
+    mask = Image.new("1", (width, height))
+    draw = ImageDraw.Draw(mask)
+    for start in range(0, len(triangles), 16384):
+        faces = projected[triangles[start:start + 16384]]
+        inside = ((faces >= lower) & (faces <= upper)).all(axis=(1, 2))
+        for corners in np.rint(faces[inside, :, :2]).reshape(-1, 6).tolist():
+            draw.polygon(corners, fill=1)
+        crossing = faces[~inside]
+        visible = ((crossing.max(axis=1) >= lower) & (crossing.min(axis=1) <= upper)).all(axis=1)
+        for polygon in crossing[visible]:
+            for axis in range(3):
+                polygon = clip_polygon(polygon, axis, lower[axis], 1)
+                if polygon:
+                    polygon = clip_polygon(polygon, axis, upper[axis], -1)
+                if not polygon:
+                    break
+            if len(polygon) >= 3:
+                draw.polygon(np.rint(np.asarray(polygon)[:, :2]).flatten().tolist(), fill=1)
+    return np.asarray(mask, dtype=bool)
+
+
+def silhouette_scores(candidate: tuple, reference: tuple, views: dict) -> dict:
+    candidate = clean(*candidate)
+    reference = clean(*reference)
+    scores = {}
+    for view in views["per_view_cameras"]:
+        target = silhouette(*reference, view, views["render_resolution"])
+        if not target.any():
+            raise ValueError(f"Empty reference silhouette: {view['view_name']}")
+        scores[view["view_name"]] = iou(target, silhouette(*candidate, view, views["render_resolution"]))
+    return scores
 
 
 def iou(a: np.ndarray, b: np.ndarray) -> float:
