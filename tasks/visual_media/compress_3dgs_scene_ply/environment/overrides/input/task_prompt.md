@@ -24,7 +24,7 @@ What to produce:
 
 `point_cloud_30000_compressed.ply` must be a Gaussian model the official runtime loads (`GaussianModel(3).load_ply`): its first element holds one record per Gaussian with the properties `x`, `y`, `z`, `f_dc_0`..`f_dc_2`, `f_rest_0`..`f_rest_44` (SH degree 3), `opacity`, `scale_0`..`scale_2` and `rot_0`..`rot_3` (`nx`, `ny`, `nz` may be present). The number of Gaussians is the number of records in the file.
 
-Each rendered test view must be the official renderer's image of your compressed model at that holdout camera, at the camera's full resolution of 1264x832 with a black background (`render.py`'s defaults), saved as JPEG at quality 75 or higher.
+Render each holdout view from the final compressed PLY using the official renderer at that camera's full resolution of 1264x832 with a black background (`render.py`'s defaults). Save each view as JPEG or lossless PNG. Keep the exact manifest filename, including `.jpg`, for either encoding. JPEG quality 75 or higher is recommended.
 
 Required output schemas:
 
@@ -45,14 +45,16 @@ Required output schemas:
 }
 ```
 
-Other keys may be added to either file.
+Other keys may be added to either file. `results.json` and `compression_report.json` must each be at most 1 MiB (1,048,576 bytes), including optional fields and whitespace. If either file exceeds this limit, the submission scores zero.
 
 Required pass conditions:
 - gaussian-count reduction >= 80%: at most 253,758 Gaussians
 - average PSNR >= baseline PSNR - 2.0 dB
 - average SSIM >= baseline SSIM * 0.92
 
-How the pass conditions are measured: the grader loads your compressed PLY with the official loader and renders the 29 holdout views itself, at 1264x832 with a black background, quantized to 8-bit as `render.py` saves its PNGs. PSNR and SSIM are computed in RGB against the hidden holdout photos with the functions `metrics.py` uses (`utils.image_utils.psnr`, `utils.loss_utils.ssim`) and averaged over the 29 views. `input/baseline_results.json` holds the uncompressed model's values under this same protocol, so the floors are 26.9957 dB and 0.81816. Each of your rendered test views must also match the grader's render of the same view to within JPEG compression: a PSNR of at least 33 dB between the two images, for every view (JPEG quality 75 of the official render gives 35.5 dB or more on this scene).
+How the pass conditions are measured: the grader loads your compressed PLY with the official loader and renders the 29 holdout views itself, at 1264x832 with a black background, quantized to 8-bit as `render.py` saves its PNGs. PSNR and SSIM are computed in RGB against the hidden holdout photos with the functions `metrics.py` uses (`utils.image_utils.psnr`, `utils.loss_utils.ssim`) and averaged over the 29 views. `input/baseline_results.json` holds the uncompressed model's values under this same protocol, so the floors are 26.9957 dB and 0.81816.
+
+Separately, for either encoding, every submitted view must reach at least 33 dB PSNR against the grader's render of that view. This approximate check compares decoded RGB pixels, not the encoder's quality setting. In tests on this scene, JPEG quality 75 gave at least 35.5 dB.
 
 Use the official `graphdeco-inria/gaussian-splatting` renderer/runtime at commit
 `472689c0dc70417448fb451bf529ae532d32c095` installed under `/opt/gaussian-splatting`, through the
