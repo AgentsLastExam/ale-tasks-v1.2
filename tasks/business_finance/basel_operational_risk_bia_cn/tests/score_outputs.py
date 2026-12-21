@@ -14,6 +14,7 @@ from xml.etree import ElementTree
 from pathlib import Path
 from typing import Any
 
+from audit import COMPONENTS, YEARS, check_audit, matches, statement_values
 
 REQUIRED_OUTPUT_FILES = ("classified_events.csv", "capital_calculation.json", "execution_log.txt")
 CLASSIFIED_COLUMNS = ("Event_ID", "Loss_Event_Category", "Business_Line", "Loss_Amount_CNY")
@@ -30,12 +31,7 @@ CAPITAL_FIELDS = (
 # rel <= 0.001); a ratio and a year count use only the relative part, since a 100 CNY allowance is
 # meaningless for them. Each year's gross income, which the agent derives from the income
 # statement, must be within 100 CNY; a non-positive year may be reported as its value or as 0.
-CHECKED_INTERMEDIATES = (
-    ("alpha_coefficient", None),
-    ("positive_gi_sum_cny", 100.0),
-    ("number_of_years", None),
-    ("average_annual_gi_cny", 100.0),
-)
+CHECKED_INTERMEDIATES = ("alpha_coefficient", "positive_gi_sum_cny", "number_of_years", "average_annual_gi_cny")
 VALID_EL_CODES = {f"EL{i}" for i in range(1, 8)}
 VALID_BL_CODES = {f"BL{i}" for i in range(1, 9)}
 
@@ -80,7 +76,10 @@ def normalize_code(raw: Any) -> str:
 def to_float(raw: Any) -> float:
     if isinstance(raw, str):
         raw = raw.replace(",", "").strip()
-    return float(raw)
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("expected a finite number")
+    return value
 
 
 def build_event_map(rows: list[dict[str, Any]], source: str, errors: list[str]) -> dict[str, dict[str, Any]]:
@@ -94,9 +93,9 @@ def build_event_map(rows: list[dict[str, Any]], source: str, errors: list[str]) 
             errors.append(f"{source} has duplicate Event_ID {event_id}")
         category = normalize_code(row.get("Loss_Event_Category"))
         business_line = normalize_code(row.get("Business_Line"))
-        if category and category not in VALID_EL_CODES:
+        if category not in VALID_EL_CODES:
             errors.append(f"{source} row {idx} invalid Loss_Event_Category {category!r}")
-        if business_line and business_line not in VALID_BL_CODES:
+        if business_line not in VALID_BL_CODES:
             errors.append(f"{source} row {idx} invalid Business_Line {business_line!r}")
         try:
             loss_amount = int(round(to_float(row.get("Loss_Amount_CNY"))))
@@ -137,7 +136,7 @@ def read_params_xlsx(path: Path) -> dict[str, str]:
     return values
 
 
-def expected_capital(params: dict[str, str]) -> dict[str, float]:
+def expected_capital(params: dict[str, str]) -> dict[str, Any]:
     """Derive the BIA fields under the task convention: non-positive years add 0, all years count."""
     alpha = to_float(params["Alpha_Coefficient"])
     by_year = {
@@ -145,6 +144,10 @@ def expected_capital(params: dict[str, str]) -> dict[str, float]:
         for key, value in params.items()
         if (match := re.fullmatch(r"Gross_Income_Year_\d+_(\d{4})_CNY", key))
     }
+    if set(by_year) != set(YEARS) or alpha != 0.15:
+        raise ValueError("invalid reference fiscal years or alpha")
+    if any(by_year[year] != sum(statement_values(COMPONENTS, year)) for year in YEARS):
+        raise ValueError("private income parameters disagree with the income statement")
     years = list(by_year.values())
     positive = sum(max(v, 0.0) for v in years)
     average = positive / len(years)
@@ -158,19 +161,15 @@ def expected_capital(params: dict[str, str]) -> dict[str, float]:
     }
 
 
-def within_tolerance(submitted: float, expected: float, absolute: float | None) -> bool:
-    abs_error = abs(submitted - expected)
-    rel_error = abs_error / abs(expected) if expected else math.inf
-    return (absolute is not None and abs_error <= absolute) or rel_error <= 0.001
-
-
-def compare_intermediates(submitted: Any, expected: dict[str, float], errors: list[str]) -> dict[str, Any]:
+def compare_intermediates(submitted: Any, expected: dict[str, Any], errors: list[str]) -> dict[str, Any]:
     if not isinstance(submitted, dict):
         return {"intermediates_correct": False, "intermediate_mismatches": []}
     mismatches = []
-    for field, absolute in CHECKED_INTERMEDIATES:
+    values = {}
+    for field in CHECKED_INTERMEDIATES:
         if field not in submitted:
-            continue  # reported by compare_capital
+            mismatches.append(field)
+            continue
         try:
             raw = submitted[field]
             if field == "alpha_coefficient" and isinstance(raw, str) and raw.strip().endswith("%"):
@@ -181,27 +180,30 @@ def compare_intermediates(submitted: Any, expected: dict[str, float], errors: li
             errors.append(f"invalid {field}")
             mismatches.append(field)
             continue
-        if not math.isfinite(value) or not within_tolerance(value, expected[field], absolute):
+        values[field] = value
+        if not matches(value, expected[field], field):
             mismatches.append(field)
     submitted_years = submitted.get("gross_income_years")
     years_reported = isinstance(submitted_years, dict)
     for year, expected_gi in expected["gross_income_years"].items():
         if not years_reported or year not in submitted_years:
-            continue  # reported by compare_capital
+            mismatches.append(f"gross_income_years[{year}]")
+            continue
         try:
             value = to_float(submitted_years[year])
         except Exception:
             errors.append(f"invalid gross_income_years[{year}]")
             mismatches.append(f"gross_income_years[{year}]")
             continue
-        if not (math.isfinite(value) and (abs(value - expected_gi) <= 100.0 or (expected_gi <= 0 and value == 0))):
+        values[year] = value
+        if not (matches(value, expected_gi, year) or (expected_gi <= 0 and value == 0)):
             mismatches.append(f"gross_income_years[{year}]")
     return {
-        "intermediates_correct": not mismatches and years_reported
-        and all(f in submitted for f, _ in CHECKED_INTERMEDIATES),
+        "intermediates_correct": not mismatches,
         "intermediate_mismatches": mismatches,
+        "submitted_intermediates": values,
         "expected_intermediates": {
-            **{f: expected[f] for f, _ in CHECKED_INTERMEDIATES},
+            **{field: expected[field] for field in CHECKED_INTERMEDIATES},
             "gross_income_years": expected["gross_income_years"],
         },
     }
@@ -211,10 +213,6 @@ def compare_capital(submitted: Any, gold: Any, errors: list[str]) -> dict[str, A
     if not isinstance(submitted, dict):
         errors.append("capital_calculation.json must be a JSON object")
         return {"capital_correct": False, "capital_error": None, "relative_error": None}
-    if not isinstance(gold, dict):
-        errors.append("gold_capital_calculation.json must be a JSON object")
-        return {"capital_correct": False, "capital_error": None, "relative_error": None}
-
     for field in CAPITAL_FIELDS:
         if field not in submitted:
             errors.append(f"capital_calculation.json missing {field}")
@@ -229,14 +227,14 @@ def compare_capital(submitted: Any, gold: Any, errors: list[str]) -> dict[str, A
 
     try:
         submitted_capital = to_float(submitted["or_regulatory_capital_cny"])
-        gold_capital = to_float(gold["or_regulatory_capital_cny"])
     except Exception:
         errors.append("invalid or_regulatory_capital_cny")
         return {"capital_correct": False, "capital_error": None, "relative_error": None}
 
+    gold_capital = to_float(gold["or_regulatory_capital_cny"])
     abs_error = abs(submitted_capital - gold_capital)
-    rel_error = abs_error / abs(gold_capital) if gold_capital else math.inf
-    capital_correct = abs_error <= 100.0 or rel_error <= 0.001
+    rel_error = abs_error / abs(gold_capital)
+    capital_correct = matches(submitted_capital, gold_capital, "or_regulatory_capital_cny")
     return {
         "capital_correct": capital_correct,
         "capital_error": abs_error,
@@ -246,31 +244,36 @@ def compare_capital(submitted: Any, gold: Any, errors: list[str]) -> dict[str, A
     }
 
 
-def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None) -> dict[str, Any]:
+def load_reference(reference_dir: Path, params_path: Path):
     errors: list[str] = []
-    params_path = params_path or reference_dir / "capital_calculation_params.xlsx"
+    gold_rows = read_csv(reference_dir / "gold_classified_events.csv", errors)
+    gold_by_id = build_event_map(gold_rows, "gold_classified_events.csv", errors)
+    if set(gold_by_id) != {f"OR{index:03d}" for index in range(1, 61)}:
+        errors.append("expected OR001 through OR060 in reference register")
+    gold = read_json(reference_dir / "gold_capital_calculation.json", errors)
+    expected = expected_capital(read_params_xlsx(params_path))
+    fields = compare_intermediates(gold, expected, errors)
+    if (not fields["intermediates_correct"] or not isinstance(gold, dict)
+            or set(gold["gross_income_years"]) != set(YEARS)
+            or to_float(gold.get("or_regulatory_capital_cny")) != expected["or_regulatory_capital_cny"]):
+        errors.append("reference capital fields disagree with parameters")
+    if errors:
+        raise ValueError("invalid verifier reference: " + "; ".join(errors))
+    return gold_by_id, gold, expected
+
+
+def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None) -> dict[str, Any]:
+    gold_by_id, gold_capital, expected = load_reference(
+        reference_dir, params_path or reference_dir / "capital_calculation_params.xlsx"
+    )
+    errors: list[str] = []
     missing = [name for name in REQUIRED_OUTPUT_FILES if not (output_dir / name).is_file()]
     if missing:
         errors.append("missing required files: " + ", ".join(missing))
-        return {
-            "score": 0.0,
-            "pass_fail": False,
-            "errors": errors,
-            "category_accuracy": 0.0,
-            "business_line_accuracy": 0.0,
-            "capital_correct": False,
-        }
-
-    if not (output_dir / "execution_log.txt").read_text(encoding="utf-8", errors="replace").strip():
-        errors.append("execution_log.txt is empty")
-
-    submitted_rows = read_csv(output_dir / "classified_events.csv", errors)
-    gold_rows = read_csv(reference_dir / "gold_classified_events.csv", errors)
-    submitted_capital = read_json(output_dir / "capital_calculation.json", errors)
-    gold_capital = read_json(reference_dir / "gold_capital_calculation.json", errors)
-
-    submitted_by_id = build_event_map(submitted_rows, "classified_events.csv", errors)
-    gold_by_id = build_event_map(gold_rows, "gold_classified_events.csv", errors)
+    register_errors: list[str] = []
+    submitted_rows = read_csv(output_dir / "classified_events.csv", register_errors)
+    submitted_by_id = build_event_map(submitted_rows, "classified_events.csv", register_errors)
+    errors.extend(register_errors)
     expected_ids = set(gold_by_id)
     submitted_ids = set(submitted_by_id)
     if submitted_ids != expected_ids:
@@ -310,30 +313,41 @@ def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None
     category_accuracy = category_correct / total if total else 0.0
     business_line_accuracy = business_line_correct / total if total else 0.0
     loss_amount_accuracy = loss_amount_correct / total if total else 0.0
+    submitted_capital = read_json(output_dir / "capital_calculation.json", errors)
     capital_report = compare_capital(submitted_capital, gold_capital, errors)
+    intermediate_report = compare_intermediates(submitted_capital, expected, errors)
+    stated = dict(intermediate_report.get("submitted_intermediates", {}))
+    if "submitted_capital" in capital_report:
+        stated["or_regulatory_capital_cny"] = capital_report["submitted_capital"]
     try:
-        expected = expected_capital(read_params_xlsx(params_path))
-    except Exception as exc:
-        errors.append(f"cannot derive expected BIA fields from {params_path.name}: {exc}")
-        expected = None
-    intermediate_report = (
-        compare_intermediates(submitted_capital, expected, errors)
-        if expected
-        else {"intermediates_correct": False, "intermediate_mismatches": []}
-    )
-    passed = (
-        not errors
-        and total == 60
-        and category_accuracy >= 0.9
-        and business_line_accuracy >= 0.9
-        and loss_amount_accuracy == 1.0
-        and bool(capital_report["capital_correct"])
-        and bool(intermediate_report["intermediates_correct"])
-    )
+        log = (output_dir / "execution_log.txt").read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        errors.append(f"invalid execution_log.txt: {exc}")
+        log = ""
+    audit_errors = check_audit(log, expected, stated)
+    checks = {
+        "file_contracts": not errors,
+        "register_complete": not register_errors and submitted_ids == expected_ids,
+        "category_accuracy": category_correct >= 54,
+        "business_line_accuracy": business_line_correct >= 54,
+        "loss_amounts": loss_amount_correct == total,
+        "capital": capital_report["capital_correct"],
+        "intermediates": intermediate_report["intermediates_correct"],
+        "audit": not audit_errors,
+    }
+    passed = all(checks.values())
     return {
         "score": 1.0 if passed else 0.0,
         "pass_fail": passed,
         "errors": errors,
+        "failed_checks": [name for name, correct in checks.items() if not correct],
+        "audit_errors": audit_errors,
+        "complete_label_pairs": sum(
+            row["Loss_Event_Category"] in VALID_EL_CODES and row["Business_Line"] in VALID_BL_CODES
+            for event_id, row in submitted_by_id.items() if event_id in expected_ids
+        ),
+        "category_margin": category_correct - 54,
+        "business_line_margin": business_line_correct - 54,
         "total_events": total,
         "category_correct": category_correct,
         "business_line_correct": business_line_correct,
@@ -350,7 +364,7 @@ def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None
 def main() -> int:
     args = parse_args()
     report = score(Path(args.output), Path(args.reference), Path(args.params) if args.params else None)
-    json.dump(report, sys.stdout, indent=2, sort_keys=True)
+    json.dump(report, sys.stdout, indent=2, sort_keys=True, allow_nan=False)
     sys.stdout.write("\n")
     return 0
 

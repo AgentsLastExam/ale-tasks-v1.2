@@ -32,8 +32,14 @@ these columns:
 
 `Event_ID,Loss_Event_Category,Business_Line,Loss_Amount_CNY`
 
-Use Basel loss event codes `EL1` through `EL7` and business line codes `BL1`
-through `BL8`.
+Preserve each ID and loss amount. Use Basel loss event codes `EL1` through
+`EL7` and business line codes `BL1` through `BL8`; neither may be blank.
+For overlapping categories, use the reported loss mechanism. When weighing
+system failure against processing error, distinguish an interrupted or
+degraded service from an incorrect transaction or record. In the latter
+case, classify the processing error, not the technology involved. Prefer an
+explicit lapse in a bank check to an inferred third-party fraud; distinguish
+that from a reported deceptive act by an outside party.
 
 `capital_calculation.json` must report the BIA calculation with:
 
@@ -46,6 +52,29 @@ through `BL8`.
 
 For the BIA calculation, negative or zero gross-income years contribute zero to
 the numerator, while the denominator remains the full three-year period.
+Prefer signed gross income in JSON. A loss year may instead show its zero
+contribution there, but always show its **signed** income in the log.
+
+`execution_log.txt` must identify the inputs inspected, explain both
+classification rules, and reconcile the income statement to signed annual
+income, the positive sum, denominator, average, alpha and capital. See
+`output_schemas/execution_log.schema.txt` for a compact format and equivalent
+worked calculations. No per-event explanations are required.
+
+## Acceptance
+
+Pass/fail: all three deliverables must meet these requirements. Every event
+must be present exactly once with both valid codes and its original loss
+(compared to the nearest yuan). At least 54 of 60 categories and separately
+54 of 60 business lines must agree with the reference. Each event has one
+target per column. These independent allowances cover disagreements,
+including borderline readings, not incomplete rows.
+
+Use finite numbers. Signed annual income is checked within CNY 100. For the
+positive sum, average and capital, the tolerance is the larger of CNY 100
+and 0.1%; for alpha and year count it is 0.1%. The totals must reconcile
+and the log and JSON must agree within these tolerances, subject to the
+loss-year option above.
 
 Do not modify files under `input/`. Put scratch and final work only under
 `output/`.
