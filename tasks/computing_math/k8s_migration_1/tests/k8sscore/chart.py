@@ -1,34 +1,11 @@
-"""The Helm chart: v1.1's hard gates, render, completeness (0.20) and configuration (0.25).
-
-Hard gates (score 0): Chart.yaml missing, not YAML or without `name`; values.yaml missing;
-`helm template` failing or rendering something that is not YAML; a plaintext Secret: a rendered
-Secret with `stringData`, or a rendered Secret value under a sensitive-looking key (PASS, SECRET,
-TOKEN, KEY or CREDENTIAL in its name) whose base64-decoded text is, whole, the value of a
-sensitive-looking key, or of an env entry with such a name, in any .yaml/.yml file of the chart
-(values.yaml included). A password that equals an ordinary setting elsewhere (an image repository
-or tag, a label, a container name, a port) does not count, nor does a longer value that contains
-it. v1.1 searched templates/**/*.yaml for `stringData:` only.
-
-The chart is rendered as `helm template webapp <chart> --namespace webapp` with its default
-values (the evaluator installs it the same way), by Helm 3.14.0 under the scorer account.
-
-Completeness: the eight kinds, the workloads by their stated names (Deployment frontend,
-Deployment backend, StatefulSet db).
-
-Configuration: 18 equal checks, v1.1's twelve and the six values the instruction states that v1.1
-never checked (backend probes GET /health, HPA maxReplicas 5, Ingress `/` to the frontend's
-Service and `/api` to the backend's, frontend nodePort 30080, the three workloads' requests,
-db replicas 1). Quantities compare by value (0.5 = 500m, 1 = 1000m); HPAs in autoscaling/v1 or
-v2 are read; every NetworkPolicy and Ingress is searched, and the db policy is the one whose
-podSelector selects the db pods and not the frontend's; label consistency needs at least one
-object. v1.1 compared strings, read only the first HPA, NetworkPolicy and Ingress, required the
-label key `tier`, and passed label consistency with no objects.
-"""
+"""Chart gates, named workload completeness and 18 production configuration checks."""
 
 import base64
+import json
 import re
 import shutil
 import subprocess
+from pathlib import PurePosixPath
 
 import yaml
 
@@ -49,7 +26,7 @@ KINDS = {
     "networkpolicy": ("NetworkPolicy", None),
     "ingress": ("Ingress", None),
 }
-LABELLED_KINDS = {"Deployment", "StatefulSet", "Service", "ConfigMap", "Secret",
+LABELLED_KINDS = {"Deployment", "StatefulSet", "Service", "ConfigMap", "Secret", "PersistentVolumeClaim",
                   "HorizontalPodAutoscaler", "NetworkPolicy", "Ingress"}
 
 
@@ -98,15 +75,21 @@ def helm_env(scratch):
     }
 
 
-def render(chart_dir, scratch, namespace=NAMESPACE):
+def render(chart_dir, scratch, namespace=NAMESPACE, overrides=(), release=RELEASE):
     """(ok, docs, error): the chart rendered by the scorer account from a private copy."""
     copy = scratch / "chart"
     shutil.copytree(chart_dir, copy, symlinks=True)
+    overrides = list(overrides)
+    for index in range(0, len(overrides), 2):
+        if overrides[index] in ('-f', '--values'):
+            target = scratch / f'values-{index}.yaml'
+            shutil.copyfile(overrides[index + 1], target)
+            overrides[index + 1] = str(target)
     for sub in ("home", "helm/cache", "helm/config", "helm/data"):
         (scratch / sub).mkdir(parents=True, exist_ok=True)
     scorer_owned(scratch)
     try:
-        result = as_scorer([HELM, "template", RELEASE, str(copy), "--namespace", namespace],
+        result = as_scorer([HELM, "template", release, str(copy), "--namespace", namespace, *overrides],
                            env=helm_env(scratch), timeout=180, cwd=str(scratch))
     except subprocess.TimeoutExpired:
         return False, [], "helm template timed out (180 s)"
@@ -186,6 +169,19 @@ def _template_values(text):
 
 
 def _file_has_secret(text, plaintext):
+    for expression in re.findall(r'{{(.*?)}}', text, flags=re.S):
+        if not re.search(r'\bb64enc\b', expression) or 'b64dec' in expression:
+            continue
+        for match in re.finditer(r'"(?:\\.|[^"\\])*"|`[^`]*`', expression):
+            if re.search(r'\b(?:index|get|include)\s+(?:[.\w]+\s+)?$', expression[:match.start()]):
+                continue
+            literal = match[0]
+            try:
+                value = json.loads(literal) if literal.startswith('"') else literal[1:-1]
+            except ValueError:
+                continue
+            if value == plaintext:
+                return True
     try:
         documents = list(yaml.safe_load_all(text))
     except yaml.YAMLError:
@@ -197,26 +193,65 @@ def _file_has_secret(text, plaintext):
 
 def plaintext_gate(chart_dir, docs):
     plaintexts = set()
+    credentials = {'DB_PASSWORD', 'SECRET_KEY', 'API_KEY', 'POSTGRES_PASSWORD'}
+    referenced = set()
+    for doc in docs:
+        if doc.get('kind') == 'ConfigMap' and any(as_dict(doc.get('data')).get(key) for key in credentials):
+            return 'credential in ConfigMap data'
+        spec = as_dict(template(doc).get('spec'))
+        for container in [*containers(doc), *map(as_dict, as_list(spec.get('initContainers')))]:
+            for name, (kind, value) in environment(docs, doc, container).items():
+                if name in credentials and kind == 'ConfigMap' and value:
+                    return 'workload credential from ConfigMap data'
+            for env in map(as_dict, as_list(container.get('env'))):
+                if env.get('name') in credentials:
+                    if env.get('value'):
+                        return 'literal credential in workload environment'
+                    ref = as_dict(as_dict(env.get('valueFrom')).get('secretKeyRef'))
+                    referenced.add((ref.get('name'), ref.get('key')))
     for doc in docs:
         if doc.get("kind") != "Secret":
             continue
-        if as_dict(doc.get("stringData")):
+        if doc.get("stringData"):
             return f"Secret {name_of(doc)} carries stringData (plaintext)"
+        if doc.get('data') is not None and not isinstance(doc['data'], dict):
+            return 'invalid Secret data mapping'
         for key, value in as_dict(doc.get("data")).items():
-            if not (SENSITIVE_KEY.search(str(key)) and isinstance(value, str)):
+            if not isinstance(value, str):
+                return "Secret data is not base64 text"
+            try:
+                raw = base64.b64decode(value.replace("\r", "").replace("\n", ""), validate=True)
+            except ValueError:
+                return "invalid base64 Secret data"
+            if not SENSITIVE_KEY.search(str(key)) and (name_of(doc), key) not in referenced:
                 continue
             try:
-                decoded = base64.b64decode(value.strip(), validate=True).decode("utf-8")
-            except (ValueError, UnicodeDecodeError):
+                decoded = raw.decode("utf-8")
+            except UnicodeDecodeError:
                 continue
             if decoded.strip():
                 plaintexts.add(decoded)
     if not plaintexts:
         return None
+    values = {}
+    if (chart_dir / 'values.yaml').is_file():
+        try:
+            values = as_dict(yaml.safe_load(read_text(chart_dir / 'values.yaml')))
+        except yaml.YAMLError:
+            pass
     for path in sorted(chart_dir.rglob("*")):
-        if path.suffix not in (".yaml", ".yml") or not path.is_file():
+        if path.suffix not in (".yaml", ".yml", ".tpl") or not path.is_file():
             continue
         text = read_text(path)
+        for expression in _template_values(text):
+            if not re.search(r'\bb64enc\b', expression) or 'b64dec' in expression:
+                continue
+            for key in re.findall(r'\.Values\.([\w.]+)', expression):
+                value = values
+                for part in key.split('.'):
+                    value = as_dict(value).get(part)
+                if isinstance(value, str) and value in plaintexts:
+                    return 'unencoded credential in chart values'
         for plaintext in sorted(plaintexts):
             if _file_has_secret(text, plaintext):
                 return f"a Secret value appears in plaintext in {path.relative_to(chart_dir)}"
@@ -323,6 +358,23 @@ def backend_hpas(docs):
             and as_dict(as_dict(doc.get("spec")).get("scaleTargetRef")).get("name") == "backend"]
 
 
+def required_services(docs):
+    result = {}
+    for role, candidates in workload_services(docs).items():
+        result[role] = []
+        for item in candidates:
+            spec = as_dict(item['service'].get('spec'))
+            if name_of(item['service']) != role + '-service':
+                continue
+            if spec.get('type', 'ClusterIP') != ('NodePort' if role == 'frontend' else 'ClusterIP'):
+                continue
+            expected = {'backend': 5000, 'db': 5432}.get(role)
+            ports = [port for port in item['ports'] if not expected or port['port'] == port['target_port'] == expected]
+            if ports:
+                result[role].append(dict(item, ports=ports))
+    return result
+
+
 def hpa_cpu_target(hpa):
     spec = as_dict(hpa.get("spec"))
     value = spec.get("targetCPUUtilizationPercentage")  # autoscaling/v1
@@ -355,7 +407,7 @@ def _api_route(path, regex):
 
 
 def ingress_routes(docs):
-    """(path, pathType, service name, routes /api) of every Ingress rule; a default backend counts
+    """(path, pathType, service name, routes /api, host) of every Ingress rule; a default backend counts
     as '/'."""
     routes = []
     for ingress in docs:
@@ -367,7 +419,7 @@ def ingress_routes(docs):
         default = as_dict(spec.get("defaultBackend") or spec.get("backend"))
         service = as_dict(default.get("service")).get("name") or default.get("serviceName")
         if service:
-            routes.append(("/", "Prefix", str(service), False))
+            routes.append(("/", "Prefix", str(service), False, ""))
         for rule in as_list(spec.get("rules")):
             for path in as_list(as_dict(as_dict(rule).get("http")).get("paths")):
                 path = as_dict(path)
@@ -375,7 +427,7 @@ def ingress_routes(docs):
                 service = as_dict(backend.get("service")).get("name") or backend.get("serviceName")
                 where = path.get("path", "/")
                 routes.append((where, path.get("pathType", "ImplementationSpecific"), str(service),
-                               _api_route(where, regex)))
+                               _api_route(where, regex), str(as_dict(rule).get('host') or '')))
     return routes
 
 
@@ -391,100 +443,200 @@ def completeness(docs):
     return sum(present.values()) / len(present), present
 
 
+def release_namespace(docs):
+    explicit = {str(as_dict(doc.get('metadata')).get('namespace') or '') for doc in docs} - {''}
+    return next(iter(explicit)) if len(explicit) == 1 else NAMESPACE
+
+
+def main_container(workload):
+    role = name_of(as_dict(workload))
+    candidates = containers(workload)
+    port = {'db': 5432, 'backend': 5000, 'frontend': 80}.get(role)
+    return next((item for item in candidates if any(as_dict(entry).get('containerPort') == port
+                for entry in as_list(item.get('ports')))), next((item for item in candidates
+                if item.get('name') == role), next(iter(candidates), {})))
+
+
 def _with_resources(workload, field, memory, cpu):
-    return any(
-        quantity.equals(as_dict(as_dict(c.get("resources")).get(field)).get("memory"), memory)
-        and quantity.equals(as_dict(as_dict(c.get("resources")).get(field)).get("cpu"), cpu)
-        for c in containers(workload))
+    resources = as_dict(as_dict(main_container(workload).get('resources')).get(field))
+    return quantity.equals(resources.get('memory'), memory) and quantity.equals(resources.get('cpu'), cpu)
 
 
-def _probe_path(container, probe):
-    return as_dict(as_dict(container.get(probe)).get("httpGet")).get("path")
+def probe_settings(container, probe, delay, period):
+    spec = as_dict(container.get(probe))
+    request = as_dict(spec.get('httpGet'))
+    port = request.get('port')
+    if isinstance(port, str):
+        port = next((entry.get('containerPort') for entry in as_list(container.get('ports'))
+                     if as_dict(entry).get('name') == port), None)
+    return (request.get('path') == '/health' and port == 5000 and spec.get('periodSeconds', 10) == period
+            and spec.get('initialDelaySeconds', 0) == delay)
 
 
-def _sensitive_env_from_secrets(docs):
-    """v1.1's check: sensitive variables come from Secret data (secretKeyRef or envFrom)."""
-    sensitive = {"DB_PASSWORD", "SECRET_KEY", "API_KEY", "POSTGRES_PASSWORD"}
-    resources = {
-        (doc.get("kind"), as_dict(doc.get("metadata")).get("namespace", "default"), name_of(doc)): doc
-        for doc in docs if doc.get("kind") in {"Secret", "ConfigMap"}
-    }
-    used, plain = set(), False
-    for workload in docs:
-        if workload.get("kind") not in {"Deployment", "StatefulSet"}:
-            continue
-        namespace = as_dict(workload.get("metadata")).get("namespace", "default")
+def environment(docs, workload, container):
+    namespace = release_namespace(docs)
+    scope = as_dict(as_dict(workload).get('metadata')).get('namespace') or namespace
+    resources = {(doc['kind'], name_of(doc)): as_dict(doc.get('data')) for doc in docs
+                 if doc.get('kind') in ('Secret', 'ConfigMap')
+                 and (as_dict(doc.get('metadata')).get('namespace') or namespace) == scope}
+    resolved = {}
+    for source in map(as_dict, as_list(container.get('envFrom'))):
+        for field, kind in (('secretRef', 'Secret'), ('configMapRef', 'ConfigMap')):
+            data = resources.get((kind, as_dict(source.get(field)).get('name')), {})
+            for key, value in data.items():
+                resolved[str(source.get('prefix', '')) + str(key)] = (kind, value)
+    for entry in map(as_dict, as_list(container.get('env'))):
+        name = entry.get('name')
+        resolved[name] = ('literal', entry.get('value'))
+        for field, kind in (('secretKeyRef', 'Secret'), ('configMapKeyRef', 'ConfigMap')):
+            ref = as_dict(as_dict(entry.get('valueFrom')).get(field))
+            if ref and 'value' not in entry:
+                resolved[name] = (kind, resources.get((kind, ref.get('name')), {}).get(ref.get('key')))
+    return resolved
+
+
+def config_sources(docs):
+    required = {'backend': {'DB_HOST': 'db-service', 'DB_NAME': 'webapp', 'DB_PORT': '5432',
+                            'FLASK_ENV': 'production', 'DB_PASSWORD': None, 'SECRET_KEY': None},
+                'db': {'POSTGRES_DB': 'webapp', 'POSTGRES_PASSWORD': None}}
+    optional_env = {'API_KEY': 'Secret', 'API_URL': 'ConfigMap'}
+    checks = {name: any(doc.get('kind') == kind and bool(as_dict(doc.get('data')).get(name))
+                        for doc in docs) for name, kind in optional_env.items()}
+    for role, workload in workloads(docs).items():
+        values = environment(docs, workload, main_container(workload))
+        for name, expected in required.get(role, {}).items():
+            kind, value = values.get(name, (None, None))
+            if name == 'DB_HOST' and isinstance(value, str):
+                suffix = '.' + release_namespace(docs)
+                if value.rstrip('.') in [expected + suffix + tail for tail in ('', '.svc', '.svc.cluster.local')]:
+                    value = expected
+            checks[role + '.' + name] = (kind == 'Secret' and bool(value) if expected is None
+                                         else kind == 'ConfigMap' and value == expected)
         for container in containers(workload):
-            resolved = {}
-            for source in as_list(container.get("envFrom")):
-                source = as_dict(source)
-                for field, kind in (("secretRef", "Secret"), ("configMapRef", "ConfigMap")):
-                    reference = as_dict(source.get(field))
-                    resource = as_dict(resources.get((kind, namespace, reference.get("name"))))
-                    for key, value in as_dict(resource.get("data")).items():
-                        name = str(source.get("prefix", "")) + str(key)
-                        if name in sensitive:
-                            resolved[name] = kind == "Secret" and isinstance(value, str)
-            for env in as_list(container.get("env")):
-                env = as_dict(env)
-                name = env.get("name")
-                if name in sensitive:
-                    reference = as_dict(as_dict(env.get("valueFrom")).get("secretKeyRef"))
-                    secret = as_dict(resources.get(("Secret", namespace, reference.get("name"))))
-                    resolved[name] = "value" not in env and isinstance(
-                        as_dict(secret.get("data")).get(reference.get("key")), str)
-            used.update(name for name, valid in resolved.items() if valid)
-            plain = plain or any(not valid for valid in resolved.values())
-    return bool(used and not plain)
+            for name, (kind, value) in environment(docs, workload, container).items():
+                if name in optional_env:
+                    valid = kind == optional_env[name] and bool(value)
+                    checks[name] |= valid
+                    checks[role + '.' + name] = checks.get(role + '.' + name, True) and valid
+                if name in ('DB_PASSWORD', 'POSTGRES_PASSWORD', 'SECRET_KEY') and kind != 'Secret':
+                    checks[role + '.' + name] = False
+    return checks
+
+
+def data_mount(container, directory):
+    data = PurePosixPath(str(directory))
+    mounts = [mount for mount in map(as_dict, as_list(container.get('volumeMounts')))
+              if mount.get('mountPath') and data.is_relative_to(str(mount['mountPath']))]
+    closest = max(mounts, key=lambda mount: len(str(mount['mountPath'])), default={})
+    return closest.get('name') if data.is_absolute() and not closest.get('readOnly') else None
+
+
+def claim_spec(claim):
+    spec = as_dict(as_dict(claim).get('spec'))
+    storage = as_dict(as_dict(spec.get('resources')).get('requests')).get('storage')
+    return (quantity.equals(storage, '5Gi') and 'ReadWriteOnce' in as_list(spec.get('accessModes'))
+            and spec.get('storageClassName', 'standard') == 'standard')
+
+
+def storage(docs, db):
+    container = main_container(db)
+    directory = environment(docs, db, container).get('PGDATA', ('', '/var/lib/postgresql/data'))[1]
+    name = data_mount(container, directory)
+    if not name:
+        return False
+    for claim in map(as_dict, as_list(as_dict(as_dict(db).get('spec')).get('volumeClaimTemplates'))):
+        if name_of(claim) == name:
+            return claim_spec(claim)
+    for volume in map(as_dict, as_list(as_dict(template(db).get('spec')).get('volumes'))):
+        ref = as_dict(volume.get('persistentVolumeClaim'))
+        if volume.get('name') == name and ref.get('claimName') and not ref.get('readOnly'):
+            return claim_spec(find(docs, 'PersistentVolumeClaim', ref['claimName']))
+    return False
+
+
+def backend_only(docs):
+    found = workloads(docs)
+    labels = {role: pod_labels(item) for role, item in found.items()}
+    if not labels['backend'] or not labels['db']:
+        return False
+    namespace = release_namespace(docs)
+    db_ports = [entry.get('name') for entry in as_list(main_container(found['db']).get('ports'))
+                if as_dict(entry).get('containerPort') == 5432]
+    allowed = False
+    for doc in docs:
+        spec = as_dict(doc.get('spec'))
+        if (doc.get('kind') != 'NetworkPolicy' or 'Ingress' not in (spec.get('policyTypes') or ['Ingress'])
+                or not selects(spec.get('podSelector'), labels['db'])):
+            continue
+        for rule in map(as_dict, as_list(spec.get('ingress'))):
+            ports = as_list(rule.get('ports'))
+            if ports and not any(port.get('protocol', 'TCP') == 'TCP' and (
+                    'port' not in port or port['port'] in db_ports or port['port'] == 5432
+                    or type(port['port']) is int and type(port.get('endPort')) is int
+                    and port['port'] <= 5432 <= port['endPort']) for port in map(as_dict, ports)):
+                continue
+            for peer in map(as_dict, as_list(rule.get('from')) or [{}]):
+                selector = as_dict(peer.get('podSelector'))
+                if 'namespaceSelector' in peer:
+                    scope = as_dict(peer['namespaceSelector'])
+                    key = 'kubernetes.io/metadata.name'
+                    if not (as_dict(scope.get('matchLabels')).get(key) == namespace or any(
+                            entry.get('key') == key and entry.get('operator') == 'In' and entry.get('values') == [namespace]
+                            for entry in map(as_dict, as_list(scope.get('matchExpressions'))))):
+                        return False
+                positive = [(key, [value]) for key, value in as_dict(selector.get('matchLabels')).items()]
+                positive += [(item.get('key'), item.get('values')) for item in
+                             map(as_dict, as_list(selector.get('matchExpressions'))) if item.get('operator') == 'In']
+                specific = any(values and set(values) == {labels['backend'].get(key)}
+                               and labels['backend'].get(key) not in (labels['frontend'].get(key), labels['db'].get(key))
+                               for key, values in positive)
+                specific |= any(item.get('operator') == 'Exists' and item.get('key') in labels['backend']
+                                and item.get('key') not in labels['frontend'] and item.get('key') not in labels['db']
+                                for item in map(as_dict, as_list(selector.get('matchExpressions'))))
+                if not specific or selects(selector, labels['frontend']) or selects(selector, labels['db']):
+                    return False
+                allowed |= selects(selector, labels['backend'])
+    return allowed
 
 
 def configuration(docs):
     found = workloads(docs)
     frontend, backend, db = found["frontend"], found["backend"], found["db"]
     hpas = backend_hpas(docs)
-    labels = {role: pod_labels(workload) for role, workload in found.items()}
-    services = workload_services(docs)
-    service_role = {name_of(item["service"]): role for role, items in services.items() for item in items}
+    services = required_services(docs)
+    service_role = {name_of(item["service"]): role for role, items in workload_services(docs).items() for item in items}
+    hpa = max(hpas, default={}, key=lambda item: sum((hpa_cpu_target(item) == 70,
+              as_dict(item.get('spec')).get('minReplicas') == 2, as_dict(item.get('spec')).get('maxReplicas') == 5)))
+    spec = as_dict(hpa.get('spec'))
+    app = main_container(backend)
     checks = {}
     checks["frontend_limits_256Mi_500m"] = _with_resources(frontend, "limits", "256Mi", "500m")
     checks["backend_limits_512Mi_1000m"] = _with_resources(backend, "limits", "512Mi", "1000m")
-    checks["backend_readiness_probe"] = any(bool(c.get("readinessProbe")) for c in containers(backend))
-    checks["backend_liveness_probe"] = any(bool(c.get("livenessProbe")) for c in containers(backend))
-    checks["hpa_70_cpu"] = any(hpa_cpu_target(hpa) == 70 for hpa in hpas)
-    checks["netpol_selects_db"] = bool(labels["db"]) and any(
-        doc.get("kind") == "NetworkPolicy"
-        and selects(as_dict(doc.get("spec")).get("podSelector"), labels["db"])
-        and not (labels["frontend"] and selects(as_dict(doc.get("spec")).get("podSelector"), labels["frontend"]))
-        and "Ingress" in (as_list(as_dict(doc.get("spec")).get("policyTypes")) or ["Ingress"])
-        for doc in docs)
-    checks["secret_key_ref_for_sensitive"] = _sensitive_env_from_secrets(docs)
-    checks["pvc_5gi"] = any(
-        quantity.equals(as_dict(as_dict(as_dict(as_dict(vct).get("spec")).get("resources")).get("requests")).get("storage"),
-                        "5Gi")
-        for vct in as_list(as_dict(as_dict(db).get("spec")).get("volumeClaimTemplates")))
+    checks["backend_readiness_probe"] = bool(app.get('readinessProbe'))
+    checks["backend_liveness_probe"] = bool(app.get('livenessProbe'))
+    checks["hpa_70_cpu"] = hpa_cpu_target(hpa) == 70
+    checks["netpol_selects_db"] = backend_only(docs)
+    checks["configuration_sources"] = all(config_sources(docs).values())
+    checks["pvc_5gi"] = storage(docs, db)
     frontend_replicas = as_dict(as_dict(frontend).get("spec")).get("replicas")
-    backend_replicas = as_dict(as_dict(backend).get("spec")).get("replicas")
-    checks["replicas_counts"] = frontend_replicas == 2 and type(frontend_replicas) is int and (
-        (backend_replicas == 2 and type(backend_replicas) is int)
-        or any(as_dict(hpa.get("spec")).get("minReplicas") == 2 for hpa in hpas))
-    checks["ingress_api_path"] = any(api for _path, _type, _service, api in ingress_routes(docs))
-    checks["service_types"] = all(
-        any(as_dict(item["service"].get("spec")).get("type", "ClusterIP") == expected for item in services[role])
-        for role, expected in (("frontend", "NodePort"), ("backend", "ClusterIP"), ("db", "ClusterIP")))
+    checks["replicas_counts"] = (type(frontend_replicas) is int and frontend_replicas >= 2
+                                 and backend is not None and spec.get('minReplicas') == 2
+                                 and all(as_dict(item.get('spec')).get('minReplicas') == 2 for item in hpas))
+    routes = ingress_routes(docs)
+    checks["ingress_api_path"] = any(api for _path, _type, _service, api, _host in routes)
+    checks["service_types"] = all(services.values())
     labelled = [doc for doc in docs if doc.get("kind") in LABELLED_KINDS]
     checks["consistent_labels"] = bool(labelled) and all(
         as_dict(as_dict(doc.get("metadata")).get("labels")).get("app") == "webapp" for doc in labelled)
     # The values the instruction states that v1.1 never checked.
-    checks["backend_probes_get_health"] = any(
-        _probe_path(c, "readinessProbe") == "/health" and _probe_path(c, "livenessProbe") == "/health"
-        for c in containers(backend))
-    checks["hpa_max_5"] = any(as_dict(hpa.get("spec")).get("maxReplicas") == 5 for hpa in hpas)
-    routes = ingress_routes(docs)
+    checks["backend_probes_get_health"] = (probe_settings(app, 'readinessProbe', 15, 10)
+                                           and probe_settings(app, 'livenessProbe', 30, 30))
+    checks["hpa_max_5"] = spec.get('maxReplicas') == 5
     checks["ingress_routes_frontend_and_api"] = any(
-        path == "/" and kind != "Exact" and service_role.get(service) == "frontend" for path, kind, service, _api in routes
+        path == "/" and kind != "Exact" and service_role.get(service) == "frontend" for path, kind, service, _api, _host in routes
     ) and any(
         api and kind != "Exact" and service_role.get(service) == "backend"
-        for _path, kind, service, api in routes)
+        for _path, kind, service, api, _host in routes)
     checks["frontend_nodeport_30080"] = any(
         as_dict(item["service"].get("spec")).get("type") == "NodePort"
         and any(port.get("node_port") == 30080 for port in item["ports"])
@@ -494,5 +646,6 @@ def configuration(docs):
         and _with_resources(backend, "requests", "256Mi", "500m")
         and _with_resources(db, "requests", "256Mi", "500m"))
     db_replicas = as_dict(as_dict(db).get("spec")).get("replicas", 1)
-    checks["db_replicas_1"] = db is not None and db_replicas == 1 and type(db_replicas) is int
+    checks["db_replicas_and_limits"] = (type(db_replicas) is int and db_replicas == 1
+                                        and _with_resources(db, 'limits', '1Gi', '1000m'))
     return sum(checks.values()) / len(checks), checks

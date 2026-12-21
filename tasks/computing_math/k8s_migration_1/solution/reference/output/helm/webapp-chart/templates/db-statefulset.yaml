@@ -64,6 +64,8 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: pgdata
+        labels:
+          app: webapp
       spec:
         accessModes: ["ReadWriteOnce"]
         resources:

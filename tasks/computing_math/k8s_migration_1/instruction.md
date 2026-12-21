@@ -1,6 +1,10 @@
 You are migrating a Docker Compose 3-tier web application (React frontend,
 Flask backend, PostgreSQL) to a production-grade Kubernetes deployment on a
 local Minikube cluster.
+Follow `input/requirements.md` for the architecture, including requests and
+limits, Service ports, probe timings, storage and environment sources. Keep
+`input/app/` intact. Deliver any adapted sources needed to reproduce your builds
+under `output/`.
 
 ## Working Directory
 Task root on this VM:
@@ -29,28 +33,50 @@ Write all deliverables here:
    - `Chart.yaml` (valid YAML, with `name`)
    - `values.yaml`
    - Templates covering 8 Kubernetes resources:
-     Deployment/frontend (2 replicas, limits 256Mi/500m),
-     Deployment/backend  (2 replicas, limits 512Mi/1000m, readiness + liveness
+     Deployment/frontend (at least 2 replicas, limits 256Mi/500m),
+     Deployment/backend  (at least 2 replicas, may be HPA-managed, limits 512Mi/1000m, readiness + liveness
        probes on `/health`),
-     StatefulSet/db      (1 replica, PVC request 5Gi),
+     StatefulSet/db      (1 replica, data on a 5Gi standard ReadWriteOnce PVC),
      ConfigMap, Secret (base64 only — no plaintext), HPA (min=2, max=5, 70% CPU),
      NetworkPolicy (only backend tier may reach db tier), Ingress
      (`/` → frontend, `/api` → backend). Every resource must carry the label
      `app=webapp`.
    - The three workloads are named exactly `frontend`, `backend` and `db`, and
      their Services `frontend-service`, `backend-service` and `db-service`.
+   - Provide the specified backend and database environment variables from
+     ConfigMaps and Secrets. Include `API_URL` in a ConfigMap and `API_KEY`
+     in a Secret; the spec does not require injecting these two into a
+     particular workload. Credentials may rotate. No plaintext credentials in
+     chart sources (including literals passed to encoding functions).
 
 2. Terraform config at `/media/user/data/agenthle/computing_math/k8s_migration_1/base/output/terraform/`:
    - `required_providers` block
    - every `variable` has a `description`
    - at least one `output` block
-   - Minikube resource references `cni=calico` and addons
+   - Active configuration (HCL or Terraform JSON) provisions Minikube with `cni=calico` and addons
      `ingress`, `metrics-server`, `storage-provisioner`
 
 3. GitHub Actions workflow at
    `/media/user/data/agenthle/computing_math/k8s_migration_1/base/output/.github/workflows/deploy.yml` with 5 stages:
    `build` (`docker build`), `test` (`pytest` + `npm test`), `security`
-   (`trivy`), `deploy` (`helm upgrade`), `verify` (`rollout status`).
+   (`trivy`), `deploy` (`helm upgrade --install`), `verify` (`kubectl rollout status`).
+   The triggered workflow must build both tiers from usable contexts, run both
+   suites and scan both built images before deployment. Deliver the matching
+   images to the deployment cluster and check the rollout there. The rebuild
+   must preserve the frontend's working API route. Stages can share a job.
+
+   Use one consistent checkout layout: either publish `output/` as the repo
+   root (the supplied sources are available as `app/` unless you deliver your
+   own copy there), or retain `input/app/` (also available as `app/`) and
+   `output/` side by side and publish the workflow at the repo root's
+   `.github/workflows/`. In both cases deliver the file at the path above.
+   You may assume matching self-hosted runner labels target the same prepared
+   Minikube host, or configure cluster access and a registry or local image
+   handoff in the workflow. Hosted jobs start on separate fresh runners;
+   kubeconfig alone does not supply a local cluster. CI may use normal online
+   services and named Actions secrets, not literal credentials. The workflow
+   is inspected, not run: keep job dependencies, paths, tags, scans, transfer
+   and deployment settings traceable from the workflow and delivered files.
 
 4. Live verification text snapshots under
    `/media/user/data/agenthle/computing_math/k8s_migration_1/base/output/verification/` — `pods.txt`, `services.txt`,
@@ -93,19 +119,24 @@ vulnerability database. `software/README.txt` has the details. The VM has
 Your cluster is not used. The evaluator starts a fresh Minikube of its own as
 above, with no network, loads `output/images/webapp-images.tar` into it and runs
 `helm install webapp <chart> --namespace webapp` with the chart's default
-values. That namespace enforces the Pod Security `baseline` standard, and the
+values. If the chart instead consistently names a single non-system namespace
+(including `default`), the evaluator uses it as the release namespace. Objects
+without an explicit namespace belong to the release namespace. That namespace
+enforces the Pod Security `baseline` standard, and the
 installing user may create only namespaced objects there (a Namespace object in
 the chart is skipped), so the chart must not need privileged containers, host
 paths, the host network or cluster-wide objects, and must not place resources in
 another namespace. The chart must bring the database up and seed it from
 `init.sql` by itself. The evaluator then checks that all pods become Ready
 within 8 minutes of the install and stay Ready, that each workload's Service has
-ready endpoints, that `http://<node IP>:30080/` serves the frontend and
+ready endpoints, that `http://<node IP>:30080/` displays the items in a browser and
 `/api/items` there and through the Ingress returns the five seeded items, that
 an item created with `POST /api/items` through the frontend is listed by both
-routes and stored in PostgreSQL, that the backend HPA reports CPU utilisation,
+routes, displayed in the frontend and retained in PostgreSQL after database pod
+replacement and recovery, that the backend HPA reports CPU utilisation,
 and that pods labelled like the backend can reach the database while pods
-labelled like the frontend cannot.
+labelled like the frontend and unrelated pods cannot. The snapshots are a
+separate record of your live install; you need not leave your cluster running.
 
 ## Success Criteria
 

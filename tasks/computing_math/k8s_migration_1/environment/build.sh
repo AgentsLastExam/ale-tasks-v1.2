@@ -55,7 +55,7 @@ PUBLIC_IMAGES=(
 apt-get update
 apt-get install -y --no-install-recommends \
     file unzip zip p7zip-full xz-utils bzip2 jq bc ripgrep tree sqlite3 poppler-utils \
-    xdotool wmctrl xxd
+    xdotool wmctrl xxd xvfb xauth python3-gi gir1.2-webkit2-4.1
 # ---- end of the common tools ----
 # Docker 24.0.7 (Ubuntu 24.04's release pocket) with that release's containerd and runc: Minikube
 # 1.32's `minikube image load <tag>` cannot read the archives Docker 25 and later save ("unable to

@@ -10,14 +10,5 @@ resource "minikube_cluster" "webapp" {
     "ingress",
     "metrics-server",
     "storage-provisioner",
-    "dashboard",
   ]
-}
-
-resource "helm_release" "webapp" {
-  name       = "webapp"
-  chart      = "../helm/webapp-chart"
-  namespace  = "default"
-
-  depends_on = [minikube_cluster.webapp]
 }

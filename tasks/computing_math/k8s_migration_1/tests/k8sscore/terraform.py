@@ -1,26 +1,8 @@
-"""Terraform: v1.1's four structural checks (0.025 each) and its native gate, both rebuilt.
-
-Structure, read with hcl.py from output/terraform/ and the local modules it calls (inside
-output/), comments ignored:
-  required_providers  a terraform block with a required_providers block;
-  variables           every variable block has a description; a configuration with no
-                      variables passes when it declares a resource, data source or module;
-  outputs             at least one output block;
-  minikube            a minikube_cluster resource, or a null_resource / terraform_data whose
-                      local-exec runs `minikube ... start`, whose own text (var.* and local.*
-                      references replaced by their defaults, local values and module inputs)
-                      names calico and the ingress, metrics-server and storage-provisioner
-                      addons. v1.1 counted these words anywhere, comments included.
-Native gate: `terraform init -backend=false` and `terraform validate` in a copy of the whole
-output/ tree (so ../helm/... and ../modules references resolve), offline, from the image's
-provider mirror only, as the unprivileged scorer account with a scratch HOME and a root-owned CLI
-configuration. A failure the configuration causes makes the Terraform component 0; v1.1 raised an
-evaluation error for most init failures and validated output/terraform alone.
-"""
+"""Active HCL and Terraform JSON structure, gated by native offline init and validate."""
 
 import json
-import os
 import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -41,95 +23,148 @@ def _read(path):
         return ""
 
 
-def _module_files(output_dir):
-    """The .tf files under output/terraform/ and under local module directories they call."""
-    root = output_dir / "terraform"
-    seen, files, queue = set(), [], [root]
-    while queue and len(seen) < 32:
-        directory = queue.pop(0)
+def _json_blocks(kind, value, depth, labels=()):
+    if isinstance(value, list):
+        for entry in value:
+            yield from _json_blocks(kind, entry, depth, labels)
+    elif isinstance(value, dict):
+        if not depth:
+            yield kind, labels, value
+        else:
+            for label, nested in value.items():
+                yield from _json_blocks(kind, nested, depth - 1, (*labels, label))
+
+
+def _blocks(path):
+    text = _read(path)
+    if path.suffix == '.tf':
+        yield from hcl.blocks(text)
+        return
+    try:
+        document = json.loads(text)
+    except ValueError:
+        return
+    depths = {'terraform': 0, 'locals': 0, 'variable': 1, 'module': 1, 'output': 1, 'resource': 2, 'data': 2}
+    if isinstance(document, dict):
+        for kind, depth in depths.items():
+            yield from _json_blocks(kind, document.get(kind), depth)
+
+
+def _attrs(body):
+    if isinstance(body, dict):
+        return {key: value if isinstance(value, str) else json.dumps(value) for key, value in body.items()}
+    return {item[1]: hcl.unquote(item[2]) for item in hcl.items(body) if item[0] == 'attr'}
+
+
+def _nested(body, kind, depth):
+    if isinstance(body, dict):
+        yield from _json_blocks(kind, body.get(kind), depth)
+    else:
+        yield from (item[1:] for item in hcl.items(body) if item[:2] == ('block', kind))
+
+
+def _resolve(text, values):
+    for _ in range(6):
+        resolved = re.sub(r'(?:\$\{\s*)?\b((?:var|local)\.[\w-]+)(?:\s*\})?',
+                          lambda match: values.get(match[1], match[0]), text)
+        if resolved == text or len(resolved) > 65536:
+            break
+        text = resolved
+    return re.sub(r'\$\{\s*join\(\s*","\s*,\s*\[(.*?)\]\s*\)\s*\}',
+                  lambda match: ','.join(re.findall(r'"([\w-]+)"', match[1])), text, flags=re.S)
+
+
+def _active(output_dir, files):
+    root = output_dir.resolve()
+    directory = root / 'terraform'
+    defaults = {}
+    auto = sorted([*directory.glob('*.auto.tfvars'), *directory.glob('*.auto.tfvars.json')])
+    for path in [directory / 'terraform.tfvars', directory / 'terraform.tfvars.json', *auto]:
+        if not path.is_file() or not path.resolve().is_relative_to(root):
+            continue
+        text = _read(path)
+        if path.suffix == '.json':
+            try:
+                text = json.loads(text)
+            except ValueError:
+                continue
+            if not isinstance(text, dict):
+                continue
+        else:
+            text = hcl.strip_comments(text)
+        defaults.update(_attrs(text))
+        files.add(str(path.relative_to(root)))
+    queue = [(directory, defaults, ())]
+    while queue:
+        directory, inputs, ancestors = queue.pop()
+        directory = directory.resolve()
+        if (directory in ancestors or not directory.is_relative_to(root) or not directory.is_dir()
+                or len(ancestors) > 32):
+            continue
+        blocks = []
+        for path in sorted(directory.iterdir()):
+            if (not path.name.startswith('.') and path.name.endswith(('.tf', '.tf.json'))
+                    and path.is_file() and path.resolve().is_relative_to(root)):
+                files.add(str(path.relative_to(root)))
+                blocks.extend(_blocks(path))
+        values = {}
+        for kind, labels, body in blocks:
+            if kind == 'variable' and labels:
+                values['var.' + labels[0]] = inputs.get(labels[0], _attrs(body).get('default', ''))
+            if kind == 'locals':
+                values.update({'local.' + key: value for key, value in _attrs(body).items()})
+        for kind, labels, body in blocks:
+            attrs = {key: _resolve(value, values) for key, value in _attrs(body).items()}
+            if kind in ('resource', 'module') and (attrs.get('count') == '0' or attrs.get('for_each') == '{}'):
+                continue
+            if kind == 'module' and attrs.get('source', '').startswith(('./', '../')):
+                queue.append((directory / attrs['source'], attrs, (*ancestors, directory)))
+            yield kind, labels, body, attrs, values
+
+
+def _provisions(command):
+    for line in re.split(r'[\n;]|&&', hcl.unquote(command).replace('\\\n', ' ').replace('\\"', '"')):
         try:
-            real = directory.resolve()
-        except OSError:
+            words = shlex.split(line, comments=True)
+        except ValueError:
             continue
-        if real in seen or not real.is_dir() or not real.is_relative_to(output_dir.resolve()):
+        if not words or Path(words[0]).name != 'minikube' or 'start' not in words:
             continue
-        seen.add(real)
-        tree = sorted(p for p in real.rglob("*.tf") if ".terraform" not in p.parts and p.is_file())
-        for path in tree:
-            files.append(path)
-            for _kind, _labels, body in hcl.blocks(_read(path), "module"):
-                for item in hcl.items(body):
-                    if item[0] == "attr" and item[1] == "source":
-                        source = hcl.unquote(item[2])
-                        if source.startswith(("./", "../")):
-                            queue.append(path.parent / source)
-    return files
-
-
-def _substitute(text, values, depth=0):
-    """Replace var.X / local.X with the text of their known values (twice, for chains)."""
-    def replace(match):
-        found = values.get((match.group(1), match.group(2)))
-        return " ".join(found) if found else match.group(0)
-    result = re.sub(r"\b(var|local)\.([A-Za-z_][A-Za-z0-9_-]*)", replace, text)
-    return _substitute(result, values, depth + 1) if depth < 2 and result != text else result
+        options = {}
+        for index, word in enumerate(words):
+            key, equals, value = word.partition('=')
+            if key in ('--cni', '--addons'):
+                options[key] = value if equals else next(iter(words[index + 1:]), '')
+        if options.get('--cni') == 'calico' and set(ADDONS) <= set(options.get('--addons', '').split(',')):
+            return True
+    return False
 
 
 def structure(output_dir):
-    """The four structural checks, each True or False, with what was found."""
-    files = _module_files(output_dir)
-    parsed = [(path, hcl.blocks(_read(path))) for path in files]
-    every = [block for _path, blocks in parsed for block in blocks]
-    values = {}
-    variables, resources = [], []
-    for kind, labels, body in every:
-        if kind == "variable" and labels:
-            attributes = {item[1]: item[2] for item in hcl.items(body) if item[0] == "attr"}
-            variables.append((labels[0], attributes))
-            if "default" in attributes:
-                values.setdefault(("var", labels[0]), []).append(attributes["default"])
-        elif kind == "locals":
-            for item in hcl.items(body):
-                if item[0] == "attr":
-                    values.setdefault(("local", item[1]), []).append(item[2])
-        elif kind == "module":
-            for item in hcl.items(body):
-                if item[0] == "attr":
-                    values.setdefault(("var", item[1]), []).append(item[2])
-        if kind in ("resource", "data", "module"):
-            resources.append((kind, labels, body))
-    required = any(
-        kind == "terraform" and any(item[0] == "block" and item[1] == "required_providers" for item in hcl.items(body))
-        for kind, _labels, body in every
-    )
-    described = all("description" in attributes for _name, attributes in variables)
-    variables_ok = described and bool(variables or resources)
-    outputs = any(kind == "output" for kind, _labels, _body in every)
-    minikube, candidates = False, []
-    for kind, labels, body in resources:
-        if kind != "resource" or not labels:
+    files, candidates, variables = set(), [], []
+    required = outputs = resources = False
+    for kind, labels, body, attrs, values in _active(output_dir, files):
+        if kind == 'terraform':
+            required |= any(_attrs(block) for _, _, block in _nested(body, 'required_providers', 0))
+        if kind == 'variable':
+            variables.append(bool(attrs.get('description', '').strip()))
+        outputs |= kind == 'output'
+        resources |= kind in ('resource', 'data', 'module')
+        if kind != 'resource' or not labels:
             continue
-        text = _substitute(body, values).lower()
-        if labels[0] == "minikube_cluster":
-            runs_minikube = True
-        elif labels[0] in ("null_resource", "terraform_data"):
-            runs_minikube = any(
-                item[0] == "block" and item[1] == "provisioner" and item[2][:1] == ["local-exec"]
-                and re.search(r"minikube\S*\s+start\b", _substitute(item[3], values).lower())
-                for item in hcl.items(body)
-            )
+        if labels[0] == 'minikube_cluster':
+            addons = re.findall(r'"([\w-]+)"', attrs.get('addons', ''))
+            valid = attrs.get('cni') == 'calico' and set(ADDONS) <= set(addons)
+        elif labels[0] in ('null_resource', 'terraform_data'):
+            valid = any(names and names[0] == 'local-exec' and _attrs(block).get('when') != 'destroy'
+                        and _provisions(_resolve(_attrs(block).get('command', ''), values))
+                        for _, names, block in _nested(body, 'provisioner', 1))
         else:
             continue
-        names = "calico" in text and all(addon in text for addon in ADDONS)
-        candidates.append({"resource": ".".join(labels[:2]), "runs_minikube": runs_minikube, "calico_and_addons": names})
-        minikube = minikube or (runs_minikube and names)
-    return {
-        "required_providers": required,
-        "variable_descriptions": variables_ok,
-        "output_blocks": outputs,
-        "minikube_config": minikube,
-    }, {"files": [str(p.relative_to(output_dir)) if p.is_relative_to(output_dir) else str(p) for p in files],
-        "variables": len(variables), "minikube_candidates": candidates}
+        candidates.append({'resource': '.'.join(labels), 'calico_and_addons': valid})
+    checks = {'required_providers': required, 'variable_descriptions': all(variables) and bool(variables or resources),
+              'output_blocks': outputs, 'minikube_config': any(item['calico_and_addons'] for item in candidates)}
+    return checks, {'files': sorted(files), 'variables': len(variables), 'minikube_candidates': candidates}
 
 
 def _cli_config(directory):
