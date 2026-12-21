@@ -13,8 +13,9 @@ Challenge's linking measure from the same graph comparison (ctc_metrics.metrics.
 1 - min(AOGM_A, AOGM_A0) / AOGM_A0 with AOGM_A = ED + 1.5 EA + EC and AOGM_A0 = 1.5 * the reference's
 edges: it scores only the links, which TRA weighs lightly against detections (a result with every
 cell found and no link kept has TRA 0.79-0.80 but LNK 0). A sequence's credit is v1.1's formula
-with that sequence's gates (GATES) and LNK added: 1 when SEG >= g_SEG, TRA >= g_TRA and
-LNK >= g_LNK, otherwise min(0.99, 0.5 min(SEG / g_SEG, 1) + 0.5 min(TRA / g_TRA, 1) min(LNK / g_LNK, 1)).
+with that sequence's gates (GATES), LNK and table consistency Q: 1 when SEG >= g_SEG,
+TRA >= g_TRA, LNK >= g_LNK and Q = 1, otherwise
+min(0.99, 0.5 min(SEG / g_SEG, 1) + 0.5 Q min(TRA / g_TRA, 1) min(LNK / g_LNK, 1)).
 
 Combination (combine): the reward is w * (credit_01 + credit_02) / 2, at most 0.99 unless both
 sequences pass, with w = clip((SEG_worst_02 - WORST_ZERO) / (WORST_FULL - WORST_ZERO), 0, 1).
@@ -47,12 +48,16 @@ or a mask with more than MAX_LABELS_PER_FRAME labels, scores 0.
 Table: res_track.txt, a regular file of at most 10 MB, UTF-8 with an optional byte-order mark,
 any line endings. A first line with no integer on it (a header such as "L B E P") is skipped;
 every other non-blank line holds four integers L B E P with L > 0, P >= 0 and no label twice. A
-missing, empty, undecodable or malformed table scores 0 with the reason.
+missing, empty or undecodable table contributes no rows. Malformed or duplicate labels
+are unusable, but other labels and SEG are still scored. Q is the number of mask labels
+with consistent rows divided by the number of distinct mask or table labels plus malformed
+lines without a positive label. Check exact gapless lifetimes and references to a different,
+likewise correctly timed track ending before the child starts.
 
 Files are opened with O_NOFOLLOW | O_NONBLOCK and checked with fstat, never followed or read
 through a link.
 
-Lineage: B and E are measured from the masks, never read from the table. A label whose frames are
+Graph accuracy: B and E are measured from the masks. A label whose frames are
 not consecutive is split at each gap; each later run gets a new label whose parent is the run
 before it, the CTC convention for a cell that is lost and found again. A first run's parent is the
 table's P when P is another label of the masks and a run of it ends before this run begins (the
@@ -87,7 +92,7 @@ MAX_LABELS_PER_FRAME = 2000  # the busiest annotated frame holds 58 cells
 
 
 class Rejected(Exception):
-    """The deliverable cannot be scored; the sequence scores 0 with this reason."""
+    """An unusable mask or table; retain independent measurements."""
 
 
 # ---------------------------------------------------------------- ground truth (errors raise)
@@ -116,9 +121,8 @@ def load_ground_truth(gt: Path) -> dict:
             raise RuntimeError(f"ground truth {p} has shape {seg[f].shape}")
     rows = parse_table((gt / "TRA" / "man_track.txt").read_bytes())  # Rejected here is a GT error
     present = _presence(tra)
-    for label, (b, e, _p) in rows.items():
-        if present.get(label) != list(range(b, e + 1)):
-            raise RuntimeError(f"ground truth man_track.txt row {label} disagrees with its masks")
+    if assess_table(present, rows)["table_quality"] != 1:
+        raise RuntimeError(f"ground truth {gt}/TRA/man_track.txt has inconsistent rows")
     vertices = sum(e - b + 1 for b, e, _p in rows.values())
     edges = sum(e - b for b, e, _p in rows.values()) + sum(1 for _b, _e, p in rows.values() if p)
     return {"tra": tra, "seg": seg, "shape": shapes.pop(), "dir": gt, "vertices": vertices,
@@ -203,12 +207,13 @@ def _is_int(token: str) -> bool:
         return False
 
 
-def parse_table(data: bytes) -> dict[int, tuple[int, int, int]]:
+def parse_table(data: bytes, *, diagnostics: dict | None = None) -> dict:
+    """Parse strictly for truth; for submissions mark unusable labels with None."""
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise Rejected(f"res_track.txt is not UTF-8 text: {exc}")
-    rows: dict[int, tuple[int, int, int]] = {}
+    rows = {}
     first = True
     for lineno, raw in enumerate(text.splitlines(), start=1):
         parts = raw.split()
@@ -218,17 +223,25 @@ def parse_table(data: bytes) -> dict[int, tuple[int, int, int]]:
             first = False
             if not any(_is_int(p) for p in parts):  # a header line such as "L B E P"
                 continue
-        if len(parts) != 4:
-            raise Rejected(f"res_track.txt line {lineno} has {len(parts)} fields, not 4: {raw[:80]!r}")
-        try:
-            label, begin, end, parent = (int(p) for p in parts)
-        except ValueError:
-            raise Rejected(f"res_track.txt line {lineno} is not four integers: {raw[:80]!r}")
-        if label <= 0 or parent < 0:
-            raise Rejected(f"res_track.txt line {lineno}: label must be > 0 and parent >= 0")
+        label = int(parts[0]) if _is_int(parts[0]) else 0
         if label in rows:
-            raise Rejected(f"res_track.txt line {lineno}: label {label} appears twice")
-        rows[label] = (begin, end, parent)
+            reason = "duplicate label"
+        elif len(parts) != 4 or not all(_is_int(part) for part in parts):
+            reason = "expected four integers"
+        elif label <= 0 or int(parts[3]) < 0:
+            reason = "label must be > 0 and parent >= 0"
+        else:
+            rows[label] = tuple(map(int, parts[1:]))
+            continue
+        message = f"res_track.txt line {lineno}: {reason}"
+        if diagnostics is None:
+            raise Rejected(message)
+        diagnostics.setdefault("table_error", message)
+        diagnostics["malformed_lines"] = diagnostics.get("malformed_lines", 0) + 1
+        if label > 0:
+            rows[label] = None
+        else:
+            diagnostics["unlabeled_lines"] = diagnostics.get("unlabeled_lines", 0) + 1
     if not rows:
         raise Rejected("res_track.txt has no rows")
     return rows
@@ -244,9 +257,25 @@ def _presence(masks: dict[int, np.ndarray]) -> dict[int, list[int]]:
     return present
 
 
-def derive_lineage(masks: dict[int, np.ndarray], rows: dict[int, tuple[int, int, int]]):
+def assess_table(present: dict, rows: dict, unlabeled_lines: int = 0) -> dict:
+    """Assess the original handoff, not the graph after splitting and synthesizing tracks."""
+    timed = {label for label, frames in present.items()
+             if rows.get(label) is not None and rows[label][:2] == (frames[0], frames[-1])
+             and len(frames) == frames[-1] - frames[0] + 1}
+    invalid_parents = {label for label in present if rows.get(label) is not None
+                       and (parent := rows[label][2]) != 0
+                       and (parent not in timed or rows[parent][1] >= present[label][0])}
+    consistent = len(timed - invalid_parents)
+    required = len(present.keys() | rows.keys()) + unlabeled_lines
+    return {"table_quality": consistent / required if required else 0.0,
+            "rows_consistent": consistent, "rows_assessed": required,
+            "invalid_parent_refs": len(invalid_parents)}
+
+
+def derive_lineage(masks: dict[int, np.ndarray], rows: dict, present: dict | None = None):
     """Return dense-relabelled masks (1..N), the derived table [(L, B, E, P)] and correction counts."""
-    present = _presence(masks)
+    if present is None:
+        present = _presence(masks)
     runs: dict[int, list[list[int]]] = {}
     for label, frames in present.items():
         groups = [[frames[0]]]
@@ -361,12 +390,14 @@ def compute_tra(relabelled, table, gt_dir: Path, bc_tolerance: int = 0) -> dict:
     return result
 
 
-def credit_of(seg: float, tra: float, lnk: float, gates: tuple[float, float, float]) -> float:
-    """v1.1 eval.py's formula, with the tracking half also scaled by LNK."""
+def credit_of(seg: float, tra: float, lnk: float, gates: tuple[float, float, float],
+              table_quality: float = 1.0) -> float:
+    """Keep segmentation independent; pay tracking credit in proportion to usable rows."""
     g_seg, g_tra, g_lnk = gates
-    if seg >= g_seg and tra >= g_tra and lnk >= g_lnk:
+    if seg >= g_seg and tra >= g_tra and lnk >= g_lnk and table_quality == 1:
         return 1.0
-    return min(0.99, 0.5 * min(seg / g_seg, 1.0) + 0.5 * min(tra / g_tra, 1.0) * min(lnk / g_lnk, 1.0))
+    tracking = min(tra / g_tra, 1.0) * min(lnk / g_lnk, 1.0)
+    return min(0.99, 0.5 * min(seg / g_seg, 1.0) + 0.5 * table_quality * tracking)
 
 
 def score_sequence(out_dir: Path, gt: dict, gates: tuple[float, float, float],
@@ -375,7 +406,6 @@ def score_sequence(out_dir: Path, gt: dict, gates: tuple[float, float, float],
     try:
         masks = {f: decode_mask(_regular_file(out_dir / f"mask{f:03d}.tif", MAX_MASK_BYTES), gt["shape"],
                                 f"mask{f:03d}.tif") for f in range(FRAMES)}
-        rows = parse_table(_regular_file(out_dir / "res_track.txt", MAX_TABLE_BYTES))
         if all(not np.any(m) for m in masks.values()):
             raise Rejected("all 30 masks are empty")
         for f, m in masks.items():
@@ -384,10 +414,18 @@ def score_sequence(out_dir: Path, gt: dict, gates: tuple[float, float, float],
                 raise Rejected(f"mask{f:03d}.tif has {n} labels, more than {MAX_LABELS_PER_FRAME}")
     except Rejected as exc:
         return {"credit": 0.0, "seg": 0.0, "seg_worst": 0.0, "tra": 0.0, "lnk": 0.0, "bc": 0.0,
-                "division": 0.0, "passes": 0, "error": str(exc)}
+                "division": 0.0, "passes": 0, "table_quality": 0.0, "accuracy_credit": 0.0, "error": str(exc)}
     seg = compute_seg_score(masks, gt["seg"])
     per_frame = {f: compute_seg_score(masks, {f: ref}) for f, ref in sorted(gt["seg"].items())}
-    detections = sum(int(np.count_nonzero(np.unique(m))) for m in masks.values())  # labels per frame
+    result = {}
+    try:
+        rows = parse_table(_regular_file(out_dir / "res_track.txt", MAX_TABLE_BYTES), diagnostics=result)
+    except Rejected as exc:
+        rows = {}
+        result.setdefault("table_error", str(exc))
+    present = _presence(masks)
+    result.update(assess_table(present, rows, result.get("unlabeled_lines", 0)))
+    detections = sum(map(len, present.values()))
     extra = detections - gt["vertices"]
     if extra >= gt["aogm0"]:
         # Every detection beyond the reference's is at least one false positive of weight 1, so
@@ -396,18 +434,26 @@ def score_sequence(out_dir: Path, gt: dict, gates: tuple[float, float, float],
         tra = {"tra": 0.0, "lnk": 0.0, "bc": 0.0, "detections": detections, "aogm_0": gt["aogm0"]}
         table, counts = [], {}
     else:
-        relabelled, table, counts = derive_lineage(masks, rows)
+        relabelled, table, counts = derive_lineage(masks, rows, present)
         tra = compute_tra(relabelled, table, gt["dir"], division[0] if division else 0)
-    passes = seg >= gates[0] and tra["tra"] >= gates[1] and tra["lnk"] >= gates[2]
-    credit = credit_of(seg, tra["tra"], tra["lnk"], gates)
-    result = {}
+    worst = min(per_frame.values())
+    accuracy = credit_of(seg, tra["tra"], tra["lnk"], gates)
+    credit = credit_of(seg, tra["tra"], tra["lnk"], gates, result["table_quality"])
+    passes = credit == 1.0
+    margins = {"seg": seg - gates[0], "tra": tra["tra"] - gates[1], "lnk": tra["lnk"] - gates[2]}
     if division:
         _i, b, weight = division
         d = min(tra["bc"] / b, 1.0)
         credit = (1 - weight) * credit + weight * d
+        accuracy = (1 - weight) * accuracy + weight * d
         passes = passes and d >= 1.0
         result["division"] = round(d, 6)
-    return {"credit": round(credit, 6), "seg": round(seg, 6), "seg_worst": round(min(per_frame.values()), 6),
+        margins.update(bc=tra["bc"] - b, seg_worst=worst - WORST_FULL)
+    result["accuracy_credit"] = round(accuracy, 6)
+    result["gate_margins"] = {key: round(value, 6) for key, value in margins.items()}
+    result["identical_mask_pairs"] = sum(np.array_equal(masks[frame - 1], masks[frame])
+                                         for frame in range(1, FRAMES))
+    return {"credit": round(credit, 6), "seg": round(seg, 6), "seg_worst": round(worst, 6),
             "seg_per_frame": {f"{f:03d}": round(v, 6) for f, v in per_frame.items()},
             **{k: round(v, 6) for k, v in tra.items()}, **result, "tracks": len(table), "passes": int(passes),
             **counts}
@@ -416,7 +462,9 @@ def score_sequence(out_dir: Path, gt: dict, gates: tuple[float, float, float],
 def combine(r01: dict, r02: dict) -> dict:
     """The reward from both sequences' results, with the weight w (see the module docstring)."""
     w = min(1.0, max(0.0, (r02["seg_worst"] - WORST_ZERO) / (WORST_FULL - WORST_ZERO)))
-    reward = w * (r01["credit"] + r02["credit"]) / 2
+    mean_credit = (r01["credit"] + r02["credit"]) / 2
+    reward = w * mean_credit
     if not (r01["passes"] and r02["passes"]):
         reward = min(reward, 0.99)
-    return {"reward": round(min(1.0, max(0.0, reward)), 6), "weight": round(w, 6)}
+    return {"reward": round(min(1.0, max(0.0, reward)), 6), "weight": round(w, 6),
+            "unweighted_credit": round(mean_credit, 6)}
