@@ -37,10 +37,14 @@ with tempfile.TemporaryDirectory() as work:
     dev = json.loads((base / "input/public/dev_episode_specs.json").read_text())
     dev["episodes"] = dev["episodes"][:2]
     (work / "two.json").write_text(json.dumps(dev))
-    subprocess.run([sys.executable, str(base / "input/public/evaluate_public.py"), "--submission-dir", str(sub),
+    subprocess.run([sys.executable, str(base / "input/public/evaluate_public.py"), "--submission-dir", sub.name,
                     "--episodes", str(work / "two.json"), "--output", str(work / "out.json"), "--jobs", "2"],
-                   check=True)
+                   cwd=work, check=True)
     episodes = json.loads((work / "out.json").read_text())["episodes"]
     assert all(row["n_cgm_points"] > 1 and not str(row["failure_reason"]).startswith("controller")
                for row in episodes), episodes
+    (sub / "controller.py").write_text("raise ImportError('smoke test')\n")
+    broken = bc.run_episode(sub, bc.load_episode_specs(work / "two.json")[0])
+    assert broken.catastrophic and broken.failure_reason == "controller_build_crash: ImportError: smoke test", broken
+    assert bc.reward(bc.aggregate_results([broken]), cfg) == 0
 print("smoke test passed")

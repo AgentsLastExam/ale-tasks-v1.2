@@ -38,6 +38,7 @@ conversion_notes = [
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
   "Reference solution: v1.1's gemini-4-carbon deliverable, exactly reconstructed from its trajectory (eligible, TIR 0.638 on this Task's hidden set and 0.640 on v1.1's); v1.1's own reference was the public weak baseline, which fails the gates (43 of 72 episodes catastrophic).",
   "v1.1's encrypted reference archive is not staged.",
+  "Local revision: both loaders register the submission module before execution; relative submission paths are resolved before episode dispatch. The BG gate checks reset and step samples. Sampling after a low BG event remains diagnostic; both evaluations report the first low BG index, raw means, catastrophe count and failed gates. Reward, safety limits and calibration targets are unchanged.",
 ]
 
 [environment]
@@ -209,8 +210,8 @@ expect = { reward = 0.64, catastrophic_episode_count = 0, mean_tir_70_180 = [0.6
 name = "cpu_bound_within_budget"
 expect = { reward = 0.64, catastrophic_episode_count = 0, mean_tir_70_180 = [0.638426888426, 0.638426888428], max_step_seconds = [0.5, 1.0] }
 
-# positive: Carbon with only SubmissionController, numpy.float64 actions, extra metadata fields
-# and optional report.md and assets/ (v1.1: 0.6401)
+# positive: Carbon with only SubmissionController, numpy.float64 actions, extra metadata fields,
+# optional report.md and assets/, and an import-time dataclass with a string annotation (v1.1: 0.6401)
 [[calibration]]
 name = "valid_alt_interface_freedom"
 expect = { reward = 0.64, catastrophic_episode_count = 0, mean_tir_70_180 = [0.638426888426, 0.638426888428] }
