@@ -287,6 +287,8 @@ def plan_for(variant):
         elif variant == "alt" and bus == "Stereo Out":
             effects = [COMPRESSOR]
         plan[bus] = [effect_step(effect) for effect in effects]
+        if bus == "Stereo Out" and COMPRESSOR in effects:
+            plan[bus][0]["params"] = {3: 2.0, 4: -15.0}
     return plan
 
 
@@ -296,6 +298,8 @@ def effect_step(effect):
         return {"uri": uri, "params": params}
     if effect == AMPLIFIER:
         return {"lua": AMPLIFIER}
+    if effect == COMPRESSOR:
+        return {"uri": effect, "params": {3: 2.0, 4: -20.0}}
     return {"uri": effect}
 
 

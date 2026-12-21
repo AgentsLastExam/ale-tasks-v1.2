@@ -78,7 +78,7 @@ def score_window(reference: Path, delivered: Path, native: Path, receipt: Path) 
 def score_delivery(delivery: dict, evidence: Path) -> float:
     scores = []
     for stem_index, stem in enumerate(delivery["stems"]):
-        if not stem["reference_audio"]["audible"]:
+        if stem["reference_audio"] is None:
             continue
         windows = []
         if stem["valid"]:
