@@ -4,8 +4,8 @@ Finds labels and section headers by scanning the worksheet instead of
 requiring fixed cell coordinates. This allows the agent to use any layout.
 
 Ported from v1.1 (rdi-berkeley/agents-last-exam 2e91edd, scripts/score_workbook.py); the 43
-checks and their equal weights are v1.1's: the sheet name, 6 section headers (text, bold,
-non-white fill), 10 FY2023 values (within 1 of the financials file), 14 formulas (recomputed from
+checks retain equal weights: the report sheet, 6 section headers (text, bold,
+non-white fill), 10 exact FY2023 values, 14 formulas (recomputed from
 the workbook's own operand cells in 49 perturbed input sets) and 12 market and valuation values.
 Changes:
 
@@ -58,12 +58,12 @@ Changes:
   check instead of aborting the whole evaluation, and is never credited from the value the file
   declares for it (an agent can write any cached value). The evaluator covers every function the
   formulas library implements and defined names (formula_evaluator.py). ROUND, ROUNDUP, ROUNDDOWN
-  or TRUNC directly inside IFERROR or IFNA is treated like an outer ROUND.
-- Labels: a label in a merged range has its value in the cell right of the merged range; v1.1 read
-  the empty cell inside the merge. Otherwise the value is the cell right of the label, as in v1.1.
+  or TRUNC inside IFERROR, IFNA or the selected IF branch is treated like an outer ROUND.
+- Labels: use either neighbor, outside any merged span. Prefer the right for ambiguous ties.
 - Section headers: the styled cell must not itself be one of the 43 fields' labels, so a bold,
   filled "Free Cash Flow" label is not the "Cash Flow" header; v1.1 counted it.
-- Only the active worksheet is read, as in v1.1; other worksheets are ignored and do no harm.
+- The sheet check covers the TSLA name and one readable, organized report page.
+  Support tabs are allowed, but not a second report. Financial credit stays independent.
 - Fills (audit F4): a gradient fill counts as a coloured fill when any of its colour stops is not
   white; v1.1 raised on gradient fills.
 - A workbook that cannot be read, or that exceeds v1.1's limits (2,000 archive entries, 64 MB
@@ -98,9 +98,11 @@ from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.writer.theme import theme_xml
 
 if __package__:
-    from .formula_evaluator import FormulaCalculationError, FormulaEvaluationError, FormulaEvaluator
+    from .formula_evaluator import FormulaCalculationError, FormulaEvaluationError, FormulaEvaluator, text_number
+    from .print_layout import assess_print
 else:
-    from formula_evaluator import FormulaCalculationError, FormulaEvaluationError, FormulaEvaluator
+    from formula_evaluator import FormulaCalculationError, FormulaEvaluationError, FormulaEvaluator, text_number
+    from print_layout import assess_print
 
 
 @dataclass
@@ -112,6 +114,7 @@ class WorkbookScoreResult:
     checks_total: int = 43
     groups: dict[str, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    layout: dict[str, Any] = field(default_factory=dict)
 
 
 FORMULA_RULES = {
@@ -179,11 +182,8 @@ def _expected_formula_value(label: str, values: dict[str, float]) -> float:
     raise ValueError(f"Unknown formula operation: {operation}")
 
 
-_ERROR_GUARDS = {"IFERROR", "IFNA"}
-
-
-def _unwrap_error_guards(formula: str) -> str:
-    """The first argument of IFERROR(...)/IFNA(...) wrapping the whole formula, repeatedly."""
+def _unwrap_guards(formula, evaluate):
+    """Inspect rounding on the branch used on these inputs, not on the fallback."""
     while True:
         try:
             tokens = Tokenizer(formula).items
@@ -192,10 +192,10 @@ def _unwrap_error_guards(formula: str) -> str:
         if not tokens or tokens[0].type != "FUNC" or tokens[0].subtype != "OPEN":
             return formula
         name = tokens[0].value[:-1].upper().removeprefix("_XLFN.")
-        if name not in _ERROR_GUARDS:
+        if name not in {"IF", "IFERROR", "IFNA"}:
             return formula
         depth = 0
-        separator = None
+        edges = [0]
         for index, token in enumerate(tokens):
             if token.subtype == "OPEN":
                 depth += 1
@@ -203,15 +203,26 @@ def _unwrap_error_guards(formula: str) -> str:
                 depth -= 1
                 if depth == 0 and index != len(tokens) - 1:
                     return formula
-            elif token.type == "SEP" and token.subtype == "ARG" and depth == 1 and separator is None:
-                separator = index
-        if separator is None:
+            elif token.type == "SEP" and token.subtype == "ARG" and depth == 1:
+                edges.append(index)
+        if len(edges) < 2:
             return formula
-        formula = "=" + "".join(token.value for token in tokens[1:separator]).strip()
+        edges.append(len(tokens) - 1)
+        args = ["".join(token.value for token in tokens[start+1:end]).strip()
+                for start, end in zip(edges, edges[1:])]
+        if name == "IF":
+            if evaluate is None or not re.search(r"\b(?:ROUND|ROUNDUP|ROUNDDOWN|TRUNC)\s*\(", formula, re.I):
+                return formula
+            branch = 1 if evaluate(f"IF({args[0]},1,0)") else 2
+            if branch >= len(args):
+                return formula
+            formula = "=" + args[branch]
+        else:
+            formula = "=" + args[0]
 
 
-def _rounded_expected(formula: str, expected: float) -> tuple[float, str | None]:
-    formula = _unwrap_error_guards(formula)
+def _rounded_expected(formula: str, expected: float, evaluate=None) -> tuple[float, str | None]:
+    formula = _unwrap_guards(formula, evaluate)
     match = re.fullmatch(
         r"\s*=\s*(ROUND|ROUNDUP|ROUNDDOWN|TRUNC)\s*\(.+,\s*([+-]?\d+(?:\.0+)?)\s*\)\s*",
         formula,
@@ -275,15 +286,7 @@ def _parse_numeric(value: Any) -> float | None:
         result = float(value)
         return result if math.isfinite(result) else None
     if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped or stripped.startswith("="):
-            return None
-        cleaned = stripped.replace(",", "").replace("$", "").replace("%", "")
-        try:
-            result = float(cleaned)
-            return result if math.isfinite(result) else None
-        except ValueError:
-            return None
+        return text_number(value)
     return None
 
 
@@ -357,26 +360,29 @@ def _normalize(text: str) -> str:
 
 
 def _build_label_map(ws) -> dict[str, tuple[str, Any]]:
-    """Map normalized label text -> (value_cell_coordinate, value_cell_object).
-
-    A label is any non-formula text cell. Its value cell is the cell in the
-    next column of the same row, or right of the label's merged range.
-    """
+    """Map normalized text to (label coordinate, adjacent value cell)."""
     merged_last_column = {
         (merged.min_row, merged.min_col): merged.max_col for merged in ws.merged_cells.ranges
     }
-    label_map: dict[str, tuple[str, Any]] = {}
-    for row in ws.iter_rows():
-        for i, cell in enumerate(row):
-            if cell.value and isinstance(cell.value, str) and not cell.value.startswith("="):
-                norm = _normalize(cell.value)
-                if norm in label_map:
-                    continue
-                # row[i] is column i + 1: the value is right of the label, or of its merged range
-                right = merged_last_column.get((cell.row, cell.column), i + 1)
-                if right < len(row):
-                    val_cell = row[right]
-                    label_map[norm] = (val_cell.coordinate, val_cell)
+    left_anchors = {(row, last): first for (row, first), last in merged_last_column.items()}
+    label_map = {}
+    scores = {}
+    width = ws.max_column
+    for position in sorted(ws._cells):
+        cell = ws._cells[position]
+        if not isinstance(cell.value, str) or not cell.value or cell.value.startswith('='):
+            continue
+        norm = _normalize(cell.value)
+        right = merged_last_column.get(position, cell.column) + 1
+        left = left_anchors.get((cell.row, cell.column - 1), cell.column - 1)
+        for column in (right, left):
+            if not 1 <= column <= width:
+                continue
+            neighbor = ws.cell(cell.row, column)
+            score = int(neighbor.data_type == 'f' or _parse_numeric(neighbor.value) is not None)
+            if score > scores.get(norm, -1):
+                label_map[norm] = (cell.coordinate, neighbor)
+                scores[norm] = score
     return label_map
 
 
@@ -430,7 +436,7 @@ def _find_header_candidates(ws, target: str, field_labels: list[str]) -> list[An
     ]
 
 
-def _match_distinct_headers(groups: list[list[Any]]) -> set[int]:
+def _match_distinct_headers(groups: list[list[Any]]) -> dict[int, str]:
     assigned: dict[str, int] = {}
 
     def assign(index: int, visited: set[str]) -> bool:
@@ -446,7 +452,86 @@ def _match_distinct_headers(groups: list[list[Any]]) -> set[int]:
 
     for index in range(len(groups)):
         assign(index, set())
-    return set(assigned.values())
+    return {index: address for address, index in assigned.items()}
+
+
+def _sections(manifest):
+    live = manifest['live_labels']
+    fixed = [item['label'] for item in manifest['fixed_values']]
+    formulas = [item['label'] for item in manifest['formula_cells']]
+    return {
+        'Market Data': live[:5],
+        'Valuation Metrics': live[5:],
+        'Income Statement': fixed[:4] + formulas[:5],
+        'Balance Sheet': fixed[4:8] + formulas[5:7],
+        'Cash Flow': fixed[8:] + formulas[7:],
+        'Key Metrics Dashboard': [item['label'] for item in manifest['dashboard_formulas']],
+    }
+
+
+def _additional_reports(ws, sections):
+    """Identify another dashboard or multi-section summary, not a list of source inputs."""
+    reports = {}
+    for other in ws.parent.worksheets:
+        if other is ws:
+            continue
+        pairs = _build_label_map(other)
+        populated = {text: pair for text, pair in pairs.items()
+                     if pair[1].data_type == 'f' or _parse_numeric(pair[1].value) is not None}
+        blocks = {}
+        for name, labels in sections.items():
+            present = {label for label in labels if _find_label(populated, label)}
+            complete = len(present) == len(labels)
+            if complete or (len(present) >= 2 and any(text.startswith(_normalize(name)) for text in pairs)):
+                blocks[name] = present
+        dashboard = 'Key Metrics Dashboard'
+        outputs = sum(len(fields.intersection(FORMULA_RULES)) for fields in blocks.values())
+        if (len(blocks.get(dashboard, ())) == len(sections[dashboard])
+                or (len(blocks) >= 2 and outputs >= 2)):
+            reports[other.title] = list(blocks)
+    return reports
+
+
+def _report_layout(ws, manifest, headers, label_map, values):
+    spans = {ws.cell(span.min_row, span.min_col).coordinate: span.max_col
+             for span in ws.merged_cells.ranges}
+    required = {cell.coordinate: name for name, cell in headers.items()}
+    sections = _sections(manifest)
+    layout = {'tabs': len(ws.parent.sheetnames), 'additional_reports': _additional_reports(ws, sections),
+              'misplaced': [], 'missing': [], 'empty_neighbors': {}, 'invisible': []}
+    for name, labels in sections.items():
+        if name not in headers:
+            layout['missing'].append(name)
+        for label in labels:
+            found = _find_label(label_map, label)
+            if found is None:
+                layout['missing'].append(label)
+                continue
+            address, value = found
+            cell = ws[address]
+            required[address] = 'Market Cap / Revenue (x)' if label == 'Market Cap / Revenue' else label
+            if value.value is not None:
+                required[value.coordinate] = None
+            else:
+                layout['empty_neighbors'][address] = value.coordinate
+            left = min(cell.column, value.column)
+            right = max(spans.get(address, cell.column), spans.get(value.coordinate, value.column))
+            above = [header for header in headers.values() if header.row < cell.row
+                     and header.column <= right and spans.get(header.coordinate, header.column) >= left]
+            if name in headers and (not above or headers[name].row != max(header.row for header in above)
+                                    or headers[name] not in above):
+                layout['misplaced'].append(label)
+    for address in required:
+        cell = ws[address]
+        foreground = _color_rgb(cell.font.color, ws.parent)
+        background = _color_rgb(cell.fill.fgColor, ws.parent) if cell.fill.fill_type == 'solid' else None
+        if foreground and (foreground == background or (not cell.fill.fill_type and foreground == 'FFFFFF')):
+            layout['invisible'].append(address)
+    if required and ws.sheet_state == 'visible':
+        layout.update(assess_print(ws, values, required))
+    else:
+        layout.update(pages=0, unreadable=list(required), smallest_print_pt=None)
+    return layout
 
 
 def _assess_formula(label, cell, inputs, scenarios, scenario_caches, evaluator, wb, ws):
@@ -454,14 +539,18 @@ def _assess_formula(label, cell, inputs, scenarios, scenario_caches, evaluator, 
     FormulaEvaluationError when the formula cannot be assessed this way."""
     raw_evaluator = FormulaEvaluator(wb, ws)
     for scenario_index, (overrides, cache) in enumerate(zip(scenarios, scenario_caches)):
+        def evaluate(expression):
+            raw_cell = Cell(ws, row=cell.row, column=cell.column, value="=" + expression)
+            return raw_evaluator.numeric(raw_cell, overrides, {})
+
         try:
             values = {
                 name: evaluator.numeric(source, overrides, cache)
                 for name, source in inputs.items()
             }
             raw_expected = _expected_formula_value(label, values)
-            expected, rounded_expression = _rounded_expected(cell.value, raw_expected)
             actual = evaluator.numeric(cell, overrides, cache)
+            expected, rounded_expression = _rounded_expected(cell.value, raw_expected, evaluate)
             if (
                 scenario_index == 0
                 and rounded_expression is not None
@@ -470,8 +559,7 @@ def _assess_formula(label, cell, inputs, scenarios, scenario_caches, evaluator, 
             ):
                 return f"formula_value_mismatch:{label}"
             if rounded_expression is not None:
-                raw_cell = Cell(ws, row=cell.row, column=cell.column, value="=" + rounded_expression)
-                raw_actual = raw_evaluator.numeric(raw_cell, overrides, {})
+                raw_actual = evaluate(rounded_expression)
                 if not math.isclose(raw_actual, raw_expected, rel_tol=1e-7, abs_tol=1e-7):
                     if (ws.title, cell.coordinate) in raw_evaluator.rounding_cells:
                         raise FormulaEvaluationError(
@@ -535,16 +623,15 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
 
     sheet_check = manifest.get("sheet_name_contains", "")
     total += 1
-    if sheet_check.lower() in (ws.title or "").lower():
-        passed += 1
-        groups["sheet"] += 1
-    else:
+    named = sheet_check.lower() in (ws.title or "").lower()
+    if not named:
         reasons.append(f"sheet_name_missing:{sheet_check}")
 
     label_map = _build_label_map(ws)
     field_labels = _field_labels(manifest)
 
     valid_headers = []
+    report_headers = {}
     for header in manifest.get("section_headers", []):
         total += 1
         text = header["text"]
@@ -560,6 +647,7 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
             ),
         )
         cell = candidates[0]
+        report_headers[text] = cell
         ok = True
         if header.get("bold") and not (cell.font and cell.font.bold):
             reasons.append(f"header_not_bold:{text}")
@@ -581,6 +669,8 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
             )
 
     matched_headers = _match_distinct_headers([candidates for _, candidates in valid_headers])
+    for index, address in matched_headers.items():
+        report_headers[valid_headers[index][0]] = ws[address]
     passed += len(matched_headers)
     groups["headers"] += len(matched_headers)
     for index, (text, _) in enumerate(valid_headers):
@@ -591,7 +681,6 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
         total += 1
         label = entry["label"]
         expected = entry["value"]
-        tolerance = entry.get("tolerance", 1.0)
         result = _find_label(label_map, label)
         if result is None:
             reasons.append(f"fixed_label_missing:{label}")
@@ -601,7 +690,7 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
         if actual is None:
             reasons.append(f"fixed_value_not_numeric:{label}")
             continue
-        if abs(actual - expected) > tolerance:
+        if actual != expected:
             reasons.append(f"fixed_value_mismatch:{label}:{actual}!={expected}")
         else:
             passed += 1
@@ -682,7 +771,7 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
             reasons.append(f"live_label_missing:{label}")
             continue
         _, cell = result
-        actual = _parse_numeric(cell.value)
+        actual = _parse_numeric(cell.value) if cell.data_type == "n" else None
         if actual is None:
             reasons.append(f"live_value_not_numeric:{label}")
         elif any(
@@ -694,6 +783,15 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
         else:
             reasons.append(f"live_value_not_on_snapshot:{label}:{actual!r}")
 
+    layout = _report_layout(ws, manifest, report_headers, label_map, scenario_caches[0])
+    if layout['additional_reports']:
+        reasons.append('additional_report:see_layout')
+    if layout['pages'] != 1 or any(layout[key] for key in ('missing', 'misplaced', 'invisible', 'unreadable')):
+        reasons.append('report_not_one_readable_page:see_layout')
+    elif named and not layout['additional_reports']:
+        passed += 1
+        groups['sheet'] += 1
+
     score = round(passed / total, 4) if total > 0 else 0.0
     score = min(max(score, 0.0), 1.0)
     return WorkbookScoreResult(
@@ -704,6 +802,7 @@ def score_workbook_bytes(agent_bytes: bytes, manifest: dict[str, Any]) -> Workbo
         checks_total=total,
         groups=groups,
         notes=notes,
+        layout=layout,
     )
 
 

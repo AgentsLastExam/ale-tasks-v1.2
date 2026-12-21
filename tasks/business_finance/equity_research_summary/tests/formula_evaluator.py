@@ -16,6 +16,7 @@ that v1.1 aborted on (audit F4):
   and SUMIFs; v1.1 raised a circular dependency.
 - A defined name (=Revenue-COGS) is evaluated as the single range it refers to, workbook- or
   sheet-scoped, ignoring case; v1.1 raised on every name.
+- Whole-column lookup arguments end at the sheet's last used row and retain the same cell budgets.
 """
 
 from __future__ import annotations
@@ -146,6 +147,32 @@ class FormulaEvaluator:
         self.nested_rounding_cells = set()
         self.remaining_cells = 0
 
+    def _bounded_lookups(self, tokens):
+        arguments = []
+        lookup_ranges = {'VLOOKUP': {1}, 'XLOOKUP': {1, 2}, 'MATCH': {1}, 'INDEX': {0}}
+        for token in tokens:
+            if token.subtype == 'OPEN':
+                arguments.append([token.value[:-1].upper().removeprefix('_XLFN.'), 0])
+            elif token.subtype == 'CLOSE':
+                arguments.pop()
+            elif token.type == 'SEP' and token.subtype == 'ARG' and arguments:
+                arguments[-1][1] += 1
+            elif token.subtype == 'RANGE' and arguments:
+                name, position = arguments[-1]
+                if position not in lookup_ranges.get(name, ()):
+                    continue
+                prefix, separator, address = token.value.rpartition('!')
+                columns = re.fullmatch(r'(\$?[A-Za-z]{1,3})(?:\$?1)?:(\$?[A-Za-z]{1,3})(?:\$?1048576)?', address)
+                if not columns:
+                    continue
+                title = prefix.strip("'").replace("''", "'") if separator else self.worksheet.title
+                sheet = next((item for item in self.workbook if item.title.casefold() == title.casefold()), None)
+                if sheet is None:
+                    raise FormulaEvaluationError('Unknown worksheet reference')
+                first, last = columns.groups()
+                token.value = f'{prefix}{separator}{first}1:{last}{max(2, sheet.max_row)}'
+        return '=' + ''.join(token.value for token in tokens)
+
     def _defined_name(self, name):
         """The (worksheet, A1 range) a defined name stands for; None if the name is not defined."""
         lowered = name.casefold()
@@ -246,13 +273,14 @@ class FormulaEvaluator:
         if not isinstance(value, str) or len(value) > 8192:
             raise FormulaEvaluationError("Unsupported or excessively long formula")
         stack.add(key)
+        expression_key = (key, value)
         if re.search(
             r"\b(?:ROUND|ROUNDUP|ROUNDDOWN|TRUNC|MROUND|CEILING|FLOOR)\s*\(", value, re.IGNORECASE
         ):
             self.rounding_cells.update(stack)
             self.nested_rounding_cells.update(stack - {key})
         try:
-            if key not in self.compiled:
+            if expression_key not in self.compiled:
                 tokens = Tokenizer(value).items
                 if len(tokens) > 1024:
                     raise FormulaEvaluationError("Formula has too many tokens")
@@ -295,8 +323,8 @@ class FormulaEvaluator:
                         or abs(float(precision)) > 20
                     ):
                         raise FormulaEvaluationError("Unsupported rounding precision")
-                self.compiled[key] = Parser().ast(value)[1].compile()
-            function = self.compiled[key]
+                self.compiled[expression_key] = Parser().ast(self._bounded_lookups(tokens))[1].compile()
+            function = self.compiled[expression_key]
             arguments = [
                 self._reference_value(ref, overrides, cache, stack) for ref in function.inputs
             ]
