@@ -7,7 +7,8 @@ humanoid locomotion evaluation environment.
 
 - `assets/`: fixed humanoid URDF, meshes, and Isaac Lab articulation config.
 - `eval/`: fixed evaluation environment and `run_eval.py` entry point.
-- `PROPRIO_SPEC.md`: exact observation and joint-action ordering.
+- `PROPRIO_SPEC.md`: state slices and joint-action ordering. Run `python joint_order.py`
+  here to print the live evaluation indices; do not use XML declaration order.
 - `SUCCESS.md`: hard gates, metrics, thresholds, and reference command.
 - `submission_template/`: starter `policy.py` and placeholder `checkpoint.pt`.
 

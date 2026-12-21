@@ -20,6 +20,8 @@ grep -E "^\[check\]|Learning iteration 29/|Mean episode length" "$work/train.log
 test -s "$work/train/checkpoint.pt"
 
 cd "$task/input"
+python joint_order.py > "$work/joints.log" 2>&1 || { tail -60 "$work/joints.log"; exit 1; }
+grep -B24 -Fx '[check] joint layout verified' "$work/joints.log" || { tail -60 "$work/joints.log"; exit 1; }
 started=$(date +%s)
 python eval/run_eval.py --policy "$here/assets/baseline/policy.py" --checkpoint "$here/assets/baseline/checkpoint.pt" \
     --seeds 0 1 2 3 4 5 6 7 8 9 --num_envs 64 --rollout_seconds 20.0 --device cuda \

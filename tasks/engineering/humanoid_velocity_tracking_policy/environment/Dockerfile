@@ -130,8 +130,8 @@ RUN groupadd --gid 63417 policyrunner \
     && useradd --uid 63417 --gid 63417 --no-create-home --home-dir /nonexistent \
         --shell /usr/sbin/nologin policyrunner
 
-# The v1.1 task directory: input/ from the v1.1 data release, with the corrected SUCCESS.md and
-# task_brief.md and the rewritten software/README.txt (overrides/), and an empty output/. Owned
+# The v1.1 task directory: input/ from the v1.1 data release, with the documentation and
+# joint index check in overrides/, and an empty output/. Owned
 # by the agent; directories 0755, files 0644; every entry gets one modification time (v1.1's
 # snapshot date, 2026-10-27), since COPY keeps the source times and the rewritten files would
 # otherwise stand out by date.
