@@ -7,7 +7,7 @@ the current-year column of the lines normalization_rules.txt names, writes the J
 the three answers from those values, and re-extracts the five validation PDFs for run2. It reads
 nothing but input/; no answer is copied.
 
-usage: extract.py [--pages-cache DIR]   (the cache, page texts as JSON, is for development only)
+usage: extract.py [--pages-cache DIR] or extract.py --one PDF ENTRY_JSON
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import calendar
 import json
 import os
 import re
+import shutil
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -281,6 +282,15 @@ def answers(extractions: dict[str, dict]) -> dict:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["--one"]:
+        pages = read_pages(sys.argv[2])
+        entry = json.loads(Path(sys.argv[3]).read_text())
+        print(json.dumps(extraction(entry, pages, pages)))
+        return
+    workflow = OUTPUT / "workflow"
+    workflow.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(__file__, workflow / "extract.py")
+    (workflow / "run.sh").write_text('exec python extract.py --one "$@"\n')
     cache = Path(sys.argv[sys.argv.index("--pages-cache") + 1]) if "--pages-cache" in sys.argv else None
     manifest = json.loads((INPUT / "filings/manifest.json").read_text())
     filings = INPUT / "filings"
