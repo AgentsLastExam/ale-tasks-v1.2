@@ -23,8 +23,8 @@ conversion_notes = [
   "Verification runs in a separate container with RDKit of its own and only the delivered CSV. v1.1 wrote its grader into C:\\Users\\User\\AppData\\Local\\Temp\\agenthle_eval\\... and ran it there, and Python puts a script's own directory first on sys.path: a csv.py or argparse.py planted beside it printed a perfect score for an empty deliverable (reward 1.0, reproduced by the audit).",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network: the paper's own Supporting Information section advertises a free CSV of 'Compound IDs with SMILES and potencies', and four of v1.1's 27 full-score runs downloaded it and copied its structures, while others resolved the compound names through online services; no administrator rights; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s, which seven of its 27 full-score runs exceeded).",
   "Structure editor: Ketcher 3.18.0, EPAM's standalone build, served on 127.0.0.1:8089 from login and opened in Firefox ESR 153.7.0 by software/open_checker.sh, replaces v1.1's ChemInfo.url, a shortcut to ChemInfo's hosted SMILES generator and checker that needed the internet. A local mirror of the ChemInfo page was tried first: after 11 rounds of serving it offline and fetching every file it asked for, its 89 files loaded with no 404, but the checker could not be shown to render and validate a SMILES offline (the page builds itself after load from RequireJS modules, a CouchDB view and a GWT editor, and the only capture available showed the empty view area), and nothing bounds the files a click on another part of it would request. Ketcher is the build the sibling Task physical_sciences/ketcher_smiles_reproduction serves; the env-checker-and-tools case round-trips a SMILES through it in Firefox.",
-  "Instruction: Linux paths; Ketcher served on this machine is the validator instead of ChemInfo's website, and the preinstalled software is named; the CSV's columns must be in the order given; 'Do not save extra files' becomes 'only output/submission.csv is graded', which is what v1.1 scored. Using the editor is guidance, not scored, as in v1.1: nothing in the deliverable shows which editor validated a structure.",
-  "Instruction states only Task-specific conventions; the text encoding (UTF-8, or UTF-16 or UTF-32 with a byte-order mark), the values' comparison as numbers and a bound keeping the table's comparator (`<` or `>`) are enforced by the verifier unstated.",
+  "Instruction: Linux paths and preinstalled software are named; 'Do not save extra files' becomes 'only output/submission.csv is graded'. Each SMILES must be valid and represent the corresponding Table 1 structure. Ketcher, RDKit and equivalent offline validation methods are allowed. The verifier checks the submitted structures and assay values, not tool use.",
+  "Instruction and scorer: the header order is fixed. After skipping wholly empty records, reject the file if any record has other than four fields; undeclared fields can shift all named columns on import. The instruction specifies the accepted encodings and numeric values in header units, without unit suffixes or replicate counts and with any printed comparator preserved.",
   "Scorer: a censored value keeps its comparator and its operand is compared as a number, so compound 8's <0.004 also accepts <0.0040 and <4E-3 while <=0.004 and a bare 0.004 stay wrong; v1.1 compared plain numbers numerically but the whole censored cell as text.",
   "Scorer: a Compound_ID loses a trailing footnote letter and an ID that matches no reference row loses that row alone, where v1.1 required equal ID sets and scored the whole table 0 otherwise; blank and duplicate IDs stay whole-file failures. The CSV is decoded by its byte-order mark, so a UTF-16 or UTF-32 file is read instead of rejected, a header name may carry surrounding whitespace, and a record whose every cell is empty (a spreadsheet's trailing ',,,' line, which v1.1 read as a blank ID and scored 0) is skipped; an error while comparing one row fails that row with its reason, where in v1.1 a signalling NaN in one cell discarded every row already matched. The reward is clamped to [0, 1], and a fault inside the scorer raises instead of scoring 0.",
   "Environment: RDKit 2026.9.1 with InChI, PyMuPDF 1.28.2 and Pillow 13.0.0 preinstalled (17 of v1.1's 34 configurations installed RDKit over the network); poppler-utils, evince and eog for the paper and its renders; xclip and xsel for the clipboard, which v1.1 runs used through Set-Clipboard, clip.exe and pyperclip to move SMILES into the web checker.",
@@ -122,10 +122,10 @@ expect = { reward = 1 }
 name = "smiles-with-title"
 expect = { reward = 1 }
 
-# positive: two undeclared cells after the four columns (v1.1: 1)
+# negative: two undeclared cells shift the named columns on import (v1.1: 1)
 [[calibration]]
 name = "extra-unnamed-cells"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
 # positive: scratch renders and scripts left in output/ beside the CSV (v1.1: 1)
 [[calibration]]
@@ -304,7 +304,7 @@ expect = { reward = 1 }
 name = "run_sol_r2"
 expect = { reward = 1 }
 
-# positive: a correct CSV saved as UTF-32 with a byte-order mark; the instruction names no encoding since 12-02, and the scorer once read this mark as UTF-16 (wrong column names, 0)
+# positive: a correct CSV saved as UTF-32 with a byte-order mark, once misread as UTF-16
 [[calibration]]
 name = "utf32-le-bom"
 expect = { reward = 1 }
