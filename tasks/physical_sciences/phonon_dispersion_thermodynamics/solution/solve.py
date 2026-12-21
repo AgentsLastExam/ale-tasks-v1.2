@@ -53,8 +53,8 @@ def frequencies(qs):
     for al in range(2):
         D[:, 2 * al:2 * al + 2, 2 * al:2 * al + 2] += onsite[al][None] / m[al]
     lam = np.linalg.eigvalsh(D)
-    lam = np.where(np.abs(lam) < 1e-10, 0.0, lam)
-    return np.sqrt(np.clip(lam, 0, None)), lam
+    cleaned = np.where(np.abs(lam) <= 1e-10, 0.0, lam)
+    return np.sqrt(np.clip(cleaned, 0, None)), lam
 
 
 def triangle_cdf(E, x):
@@ -77,6 +77,12 @@ root = np.sqrt(np.maximum(s ** 2 - 4 * np.sin(q1 / 2) ** 2 / (mc1 * mc2), 0))
 acoustic = np.sqrt(np.maximum(kc * (s - root), 0))
 acoustic[np.abs(acoustic) < 1e-10] = 0.0
 optical = np.sqrt(kc * (s + root))
+chain = np.empty((len(q1), 2, 2))
+chain[:, 0, 0] = 2 * kc / mc1
+chain[:, 1, 1] = 2 * kc / mc2
+chain[:, 0, 1] = chain[:, 1, 0] = -2 * kc * np.cos(q1 / 2) / np.sqrt(mc1 * mc2)
+np.testing.assert_allclose(np.linalg.eigvalsh(chain), np.column_stack((acoustic**2, optical**2)),
+                           rtol=1e-10, atol=1e-12)
 np.savez(OUT / "diatomic_1d.npz", q_points=q1, omega_acoustic=acoustic, omega_optical=optical)
 
 # Tier 2: Gamma -> M -> K -> Gamma, 80 + 60 + 60 points.
