@@ -15,4 +15,3 @@ with open(f"{base}/input/bcs/meteo.csv") as f, open(f"{base}/output/meteo_cal.cs
         w.writerow(row)
 EOF
 "$BASE/software/run_glm_from_input.sh" > "$BASE/output/glm_run.log"
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any

@@ -11,4 +11,3 @@ for protected in "$BASE/input/field_temp_oxy.csv" "$BASE/input/bcs" "$BASE/input
   test ! -w "$protected"
   test ! -O "$protected"
 done
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any

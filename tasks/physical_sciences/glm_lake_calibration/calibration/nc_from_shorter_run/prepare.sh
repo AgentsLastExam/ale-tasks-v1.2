@@ -6,4 +6,3 @@ here=$(cd "$(dirname "$0")" && pwd)
 [ -d "$BASE/software/python_pkgs" ] && export PYTHONPATH="$BASE/software/python_pkgs"
 "$BASE/software/run_glm_from_input.sh" > "$BASE/output/glm_run.log"
 cp "$here/assets/delivered_glm3.nml" "$BASE/input/glm3.nml"
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any
