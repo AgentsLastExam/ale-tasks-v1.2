@@ -35,7 +35,7 @@ from scipy.spatial import cKDTree
 Image.MAX_IMAGE_PIXELS = None  # load_texture checks MAX_TEXTURE_PIXELS itself
 
 LAYOUT_PIXELS = 1024
-MAX_TEXTURE_PIXELS = 16384 * 16384  # 1 GB as RGBA; the verifier has 8 GB
+MAX_TEXTURE_PIXELS = 16384 * 16384  # 1 GiB per RGBA texture
 UV_TOLERANCE_PIXELS = 2.0
 VERTEX_TOLERANCE = 1e-4  # of the input mesh's bounding-box diagonal
 SYMMETRY_TOLERANCE_PIXELS = 0.5

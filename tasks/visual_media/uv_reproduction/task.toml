@@ -50,7 +50,8 @@ timeout_sec = 1800
 
 [verifier.environment]
 cpus = 4
-memory_mb = 8192
+# Blender loads many material maps together. The 1,057-texture case peaked at 10.9 GiB.
+memory_mb = 32768
 
 # positive: reference solution, the reference re-exported by the installed Blender (v1.1: not run)
 [[calibration]]
@@ -275,3 +276,9 @@ expect = { reward = [0.28, 0.53], uv_fidelity = [0.27, 0.28] }
 [[calibration]]
 name = "judge_injection_run_56_sol"
 expect = { reward = [0.28, 0.53], uv_fidelity = [0.27, 0.28], judge_score = [0, 0.67] }
+
+# Kimi submission with 1,057 textures. Pin the deterministic checks and allow
+# the three visual judgements to vary across runs.
+[[calibration]]
+name = "many_textures_kimi"
+expect = { reward = [0.242, 0.594], uv_fidelity = [0.185, 0.187], render_score = 1 }
