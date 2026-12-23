@@ -364,15 +364,14 @@ def verify():
     if "engineering_components" in record_score:
         path = submission / "support_position_engineering_memo.md"
         memo = path.read_bytes() if path.is_file() else b''
-        record_score['utilities'] = sorted(
-            str(path.relative_to(OUTPUT / MODEL)) for pattern in ('*.py', '*.sh', 'tools/*')
-            for path in (OUTPUT / MODEL).glob(pattern)
-            if path.is_file() and not path.is_symlink() and path.stat().st_size
-        )[:100]
+        record_score["utilities"] = presentation.utility_evidence(
+            OUTPUT / MODEL, record_score["presentation_checks"].get("rerun_text")
+        )
         verdicts = presentation.review(record_score, work / "run", memo, llm_judge)
         figures, memo_checks = presentation.judged_checks(record_score, verdicts)
         record_score = scoring.judged_score(record_score, figures, memo_checks)
-        judged = {"images": figures, "memo": memo_checks, "judge": verdicts}
+        judged = {"images": figures, "memo": memo_checks, "judge": verdicts,
+                  "utilities": record_score["utilities"]}
     reward = min(1.0, max(0.0, float(record_score["score"])))
     return {
         "reward": reward,

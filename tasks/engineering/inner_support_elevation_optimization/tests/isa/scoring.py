@@ -451,6 +451,7 @@ def assess_presentation(files, cases, evidence):
         "images": images,
         "memo": memo_checks,
         "memo_reviewable": memo_reviewable,
+        "rerun_text": decision.get("rerun_instructions") if memo_reviewable else None,
         "scope": "Proxies: decoded PNG size and contrast, the memo's support-decision block",
     }
 

@@ -272,5 +272,22 @@ class ScoreTests(unittest.TestCase):
             self.assertEqual(set(delivery.check_handoff(root, receipt, baseline, [])), {'log', 'baseline'})
 
 
+class RerunEvidence(unittest.TestCase):
+    def test_custom_scripts(self):
+        from presentation import utility_evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            family = Path(tmp) / 'model_family'
+            (family / 'tools').mkdir(parents=True)
+            target = family / 'tools' / 'reproduce.sh'
+            instruction = 'Run bash model_family/tools/reproduce.sh from output.'
+            target.write_text('#!/bin/sh')
+            self.assertEqual(utility_evidence(family, instruction)['present'], ['tools/reproduce.sh'])
+            target.write_bytes(b'')
+            self.assertTrue(utility_evidence(family, instruction)['missing'])
+            target.unlink()
+            self.assertTrue(utility_evidence(family, instruction)['missing'])
+            self.assertFalse(utility_evidence(family, 'Use SOFTWARE/scripts/native_family_runner.py')['missing'])
+
+
 if __name__ == '__main__':
     unittest.main()
