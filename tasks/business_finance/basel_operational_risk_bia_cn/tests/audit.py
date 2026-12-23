@@ -49,11 +49,31 @@ def statement_values(rows, year):
     return [STATEMENT_MILLIONS[abs(row)][column] * (1 if row > 0 else -1) * 1_000_000 for row in rows]
 
 
+ROW_TERM = re.compile(r"([+-]?)\s*r?\s*([0-9]{1,2})(?!\d)")
+ROW_HEADER = re.compile(r"\bgi[ _]+rows\s*[:=]")
+
+
 def valid_rows(formula, expected):
-    formula = re.sub(r"\s+", "", formula).rstrip(".")
-    if not re.fullmatch(r"[+-]?r?\d{1,2}(?:[+-]r?\d{1,2})+", formula):
+    """Parse signed terms first. A delimited note may describe, but not extend, the sum."""
+    remaining = formula.strip()
+    rows = []
+    while term := ROW_TERM.match(remaining):
+        sign, number = term.groups()
+        if rows and not sign:
+            return False
+        rows.append((-1 if sign == "-" else 1) * int(number))
+        remaining = remaining[term.end():].lstrip()
+    if len(rows) < 2:
         return False
-    rows = [int(term) for term in re.findall(r"[+-]?\d+", formula.replace("r", ""))]
+    if remaining not in ("", ".", "。"):
+        # Require a prose boundary, never discard unparsed arithmetic or another declaration.
+        note = re.fullmatch(r"(?:[,.:。–—]|-\s+)\s*([^\W\d_].*)|\(([^\W\d_].*?)\)\.?", remaining)
+        if not note:
+            return False
+        prose = note[1] or note[2]
+        if (ROW_HEADER.search(prose) or re.match(r"r\s*\d+\b", prose)
+                or re.search(r"[+*/=×÷]|-\s*(?:r\s*)?\d|\b(?:plus|minus|add|subtract)\b", prose)):
+            return False
     return all(abs(row) in STATEMENT_MILLIONS for row in rows) and all(
         sum(statement_values(rows, year)) == expected[year] for year in YEARS
     )
@@ -202,8 +222,11 @@ def check_audit(text, expected, stated):
     records = {field: [] for field in targets}
     bridged = set()
     for index, line in enumerate(lines):
-        if formula := re.match(r"gi[ _]rows\s*[:=](.*)", line):
-            if valid_rows(formula[1], targets):
+        if formula := ROW_HEADER.search(line):
+            expression = line[formula.end():]
+            if index + 1 < len(lines) and re.match(r"[+-]\s*(?:r\s*)?\d", lines[index + 1]):
+                errors.append("unexpected continuation of Income_Statement formula")
+            if valid_rows(expression, targets):
                 bridged.update(YEARS)
             else:
                 errors.append("invalid Income_Statement row reconciliation")
