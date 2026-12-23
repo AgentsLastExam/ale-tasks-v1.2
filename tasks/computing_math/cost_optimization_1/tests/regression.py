@@ -7,11 +7,20 @@ import json
 import sys
 from pathlib import Path
 
-from score_outputs import COST_FIELDS, CSV_COLUMNS, Expected, score_bundle
+from score_outputs import COST_FIELDS, CSV_COLUMNS, Expected, rule_evidence, score_bundle
 
 
 def check_cases(key, report):
     expected = Expected(key)
+    for finding in expected.findings.values():
+        if "current_type" not in finding:
+            continue
+        cpu, mem = finding["avg_cpu_pct"], finding["avg_memory_pct"]
+        for threshold in ("below-10% CPU", "CPU below 10%", "under 10 percent CPU", "10% CPU threshold"):
+            for observed, accepted in ((cpu, True), (cpu + 1, False)):
+                reason = f"{observed}% CPU and {mem}% memory; {threshold}."
+                assert rule_evidence(finding, {"reason": reason}) == accepted
+            assert not rule_evidence(finding, {"reason": f"{mem}% memory; {threshold}."})
     records = {expected.ids[expected.canonical(row['resource_id'])]: row for row in report['recommendations']}
 
     def score(rows=records, portfolio=12689.65, count=35, csv_edits=None, rounded=False):

@@ -365,6 +365,19 @@ def states_days(text: str, days: int, threshold: int, access: bool = False) -> b
                 or days > threshold and re.search(rf'(?:more than|over|>)\s*{threshold}\s*d(?:ays?)?\b', text))
 
 
+def utilization_text(text: str) -> str:
+    """Separate policy bounds from measured values before reversing '3% CPU'."""
+    number = r'\d+(?:\.\d+)?\s*(?:%|percent\b|pct\b)'
+    comparison = (r'(?:[<>]=?|[≤≥]|\b(?:below|above|under|over|sub|(?:less|more|lower|higher|greater) than|'
+                  r'at (?:least|most)|no (?:more|less) than|up to)\b)'
+                  r'[\s-]*')
+    # Leave a delimiter so the metric cannot consume a neighboring observation.
+    text = re.sub(comparison + number, ';', text)
+    text = re.sub(r'(?<![\w.])' + number + r'(?=\s*(?:(?:cpu|memory|mem|ram)\s+)?'
+                  r'(?:threshold|cutoff|limit|ceiling|rule|cap)\b)', ';', text)
+    return text
+
+
 def capacity_evidence(text: str, label: str, pct: float, need: float, unit: str) -> bool:
     value = rf'(?<![\d.]){pct:g}(?:\.0+)?(?![\d.])'
     percent = r'(?:%|percent|pct)'
@@ -392,6 +405,7 @@ def rule_evidence(finding: dict, rec: dict) -> bool:
     rid = finding['resource_id']
     if 'current_type' in finding:
         cpu, memory = finding['avg_cpu_pct'], finding['avg_memory_pct']
+        text = utilization_text(text)
         need_cpu, need_mem = required_capacity(finding)
         text = re.sub(r'cpu\s*(?:and|/)\s*(?:memory|mem|ram)\s*(?:are|at|:|=)?\s*'
                       r'(\d+(?:\.\d+)?)%?\s*(?:and|/)\s*(\d+(?:\.\d+)?)%',
