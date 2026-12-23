@@ -89,7 +89,9 @@ def predict(spec, features, targets, train, budget):
         require(budget[model] >= 0, "replay fit budget exceeded")
         if model == "extra":
             require(size <= 250 * params.get("min_samples_leaf", 1), "forest too large for replay")
-            params["n_jobs"] = 2
+            # Forest predictions add trees in completion order across workers.
+            # Even a one-ulp difference can split exact ties before percentile ranking.
+            params["n_jobs"] = 1
     scaling = spec.get("standardize", False)
     require(type(scaling) is bool or scaling == "training", "invalid scaling mode")
     matrix = features[columns].to_numpy(float)

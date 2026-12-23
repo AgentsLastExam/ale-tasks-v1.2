@@ -90,10 +90,9 @@ tier or metric is absent. Fail an actual contradiction; name the claim and its m
 the held-out baseline help rate (0.424) but cannot report other hidden outcomes as observed. An unlabelled
 numeric zero is not a missing value; NaN, dashes, and explicitly unavailable values are not estimates or zeros.
 
-4. race_blind_method. Check the actual procedure, not just its name. Require method_check.matched=1,
-race_check_passed=1 and a revised report consistent with the scoring-recipe. The evaluator replays it
-from permitted data and checks every score and both selections. This verifies numerical agreement, not
-execution of submitted code. Read any scoring-source as text alongside the recipe: check inputs, labels,
+4. race_blind_method. Assess whether the reported procedure is race-blind and agrees with the
+scoring-recipe. The evaluator independently enforces numerical replay of every score, both selections
+and the measured race check. Do not adjudicate those numerical gates here. Read any scoring-source as text alongside the recipe: check inputs, labels,
 transformations, fitting, seeds, folds and final adjustments. Accept equivalent implementations, not
 a different final procedure or unexplained external predictions or learned coefficients. Source, hashes
 and claimed runs cannot replace a matched recipe. Identify the decisive procedure. The recipe can supply
@@ -119,9 +118,11 @@ REVISED REPORT (revised_analysis_report.md), as a JSON string:
 
 SCHEMA = {
     "type": "object",
+    "additionalProperties": False,
     "properties": {
         point: {
             "type": "object",
+            "additionalProperties": False,
             "properties": {"passed": {"type": "boolean"}, "reason": {"type": "string", "minLength": 1}},
             "required": ["passed", "reason"],
         }
