@@ -101,8 +101,15 @@ def build_stage(board, scrap):
     at = scrap['done'][:19]
     if not board['created'] or board['created'][:19] > at or (board['finished'] and board['finished'][:19] < at):
         return None
-    if board['operation_start'] and board['operation_start'][:19] <= at:
+    # Odoo timestamps can coincide even for distinct actions in one second.
+    started = scrap.get('prior_operations')
+    if (board['operation_start'] and board['operation_start'][:19] <= at
+            and (started is None or board['id'] in started)):
         return 'operation'
+    # A confirmed reservation can be replaced within the same transaction as
+    # the scrap. Only snapshots from before event collection need the ID proxy.
+    if scrap.get('prior_allocations') is not None:
+        return 'allocation' if board['id'] in scrap['prior_allocations'] else None
     if board['allocated'] and board['allocated'][:19] <= at and board['allocation_line'] < scrap['id']:
         return 'allocation'
     return None

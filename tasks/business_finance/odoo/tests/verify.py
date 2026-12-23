@@ -188,10 +188,10 @@ class Instance:
         return evidence
 
     def restore(self, dump):
-        """Restore the tables of STRUCTURE only, by name in schema public (pg_restore -n -t, which
+        """Restore the required tables and optional event history, by name in schema public (pg_restore -n -t, which
         selects their TABLE and TABLE DATA entries); returns pg_restore's error, if any."""
         selection = ["-n", "public"]
-        for name in STRUCTURE:
+        for name in (*STRUCTURE, "stock_allocation_history"):
             selection += ["-t", name]
         proc = run([PG_BIN / "pg_restore", *selection, "--no-owner", "--no-privileges", "--no-comments",
                     "--exit-on-error", "--single-transaction", "-h", self.sock, "-U", "verifier",
@@ -224,7 +224,11 @@ def structure_problems(instance):
         "        WHERE n.nspname <> 'pg_catalog')").strip()
     if foreign != "0":
         problems.append(f"{foreign} functions or operators outside pg_catalog")
-    for name, columns in STRUCTURE.items():
+    required = STRUCTURE.copy()
+    if 'stock_allocation_history' in tables:
+        required['stock_allocation_history'] = dict.fromkeys(
+            ('event_no', 'board_id', 'move_id', 'line_id', 'product_id', 'source_id', 'scrap_id', 'workorder_id'), 'N')
+    for name, columns in required.items():
         info = tables.get(name)
         if info is None:
             problems.append(f"{name}: missing")

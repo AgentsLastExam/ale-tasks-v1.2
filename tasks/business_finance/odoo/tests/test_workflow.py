@@ -254,6 +254,26 @@ class DatabaseChecks(unittest.TestCase):
         self.db.execute("UPDATE mrp_workcenter_productivity SET create_date='2026-10-01'")
         self.assertEqual(stage(), 'operation')
 
+    def test_reservation_history_takes_precedence_over_line_numbers(self):
+        board = dict(id=7, created=stamp(1), finished=stamp(8), operation_start=None,
+                     allocated=stamp(3), allocation_line=50)
+        scrap = dict(id=40, done=stamp(4))
+        self.assertIsNone(build_stage(board, scrap))
+        self.assertEqual(build_stage(board, dict(scrap, prior_allocations=[7])), 'allocation')
+        board.update(allocated=None, allocation_line=None)
+        self.assertEqual(build_stage(board, dict(scrap, prior_allocations=[7])), 'allocation')
+        board.update(allocated=stamp(2), allocation_line=10)
+        for others in ([], [8]):
+            self.assertIsNone(build_stage(board, dict(scrap, prior_allocations=others)))
+
+    def test_same_second_work_must_precede_the_loss(self):
+        board = dict(id=2, created=stamp(1), finished=None, operation_start=stamp(3),
+                     allocated=None, allocation_line=None)
+        scrap = dict(id=3, done=stamp(3), prior_operations=[], prior_allocations=[])
+        self.assertIsNone(build_stage(board, scrap))
+        self.assertEqual(build_stage(board, dict(scrap, prior_allocations=[2])), 'allocation')
+        self.assertEqual(build_stage(board, dict(scrap, prior_operations=[2])), 'operation')
+
     def test_price_rules(self):
         self.db.executescript("""
             CREATE TABLE sale_lines(id,order_id,product_id,product_uom_qty);
