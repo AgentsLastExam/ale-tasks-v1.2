@@ -70,6 +70,14 @@ class ScoringTest(unittest.TestCase):
         self.assertEqual(self.points({MEMO: none.replace(b'None.', b'Nothing outstanding.') +
                                       b'\nAll updates were matched by OCLC.'}), 80)
 
+    def test_active_record_scope(self):
+        memo = self.files[MEMO]
+        for note in (b'18 active records use electronic media.', b'All 32 active 650 fields were mapped.',
+                     b'Of which 12 active records require edits.', b'7 active records per batch.'):
+            self.assertEqual(self.points({MEMO: memo + b'\n' + note}), 80)
+        for note in (b'Retained 31 active records.', b'31 active records in total.', b'Active records totaled 31.'):
+            self.assertEqual(self.points({MEMO: memo + b'\n' + note}), 77)
+
     def test_reasons_are_not_decisions(self):
         original = b'The catalog already holds this OCLC number.'
         for bad in (b'', b'update_instance', b'Update instance.', b'Matched on ISBN.', b'No match; create a new instance.',
