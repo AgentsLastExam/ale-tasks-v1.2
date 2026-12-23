@@ -31,6 +31,23 @@ COUNT_VERBS = {'records_received': 'received', 'active_records': 'retained',
                'create_instance_actions': 'created'}
 
 
+def active_total(text, claim):
+    """Require evidence that a number counts the whole active record population."""
+    before = text[max(0, claim.start() - 64):claim.start()].rstrip()
+    after = text[claim.end():claim.end() + 64].lstrip()
+    if re.fullmatch(r'\d+ active', claim[0]) and re.match(r'[\w$]', after):
+        # A following noun or MARC tag supplies a different unit (e.g. fields).
+        if not re.match(r'(?:in total|overall|after deduplication|and |remain\b)', after):
+            return False
+    if re.search(r'\b(?:of which|subset of|including|among|for|within|online|print)\s*$', before):
+        return False
+    if (re.search(r'\b(?:total(?: of)?|all|retained|remaining|kept|yielded|left|there (?:are|were))$', before)
+            or re.match(r'(?:in total|overall|after deduplication|remain\b)', after)):
+        return True
+    # "N active records [predicate]" describes a subset unless explicitly totalled.
+    return not after or after[0] in '.,;:|)–—' or bool(re.match(r'(?:and |in source order\b)', after))
+
+
 def count_error(text, qa, rows):
     text = text.replace('_', ' ').replace('authority-control', 'authority control')
     totals = dict(qa)
@@ -41,13 +58,17 @@ def count_error(text, qa, rows):
     for key, label in COUNT_LABELS.items():
         patterns = [rf'\b(?:{label})(?: after deduplication)?\s*[:=|]\s*(\d+)\b(?!\$)',
                     rf'(?<![\w$/])([0-9]+)\s+(?:{label})\b(?!\s*[:=|]\s*\d)']
+        if key == 'active_records':
+            patterns.append(r'\bactive records (?:total(?:ed|led)?|count(?: is| was)?|numbered)\s*[:=]?\s*(\d+)\b')
         if key in COUNT_VERBS:
             patterns.append(rf'\b(?:{COUNT_VERBS[key]}) (0|[1-9]\d*)\b(?= (?:incoming |marc |existing |new )?'
                             r'(?:records?|instances?|duplicates?)\b|[.;,]|$)')
         if key == 'rda_conversions':
             patterns.append(r'\bconverted (\d+) (?:active )?records? to rda\b')
-        for pattern in patterns:
+        for index, pattern in enumerate(patterns):
             for claim in re.finditer(pattern, text):
+                if key == 'active_records' and index == 1 and not active_total(text, claim):
+                    continue
                 count = claim[1]
                 if re.match(r'\s+(?:per|for each|for every)\b', text[claim.end():claim.end()+32]):
                     continue
