@@ -157,6 +157,22 @@ def tower_bounds(triangles):
     return np.median(bounds, axis=0) if bounds else np.zeros((2, 2))
 
 
+def main_plate_spans(roof):
+    """Measure sustained roof coverage. Short lateral annexes do not define hall edges."""
+    spans = []
+    for axis in (0, 1):
+        coverage = roof.sum(axis=axis)
+        occupied = coverage[coverage > 0]
+        if not occupied.size:
+            return [0, 0]
+        # Compare each strip with typical long strips on the same axis. Using the
+        # upper quartile avoids a single deep projection defining the cutoff.
+        core = np.flatnonzero(coverage >= np.quantile(occupied, 0.75) / 3)
+        # Restore the same one metre removed by the 9-cell erosion.
+        spans.append(round(float(np.ptp(core) + 8) * CELL, 2))
+    return spans
+
+
 def hall_plates(triangles, tower_low, tower_high):
     """Measure union areas, eroding narrow strips to exclude beams and wall caps."""
     normal = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
@@ -175,7 +191,7 @@ def hall_plates(triangles, tower_low, tower_high):
         return np.pad(cells, 4) & ~tower
 
     roof = broad_plate(abs(heights - 11.82) <= 1.25)
-    roof_size = [round(float(np.ptp(grid[roof])) + 1, 2) if roof.any() else 0 for grid in (grid_x, grid_y)]
+    roof_size = main_plate_spans(roof)
     modules = broad_plate((heights > 13) & (heights < 20))
     hall = roof | modules
     areas = []
