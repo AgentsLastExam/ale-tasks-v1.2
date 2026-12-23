@@ -149,6 +149,16 @@ class ScoringTests(unittest.TestCase):
         self.log.write_text(narrative.replace("- (-18000000)", "- 18000000"))
         self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    def test_signed_formula_boundaries(self):
+        for formula in ("+R3 − R12 - R16, using signed amounts.", "3-12-16 (statement rows)",
+                        "R4+R7+R11+R13+R14 — signed values"):
+            self.log.write_text(LOG.replace("R3 - R12 - R16", formula))
+            self.check(1)
+        for bad in ("R3 - R12 - R1 6", "R3 - R12 - R16.5", "R3 - R12 - R16, plus R5",
+                    "R3 - R12 - R16 +", "R3 - R12 - R16\n+ R5", "R3 - R12 - R16. GI rows: R4+R5"):
+            self.log.write_text(LOG.replace("R3 - R12 - R16", bad))
+            self.assertEqual(self.check(0)["failed_checks"], ["audit"])
+
     def test_incomplete_and_contradictory_audit(self):
         self.figures["gross_income_years"]["2023"] = 0
         self.capital.write_text(json.dumps(self.figures))
