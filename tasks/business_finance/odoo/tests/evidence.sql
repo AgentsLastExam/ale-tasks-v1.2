@@ -5,6 +5,15 @@
 -- each check now also requires (see verify.py's docstring). psql -X runs it; the session's
 -- search_path puts pg_catalog first, and the database holds nothing but the restored tables.
 SET search_path TO pg_catalog, public, pg_temp;
+-- Legacy solution dumps predate event collection. An empty live journal is
+-- meaningful and must never silently fall back to comparing mutable line IDs.
+SELECT to_regclass('public.stock_allocation_history') IS NOT NULL AS journal \gset
+\if :journal
+CREATE TEMP VIEW component_events AS SELECT * FROM public.stock_allocation_history;
+\else
+CREATE TEMP TABLE component_events (event_no bigint, board_id int, move_id int,
+    line_id int, product_id int, source_id int, scrap_id int, workorder_id int);
+\endif
 WITH
 prod AS (
   SELECT pp.id AS product_id, pt.default_code
@@ -971,12 +980,27 @@ material_locations AS (
                        THEN concat(loc.usage,':',loc.id) ELSE loc.usage END) AS place
   FROM public.stock_location loc LEFT JOIN wh_locs wh ON wh.location_id = loc.id
 ),
+scrap_events AS (
+  SELECT move_id, scrap_id, min(event_no) AS first_event
+  FROM pg_temp.component_events WHERE scrap_id IS NOT NULL GROUP BY move_id, scrap_id
+),
 materials AS (
   SELECT line.id, move.id AS move_id, p.default_code AS product, line.product_id, line.quantity_product_uom AS qty,
          (SELECT json_agg(link.move_orig_id) FROM public.stock_move_move_rel link
           WHERE link.move_dest_id = move.id AND src.place LIKE 'transit:%') AS prior,
          src.place AS src, dest.place AS dest, coalesce(scrap.date_done, picking.date_done, move.date) AS done,
          move.create_date AS created,
+         CASE WHEN :'journal'::boolean AND scrap.id IS NOT NULL THEN ARRAY(
+           SELECT DISTINCT a.board_id
+           FROM pg_temp.component_events a JOIN prod component ON component.product_id = a.product_id
+           JOIN wh_locs src_wh ON src_wh.location_id = a.source_id AND src_wh.wh_code = 'My Co'
+           WHERE a.scrap_id IS NULL AND component.default_code IN ('RM-020','RM-030')
+             AND a.event_no < history.first_event
+         ) END AS prior_allocations,
+         CASE WHEN :'journal'::boolean AND scrap.id IS NOT NULL THEN ARRAY(
+           SELECT DISTINCT h.board_id FROM pg_temp.component_events h
+           WHERE h.workorder_id IS NOT NULL AND h.event_no < history.first_event
+         ) END AS prior_operations,
          pol.order_id AS po, picking.state = 'done' AS picked,
          move.raw_material_production_id AS consumed_by, scrap.id AS scrap,
          coalesce(scrap.production_id,operation.production_id) AS board
@@ -987,6 +1011,7 @@ materials AS (
   LEFT JOIN public.purchase_order_line pol ON pol.id = move.purchase_line_id AND pol.product_id = line.product_id
   LEFT JOIN public.stock_scrap scrap ON scrap.id = move.scrap_id AND scrap.product_id = line.product_id
     AND scrap.state = 'done' AND abs(scrap.scrap_qty - 1) < 0.0001
+  LEFT JOIN scrap_events history ON history.move_id = move.id AND history.scrap_id = scrap.id
   LEFT JOIN public.mrp_workorder operation ON operation.id = scrap.workorder_id
   WHERE line.quantity_product_uom > 0 AND move.date IS NOT NULL
 ),
