@@ -262,7 +262,13 @@ def load_reference(reference_dir: Path, params_path: Path):
     return gold_by_id, gold, expected
 
 
-def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None) -> dict[str, Any]:
+def orbit_review(kind, label, *, prompt, output_schema):
+    from orbit_verify import judge
+    assert kind == "llm"
+    return judge("llm", label, prompt=prompt, output_schema=output_schema)
+
+
+def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None, *, judge=None) -> dict[str, Any]:
     gold_by_id, gold_capital, expected = load_reference(
         reference_dir, params_path or reference_dir / "capital_calculation_params.xlsx"
     )
@@ -324,7 +330,6 @@ def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None
     except (OSError, UnicodeError) as exc:
         errors.append(f"invalid execution_log.txt: {exc}")
         log = ""
-    audit_errors = check_audit(log, expected, stated)
     checks = {
         "file_contracts": not errors,
         "register_complete": not register_errors and submitted_ids == expected_ids,
@@ -333,8 +338,11 @@ def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None
         "loss_amounts": loss_amount_correct == total,
         "capital": capital_report["capital_correct"],
         "intermediates": intermediate_report["intermediates_correct"],
-        "audit": not audit_errors,
     }
+    audit_errors, reviews = [], []
+    if all(checks.values()):
+        audit_errors, reviews = check_audit(log, expected, stated, judge or orbit_review)
+        checks["audit"] = not audit_errors
     passed = all(checks.values())
     return {
         "score": 1.0 if passed else 0.0,
@@ -342,6 +350,7 @@ def score(output_dir: Path, reference_dir: Path, params_path: Path | None = None
         "errors": errors,
         "failed_checks": [name for name, correct in checks.items() if not correct],
         "audit_errors": audit_errors,
+        "audit_reviews": reviews,
         "complete_label_pairs": sum(
             row["Loss_Event_Category"] in VALID_EL_CODES and row["Business_Line"] in VALID_BL_CODES
             for event_id, row in submitted_by_id.items() if event_id in expected_ids

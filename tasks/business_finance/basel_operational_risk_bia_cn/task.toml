@@ -36,6 +36,7 @@ conversion_notes = [
   "Scorer: alpha, the positive-income sum, the year count, the average and each year's gross income (a loss year as its value or 0) are checked against the parameters; v1.1 checked only the final capital.",
   "Scorer: the CSV may hold extra or reordered columns besides the four required ones, and alpha may be written as a percentage; v1.1 scored a CSV with an added column 0.",
   "Local revision of 89d4a222: require two valid codes per event and an auditable statement-to-capital reconciliation with signed annual income, even if JSON shows a zero contribution. Keep the binary 54/60 gates; report margins, coverage and failed checks. Private reference errors fail verification.",
+  "Scoring: verify the register and all capital fields first. Review the audit narrative against statement rows, then independently check reported figures and totals. Resolve disagreement with a third review.",
   "Both prompts clarify the reported loss mechanism, single targets, pass criteria and log contract. Borderline readings use the existing accuracy allowance. Synthetic classification and capital fixtures use the oracle's worked log; archived run logs and original asset files are unchanged.",
 ]
 
