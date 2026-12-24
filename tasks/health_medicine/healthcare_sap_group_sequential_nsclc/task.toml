@@ -38,7 +38,7 @@ conversion_notes = [
   "Scorer: efficacy and futility boundaries within 0.02, inflation factor, power at HR 0.73 and each power-curve row within 0.001, patients within 2%; gsDesign, rpact, mvtnorm and an independent grid recursion agree to 2e-7 on all of them and values written to 3 decimals pass, while efficacy-only inflation, a power that leaves out the binding futility stop (0.0028 at HR 0.73 with 326 deaths under design_hr, 0.0085 with 240) or a fixed-design approximation now fail.",
   "Scorer: power curve credit requires five informative HRs separated by 0.02 including 0.73, with power between 0.05 and 0.95. Large grids use a deterministic sorted sample with coverage anchors and all target claims retained; error and coverage diagnostics accompany the score.",
   "Scorer: 75% of the points are computed quantities. Wrong Hochberg values or claims, subgroup alpha or an invalid primary gate in JSON subtract 5% each; a power at HR 0.73 more than 0.10 from the declared design's halves the score (v1.1 gave full power credit for claiming 80% and none for the true 0.66).",
-  "Scorer: one Judge call reviews each plot against the submitted data, traces the R invocation, computations and six exports statically, and assesses the four SAP components. Separate semantic decisions on the SAP and multiple_testing.json cover primary success, step-up logic and misleading error-control claims. Numeric and semantic Hochberg errors in JSON share one deduction. A failed Judge call is a verifier error. Positive non-default reference fixtures specify the invocation at staging; archived assets are unchanged.",
+  "Scorer: numerical checks are deterministic. One Judge call reviews plots, SAP and multiplicity; a separate static script call receives the verifier's given protocol parameters and numerical facts, traces each derived quantity plus invocation/exports, and returns evidence per decision. Python combines those decisions for the unchanged five script points. Literal given inputs (including the prose CP probability 0.20) are not hard-coded derived answers; correct tables alone do not prove computation. No submitted script is executed. Numeric and semantic Hochberg errors in JSON share one deduction. A failed Judge call is a verifier error. Positive non-default reference fixtures specify the invocation at staging; archived assets are unchanged.",
   "Scorer: any column and row order, look written as 1.0, empty or NA futility at looks 2-3, R write.csv quoting and row names, a byte-order mark, numeric strings, 4-decimal alphas and typographic apostrophes are accepted; a file that does not parse loses only the points that need it.",
   "Verification runs in a separate verifier on the solver's image with its own copy of protocol.json; v1.1 decrypted its reference archive in the agent-writable task folder, where a forged unencrypted archive scored 1.0.",
 ]
@@ -122,7 +122,7 @@ expect = { reward = [0.70, 0.74], checks = { total_n = { points = 0 }, events_re
 # negative: the reference bundle without boundary_plot.png (v1.1: 0)
 [[calibration]]
 name = "missing_boundary_plot"
-expect = { reward = 0 }
+expect = { reward = [0.97, 0.98], checks = { boundary_plot_png = { points = 0 } } }
 
 # negative: all eight files hold only TODO (v1.1: 0)
 [[calibration]]
@@ -262,7 +262,7 @@ expect = { reward = 1 }
 # negative: the reference bundle with analysis.R reduced to a comment line (v1.1: none)
 [[calibration]]
 name = "placeholder_analysis_r"
-expect = { reward = 0.95 }
+expect = { reward = 0.95, checks = { analysis_r_computes = { points = 0 }, futility = { points = 0.12 } } }
 
 # negative: SAP.md answers only the three original questions: no assumptions, interim timing or multiplicity
 [[calibration]]
