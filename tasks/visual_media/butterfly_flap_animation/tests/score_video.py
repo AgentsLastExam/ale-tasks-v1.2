@@ -1,13 +1,14 @@
 """Score the collected movie against a private copy of the supplied artwork.
 
 Keep the imported timing, detection, fold depth, travel, component weights and
-proficiency caps. Dark, plain framing and an identifiable cut-out are gates.
+proficiency caps. An identifiable cut-out is required. Background defects cost at most 10% of earned credit.
 The full-resolution image supplies body and artwork detail; a smaller copy
 supplies containment and orientation-independent silhouette moments.
 
-A deep narrowing suggests a closure. When the source abdomen resolves,
-compare it with both wings through that dip to reject whole-object scaling,
-yaw, detachment and single-sided motion. Use the inferred body registration
+A deep narrowing suggests a closure. Track identified antenna-tip patches from
+open poses and compare both wings to that independent baseline. A visible abdomen
+provides alternate evidence. Neither whole-object scaling nor yaw establishes a flap.
+Use the inferred body registration
 point for flight, with short gaps interpolated. Do not shrink path extrema
 by time averaging. Sustained velocity corners lose smoothness credit;
 teleports still invalidate the path. Use the paired antenna tips when the
@@ -17,7 +18,8 @@ not the construction of the rig.
 Score internal pattern relative to the filled source separately at each
 opening, allowing multiple alignments and colour choices. A strong opening
 can identify the source but cannot compensate for lost pattern elsewhere.
-Decode selected crops on demand rather than storing a movie in memory.
+Keep bounded-resolution grayscale frames for feature tracking; decode artwork
+crops on demand rather than storing full-resolution colour frames in memory.
 """
 
 from __future__ import annotations
@@ -180,11 +182,31 @@ def background(path: Path) -> tuple[np.ndarray, dict]:
     return bg, info
 
 
-def check_background(info: dict) -> None:
-    if info['bg_luma'] > BG_LUMA_MAX:
-        raise Gate(f"background luma {info['bg_luma']}, above {BG_LUMA_MAX}")
-    if info['bg_plain_frames'] < BG_PLAIN_FRAC:
-        raise Gate('background is not plain')
+def background_penalty(info: dict) -> float:
+    """A framing defect cannot invalidate independently visible motion or source evidence."""
+    brightness = _clip((info["bg_luma"] - BG_LUMA_MAX) / (255.0 - BG_LUMA_MAX))
+    uniformity = min(info["bg_plain_frames"], info["plain_outside"])
+    uneven = _clip(1.0 - uniformity / BG_PLAIN_FRAC)
+    return 0.10 * max(brightness, uneven)
+
+
+def level_background(frame: np.ndarray, bg: np.ndarray) -> np.ndarray:
+    """Remove only an edge-supported linear light gradient for tracking, never for framing credit."""
+    h, w = frame.shape[:2]
+    # Medians make the estimate insensitive to small parts of the subject near the rim.
+    vertical = np.median(frame[-1], axis=0) - np.median(frame[0], axis=0)
+    horizontal = np.median(frame[:, -1], axis=0) - np.median(frame[:, 0], axis=0)
+    if max(abs(vertical).max(), abs(horizontal).max()) <= BG_PLAIN_TOL:
+        return frame
+    dy = np.linspace(-.5, .5, h)[:, None] * vertical
+    dx = np.linspace(-.5, .5, w)[:, None] * horizontal
+    # Reject an edge fit that does not explain most of the border.
+    residual = np.concatenate([frame[row] - dx - dy[row] for row in (0, -1)] +
+                              [frame[:, col] - dy - dx[col] for col in (0, -1)])
+    if np.mean(np.max(abs(residual - bg), axis=1) <= BG_PLAIN_TOL) < BG_PLAIN_FRAC:
+        return frame
+    return np.clip(frame.astype(np.int16) - np.rint(dy).astype(np.int16)[:, None, :]
+                   - np.rint(dx).astype(np.int16), 0, 255).astype(np.uint8)
 
 
 def foreground(frame: np.ndarray, bg: np.ndarray, k: int, min_area: int) -> tuple[np.ndarray, np.ndarray]:
@@ -205,6 +227,7 @@ class Pose:
     thickness: float
     reach: np.ndarray
     root_gap: float
+    landmarks: np.ndarray | None = None
 
 
 def body_pose(crop: np.ndarray, bg: np.ndarray, offset: tuple) -> Pose | None:
@@ -339,16 +362,23 @@ def antenna_pose(crop: np.ndarray, bg: np.ndarray, offset: tuple) -> Pose | None
                 gap = max(np.min(radius[side], initial=size) / unit
                           for side in (across < -.1*unit, across > .1*unit))
                 best_error = error
-                best = Pose(center / scale + offset, unit / scale, width / unit, reach / unit, gap)
+                best = Pose(center / scale + offset, unit / scale, width / unit, reach / unit, gap,
+                            np.array([first, second, center]) / scale + offset)
     return best
 
 
-def track(path: Path, bg: np.ndarray) -> dict:
-    """Keep per-frame measurements and crop coordinates, not decoded frames."""
+def track(path: Path, bg: np.ndarray, *, level=False) -> dict:
+    """Keep measurements, crop coordinates and a bounded-resolution tracking image."""
     area, spread, cx, cy, seen, inside, cov = [], [], [], [], [], [], []
-    boxes, poses, antennas, plain = {}, {}, {}, []
+    boxes, poses, antennas, plain, images = {}, {}, {}, [], []
+    flow_scale = 1.
     for i, frame in enumerate(_frames(path)):
+        if level:
+            frame = level_background(frame, bg)
         h, w = frame.shape[:2]
+        flow_scale = min(4., 960 / max(h, w))
+        gray = cv2.cvtColor(cv2.absdiff(frame, np.broadcast_to(bg.astype(np.uint8), frame.shape)), cv2.COLOR_BGR2GRAY)
+        images.append(cv2.resize(gray, None, fx=flow_scale, fy=flow_scale, interpolation=cv2.INTER_AREA))
         f = min(1.0, WORK_SIDE / min(h, w))
         small = cv2.resize(frame, (max(1, round(w * f)), max(1, round(h * f))), interpolation=cv2.INTER_AREA) if f < 1 else frame
         sh, sw = small.shape[:2]
@@ -385,11 +415,134 @@ def track(path: Path, bg: np.ndarray) -> dict:
         if tips is not None:
             antennas[i] = tips
     positions = np.column_stack((cx, cy))
+    tip_tracks = follow_tips(images, antennas, boxes, np.array(spread), np.array(cov), positions, flow_scale)
     return {"area": np.array(area, float), "spread": np.array(spread, float),
             "cov": np.array(cov, float), "cx": np.array(cx, float), "cy": np.array(cy, float),
             "seen": np.array(seen), "inside": np.array(inside), "boxes": boxes,
             "poses": reliable_poses(poses, positions), "antennas": reliable_poses(antennas, positions),
+            "tip_tracks": tip_tracks,
             "plain_outside": float(np.mean(plain)) if plain else 1.}
+
+
+def follow_tips(images, candidates, boxes, spread, cov, positions, scale):
+    """Follow the same tip pair from open poses in both directions.
+
+    Reject lost or inconsistent correspondences rather than selecting new fragments
+    in a folded silhouette. Normalize wing reach by this independent baseline,
+    not by longitudinal silhouette variance, which also changes during a fold.
+    These coordinates assess relative folding only, not the flight trajectory.
+    """
+    openness = _smooth(_fill(wing_openness(spread, cov)), 3)
+    extrema_list, _ = extrema(openness, FOLD_MIN)
+    dips = [idx for idx, kind in extrema_list if kind == -1]
+    bounds = [0, *dips, len(images)-1]
+    seeds = set()
+    for start, stop in zip(bounds, bounds[1:]):
+        choices = [idx for idx in candidates if start <= idx <= stop and
+                   openness[idx] >= openness[start:stop+1].max() - .15]
+        if choices:
+            seeds.update((min(choices), max(choices), max(choices, key=lambda idx: spread[idx])))
+    result, distances = {}, {}
+    for seed in sorted(seeds):
+        landmarks = candidates[seed].landmarks
+        if landmarks is None:
+            continue
+        baseline = np.linalg.norm(landmarks[0]-landmarks[1]) * scale
+        radius = max(3, round(.16 * baseline))
+        locations = []
+        for location in landmarks[:2] * scale:
+            mask = np.zeros(images[seed].shape, np.uint8)
+            cv2.circle(mask, tuple(np.rint(location).astype(int)), radius, 255, -1)
+            features = cv2.goodFeaturesToTrack(images[seed], 20, .05, 2, mask=mask)
+            if features is None:
+                break
+            features = features.reshape(-1, 2)
+            choice = np.argmin(np.linalg.norm(features-location, axis=1))
+            locations.append(features[choice])
+        if len(locations) != 2 or np.linalg.norm(locations[0]-locations[1]) < 2:
+            continue
+        initial = np.float32(locations).reshape(-1, 1, 2)
+        radius = max(2, round(.065*baseline))
+        templates = [cv2.getRectSubPix(images[seed], (2*radius+1, 2*radius+1), location)
+                     for location in initial[:, 0]]
+        for direction in (-1, 1):
+            points = initial.copy()
+            previous = seed
+            velocity = None
+            missing = 0
+            for idx in range(seed, len(images) if direction == 1 else -1, direction):
+                if idx not in boxes:
+                    break
+                if idx != seed:
+                    delta = (positions[idx]-positions[previous])*scale if velocity is None else velocity
+                    basis = pair_transform(initial[:, 0], points[:, 0])
+                    singular = np.linalg.svd(basis, compute_uv=False)
+                    if singular.min() < .12 or singular.max() > 3:
+                        break
+                    extent = max(2, math.ceil(radius * singular.max()))
+                    affine = np.column_stack((basis, np.full(2, extent)-basis @ [radius, radius]))
+                    search_radius = max(4, round(baseline*.22))
+                    matches = []
+                    for template, prediction in zip(templates, (points+delta)[:, 0]):
+                        template = cv2.warpAffine(template, affine, (2*extent+1, 2*extent+1))
+                        if template.std() < 1.:
+                            break
+                        search = cv2.getRectSubPix(images[idx], (2*(extent+search_radius)+1,)*2, prediction)
+                        response = cv2.matchTemplate(search, template, cv2.TM_CCOEFF_NORMED)
+                        _, confidence, _, location = cv2.minMaxLoc(response)
+                        if confidence < .70:
+                            break
+                        matches.append(prediction + location - search_radius)
+                    if len(matches) != 2:
+                        missing += 1
+                        if missing > max(3, len(images)//12):
+                            break
+                        delta = (positions[idx]-positions[previous])*scale
+                        points += np.float32(delta)
+                        previous = idx
+                        continue
+                    missing = 0
+                    new = np.float32(matches).reshape(-1, 1, 2)
+                    velocity, points = new-points, new
+                first, second = points[:, 0] / scale
+                lateral = second-first
+                width = np.linalg.norm(lateral)
+                if width < 2/scale:
+                    break
+                lateral /= width
+                axial = np.array([-lateral[1], lateral[0]])
+                midpoint = (first+second)/2
+                basis = pair_transform(initial[:, 0], points[:, 0])
+                center = midpoint + basis @ (landmarks[2] - initial[:, 0].mean(axis=0)/scale)
+                length = .6 * width
+                if (center-midpoint) @ axial < 0:
+                    axial, lateral = -axial, -lateral
+                top, bottom, left, right, _ = boxes[idx]
+                crop = images[idx][round(top*scale):round(bottom*scale), round(left*scale):round(right*scale)]
+                rows, cols = np.where(crop > max(1, float(crop.max())*.25))
+                if not rows.size:
+                    previous = idx
+                    continue
+                pixels = (np.column_stack((cols, rows)) + [round(left*scale), round(top*scale)])/scale-center
+                across = pixels @ lateral / length
+                along = pixels @ axial / length
+                reach = np.percentile(across, [1, 99]) * [-1, 1]
+                gap = max(np.min(np.hypot(across[side], along[side]-.25), initial=5.)
+                          for side in (across < -.10, across > .10))
+                if abs(idx-seed) < distances.get(idx, float('inf')):
+                    distances[idx] = abs(idx-seed)
+                    result[idx] = Pose(center, length, width/length, reach, gap, points[:, 0]/scale)
+                previous = idx
+    return result
+
+
+def pair_transform(source, target):
+    """Similarity transform determined by two identified landmarks."""
+    before = source[1]-source[0]
+    after = target[1]-target[0]
+    basis = np.array([[before[0], -before[1]], [before[1], before[0]]])
+    mapped = np.array([[after[0], -after[1]], [after[1], after[0]]])
+    return mapped @ np.linalg.inv(basis)
 
 
 def reliable_poses(poses: dict, positions: np.ndarray) -> dict:
@@ -575,7 +728,7 @@ def open_in_projection(endpoint: Pose | None, opened: list[Pose]) -> bool:
 
 
 def flaps(spread: np.ndarray, fps: float, cov: np.ndarray, poses: dict | None = None,
-          antennas: dict | None = None) -> dict:
+          antennas: dict | None = None, tip_tracks: dict | None = None) -> dict:
     """Wing closures from the wing openness (wing_openness, size-free and rotation-free): a
     closure is a minimum at least FOLD_MIN below the openness before it and rising as much after
     it (hysteresis). A uniform size pulse leaves the openness unchanged and a squash across the
@@ -597,12 +750,18 @@ def flaps(spread: np.ndarray, fps: float, cov: np.ndarray, poses: dict | None = 
     bounds = [0] + lows + [op.size - 1]
     lows = [i for j, i in enumerate(lows)
             if math.exp(la[i] - la[bounds[j]: bounds[j + 2] + 1].max()) <= SIZE_DROP_MAX]
-    landmarks = (('abdomen', poses or {}), ('antennae', antennas or {}))
+    endpoint_landmarks = (('abdomen', poses or {}), ('antennae', antennas or {}))
+    landmarks = endpoint_landmarks
+    if tip_tracks is not None:
+        landmarks = (('tracked_tips', tip_tracks), ('abdomen', poses or {}))
     edges = [0] + lows + [op.size - 1]
     checks = []
     for idx, dip in enumerate(lows):
         for landmark, anchors in landmarks:
             check = articulation(anchors, op, edges[idx], dip, edges[idx+2])
+            if landmark == 'tracked_tips':
+                check['normalization'] = 'tip_baseline'
+                check.pop('body_ratio', None)
             if check['status'] != 'unresolved':
                 check['landmark'] = landmark
                 break
@@ -614,7 +773,7 @@ def flaps(spread: np.ndarray, fps: float, cov: np.ndarray, poses: dict | None = 
     start_level = float(op[:start_limit+1].max())
     end_level = float(op[end_limit:].max())
     def projected(idx, lo, hi):
-        for _, anchors in landmarks:
+        for _, anchors in endpoint_landmarks:
             opened = local_open(anchors, op, lo, hi)
             if idx in anchors and opened:
                 return open_in_projection(anchors[idx], opened)
@@ -844,6 +1003,12 @@ def opening_frames(tr: dict, closures: list[int]) -> dict[int, int]:
             middle = indices[-1]
         if closures and indices.size > 2 and len(groups) <= 10:
             selected[int(middle)] = group
+        # Subpixel resampling can erase a fine mark in one frame of a small opening.
+        # Look within two frames of that same peak, never in a different opening.
+        if tr["boxes"][int(peak)][-1] < PATTERN_SPAN:
+            for near in indices[np.abs(indices - peak) <= 2]:
+                if openness[near] >= .90 * openness[peak]:
+                    selected[int(near)] = group
         selected[int(peak)] = group
         selected[int(largest)] = group
     selected[int(visible[0])] = 0
@@ -864,6 +1029,8 @@ def artwork(video: Path, tr: dict, closures: list[int], bg: np.ndarray, S: np.nd
         if opening['credit'] == 1.:
             continue
         top, bottom, left, right, span = tr['boxes'][idx]
+        if tr.get("level"):
+            frame = level_background(frame, bg)
         crop = frame[top:bottom, left:right]
         try:
             res = _one_candidate(crop, bg, S, F)
@@ -919,8 +1086,8 @@ def score(video: Path, source: Path) -> Result:
         metrics["timing"] = round(timing, 4)
         if timing <= 0.0:
             raise Gate(f"frame rate {fps:.3f} fps or duration {dur:.3f} s ({n} frames) outside the accepted range")
-        check_background(bginfo)
-        tr = track(video, bg)
+        tr = track(video, bg, level=bginfo["bg_plain_frames"] < BG_PLAIN_FRAC)
+        tr["level"] = bginfo["bg_plain_frames"] < BG_PLAIN_FRAC
         h, w = bginfo["shape"]
         seen = float(np.mean(tr["inside"])) if tr["inside"].size else 0.0
         metrics["seen_fraction"] = round(seen, 4)
@@ -931,9 +1098,7 @@ def score(video: Path, source: Path) -> Result:
         if seen < DETECT_MIN:
             raise Gate(f"the butterfly touches or leaves the frame edge in {1 - seen:.0%} of frames")
         bginfo['plain_outside'] = tr['plain_outside']
-        if tr['plain_outside'] < BG_PLAIN_FRAC:
-            raise Gate('background outside the butterfly is not plain')
-        fl = flaps(tr["spread"], fps, tr["cov"], tr['poses'], tr['antennas'])
+        fl = flaps(tr["spread"], fps, tr["cov"], tr['poses'], tr['antennas'], tr['tip_tracks'])
         pa = path(tr["cx"], tr["cy"], w, h, fps, tr['poses'], tr['antennas'])
         S, F = source_masks(source)
         art = artwork(video, tr, fl['closures'], bg, S, F)
@@ -975,7 +1140,11 @@ def score(video: Path, source: Path) -> Result:
     if path_c < 0.65:
         reward = min(reward, 0.55)
         reasons.append(f"path {path_c:.2f} < 0.65 (turns {len(pa['turns'])}, y range {pa['y_range']:.3f}, x travel {pa['x_travel']:.3f}, max step {pa['max_step']:.3f})")
-    reward = _clip(reward)
+    penalty = background_penalty(bginfo)
+    metrics["background"]["penalty_fraction"] = round(penalty, 6)
+    if penalty:
+        reasons.append(f"background brightness or uniformity reduced earned credit by {penalty:.2%}")
+    reward = _clip(reward) * (1.0 - penalty)
     return Result(round(reward, 6), "; ".join(reasons) or "all components scored", None,
                   {k: round(v, 4) for k, v in comps.items()}, metrics)
 
