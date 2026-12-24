@@ -14,8 +14,8 @@ Kept from v1.1:
   clamped to [0, 1].
 
 Changed from v1.1:
-- The numerical analysis rules and notes presence/length gate credit. The five-bin rule
-  excludes the optional pooled row; selected also accepts t/f, y/n and 1.0/0.0.
+- Each required analysis and the notes affect only their own share of prediction credit. Optional pooled
+  overlap summaries receive separate field-level accuracy diagnostics, never a gate.
 - v1.1's two constant-effect-collapse checks are reported, not gated: the instruction does not
   state them, and a collapsed prediction already has a metric of at least 2.93, so reward 0.
 - The metric is rounded to 1e-9 before the reward is computed, so that predictions equal to
@@ -74,6 +74,7 @@ class ScoreResult:
     replication_scores: list[float] = field(default_factory=list)
     prediction_reward: float | None = None
     diagnostics: dict = field(default_factory=dict)
+    artifact_warnings: list[str] = field(default_factory=list)
 
 
 def _decode(data: bytes) -> str | None:
@@ -165,6 +166,10 @@ def _require(condition, message):
 
 def _table(data, filename, columns, optional=()):
     table = _csv(data, dtype=str, keep_default_na=False)
+    return _checked_table(table, filename, columns, optional)
+
+
+def _checked_table(table, filename, columns, optional=()):
     _require(table is not None and not table.empty, f"{filename}: missing or unreadable table")
     missing = set(columns) - set(table.columns)
     _require(not missing, f"{filename}: missing columns {sorted(missing)}")
@@ -266,12 +271,54 @@ def _selection(summary, evidence, train):
             'measured': measured.to_dict(), 'declared_scope': declared_scope}
 
 
+def _pooled_overlap(pooled, records, bin_ids):
+    fields = ['n_treated', 'n_control', 'propensity_mean']
+    measured = records.groupby('bin_id').agg(n_treated=('treatment', 'sum'),
+                                             size=('treatment', 'size'),
+                                             propensity_mean=('propensity', 'mean')).reindex(bin_ids)
+    measured['n_control'] = measured['size'] - measured.n_treated
+    measured[['n_treated', 'n_control']] = measured[['n_treated', 'n_control']].fillna(0)
+    total = {'n_treated': int(records.treatment.sum()),
+             'n_control': int(len(records) - records.treatment.sum()),
+             'propensity_mean': float(records.propensity.mean())}
+    scopes = pooled.bin_id.map(lambda label: ('bin', label) if label in measured.index else ('total', label.lower()))
+    duplicates = scopes.duplicated(keep=False)
+    details = []
+    for index, row in pooled.iterrows():
+        scope = 'bin' if row.bin_id in measured.index else 'total'
+        known = row.bin_id in measured.index or row.bin_id.lower() == 'all' or len(pooled) == 1
+        unambiguous = bool(row.bin_id and known and not duplicates.loc[index])
+        expected = measured.loc[row.bin_id, fields].to_dict() if scope == 'bin' else total
+        if len(pooled) == 1 and all(
+            _close(pd.to_numeric(row[field], errors='coerce'), total[field]) if field == 'propensity_mean'
+            else pd.to_numeric(row[field], errors='coerce') == total[field] for field in fields
+        ):
+            scope, expected = 'total', total
+        checks = {}
+        for field in fields:
+            value = pd.to_numeric(row[field], errors='coerce')
+            valid = unambiguous and np.isfinite(value)
+            if field == 'propensity_mean':
+                valid = valid and 0 <= value <= 1 and (pd.isna(expected[field]) or _close(value, expected[field]))
+            else:
+                valid = valid and value == expected[field]
+            checks[field] = bool(valid)
+        details.append({'bin_id': row.bin_id, 'scope': scope if unambiguous else 'ambiguous',
+                        'expected': {field: None if pd.isna(expected[field]) else float(expected[field])
+                                     for field in fields} if unambiguous else None,
+                        'checks': checks, 'score': sum(checks.values()) / len(fields)})
+    correct = sum(sum(row['checks'].values()) for row in details)
+    possible = len(details) * len(fields)
+    return {'rows': len(details), 'correct_checks': correct, 'total_checks': possible,
+            'score': correct / possible if possible else None, 'details': details}
+
+
 def _overlap(summary, evidence, train):
-    table = _table(summary, 'overlap_diagnostics.csv', REQUIRED_OVERLAP_COLUMNS)
+    table = _table(summary, 'overlap_diagnostics.csv', ['replication'], REQUIRED_OVERLAP_COLUMNS[1:])
+    pooled = table[table.replication.str.lower().eq('pooled')]
+    table = _checked_table(table.drop(pooled.index), 'overlap_diagnostics.csv', REQUIRED_OVERLAP_COLUMNS)
     _numbers(table, 'propensity_mean', 'n_control', 'n_treated')
     _require(table.propensity_mean.between(0, 1).all(), 'propensity_mean outside [0, 1]')
-    pooled = table[table.replication.str.lower().eq('pooled')]
-    table = table.drop(pooled.index).copy()
     _numbers(table, 'replication')
     bins = ['replication', 'bin_id']
     _require(not table.duplicated(bins).any() and set(table.replication) == set(REPLICATIONS)
@@ -292,13 +339,8 @@ def _overlap(summary, evidence, train):
              'bin counts differ from treatment in train.csv')
     _require(_close(table.propensity_mean.reindex(measured.index), measured.propensity).all(),
              'bin means differ from overlap_units.csv')
-    if len(pooled):
-        treated = train.treatment.sum()
-        _require(len(pooled) == 1 and pooled.n_treated.iloc[0] == treated
-                 and pooled.n_control.iloc[0] == len(train) - treated
-                 and _close(pooled.propensity_mean.iloc[0], records.propensity.mean()),
-                 'pooled row must summarize all training units')
     return {'units': len(records), 'empty_bins': len(table) - len(measured),
+            'pooled': _pooled_overlap(pooled, records, table.index.get_level_values('bin_id').unique()),
             'constant_propensity_replications': int(records.groupby('replication').propensity.nunique().eq(1).sum())}
 
 
@@ -346,6 +388,11 @@ def _notes(data):
                                     if not any(term in lowered for term in terms)]}
 
 
+# Shares of prediction credit earned by independently verifiable evidence.
+# Zero prediction quality never earns points just for supplying tables.
+SUPPORT_WEIGHTS = {'selection': .15, 'overlap': .10, 'subgroups': .10, 'notes': .05}
+
+
 def validate_artifacts(result, train, evaluated, model_selection, validation, overlap, overlap_units,
                        subgroup, subgroup_members, run_notes):
     for name, check, arguments in (
@@ -356,6 +403,11 @@ def validate_artifacts(result, train, evaluated, model_selection, validation, ov
     ):
         try:
             result.diagnostics[name] = check(*arguments)
+            if name == 'overlap':
+                pooled = result.diagnostics[name]['pooled']
+                if pooled['correct_checks'] < pooled['total_checks']:
+                    result.artifact_warnings.append(
+                        f"overlap: optional pooled summaries match {pooled['correct_checks']}/{pooled['total_checks']} fields")
         except InvalidArtifact as error:
             result.invalidators.append(f'{name}: {error}')
 
@@ -404,9 +456,14 @@ def score_output_bundle(*, output_csv: bytes | None, gold: pd.DataFrame, train: 
         raise ValueError('hidden covariates and gold keys differ')
     validate_artifacts(result, train, evaluated, model_selection, validation, overlap, overlap_units,
                        subgroup, subgroup_members, run_notes)
+    result.diagnostics["support_credit"] = {
+        name: weight if name in result.diagnostics else 0.0
+        for name, weight in SUPPORT_WEIGHTS.items()
+    }
     if result.invalidators:
-        result.reward = 0.0
-        result.reason = f"artifact rule failed: {result.invalidators[0]}"
+        fraction = .60 + sum(result.diagnostics["support_credit"].values())
+        result.reward = prediction_reward * fraction
+        result.reason = "Incomplete support: " + "; ".join(result.invalidators)
     elif metric >= PASS_THRESHOLD:
         result.reason = f"mean sqrt(epsilon_PEHE) {metric:.6f} >= {PASS_THRESHOLD:.2f}"
     return result
