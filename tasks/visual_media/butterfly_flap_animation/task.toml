@@ -26,12 +26,12 @@ conversion_notes = [
   "Instruction: Linux paths; 'Workspace' for v1.1's 'Remote workspace'; the installed software listed; step 6 states the vertical rules: each turn reverses by at least 4% of the frame height (new; v1.1 counted a turn by a +/-10-frame prominence of max(8 px, 12% of the vertical range), stated nowhere) and the swing spans at least 12% of it (v1.1's full-credit level, unstated); it also adds that the horizontal travel spans at least a quarter of the frame width (every v1.1 run scoring 0.9 or more travelled 26.6% to 67.7% of the width; the author's hovering reference travels 3% and now gets 0.55, a narrowing of 'through the frame'); a step adds that the whole butterfly stays inside the frame for the whole clip (v1.1 zeroed a butterfly that flew in and out through a hidden 85% detection gate); ends with the v1.1 runner's three closing sentences.",
   "Spec: worded as the instruction ('recognizably tied to the source artwork'), the same added requirements and vertical rules, and 'seamless', which nothing scored, dropped; 'do not modify input/' and 'write only the final MP4' stay unchecked, as in v1.1 (only output.mp4 is collected and the verifier has its own artwork).",
   "Scorer: v1.1's five components, weights (0.20/0.15/0.30/0.25/0.10) and its cap (wing flap or path below 0.65 caps the reward at 0.55) are kept; what each measures changed, and every threshold is relative to the frame (v1.1's fixed pixel sizes zeroed a 160x90 render).",
-  "Scorer: plain dark background, measured relative to the median border colour. The public luma target of 80 allows four levels for encoding drift. Check uniformity at the rim and away from the subject.",
-  "Instruction and spec: require visible bilateral folds at the joints with a distinct body, not proof of a particular rig. Rotation- and size-aware silhouette dips propose closures. Compare both wings and root proximity with the abdomen, or paired antenna tips if needed, through each dip. Reject common compression and allow foreshortened open endpoints. Report but do not count unresolved dips.",
+  "Scorer: plain dark background, measured relative to the median border colour. The public luma target of 80 allows four levels for encoding drift. Check uniformity at the rim and away from the subject. Take the larger of normalized luma excess and uniformity shortfall, and deduct up to 10% of earned credit.",
+  "Instruction and spec: require visible bilateral folds at the joints with a distinct body, not proof of a particular rig. Rotation- and size-aware silhouette dips propose closures. Compare both wings and root proximity with identified antenna-tip patches tracked from open poses, or with the abdomen. Normalize wing reach by the tracked tip baseline, not changing silhouette dimensions. Reject common compression and allow foreshortened open endpoints. Report but do not count unresolved dips.",
   "Scorer: track flight at the body using the abdomen or paired antenna tips. Interpolate short gaps; do not award flight from a moving silhouette alone. Measure actual spans and completed vertical reversals. Preserve the travel and jump gates; sustained velocity corners lose the smoothness part of path credit. Record the track used and uncapped score.",
   "Scorer: retain the cut-out and source identity gates. Average size-adjusted pattern credit across distinct openings rather than taking one best match for the clip. Allow recolouring and multiple candidate alignments within an opening.",
   "Scorer: the container must be MP4 or MOV (format_name) and the codec H.264, else 0 (v1.1 gave Matroska renamed .mp4 0.94); the timing component keeps v1.1's partial credit and its zero gate, on the decoded frame count with 30000/1001 read as 30 (25 fps 0.83, 118 frames 0.97, as in v1.1).",
-  "Scorer: retain per-frame measurements and crop coordinates, decoding selected frames again for artwork. Unreadable output, missing foreground and edge loss have separate diagnostics.",
+  "Scorer: retain per-frame measurements, crop coordinates and bounded-resolution grayscale tracking frames, decoding selected frames again for artwork. Unreadable output, missing foreground and edge loss have separate diagnostics.",
   "Verification runs in a separate container with its own copy of the artwork; v1.1 read the artwork from the agent's task folder, where overwriting it raised an uncut rectangle from 0.91 to 1.0.",
 ]
 
@@ -281,7 +281,7 @@ expect = { reward = 1 }
 # positive: wing perspective at 2 wing lengths: the largest frames are half folded (review R3; was 0) (v1.1: 0.993)
 [[calibration]]
 name = "valid_persp2"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, components.wing_flap = 1 }
 
 # positive: camera tilted toward the butterfly's back plus +/-4% depth (v1.1: 0.981)
 [[calibration]]
@@ -628,15 +628,15 @@ expect = { reward = 0.55 }
 name = "neg_enter_exit"
 expect = { reward = 0 }
 
-# negative: white background (v1.1: 0.363)
+# partial: white background (v1.1: 0.363)
 [[calibration]]
 name = "neg_white_bg"
-expect = { reward = 0 }
+expect = { reward = [0.89, 0.92], closures = 4, components.path = 1 }
 
-# negative: dark vertical gradient background: not plain (v1.1: 0.550)
+# partial: dark vertical gradient background, visible flight and folding (v1.1: 0.550)
 [[calibration]]
 name = "neg_gradient_bg"
-expect = { reward = 0 }
+expect = { reward = [0.89, 0.92], closures = 4, components.path = 1 }
 
 # negative: all frames black (v1.1: 0.000)
 [[calibration]]

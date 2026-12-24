@@ -35,6 +35,25 @@ def small_marker(span, squeezed):
     return image
 
 
+def structural_motion(mode, cycles=4, depth=.2):
+    """Geometric controls with independent tip pairs and no detectable abdomen."""
+    for phase in np.linspace(0, cycles*2*np.pi, 121):
+        span = (1+depth)/2 + (1-depth)/2*np.cos(phase)
+        squeezed = mode == 'squeeze' or (mode == 'one_rigid' and phase <= 2*np.pi)
+        image = small_marker(1 if mode in ('rotation', 'zoom') else span, squeezed)
+        if mode == 'missing':
+            image[18:25] = 0
+        if mode == 'one_side':
+            image[:, 50:] = small_marker(1, False)[:, 50:]
+        angle = 30*np.sin(phase/4) if mode in ('transformed', 'rotation') else 0.
+        zoom = .82+.12*np.sin(phase/7) if mode in ('transformed', 'zoom') else 1.
+        matrix = cv2.getRotationMatrix2D((50, 40), angle, zoom)
+        image = cv2.warpAffine(image, matrix, (100, 80))
+        if mode == 'transformed':
+            image = np.uint8(image*.65 + 48)
+        yield cv2.resize(image, (400, 320), interpolation=cv2.INTER_LINEAR)
+
+
 def motion(yaw=False, squeezed=False, half_ends=False):
     intervals = 5 if yaw else 4
     phase = np.linspace(0, intervals, intervals*30+1)
@@ -57,21 +76,80 @@ def motion(yaw=False, squeezed=False, half_ends=False):
 
 
 class Measurements(unittest.TestCase):
+    def test_folded_fragment_is_not_a_new_body_landmark(self):
+        detector = scorer.antenna_pose
+        frame = 0
+
+        def switched(crop, background, offset):
+            nonlocal frame
+            pose = detector(crop, background, offset)
+            span = .6+.4*np.cos(frame*8*np.pi/120)
+            frame += 1
+            if pose is not None and span < .8:
+                pose.thickness *= span
+                midpoint = pose.landmarks[:2].mean(axis=0)
+                pose.landmarks[:2] = midpoint + span*(pose.landmarks[:2]-midpoint)
+            return pose
+
+        with patch.object(scorer, '_frames', return_value=structural_motion('plain')):
+            with patch.object(scorer, 'antenna_pose', switched):
+                tracked = scorer.track(None, np.zeros(3))
+        old = scorer.flaps(tracked['spread'], 30, tracked['cov'], tracked['poses'], tracked['antennas'])
+        new = scorer.flaps(tracked['spread'], 30, tracked['cov'], tracked['poses'],
+                           tracked['antennas'], tracked['tip_tracks'])
+        self.assertFalse(old['closures'])
+        self.assertEqual(len(new['closures']), 4)
+
+    def test_tracked_structural_motion(self):
+        cases = [('plain', 4, .2, 4), ('transformed', 4, .2, 4),
+                 ('squeeze', 4, .2, 0), ('rotation', 4, .2, 0), ('zoom', 4, .2, 0),
+                 ('missing', 4, .2, 0), ('one_side', 4, .2, 0),
+                 ('one_rigid', 4, .2, 3),
+                 ('plain', 3, .2, 3), ('plain', 4, .65, 0)]
+        for mode, cycles, depth, expected in cases:
+            with self.subTest(mode=mode, cycles=cycles, depth=depth):
+                with patch.object(scorer, '_frames', return_value=structural_motion(mode, cycles, depth)):
+                    tracked = scorer.track(None, np.full(3, 48 if mode == 'transformed' else 0))
+                result = scorer.flaps(tracked['spread'], 30, tracked['cov'], tracked['poses'],
+                                      tracked['antennas'], tracked['tip_tracks'])
+                self.assertEqual(len(result['closures']), expected)
+                if expected:
+                    self.assertTrue(all(item.get('landmark') == 'tracked_tips' for item in result['articulation']
+                                        if item['status'] == 'relative_fold'))
+                    self.assertTrue(result['starts_open'] and result['ends_open'])
+
+    def test_linear_gradient_keeps_the_subject_visible(self):
+        y, x = np.mgrid[:120, :160]
+        for shade in (y // 2, x // 2, (x + y) // 4):
+            frame = np.repeat(shade[:, :, None], 3, axis=2).astype(np.uint8)
+            frame[40:80, 50:90] = 190
+            bg = np.median(frame[0:1], axis=(0, 1)) + (shade[-1, 0] / 2)
+            leveled = scorer.level_background(frame, bg)
+            self.assertLessEqual(np.ptp(leveled[:, 0]), 3)
+            self.assertLessEqual(np.ptp(leveled[0]), 3)
+            self.assertGreater(leveled[60, 70, 0], 130)
+            self.assertEqual(frame[60, 70, 0], 190)
+
     def test_background(self):
         for gray in (0, 64, 80, 84, 85, 255):
             frame = np.full((64, 96, 3), gray, np.uint8)
             with patch.object(scorer, '_frames', return_value=[frame]):
                 _, info = scorer.background(None)
+            info["plain_outside"] = 1.0
+            penalty = scorer.background_penalty(info)
             if gray <= 84:
-                scorer.check_background(info)
+                self.assertEqual(penalty, 0)
+            elif gray == 85:
+                self.assertTrue(0 < penalty < .001)
             else:
-                with self.assertRaises(scorer.Gate):
-                    scorer.check_background(info)
+                self.assertAlmostEqual(penalty, .10)
         frame = marker(1., 1.)
         frame[10:75, 10:-10] = 94
         with patch.object(scorer, '_frames', return_value=[frame]):
             bg, info = scorer.background(None)
-            scorer.check_background(info)
+            info["plain_outside"] = scorer.track(None, bg)["plain_outside"]
+            self.assertGreater(scorer.background_penalty(info), 0)
+            self.assertLessEqual(scorer.background_penalty(info), .1)
             self.assertLess(scorer.track(None, bg)['plain_outside'], scorer.BG_PLAIN_FRAC)
 
     def test_cycles_and_yaw(self):
