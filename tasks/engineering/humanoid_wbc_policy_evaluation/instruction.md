@@ -99,8 +99,9 @@ optional `evidence.notes` can clarify it but cannot replace it.
 - The final answer must include `policy_evaluation_report.json` and a
   `visual_demos/` directory.
 - It must validate against `/media/user/data/agenthle/engineering/humanoid_wbc_policy_evaluation/base/input/output_schema.json`,
-  and the summary's `successful`, `nearly_successful` and `failed` counts must equal the
-  number of evaluations with each verdict.
+  including nonnegative integer counts for each verdict in the summary. Summarize the
+  eight evaluations accurately. Grading uses the individual verdicts, so a counting
+  discrepancy is reported without changing the case scores.
 - Include all 8 case IDs exactly once.
 - Preserve the exact `case_id`, `motion`, `mjlab_task`, `motion_file`, and `checkpoint_file`
   values from `/media/user/data/agenthle/engineering/humanoid_wbc_policy_evaluation/base/input/policy_cases.json`.

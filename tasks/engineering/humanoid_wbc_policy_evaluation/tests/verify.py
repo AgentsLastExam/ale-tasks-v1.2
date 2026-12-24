@@ -9,8 +9,7 @@ videos are decoded by ffprobe in a subprocess; nothing the agent wrote is import
 Report gate (reward 0 for the whole report, as in v1.1): output/policy_evaluation_report.json
 must be a regular file holding UTF-8 JSON (NaN, Infinity and repeated keys are invalid) that
 validates against input/output_schema.json (this rebuild's, with evidence.measurements), lists
-the 8 case IDs of policy_cases.json exactly once each, and has summary counts equal to the
-number of evaluations with each verdict.
+the 8 case IDs of policy_cases.json exactly once each. Summary discrepancies are diagnostic.
 
 Each case is worth 1/8. It earns credit only when all of these hold, otherwise it earns 0:
 - its motion, mjlab_task, motion_file and checkpoint_file equal policy_cases.json's;
@@ -226,11 +225,6 @@ def read_report(schema: dict, cases: list[dict]) -> dict:
     expected = [c["case_id"] for c in cases]
     if sorted(ids) != sorted(expected):
         raise Rejected(f"evaluations must list each of the 8 case IDs exactly once, got {ids}"[:800])
-    counts = Counter(item["verdict"] for item in report["evaluations"])
-    for verdict in ("successful", "nearly_successful", "failed"):
-        if report["summary"][verdict] != counts[verdict]:
-            raise Rejected(f"summary.{verdict} is {report['summary'][verdict]}, but {counts[verdict]} "
-                           f"evaluations have that verdict")
     return report
 
 
@@ -508,6 +502,12 @@ def verify() -> dict:
         return {"reward": 0.0, "reason": str(exc)}
 
     items = {item["case_id"]: item for item in report["evaluations"]}
+    counts = Counter(item["verdict"] for item in items.values())
+    discrepancies = {
+        key: {"reported": report["summary"][key], "observed": counts[key]}
+        for key in ("successful", "nearly_successful", "failed")
+        if report["summary"][key] != counts[key]
+    }
     meta = {c["case_id"]: c for c in cases}
     per_case = {cid: {"reasons": []} for cid in by_id}
     for cid, item in items.items():
@@ -622,6 +622,7 @@ def verify() -> dict:
         entry["score"] = score
         total += score / len(per_case)
     return {"reward": min(1.0, max(0.0, total)), "credited_cases": len(credited),
+            "summary_discrepancies": discrepancies,
             "cases": per_case, "by_reference_verdict": coverage, "timing": timing}
 
 
