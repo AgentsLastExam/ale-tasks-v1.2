@@ -10,6 +10,7 @@ from unittest.mock import patch
 import replay
 import scoring
 import verify
+from test_condition_claims import ConditionClaims
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'solution'))
@@ -88,6 +89,30 @@ class Regression(unittest.TestCase):
             raw = sum(verify.WEIGHTS.values()) - verify.WEIGHTS[section] / total
             self.assertLess(raw, 1)
             self.assertEqual(round(raw, 2), 1)
+
+    def test_condition_map_partial_credit(self):
+        baseline = compliance(self.binding, self.mods, self.rules)
+        elements = self.mods['modifications']['modification_2']['elements']
+        gateway = elements['gateway']
+        conditional = [(flow, condition) for flow, _, condition in self.model.outgoing(gateway) if condition]
+        elements['conditional_flows'] = [flow for flow, _ in conditional]
+        elements['conditions'] = [condition for _, condition in conditional]
+        self.assertEqual(compliance(self.binding, self.mods, self.rules), baseline)
+        elements['conditions'].append('${unrecorded_status == true}')
+        changed = compliance(self.binding, self.mods, self.rules)
+        self.assertEqual(changed['passed'], baseline['passed'] - 1)
+        self.assertFalse(changed['modifications']['modification_2'])
+        for key in baseline['modifications'].keys() - {'modification_2'}:
+            self.assertEqual(changed['modifications'][key], baseline['modifications'][key])
+        self.assertEqual(changed['rules'], baseline['rules'])
+        for key in ('check_30_rule17_structural_match', 'check_32_cost_thresholds_consistent',
+                    'check_33_rationale_on_overrides'):
+            self.assertEqual(changed[key], baseline[key])
+        weights = verify.WEIGHTS
+        totals = [sum(weight * (result['score'] if section == 'C_compliance' else 1)
+                      for section, weight in weights.items()) for result in (baseline, changed)]
+        self.assertAlmostEqual(totals[0] - totals[1], weights['C_compliance'] / baseline['total'])
+        self.assertEqual(round(totals[0], 2), round(totals[1], 2))
 
     def test_anchors_and_inspection(self):
         self.assertTrue(scoring.original_forms(self.model))

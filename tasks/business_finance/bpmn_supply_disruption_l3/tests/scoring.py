@@ -1248,13 +1248,39 @@ def expression_key(text):
                   lambda match: match[3] + reversed_ops[match[2]] + match[1], body)
 
 
+def claimed_conditions(model, entry, direct, scope):
+    """Conditions on cited edges, or on the cited gateway when only context/default
+    edges are given. Explicit flow claims remain bound to their cited edges."""
+    conditions = {flow: condition for flow, (source, _, condition) in model.flows.items()
+                  if condition and source in model.elements
+                  and model.elements[source].get('default') != flow}
+    local_flows = direct & model.flows.keys()
+    conditional_flows = local_flows & conditions.keys()
+    gateways = {node for node in direct if model.is_decision(node)}
+    explicit_flows = {identity for key, value in entry.items()
+                      if re.sub('ids?$', '', var_key(key)) in ('flow', 'flows', 'sequenceflow', 'sequenceflows')
+                      for _, identity in _cited(value, key)} & local_flows
+    if explicit_flows:
+        selected = explicit_flows
+    elif conditional_flows:
+        selected = conditional_flows
+    elif gateways:
+        selected = {flow for flow, (source, _, _) in model.flows.items() if source in gateways}
+    elif local_flows:
+        selected = local_flows
+    else:
+        selected = {flow for flow, (source, _, _) in model.flows.items() if source in scope or flow in scope}
+    return [conditions[flow] for flow in selected if flow in conditions]
+
+
 def claim_matches(model, entry, scope):
     if isinstance(entry, list):
         return all(claim_matches(model, item, scope) for item in entry)
     if not isinstance(entry, dict):
         return True
-    direct = {identity for key, value in entry.items() if isinstance(value, str)
-              for _, identity in _cited(value, key)}
+    direct = {identity for key, value in entry.items()
+              for item in (value if isinstance(value, list) else [value]) if isinstance(item, str)
+              for _, identity in _cited(item, key)}
     scope = scope | direct
     source = entry.get('producer', entry.get('source'))
     target = entry.get('consumer', entry.get('target'))
@@ -1306,9 +1332,7 @@ def claim_matches(model, entry, scope):
                     return False
             if kind in ('condition', 'conditions', 'conditionexpression', 'conditionexpressions') and (
                     text.startswith(('${', '#{')) or re.match(r'^\w+\s*[<>=!]', text)):
-                local_flows = direct & model.flows.keys()
-                expressions = [cond for flow, (src, _, cond) in model.flows.items() if cond and (
-                    flow in local_flows if local_flows else src in scope or flow in scope)]
+                expressions = claimed_conditions(model, entry, direct, scope)
                 candidates = {expression_key(cond) for cond in expressions}
                 if not text.startswith(('${', '#{')):
                     candidates |= {part for cond in candidates for part in cond.split('&&')}
