@@ -19,10 +19,7 @@ GT = Path("assets/gt/137_gt.h5")
 if not OUTPUT.is_file():
     write({"reward": 0.0, "error": "missing output/137.h5"})
 else:
-    try:
-        errors = contract.check(SOURCE, OUTPUT)
-    except OSError as exc:
-        errors = [f"unreadable: {exc}"]
+    errors = contract.check(SOURCE, OUTPUT)
     if errors:
         write({"reward": 0.0, "contract_errors": errors})
     else:
