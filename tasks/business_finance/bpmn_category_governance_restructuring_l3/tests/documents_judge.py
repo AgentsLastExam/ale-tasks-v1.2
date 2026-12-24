@@ -11,8 +11,8 @@ The Judge is lenient: it marks an entry a placeholder only when it carries no sp
 content, never because it is terse, debatable or wrong, and it does not judge the design.
 One call per document lists its required entries (each cut to MAX_ENTRY_CHARS) and returns,
 per entry, whether it is specific. A document fails when PLACEHOLDER_SHARE or more of its
-entries are placeholders. evaluate_L3 asks only when every other check passes, since the
-score is all or nothing. A Judge that fails or answers outside its schema raises, so
+entries are placeholders. evaluate_L3 asks when all critical checks pass, including when
+localized annotation deductions remain. A Judge that fails or answers outside its schema raises, so
 verification errors; it never scores 0.
 """
 
