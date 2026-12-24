@@ -2,6 +2,7 @@
 
 import csv
 import json
+from itertools import permutations
 import os
 from pathlib import Path
 import shutil
@@ -178,6 +179,52 @@ class ScoringTests(unittest.TestCase):
             with self.subTest(formula=formula):
                 self.log.write_text(LOG.replace("R3 - R12 - R16", formula))
                 self.assertEqual(self.check(score_expected)["failed_checks"], [] if score_expected else ["audit"])
+
+    def test_statement_legend_and_operations(self):
+        for note, expected in (
+            ("(starting with R3 excluding R12 and R16)", 1),
+            ("(R3 not excluded; R16 is excluded from R3)", 1),
+            ("(worksheet legend; R3 operating subtotal; R12 sales excluded; R16 premiums excluded)", 1),
+            ("(R3 = 营业收入; R12 = debt disposals; R16 = insurance). R17-R22 are expenses.", 1),
+            (", see R3 for operating income and R12/R16 for the adjustments", 1),
+            ("(R3 operating subtotal excluded; R12 sales; R16 insurance)", 0),
+            ("(worksheet legend; include fees + R7)", 0),
+            ("(worksheet legend; adjustment -R7)", 0),
+            ("(worksheet legend; GI rows: R4 + R11)", 0),
+        ):
+            with self.subTest(note=note):
+                self.log.write_text(LOG.replace("R3 - R12 - R16", "R3 - R12 - R16 " + note))
+                self.assertEqual(self.check(expected)["failed_checks"], [] if expected else ["audit"])
+
+    def test_independent_annual_equations(self):
+        # The total may appear first, last, or between two independent derivations.
+        adjusted = "3,149,000,000 - (-18,000,000) - 47,000,000"
+        components = "2690000000 + 438000000 + 26000000 - 12000000 - 22000000"
+        total = "3120000000"
+        for a, b, c in permutations((adjusted, components, total)):
+            for expr in (f"{a} = {b} = {c}", f"{a} = {b} (= {c})", f"{a} = {b}\n(= {c})"):
+                with self.subTest(expr=expr):
+                    log = LOG.replace("2022: " + total, "FY2022: " + expr)
+                    self.log.write_text(log)
+                    self.check(1)
+                    # Neither the correct result nor another correct bridge can mask an error.
+                    for claim, wrong in (("18,000,000", "19,000,000"), ("26000000", "2600000"),
+                                         (total, "3000000000"), (total, "NaN")):
+                        self.log.write_text(log.replace(claim, wrong, 1))
+                        self.assertEqual(self.check(0)["failed_checks"], ["audit"])
+
+    def test_worked_amounts_without_row_list(self):
+        log = LOG.replace("GI rows: R3 - R12 - R16\n", "")
+        for year, expr in (
+            ("2021", "2955000000 - 64000000 - 41000000"),
+            ("2022", "3149000000 - (-18000000) - 47000000"),
+            ("2023", "104000000 - 520000000 - 40000000"),
+        ):
+            log = log.replace(year + ": ", year + " subtotal: " + expr + " = ")
+        self.log.write_text(log)
+        self.check(1)
+        self.log.write_text(log.replace("520000000", "52000000"))
+        self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
     def test_positive_income_formula(self):
         for expression, score_expected in (

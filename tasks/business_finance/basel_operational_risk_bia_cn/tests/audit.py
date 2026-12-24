@@ -25,7 +25,8 @@ COMPONENTS = (4, 7, 11, 13, 14)
 ADJUSTED = (3, -12, -16)
 NUMBER = re.compile(r"(?<![\w.])(?:[-+]\s*)?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?%?")
 YEAR_LINE = re.compile(
-    r"^(?:(?:signed )?(?:gi|gross income)\s*)?(?:fy\s*)?(202[123])\b\s*(?=[(:=|+\d-]|$)(.*)"
+    r"^(?:(?:signed )?(?:gi|gross income)\s*)?(?:fy\s*)?(202[123])\b\s*"
+    r"(?:(?:components?|subtotal|gross income|gi)\b\s*)?(?=[(:=|+\d-]|$)(.*)"
 )
 FIELDS = {
     "positive_gi_sum_cny": r"(?:positive\b.*?(?:sum|numerator)|numerator)\b",
@@ -56,14 +57,30 @@ ROW_CAPTION = re.compile(
     r"(?:gross income|gi)\s*[:=]\s*"
 )
 ROW_LABEL = re.compile(r"\(\s*([^\W\d_][^()]*)\)\s*")
-EXCLUDED_ROW = re.compile(r"\br(\d{1,2})\s+(?:is\s+)?excluded\b")
+ROW_REFERENCE = re.compile(r"\br\s*(\d{1,2})\b")
 
 
 def descriptive(text):
-    """A label can explain a term, never add another row or operator."""
-    return not (ROW_HEADER.search(text) or re.search(
-        r"\br\s*\d+\b|[+*=×÷]|[-/]\s*\d|\b(?:plus|minus|add|subtract)\b", text
-    ))
+    """Row numbers may be cited in a legend. An operator before one extends the formula."""
+    # A hyphenated range in prose (R17-R22) is a reference, not a subtraction.
+    text = re.sub(r"\br\d+[-/]r\d+\b", "", text)
+    return bool(re.search(r"[^\W\d_]", ROW_REFERENCE.sub("", text))) and not (
+        ROW_HEADER.search(text) or re.search(
+            r"[+*×÷]|[-/]\s*(?:r\s*)?\d|=\s*[-+]?(?:r\s*)?\d|\b(?:plus|minus|add|subtract)\b", text
+        )
+    )
+
+
+def row_exclusions(note):
+    """Associate explicit exclusions with the row(s) described by that clause."""
+    for clause in re.split(r"[;,]|\.\s+", note):
+        if match := re.search(r"\bexclud(?:e|ed|es|ing)\b", clause):
+            before, after = clause[:match.start()], clause[match.end():]
+            if re.search(r"\bnot\s*$", before):
+                continue
+            # "R3 excludes R12" and "R12 is excluded from R3" name the same deduction.
+            refs = ROW_REFERENCE.findall(before) if match[0] == "excluded" else []
+            yield from map(int, refs or ROW_REFERENCE.findall(after))
 
 
 def valid_rows(formula, expected):
@@ -87,8 +104,8 @@ def valid_rows(formula, expected):
         rows.append((-1 if sign == "-" else 1) * int(number))
         remaining = remaining[term.end():].lstrip()
         if label := ROW_LABEL.match(remaining):
-            excluded_rows.update(map(int, EXCLUDED_ROW.findall(label[1])))
-            if not descriptive(EXCLUDED_ROW.sub("", label[1])):
+            excluded_rows.update(row_exclusions(label[1]))
+            if not descriptive(label[1]):
                 return False
             remaining = remaining[label.end():]
     if len(rows) < 2 or excluded_rows.intersection(rows):
@@ -108,9 +125,9 @@ def valid_rows(formula, expected):
             note = ROW_LABEL.sub("", excluded[1])
             if re.search(r"[+*=×÷()-]|\b(?:add|plus|minus|subtract)\b", note):
                 return False
-            if any(int(row) in rows for row in re.findall(r"\br\s*(\d{1,2})\b", note)):
+            if any(int(row) in rows for row in ROW_REFERENCE.findall(note)):
                 return False
-        elif not descriptive(re.sub(r"\br\d+-r\d+\b", "", prose)):
+        elif not descriptive(prose) or set(row_exclusions(prose)).intersection(rows):
             return False
     return all(abs(row) in STATEMENT_MILLIONS for row in rows) and all(
         sum(statement_values(rows, year)) == expected[year] for year in YEARS
@@ -152,40 +169,37 @@ def allocation_rules(text):
 
 
 def bridge_terms(line):
-    if "(exclude" in line:
-        return []
-    line = re.sub(r"\([^()]*=\s*([-+\d,.]+)\)", r" \1 ", line)
+    line = re.sub(r"\(exclude[^()=]*\)", "", line)
     line = re.sub(r"(?<=[\d)])\s+-\s+[a-z][a-z -]*?\(?(-?\d[\d,]*)\)?",
                   lambda match: " " + str(-float(match[1].replace(",", ""))), line)
-    line = re.sub(r"-\s*\(\s*(-?[\d,.]+)\s*\)",
+    line = re.sub(r"-\s*\(\s*(-?[\d,.]+(?:e[-+]?\d+)?)\s*\)",
                   lambda match: " " + (match[1][1:] if match[1].startswith("-") else "-" + match[1]), line)
     line = re.sub(r"-\s*-\s*(?=\d)", "+", line)
     return list(amounts(line))
 
 
 def annual_record(lines, index, year, body):
-    """Read a year/result line or a block of components ending with '= ...'."""
-    terms = []
-    for offset in range(index, len(lines)):
-        line = body if offset == index else lines[offset]
-        if offset > index and (not line or YEAR_LINE.match(line) or
-                               any(re.match(pattern, line.replace("_", " ")) for pattern in FIELDS.values())):
+    """Keep each equality operand separate, including parenthesized cross-checks.
+
+    A signed figure can occur on either side or between two calculations.
+    Only join lines within this annual record, before splitting its equations.
+    """
+    parts = [body.strip().lstrip(":= ")]
+    for offset in range(index + 1, len(lines)):
+        line = lines[offset]
+        if not line or YEAR_LINE.match(line) or any(
+            re.match(pattern, line.replace("_", " ")) for pattern in FIELDS.values()
+        ):
             break
-        if "=" in line:
-            left, right = line.rsplit("=", 1)
-            terms.extend(bridge_terms(left))
-            right = re.sub(rf"(?:fy\s*)?{year}\b", "", right)
-            values = list(amounts(right))
-            if values and (terms or offset != index or len(values) > 1):
-                return values[-1], terms + values[:-1]
-        else:
-            values = bridge_terms(line)
-        if offset == index and len(values) == 1 and not terms:
-            continuation = lines[index + 1] if index + 1 < len(lines) else ""
-            if not continuation.startswith(("+", "-", "=")):
-                return values[0], []
-        terms.extend(values)
-    return None, []
+        if not re.match(r"\(?\s*[+=-]", line):
+            if "=" in parts[-1] or len(bridge_terms(parts[-1])) == 1:
+                break
+        parts.append(line)
+    text = " ".join(parts)
+    # Parenthetical label/value pairs name components, not whole-year equalities.
+    text = re.sub(r"(^|[+-])\s*\([^()=]*[a-z][^()=]*=\s*([-+\d,.]+)\)", r"\1 (\2) ", text)
+    text = re.sub(rf"\b(?:fy\s*)?{year}\b", "", text)
+    return [bridge_terms(side) for side in text.split("=")]
 
 
 def statement_bridge(terms, year):
@@ -334,13 +348,16 @@ def check_audit(text, expected, stated):
                 if len(values) != 1 or not matches(values[0], max(targets[year], 0), year):
                     errors.append(f"inconsistent contribution for {year}")
                 body = body.replace(contribution[0], "")
-            result, terms = annual_record(lines, index, year, body)
-            if result is not None:
-                records[year].append(result)
-                if terms and abs(sum(terms) - targets[year]) > 100:
-                    errors.append(f"inconsistent statement terms for {year}")
-                if statement_bridge(terms, year):
-                    bridged.add(year)
+            if re.search(r"\b(?:nan|inf(?:inity)?)\b", body):
+                errors.append(f"invalid log result: {year}")
+            for terms in annual_record(lines, index, year, body):
+                if len(terms) == 1:
+                    records[year].append(terms[0])
+                elif terms:
+                    if not matches(sum(terms), targets[year], year):
+                        errors.append(f"inconsistent statement terms for {year}")
+                    if statement_bridge(terms, year):
+                        bridged.add(year)
         else:
             summary_record(line, records, targets, errors)
 
