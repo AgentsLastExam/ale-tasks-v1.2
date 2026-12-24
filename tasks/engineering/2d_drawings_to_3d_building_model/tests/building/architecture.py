@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from north_facade import _north_depth
+from tower_geometry import tower_outline
 
 
 FOOTPRINT = np.array([
@@ -149,12 +150,8 @@ def circulation(triangles, low, high):
 
 def tower_bounds(triangles):
     """Estimate the typical storey footprint without cap, parapet or local projections."""
-    bounds = []
-    for level in (25.5, 27.5, 30.5):
-        cut = sections(triangles, level).reshape(-1, 2)
-        if len(cut):
-            bounds.append([cut.min(axis=0), cut.max(axis=0)])
-    return np.median(bounds, axis=0) if bounds else np.zeros((2, 2))
+    hull = tower_outline(triangles * 1000) / 1000
+    return np.array([hull.min(axis=0), hull.max(axis=0)]) if len(hull) >= 3 else np.zeros((2, 2))
 
 
 def main_plate_spans(roof):
