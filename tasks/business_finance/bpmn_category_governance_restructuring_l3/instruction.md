@@ -41,7 +41,7 @@ Redesign Z Global's Maternal & Baby category governance workflow in Flowable BPM
 You may also write `/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/output/deployment_log.json` as an optional diagnostic artifact.
 
 ## Validation Expectations
-Your output must satisfy the structural topology, scenario, compliance, anti-gaming, data-flow, role-coupling, and design-decision requirements described in `task_prompt.md`. The score is all or nothing.
+Your output must satisfy the structural topology, scenario, compliance, anti-gaming, data-flow, role-coupling, and design-decision requirements described in `task_prompt.md`. Invalid workflows, unauthorized roles, incomplete or contradictory evidence, and failed runtime checks score zero. Full credit requires every check to pass. The only proportional deductions are for localized missing task documentation and missing rule-priority labels: each missing item costs 0.01, capped at 0.05 per category. If at least a quarter of a category is missing, the submission scores zero. All substantive document checks remain mandatory.
 
 An LLM Judge also reads the first 4,000 characters of each entry in `design_decisions.md`, `business_rules_compliance.json` and `structural_changes.json` and fails a document when a quarter or more of its entries are placeholders or boilerplate: design decisions must state the concrete choice made and concrete alternatives not chosen, rule entries must say how the cited elements enforce the rule, and modification entries must identify what changed (`task_prompt.md`, Compliance Artifact Rigor). Terse or debatable content passes; the Judge does not assess whether the design is right.
 
@@ -62,6 +62,7 @@ The evaluated integration includes a controller providing the visit number and t
 
 ## Coordination and Artifact Contract
 - Merchant readiness and campaign cadence may be separate user tasks or one coordination user task explicitly describing both responsibilities. Execution, coordination, and key decision must still belong to three distinct roles.
+- Identify coordination duties on the tasks that actually perform them before the unified decision, by their names, IDs, outputs or documentation. Cross-references in drafting, decision, peer-review or closeout tasks do not make those tasks the coordinators. Renaming a coordination task or combining the two duties does not change its authorization requirements.
 - The a50 no-shadow-task rule also permits required domain work: ad-ratio, A/B-test, free-trial, new-merchant, review-based-promotion, merchant-readiness, campaign-cadence, and merchant-admission tasks. These tasks need not use the scenario manifest's task IDs. Their names, IDs, or documentation must identify the responsibility; spaces, hyphens, and underscores are equivalent separators. Other user tasks must be required IDs or covered by the supplied scenario manifest.
 - The 18 design-decision sections may use the documented `chosen_approach`, `rejected_alternatives`, `rationale`, and `trade-off` labels or their spaced Markdown equivalents. Each still requires a nonempty choice, two distinct rejected alternatives, a valid rule citation in the rationale, and a nonempty trade-off; the choice and the alternatives must be concrete designs, not placeholders.
 

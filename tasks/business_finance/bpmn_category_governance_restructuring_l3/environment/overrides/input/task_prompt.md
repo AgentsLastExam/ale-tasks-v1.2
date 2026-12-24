@@ -60,6 +60,12 @@ tasks or one coordination user task explicitly describing both responsibilities.
 Execution, coordination, and key decision must still belong to three distinct
 roles. A particular reference design's task count is not mandatory.
 
+Coordination duties belong to the tasks that perform merchant readiness and
+campaign cadence before the unified decision. Names, IDs, writable outputs or
+documentation may identify those duties. Mentioning another task's responsibility
+does not transfer it, and post-execution closeout does not replace pre-decision
+coordination. The actual owners must satisfy the assignment matrix.
+
 Use the assignment matrix and separation constraints together. Assign tasks to the
 role variables in the hierarchy, not the shared REST test account. The verifier
 uses distinct test identities and checks active assignments.
@@ -69,6 +75,8 @@ Boolean indicators for the joint-plan dimensions used, availability, crisis, del
 reassessment, latch, execution feedback and logistics capacity; string or enum
 for each decision and escalation tier; string for rationale. Use the scenario key
 or a matching ID or binding (case, separators and input/output prefixes may vary).
+For enum outputs, each `flowable:value` ID is the value submitted and read by
+the workflow; its `name` is a display label, not an alternative variable value.
 A gateway reading an output must use its actual written variable, not a different
 name seeded only for replay. Manifest values can satisfy general variable closure,
 but cannot replace these task interfaces. The six plan indicators represent six
@@ -150,6 +158,13 @@ integrity constraints. Your redesign must satisfy all of them:
     event, so every run that reaches `main_end` has notified logistics.
 
 ## Compliance Artifact Rigor
+
+All artifacts, rule explanations, binding evidence, design choices and alternatives
+remain required. Localized missing BPMN task documentation or rule-priority labels
+cost 0.01 per missing item, up to 0.05 for each category, rather than erasing credit
+for an otherwise valid workflow. Missing at least one quarter of either category,
+or failing any other workflow, evidence or document check, scores zero. Full credit
+requires both categories to be complete. The placeholder threshold below is unchanged.
 
 `structural_changes.json` and `business_rules_compliance.json` are cross-
 validated structurally:

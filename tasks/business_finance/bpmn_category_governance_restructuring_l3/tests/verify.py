@@ -15,8 +15,8 @@ runs. The scenario manifest is this directory's copy (assets/test_scenarios_L3.j
    Public Booleans must agree; an explicit untested row never replaces an independent check.
 4. evaluate_L3.evaluate runs the structural, compliance, anti-gaming and fingerprint checks
    with that replay as Section B. When they all pass, the LLM Judge reads the three documents
-   and fails placeholder content (c13, tests/documents_judge.py). The reward is 1 when every
-   section passes, else 0.
+   and fails placeholder content (c13, tests/documents_judge.py). Critical failures score
+   zero; only localized task-documentation and rule-priority omissions receive deductions.
 
 A candidate the replay cannot run scores 0; a Flowable that does not answer, or a Judge that
 fails or answers outside its schema, fails verification instead.
@@ -229,9 +229,9 @@ def verify() -> dict[str, Any]:
         )
         with redirect_stdout(io.StringIO()):
             report = evaluate_L3.evaluate(args)
-        passed = bool(report.get("overall_pass"))
         return {
-            "reward": 1.0 if passed else 0.0,
+            "reward": report["reward"],
+            "grading": report.get("grading"),
             "sections": report.get("sections_summary"),
             "failed_checks": failed_checks(report),
             "discovered_nodes": report["sections"].get("A_structural", {}).get("details", {}).get("discovered_nodes"),
