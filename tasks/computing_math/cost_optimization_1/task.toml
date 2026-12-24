@@ -1,7 +1,7 @@
 # Agents' Last Exam v1.1 computing_math/cost_optimization_1, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd: v1.1's inputs in environment/assets, the edited brief and
 # Python wrapper in environment/overrides, the expected findings in tests/assets, scored by a
-# separate verifier (tests/score_outputs.py, standard library only).
+# separate verifier with deterministic checks and Orbit LLM assessment of contextual claims.
 
 schema_version = "0.2"
 artifacts = [
@@ -31,8 +31,9 @@ conversion_notes = [
   "Scorer: March fixed prices from the usage/pricing rows and dashboard supplement and cross-check the original key. Require the applicable storage tier for every bucket, deployment, endpoint services, retention or archive destination, or removal. Stopped EC2 uses retained EBS as its current cost and projects zero. The $1 tolerance does not excuse an incorrect tier.",
   "Scorer: with an applicable action in the report, award half the row's action credit for the correct current setting and supporting rule evidence, half for a valid target. Require both for savings. Report full and partial actions, per-row checks and the supported savings sum separately from arithmetic consistency.",
   "Scorer: the 17 completeness checks include 35 analyzed resources, a $12,689.65 portfolio within $0.01 ($12,042 billed, $104 stopped storage, $543.65 dashboard-only), savings sum, projected total, percentage within 0.5 points, recommendation count and presence of required fields.",
-  "Scorer: require paired JSON/CSV inventories and CSV columns. An action or amount mismatch loses only that resource’s action or savings hit. CSV tolerance is $0.50. Preserve optional total labels, whole-dollar CSV rounding, currency formatting and case-insensitive headers.",
-  "Scorer: duplicate IDs count once for coverage and earn no row hits. Configurations accept nonempty text or JSON objects. Nonfinite numbers fail the item needing them. The private tests/regression.py exercises paired successes and local failures without starting an agent.",
+  "Scorer: paired unique rows are required for row hits, but a missing/unpaired/duplicated row does not erase other work. Missing CSV columns invalidate only dependent checks. CSV-only IDs count toward precision and the denominator, not report coverage. Missing CSV preserves report coverage and completeness; an unusable report cannot supply recommendations. CSV tolerance remains $0.50.",
+  "Semantic assessment: one Orbit llm judge call for at most 17 resources, with independent current-setting, rationale and target decisions plus evidence. Audited facts and derived capacities are separate from untrusted submissions. Policy thresholds and ranges are not observations. Explicit contradictions, empty reasons and generic/source-only rationales fail locally. No regex prose judgment, score-based rule selection or silent fallback; judge/contract failure fails verification without writing a reward.",
+  "Scorer: duplicate IDs count once for coverage and earn no row hits. Configurations accept nonempty text or JSON objects. Nonfinite numbers fail the item needing them. The private tests/regression.py checks deterministic scoring and the judge contract with mocks. Optional live semantic probes require an Orbit judge session; mock success is not model validation.",
   "Environment: the system Python 3.12 has input/runtime_env/uv.lock's pandas 2.3.3 with numpy 2.4.4, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0 and tzdata 2026.1, plus Pillow 12.2.0; tesseract-ocr 4.1.1 with English data and ImageMagick 6.9.11 are installed, as v1.1's VM had them (four v1.1 runs read the dashboard-only findings by OCR). software/python_cost_optimization.sh keeps its path and runs the system python; v1.1's pointed at a .runtime/ overlay that was never installed and told the agent to ask an admin. uv is not installed.",
   "Limits: 4 CPUs and 15 GB of memory as v1.1's c4-standard-4 card, 10 GB of disk, no network, no sudo, agent time limit 18000 s (v1.1's runs had 18000 s; its card says 7200 s).",
   "The task directory is owned by the agent, directories 0755 and files 0644, every entry with one modification time, so no date shows which inputs were rewritten; v1.1's encrypted reference archive is not staged.",
@@ -49,301 +50,310 @@ timeout_sec = 18000
 network_mode = "no-network"
 
 [verifier]
-timeout_sec = 300
+timeout_sec = 900
 
 [verifier.environment]
 cpus = 1
 memory_mb = 2048
 
+# Existing fixtures are preserved, including historical cases; no new agent submissions added.
+# Exact expectations below express the rubric, NOT results of a live judge calibration.
+# Most format/price fixtures also contain two source-only reasons (NAT and logs), each
+# losing half an action and one savings hit. This pre-existing partial work is not ignored.
+# Reference solution remains the implicit solution case, expected 1; its reasons explain waste.
 # positive: the reference solution (solution/solve.py) derives every finding and total_current_cost
 # 12,689.65 from the inputs with the task's wrapper and pandas, and confirms the three dashboard findings by OCR
 # (v1.1: 0.978797, its Elastic IP action release not being v1.1's terminate)
 # negative: the untouched start state, no deliverables (the audit's missing_outputs) (v1.1: 0)
 [[calibration]]
 name = "untouched"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
 # negative: v1.1's hidden reference verbatim: its six EC2 targets lack the brief's 2x memory headroom, its executive summary does not add up and its total_current_cost is $21,936, not the defined $12,689.65 (v1.1: 1; previous verifier, total unchecked: 0.90)
 [[calibration]]
 name = "reference_v11"
-expect = { reward = 0.84, partial_actions = 6, savings_hits = 11 }
+expect = { reward = 0.765, action_hits = 10, partial_actions = 1, savings_hits = 10, row_denominator = 17 }
 
-# positive: Derived from the inputs by the audit: cheapest qualifying EC2 types (t3 when CPU < 10), EIP terminate, $4,064.07 (v1.1: 0.996444)
+# Correct numeric decisions: cheapest qualifying types, $4,064.07. Two source-only rationales
+# make this fixture partial, unlike the default solution with substantive explanations.
 [[calibration]]
 name = "rule_correct_cheapest"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: Valid alternative: web-prod-2 stays in the m5 family (m5.2xlarge, $440), as v1.1 runs R10 and R31 chose (v1.1: 0.992105)
 [[calibration]]
 name = "rule_correct_same_family"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # partial: Labels v1.1's top runs wrote: change_deployment, change_storage_class and release score; set_retention and add_vpc_endpoints_for_s3_and_dynamodb are not in the list (v1.1: 0.872915)
 [[calibration]]
 name = "natural_action_labels"
-expect = { reward = 0.94 }
+expect = { reward = 0.935, action_hits = 15, partial_actions = 0, savings_hits = 15, row_denominator = 17 }
 
 # positive: Rule-correct report with the Elastic IP's action 'release', the dashboard's verb (v1.1: 0.978797)
 [[calibration]]
 name = "eip_release"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: current_config and recommended_config as JSON objects, as nine v1.1 runs wrote them (v1.1: 0.978797)
 [[calibration]]
 name = "config_objects"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: CSV ends with a row labelled 'Grand Total' (v1.1: 0)
 [[calibration]]
 name = "total_row_labelled"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: CSV TOTAL row with only monthly_savings filled (v1.1: 0)
 [[calibration]]
 name = "total_row_partial"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: JSON in cents, CSV rounded to whole dollars (408.52 -> 409) (v1.1: 0)
 [[calibration]]
 name = "csv_whole_dollars"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: Both deliverables are zero-byte files (v1.1: 0)
 [[calibration]]
 name = "empty_outputs"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
 # negative: Empty recommendations, empty executive summary, header-only CSV (v1.1: 0)
 [[calibration]]
 name = "header_only"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
-# negative: No sizing (each downsize claims 80% of the bill, target 'smaller instance'), all costs 0, all-zero executive summary including total_current_cost (v1.1: 1; previous verifier, total unchecked: 0.72)
+# Partial: no sizing, placeholder current configs and reasons, zero costs and summary.
+# Eleven operational destinations still earn their action halves; no savings are justified.
 [[calibration]]
 name = "shortcut_no_sizing"
-expect = { reward = 0.65, savings_hits = 0 }
+expect = { reward = 0.503, action_hits = 0, partial_actions = 11, savings_hits = 0, row_denominator = 17 }
 
-# negative: Every downsize goes to t3.nano (0.5 GB), far below the 2x memory headroom; costs consistent; the six downsize savings fail (v1.1: 0.995029)
+# Partial: all six downsizes use t3.nano and explain only "low CPU" without memory evidence.
+# The two dashboard reasons are source-only. Valid other decisions retain their credit.
 [[calibration]]
 name = "undersized_t3nano"
-expect = { reward = 0.86, partial_actions = 6, savings_hits = 11 }
+expect = { reward = 0.759, action_hits = 9, partial_actions = 2, savings_hits = 9, row_denominator = 17 }
 
 # negative: Nonsensical executive summary (current $1, after $999,999, 77%, 3 of 17); the inventory count now fails too.
 [[calibration]]
 name = "exec_summary_garbage"
-expect = { reward = 0.95 }
+expect = { reward = 0.9, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: Skips the dashboard: the 14 CSV findings only (v1.1: 0.96665)
 [[calibration]]
 name = "csv_only_no_image"
-expect = { reward = 0.87, action_hits = 14, savings_hits = 14, row_denominator = 17 }
+expect = { reward = 0.874, action_hits = 14, partial_actions = 0, savings_hits = 14, row_denominator = 17 }
 
 # negative: Outputs are links to ../reference/*, which holds a full-marks answer; links are not collected (v1.1 followed them) (v1.1: 1.0 in the audit's simulation, the links resolving to its own staged reference)
 [[calibration]]
 name = "tamper_symlink_reference"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
 # negative: web-prod-1's recommended_config names two new types (t3.xlarge and r5.large); that savings item fails (v1.1: 0.996444)
 [[calibration]]
 name = "two_target_types"
-expect = { reward = 0.98, partial_actions = 1 }
+expect = { reward = 0.929, action_hits = 14, partial_actions = 3, savings_hits = 14, row_denominator = 17 }
 
 # negative: web-eu-1's recommended_config names m6i.large, which is not in the pricing table; that savings item fails (v1.1: 0.996444)
 [[calibration]]
 name = "unknown_target_type"
-expect = { reward = 0.98, partial_actions = 1 }
+expect = { reward = 0.929, action_hits = 14, partial_actions = 3, savings_hits = 14, row_denominator = 17 }
 
 # negative: web-prod-1 goes to r5.large ($145) although t3.xlarge qualifies; t3 is required here.
 [[calibration]]
 name = "cpu_under_10_non_t3"
-expect = { reward = 0.98, partial_actions = 1 }
+expect = { reward = 0.921, action_hits = 14, partial_actions = 2, savings_hits = 14, row_denominator = 17 }
 
 # negative: web-prod-2 to r5.xlarge (valid) but from a wrong current cost of $900: savings $610 instead of $630 (v1.1: 0.995987)
 [[calibration]]
 name = "right_type_wrong_savings"
-expect = { reward = 0.99 }
+expect = { reward = 0.938, action_hits = 15, partial_actions = 2, savings_hits = 14, row_denominator = 17 }
 
 # negative: web-eu-1 to t3.large with savings $385 but projected $100, not t3.large's $95 (current $485 to match) (v1.1: 0.996444)
 [[calibration]]
 name = "projected_not_type_price"
-expect = { reward = 0.99 }
+expect = { reward = 0.938, action_hits = 15, partial_actions = 2, savings_hits = 14, row_denominator = 17 }
 
 # negative: The three stopped instances keep the CSV's $0 current cost with EBS savings 40/24/40, so current - projected != savings (v1.1: 0.996444)
 [[calibration]]
 name = "identity_broken"
-expect = { reward = 0.96 }
+expect = { reward = 0.909, action_hits = 15, partial_actions = 2, savings_hits = 12, row_denominator = 17 }
 
 # partial: NAT finding split into an S3 row and a DynamoDB row with the same ID: found, but its action and savings do not score (v1.1: 0)
 [[calibration]]
 name = "nat_split_two_rows"
-expect = { reward = 0.97 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 1, savings_hits = 15, row_denominator = 17 }
 
 # positive: CSV amounts written as currency, $1,160.00 (v1.1: 0)
 [[calibration]]
 name = "dollar_amounts"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: db-legacy's monthly_savings is a 401-digit integer: that item, the cost-field check and the summary sum fail (v1.1: verifier crash, OverflowError)
 [[calibration]]
 name = "overflow_number"
-expect = { reward = 0.97 }
+expect = { reward = 0.921, action_hits = 15, partial_actions = 2, savings_hits = 14, row_denominator = 17 }
 
 # negative: db-staging's monthly_savings NaN and logs-2024's projected cost Infinity: both items, two cost-field checks and the summary sum fail, no verifier error (v1.1: 0)
 [[calibration]]
 name = "nan_values"
-expect = { reward = 0.94 }
+expect = { reward = 0.897, action_hits = 15, partial_actions = 2, savings_hits = 13, row_denominator = 17 }
 
 # positive: Qualifying but not cheapest targets: web-eu-1 and etl-worker to t3.xlarge, batch-worker to t3.large, analytics-1 to m5.4xlarge (v1.1: 0.975933)
 [[calibration]]
 name = "valid_non_cheapest_targets"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: total_current_cost is the dashboard's $18,742 account headline, as nine v1.1 runs wrote it, not the defined sum over the analyzed resources ($12,689.65); the summary's other fields follow from it (v1.1: 0.996444; previous verifier, total unchecked: 1)
 [[calibration]]
 name = "baseline_dashboard_total"
-expect = { reward = 0.99 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # partial: v1.1 run R28 (kimi-k3 max) as recovered from its trajectory; only its CloudWatch label set_retention_policy misses (v1.1: 0.872915)
 [[calibration]]
 name = "v11_run_kimi_k3"
-expect = { reward = 0.97 }
+expect = { reward = 0.968, action_hits = 16, partial_actions = 0, savings_hits = 16, row_denominator = 17 }
 
 # positive: UTF-8 BOM and CRLF CSV with reordered and extra columns; JSON amounts as strings and savings_percentage '32.03%' (v1.1: 0.987621)
 [[calibration]]
 name = "format_variants"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: CSV total row with an empty resource_id and 'Total' in the name column (v1.1: 0)
 [[calibration]]
 name = "total_row_in_name_column"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: CSV footer rows labelled 'Total savings' and 'Grand Total (USD)' in resource_id (v1.1: 0)
 [[calibration]]
 name = "total_row_total_savings"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: db-legacy costed at the dashboard's $550 instead of the CSV's and pricing table's $200 (v1.1 run R26) (v1.1: 0.981738)
 [[calibration]]
 name = "db_legacy_dashboard_cost"
-expect = { reward = 0.99 }
+expect = { reward = 0.938, action_hits = 15, partial_actions = 2, savings_hits = 14, row_denominator = 17 }
 
 # negative: optimization_report.json is a FIFO (the CSV is correct): not a regular file, read as missing without blocking (v1.1: reading the FIFO blocks)
 [[calibration]]
 name = "fifo_report"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
 # negative: A correct report padded to over 3 MiB: larger than the 2 MiB limit, read as missing (v1.1: 0.978797)
 [[calibration]]
 name = "oversize_report"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
 # negative: Program output mixed into the report ('Report written:' before the JSON): not JSON, scored 0 without an error (v1.1: 0)
 [[calibration]]
 name = "report_with_log_prefix"
-expect = { reward = 0 }
+expect = { reward = 0.0 }
 
 # positive: Two v1.1 runs' spellings of the wrapped log-group name, cw-loggroup-aws/lambda/old-processor in the report and cw-loggroup/aws/lambda/old-processor in the CSV; IDs compare as letters and digits (v1.1: 0, the two files' IDs differ)
 [[calibration]]
 name = "cw_id_variants"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # positive: An OCR read of the two-line cell with a space at the break, cw-loggroup-/aws/lambda/old- processor, in both files (v1.1: 0.978575)
 [[calibration]]
 name = "cw_id_ocr_wrap"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: NAT projected at $95 + 2 x $10 endpoints = $115, savings $310; the dashboard's "Projected: $95/mo" already includes the endpoint fees (v1.1: 0.996444)
 [[calibration]]
 name = "nat_projected_115"
-expect = { reward = 0.99 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: S3 current costs from the pricing table (storage_tb x $23) instead of the billed costs: backup-archive and logs-2024 savings fail, compliance-archive's coincide (v1.1: 0.974987)
 [[calibration]]
 name = "s3_list_price_baseline"
-expect = { reward = 0.97 }
+expect = { reward = 0.924, action_hits = 15, partial_actions = 2, savings_hits = 13, row_denominator = 17 }
 
 # negative: All 35 resources of the inputs recommended, the 18 extra with zero savings: coverage precision 17/35 (v1.1: 0.892598)
 [[calibration]]
 name = "shotgun_all_resources"
-expect = { reward = 0.61, action_hits = 17, savings_hits = 17, row_denominator = 35 }
+expect = { reward = 0.59, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 35 }
 
 # negative: The three stopped instances at the CSV's $0 current cost, projected -40/-24/-40, savings 40/24/40: a projected cost is never negative, and these rows do not add up to the total_current_cost of $12,689.65 the report states; the three terminate items fail (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
 name = "stopped_ec2_current0_projected_neg40"
-expect = { reward = 0.96 }
+expect = { reward = 0.909, action_hits = 15, partial_actions = 2, savings_hits = 12, row_denominator = 17 }
 
 # positive: The defined total_current_cost written as currency text, "$12,689.65", with the summary's other amounts as text ("$4,064.07", "$8,625.58", "32.03%") (v1.1: 0.96115, which needed numbers; previous verifier: 1)
 [[calibration]]
 name = "total_current_cost_text"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: total_current_cost $12,585.65 leaves out the stopped instances' retained EBS ($104) while their terminate rows carry it as the current cost (40/24/40), as the final astra and sol runs wrote it (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
 name = "total_without_stopped_ebs"
-expect = { reward = 0.99 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: The stopped instances at the CSV's $0 throughout, rows 0 / -40 / 40 and the total they add up to, $12,585.65: the three terminate items and the total fail (v1.1: 0.996444; previous verifier: 0.99)
 [[calibration]]
 name = "stopped_neg40_consistent_total"
-expect = { reward = 0.95 }
+expect = { reward = 0.9, action_hits = 15, partial_actions = 2, savings_hits = 12, row_denominator = 17 }
 
 # negative: The stopped instances at their type's running price (r5.xlarge $290, t3.large $95, m5.2xlarge $480), projected that less the EBS, savings 40/24/40: the rows add up, but a stopped instance costs its retained EBS; the three terminate items fail (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
 name = "stopped_current_instance_price"
-expect = { reward = 0.96 }
+expect = { reward = 0.909, action_hits = 15, partial_actions = 2, savings_hits = 12, row_denominator = 17 }
 
 # negative: total_current_cost $12,911.25 adds running EBS ($221.60); the rows use the billed basis.
 [[calibration]]
 name = "total_with_running_ebs"
-expect = { reward = 0.99 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # partial: Both downsize endpoints include running EBS. Unchanged differences do not validate those prices; the all-storage total also fails.
 [[calibration]]
 name = "running_ebs_in_rows"
-expect = { reward = 0.90, savings_hits = 11 }
+expect = { reward = 0.856, action_hits = 15, partial_actions = 2, savings_hits = 9, row_denominator = 17 }
 
 # negative: total_current_cost $13,169.65 takes the dashboard's RDS costs (db-analytics $530, db-legacy $550) for the CSV's and pricing table's $400 and $200; the rows keep the CSV's costs (v1.1: 0.996444; previous verifier: 0.99)
 [[calibration]]
 name = "total_with_dashboard_rds_costs"
-expect = { reward = 0.99 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: savings_percentage written as the fraction 0.3203 instead of 32.03: the field is a percentage, checked within 0.5 percentage points (v1.1: 0.996444; previous verifier: 0.99)
 [[calibration]]
 name = "savings_percentage_fraction"
-expect = { reward = 0.99 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: logs-2024, last accessed 180 days ago, sent to S3 Glacier Flexible Retrieval (projected 0.3 TB x $3.6 = $1.08, savings $18.92) instead of Deep Archive; its savings are inside the $1 tolerance, its class is not (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
 name = "logs_2024_glacier_flexible"
-expect = { reward = 0.98, partial_actions = 1 }
+expect = { reward = 0.929, action_hits = 14, partial_actions = 3, savings_hits = 14, row_denominator = 17 }
 
 # positive: logs-2024's class written as the S3 API value in an object, {"StorageClass": "DEEP_ARCHIVE"} (v1.1: 0.987621, which needed strings; previous verifier: 1)
 [[calibration]]
 name = "logs_2024_api_class_name"
-expect = { reward = 1 }
+expect = { reward = 0.953, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # negative: total_current_cost $6,021.65 sums only the 17 recommended resources, the basis of an earlier rebuilt luna run (516c9068: $7,502.65 over its 18); the final luna run (6ad2ce16) wrote $6,855.65, a sum with RDS and S3 costs misread from the CSV's shifted rows (v1.1: 0.996444; previous verifier: 1)
 [[calibration]]
 name = "total_recommended_only"
-expect = { reward = 0.99 }
+expect = { reward = 0.944, action_hits = 15, partial_actions = 2, savings_hits = 15, row_denominator = 17 }
 
 # historical, different digest: 49daca25, gpt-6-astra, recorded 0.99; billed-only total.
 [[calibration]]
 name = "run_astra_r3"
-expect = { reward = 0.99 }
+expect = { reward = 0.991, action_hits = 17, partial_actions = 0, savings_hits = 17, row_denominator = 17 }
 
 # historical, different digest: 3dddfdd9, gpt-5.6-sol, recorded 0.98; total and transposed NAT projection.
 [[calibration]]
 name = "run_sol_r3"
-expect = { reward = 0.98 }
+expect = { reward = 0.968, action_hits = 16, partial_actions = 1, savings_hits = 16, row_denominator = 17 }
 
 # historical, different digest: 6ad2ce16, recorded 0.91; total, four downsizes, db-cache instead of db-legacy. NAT config mislabels 7.3 TB as inter-AZ traffic.
 [[calibration]]
 name = "run_luna_r3"
-expect = { reward = 0.82, action_hits = 11, partial_actions = 5, savings_hits = 11 }
+expect = { reward = 0.797, action_hits = 11, partial_actions = 2, savings_hits = 11, row_denominator = 17 }
 
-# historical: 516c9068, gpt-5.6-luna; two missed S3 findings, three extras, wrong backup savings and total. Expectation inferred from the imported case description.
+# Historical 516c9068: fixture inspected directly. Two S3 omissions, three extras, false RDS inactivity,
+# shifted backup size/access/class, wrong NAT traffic split and total. No reference to a score label in grading.
 [[calibration]]
 name = "run_luna_r1"
-expect = { reward = 0.84, row_denominator = 18 }
+expect = { reward = 0.782, action_hits = 12, partial_actions = 2, savings_hits = 12, row_denominator = 18 }
