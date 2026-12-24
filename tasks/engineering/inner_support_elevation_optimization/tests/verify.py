@@ -386,6 +386,7 @@ def verify():
         "csv_consistent_with_answer": record_score.get("csv_consistent_with_answer"),
         "delivery_findings": record_score.get("delivery_checks", {}).get("findings"),
         'saved_cases': record_score.get('delivery_checks', {}).get('saved_cases'),
+        'monitor_comparisons': record_score.get('delivery_checks', {}).get('monitor_comparisons'),
         'comparison_checks': record_score.get('comparison_checks'),
         "images_fraction": (
             sum(judged["images"].values()) / len(judged["images"]) if judged else 0.0

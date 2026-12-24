@@ -79,7 +79,10 @@ Numerical fields total 0.50. The other half is
 schema 0.08, saved-case completeness 0.12 (per case: matching native fields
 0.012, usable Stage 1 baseline and crown geometry 0.006, matching calculation log 0.006), native
 project agreement across all five cases 0.06, consistent CSV and raw tables
-0.08 (0.016 per case), figures 0.02 each and memo 0.06. Each case's summary
-credit requires a unique, consistent CSV row, full profile coverage and raw
-displacements and extrema passing the replay and consistency checks. Merely
+0.08 (per case: 0.008 for settlement and 0.008 for wall displacement), figures
+0.02 each and memo 0.06. Each summary quantity requires a unique, consistent
+CSV row and that quantity's raw displacements and extrema passing the replay
+and consistency checks. All ten DBC readings or all ten complete CX profiles,
+respectively, must pass; a wall-profile mismatch does not cancel correct
+settlement-summary work. Merely
 supplying readings does not establish their accuracy.

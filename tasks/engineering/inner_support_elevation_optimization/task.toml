@@ -55,6 +55,7 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/inner_support_elevation_optimization"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Post-audit monitor checks retain the original coordinate and displacement tolerances, report failures by coordinate for raw and native replay comparisons, and interpolate within a native owner rather than input-row order. Summary credit is localized to each case and response (0.008 each); all ten associated monitors must pass. No change to the 5h agent budget or numerical answer weights.",
   "Converted to Orbit Task format 0.2: the v1.1 data release in environment/assets, changed documents and public scripts in environment/overrides, the scorer in tests/ with v1.1's benchmark facts and source manifest in tests/assets, and the calibration cases under calibration/.",
   "Runs in a Linux VM as in v1.1 (8 vCPU, 30 GiB): the replay's per-worker cgroup limits need a kernel of its own.",
   "Environment: Kratos 10.4.3 (GeoMechanics, StructuralMechanics, LinearSolvers) in a self-contained CPython 3.10.22 at /opt/ale-kratos, which python, python3 and pip run, with numpy 2.2.6, scipy 1.15.3, matplotlib 3.10.9, Pillow 12.3.0, gmsh 4.15.2 (libgmsh registered with the dynamic linker), shapely 2.1.2, triangle 20250106 and psutil 7.2.2, and a read-only copy of the Kratos 10.4.3 sources and tests; v1.1's CUA Python, extra system Pythons and miniforge are left out.",
@@ -220,10 +221,10 @@ name = "raw_tables_json_only"
 expect = { reward = 1 }
 
 # negative: CX profiles stop at the +6.50 m crown attachment, without the +7.00 m crown-top row;
-# the summary component is lost (v1.1: not run)
+# only wall-summary credit is lost; correct DBC readings retain settlement-summary credit
 [[calibration]]
 name = "cx_profile_without_crown_top"
-expect = { reward = 0.92 }
+expect = { reward = 0.96, engineering_components.summary = 0.04 }
 
 # negative: every raw-table displacement 7% too large, answer.json correct; only the summary is
 # lost (v1.1: not run)
