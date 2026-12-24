@@ -19,6 +19,7 @@ You are a business analyst building a BI dashboard in Metabase.
 ## Output
 - Save your JSON report to: `/media/user/data/agenthle/business_finance/metabase_bi_dashboard_01/base/output/dashboard_metrics.json`
 - The JSON must conform to the schema in `/media/user/data/agenthle/business_finance/metabase_bi_dashboard_01/base/input/output_schema.json`
+- The dashboard and report each contribute half the score. Each of the eleven report fields is assessed independently. A missing field loses its own credit.
 - Use integer counts and list exactly ten customers in descending order of lifetime value. Amounts and percentages must be JSON numbers. Full precision is accepted; two decimal places are recommended for presentation only.
 - Revenue calculations must only include orders with status = 'completed'
 
