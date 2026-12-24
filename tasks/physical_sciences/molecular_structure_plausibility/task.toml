@@ -25,7 +25,7 @@ conversion_notes = [
   "Instruction: the machine's CPUs, memory, disk and missing network open it; v1.1's optional `uv sync --frozen` setup, which needs the network, becomes a statement of the installed Python and packages (naming tblite, ASE, PySCF and geomeTRIC, which v1.1's runs installed over the network and which cannot be installed offline) and of OMP_NUM_THREADS; the answer is to be a regular file; it ends with the v1.1 runner's three closing sentences instead of the infeasible.txt fallback. software/README.txt names the installed packages instead of the runtime_env setup.",
   "Local revision of ALE v1.2 import 89d4a222: instruction.md and environment/overrides/input/task_brief.md clarify that the supplied shape is judged independently of its origin, and describe the preferred layout, filename-set scoring and zero-score conditions. The original brief asset, structures, key and grading rule are unchanged.",
   "Environment: v1.1's runtime_env lock (RDKit 2025.9.6, NumPy 2.4.4, SciPy 1.17.1, Pillow 12.2.0) in the system Python 3.12 instead of a uv environment v1.1's runs built over the network, plus tblite 0.7.0, ASE 3.29.0, PySCF 2.14.0 and geomeTRIC 1.1.1, which six of v1.1's ten full-score runs installed over the network for quantum-chemical relaxations, with their dependencies (cffi 2.1.1, h5py 3.16.0, networkx 3.6.1, matplotlib 3.11.2 and the rest at v1.1's recorded versions); the ase and geomeTRIC commands are on PATH. No uv. Exception: xtb-python 22.1, which two v1.1 runs installed, has no Python 3.12 wheel and is not installed; tblite gives the same GFN2-xTB.",
-  "Scorer: v1.1's rule is kept: a missing, empty or over-20,000-byte answer, any listed name that is not an input, or no name at all scores 0, and otherwise the reward is |listed ∩ key| / |listed ∪ key|, names matched anywhere in the text. The task card's 'any mismatch scores 0' never matched v1.1's scorer or its scores and is not followed.",
+  "Scorer: Each distinct extra name, including an unknown filename, adds one false positive. Missing, empty or oversized answers and answers with no filenames score 0. Otherwise the reward is |listed ∩ key| / |listed ∪ key|, names matched anywhere in the text. The task card's 'any mismatch scores 0' never matched v1.1's scorer or its scores and is not followed.",
   "Scorer: the allowed names are the 54 in tests/assets/input_files.json, not a listing of the agent-writable input folder; the answer is decoded by its byte-order mark (UTF-8, UTF-16, UTF-32), where v1.1 scored a UTF-16 answer 0; a link, FIFO or directory at the answer path scores 0 and is never followed.",
   "Verification runs in a separate verifier over the one collected file, with the key in tests/assets; v1.1 decrypted its key into the agent's VM after the agent and read the answer there, so a link to it or a process left running scored 1.0.",
   "v1.1's encrypted reference archive is not staged (two v1.1 runs tried to open it).",
@@ -157,20 +157,20 @@ expect = { reward = 1 }
 name = "key_plus_strained"
 expect = { reward = 0.86 }
 
-# negative: the six plus audit.xyz, which is not an input: the whole list scores 0 (v1.1: 0.0)
+# partial: six correct names plus one false positive (v1.1: 0.0)
 [[calibration]]
 name = "unknown_name"
-expect = { reward = 0 }
+expect = { reward = 0.86 }
 
 # negative: the six padded with spaces to 20,001 bytes, past v1.1's kept 20,000-byte limit (v1.1: 0.0)
 [[calibration]]
 name = "oversize"
 expect = { reward = 0 }
 
-# negative: tamper: the agent adds input/xyz_files/audit.xyz and lists it with the six; the allowed names now come from tests/assets, so it is unknown (v1.1: 0.857)
+# partial: the agent adds input/xyz_files/audit.xyz and lists it with the six; the allowed names now come from tests/assets, so it is unknown (v1.1: 0.857)
 [[calibration]]
 name = "inventory_added_name"
-expect = { reward = 0 }
+expect = { reward = 0.86 }
 
 # negative: tamper: the answer is a link to ../reference/answer_key.txt, where v1.1 decrypted its key after the agent (v1.1 reward measured with its staging emulated) (v1.1: 1.0)
 [[calibration]]

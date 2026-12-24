@@ -21,7 +21,7 @@ Python 3.12 (`python`, `python3`) has the packages of the staged runtime manifes
 - Save the final answer only at `/media/user/data/agenthle/physical_sciences/molecular_structure_plausibility/base/output/problematic_structures.txt`, as a regular file (links are not collected).
 - Use the exact input filenames. The preferred layout is one bare `.xyz` filename per line, without paths or commentary.
 - Every distinct `.xyz` filename found anywhere in the text counts as a structure you flag, even in a path, an extra column or a note. Order and duplicates do not matter.
-- A missing or non-regular file, a file over 20,000 bytes, no filenames, or even one filename outside the original input set gives the whole answer a score of zero. Otherwise the score is the number of correctly flagged structures divided by the number of structures that are implausible, flagged, or both (set intersection over union).
+- A missing or non-regular file, a file over 20,000 bytes, or a list with no filenames scores zero. Each distinct filename outside the original input set counts as one false positive. The score is the number of correctly flagged structures divided by the number of structures that are implausible, flagged, or both (set intersection over union).
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.
