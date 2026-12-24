@@ -49,7 +49,10 @@ patients <- function(d, conv) {
 cp <- req$futility_cp_assumption; conv <- req$follow_up_convention; basis <- req$event_basis
 out <- list(efficacy_bounds = b, schoenfeld_events = d_fix, efficacy_only_inflation = max(gs$n.I),
             enrolment_rate = rate,
-            nominal_cp_threshold = cp_threshold, target_events = pe$target_events)
+            nominal_cp_threshold = cp_threshold, target_events = pe$target_events,
+            # These are given parameters, NOT calculated stopping boundaries. Keep their
+            # provenance in Judge context; the CP probability is specified in prose.
+            given_inputs = proto)
 if (nz(cp) && cp %in% c("design_hr", "current_trend")) {
   D80 <- d80(cp)
   out$d80 <- D80

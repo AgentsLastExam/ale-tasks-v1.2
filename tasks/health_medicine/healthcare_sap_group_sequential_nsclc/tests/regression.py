@@ -5,10 +5,13 @@ with documented invocation) for paired semantic checks with a real reviewer.
 """
 
 import json
+import math
+from statistics import NormalDist
 import unittest
 from unittest.mock import patch
 
 import sap_score as scorer
+import script_review
 
 
 def review_cases(bundle):
@@ -23,9 +26,12 @@ def review_cases(bundle):
             ('If only the smallest p-value passes its threshold, reject all three.', False)]:
         yield {'SAP.md': bundle['SAP.md'] + b'\n' + statement.encode()}, 'sap_multiplicity', expected
         yield {'multiple_testing.json': json.dumps(dict(multiple, note=statement)).encode()}, 'json_hochberg', expected
-    yield {}, 'script_computes', True
-    yield {'analysis.R': b'Sys.setenv(SAP_EVENT_BASIS="protocol_target")\n' + bundle['analysis.R']}, 'script_computes', False
-    yield {'analysis.R': bundle['analysis.R'].replace(b'boundary_plot.png', b'other.png')}, 'script_computes', False
+
+
+def computed_script_answer(evidence='Test double: computed data flow, not an executed submission.'):
+    return {**{name: value for key in script_review.CHECKS
+               for name, value in ((key, True), (key + '_reason', evidence))},
+            'quantities': {key: {'status': 'computed', 'evidence': evidence} for key in script_review.DERIVED}}
 
 
 def curve_csv(hrs):
@@ -47,6 +53,9 @@ class GradingTests(unittest.TestCase):
                               deaths_used=326, total_n=356.24, adjusted_total_n=355.72, power_at_target=.8)
         self.answers = {name: value for key in scorer.JUDGE_KEYS
                         for name, value in [(key, True), (key + '_reason', 'test double')]}
+        self.script_answer = computed_script_answer()
+        self.reference.update(nominal_cp_threshold=.2, given_inputs={
+            'interim_analyses': {'futility': {'rule': 'binding, stop if conditional_power < 0.20'}}})
         self.files['analysis.R'] = b'boundary_plot.png'
 
     def grade(self, changes=None):
@@ -57,15 +66,31 @@ class GradingTests(unittest.TestCase):
             return dict(self.reference, power_curve=[1.53 - hr for hr in request['hazard_ratios']])
 
         def judge(prompt, schema, attachments):
-            self.prompt = prompt
             self.assertIn(files['multiple_testing.json'].decode(), prompt)
             self.assertIn(files['sample_size.json'].decode(), prompt)
-            for name in ('SAP.md', 'analysis.R'):
-                self.assertEqual(attachments[name], files[name])
+            self.assertEqual(attachments['SAP.md'], files['SAP.md'])
+            if schema == script_review.SCHEMA:
+                self.script_prompt = prompt
+                self.assertEqual(attachments['analysis.R'], files['analysis.R'])
+                self.assertEqual(set(attachments), {'SAP.md', 'analysis.R'})
+                return self.script_answer
+            self.prompt = prompt
+            self.assertNotIn('analysis.R', attachments)
             return self.answers
 
         with patch.object(scorer, 'png_ok', return_value=(True, 'test double', b'image')):
             return scorer.score(files, design, judge)
+
+    def test_missing_component_only_withholds_dependent_credit(self):
+        whole = self.grade()
+        for filename, component in (("boundary_plot.png", "boundary_plot_png"),
+                                    ("analysis.R", "analysis_r_computes")):
+            with self.subTest(file=filename):
+                partial = self.grade({filename: b""})
+                self.assertEqual(partial["missing_files"], [filename])
+                self.assertEqual(partial["checks"][component]["points"], 0)
+                self.assertAlmostEqual(partial["reward"], whole["reward"] - whole["checks"][component]["points"])
+                self.assertGreater(partial["reward"], 0)
 
     def test_sparse_dense_and_clustered(self):
         self.assertEqual(self.grade()['checks']['power_curve']['points'], .18)
@@ -146,7 +171,7 @@ class GradingTests(unittest.TestCase):
 
     def test_review_routing(self):
         deductions = {'json_gate': 'gate', 'json_hochberg': 'hochberg_critical_values'}
-        components = {'sap_multiplicity': 'sap_plan_complete', 'script_computes': 'analysis_r_computes',
+        components = {'sap_multiplicity': 'sap_plan_complete',
                       'power_curve_plot': 'power_curve_png', 'boundary_plot': 'boundary_plot_png'}
         baseline = self.grade()['reward']
         cases = [*review_cases(self.files), ({}, 'boundary_plot', False), ({}, 'power_curve_plot', False)]
@@ -165,6 +190,94 @@ class GradingTests(unittest.TestCase):
         changed = self.files['multiple_testing.json'].replace(b'0.0125', b'0.0167')
         self.assertEqual(len(self.grade({'multiple_testing.json': changed})['deductions']), 1)
         del self.answers['json_gate']
+        with self.assertRaises(RuntimeError):
+            self.grade()
+
+    def test_given_parameter_vs_derived_answer(self):
+        """Actual numeric/aggregation checks; semantic classifications are explicit doubles.
+
+        The source pairs are inert examples, never executed. They test the distinction
+        encoded in the rubric/context and decision combination, not model reliability.
+        """
+        z = (2.0 - math.log(1/.73) * math.sqrt(326/4) * .5
+             - NormalDist().inv_cdf(.8) * math.sqrt(.5)) / math.sqrt(.5)
+        self.reference['futility_z'] = z
+        self.sample.update(schoenfeld_events=317, inflation_factor=1.027)
+
+        def boundaries(f):
+            return ('look,info_fraction,events_at_look,efficacy_z_boundary,futility_z_boundary\n'
+                    f'1,.5,163,3,{f}\n2,.75,244.5,2.4,NA\n3,1,326,2,NA\n').encode()
+
+        self.files['boundaries.csv'] = boundaries(z)
+        expression = '(b[k] - log(1/hr)*sqrt(D/4)*(1-t) - qnorm(1-cp)*sqrt(1-t))/sqrt(t)'
+        results = []
+        for input_expression in ('0.20', '2e-1', '20/100',
+                                 'as.numeric(sub(".*< ", "", proto$interim_analyses$futility$rule))'):
+            # This computation fragment stands for the affected part of an otherwise
+            # matching generator. Missing unrelated exports are not asserted to exist.
+            code = f'proto <- fromJSON("input/protocol.json")\ncp <- {input_expression}\nf <- {expression}\n'
+            self.script_answer['quantities']['futility_z']['evidence'] = f'f <- {expression}; cp is a GIVEN probability.'
+            result = self.grade({'analysis.R': code.encode()})
+            results.append(result)
+            self.assertAlmostEqual(result['reward'], 1.0)
+            self.assertEqual(result['checks']['analysis_r_computes']['points'], .05)
+            self.assertIn('given_cp_probability', self.script_prompt)
+            self.assertIn('conditional_power < 0.20', self.script_prompt)
+            self.assertIn('NOT the derived look-1 stopping Z', self.script_prompt)
+            self.assertEqual(result['script_review']['context']['given_cp_probability'], .2)
+            self.assertNotIn('analysis_r_computes', result['script_review']['context']['numerical_checks'])
+            self.assertTrue(all('points' not in item for item in
+                                result['script_review']['context']['numerical_checks'].values()))
+        self.assertTrue(all(r['checks'] == results[0]['checks'] for r in results))
+
+        # Correct numerical answer typed in instead of derived: numeric points survive,
+        # but the actual hard-coded derived answer must still lose the five script points.
+        self.script_answer['quantities']['futility_z'] = {'status': 'hard_coded', 'evidence': f'f <- {z}'}
+        hardcoded = self.grade({'analysis.R': f'f <- {z}\n'.encode()})
+        self.assertEqual(hardcoded['checks']['futility']['points'], .12)
+        self.assertEqual(hardcoded['checks']['analysis_r_computes']['points'], 0)
+        self.assertEqual(hardcoded['script_review']['failed_checks'], ['futility_z'])
+        self.assertAlmostEqual(hardcoded['reward'], .95)
+
+        # Changed meaning: use the probability AS the stopping Z. Passing the script
+        # review cannot override the independent numerical failure.
+        self.script_answer = computed_script_answer()
+        wrong = self.grade({'boundaries.csv': boundaries(.2)})
+        self.assertEqual(wrong['checks']['futility']['points'], 0)
+        self.assertEqual(wrong['checks']['analysis_r_computes']['points'], .05)
+        self.assertAlmostEqual(wrong['reward'], .88)
+        for error, expected in ((.019, .12), (.021, 0)):
+            result = self.grade({'boundaries.csv': boundaries(z + error)})
+            self.assertEqual(result['checks']['futility']['points'], expected)
+            self.assertAlmostEqual(result['reward'], .88 + expected)
+
+        # A partial export/configuration failure is still worth zero script points;
+        # independent mathematical credit is unaffected (A3 regression).
+        for key in script_review.CHECKS:
+            self.script_answer[key] = False
+            result = self.grade()
+            self.assertAlmostEqual(result['reward'], .95)
+            self.assertEqual(result['checks']['futility']['points'], .12)
+            self.script_answer[key] = True
+        malformed = self.grade({'analysis.R': b'\xff'})
+        self.assertAlmostEqual(malformed['reward'], .95)
+
+    def test_script_review_schema_failure(self):
+        for key in script_review.DERIVED:
+            self.script_answer = computed_script_answer()
+            self.script_answer['quantities'][key]['status'] = 'hard_coded'
+            self.assertEqual(self.grade()['checks']['analysis_r_computes']['points'], 0)
+            self.script_answer['quantities'][key]['status'] = 'missing'
+            self.assertEqual(self.grade()['checks']['analysis_r_computes']['points'], 0)
+            self.script_answer['quantities'][key]['status'] = 'unknown'
+            with self.assertRaises(RuntimeError):
+                self.grade()
+        self.script_answer = computed_script_answer()
+        del self.script_answer['quantities']['futility_z']
+        with self.assertRaises(RuntimeError):
+            self.grade()
+        self.script_answer = computed_script_answer()
+        self.script_answer['quantities']['futility_z']['evidence'] = ''
         with self.assertRaises(RuntimeError):
             self.grade()
 

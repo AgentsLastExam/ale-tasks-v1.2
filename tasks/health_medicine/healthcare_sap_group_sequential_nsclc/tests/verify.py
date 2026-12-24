@@ -3,8 +3,9 @@
 The eight deliverables are read from the collected output directory into private copies.
 design.R (R 4.5.3 + gsDesign 3.9.0, in this image) recomputes the design the bundle declares;
 sap_score.py scores the bundle and describes the points. The protocol is the verifier's own
-copy (assets/protocol.json). The Judge reviews SAP.md, analysis.R, the multiplicity text
-and the two plots alongside the submitted tables and independently computed design.
+copy (assets/protocol.json). One Judge call reviews SAP.md, the multiplicity text
+and the plots. A separate static script review receives given inputs, independent
+numerical facts and submitted outputs; it traces provenance rather than regrading numbers.
 A failed Judge call raises, so the verification ends in an error rather than a score.
 """
 
@@ -20,6 +21,7 @@ from orbit_verify import judge, write
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from sap_score import REQUIRED, score  # noqa: E402
+from script_review import SCHEMA as SCRIPT_SCHEMA  # noqa: E402
 
 OUTPUT = Path("/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output")
 MAX_FILE_BYTES = 64 * 1024 * 1024
@@ -70,7 +72,8 @@ def main() -> None:
                 path = Path(tmp) / name
                 path.write_bytes(raw)
                 paths.append(str(path))
-            return judge("llm", "sap_review", prompt=prompt, output_schema=schema, files=paths)
+            name = "script_review" if schema == SCRIPT_SCHEMA else "sap_review"
+            return judge("llm", name, prompt=prompt, output_schema=schema, files=paths)
 
         result = score(files, design, review)
     write(finite(result))

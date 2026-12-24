@@ -128,6 +128,13 @@ protocol and computes the boundaries, the futility boundary, the power, the deat
 rather than typing them in. Use matching defaults or specify in the SAP or script how to
 select the submitted settings and paths. The scorer does not run it; a reviewer traces the
 calculations, configuration and exports against the delivered files.
+Given design parameters may be encoded literally: for example, the specified CP
+probability cutoff 0.20 is an input, not the derived futility Z. Parsing the prose
+rule is not required. This does not permit hard-coded derived answers, even when
+they match the numerical reference, or replace the requirement to read and use the
+protocol. Numerical correctness and static script reproducibility are assessed
+separately; a computational error loses the affected numerical credit, not script
+credit merely because the method is wrong.
 
 `SAP.md`: the narrative plan, in Markdown. It may be authored separately. Describe accurately
 what the script regenerates. Specify the secondary testing gate and how the ordered comparisons
@@ -136,7 +143,7 @@ discussion or a second narrative in the JSON is not required.
 
 ## 4. Scoring
 
-All eight files must exist and be non-empty, or the score is 0. The scorer recomputes your declared
+Submit all eight files. A missing or empty deliverable loses its own points and any checks that require it. Independent evidence still counts. The scorer recomputes your declared
 design (R with gsDesign) at the number of deaths your event basis defines: the protocol's `target_events` under `protocol_target`
 or the smallest whole number of deaths with at least the protocol's power under `repowered`.
 Points:
