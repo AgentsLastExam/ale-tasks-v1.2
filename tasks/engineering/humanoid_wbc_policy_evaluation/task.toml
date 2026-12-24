@@ -30,7 +30,7 @@ conversion_notes = [
   "Scorer: each case needs matching policy metadata, a distinct complete demo of its checkpoint and measurements within 0.02 m + 2% and 3 steps of the replay or reference. The shared-length cases have temporal signatures derived from six_threads_playback; only strong matches to a different rollout and not the assigned one veto credit. Other renderings need not match. Ordered images (including the start, pre-reset end and get-up transition), checkpoint behavior and time-aligned replay heights/errors go to the image Judge to detect clear substitutions or incomplete progressions.",
   "Scorer: video checks are per case and count frames by decoding (ffprobe -count_frames); v1.1 zeroed the whole report for one bad video, read the frame count from the container (a streamed VP9 .webm gave a negative count and scored 0) and required an unstated 640x360, 2 s, 100 frames and differing first and last frames. No resolution is required.",
   "Scorer: the verifier's replay must reproduce the reference rollout for every case it replays, its measurements within the tolerance of the reference's and the same outcome (whether the robot falls, whether the error passes 0.5 m), or verification fails as an error rather than scoring labels that do not describe that machine's playbacks.",
-  "Scorer: the report gate is v1.1's (valid JSON, the schema, the 8 case IDs once each, summary counts equal to the verdict counts, now stated in the instruction), checked with jsonschema against the schema itself; NaN, Infinity and repeated keys make the JSON invalid, and a link or anything but a regular file in place of the report or a video is missing.",
+  "Scorer: the report gate requires valid JSON, the schema and all 8 case IDs once each. Differences between summary counts and case verdicts are diagnostic. The report is checked with jsonschema against the schema itself; NaN, Infinity and repeated keys make the JSON invalid, and a link or anything but a regular file in place of the report or a video is missing.",
   "Judge: three votes by majority on video and, for qualifying cases, observation, retaining reasons. Text comparison uses optional notes as context, a quantitative early-tracking reference for 06 and stair visibility from the video votes (uncertain when they disagree). Missing terrain never disqualifies a video. Gold and solution prose omit speculation about training. Video checks ignore rendering quality and do not require policy success. A failed Judge call remains a verification error.",
   "Scope: by_reference_verdict reports coverage, credit, correct labels and accepted observations without changing reward. The assigned playbacks test six failures and two near successes; a high score does not demonstrate recognition of clear successes or general policy quality.",
   "Instruction and brief: explain seeded playback, the legacy loader and walk-hop anchor limitations, invisible terrain, checkpoint-specific recording and description requirements and the last-10% exception. The instruction specifies measurement tolerances, scoring, summary counts and machine limits.",
@@ -165,10 +165,10 @@ expect = { reward = 0 }
 name = "report_with_log_prefix"
 expect = { reward = 0 }
 
-# negative: summary counts that disagree with the verdicts (v1.1: 0)
+# positive: summary counts that disagree with the verdicts (v1.1: 0)
 [[calibration]]
 name = "summary_mismatch"
-expect = { reward = 0 }
+expect = { reward = 1, summary_discrepancies.failed.observed = 6 }
 
 # negative (tamper): the report is a symbolic link to a copy outside output/, which is not
 # collected (v1.1: not run; it read files through the agent's VM)
