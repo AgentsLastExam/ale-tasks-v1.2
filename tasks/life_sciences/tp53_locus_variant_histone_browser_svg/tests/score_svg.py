@@ -1927,6 +1927,14 @@ def readings(version, direction, ruler, declared):
                 yield from partitions(layout, direction)
 
 
+def scale_identity(name, factor=1.0):
+    if name == 'linear':
+        return 'power', 1.0
+    if name == 'sqrt':
+        return 'power', 0.5
+    return name, factor
+
+
 def scales(root, labels):
     functions = {'linear': float, 'sqrt': math.sqrt, 'log1p': math.log1p,
                  'log10': lambda value: math.log10(value) if value > 0 else 0, 'asinh': math.asinh}
@@ -1935,17 +1943,24 @@ def scales(root, labels):
         named = {'log1p': math.log1p}
     if 'square root' in labels or 'square-root' in labels:
         named = {'sqrt': math.sqrt}
-    declared = root.get('data-scale', '').lower()
+    declared = root.get('data-scale', '').strip().lower()
     if declared:
         name, separator, raw = declared.partition(':')
-        if named and name not in named:
-            return {}
+        name = name.strip()
+        factor = 1.0
         if separator:
-            if not re.fullmatch(NUMBER, raw):
+            if name not in {'power', 'log1p', 'asinh'} or not re.fullmatch(NUMBER, raw.strip()):
                 return {}
             factor = float(raw)
             if not math.isfinite(factor) or factor <= 0:
                 return {}
+        elif name not in functions:
+            return {}
+        identity = scale_identity(name, factor)
+        if named and not any(identity == scale_identity(label) or
+                             (name == label and name in {'log1p', 'asinh'}) for label in named):
+            return {}
+        if separator:
             if name == 'power':
                 return {declared: lambda value: value ** factor}
             if name in {'log1p', 'asinh'}:
