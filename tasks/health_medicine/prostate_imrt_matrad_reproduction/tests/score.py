@@ -1016,12 +1016,17 @@ def recompute_dose(work: Path, grid: Grid, rep: dict, iso: np.ndarray, body: np.
            "/opt/matrad-c014dc82", "--eval",
            f"addpath('{here}'); recompute('{work}', '{(assets / 'input/machine/benchmark_6MV.mat').resolve()}')"]
     t0 = time.time()
+    product = work / "recompute_out.mat"
+    product.unlink(missing_ok=True)
     proc = subprocess.run(cmd, cwd=str(work), env=env, capture_output=True, text=True, timeout=timeout)
     log = (proc.stdout or "")[-3000:] + (proc.stderr or "")[-3000:]
     (work / "recompute.log").write_text(log)
-    if proc.returncode != 0 or not (work / "recompute_out.mat").is_file():
-        raise Reject(f"matRad recompute of the submitted beams failed (exit {proc.returncode}): {log[-1500:]}")
-    dose = np.asarray(sio.loadmat(str(work / "recompute_out.mat"))["dose"], dtype=np.float64)
+    if proc.returncode != 0 or not product.is_file():
+        raise RuntimeError(f"matRad produced no reliable dose (exit {proc.returncode}): {log[-1500:]}")
+    dose = sio.loadmat(str(product))["dose"]
+    if dose.shape != cube.shape or dose.dtype.kind != "f" or not np.isfinite(dose).all():
+        raise RuntimeError("Invalid matRad recomputation output")
+    dose = dose.astype(np.float64, copy=False)
     return np.transpose(dose, (2, 0, 1)), {"seconds": round(time.time() - t0, 1)}
 
 
