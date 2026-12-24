@@ -1,8 +1,8 @@
 """JSON half of the score: dashboard_metrics.json against the reference metrics.
 
 v1.1's scripts/evaluate_metrics.py, patched. Each of the 11 top-level fields scores
-independently with equal weight; a file that is not a JSON object, or lacks any of the 11
-keys, scores 0.
+independently with equal weight; a missing key loses its own share. An unreadable file or a
+non-object root cannot establish any field.
 - Amounts and percentages (total_revenue, average_order_value, conversion_rate, each value of
   revenue_by_category and monthly_revenue, each top-10 lifetime_value) match within an
   absolute 0.01. Full precision is accepted; unrounded_fields is informational.
@@ -105,11 +105,11 @@ SCORERS = {
 
 
 def unrounded_fields(agent: dict) -> list[str]:
-    amounts = {key: [agent[key]] for key in ("total_revenue", "average_order_value", "conversion_rate")}
+    amounts = {key: [agent.get(key)] for key in ("total_revenue", "average_order_value", "conversion_rate")}
     for key in ("monthly_revenue", "revenue_by_category"):
-        if isinstance(agent[key], dict):
+        if isinstance(agent.get(key), dict):
             amounts[key] = list(agent[key].values())
-    customers = agent["top_10_customers"]
+    customers = agent.get("top_10_customers")
     if isinstance(customers, list):
         amounts["top_10_customers"] = [entry.get("lifetime_value") for entry in customers if isinstance(entry, dict)]
     return [key for key, values in amounts.items()
@@ -131,8 +131,9 @@ def score_file(path: Path, reference: dict) -> dict:
     if not isinstance(agent, dict):
         return {"score": 0.0, "details": {"error": "not a JSON object"}}
     missing = [k for k in REQUIRED if k not in agent]
+    details = {k: SCORERS[k](agent.get(k), reference[k]) for k in REQUIRED}
+    score = sum(details.values()) / len(REQUIRED)
     if missing:
-        return {"score": 0.0, "details": {"missing_keys": missing}}
-    details = {k: SCORERS[k](agent[k], reference[k]) for k in REQUIRED}
-    return {"score": sum(details.values()) / len(details), "details": details,
+        details["missing_keys"] = missing
+    return {"score": score, "details": details,
             "unrounded_fields": unrounded_fields(agent)}

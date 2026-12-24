@@ -345,6 +345,9 @@ def _visible_columns(settings, columns):
 
 def _axes(display, settings, columns, rows):
     """Resolve field roles before comparing values, never by searching for a correct answer."""
+    if display in ("line", "bar", "row"):
+        dimensions, metrics, _ = _graph_axes(settings, columns, rows)
+        return (dimensions[0] if dimensions else None), metrics
     numeric = [index for index, col in enumerate(columns)
                if col.get("base_type") in _NUMERIC or (not col.get("base_type") and
                    all(type(row[index]) in (int, float) for row in rows))]
@@ -373,6 +376,96 @@ def _axes(display, settings, columns, rows):
                 if isinstance(entry, dict) and entry.get("enabled") is False]
     return dimension, [index for index in metrics if index in numeric and index != dimension
                        and columns[index].get("name") not in disabled]
+
+
+def _graph_axes(settings, columns, rows):
+    """Metabase 0.54.3 graph.js validation and cartesian-chart.ts defaults.
+
+    Invalid bindings trigger defaults for both roles, not field-reference decoding.
+    Valid names remain authoritative even when they select the wrong business measure.
+    """
+    numeric = [index for index, column in enumerate(columns)
+               if (column.get("effective_type") or column.get("base_type")) in _NUMERIC
+               or (not column.get("effective_type") and not column.get("base_type")
+                   and all(type(row[index]) in (int, float) for row in rows))]
+    dimensions = [index for index, column in enumerate(columns) if column.get("source") != "aggregation"]
+    excluded = {"type/PK", "type/FK", "type/Name", "type/Address", "type/City", "type/State",
+                "type/Country", "type/ZipCode", "type/Date", "type/DateTime", "type/Time"}
+    metrics = [index for index in numeric if columns[index].get("source") != "breakout"
+               and columns[index].get("semantic_type") not in excluded
+               and str(columns[index].get("name", "")).lower() != "id"
+               and not str(columns[index].get("name", "")).lower().endswith(("_id", "-id"))]
+    default_dimensions = [index for index in dimensions if index not in metrics]
+    default_metrics = metrics[:]
+    if not ((len(default_dimensions) <= 2 and len(metrics) == 1) or len(default_dimensions) == 1):
+        default_dimensions, default_metrics = [], []
+    if len(default_dimensions) == 2:
+        first, second = default_dimensions
+        temporal = lambda index: str(columns[index].get("effective_type") or
+                                     columns[index].get("base_type", "")).startswith("type/Date")
+        cardinality = lambda index: len({json.dumps(row[index], sort_keys=True) for row in rows})
+        if (temporal(second) and not temporal(first)) or cardinality(first) < cardinality(second):
+            default_dimensions.reverse()
+        if cardinality(default_dimensions[1]) > 100:
+            default_dimensions.pop()
+
+    def resolve(value):
+        if not isinstance(value, list):
+            return None
+        return [_column_index(name, columns) if isinstance(name, str) else None for name in value if name is not None]
+
+    def valid(value, allowed):
+        values = [value] if isinstance(value, str) else value
+        return isinstance(values, list) and all(name is None or _column_index(property_key(name), columns) in allowed
+                                                for name in values)
+
+    def property_key(value):
+        """columnsAreValid uses JS object keys; rendering still requires name strings."""
+        if isinstance(value, list):
+            return ",".join("" if part is None else property_key(part) for part in value)
+        if isinstance(value, dict):
+            return "[object Object]"
+        return str(value).lower() if type(value) is bool else str(value)
+
+    stored_dimensions, stored_metrics = settings.get("graph.dimensions"), settings.get("graph.metrics")
+    selected_dimensions, selected_metrics = resolve(stored_dimensions), resolve(stored_metrics)
+    valid_pair = valid(stored_dimensions, dimensions) and valid(stored_metrics, metrics)
+    if not valid_pair:
+        if default_dimensions:
+            previous = selected_dimensions or []
+            added = [index for index in default_dimensions if index not in previous]
+            ordered = []
+            for index in previous:
+                if index in default_dimensions:
+                    ordered.append(index)
+                elif added:
+                    ordered.append(added.pop(0))
+            selected_dimensions = ordered + added
+        elif not selected_dimensions:
+            selected_dimensions = [None]
+        selected_metrics = default_metrics or selected_metrics or []
+    else:
+        if selected_dimensions is None or selected_metrics is None:
+            return [], [], "unrenderable stored bindings"
+        selected_dimensions = selected_dimensions if stored_dimensions else default_dimensions
+        selected_metrics = selected_metrics if stored_metrics else default_metrics
+    if any(index not in metrics for index in selected_metrics):
+        selected_metrics = []
+    if len(selected_dimensions) > 1:
+        selected_metrics = selected_metrics[:1]
+    return selected_dimensions, selected_metrics, "stored names" if valid_pair else "frontend defaults"
+
+
+def _binding_details(display, settings, columns, rows):
+    if display not in ("line", "bar", "row"):
+        return {}
+    if (not all(isinstance(column, dict) for column in columns) or
+            any(not isinstance(row, list) or len(row) != len(columns) for row in rows)):
+        return {"binding_resolution": "unreadable result shape"}
+    dimensions, metrics, resolution = _graph_axes(settings, columns, rows)
+    return {"binding_resolution": resolution,
+            "dimensions": [columns[index].get("name") if index is not None else None for index in dimensions],
+            "metrics": [columns[index].get("name") for index in metrics]}
 
 
 def _funnel_dimension(settings: dict, columns: list) -> str | None:
@@ -496,13 +589,15 @@ def _heading_problem(dashcard: dict) -> str | None:
     if not isinstance(settings, dict):
         return "a card without settings"
     virtual = settings.get("virtual_card")
-    text = settings.get("text")
     if not isinstance(virtual, dict):
         return "text card without virtual_card, which Metabase does not show as a text or heading card"
     if virtual.get("display") not in ("heading", "text"):
         return f"a {str(virtual.get('display'))[:40]} card, not a text or heading card"
+    inherited = virtual.get("visualization_settings")
+    effective = {**(inherited if isinstance(inherited, dict) else {}), **settings}
+    text = effective.get("text")
     if not (isinstance(text, str) and TITLE in _squash(text)):
-        return "a text or heading card without the title"
+        return "a text or heading card without the title in effective text (dashcard text overrides virtual-card text)"
     return None
 
 
@@ -1068,11 +1163,19 @@ def score(app_db: Path, shipped_sqlite: Path, work: Path) -> dict:
             heading = any(_heading(dc) and dc["ID"] not in problems for dc in dashcards)
             charts = {k: None for k in DISPLAYS}
             notes = {k: list(v) for k, v in excluded.items()}
+            views = []
             if candidates:
                 card_map, failed = _recreate(mb, tables, {card["ID"] for _, card, _, _ in candidates.values()})
                 results = _run_dashboard(mb, dashboard, [dc for dc, _, _, _ in candidates.values()], card_map)
                 for dc_id, (dc, card, possible, settings) in candidates.items():
                     rows, error, columns = results.get(dc_id, (None, failed.get(card["ID"], "not recreated"), []))
+                    if rows and columns:
+                        view = {"dashcard": _id(dc_id), "question": _id(card["ID"])}
+                        try:
+                            view.update(_binding_details(str(card.get("DISPLAY")), settings, columns, rows))
+                        except (AttributeError, TypeError, ValueError, IndexError):
+                            view["binding_resolution"] = "unreadable binding metadata"
+                        views.append(view)
                     for k in possible:
                         if rows is None:
                             notes.setdefault(k, []).append(f"question {_id(card['ID'])}: {error}")
@@ -1091,7 +1194,8 @@ def score(app_db: Path, shipped_sqlite: Path, work: Path) -> dict:
             items = int(heading) + sum(v is not None for v in charts.values())
             entry = {"id": _id(dashboard.get("ID")), "heading": heading,
                      "charts": {str(k): v for k, v in charts.items()},
-                     "notes": {str(k): v[:6] for k, v in notes.items() if charts[k] is None}, "items": items}
+                     "notes": {str(k): v[:6] for k, v in notes.items() if charts[k] is None}, "items": items,
+                     "views": views}
             if not heading:
                 reasons = sorted({_heading_problem(dc) or problems[dc["ID"]] for dc in dashcards
                                   if dc.get("CARD_ID") is None})
