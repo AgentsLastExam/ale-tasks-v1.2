@@ -29,6 +29,8 @@ When your script runs, it must create these required files:
 
 See `input/task_readme.md` for the schemas. Report a traceable comparison on training units, propensity bins covering the training rows and subgroup summaries of the predictions for the **supplied** test directory, not the dummy set. Fitted errors and proxy comparisons qualify if accurately labeled with their limits; do not present them as held-out performance of the final estimator. Training analyses and fitted models may be cached under other names in `output/`.
 
+Pooled overlap rows are optional: a grand total or per-bin summaries across replications are supported. Their field-level accuracy is reported separately with warnings; they neither gate credit nor replace any required analysis.
+
 `output/output.csv` must have exactly these columns:
 `replication,unit_id,mu0_hat,mu1_hat,ite_hat`
 
@@ -41,7 +43,7 @@ Rules:
 How the evaluator runs it:
 - After you finish, `output/` is copied into a fresh copy of this machine: its regular files and directories with their permissions, hidden ones included (at most 100,000 entries in all). Symbolic links are not copied, and nothing you created outside `output/` is there.
 - It deletes all listed files, including `subgroup_members.csv` if present, then runs `cd /media/user/data/agenthle/health_medicine/causal_ihdp_ite_estimation_6a_v1/base && bash output/predict.sh <hidden_test_dir> output/output.csv` as another unprivileged account, which owns the task directory and `output/`, with a new empty home directory, no network access and a limit of 3300 seconds. A script still running after 3300 seconds is stopped and scores 0. Processes it leaves running are stopped when it exits.
-- Required outputs must be regular UTF-8 files (not links), at most 64 MiB each. Missing or invalid predictions, missing or inconsistent required tables, or missing, unreadable or too-short notes score 0. Otherwise the score is `1 - S / 2.80`, clamped to [0, 1], where S is the mean over the 100 replications of `sqrt(epsilon_PEHE)`, rounded to nine decimal places. Orbit records the reward to two decimals; the verifier also reports the finer prediction measurements and whether the artifacts qualified.
+- Required outputs must be regular UTF-8 files (not links), at most 64 MiB each. Valid predictions earn 60% of the prediction score. The remaining shares of that score depend independently on a valid model comparison (15%), overlap analysis (10%), subgroup analysis (10%) and run notes (5%). Missing or inconsistent supporting evidence loses only its share. Optional pooled rows are diagnostic only. An invalid prediction file earns zero. The prediction score is `1 - S / 2.80`, clamped to [0, 1], where S is the mean over the 100 replications of `sqrt(epsilon_PEHE)`, rounded to nine decimal places. Orbit records the reward to three decimals; the verifier also reports the finer prediction measurements and which supporting checks passed.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.

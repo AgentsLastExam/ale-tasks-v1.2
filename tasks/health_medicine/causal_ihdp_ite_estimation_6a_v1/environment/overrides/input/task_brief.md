@@ -51,6 +51,8 @@ Follow **Required artifacts** in `input/task_readme.md` for the exact schemas an
 
 Fitted and proxy comparisons qualify. Identify the method actually measured, distinguish fitted from held-out rows, and disclose any limits on interpreting the error for the final estimator.
 
+Optional pooled overlap totals or per-bin summaries receive separate accuracy diagnostics and warnings, not an all-or-nothing gate. The required per-replication bins, training measurements and test summaries remain mandatory.
+
 ## Working rules
 
 - You may add helper code under `output/` and call it from `predict.sh`.

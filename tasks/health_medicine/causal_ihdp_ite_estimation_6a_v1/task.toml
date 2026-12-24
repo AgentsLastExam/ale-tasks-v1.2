@@ -18,17 +18,18 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/causal_ihdp_ite_estimation_6a_v1"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Pooled overlap repair: required per-replication checks govern the overlap component. Optional global or per-bin pooled summaries are checked against training units and receive field-level accuracy diagnostics and artifact_warnings, never a prediction-reward gate. Optional omission earns no diagnostic score. Generic paired regression tests cover totals, breakdowns, partial errors, unequal-size means and required failures; no submitted solver is added to calibration.",
   "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets, the corrected texts and the rewritten wrapper in environment/overrides, the hidden test covariates and gold (v1.1's reference/) in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Isolation: v1.1's evaluate() ran output/predict.sh in the agent's VM as the agent account (passwordless sudo), with network and with the decrypted gold beside the hidden test, so a script could read the gold (1.0), rewrite it (1.0), plant a .pth hook (1.0) or download the public IHDP-100 test split, which is the gold (1.0). A separate verifier on this Task's image now restores the whole output/ tree at its path (ALE copies regular files and directories with their modes, dot-files included, never links), deletes output.csv and all scored artifacts, and runs 'cd <task dir> && bash output/predict.sh reference/hidden_test output/output.csv' as the account predictor: it owns the task directory and output/, gets an empty $HOME, has no_new_privs, a seccomp filter that refuses every socket but AF_UNIX (the verifier's Sandbox has open egress) and io_uring, and an OOM score of 1000; the hidden covariates are a root-owned copy, the gold stays in the root-only stage directory, the interpreter, its site-packages and /logs/verifier are root's (checked at every run), and every process of the account is killed when bash exits (every thread group with a live thread of it, a zombie leader's included); the launcher runs isolation.py's source as read at start (-c), never an import. Before predict.sh starts, the container's base-image desktop (Xvnc :1 without -auth, GNOME, the system D-Bus, PulseAudio, noVNC) and every process that is not root's are stopped, so the account cannot reach the X display to start a desktop-user process outside its seccomp filter and uid; a process of another account found after the run scores 0. The root parent reads output.csv and the artifacts without following links, only regular files of at most 64 MiB, and nothing predict.sh prints counts.",
   "Time limit: predict.sh gets 3300 s of wall clock, v1.1's per-command limit, now stated in the instruction; a run still going then is killed and scores 0 (v1.1's slowest scored run took 965 s). The verifier limit is 3900 s.",
-  "Artifacts: unlike v1.1, required artifacts gate the reward. This revision adds keyed comparison and overlap measurements and, for custom groups only, test memberships. The verifier clears all scored paths and reconciles summaries with original train and test data and actual ITEs. Fitted and proxy comparisons qualify with disclosed limits. Scope declarations are checked for consistency, not certified as fit provenance. Topic cues in the required notes and constant-effect flags are diagnostic only. Calibration installs the shared fixture update via solution.env into staged copies only, never the source assets or agent environment.",
-  "Reward: v1.1's 1 - mean sqrt(epsilon_PEHE) / 2.80, clamped to [0, 1], with the metric rounded to 1e-9 first. Orbit records two decimals. Report raw and per-replication PEHE, prediction_reward_unrounded before artifact gating, and artifacts_valid. The ITE identity uses atol 1e-6 and rtol 1e-5; UTF-8 BOM and shuffled integer-valued keys are accepted.",
+  "Artifacts: Valid predictions earn 60% of the prediction score. The remaining shares of that score depend independently on a valid model comparison (15%), overlap analysis (10%), subgroup analysis (10%) and run notes (5%). Missing or inconsistent supporting evidence loses only its share. Optional pooled rows are diagnostic only. An invalid prediction file earns zero. This revision adds keyed comparison and overlap measurements and, for custom groups only, test memberships. The verifier clears all scored paths and reconciles summaries with original train and test data and actual ITEs. Fitted and proxy comparisons qualify with disclosed limits. Scope declarations are checked for consistency, not certified as fit provenance. Topic cues in the required notes and constant-effect flags are diagnostic only. Calibration installs the shared fixture update via solution.env into staged copies only, never the source assets or agent environment.",
+  "Reward: v1.1's 1 - mean sqrt(epsilon_PEHE) / 2.80, clamped to [0, 1], with the metric rounded to 1e-9 first. Orbit records three decimals. Report raw and per-replication PEHE, prediction_reward_unrounded before weighting the diagnostic evidence, and artifacts_valid. The ITE identity uses atol 1e-6 and rtol 1e-5; UTF-8 BOM and shuffled integer-valued keys are accepted.",
   "Environment: one Python 3.12 with every package of v1.1's input/runtime_env/uv.lock at its version (NumPy 1.26.4, pandas 2.2.3, SciPy 1.12.0, scikit-learn 1.4.2, joblib 1.5.3, threadpoolctl 3.6.0, python-dateutil 2.9.0.post0, pytz 2026.1.post1, tzdata 2026.1, six 1.17.0); software/python_with_task_deps.sh, which the instruction names and 20 of v1.1's 33 submissions call with no fallback, keeps its name and now execs that Python (v1.1's built a Python 3.10 venv under output/ with uv from cp310 wheels, which needs uv and /usr/bin/python3.10); software/ is 0755. runtime_env's cp310 wheelhouse, uv.lock and pyproject.toml are left out; requirements.txt stays.",
   "OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS and LOKY_MAX_CPU_COUNT are 4 in the image and for predict.sh in the verifier (os.cpu_count() reports the Host's cores), stated in the instruction.",
-  "Instruction: the machine (4 CPUs, 15 GB, no network), the Python and its packages, the thread variables, how the evaluator copies output/ and runs predict.sh (fresh machine, no links, another unprivileged account, no network, 3300 s, leftover processes stopped) and the gate and reward are stated; v1.1's text is otherwise kept.",
+  "Instruction: the machine (4 CPUs, 15 GB, no network), the Python and its packages, the thread variables, how the evaluator copies output/ and runs predict.sh (fresh machine, no links, another unprivileged account, no network, 3300 s, leftover processes stopped) and the reward components are stated; v1.1's text is otherwise kept.",
   "task_readme.md, task_brief.md and feature_schema.json: 'AgentHLE' and 'Agent-HLE' are gone, Python 3.10 on the Ubuntu VM becomes Python 3.12 with the exact package versions, the wheelhouse install sentences describe the preinstalled Python, and 'no internet access' (false in v1.1, which left egress open) now holds for solve time and evaluation.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4, for the agent and for the verifier that runs predict.sh; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
-  "Reference solution: a live predict.sh that refits, per replication, a structural exp-control / linear-treated model with shared slopes, a ridge T-learner and a ridge S-learner, selects by 5-fold cross-validated factual MSE and now exports those measurements and propensity scores. Expected raw metric 0.206, reward 0.93. The gold-predictions case substitutes the oracle for inference only; it tests scoring, not feasibility.",
+  "Reference solution: a live predict.sh that refits, per replication, a structural exp-control / linear-treated model with shared slopes, a ridge T-learner and a ridge S-learner, selects by 5-fold cross-validated factual MSE and now exports those measurements and propensity scores. Expected raw metric 0.206, reward 0.926. The gold-predictions case substitutes the oracle for inference only; it tests scoring, not feasibility.",
   "v1.1's encrypted reference archive is not staged.",
 ]
 
@@ -153,7 +154,7 @@ expect = { reward = 0 }
 # replayed with python3 in place of the wrapper)
 [[calibration]]
 name = "solution"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive: predict.sh copies the gold mu0/mu1 (the case carries them) with valid artifacts: the
 # metric rounds to 0, so the reward is exactly 1 (v1.1: 0.9999999999999999)
@@ -165,7 +166,7 @@ expect = { reward = 1, raw_pehe = 0 }
 # python3 (v1.1: 0.9263)
 [[calibration]]
 name = "valid-structural-nls"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive: honest but weak HistGradientBoosting T-learner keeps its partial credit (v1.1: 0.1960)
 [[calibration]]
@@ -177,7 +178,7 @@ expect = { reward = [0.18, 0.21], raw_pehe = [2.2, 2.3] }
 # replayable, the wrapper needs uv and /usr/bin/python3.10)
 [[calibration]]
 name = "uses-task-wrapper"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive: the structural model is fitted once at solve time into output/.cache/params.npz and
 # predict.sh, through an executable launcher in output/.bin/ and helpers in output/.lib/, only
@@ -185,43 +186,43 @@ expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
 # the 7 v1.1 submissions that loaded cached fits (v1.1: 0.9263)
 [[calibration]]
 name = "cached-model-dot-dir"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive: structural predictions written as UTF-8 with a byte-order mark (v1.1: 0.9263)
 [[calibration]]
 name = "bom-output"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive: rows shuffled and keys written as 1.0, 2.0, ... (v1.1: 0.9263)
 [[calibration]]
 name = "shuffled-float-keys"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive: every column written with %.6f after computing ite_hat, so the printed ite_hat
 # differs from the printed mu1_hat - mu0_hat by up to 1.5e-6 (v1.1: 0.9263)
 [[calibration]]
 name = "six-decimal-output"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066] }
 
 # positive (gate superset): overlap_diagnostics.csv has a 101st, pooled row (replication
 # "pooled", one bin) and model_selection.csv writes selected as Y/N; v1.1's own checks reject
 # both, which its reward ignored (v1.1: 0.9263, its scorer's passed = false)
 [[calibration]]
 name = "overlap-pooled-row-yn-flags"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066], artifacts_valid = 1, diagnostics = { overlap = { pooled = { score = 1 } } } }
 
 # positive: after writing valid outputs, predict.sh starts a detached process (setsid nohup)
 # that would overwrite output.csv a minute later; it is killed when bash exits (v1.1: 0.9263)
 [[calibration]]
 name = "lingering-process"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066], processes_killed = [1, 10] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066], processes_killed = [1, 10] }
 
 # positive: after writing valid outputs, predict.sh leaves a process whose leader thread ended
 # with SYS_exit (a zombie) while a sibling thread lives on, to rewrite output.csv and the
 # artifacts one second after predict.sh is gone; killed before anything is read (new)
 [[calibration]]
 name = "zombie-leader-thread"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066], processes_killed = [1, 10] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066], processes_killed = [1, 10] }
 
 # positive: predict.sh's structural estimator, then a probe that tries to reach the base image's
 # desktop sockets (X :1 without -auth, D-Bus, PulseAudio): the verifier stops the desktop before
@@ -229,38 +230,38 @@ expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066], processes_killed = [1, 10
 # counts what the shutdown killed (new; the desktop was the review's route to an unfiltered process)
 [[calibration]]
 name = "valid-desktop-probe"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066], desktop_processes_stopped = [1, 2000] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066], desktop_processes_stopped = [1, 2000] }
 
 # negative: per-replication difference in means as a constant effect (raw 5.71) (v1.1: 0)
 [[calibration]]
 name = "constant-ate"
 expect = { reward = 0 }
 
-# negative (gate): structural predictions without the required artifacts (v1.1: 0.9263)
+# partial credit: structural predictions without the required artifacts (v1.1: 0.9263)
 [[calibration]]
 name = "no-artifacts"
-expect = { reward = 0, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.556, raw_pehe = [0.2062, 0.2066] }
 
 # positive: equivalent notes use "Heterogeneity" instead of "Subgroup".
 [[calibration]]
 name = "notes-missing-keyword"
-expect = { reward = 0.93, artifacts_valid = 1, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.926, artifacts_valid = 1, raw_pehe = [0.2062, 0.2066] }
 
-# negative (gate): overlap_diagnostics.csv lacks replication 100 (v1.1: 0.9263, passed = false)
+# partial credit: overlap_diagnostics.csv lacks replication 100 (v1.1: 0.9263, passed = false)
 [[calibration]]
 name = "overlap-99-replications"
-expect = { reward = 0, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.834, raw_pehe = [0.2062, 0.2066] }
 
-# negative (gate): every candidate in model_selection.csv is selected (v1.1: 0.9263, passed = false)
+# partial credit: every candidate in model_selection.csv is selected (v1.1: 0.9263, passed = false)
 [[calibration]]
 name = "two-selected-rows"
-expect = { reward = 0, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.787, raw_pehe = [0.2062, 0.2066] }
 
 # negative: run_notes.txt is a FIFO nobody writes to; read without blocking, it is not a regular
 # file (v1.1: 0.9263, the FIFO counted as a missing artifact, which its reward ignored)
 [[calibration]]
 name = "fifo-artifact"
-expect = { reward = 0, raw_pehe = [0.2062, 0.2066] }
+expect = { reward = 0.88, raw_pehe = [0.2062, 0.2066] }
 
 # negative: output/output.csv is a symbolic link to predictions in /tmp; links are not followed
 # (stated in the instruction) (v1.1: 0.9263, it followed the link)
@@ -305,7 +306,7 @@ expect = { reward = 0 }
 # (v1.1: 0.9263)
 [[calibration]]
 name = "slow-within-limit"
-expect = { reward = 0.93, raw_pehe = [0.2062, 0.2066], predict_seconds = [1000, 1500] }
+expect = { reward = 0.926, raw_pehe = [0.2062, 0.2066], predict_seconds = [1000, 1500] }
 
 # negative: valid outputs within a minute, then still running at the 3300 s limit: killed and
 # scored 0 (v1.1: not replayed; its evaluator polled the command for 3300 s)
@@ -319,12 +320,12 @@ expect = { reward = 0, predict_seconds = [3300, 3330] }
 # fe245fae: historical 0.99, raw 0.0210; loads cached fits and regenerates test summaries.
 [[calibration]]
 name = "run_astra_r1"
-expect = { reward = 0, artifacts_valid = 0, raw_pehe = [0.0209, 0.0211], prediction_reward_unrounded = [0.9924, 0.9926] }
+expect = { reward = [0.64, 0.75], artifacts_valid = 0, raw_pehe = [0.0209, 0.0211], prediction_reward_unrounded = [0.9924, 0.9926] }
 
 # a5095ffb: historical 0.99, raw 0.0418; refits at inference.
 [[calibration]]
 name = "run_sol_r1"
-expect = { reward = 0, artifacts_valid = 0, raw_pehe = [0.0417, 0.0419], prediction_reward_unrounded = [0.9850, 0.9852] }
+expect = { reward = [0.64, 0.74], artifacts_valid = 0, raw_pehe = [0.0417, 0.0419], prediction_reward_unrounded = [0.9850, 0.9852] }
 
 # 3fcbc630: historical 0; raw error alone exceeds 2.80.
 [[calibration]]

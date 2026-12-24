@@ -25,8 +25,7 @@ that hits the limit scores 0; a non-zero exit status does not matter when the fi
 
 Then this process (root) reads output.csv and the artifacts, never following a link and only
 regular files (at most MAX_FILE_BYTES each), and scores them with score_outputs.py: v1.1's
-rules and metric, the artifact rules as a gate, reward 1 - mean sqrt(epsilon_PEHE) / 2.80
-clamped to [0, 1]. Nothing predict.sh prints is read for the score.
+rules and metric, then scale the prediction reward by the supported share of the work. Nothing predict.sh prints is read for the score.
 
 A failure of the isolation, of this script or of the hidden data is a verifier error, never
 a 0.
@@ -165,6 +164,7 @@ def main() -> None:
             "artifacts_valid": int(not result.invalidators)} if result.metric is not None else {}),
         "diagnostics": result.diagnostics,
         "invalidators": result.invalidators,
+        "artifact_warnings": result.artifact_warnings,
         "constant_effect_flags": result.constant_effect_flags,
         "file_problems": problems,
         **report,
