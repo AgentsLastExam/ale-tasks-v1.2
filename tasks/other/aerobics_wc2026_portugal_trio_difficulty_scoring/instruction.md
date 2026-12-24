@@ -23,6 +23,7 @@ in any order:
 - `credited_value`
 - `meets_minimum_standard`
 
+Column names ignore case and accept spaces or hyphens in place of underscores.
 Use one row per detected difficulty element, in chronological order. Apply the technical
 requirements and trio rules to all three athletes. Distinguish a reduction in difficulty
 credit from a fault in execution alone.
@@ -30,7 +31,8 @@ credit from a fault in execution alone.
   retaining the distinctive movement term. The code specifies the exact variant; the name
   need not repeat every modifier, but must agree with the code. A code alone, a row number
   or a generic label is not a name.
-- `FIG_code`: the element's code in the Code of Points. For a downgrade, identify either
+- `FIG_code`: one Code of Points identifier. Case, spacing, hyphens between the letter and
+  digits, and prefixes such as FIG, Code or No. are optional. For a downgrade, identify either
   the attempted element or the credited variant, keeping the name consistent with the code.
   For no credit, identify the attempted element; do not omit it.
 - `credited_value`: the element's own value after any applicable downgrade, or 0 if it is
@@ -41,14 +43,24 @@ credit from a fault in execution alone.
 Save literal values or formulas with up-to-date results stored in the XLSX. The workbook is
 read without recalculation. For example, `openpyxl.load_workbook(path, data_only=True)`
 shows the saved results; openpyxl does not calculate formulas when writing them. Use numeric
-cells for credits (plain decimal-point text such as `0.80` is also accepted). Display
-formatting is fine, but do not store units or decimal commas in text values. Report the
-exact value in tenths, not a more precise estimate rounded only for display.
+cells for credits, or a single decimal value in text (e.g. `0.80`, `0,8`, `0.8 pts`).
+Report the exact value in tenths. Display formatting does not change the stored value.
 
 The expected plain sum before reductions is `7.0` to `7.2` inclusive, without bonuses or
 division. A justified downgrade or withheld credit can bring the sum below this range.
-Use it as a cross-check; do not increase other credits to compensate. Success requires a
-complete, correct, ordered log; matching the sum alone is not enough.
+Do not increase other credits to compensate.
+
+## Evaluation
+At least two correct elements in order are needed to establish a sequence. The sum alone
+earns nothing. Once a sequence is established:
+- 90% rewards ordered matches. A match requires a correct code and credit, a compatible
+  name and a consistent flag in the four columns. The longest sequence of matches in the
+  same relative order counts, each element at most once. The fraction earned is twice
+  that count divided by the combined number of submitted and reference rows.
+- 10% rewards a log with the correct row count and a numeric credit for each element
+  whose sum falls in range after accounting for accepted reductions on matched elements.
+
+Full credit requires the complete, correct log in chronological order.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.

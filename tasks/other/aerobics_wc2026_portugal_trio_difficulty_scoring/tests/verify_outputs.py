@@ -1,34 +1,9 @@
-"""Score difficulty_element_log.xlsx against the reference (assets/reference.json).
+"""Score the first worksheet against the private chronological reference.
 
-Based on v1.1's scripts/verify_outputs.py (2e91edd). Kept from v1.1: the first row is the
-header, which must name the four instructed columns and nothing else; there must be exactly 8
-non-blank element rows; credited_value is in tenths; and the 8 (FIG_code, credited_value)
-pairs must match in order. The score is 1 or 0.
-
-Changed:
-- Keep the 7.0-7.2 check before reductions. Only the disputed hold and late rotations
-  allow reduced credits, and only against the corresponding reference element.
-- The workbook's first worksheet is read, where the instruction says the table goes, and the
-  four columns are found by their header names, in any order. v1.1 read the active sheet and
-  required the names in the listed order, neither of which its instruction said.
-- The reference lists the elements in the order the video shows them (assets/reference.json
-  gives the times). v1.1's key put the flair third, before the helicopter (A340) and the
-  straddle cut (A148). The flair row accepts A309 or A319: both are Flair elements worth 0.9,
-  and the footage does not settle which of the two was performed.
-- FIG codes are compared with all whitespace removed and in upper case, so the Code of Points'
-  own printed form "A 309" counts.
-- Empty header cells (a styled but empty E1) are ignored. A non-blank cell in a column without
-  one of the four names still fails, as a fifth column did in v1.1.
-- A missing output, a directory, or a file that is not a readable XLSX scores 0 with a reason,
-  where v1.1 raised.
-- Check the distinctive movement in element_name, not exact prose. The code identifies the
-  variant. Read saved cell results only; allow storage noise, not rounding to a different value.
-  Report positional pair matches independently of the other checks and the binary reward.
-- meets_minimum_standard must read as yes or no and
-  agree with credited_value: yes exactly when the value is above 0, since the Code of Points
-  (4.5, 4.7) gives no value to an element below its minimum requirement. Accepted spellings:
-  a boolean, the number 1 or 0, or text that, ignoring case, surrounding whitespace and a
-  final full stop, is one of YES_WORDS or NO_WORDS.
+An ordered match needs the FIG code and credit, a compatible movement name and a
+consistent minimum-standard flag. Match each element at most once, in video order.
+The total is a separate cross-check, with allowances for the disputed hold and
+the two late rotations. A lone coincidence cannot establish a sequence.
 """
 
 from __future__ import annotations
@@ -91,21 +66,34 @@ def _is_blank(value: Any) -> bool:
     return value is None or (isinstance(value, str) and value.strip() == "")
 
 
+def _header(value: Any) -> str:
+    text = unicodedata.normalize("NFKC", "" if value is None else str(value)).strip().casefold()
+    return re.sub(r"[\s_\-‐‑–—]+", "_", text)
+
+
 def _code(value: Any) -> str:
-    """A FIG code without any whitespace, in upper case."""
-    return "" if _is_blank(value) else re.sub(r"\s+", "", str(value)).upper()
+    """Read one code, preserving its family and digits. Never pick from alternatives."""
+    text = unicodedata.normalize("NFKC", str(value)).upper()
+    text = re.sub(r"\s+", "", text)
+    text = re.sub(r"^(?:FIG[:.#_-]*)?(?:CODE[:.#_-]*)?(?:NO[:.#_-]*)?", "", text)
+    match = re.fullmatch(r"([A-Z])[:._\-‐‑–—]*([0-9]{3,4})(?:\.0+)?[.,;]?", text)
+    return "".join(match.groups()) if match else ""
 
 
 def _credit(value: Any) -> Decimal:
-    if _is_blank(value) or isinstance(value, bool):
-        raise ValueError(f"credited_value is not a number: {value!r}")
+    if isinstance(value, str):
+        text = unicodedata.normalize("NFKC", value).strip().casefold()
+        match = re.fullmatch(r"(\+?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+))\s*(?:pts?\.?|points?)?", text)
+        value = match.group(1).replace(",", ".") if match else None
+    if not isinstance(value, (float, int, str)) or isinstance(value, bool):
+        raise ValueError("credited_value is not a number")
     try:
-        number = Decimal(str(value).strip())
-        if not number.is_finite():
+        number = Decimal(str(value))
+        if not number.is_finite() or number < 0:
             raise ValueError
         rounded = number.quantize(TENTH)
     except (InvalidOperation, ValueError):
-        raise ValueError(f"credited_value is not a number: {str(value)[:40]!r}") from None
+        raise ValueError("credited_value is not a valid number") from None
     if abs(number - rounded) > STORAGE_NOISE:
         raise ValueError("credited_value is not in tenths")
     return rounded
@@ -208,12 +196,13 @@ def _parse(path: Path) -> dict[str, Any]:
     for cell in rows[0]:
         if isinstance(cell, MissingResult):
             return {"ok": False, "reason": "formula has no saved value", "cell": cell.address}
-    header = ["" if cell is None else str(cell).strip() for cell in rows[0]]
+    header = [_header(cell) for cell in rows[0]]
+    required = [_header(name) for name in EXPECTED_HEADER]
     named = [h for h in header if h != ""]
-    if sorted(named) != sorted(EXPECTED_HEADER):  # each of the four names once, nothing else
+    if sorted(named) != sorted(required):  # each of the four names once, nothing else
         return {"ok": False, "reason": "header mismatch", "expected_header": list(EXPECTED_HEADER),
                 "actual_header": [h[:60] for h in named[:10]]}
-    columns = [header.index(name) for name in EXPECTED_HEADER]
+    columns = [header.index(name) for name in required]
 
     data_rows = [row for row in rows[1:] if any(not _is_blank(cell) for cell in row)]
     parsed = []
@@ -223,7 +212,8 @@ def _parse(path: Path) -> dict[str, Any]:
             problems.append({"reason": "data outside the four columns", "row_index": index})
         for cell in row:
             if isinstance(cell, MissingResult):
-                problems.append({"reason": "formula has no saved value", "cell": cell.address})
+                problems.append({"reason": "formula has no saved value", "cell": cell.address,
+                                 "row_index": index})
         name, code, value, flag = (row[pos] for pos in columns)
         try:
             credit = _credit(value)
@@ -249,6 +239,8 @@ def load_reference(path: Path) -> list[tuple[set[str], Decimal]]:
                  for element in elements]
     if len(reference) != EXPECTED_ROW_COUNT:
         raise RuntimeError(f"reference has {len(reference)} elements")
+    if any(not codes or "" in codes for codes, _ in reference):
+        raise RuntimeError("reference contains an invalid code")
     return reference
 
 
@@ -269,28 +261,50 @@ def score_output(output: Path, reference_path: Path) -> dict[str, Any]:
         return {"score": 0.0, **{k: v for k, v in agent.items() if k != "ok"}}
 
     rows = agent["rows"]
-    matches = [(code, credit) in _accepted_pairs(codes, expected)
-               for (code, credit, _), (codes, expected) in zip(rows, reference)]
-    report = {"score": 0.0, "ordered_pair_matches": sum(matches),
-              "expected_rows": len(reference), "actual_rows": len(rows)}
+    allowed = [_accepted_pairs(codes, expected) for codes, expected in reference]
+    matches = [(code, credit) in pairs for (code, credit, _), pairs in zip(rows, allowed)]
+    problems = agent["problems"]
+    invalid = {problem["row_index"] for problem in problems}
+
+    # LCS on valid rows, keeping the reductions for that alignment only. Prefer the
+    # larger permitted reduction on ties. Extra/invalid rows still count in precision.
+    best = [(0, Decimal(0))] * (len(reference) + 1)
+    for index, (code, credit, name) in enumerate(rows, start=1):
+        if index in invalid or not any((code, credit) in pairs for pairs in allowed):
+            continue
+        if not _name_matches(name, code):
+            problems.append({"reason": "element_name does not identify the coded movement",
+                             "row_index": index})
+            continue
+        previous = best.copy()
+        for j, (pairs, (_, expected)) in enumerate(zip(allowed, reference), start=1):
+            best[j] = max(previous[j], best[j - 1])
+            if (code, credit) in pairs:
+                count, reduction = previous[j - 1]
+                best[j] = max(best[j], (count + 1, reduction + expected - credit))
+
+    matched, reductions = best[-1]
+    f1 = Decimal(2 * matched) / (len(rows) + len(reference))
+    total = (sum((credit for _, credit, _ in rows), Decimal(0))
+             if all(credit is not None for _, credit, _ in rows) else None)
+    total_ok = (len(rows) == len(reference) and total is not None
+                and MIN_TOTAL <= total + reductions <= MAX_TOTAL)
+    score = Decimal("0.9") * f1 + Decimal("0.1") * total_ok if matched >= 2 else Decimal(0)
+    report = {"score": float(round(score, 3)), "ordered_pair_matches": sum(matches),
+              "expected_rows": len(reference), "actual_rows": len(rows),
+              "matched_elements": matched, "ordered_f1": float(f1),
+              "total_credit_awarded": matched >= 2 and total_ok}
+    if total is not None:
+        report["credited_total"] = float(total)
     if len(rows) != len(reference):
         return {**report, "reason": "row_count_mismatch"}
-    if agent["problems"]:
-        return {**report, **agent["problems"][0]}
-
-    total = sum(credit for _, credit, _ in rows)
-    report["credited_total"] = float(total)
-    reductions = sum(expected - credit for matched, (_, credit, _), (_, expected)
-                     in zip(matches, rows, reference) if matched)
-    if not MIN_TOTAL <= total + reductions <= MAX_TOTAL:
-        return {**report, "reason": "credited_total out of range"}
+    if problems:
+        return {**report, **problems[0]}
     if not all(matches):
         first = matches.index(False)
         code, credit, _ = rows[first]
         return {**report, "reason": "ordered_match_failed", "mismatch_index": first + 1,
                 "agent_row": [code[:20], float(credit)]}
-    for index, (code, _, name) in enumerate(rows, start=1):
-        if not _name_matches(name, code):
-            return {**report, "reason": "element_name does not identify the coded movement",
-                    "row_index": index}
-    return {**report, "score": 1.0, "reason": "pass", "row_count": len(rows)}
+    if not total_ok:
+        return {**report, "reason": "credited_total out of range"}
+    return {**report, "reason": "pass", "row_count": len(rows)}
