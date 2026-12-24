@@ -22,10 +22,12 @@ use at most 60 headings and numbered items in total. Put the filing and physical
 beside each quotation. For ranges over four pages only the endpoints count. Check the
 party, transaction, table row and selection state; use the PDF if extraction obscures layout.
 
-The score requires recall of a fixed benchmark set; it does not certify exhaustive coverage.
-Proof and location defects reduce credit separately. Every distinct additional allegation
-is checked, even inside another finding; recaps count once. Further findings supported by
-their cited pages incur no deduction or bonus; their quotations are also assessed diagnostically.
+Each finding in a fixed benchmark set is worth an equal share of 1.0. A missing finding
+earns zero for its share. Deficient proof costs 0.2 and missing or incorrect locations
+cost 0.1, capped together at the affected finding's share. Each distinct unsupported
+additional allegation costs 0.2 from the total, even inside another finding. Repetitions
+count once. Supported additional findings earn no bonus and cost nothing. The score
+cannot fall below zero and does not certify exhaustive coverage.
 
 Available staged materials:
 
