@@ -1,6 +1,7 @@
 """Offline regressions. BIA_TEST_REFERENCE can point to a local reference copy."""
 
 import csv
+from unittest.mock import Mock
 import json
 from itertools import permutations
 import os
@@ -12,13 +13,31 @@ import unittest
 from xml.etree import ElementTree
 import zipfile
 
-from audit import STATEMENT_MILLIONS
+from audit import DECISIONS, STATEMENT_MILLIONS, TOTALS, YEARS
 from score_outputs import CLASSIFIED_COLUMNS, score
 
 
 TASK = Path(__file__).resolve().parents[1]
 REFERENCE = Path(os.environ.get("BIA_TEST_REFERENCE", TASK / "tests/assets/reference"))
 LOG = tomllib.loads((TASK / "task.toml").read_text())["solution"]["env"]["BIA_REFERENCE_LOG"]
+
+
+def accepted():
+    # Synthetic judge extraction for the fixed test log, never for arbitrary prose.
+    ref = json.loads((REFERENCE / "gold_capital_calculation.json").read_text())
+    return {"evidence": "Test log", **dict.fromkeys(DECISIONS, True),
+            **{k: ref[k] for k in TOTALS}, **ref["gross_income_years"]}
+
+
+def review_fixture(kind, name, *, prompt, output_schema):
+    if json.dumps(LOG, ensure_ascii=False) in prompt:
+        return accepted()
+    from orbit_verify import judge
+    assert kind == "llm"
+    return judge("llm", name, prompt=prompt, output_schema=output_schema)
+
+
+semantic = unittest.skipUnless(os.getenv("BIA_TEST_JUDGE"), "requires a live Orbit Judge")
 
 
 class ScoringTests(unittest.TestCase):
@@ -37,7 +56,7 @@ class ScoringTests(unittest.TestCase):
         self.figures = json.loads(self.capital.read_text())
 
     def check(self, reward):
-        report = score(self.output, REFERENCE)
+        report = score(self.output, REFERENCE, judge=review_fixture)
         json.dumps(report, allow_nan=False)
         self.assertEqual(report["score"], reward, (report["failed_checks"], report["audit_errors"]))
         return report
@@ -108,6 +127,30 @@ class ScoringTests(unittest.TestCase):
         self.save_rows()
         self.assertEqual(self.check(1)["category_correct"], 54)
 
+    def test_structured_failure_never_depends_on_judge(self):
+        self.register.unlink()
+        callback = Mock(side_effect=AssertionError("unexpected call"))
+        self.assertFalse(score(self.output, REFERENCE, judge=callback)["pass_fail"])
+        callback.assert_not_called()
+
+    def test_split_and_numeric_cross_check(self):
+        valid = accepted()
+        for invalid in (dict(valid, statement_bridge=False), dict(valid, **{"2023": 0}),
+                        dict(valid, number_of_years=2), dict(valid, calculation_consistent=False),
+                        dict(valid, average_annual_gi_cny=None)):
+            for tie_vote, result in ((valid, 1), (invalid, 0)):
+                callback = Mock(side_effect=[valid, invalid, tie_vote])
+                report = score(self.output, REFERENCE, judge=callback)
+                self.assertEqual(report["score"], result)
+                self.assertEqual(callback.call_count, 3)
+
+    def test_malformed_and_unavailable_judge(self):
+        for callback, exc in [(Mock(return_value={}), ValueError),
+                              (Mock(side_effect=TimeoutError()), TimeoutError)]:
+            with self.assertRaises(exc):
+                score(self.output, REFERENCE, judge=callback)
+
+    @semantic
     def test_rule_evidence(self):
         sources, event_rule, line_rule, *figures = LOG.splitlines()
         sources = sources.replace(".xlsx", "").replace(".md", "").replace(
@@ -127,6 +170,7 @@ class ScoringTests(unittest.TestCase):
                 self.log.write_text("\n".join([sources, el_rule, bl_rule, *figures]))
                 self.assertEqual(self.check(reward)["failed_checks"], [] if reward else ["audit"])
 
+    @semantic
     def test_alternative_reconciliations(self):
         self.figures["gross_income_years"]["2023"] = 0
         self.figures["alpha_coefficient"] = "15%"
@@ -150,6 +194,7 @@ class ScoringTests(unittest.TestCase):
         self.log.write_text(narrative.replace("- (-18000000)", "- 18000000"))
         self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    @semantic
     def test_signed_formula_boundaries(self):
         for formula in ("+R3 − R12 - R16, using signed amounts.", "3-12-16 (statement rows)",
                         "R4+R7+R11+R13+R14 — signed values"):
@@ -160,6 +205,7 @@ class ScoringTests(unittest.TestCase):
             self.log.write_text(LOG.replace("R3 - R12 - R16", bad))
             self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    @semantic
     def test_labelled_statement_rows(self):
         for formula, score_expected in (
             ("Gross income = R3 (operating) - R12 (disposals) - R16 (insurance)", 1),
@@ -180,6 +226,7 @@ class ScoringTests(unittest.TestCase):
                 self.log.write_text(LOG.replace("R3 - R12 - R16", formula))
                 self.assertEqual(self.check(score_expected)["failed_checks"], [] if score_expected else ["audit"])
 
+    @semantic
     def test_statement_legend_and_operations(self):
         for note, expected in (
             ("(starting with R3 excluding R12 and R16)", 1),
@@ -196,6 +243,7 @@ class ScoringTests(unittest.TestCase):
                 self.log.write_text(LOG.replace("R3 - R12 - R16", "R3 - R12 - R16 " + note))
                 self.assertEqual(self.check(expected)["failed_checks"], [] if expected else ["audit"])
 
+    @semantic
     def test_independent_annual_equations(self):
         # The total may appear first, last, or between two independent derivations.
         adjusted = "3,149,000,000 - (-18,000,000) - 47,000,000"
@@ -213,6 +261,7 @@ class ScoringTests(unittest.TestCase):
                         self.log.write_text(log.replace(claim, wrong, 1))
                         self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    @semantic
     def test_worked_amounts_without_row_list(self):
         log = LOG.replace("GI rows: R3 - R12 - R16\n", "")
         for year, expr in (
@@ -226,6 +275,7 @@ class ScoringTests(unittest.TestCase):
         self.log.write_text(log.replace("520000000", "52000000"))
         self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    @semantic
     def test_positive_income_formula(self):
         for expression, score_expected in (
             ("max(0, -456,000,000) + MAX(2,850,000,000, 0) + max(0,3120000000)", 1),
@@ -248,6 +298,7 @@ class ScoringTests(unittest.TestCase):
                     self.log.write_text(log.replace("= 5970000000", "= 5900000000", 1))
                     self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    @semantic
     def test_incomplete_and_contradictory_audit(self):
         self.figures["gross_income_years"]["2023"] = 0
         self.capital.write_text(json.dumps(self.figures))
