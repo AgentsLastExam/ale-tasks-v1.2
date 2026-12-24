@@ -159,6 +159,48 @@ class ScoringTests(unittest.TestCase):
             self.log.write_text(LOG.replace("R3 - R12 - R16", bad))
             self.assertEqual(self.check(0)["failed_checks"], ["audit"])
 
+    def test_labelled_statement_rows(self):
+        for formula, score_expected in (
+            ("Gross income = R3 (operating) - R12 (disposals) - R16 (insurance)", 1),
+            ("FY2021–FY2023 GI = R4 (interest) + R7 (fees) + R11 (trading) + "
+             "R13 (fair-value change) + R14 (FX). Excluded: R12 (gains/losses), R15/R16 (insurance)", 1),
+            ("Operating R3 + sales R12 + insurance R16, with signs: R3 - R12 - R16 "
+             "(R12 is excluded as disposals; R16 is excluded as insurance). No R17-R22 deductions.", 1),
+            ("Operating R3 + sales R12 + insurance R16, with signs: R3 + R12 - R16", 0),
+            ("Operating R3 + sales R13 + insurance R16, with signs: R3 - R12 - R16", 0),
+            ("R3 - R12 - R16 (R12 is excluded; R3 is excluded)", 0),
+            ("R3 (operating) + R12 (disposals) - R16", 0),
+            ("R3 (operating) - R12 (disposals)", 0),
+            ("R3 (operating + R5) - R12 - R16", 0),
+            ("R3 - R12 - R16. Excluded: R3 (operating)", 0),
+            ("R3 - R12 - R16. Excluded: R12 (disposals + R5)", 0),
+        ):
+            with self.subTest(formula=formula):
+                self.log.write_text(LOG.replace("R3 - R12 - R16", formula))
+                self.assertEqual(self.check(score_expected)["failed_checks"], [] if score_expected else ["audit"])
+
+    def test_positive_income_formula(self):
+        for expression, score_expected in (
+            ("max(0, -456,000,000) + MAX(2,850,000,000, 0) + max(0,3120000000)", 1),
+            ("3.12e9+max(-4.56e8,0)+2.85e9", 1),
+            ("max(2.85e9,0) + 3120000000 + 0", 1),
+            ("2.85e9 + 3.12e9 + max(-450000000,0)", 0),
+            ("2.85e9 + 3.12e9 + max(-456000000,1)", 0),
+            ("2.85e9 + 3.12e9 + max(-456000000,0) + max(0,-456000000)", 0),
+            ("2.85e9 + max(-456000000,0)", 0),
+            ("2.85e9 + 3.12e9 - max(-456000000,0)", 0),
+            ("2.85e9 + 3.12e9 + max(-456000000,0", 0),
+            ("2.85e9 + 3.12e9 + max(NaN,0)", 0),
+            ("2.85e9 + 3.12e9 + max(0,-1e400)", 0),
+        ):
+            with self.subTest(expression=expression):
+                log = LOG.replace("2850000000 + 3120000000 + 0", expression)
+                self.log.write_text(log)
+                self.assertEqual(self.check(score_expected)["failed_checks"], [] if score_expected else ["audit"])
+                if score_expected:
+                    self.log.write_text(log.replace("= 5970000000", "= 5900000000", 1))
+                    self.assertEqual(self.check(0)["failed_checks"], ["audit"])
+
     def test_incomplete_and_contradictory_audit(self):
         self.figures["gross_income_years"]["2023"] = 0
         self.capital.write_text(json.dumps(self.figures))

@@ -51,11 +51,34 @@ def statement_values(rows, year):
 
 ROW_TERM = re.compile(r"([+-]?)\s*r?\s*([0-9]{1,2})(?!\d)")
 ROW_HEADER = re.compile(r"\bgi[ _]+rows\s*[:=]")
+ROW_CAPTION = re.compile(
+    r"^(?:(?:fy\s*)?2021\s*(?:[-–—]|to)\s*(?:fy\s*)?2023\s+)?"
+    r"(?:gross income|gi)\s*[:=]\s*"
+)
+ROW_LABEL = re.compile(r"\(\s*([^\W\d_][^()]*)\)\s*")
+EXCLUDED_ROW = re.compile(r"\br(\d{1,2})\s+(?:is\s+)?excluded\b")
+
+
+def descriptive(text):
+    """A label can explain a term, never add another row or operator."""
+    return not (ROW_HEADER.search(text) or re.search(
+        r"\br\s*\d+\b|[+*=×÷]|[-/]\s*\d|\b(?:plus|minus|add|subtract)\b", text
+    ))
 
 
 def valid_rows(formula, expected):
     """Parse signed terms first. A delimited note may describe, but not extend, the sum."""
-    remaining = formula.strip()
+    remaining = ROW_CAPTION.sub("", formula.strip(), count=1)
+    # Some logs list named rows first and give the actual signs separately.
+    inventory = []
+    excluded_rows = set()
+    if legend := re.match(r"(.+?),\s*with signs\s*:\s*", remaining):
+        for item in legend[1].split("+"):
+            entry = re.fullmatch(r"(.+?)\s+r(\d{1,2})", item.strip())
+            if not entry or not descriptive(entry[1]):
+                return False
+            inventory.append(int(entry[2]))
+        remaining = remaining[legend.end():]
     rows = []
     while term := ROW_TERM.match(remaining):
         sign, number = term.groups()
@@ -63,7 +86,14 @@ def valid_rows(formula, expected):
             return False
         rows.append((-1 if sign == "-" else 1) * int(number))
         remaining = remaining[term.end():].lstrip()
-    if len(rows) < 2:
+        if label := ROW_LABEL.match(remaining):
+            excluded_rows.update(map(int, EXCLUDED_ROW.findall(label[1])))
+            if not descriptive(EXCLUDED_ROW.sub("", label[1])):
+                return False
+            remaining = remaining[label.end():]
+    if len(rows) < 2 or excluded_rows.intersection(rows):
+        return False
+    if inventory and sorted(inventory) != sorted(map(abs, rows)):
         return False
     if remaining not in ("", ".", "。"):
         # Require a prose boundary, never discard unparsed arithmetic or another declaration.
@@ -71,8 +101,16 @@ def valid_rows(formula, expected):
         if not note:
             return False
         prose = note[1] or note[2]
-        if (ROW_HEADER.search(prose) or re.match(r"r\s*\d+\b", prose)
-                or re.search(r"[+*/=×÷]|-\s*(?:r\s*)?\d|\b(?:plus|minus|add|subtract)\b", prose)):
+        # A separately labelled exclusions list is not part of the signed sum.
+        if excluded := re.fullmatch(r"excluded?\s*:\s*(.+)", prose):
+            if not all(descriptive(label) for label in ROW_LABEL.findall(excluded[1])):
+                return False
+            note = ROW_LABEL.sub("", excluded[1])
+            if re.search(r"[+*=×÷()-]|\b(?:add|plus|minus|subtract)\b", note):
+                return False
+            if any(int(row) in rows for row in re.findall(r"\br\s*(\d{1,2})\b", note)):
+                return False
+        elif not descriptive(re.sub(r"\br\d+-r\d+\b", "", prose)):
             return False
     return all(abs(row) in STATEMENT_MILLIONS for row in rows) and all(
         sum(statement_values(rows, year)) == expected[year] for year in YEARS
@@ -155,6 +193,54 @@ def statement_bridge(terms, year):
     return any(terms == sorted(statement_values(rows, year)) for rows in (COMPONENTS, ADJUSTED))
 
 
+# Only the restricted, numeric BIA sum is parsed. In particular a comma
+# between arguments is not a thousands separator in max(0, 123).
+CNY = r"[+-]?\s*(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?"
+SUM_TERM = re.compile(rf"(?:max\s*\(\s*({CNY})\s*,\s*({CNY})\s*\)|({CNY}))")
+SUM_SEPARATOR = re.compile(r"\s*\+\s*")
+SUM_RESULT = re.compile(rf"\s*({CNY})\s*(?:cny|yuan)?\.?\s*")
+
+
+def positive_formula(line, targets):
+    """Read a sum of floored annual incomes, validating the signed inputs too."""
+    def value(token):
+        return float(re.sub(r"[\s,]", "", token))
+
+    parts = re.split(r"[:=]", line)
+    if len(parts) != 3 or not (result := SUM_RESULT.fullmatch(parts[-1])):
+        return None
+    expression = parts[1].strip()
+    contributions = []
+    incomes = [targets[year] for year in YEARS]
+    pos = 0
+    while term := SUM_TERM.match(expression, pos):
+        left, right, literal = term.groups()
+        if literal is not None:
+            amount = value(literal)
+        else:
+            pair = [value(left), value(right)]
+            if 0 not in pair:
+                return None
+            pair.remove(0)
+            amount = pair[0]
+        # A literal zero is the already-evaluated contribution. A max call
+        # must cite a real annual income, even if a wrong loss would floor to zero.
+        if literal is None or amount != 0:
+            source = next((v for v in incomes if abs(v - amount) <= 100), None)
+            if source is None:
+                return None
+            incomes.remove(source)
+        contributions.append(amount if literal is not None else max(amount, 0))
+        pos = term.end()
+        if pos == len(expression):
+            return [*contributions, value(result[1])]
+        separator = SUM_SEPARATOR.match(expression, pos)
+        if not separator:
+            return None
+        pos = separator.end()
+    return None
+
+
 def summary_record(line, records, targets, errors):
     if line.startswith("capital_calculation"):
         return
@@ -162,11 +248,17 @@ def summary_record(line, records, targets, errors):
     field = next((name for name, pattern in FIELDS.items() if re.match(pattern, line)), None)
     if not field:
         return
-    line = re.sub(r"\([^()]*[a-z][^()]*\)", "", line)
     if re.search(r"\b(?:nan|inf(?:inity)?)\b", line):
         errors.append(f"invalid log result: {field}")
         return
-    values = list(amounts(line.replace("x", " x ")))
+    if field == "positive_gi_sum_cny" and re.search(r"\bmax\s*\(", line):
+        values = positive_formula(line, targets)
+        if values is None:
+            errors.append("invalid positive-income formula")
+            return
+    else:
+        line = re.sub(r"\([^()]*[a-z][^()]*\)", "", line)
+        values = list(amounts(line.replace("x", " x ")))
     if not values:
         return
     records[field].append(values[-1])
@@ -217,7 +309,12 @@ def check_audit(text, expected, stated):
     if not bl:
         errors.append("missing ordered business-line rules")
 
-    lines = [re.sub(r"^[-*]\s+(?=[a-z])", "", line.strip()) for line in re.split(r"[;\n]", text)]
+    # Semicolons inside row labels separate explanations, not log fields.
+    lines = []
+    for line in text.split("\n"):
+        if ROW_HEADER.search(line):
+            line = re.sub(r"\([^()]*\)", lambda m: m[0].replace(";", ","), line)
+        lines.extend(re.sub(r"^[-*]\s+(?=[a-z])", "", part.strip()) for part in line.split(";"))
     targets = {**expected["gross_income_years"], **{field: expected[field] for field in FIELDS}}
     records = {field: [] for field in targets}
     bridged = set()
