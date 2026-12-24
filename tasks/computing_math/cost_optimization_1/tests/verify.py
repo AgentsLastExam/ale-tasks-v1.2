@@ -54,7 +54,12 @@ def read_regular(path: Path) -> bytes | None:
     return data if len(data) <= CAP else None
 
 
-expected = json.loads(Path("assets/expected.json").read_text(encoding="utf-8"))
-result = score_bundle(read_regular(OUTPUT / "optimization_report.json"),
-                      read_regular(OUTPUT / "savings_summary.csv"), expected)
-write(result)
+def main():
+    expected = json.loads(Path("assets/expected.json").read_text(encoding="utf-8"))
+    result = score_bundle(read_regular(OUTPUT / "optimization_report.json"),
+                          read_regular(OUTPUT / "savings_summary.csv"), expected)
+    write(result)
+
+
+if __name__ == '__main__':
+    main()

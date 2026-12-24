@@ -1,166 +1,284 @@
-"""Offline paired-submission checks. Run with a private key and a complete, correct report."""
+"""Offline score/transport contracts; --live-probes requires a configured Orbit judge.
 
+Mocks assert wiring, not language understanding. Live probes exercise the same semantic
+rubric on equivalent and meaning-changing variants without running submitted programs.
+"""
+
+import argparse
 import copy
 import csv
 import io
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from score_outputs import COST_FIELDS, CSV_COLUMNS, Expected, rule_evidence, score_bundle
+from score_outputs import COST_FIELDS, CSV_COLUMNS, Expected, score_bundle
+from semantic_judge import CRITERIA, RUBRIC, assess, validate_assessment
 
 
-def check_cases(key, report):
-    expected = Expected(key)
-    for finding in expected.findings.values():
-        if "current_type" not in finding:
+def decisions(requests, overrides=None):
+    return {rid: {criterion: {'ok': (overrides or {}).get(rid, {}).get(criterion, True),
+                             'evidence': 'Explicit mock expectation; not a model judgment.'}
+                  for criterion in CRITERIA} for rid in requests}
+
+
+def semantic_probes(expected, records):
+    for rid, row in records.items():
+        finding = expected.findings[expected.canonical(rid)]
+        if 'current_type' not in finding:
             continue
-        cpu, mem = finding["avg_cpu_pct"], finding["avg_memory_pct"]
-        for threshold in ("below-10% CPU", "CPU below 10%", "under 10 percent CPU", "10% CPU threshold"):
-            for observed, accepted in ((cpu, True), (cpu + 1, False)):
-                reason = f"{observed}% CPU and {mem}% memory; {threshold}."
-                assert rule_evidence(finding, {"reason": reason}) == accepted
-            assert not rule_evidence(finding, {"reason": f"{mem}% memory; {threshold}."})
-    records = {expected.ids[expected.canonical(row['resource_id'])]: row for row in report['recommendations']}
+        cpu, memory = finding['avg_cpu_pct'], finding['avg_memory_pct']
+        observed = f'Observed {cpu:g}% CPU and {memory:g}% memory.'
+        forms = [
+            observed + ' Policy: below-10% CPU calls for feasible t3.',
+            observed + ' Policy: CPU below 10% calls for feasible t3.',
+            observed + ' Below the 15% CPU downsize threshold; retain double demand.',
+            observed + ' The rule needs CPU<15%; CPU<10% prefers feasible t3.',
+            f'CPU averages {cpu:g} percent, RAM averages {memory:g} percent.',
+            f'CPU and memory average {cpu:g}% and {memory:g}%, respectively.',
+            f'Observed CPU is between {cpu-0.1:g}% and {cpu+0.1:g}%; '
+            f'memory between {memory-0.1:g}% and {memory+0.1:g}%. Both allow downsizing.',
+            f'Observed demand is {finding["vcpus"]*cpu/100:g} vCPU and '
+            f'{finding["memory_gb"]*memory/100:g} GB; retain double this capacity.',
+        ]
+        for index, reason in enumerate(forms):
+            yield f'equivalent-{rid}-{index}', rid, dict(reason=reason), {'rule_evidence': True}
+        yield f'structured-range-{rid}', rid, dict(current_config={
+            'instance_type': finding['current_type'], 'avg_cpu_pct': f'between {cpu-0.1:g}% and {cpu+0.1:g}%',
+            'avg_memory_pct': memory}), {'current_setting': True}
+        yield f'wrong-observation-{rid}', rid, dict(
+            reason=f'Observed {cpu+1:g}% CPU and {memory:g}% memory; the 15% CPU policy permits downsizing.'
+        ), {'rule_evidence': False}
+        yield f'contradiction-{rid}', rid, dict(
+            reason=observed + f' However actual average CPU is {cpu+1:g}%.'
+        ), {'rule_evidence': False}
+        yield f'wrong-range-{rid}', rid, dict(
+            reason=f'Observed CPU lies between {cpu+1:g}% and {cpu+2:g}%; memory is {memory:g}%.'
+        ), {'rule_evidence': False}
+        yield f'policy-only-{rid}', rid, dict(current_config=finding['current_type'],
+            reason='The policy is below-15% CPU and double memory headroom.'), {'rule_evidence': False}
+        yield f'generic-{rid}', rid, dict(reason='Approved: optimize costs.'), {'rule_evidence': False}
+        yield f'negated-target-{rid}', rid, dict(
+            recommended_config=f'Do not move to {row["recommended_config"]}; keep the current machine.'
+        ), {'target': False}
+        yield f'wrong-current-{rid}', rid, dict(
+            current_config=f'{finding["current_type"]}, Stopped'
+        ), {'current_setting': False}
+    yield 'empty-reason', next(iter(records)), {'reason': ''}, {'rule_evidence': False}
+    yield 'wrong-tier', 'logs-2024', {'recommended_config': 'GLACIER'}, {'target': False}
+    yield 'class-alias', 'logs-2024', {'recommended_config': {'StorageClass': 'DEEP_ARCHIVE'}}, {'target': True}
+    yield 'connections-not-capacity', 'db-legacy', {
+        'current_config': {'instance_type': 'db.t3.medium', 'deployment': 'Multi-AZ',
+                           'avg_connections': 0, 'max_connections': 100, 'days_since_last_activity': 60},
+        'reason': 'No actual connections for at least 30 days despite capacity for 100; remove the idle database.'
+    }, {'rule_evidence': True, 'current_setting': True}
+    yield 'wrong-connections', 'db-legacy', {'reason': 'Ten active connections, idle 60 days; terminate.'}, {'rule_evidence': False}
+    yield 'source-only', 'nat-gw-prod-01', {'reason': 'Dashboard-only finding.'}, {'rule_evidence': False}
+    yield 'one-endpoint', 'nat-gw-prod-01', {'recommended_config': 'S3 endpoint only'}, {'target': False}
+    yield 'logs-alternative', 'cw-loggroup-old-processor', {'recommended_config': 'Export to S3 Glacier'}, {'target': True}
+    yield 'wrong-retention', 'cw-loggroup-old-processor', {'recommended_config': '90-day retention'}, {'target': False}
 
-    def score(rows=records, portfolio=12689.65, count=35, csv_edits=None, rounded=False):
-        savings = sum(row['monthly_savings'] for row in rows.values())
-        summary = dict(total_current_cost=portfolio, total_projected_savings=savings,
-                       savings_percentage=100*savings/portfolio, projected_cost_after_optimization=portfolio-savings,
-                       total_resources_analyzed=count, resources_with_recommendations=len(rows))
-        data = dict(recommendations=list(rows.values()), executive_summary=summary)
+
+def check_cases(key, report, live=False):
+    expected = Expected(key)
+    records = {expected.ids[expected.canonical(row['resource_id'])]: copy.deepcopy(row)
+               for row in report['recommendations']}
+    records['nat-gw-prod-01']['reason'] = (
+        '7.3 of 8.5 TB/month goes to S3/DynamoDB; endpoints avoid NAT processing for that traffic.')
+    records['cw-loggroup-old-processor']['reason'] = (
+        'The deleted Lambda left 450 GB of never-expiring logs, last ingested 210 days ago; limit retention.')
+    captured = []
+    bundles = []
+
+    def score(rows=None, overrides=None, csv_rows=None, columns=CSV_COLUMNS, summary_edits=None,
+              assessor=None, csv_missing=False, rounded=False):
+        selected = list((records if rows is None else rows).values())
+        savings = sum(row['monthly_savings'] for row in selected)
+        total = expected.total_current_cost
+        summary = dict(total_current_cost=total, total_projected_savings=savings,
+                       projected_cost_after_optimization=total-savings, savings_percentage=100*savings/total,
+                       total_resources_analyzed=35, resources_with_recommendations=len(selected))
+        summary.update(summary_edits or {})
         stream = io.StringIO()
-        writer = csv.DictWriter(stream, CSV_COLUMNS)
+        writer = csv.DictWriter(stream, columns, extrasaction='ignore')
         writer.writeheader()
-        for rid, row in rows.items():
-            record = {field: row[field] for field in CSV_COLUMNS[:4]}
-            for column, field in zip(CSV_COLUMNS[4:], COST_FIELDS):
-                record[column] = round(row[field]) if rounded else row[field]
-            record.update((csv_edits or {}).get(rid, {}))
-            writer.writerow(record)
-        return score_bundle(json.dumps(data).encode(), stream.getvalue().encode(), key)
+        if csv_rows is None:
+            csv_rows = [dict(**{field: row[field] for field in CSV_COLUMNS[:4]},
+                            **{column: round(row[field]) if rounded else row[field]
+                               for column, field in zip(CSV_COLUMNS[4:], COST_FIELDS)}) for row in selected]
+        writer.writerows(csv_rows)
 
-    def change(rid, **fields):
-        return score({**records, rid: dict(records[rid], **fields)})
+        def mock(requests):
+            captured.append(copy.deepcopy(requests))
+            return decisions(requests, overrides)
+
+        bundle = (json.dumps({'recommendations': selected, 'executive_summary': summary}).encode(),
+                  None if csv_missing else stream.getvalue().encode())
+        bundles.append(bundle)
+        return score_bundle(*bundle, key, assessor=assessor or mock)
+
+    def change(rid, fields, flags=None):
+        return score({**records, rid: dict(records[rid], **fields)}, overrides={rid: flags or {}})
 
     full = score()
-    assert full['reward'] == 1, full
-    assert full['supported_reasons'] == full['recognized_current_settings'] == 17
-    unsupported = score({rid: dict(row, reason='Approved by finance') for rid, row in records.items()})
-    assert unsupported['supported_reasons'] == unsupported['savings_hits'] == 0
-    assert unsupported['partial_actions'] == 17 and unsupported['reward'] == 0.60
-    empty = score({rid: dict(row, reason=' ') for rid, row in records.items()})
-    assert empty['savings_hits'] == 0 and round(empty['reward'], 2) == 0.59
-    assert score(rounded=True)['reward'] == 1
-    assert score_bundle(None, None, key)['reward'] == 0
-    assert score(count=32)['failed_completeness_checks'] == ['summary_total_resources_analyzed']
-    for portfolio in (12585.65, 12911.25, 18742):
-        assert score(portfolio=portfolio)['failed_completeness_checks'] == ['summary_total_current_cost']
-
-    image = {'eip-unused-3', 'nat-gw-prod-01', 'cw-loggroup-old-processor'}
-    single = score({'eip-unused-3': records['eip-unused-3']}, portfolio=12585.65)
-    assert single['action_hits'] == single['savings_hits'] == 1 and round(single['reward'], 2) == 0.21
-    no_image = score({rid: row for rid, row in records.items() if rid not in image})
-    assert no_image['savings_hits'] == 14 and round(no_image['reward'], 2) == 0.87
-    downsizes = {rid for rid, row in records.items() if row['action'] == 'downsize'}
-    omitted = score({rid: row for rid, row in records.items() if rid not in downsizes})
-    undersized = copy.deepcopy(records)
-    for rid in downsizes:
-        row = undersized[rid]
-        row.update(recommended_config='t3.nano', projected_monthly_cost=5,
-                   monthly_savings=row['current_monthly_cost']-5)
-    partial = score(undersized)
-    assert round(omitted['reward'], 2) == 0.74 and round(partial['reward'], 2) == 0.86
-    assert partial['action_hits'] == partial['savings_hits'] == 11 and partial['partial_actions'] == 6
-    extra = dict(records['db-legacy'], resource_id='db-cache')
-    assert score({**records, 'db-cache': extra})['row_denominator'] == 18
-
+    assert full['reward'] == score(rounded=True)['reward'] == 1
+    assert full['action_hits'] == full['savings_hits'] == 17
+    assert len(captured[-1]) == 17
+    assert score_bundle(None, None, key, assessor=lambda requests: (_ for _ in ()).throw(AssertionError()))['reward'] == 0
+    assert score({})['reward'] == 0
     for rid, row in records.items():
-        offset = change(rid, current_monthly_cost=row['current_monthly_cost']+20,
-                        projected_monthly_cost=row['projected_monthly_cost']+20)
-        assert offset['savings_hits'] == 16 and not offset['per_resource'][rid]['savings'], rid
-        assert offset['action_hits'] == 17
-        for fields in (dict(reason='Reviewed by finance'), dict(reason=''), dict(current_config='TBD'),
-                       dict(recommended_config='TBD')):
-            local = change(rid, **fields)
-            assert local['action_hits'] == local['savings_hits'] == 16 and local['partial_actions'] == 1, rid
-            assert local['per_resource'][rid]['action_credit'] == 0.5 and not local['per_resource'][rid]['savings']
-            totals = local['summary_recomputed']
-            assert round(totals['sum_of_monthly_savings'] - totals['supported_monthly_savings'], 2) == row['monthly_savings']
-        wrong = change(rid, action='terminate' if row['action'] == 'downsize' else 'downsize')
-        assert wrong['action_hits'] == wrong['savings_hits'] == 16 and not wrong['partial_actions']
+        offset = change(rid, {'current_monthly_cost': row['current_monthly_cost']+20,
+                              'projected_monthly_cost': row['projected_monthly_cost']+20})
+        assert offset['action_hits'] == 17 and offset['savings_hits'] == 16, rid
+        for criterion in CRITERIA:
+            partial = change(rid, {}, {criterion: False})
+            assert partial['action_hits'] == partial['savings_hits'] == 16, (rid, criterion)
+            assert partial['partial_actions'] == 1
+            assert round(full['summary_recomputed']['supported_monthly_savings'] -
+                         partial['summary_recomputed']['supported_monthly_savings'], 2) == row['monthly_savings']
+        blank = change(rid, {'reason': ''})
+        assert blank['savings_hits'] == 16 and blank['partial_actions'] == 1
+        wrong = change(rid, {'action': 'downsize' if row['action'] != 'downsize' else 'terminate'})
+        assert wrong['action_hits'] == wrong['savings_hits'] == 16
+    assert score({rid: dict(row, reason=' ') for rid, row in records.items()})['savings_hits'] == 0
+    downsizes = {rid for rid, row in records.items() if row['action'] == 'downsize'}
+    for rid in downsizes:
+        for target in ('t3.nano', 'm6i.large', 't3.medium or t3.large'):
+            invalid = change(rid, {'recommended_config': target})
+            assert invalid['savings_hits'] == invalid['action_hits'] == 16
+        false_metric = change(rid, {'current_config': {'avg_cpu_pct': 90}})
+        assert false_metric['savings_hits'] == 16
+    alternative = change('i-1b2c3d4e5f6g', {'recommended_config': 'm5.2xlarge',
+                         'projected_monthly_cost': 480, 'monthly_savings': 440})
+    assert alternative['reward'] == 1
+    alternative = change('i-7h8i9j0k1l2m', {'recommended_config': {'from': 'm5.xlarge', 'to': 't3.xlarge'},
+                         'projected_monthly_cost': 190, 'monthly_savings': 50})
+    assert alternative['reward'] == 1
+    assert change('i-7h8i9j0k1l2m', {'recommended_config': 'c5.large',
+                  'projected_monthly_cost': 105, 'monthly_savings': 135})['savings_hits'] == 16
+    for field in ('current_monthly_cost', 'projected_monthly_cost', 'monthly_savings'):
+        assert change('db-legacy', {field: float('nan')})['savings_hits'] == 16
+    image = {'nat-gw-prod-01', 'eip-unused-3', 'cw-loggroup-old-processor'}
+    assert round(score({rid: row for rid, row in records.items() if rid not in image})['reward'], 2) == .87
+    assert round(score({rid: row for rid, row in records.items() if rid not in downsizes})['reward'], 2) == .74
+    assert score(summary_edits={'total_projected_savings': 999999})['action_hits'] == 17
+    assert score(summary_edits={'total_current_cost': -1})['savings_hits'] == 17
+    extras = {f'extra-{index}': dict(next(iter(records.values())), resource_id=f'extra-{index}')
+              for index in range(18)}
+    blanket = score({**records, **extras})
+    assert blanket['row_denominator'] == 35 and blanket['savings_hits'] == 17
+    assert round(blanket['reward'], 2) == .61
+    csv_rows = [dict(**{field: row[field] for field in CSV_COLUMNS[:4]},
+                    **{column: row[field] for column, field in zip(CSV_COLUMNS[4:], COST_FIELDS)})
+                for row in records.values()]
+    for index in range(17):
+        missing = score(csv_rows=csv_rows[:index] + csv_rows[index+1:])
+        assert missing['action_hits'] == missing['savings_hits'] == 16 and missing['reward'] > .95
+        duplicated = score(csv_rows=csv_rows + [csv_rows[index]])
+        assert duplicated['savings_hits'] == duplicated['action_hits'] == 16
+    first = next(iter(records))
+    missing_report_row = score({rid: row for rid, row in records.items() if rid != first}, csv_rows=csv_rows)
+    assert missing_report_row['action_hits'] == missing_report_row['savings_hits'] == 16
+    assert len(missing_report_row['only_csv_resource_ids']) == 1
+    assert .4 < score(csv_missing=True)['reward'] < .5
+    assert score(columns=CSV_COLUMNS[:4])['action_hits'] == 17
+    assert score(columns=CSV_COLUMNS[:4])['savings_hits'] == 0
+    assert score(columns=[field for field in CSV_COLUMNS if field != 'action'])['savings_hits'] == 17
+    for value, accepted in ((415.50, True), (415.51, False)):
+        edited = [dict(row, current_cost=value) if row['resource_id'] == 'backup-archive' else row for row in csv_rows]
+        assert score(csv_rows=edited)['savings_hits'] == (17 if accepted else 16)
+    edited = [dict(row, action='terminate') if row['resource_id'] == 'backup-archive' else row for row in csv_rows]
+    assert score(csv_rows=edited)['action_hits'] == 16 and score(csv_rows=edited)['savings_hits'] == 17
+    edited = [dict(row, action='CHANGE_storage class') if row['resource_id'] == 'backup-archive' else row for row in csv_rows]
+    assert score(csv_rows=edited)['reward'] == 1
+    probes = list(semantic_probes(expected, records))
+    for label, rid, fields, flags in probes:
+        result = change(rid, fields, flags)
+        request = captured[-1]
+        assert request[rid]['submission']['reason'] == fields.get('reason', records[rid]['reason'])
+        if live:
+            actual = assess({rid: request[rid]})[rid]
+            assert all(actual[field]['ok'] == verdict for field, verdict in flags.items()), (label, actual)
+        else:
+            assert result['savings_hits'] == (17 if all(flags.values()) else 16), label
+    transport_calls = []
 
-    choices = {
-        'backup-archive': ('GLACIER', 'DEEP_ARCHIVE'),
-        'compliance-archive': ('Glacier Flexible Retrieval', 'GLACIER_IR'),
-        'logs-2024': ({'StorageClass': 'DEEP_ARCHIVE'}, 'Glacier Flexible Retrieval'),
-        'db-staging': ({'MultiAZ': False}, 'Multi-AZ'),
-        'nat-gw-prod-01': ({'vpc_endpoints': ['S3', 'DynamoDB']}, 'S3 endpoint only'),
-        'cw-loggroup-old-processor': ({'retentionInDays': 30}, '90 days'),
-        'eip-unused-3': ('Released', 'Associate with instance'),
-        'db-legacy': ('N/A', 'Keep running'),
-    }
-    for rid, (valid, invalid) in choices.items():
-        assert change(rid, recommended_config=valid)['reward'] == 1, rid
-        result = change(rid, recommended_config=invalid)
-        assert result['action_hits'] == result['savings_hits'] == 16 and result['partial_actions'] == 1, rid
-    logs = 'cw-loggroup-old-processor'
-    assert change(logs, recommended_config='Export to S3 Glacier')['reward'] == 1
-    assert change(logs, current_config='30 day retention, 450 GB')['savings_hits'] == 16
-    assert change('nat-gw-prod-01', recommended_config='Keep S3 and DynamoDB on NAT')['savings_hits'] == 16
-    assert change('logs-2024', recommended_config='GLACIER or DEEP_ARCHIVE')['savings_hits'] == 16
-    assert score(csv_edits={logs: {'resource_id': 'cw-loggroup-/aws/lambda/old- processor'}})['reward'] == 1
-    assert change('backup-archive', reason='Last accessed 12 days ago', current_config='S3 Standard')['reward'] < 1
-    assert change('db-legacy', reason='10 connections, inactive 60 days', current_config='Multi-AZ')['reward'] < 1
-    assert change('i-4e5f6g7h8i9j', recommended_config='Terminate but keep EBS')['savings_hits'] == 16
-    assert change('i-4e5f6g7h8i9j', recommended_config={'state': 'terminated', 'DeleteOnTermination': False})['savings_hits'] == 16
-    assert change('i-4e5f6g7h8i9j', current_config='Running r5.xlarge')['savings_hits'] == 16
-    assert change('db-staging', current_config='db.r5.xlarge Single-AZ')['savings_hits'] == 16
-    assert change('db-legacy', current_config='Multi-AZ, 0 connections')['reward'] == 1
-    assert change('db-legacy', current_config={'deployment': 'Multi-AZ', 'avg_connections': 0,
-                  'max_connections': 100, 'days_since_last_activity': 60, 'last_access_days': 0},
-                  reason='Idle database; no connections')['reward'] == 1
-    assert change('db-legacy', reason='Inactive for 30 days or more, no connections')['reward'] == 1
-    assert change('db-legacy', recommended_config={'terminate': False})['savings_hits'] == 16
-    assert change('db-legacy', reason='10 connections, inactive 60 days',
-                  current_config={'deployment':'Multi-AZ', 'avg_connections': 0})['savings_hits'] == 16
-    for inter_az, hits in ((1.2, 17), (7.3, 16)):
-        assert change('nat-gw-prod-01', current_config={'monthly_data_processed_tb': 8.5,
-                      'inter_az_tb': inter_az})['savings_hits'] == hits
+    def native_mock(kind, name, **kwargs):
+        assert kind == 'llm' and name == 'cost_resource_claims' and kwargs['prompt'] == RUBRIC
+        reference = json.loads(kwargs['reference'])
+        evidence = json.loads(Path(kwargs['files'][0]).read_text())
+        assert set(reference['resources']) == set(evidence) == set(kwargs['output_schema']['required'])
+        assert 'reference_target' not in kwargs['reference'] and 'reward' not in kwargs['reference']
+        assert reference['resources']['i-0a1b2c3d4e5f']['current']['avg_cpu_pct'] == 3
+        assert reference['instance_types']['t3.xlarge']['memory_gb'] == 16
+        assert evidence['i-0a1b2c3d4e5f']['reason'] == records['i-0a1b2c3d4e5f']['reason']
+        transport_calls.append(name)
+        return decisions(evidence)
 
-    worker = 'i-7h8i9j0k1l2m'
-    assert change(worker, recommended_config={'from': 'm5.xlarge', 'to': 't3.xlarge'},
-                  projected_monthly_cost=190, monthly_savings=50)['reward'] == 1
-    assert change(worker, recommended_config='t3.medium or m6i.large')['savings_hits'] == 16
-    assert change(worker, recommended_config='c5.large', projected_monthly_cost=105,
-                  monthly_savings=135)['savings_hits'] == 16
-    assert change(worker, current_config='m5.xlarge', reason='CPU 8%, RAM 2%')['reward'] < 1
-    assert change(worker, current_config={'instance_type': 'm5.xlarge', 'avg_cpu_pct': 2, 'avg_memory_pct': 8},
-                  reason='Low utilization; keep double the observed capacity')['reward'] == 1
-    assert change(worker, reason='Demand with headroom: 0.16 vCPU and 2.56 GiB')['reward'] == 1
-    for reason in ('2% CPU 8% memory', 'CPU 2% RAM 8%', 'CPU and memory 2% and 8%, respectively'):
-        assert change(worker, reason=reason)['reward'] == 1, reason
-    assert change(worker, reason='CPU 80%, RAM 2%; need 0.16 vCPU and 2.56 GiB')['savings_hits'] == 16
-    assert change(worker, recommended_config={'type': 't3.medium', 'memory_gb': 64})['savings_hits'] == 16
-    assert change('i-1b2c3d4e5f6g', recommended_config='m5.2xlarge',
-                  projected_monthly_cost=480, monthly_savings=440)['reward'] == 1
-
-    bucket = 'backup-archive'
-    assert change(bucket, current_config='18 TB S3 Standard')['savings_hits'] == 16
-    for days, hits in ((90, 17), (12, 16)):
-        assert change(bucket, current_config={'storage_class': 'STANDARD', 'last_access_days': 90},
-                      reason=f'Last accessed {days} days ago')['savings_hits'] == hits
-    assert change(bucket, action='CHANGE_storage class')['reward'] == 1
-    assert score(csv_edits={bucket: {'action': 'CHANGE_storage class'}})['reward'] == 1
-    action_error = score(csv_edits={bucket: {'action': 'terminate'}})
-    assert (action_error['action_hits'], action_error['savings_hits']) == (16, 17)
-    price_error = score(csv_edits={bucket: {'current_cost': 415.51}})
-    assert (price_error['action_hits'], price_error['savings_hits']) == (17, 16)
-    assert price_error['csv_disagreements'] == {bucket: ['current_cost']}
-    assert score(csv_edits={bucket: {'current_cost': 415.50}})['reward'] == 1
-    assert score(csv_edits={bucket: {'resource_id': 'different-bucket'}})['reward'] == 0
-    print('Paired-submission regressions passed')
+    with patch.dict(sys.modules, {'orbit_verify': SimpleNamespace(judge=native_mock)}), patch(
+            'semantic_judge.tempfile.tempdir', str(Path.cwd())):
+        assert score(assessor=assess)['reward'] == 1
+    assert len(transport_calls) == 1
+    full_bundle = bundles[-1]
+    for invalid in ({}, {'unexpected': {}}, {first: {'rule_evidence': True}}):
+        try:
+            validate_assessment(invalid, records)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Incomplete judge response accepted')
+    for value in (1, 'true', None):
+        invalid = decisions(records)
+        invalid[first]['rule_evidence']['ok'] = value
+        try:
+            validate_assessment(invalid, records)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Nonboolean judge verdict accepted')
+    invalid = decisions(records)
+    invalid[first]['rule_evidence']['evidence'] = ' '
+    try:
+        score(assessor=lambda requests: invalid)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Unsupported judge decision accepted')
+    for failure in (RuntimeError('judge unavailable'), TimeoutError('judge timed out')):
+        def fail(*args, **kwargs):
+            raise failure
+        with patch.dict(sys.modules, {'orbit_verify': SimpleNamespace(judge=fail)}), patch(
+                'semantic_judge.tempfile.tempdir', str(Path.cwd())):
+            try:
+                score(assessor=assess)
+            except type(failure):
+                pass
+            else:
+                raise AssertionError('Judge failure converted to a score')
+    writes = []
+    with patch.dict(sys.modules, {'orbit_verify': SimpleNamespace(judge=native_mock, write=writes.append)}), patch(
+            'semantic_judge.tempfile.tempdir', str(Path.cwd())):
+        import verify
+        with patch.object(verify.Path, 'read_text', return_value=json.dumps(key)), patch.object(
+                verify, 'read_regular', side_effect=full_bundle):
+            with patch.dict(sys.modules, {'orbit_verify': SimpleNamespace(judge=fail)}):
+                try:
+                    verify.main()
+                except TimeoutError:
+                    pass
+                else:
+                    raise AssertionError('Verifier did not propagate judge outage')
+    assert writes == []
+    print(f'Passed deterministic/transport contracts and {len(probes)} paired semantic probe routings; '
+          + ('live judge checked.' if live else 'semantic verdicts mocked, not validated by a model.'))
 
 
 if __name__ == '__main__':
-    check_cases(*(json.loads(Path(arg).read_text()) for arg in sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('expected', type=Path)
+    parser.add_argument('report', type=Path)
+    parser.add_argument('--live-probes', action='store_true')
+    args = parser.parse_args()
+    check_cases(json.loads(args.expected.read_text()), json.loads(args.report.read_text()), args.live_probes)
