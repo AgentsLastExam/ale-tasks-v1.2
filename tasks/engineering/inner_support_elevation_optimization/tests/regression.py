@@ -116,6 +116,7 @@ class ScoreTests(unittest.TestCase):
                       for index, case in enumerate(scoring.CASES)}
         self.answer = scoring.reference_answer(self.cases)[0]
         self.engineering = dict(raw_maxima_mm=self.cases, native_results_agree=True,
+                                raw_agreement={case: dict.fromkeys(scoring.QUANTITIES, True) for case in self.cases},
                                 raw_evidence={case: dict.fromkeys(scoring.QUANTITIES, True) for case in self.cases},
                                 images_fraction=1, memo_fraction=1,
                                 saved_cases={case: dict(native=True, log=True, baseline=True)
@@ -143,13 +144,13 @@ class ScoreTests(unittest.TestCase):
             self.answer[f'{case}_max_disp_mm'] = 35
         self.engineering['raw_maxima_mm'] = scoring.answer_cases(self.answer)
         result = self.score()
-        self.assertEqual(result['engineering_components']['summary'], .016)
+        self.assertEqual(result['engineering_components']['summary'], .048)
         self.assertEqual(sum(row['passed'] for row in result['comparison_checks']['answer'].values()), 6)
 
     def test_extrema_coherence(self):
         for case in scoring.CASES:
             self.answer[f'{case}_max_disp_mm'] += .02
-        self.assertEqual(self.score()['engineering_components']['summary'], 0)
+        self.assertEqual(self.score()['engineering_components']['summary'], .04)
 
     def test_csv_partial(self):
         rows = self.summary().splitlines()

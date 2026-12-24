@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE / "scripts"))
 sys.path.insert(0, str(HERE))
 
 import scoring  # noqa: E402
+from monitor_checks import monitor_report, disagreement
 
 MODEL = "model_family_support_position"
 
@@ -86,16 +87,20 @@ def score(submission, replay_path, delivery_path, out):
     checks = {
         "native_results_agree": True,
         'raw_evidence': {},
+        'raw_agreement': {},
+        'monitor_comparisons': {},
         'saved_cases': {},
         'raw_maxima_mm': {},
         "findings": [],
     }
     for case in scoring.CASES:
         item = delivered["cases"].get(case, {})
+        native_check = (monitor_report(item['observations'], observations[case])
+                        if item.get('native_result_read') else None)
         reason = (
             item.get("error", "Missing native result")
             if not item.get("native_result_read")
-            else scoring.monitors_disagreement(item["observations"], observations[case])
+            else disagreement(native_check)
         )
         if reason:
             checks["native_results_agree"] = False
@@ -108,15 +113,20 @@ def score(submission, replay_path, delivery_path, out):
             'log': 'log' not in handoff,
             'peak_errors_mm': item.get('peak_errors_mm'),
         }
-        _, table = scoring.find_raw_table(submission / MODEL, case)
+        path, table = scoring.find_raw_table(submission / MODEL, case)
         checks['raw_evidence'][case] = scoring.monitor_evidence(table, observations[case])
-        if table is None:
-            reason = "Missing or unreadable raw monitoring table"
-        else:
-            reason = scoring.monitors_disagreement(table, observations[case])
+        raw_check = monitor_report(table, observations[case])
+        checks['monitor_comparisons'][case] = {
+            'native': native_check, 'raw': raw_check,
+            'raw_path': str(path.relative_to(submission)) if path else None,
+        }
+        checks['raw_agreement'][case] = {
+            key: value['passed'] for key, value in raw_check['quantities'].items()
+        }
+        reason = disagreement(raw_check)
         if reason:
             checks["findings"].append({"case": case, "raw_error": reason})
-        else:
+        if table is not None:
             checks['raw_maxima_mm'][case] = scoring.raw_maxima(table)
     magnitudes = {
         case: {name: row[name] for name in ("max_settlement_mm", "max_disp_mm")}

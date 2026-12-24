@@ -175,6 +175,8 @@ one row per DBC at its registered elevation, and each CX profile spans
 evaluator's value at its elevation (between two evaluator rows, their linear
 interpolation), and each profile's largest horizontal magnitude within the same
 tolerance of the evaluator's.
+Interpolation follows the same native element on both sides of the sampling
+elevation; it never blends different shell/crown traces at a junction.
 For shell and crown sampling, a registration within 0.2 mm of a span endpoint
 snaps there (registration and mesh can each round by 0.1 mm); report the
 registered xy. Keep both material traces at a crown joint: continuity is
