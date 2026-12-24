@@ -11,10 +11,13 @@ verifier error.
 """
 
 import math
+import json
+import sys
 from pathlib import Path
 
 from orbit_verify import write
 from score_silicon_bse import score
+from replay_runtime import VerificationIncomplete
 
 OUTPUT = Path("/media/user/data/agenthle/physical_sciences/silicon_bse_absorption/base/output")
 
@@ -32,5 +35,15 @@ def jsonable(value):
     return value
 
 
-reward, report = score(OUTPUT, Path("assets").resolve())
-write({"reward": min(1.0, max(0.0, float(reward))), "report": jsonable(report)})
+def main():
+    try:
+        reward, report = score(OUTPUT, Path("assets").resolve())
+    except VerificationIncomplete as exc:
+        print(json.dumps({"verification_error": str(exc), "report": jsonable(exc.report)}), file=sys.stderr)
+        return 1
+    write({"reward": min(1.0, max(0.0, float(reward))), "report": jsonable(report)})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

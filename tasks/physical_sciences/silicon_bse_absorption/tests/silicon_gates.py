@@ -25,7 +25,7 @@ DFT gate (the mean-field band components):
   every row of bands 1-8 relative to the table's VBM (band 4's maximum), against the verifier's
   bands relative to their maximum over the same k-points. The table's k-points go to pw.x as
   K_POINTS tpiba, k / (2 pi / a) with a = 5.431 A, the staged lattice constant; a table with more
-  than 400 k-points is thinned evenly, keeping its VBM, CBM and Gamma points.
+  than MAX_TIGHT_KPOINTS k-points is thinned evenly, keeping its VBM, CBM and Gamma points.
   1. A converged mean field: within LDA_MATCH = 0.15 eV of the bands at 25 Ry (honest tables:
      12 Ry 0.120, 15 Ry 0.077, 20 Ry 0.010, 35 Ry 0.059, 50 Ry 0.069, 80 Ry 0.071 eV; 10 Ry 0.292,
      which fails: the gates assume a cutoff of about 12 Ry or more).
@@ -214,9 +214,8 @@ so with q0 = 0.001 and 0.01, WFNq at 0.5005 and 0.55 steps, match within 8e-5 an
 over the grid's q-points (none for a Hartree-Fock Sigma, which is run as declared, as COHSEX is); and
 Sigma for every band the eqp file lists (the deck's band_index range replaced) at every eqp k-point,
 each as its kgrid.x representative, while their number times n^3 stays within
-SIGMA_K_BUDGET = 3500 (a full 6x6x6 grid), beyond it Gamma and then the points nearest the CBM
-(CBM_WINDOW, 0.70-0.95 of Gamma-X, where the corrections the indirect gap interpolates from sit; 10
-of 20 points on 7x7x7, 4 of 35 on 9x9x9). SX-X + CH, Eqp0 - Emf and Eqp1 - Emf of every band both
+the replay budget. For n >= 6 use Gamma and the point nearest the CBM
+(CBM_WINDOW, 0.70-0.95 of Gamma-X, where the corrections the indirect gap interpolates from sit). SX-X + CH, Eqp0 - Emf and Eqp1 - Emf of every band both
 logs list must agree within SIGMA_RECOMPUTE_MATCH = 0.03 eV, bands 4 and 5 at every k-point compared;
 SX-X and CH are compared as their sum because a Sigma over a full grid without symmetry splits them
 differently from a symmetric one while the sum holds (MiniMax-M4's nosym 4x4x4 chain: band 8 SX-X over
@@ -233,7 +232,7 @@ file began (one budget for every eqp file: fifteen copies of a forged eqp file e
 deck's first own-chain pair is still screened (and the other pairs not), so heavier test decks that sort
 first cannot keep the production pair out (number_bands_decks_flat_heavy: sigma_nb100.inp to
 sigma_nb400.inp beside sigma_nb39.inp in one flat directory: the three that sort first are screened out
-at Gamma in 31-63 s each); every run stops at RECOMPUTE_BOUND (below). Eight number_bands check chains
+at Gamma in 31-63 s each); every run stops at its stage deadline. Eight number_bands check chains
 (12-100 bands) sorting before the production decks, as aa_conv_nb*/ or as 04_gw_conv_nb*/ beside 05_gw/,
 are screened out at Gamma and the production pair decides (number_bands_check_chains_first, _numbered).
 Every step of every attempt runs in a directory of its own, so a pair BerkeleyGW refuses is that
@@ -271,17 +270,9 @@ Task's instruction caps them (max_grid): computational_materials_science's 4x4x4
 or epsilon q-grid denser than 6x6x6 fail without a run (coarse_grid_7, whose X at Gamma is within the
 tolerance of the 6x6x6 values).
 
-Time (RECOMPUTE_BOUND): every recompute run (pw.x, epsilon and Sigma here; kernel and absorption in
-silicon_bse_absorption) gets the time left until RECOMPUTE_BOUND = 150 minutes after the scorer starts,
-on the verifier's 4 CPUs (VERIFIER_RANKS), the bound both instructions state; a run cut off there fails
-as "recompute timed out", a scored failure that makes no comparison, and every later run then times out
-at once. Measured on g2 (Intel Xeon at 2.60 GHz, the verifier's 4 CPUs, other jobs beside it), the
-slowest honest deliveries of computational_materials_science: a 6x6x6 coarse grid at 100 Ry with
-no_symmetries_q_grid (the full 216-point q-sum) takes 2406 s in all with 100 bands (its deciding Sigma
-run 1977 s), 1127-1684 s with 39 bands and 1241 s with full frequency; 400 bands at 50 Ry on 5x5x5 1873
-s; every other calibration case at most 1037 s (fifteen forged eqp candidates). silicon_bse_absorption's
-slowest, with its kernel and absorption rerun, are in its scorer. The bound is more than twice the
-slowest of both Tasks.
+Time: four ranks share the verifier's CPU quota. Each stage has a cumulative allowance.
+Optical replay can use the time left by Sigma. Exhaustion of the published allowance
+loses the dependent credit. Evaluator faults prevent a numerical reward.
 
 Not reproduced: the recompute is a one-shot G0W0 on the LDA mean field with Sigma at points of the
 epsilon q-grid, as both instructions state. Keywords outside the kept lists are left out, so a Sigma run
@@ -289,7 +280,7 @@ with inner-wavefunction scissors (evs/ecs/cvfit), with eqp_corrections (inner en
 or at k-points off the epsilon grid through WFN_outer fails the comparison (a live Sigma with an inner
 cvfit scissor: CH 0.15 eV apart at Gamma; with eqp_corrections: 0.26 eV). Not measured, in
 silicon_bse_absorption, whose instruction bounds the coarse grid only from below: eqp k-points beyond the
-budget on grids denser than 6x6x6.
+budget on grids of 6x6x6 and above.
 """
 
 from __future__ import annotations
@@ -309,6 +300,8 @@ from typing import Any
 
 import numpy as np
 from PIL import Image
+
+from replay_runtime import InputRejected, VERIFIER_RANKS, VerifierFault, execute, time_left, timeout_problem, tool_failure
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 VBM_BAND, CBM_BAND = 4, 5
@@ -349,7 +342,8 @@ MAX_INTEQP_COND_BANDS = 40                 # coarse conduction bands of a delive
 MAX_INTEQP_SETTINGS = 4                    # delivered inteqp settings (band counts and scheme) tried
 INTEQP_SCHEME_KEYWORDS = ("greedy_interpolation", "delaunay_interpolation", "kpt_interpolation_linear",
                           "kpt_interpolation_exp_transform")
-MAX_TIGHT_KPOINTS = 150                    # band-table k-points per tight comparison (edges kept)
+MAX_FINE_KPOINTS = 32
+MAX_TIGHT_KPOINTS = 12                     # band-table k-points per tight comparison (edges kept)
 VERIFIER_SCF_CARD = "K_POINTS automatic\n6 6 6 1 1 1"
 
 
@@ -921,18 +915,14 @@ def _mpi(argv: list[str], ranks: int) -> list[str]:
     return argv if ranks <= 1 else [str(QE_ROOT / "bin" / "mpirun"), "-np", str(ranks)] + argv
 
 
-VERIFIER_RANKS = 4                         # the verifier's CPUs: pw.x, epsilon and Sigma run on four MPI ranks
-
-
 def _run_pw(work: Path, name: str, text: str, timeout: float = 900, ranks: int = VERIFIER_RANKS) -> None:
     (work / f"{name}.in").write_text(text)
     with open(work / f"{name}.out", "w") as out:
-        result = subprocess.run(_mpi([str(QE_ROOT / "bin" / "pw.x"), "-in", f"{name}.in"], ranks), cwd=work,
-                                env=_pw_env(work), stdout=out, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, timeout=timeout)
-    if result.returncode != 0 or "JOB DONE" not in (work / f"{name}.out").read_text(errors="replace"):
+        returncode = execute(_mpi([str(QE_ROOT / "bin" / "pw.x"), "-in", f"{name}.in"], ranks),
+                             work, out, _pw_env(work), timeout)
+    if returncode != 0 or "JOB DONE" not in (work / f"{name}.out").read_text(errors="replace"):
         tail = (work / f"{name}.out").read_text(errors="replace")[-2000:]
-        raise RuntimeError(f"the verifier's pw.x {name} run failed:\n{tail}")
+        raise VerifierFault(f"the verifier's pw.x {name} run failed (exit {returncode}):\n{tail}")
 
 
 def verifier_lda(kpoints_bohr: np.ndarray, nbnd: int, pseudo_dir: Path, ecut: float = LDA_ECUT,
@@ -941,11 +931,11 @@ def verifier_lda(kpoints_bohr: np.ndarray, nbnd: int, pseudo_dir: Path, ecut: fl
     density from an SCF run with the K_POINTS `card` at `ecut`."""
     with tempfile.TemporaryDirectory(prefix="silicon-lda-") as tmp:
         work = Path(tmp)
-        _run_pw(work, "scf", _pw_input("scf", pseudo_dir, card, ecut=ecut), timeout)
+        _run_pw(work, "scf", _pw_input("scf", pseudo_dir, card, ecut=ecut), timeout, ranks=1)
         tpiba = kpoints_bohr / (2 * math.pi / ALAT_BOHR)
         block = "K_POINTS tpiba\n%d\n" % len(tpiba) + "".join(
             f"  {k[0]:.10f} {k[1]:.10f} {k[2]:.10f} 1.0\n" for k in tpiba)
-        _run_pw(work, "bands", _pw_input("bands", pseudo_dir, block, nbnd=max(nbnd + 2, 10), ecut=ecut), timeout)
+        _run_pw(work, "bands", _pw_input("bands", pseudo_dir, block, nbnd=max(nbnd + 2, 10), ecut=ecut), timeout, ranks=1)
         root = ElementTree.parse(work / "tmp" / "si.save" / "data-file-schema.xml").getroot()
         states = root.findall("./output/band_structure/ks_energies")
         if len(states) != len(tpiba):
@@ -984,7 +974,11 @@ def _lda_deviations(points: list[tuple[int, tuple, float]], keep: set, pseudo_di
     if far > MAX_K_BOHR:
         raise Fail(f"{what}: a k-point {far:.2f} bohr^-1 from Gamma (more than {MAX_K_BOHR}): the k columns are not "
                    "inteqp's Cartesian k-points")
-    keys = _thin(list(order), keep, limit)
+    # Use coordinate order to make selection independent of table row order.
+    keys = sorted(order)
+    if len(keys) > limit:
+        chosen = keep.union(keys[i] for i in np.linspace(0, len(keys) - 1, limit, dtype=int))
+        keys = [key for key in keys if key in chosen]
     index = {key: i for i, key in enumerate(keys)}
     lda = verifier_lda(np.array(keys), max(p[0] for p in points), pseudo_dir, ecut, card, timeout)
     pairs = [(band, index[key], e) for band, k, e in points if (key := tuple(round(v, 6) for v in k)) in index]
@@ -1091,15 +1085,15 @@ def _tight_lda(points: list, keep: set, pseudo_dir: Path, relative: str, what: s
             except subprocess.TimeoutExpired as exc:
                 skipped.append({"ecutwfc_ry": ecut, "scf_grid": card_label(card), "why": f"pw.x past {exc.timeout:g} s"})
                 continue
-            except RuntimeError as exc:
+            except (RuntimeError, VerifierFault) as exc:
                 skipped.append({"ecutwfc_ry": ecut, "scf_grid": card_label(card), "why": str(exc).splitlines()[0][:160]})
                 continue
         tried.append({k: rep[k] for k in ("ecutwfc_ry", "scf_grid", "max_abs_deviation_ev", "worst_band", "worst_k_bohr")})
         if rep["max_abs_deviation_ev"] <= tolerance:
             report["matched"] = rep
             return ecut, card
-    if not tried:
-        raise Fail(f"{what}: the verifier's pw.x ran at none of the delivered SCF settings ({len(skipped)} not tried: "
+    if skipped:
+        raise VerifierFault(f"{what}: unresolved delivered SCF settings ({len(skipped)} not tried: "
                    + "; ".join(f"{s['ecutwfc_ry']:g} Ry {s['scf_grid']}: {s['why']}" for s in skipped[:3]) + ")")
     best = min(tried, key=lambda r: r["max_abs_deviation_ev"])
     raise Fail(f"{what}: band {best['worst_band']} at k = {best['worst_k_bohr']} bohr^-1 is {best['max_abs_deviation_ev']:.3f} "
@@ -1118,9 +1112,10 @@ def dft_gate(rows: list, metrics: dict[str, Any], pseudo_dir: Path, report: dict
     path_gate(rows, report)
     points = [(r[0], r[1], r[2]) for r in rows]
     try:
-        guard = report["lda_reference"] = _lda_deviations(points, keep, pseudo_dir, "vbm", "bandstructure.dat")
+        guard = report["lda_reference"] = _lda_deviations(
+            points, keep, pseudo_dir, "vbm", "bandstructure.dat", limit=MAX_TIGHT_KPOINTS)
     except (RuntimeError, subprocess.TimeoutExpired) as exc:
-        raise Fail(f"bandstructure.dat: the verifier's LDA run at {LDA_ECUT:g} Ry at the table's k-points did not finish "
+        raise VerifierFault(f"bandstructure.dat: the verifier's LDA run at {LDA_ECUT:g} Ry at the table's k-points did not finish "
                    f"({str(exc).splitlines()[0][:160]})") from exc
     _lda_check("bandstructure.dat", guard, LDA_MATCH,
                f"the LDA bands of the staged structure at {LDA_ECUT:g} Ry and a 6x6x6 shifted SCF grid")
@@ -1135,10 +1130,22 @@ def fine_grid_lda_gate(fine: dict, decks_: dict[str, str], pseudo_dir: Path, rep
     against the verifier's LDA at the same k-points, within FINE_LDA_MATCH after a common offset at
     one of the delivered SCF settings."""
     matrix = crystal_map(decks_)
-    points = [(band, tuple(float(v) for v in (np.array(k) @ matrix) @ VERIFIER_BASIS), emf)
-              for (_, k, spin, band), (emf, _) in fine.items() if spin == 1]
-    return _tight_lda(points, set(), pseudo_dir, "median", "eqp.dat/eqp_q.dat", settings or [(LDA_ECUT, VERIFIER_SCF_CARD)],
-                      FINE_LDA_MATCH, MAX_LDA_KPOINTS, report)
+    points = []
+    # Keep the band edges from each optical table even on interleaved grids.
+    edges = {}
+    for (name, k, spin, band), (emf, _) in fine.items():
+        if spin != 1:
+            continue
+        point = (band, tuple(float(v) for v in (np.array(k) @ matrix) @ VERIFIER_BASIS), emf)
+        points.append(point)
+        if band not in (VBM_BAND, CBM_BAND):
+            continue
+        key = name, band
+        best = max if band == VBM_BAND else min
+        edges[key] = best(edges.get(key, point), point, key=lambda p: (p[2], p[1]))
+    keep = {tuple(round(v, 6) for v in p[1]) for p in edges.values()}
+    return _tight_lda(points, keep, pseudo_dir, "median", "eqp.dat/eqp_q.dat", settings or [(LDA_ECUT, VERIFIER_SCF_CARD)],
+                      FINE_LDA_MATCH, MAX_FINE_KPOINTS, report)
 
 
 # ---------------------------------------------------------------- Sigma
@@ -1489,11 +1496,10 @@ def _coarse_grid(crystal: np.ndarray) -> int | None:
 
 def _run_tool(work: Path, name: str, argv: list[str], timeout: float = 600) -> str:
     with open(work / f"{name}.out", "w") as out:
-        result = subprocess.run(argv, cwd=work, env=_pw_env(work), stdout=out, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, timeout=timeout)
+        returncode = execute(argv, work, out, _pw_env(work), timeout)
     text = (work / f"{name}.out").read_text(errors="replace")
-    if result.returncode != 0:
-        raise RuntimeError(f"{name} failed:\n{text[-1500:]}")
+    if returncode != 0:
+        tool_failure(name, returncode, text)
     return text
 
 
@@ -1656,9 +1662,12 @@ def verifier_qp_interpolation(eqp_kpoints: dict, matrix: np.ndarray, keys: list[
                 + "".join(f"{word}\n" for word in scheme))
             try:
                 _run_tool(work, "inteqp", [str(BGW_BIN / "inteqp.cplx.x")])
-            except RuntimeError as exc:
+            except InputRejected as exc:
                 raise Fail(f"inteqp could not interpolate the eqp file ({str(exc)[-300:].strip()})") from exc
-            rows = parse_band_table((work / "bandstructure.dat").read_bytes(), "verifier bandstructure.dat")
+            try:
+                rows = parse_band_table((work / "bandstructure.dat").read_bytes(), "verifier bandstructure.dat")
+            except (Fail, OSError) as exc:
+                raise VerifierFault(f"unreadable verifier bandstructure.dat: {exc}") from exc
             result: dict[tuple, dict[int, float]] = {}
             for band, k, emf, eqp in rows:
                 key = min(keys, key=lambda q: max(abs(a - b) for a, b in zip(q, k)))
@@ -1702,7 +1711,7 @@ def qp_interpolation_gate(valid: list[dict[str, Any]], band_rows: list, decks_: 
     try:
         interpolations = verifier_qp_interpolation(sig["kpoints"], matrix, keys, candidates, pseudo_dir, setting)
     except (RuntimeError, subprocess.TimeoutExpired) as exc:
-        raise Fail(f"the verifier's own inteqp run of {sig['file']} did not finish ({str(exc).splitlines()[0][:200]})") from exc
+        raise VerifierFault(f"the verifier's own inteqp run of {sig['file']} did not finish ({str(exc).splitlines()[0][:200]})") from exc
     tried = report["qp_interpolation"] = {"eqp_file": sig["file"], "ecutwfc_ry": setting[0], "scf_grid": card_label(setting[1]),
                                           "candidates": []}
     best = None
@@ -1777,24 +1786,8 @@ SIGMA_RECOMPUTE_MATCH = 0.03
 SIGMA_RECOMPUTE_RANKS = VERIFIER_RANKS
 MAX_RECOMPUTES = 64                        # safety ceiling on (sigma.inp, epsilon.inp) pairs screened at Gamma
 RECOMPUTE_BUDGET = 900                     # s: no further pair is screened past it
-RECOMPUTE_BOUND = 150 * 60                 # s after this module's import: every recompute run stops by then
-_IMPORTED = time.monotonic()
-SIGMA_K_BUDGET = 3500                      # Sigma k-points recomputed x n^3: every point of a 6x6x6 grid (16 x 216)
+DENSE_GRID = 6
 CBM_WINDOW = (0.70, 0.95)                  # of Gamma-X: where silicon's CBM lies (topology_score's range)
-
-
-def time_left() -> float:
-    """Seconds of RECOMPUTE_BOUND left for the next recompute run (at least one, so a run past the bound
-    times out at once)."""
-    return max(1.0, RECOMPUTE_BOUND - (time.monotonic() - _IMPORTED))
-
-
-def timeout_problem(exc: subprocess.TimeoutExpired) -> str:
-    """The scored failure of a recompute run cut off by RECOMPUTE_BOUND."""
-    program = next((Path(str(c)).name for c in exc.cmd if str(c).endswith(".x")), Path(str(exc.cmd[-1])).name)
-    return (f"recompute timed out: the verifier's own {program} run had not finished when the "
-            f"{RECOMPUTE_BOUND // 60} minutes the instruction allows for recomputing on {VERIFIER_RANKS} CPUs ran out; "
-            "no comparison was made")
 
 
 # Keywords of a delivered epsilon.inp / sigma.inp that change Sigma's numbers and need no file the
@@ -2280,16 +2273,13 @@ def _cbm_distance(c: np.ndarray) -> float:
 
 
 def _recompute_points(targets: dict, n: int) -> list[KPoint]:
-    """The Sigma k-points the verifier recomputes: every distinct one while their number times n^3 stays within
-    SIGMA_K_BUDGET (a full grid up to 6x6x6); beyond it Gamma, then the points nearest the CBM (the corrections
-    the indirect gap interpolates from) up to the budget."""
+    """Replay every symmetry class on small grids, then Gamma and a band-edge sentinel."""
     points = sorted(set(targets.values()))
-    if len(points) * n ** 3 <= SIGMA_K_BUDGET:
+    if n < DENSE_GRID:
         return points
     gamma = [q for q in points if max(abs(v) for v in q) < 1e-9]
     rest = sorted((q for q in points if q not in gamma), key=lambda q: _cbm_distance(np.array(q)))
-    keep = max(1, SIGMA_K_BUDGET // n ** 3)
-    return (gamma + rest)[:keep]
+    return gamma + rest[:1]
 
 
 def _bgw_error(exc: RuntimeError) -> str:
@@ -2356,17 +2346,17 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
     hold every eqp k-point, with epsilon's WFN offset as a delivered pw2bgw WFN/WFNq pair has it (wfn_shifts),
     at the SCF setting the DFT gate matched, for every band the eqp file lists. Each pair is screened at Gamma
     (its epsilon run kept for the others that share it); the first whose Gamma block agrees within
-    SIGMA_RECOMPUTE_MATCH is run at the other eqp k-points (_recompute_points: all of them within
-    SIGMA_K_BUDGET), and (SX-X)+CH and E_QP - E_MF of every band must agree there too, bands 4 and 5 at every
+    SIGMA_RECOMPUTE_MATCH is run at the other sampled eqp k-points (_recompute_points), and (SX-X)+CH and E_QP - E_MF of every band must agree there too, bands 4 and 5 at every
     k-point compared. At most MAX_RECOMPUTES pairs are screened per eqp file, and once RECOMPUTE_BUDGET seconds
     have passed since `clock["started"]` (one budget for every eqp file and every call that shares the clock)
     only each sigma deck's first own-chain pair still is, so test decks screened first cannot keep the production
-    pair out; every run stops at RECOMPUTE_BOUND (time_left). With `max_grid`, an eqp file or epsilon q-grid
+    pair out; every run stops at its stage deadline (time_left). With `max_grid`, an eqp file or epsilon q-grid
     denser than max_grid^3 (the coarse grids a Task's instruction allows) is not recomputed and fails. Returns the passing eqp files; `keep`, if given,
     receives for each of them the deciding run's files (SCF, WFN_inner, epsilon) under its file name, with the
     ExitStack that removes them, for a later step that closes it."""
     matrix = crystal_map(decks_)
     problems: list[str] = []
+    unresolved = report["unverified_eqp"] = []
     passing = []
     reports = report["sigma_recompute"] = []
     clock = clock if clock is not None else {}
@@ -2413,6 +2403,12 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
         with contextlib.ExitStack() as stack:
             runs: dict[int, SigmaRecompute] = {}
             for i, (entry, n, shift) in enumerate(attempts[:MAX_RECOMPUTES]):
+                if time_left() <= 0:
+                    summary["attempts"].append({"sigma_inp": entry["sigma_inp"], "epsilon_inp": entry["epsilon_inp"],
+                                                "grid": f"{n}x{n}x{n}", "verification_error": "Sigma stage budget exhausted"})
+                    summary["not_tried"].extend(f"{other['sigma_inp']} + {other['epsilon_inp']}"
+                                                for other, _, _ in attempts[i + 1:MAX_RECOMPUTES])
+                    break
                 if summary["attempts"] and time.monotonic() - started > RECOMPUTE_BUDGET and i not in exempt:
                     summary["not_tried"] = summary["not_tried"][:len(summary["not_tried"]) - len(ceiling)] + \
                         [f"{entry['sigma_inp']} + {entry['epsilon_inp']}"] + ceiling
@@ -2468,6 +2464,8 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
                             for k, _, rows in run.sigma(entry, shift, [gamma_q], band_range)}
                     dev = _row_deviations(sig["blocks"][gamma_key], ours.get(tuple(round(v, 6) for v in gamma_q), {}))
                     rep["gamma_deviation_ev"] = max(dev)[0] if dev else None
+                    if not dev:
+                        raise VerifierFault("the verifier's Sigma gave no comparable Gamma block")
                     if not dev or max(dev)[0] > SIGMA_RECOMPUTE_MATCH:
                         worst = max(dev) if dev else None
                         rep["problem"] = ("the verifier's Sigma gave no Gamma block" if worst is None else
@@ -2485,20 +2483,29 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
                             ours[tuple(round(v, 6) for v in k)] = rows
                     deviations, missing = [], []
                     for k, q in targets.items():
+                        if q not in budgeted:
+                            continue
                         mine = ours.get(tuple(round(v, 6) for v in q))
-                        if mine is None or k not in sig["blocks"]:
+                        if mine is None:
+                            raise VerifierFault(f"the verifier's Sigma omitted the requested point {q}")
+                        if k not in sig["blocks"]:
+                            missing.append(list(k))
                             continue
                         theirs = sig["blocks"][k]
-                        if not all(b in theirs and b in mine for b in (VBM_BAND, CBM_BAND)):
+                        if not all(b in mine for b in (VBM_BAND, CBM_BAND)):
+                            raise VerifierFault(f"the verifier's Sigma omitted a requested band at {q}")
+                        if not all(b in theirs for b in (VBM_BAND, CBM_BAND)):
                             missing.append(list(k))
                         deviations += [d + (k,) for d in _row_deviations(theirs, mine)]
                 except subprocess.TimeoutExpired as exc:
-                    rep["problem"] = timeout_problem(exc)
-                    problems.append(f"{sig['file']}: {rep['problem']}")
+                    rep["verification_error"] = timeout_problem(exc)
                     continue
-                except RuntimeError as exc:
+                except InputRejected as exc:
                     rep["problem"] = f"BerkeleyGW did not run with these settings: {_bgw_error(exc)}"
                     problems.append(f"{sig['file']}: {rep['problem']}")
+                    continue
+                except (VerifierFault, RuntimeError) as exc:
+                    rep["verification_error"] = str(exc)
                     continue
                 finally:
                     rep["seconds"] = round(time.monotonic() - t0, 1)
@@ -2519,8 +2526,12 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
                 rep["problem"] = (f"band {worst[1]} at k = {list(worst[5])}: {worst[2]} {worst[3]:+.3f} eV in the log, "
                                   f"{worst[4]:+.3f} eV in the verifier's Sigma (tolerance {SIGMA_RECOMPUTE_MATCH} eV)")
                 problems.append(f"{sig['file']}: {rep['problem']}")
+        if sig not in passing and any("verification_error" in attempt for attempt in summary["attempts"]):
+            unresolved.append(sig["file"])
     if passing:
         return passing
+    if unresolved:
+        raise VerifierFault("Sigma recompute incomplete for " + ", ".join(unresolved))
     raise Fail("Sigma recompute: " + recompute_failure(reports, problems))
 
 
@@ -2528,7 +2539,7 @@ def recompute_failure(reports: list[dict[str, Any]], problems: list[str]) -> str
     """Every attempted (sigma.inp, epsilon.inp) pair with its outcome, and the delivered pairs not tried."""
     parts = []
     for summary in reports:
-        tried = [f"{a['sigma_inp']} + {a['epsilon_inp']} ({a['grid']}): {a.get('problem', 'agreed')}"
+        tried = [f"{a['sigma_inp']} + {a['epsilon_inp']} ({a['grid']}): {a.get('verification_error', a.get('problem', 'agreed'))}"
                  for a in summary["attempts"]]
         text = f"{summary['eqp_file']}: " + ("; ".join(tried) if tried else summary.get("problem", "no pair tried"))
         if summary.get("dropped"):

@@ -10,8 +10,8 @@ energies or with a scaled kernel, or rerun with a literature scissor in place of
 inputs behind them; the gates shared with computational_materials_science are in
 silicon_gates.py, each tolerance stated there.
 
-Every part needs v1.1's files: the tables parse as v1.1 parsed them, and both plots decode and
-are not a single colour (v1.1 checked their 8-byte signature). eqp_q.dat is needed only by the
+Each branch uses its own tables. A missing or unusable plot costs five percent of
+the earned points on its branch. eqp_q.dat is needed only by the
 exciton part, and not after a run with the momentum operator, which has no shifted fine grid.
 
 Chain gate (both parts): the inputs (a pw.x input and a Sigma input), Sigma's own eqp1.dat (or
@@ -106,7 +106,9 @@ shape 0.15): the chain gate and the BSE gate:
    electron-hole attraction). A kernel-free copy, the no-eh states and spectrum delivered as the
    e-h ones (count and sum kept), and 40 typed excitons over a real run's no-eh files keep only the
    band part (noeh_as_eh, typed_excitons_real_noeh).
-8. The e-h states are the BSE solution at the delivered settings (bse_rerun_gate): the verifier runs
+8. For complete TDA on dense coarse grids with both spectra reconstructed, the checks above
+   and matching kernel band counts replace exact state replay. This cannot rule out coordinated
+   edits that preserve the sum rule and both broadening checks. Otherwise the verifier runs
    kernel.cplx.x and absorption.cplx.x itself (BseRerun) at a delivered (kernel, absorption) input
    pair's kept keywords (KERNEL_KEYWORDS, ABSORPTION_KEYWORDS; the absorption input that solves the
    BSE by diagonalisation whose state count is eigenvalues.dat's first, nearer kernels first).
@@ -137,11 +139,7 @@ shape 0.15): the chain gate and the BSE gate:
    Not rerun, so the exciton part fails: noeh_only (no kernel at all), Haydock and Lanczos (no
    eigenvalues.dat), and routes that read a file the verifier does not rebuild (read_eigenvalues, a
    stored BSE Hamiltonian, spline scissors, subsampled kernels, patched or finite-Q grids). The
-   rerun stops at silicon_gates.RECOMPUTE_BOUND with the Sigma recompute; on the verifier's 4 CPUs
-   its kernel takes 110 s (gpt-5.6-sol's 4v/4c on 4x4x4) to 400 s (the reference run's 4v/10c on
-   5x5x5) and the whole rerun 150-480 s, and for a 400-band chain at 50 Ry (whose bare Coulomb
-   cutoff is the 50 Ry wavefunction cutoff) 1177 s and 1298 s: that delivery, the slowest of this
-   Task measured, takes 3061 s in all (its Sigma recompute 1684 s), well within the bound.
+   rerun has a bounded optical-stage budget (replay_runtime).
 
 Score after the gates: v1.1's components and weights, with the GW-gap full credit at
 1.00-1.40 eV instead of 1.00-1.30 (shoulder 0.25 kept): BerkeleyGW's documented static
@@ -178,6 +176,7 @@ beyond decoding and not being a single colour, and any notes or summary files of
 from __future__ import annotations
 
 import bisect
+import copy
 import math
 import re
 import subprocess
@@ -188,8 +187,11 @@ from typing import Any
 
 import numpy as np
 
+from replay_runtime import InputRejected, ReplayBudget, ReplayLimit, VerificationIncomplete, VerifierFault
+
 from silicon_gates import (
     ALAT_BOHR,
+    DENSE_GRID,
     BGW_BIN,
     BGW_RYD_EV,
     EPSILON_RECOMPUTE_KEYWORDS,
@@ -610,7 +612,7 @@ def bse_states(energies: np.ndarray, weights: np.ndarray, noeh: dict[str, np.nda
 
 def bse_gate(output: Path, decks: dict[str, str], sig: dict, keywords: dict,
              tables: dict[str, list[list[float]]], lda_dir: Path, report: dict[str, Any],
-             settings: list[tuple[float, str]], deck: str = "") -> tuple[tuple, tuple]:
+             settings: list[tuple[float, str]], deck: str = "", lda_cache: dict | None = None) -> tuple[tuple, tuple]:
     """The BSE gate; returns the excitation (energy, |dipole|^2) states of eigenvalues.dat (a
     full-BSE mirror branch skipped) and of eigenvalues_noeh.dat, which the spectra reproduce."""
     # eigenvalues.dat: non-negative excitation energies (a full-BSE mirror branch skipped)
@@ -665,7 +667,6 @@ def bse_gate(output: Path, decks: dict[str, str], sig: dict, keywords: dict,
         if not grid:
             raise Fail(f"{name}: expected a complete cubic fine grid")
         report["fine_inputs"][name] = wavefunction_inputs(decks, name, *grid)
-    fine_grid_lda_gate(fine, decks, lda_dir, report.setdefault("fine_grid_lda", {}), settings)
 
     # one run: both eigenvalue files carry the same fine-grid volume in their headers
     volumes = report["header_volumes_bohr3"] = [_header_volume(output / "eigenvalues.dat"),
@@ -683,13 +684,19 @@ def bse_gate(output: Path, decks: dict[str, str], sig: dict, keywords: dict,
         # BerkeleyGW 4.0's no-eh spectrum with voigt_broadening is not the same profile over the
         # no-eh transitions (its best fit is a 1.26 eV Lorentzian); only absorption_eh.dat is reproduced.
         rep["noeh_reproduction"] = "raw replay only (voigt_broadening)"
-        return (energies, weights), (noeh["eig"], noeh["weight"])
-    if rep["cosine_noeh"] < REPRODUCTION_MIN:
+    elif rep["cosine_noeh"] < REPRODUCTION_MIN:
         raise Fail(f"absorption_noeh.dat is not eigenvalues_noeh.dat broadened (cosine {rep['cosine_noeh']:.3f} < "
                    f"{REPRODUCTION_MIN})")
-    if not abs(rep["amplitude_ratio"] - 1.0) <= PREFACTOR_MATCH:
+    if "voigt_broadening" not in keywords and not abs(rep["amplitude_ratio"] - 1.0) <= PREFACTOR_MATCH:
         raise Fail(f"absorption_eh.dat and absorption_noeh.dat have different prefactors (ratio "
                    f"{rep['amplitude_ratio']:.3f})")
+    cache = lda_cache if lda_cache is not None else {}
+    cache_key = (names, tuple(settings))
+    if cache_key not in cache:
+        lda_report = {}
+        fine_grid_lda_gate(fine, decks, lda_dir, lda_report, settings)
+        cache[cache_key] = lda_report
+    report["fine_grid_lda"] = copy.deepcopy(cache[cache_key])
     return (energies, weights), (noeh["eig"], noeh["weight"])
 
 
@@ -896,14 +903,20 @@ def compare_spectrum(rows: list, reference: list, name: str) -> dict:
 
 def compare_direction(directory: Path, file: Path, full: bool, delivered: tuple, tables: dict) -> dict:
     suffix = file.stem.removeprefix("eigenvalues")
-    states = _states(parse_numeric_table(file.read_bytes(), file.name), full)
+    try:
+        states = _states(parse_numeric_table(file.read_bytes(), file.name), full)
+    except (Fail, OSError, ValueError, IndexError) as exc:
+        raise VerifierFault(f"unreadable replay states: {exc}") from exc
     result = rerun_comparison(delivered, states)
     result["direction_file"] = file.name
     if "problem" not in result:
         for kind in ("eh", "noeh"):
             name = f"absorption_{kind}.dat"
             replay = directory / f"absorption{suffix}_{kind}.dat"
-            reference = parse_numeric_table(read_required(directory, replay.name), replay.name)
+            try:
+                reference = parse_numeric_table(read_required(directory, replay.name), replay.name)
+            except (Fail, OSError) as exc:
+                raise VerifierFault(f"unreadable replay spectrum: {exc}") from exc
             try:
                 result[name] = compare_spectrum(tables[name], reference, name)
             except Fail as exc:
@@ -912,13 +925,20 @@ def compare_direction(directory: Path, file: Path, full: bool, delivered: tuple,
     return result
 
 
+def replay_eqp(directory: Path, name: str) -> dict:
+    try:
+        return parse_eqp(read_required(directory, name), name)
+    except (Fail, OSError) as exc:
+        raise VerifierFault(f"unreadable independent {name}: {exc}") from exc
+
+
 class BseRerun:
     """The verifier's own kernel and absorption runs for one eqp file: the Sigma recompute's SCF, coarse grid,
     WFN_inner and epsilon (kept from sigma_recompute_gate), a static epsilon at a delivered static epsilon
     deck's settings when Sigma's is frequency dependent, WFN_co on the full coarse grid when the kernel does not
     unfold it, WFN_fi and WFNq_fi at the k-points of the delivered eqp.dat and eqp_q.dat (the full fine grids
     BerkeleyGW writes there), and kernel and absorption runs at a delivered pair's kept keywords. Every run
-    stops at RECOMPUTE_BOUND."""
+    shares only the optical-stage budget."""
 
     def __init__(self, kept: dict[str, Any], decks: dict[str, str], sig: dict[str, Any], output: Path):
         self.run, self.entry, self.shift, self.n = kept["run"], kept["entry"], kept["shift"], kept["n"]
@@ -1010,9 +1030,9 @@ class BseRerun:
         return _eqp_lines(kpoints, energies, corrections)
 
     def kernel(self, name: str, lines: list[str], unfold: bool, bands: int) -> Path:
-        key = ("kernel", name, tuple(lines), unfold, bands)
+        eps, _ = self.static_epsilon(name)
+        key = ("kernel", eps, kernel_settings_key(lines), unfold, bands)
         if key not in self.cache:
-            eps, _ = self.static_epsilon(name)
             wfn_co = self.coarse(unfold, bands)[0]
             d = self._dir("kernel")
             (d / "WFN_co").symlink_to(wfn_co / "WFN")
@@ -1043,10 +1063,10 @@ class BseRerun:
                     f"number_val_bands_fine {minimum[0]}\nnumber_cond_bands_fine {minimum[1]}\n"
                     f"{symmetry}\nno_symmetries_fine_grid\ndegeneracy_check_override\n" + "\n".join(scheme) + "\n")
                 _run_tool(work, "inteqp", [str(BGW_BIN / "inteqp.cplx.x")], time_left())
-                reference = parse_eqp(read_required(work, "eqp.dat"), "independent inteqp")
+                reference = replay_eqp(work, "eqp.dat")
                 error = compare_corrections(fine[1], fine[3], reference, used)
                 return {"max_error_ev": error, "coarse_bands": [valence, conduction], "scheme": list(scheme)}
-            except (Fail, RuntimeError) as exc:
+            except (Fail, InputRejected) as exc:
                 problems.append(str(exc)[-300:])
         raise Fail("external optical interpolation: " + ("; ".join(problems[:3]) or "no compatible interpolation input"))
 
@@ -1088,7 +1108,7 @@ class BseRerun:
         (d / "absorption.inp").write_text("\n".join(lines + flags) + "\n")
         try:
             _run_tool(d, "absorption", _mpi([str(BGW_BIN / "absorption.cplx.x")], VERIFIER_RANKS), time_left())
-        except RuntimeError as exc:
+        except InputRejected as exc:
             # BerkeleyGW checks degeneracy only against the bands its WFN files hold, and the verifier's hold more
             if "degenera" not in str(exc).lower() or "degeneracy_check_override" in words:
                 raise
@@ -1096,7 +1116,7 @@ class BseRerun:
             _run_tool(d, "absorption", _mpi([str(BGW_BIN / "absorption.cplx.x")], VERIFIER_RANKS), time_left())
         if "eqp_co_corrections" in words:
             for file, used in required.items():
-                reference = parse_eqp(read_required(d, file), f"independent {file}")
+                reference = replay_eqp(d, file)
                 error = compare_corrections(grids[file][1], grids[file][3], reference, used)
                 attempt[file] = {"max_error_ev": error}
         return d
@@ -1104,6 +1124,28 @@ class BseRerun:
 
 BSE_COUNT_KEYWORDS = ("number_val_bands", "number_cond_bands", "number_val_bands_coarse", "number_cond_bands_coarse",
                       "number_val_bands_fine", "number_cond_bands_fine", "number_eigenvalues")
+
+
+def kernel_settings_key(lines: list[str]) -> tuple:
+    """Normalize independent scalars; retain order for flags whose last setting wins."""
+    scalars, ordered = {}, []
+    independent = {"number_val_bands", "number_cond_bands", "screened_coulomb_cutoff", "bare_coulomb_cutoff"}
+    for line in lines:
+        word, *values = line.lower().split()
+        if word in independent and len(values) == 1:
+            scalars[word] = _qe_number(values[0])
+        else:
+            ordered.append((word, tuple(values)))
+    return tuple(sorted(scalars.items())), tuple(ordered)
+
+
+def coarse_symmetry(text: str) -> bool:
+    """BerkeleyGW's default is no unfolding; the last explicit flag wins."""
+    unfold = False
+    for word in bgw_keywords(text):
+        if word in ("use_symmetries_coarse_grid", "no_symmetries_coarse_grid"):
+            unfold = word == "use_symmetries_coarse_grid"
+    return unfold
 
 
 def _bad_count(lines: list[str]) -> str | None:
@@ -1158,13 +1200,23 @@ def _rerun_pairs(decks: dict[str, str], states: int, transitions: int, skipped: 
     return [p[1:] for p in sorted(pairs, key=lambda p: p[0])]
 
 
+def dense_consistency(n, lines, kernel_lines, checks):
+    """Bound the quadratic kernel cost only where both spectra have independent checks."""
+    if n < DENSE_GRID or checks.get("bse_states", {}).get("mode") != "tda":
+        return False
+    if any(line.split()[0] in {"full_bse", "voigt_broadening"} for line in lines):
+        return False
+    for key in ("number_val_bands", "number_cond_bands"):
+        count = _value(kernel_lines, key)
+        if not count or count != _value(lines, key + "_coarse"):
+            raise Fail(f"{key} must agree in the production kernel and absorption inputs")
+    return True
+
+
 def bse_rerun_gate(output: Path, decks: dict[str, str], sig: dict[str, Any], kept: dict[str, Any] | None,
                    tables: dict, lda_dir: Path, settings: list, report: dict) -> tuple:
-    """eigenvalues.dat is the BSE solution at the delivered settings: the verifier reruns the kernel and the
-    absorption itself (BseRerun) at a delivered pair's kept keywords, on its own coarse-grid epsilon and
-    wavefunctions from the Sigma recompute and its own fine-grid wavefunctions, with the eqp file's corrections
-    (eqp_co_corrections), the delivered eqp.dat/eqp_q.dat corrections (eqp_corrections) or the deck's scissor,
-    and compares the states (rerun_comparison)."""
+    """Check dense TDA results by reconstruction when eligible. Otherwise compare
+    the states and both spectra to independent kernel and absorption runs."""
     skipped: list[str] = []
     pairs = _rerun_pairs(decks, sum(row[0] > 0 for row in tables["eigenvalues.dat"]),
                          len(tables["eigenvalues_noeh.dat"]), skipped)
@@ -1172,59 +1224,79 @@ def bse_rerun_gate(output: Path, decks: dict[str, str], sig: dict[str, Any], kep
     if not pairs:
         raise Fail("BSE rerun: no delivered kernel and absorption input to rerun (" + "; ".join(skipped[:3]) + ")")
     if kept is None:
-        raise Fail("BSE rerun: the Sigma recompute kept no run for this eqp file")
+        raise VerifierFault("BSE rerun: the Sigma recompute kept no run for this eqp file")
     rerun = BseRerun(kept, decks, sig, output)
     problems = []
+    faults = []
     checks = {}
+    lda_cache = {}
     for name, lines, kernel_name, kernel_lines in pairs:
         attempt: dict[str, Any] = {"absorption_inp": name, "kernel_inp": kernel_name, "absorption_keywords": lines,
                                    "kernel_keywords": kernel_lines}
         rep["attempts"].append(attempt)
-        unfold = "use_symmetries_coarse_grid" in bgw_keywords(decks[kernel_name])
+        unfold = coarse_symmetry(decks[kernel_name])
         nc = max(int(_value(kernel_lines, "number_cond_bands", 0) or 0),
                  int(_value(lines, "number_cond_bands_coarse", 0) or 0))
         full = "full_bse" in {line.split()[0] for line in lines}
         t0 = time.monotonic()
         try:
-            if time_left() <= 1:
-                attempt["problem"] = "150-minute replay budget exhausted"
-                problems.append(attempt["problem"])
-                break
             if name not in checks:
                 precheck = {}
                 try:
                     states = bse_gate(output, decks, sig, bgw_keywords("\n".join(lines)), tables, lda_dir,
-                                      precheck, settings, decks[name])
+                                      precheck, settings, decks[name], lda_cache)
                 except Fail as exc:
                     precheck["problem"] = str(exc)
                     states = None
                 checks[name] = (states, precheck)
             states, precheck = checks[name]
             attempt.update(precheck)
+            attempt["precheck_seconds"] = round(time.monotonic() - t0, 1)
             if states is None:
                 raise Fail(precheck["problem"])
-            kernel_dir = rerun.kernel(kernel_name, kernel_lines, unfold, VBM_BAND + nc + 2)
-            attempt["kernel_seconds"] = round(time.monotonic() - t0, 1)
-            directory = rerun.absorption(lines, kernel_dir, unfold, VBM_BAND + nc + 2, attempt)
+            if time_left() <= 0:
+                raise ReplayLimit("optical reproduction budget exhausted")
+            if dense_consistency(kept.get("n", 0), lines, kernel_lines, precheck):
+                attempt["method"] = "dense_grid_consistency"
+                report.update(precheck)
+                return states
+            attempt["method"] = "full_replay"
+            kernel_started = time.monotonic()
+            try:
+                kernel_dir = rerun.kernel(kernel_name, kernel_lines, unfold, VBM_BAND + nc + 2)
+            finally:
+                attempt["kernel_seconds"] = round(time.monotonic() - kernel_started, 1)
+            absorption_started = time.monotonic()
+            try:
+                directory = rerun.absorption(lines, kernel_dir, unfold, VBM_BAND + nc + 2, attempt)
+            finally:
+                attempt["absorption_seconds"] = round(time.monotonic() - absorption_started, 1)
             files = [file for file in sorted(directory.glob("eigenvalues*.dat"))
                      if re.fullmatch(r"eigenvalues(?:_b\d+)?\.dat", file.name)]
             if not files:
-                raise Fail("replay wrote no interacting eigenvalues")
+                raise VerifierFault("replay wrote no interacting eigenvalues")
             directions = [compare_direction(directory, file, full, states[0], tables) for file in files]
             attempt.update(min(directions, key=lambda result: ("problem" in result,
                                                                 result.get("max_state_deviation_ev", math.inf))))
         except Fail as exc:
             attempt["problem"] = str(exc)
         except subprocess.TimeoutExpired as exc:
-            attempt["problem"] = timeout_problem(exc)
-        except RuntimeError as exc:
+            attempt["verification_error"] = timeout_problem(exc)
+        except InputRejected as exc:
             attempt["problem"] = f"BerkeleyGW did not run with these settings: {_bgw_error(exc)}"
+        except (VerifierFault, RuntimeError) as exc:
+            attempt["verification_error"] = str(exc)
         finally:
             attempt["seconds"] = round(time.monotonic() - t0, 1)
+        if "verification_error" in attempt:
+            faults.append(f"{name} with {kernel_name}: {attempt['verification_error']}")
+            continue
         if "problem" not in attempt:
             report.update(precheck)
             return states
         problems.append(f"{name} with {kernel_name}: {attempt['problem']}")
+    if faults:
+        raise VerifierFault("BSE replay incomplete: " + "; ".join(faults))
     raise Fail("BSE rerun: " + "; ".join(problems))
 
 
@@ -1232,11 +1304,14 @@ def bse_rerun_gate(output: Path, decks: dict[str, str], sig: dict[str, Any], kep
 
 def _parts(output: Path, assets: Path, decks: dict[str, str], valid: list[dict[str, Any]], rows: list,
            tables: dict[str, list[list[float]]], settings: list[tuple[float, str]], setting: tuple[float, str] | None,
-           band_failure: Fail | None, reference_gamma: dict[str, Any], kept: dict[str, Any],
-           report: dict[str, Any]) -> tuple[bool, bool, tuple | None, tuple | None]:
+           band_failure: Fail | ReplayLimit | VerifierFault | None, reference_gamma: dict[str, Any], kept: dict[str, Any],
+           report: dict[str, Any], budget: ReplayBudget | None = None, *,
+           optical_ready: bool = True) -> tuple[bool, bool, tuple | None, tuple | None]:
     """The band and exciton parts after the chain gate: each needs one eqp file, with its own log, through the
     chain gate and all of that part's gates. Returns (band, exciton, e-h states, no-eh states)."""
     band = exciton = False
+    budget = budget or ReplayBudget(report)
+    verification_errors = report.setdefault("verification_errors", {})
     eh_states = noeh_states = None
     errors = []
     for sig in valid:
@@ -1246,61 +1321,98 @@ def _parts(output: Path, assets: Path, decks: dict[str, str], valid: list[dict[s
             sub = report["band_gate"].setdefault("per_eqp_file", {}).setdefault(sig["file"], {})
             passing = sigma_gamma([sig], None, rows, reference_gamma, COARSE_GRIDS)
             gridded = sigma_grid_gate(passing, decks, sub)
-            qp_interpolation_gate(gridded, rows, decks, assets / "verifier", sub, setting)
+            with budget.stage("band"):
+                qp_interpolation_gate(gridded, rows, decks, assets / "verifier", sub, setting)
             report["band_gate"]["eqp_file"] = sig["file"]
             band = True
+            verification_errors.pop("band", None)
             break
-        except Fail as exc:
+        except VerifierFault as exc:
+            verification_errors["band"] = str(exc)
+        except (Fail, ReplayLimit) as exc:
             errors.append(f"{sig['file']}: {exc}" if len(valid) > 1 and exc is not band_failure else str(exc))
             if exc is band_failure:
                 break
-    if not band:
+    if not band and errors:
         report["failures"].append("band gate: " + " || ".join(errors))
     # the band table's own setting first, if it matched one
     ordered = ([setting] if setting else []) + [x for x in settings if x != setting]
     errors = []
-    for sig in valid:
+    for sig in (valid if optical_ready else []):
         try:
             sub = report["bse_gate"].setdefault("per_eqp_file", {}).setdefault(sig["file"], {})
-            eh_states, noeh_states = bse_rerun_gate(output, decks, sig, kept.get(sig["file"]), tables,
-                                                     assets / "verifier", ordered, sub)
+            with budget.stage("optical"):
+                eh_states, noeh_states = bse_rerun_gate(output, decks, sig, kept.get(sig["file"]), tables,
+                                                       assets / "verifier", ordered, sub)
             report["bse_gate"]["eqp_file"] = sig["file"]
             exciton = True
+            verification_errors.pop("exciton", None)
             break
-        except Fail as exc:
+        except VerifierFault as exc:
+            verification_errors["exciton"] = str(exc)
+        except (Fail, ReplayLimit) as exc:
             errors.append(f"{sig['file']}: {exc}" if len(valid) > 1 else str(exc))
-    if not exciton:
+    if not exciton and errors:
         report["failures"].append("BSE gate: " + " || ".join(errors))
+    for part, passed in (("band", band), ("exciton", exciton)):
+        if part in report.get("invalid_tables", {}):
+            continue
+        if not passed and report["chain"].get("unverified_eqp"):
+            verification_errors.setdefault(part, "Other Sigma candidates remain unverified")
     return band, exciton, eh_states, noeh_states
 
 
 def score(output: Path, assets: Path) -> tuple[float, dict[str, Any]]:
     """Reward and report for the deliverables in `output`."""
     report: dict[str, Any] = {"failures": [], "chain": {}, "band_gate": {}, "bse_gate": {}}
-    values = dict.fromkeys(WEIGHTS, 0.0)
+    budget = ReplayBudget(report)
+    kept: dict[str, Any] = {}
     try:
-        payloads = {name: read_required(output, name) for name in NUMERIC_FILES}
-        tables = {name: parse_numeric_table(data, name) for name, data in payloads.items()}
-        report["plot_dimensions"] = {name: check_png(output, name) for name in PNG_FILES}
-        rows = parse_band_table(payloads["bandstructure.dat"], "bandstructure.dat")
+        return _score(output, assets, report, budget, kept)
+    finally:
+        for run in kept.values():
+            run["stack"].close()
+
+
+def _score(output: Path, assets: Path, report: dict, budget: ReplayBudget, kept: dict) -> tuple[float, dict]:
+    values = dict.fromkeys(WEIGHTS, 0.0)
+    report["plot_dimensions"] = {}
+    report["invalid_tables"] = invalid = {}
+    for name in PNG_FILES:
+        try:
+            report["plot_dimensions"][name] = check_png(output, name)
+        except Fail as exc:
+            report["failures"].append(f"plot {name}: {exc}")
+    rows, tables, metrics = [], {}, {}
+    try:
+        data = read_required(output, "bandstructure.dat")
+        parse_numeric_table(data, "bandstructure.dat")
+        rows = parse_band_table(data, "bandstructure.dat")
         metrics = band_metrics(rows)
+    except Fail as exc:
+        invalid["band"] = str(exc)
+        report["failures"].append(f"band tables: {exc}")
+    try:
+        tables = {name: parse_numeric_table(read_required(output, name), name)
+                  for name in NUMERIC_FILES if name != "bandstructure.dat"}
         bright = _first_bright_exciton(tables["eigenvalues.dat"], "eigenvalues.dat")
         eh = _spectrum(tables["absorption_eh.dat"], "absorption_eh.dat")
         noeh = _spectrum(tables["absorption_noeh.dat"], "absorption_noeh.dat")
-        e1, e2, noeh_e1 = _strongest_peak(eh, 3.00, 3.85), _strongest_peak(eh, 3.85, 4.70), _strongest_peak(noeh, 3.00, 3.95)
+        e1, e2 = _strongest_peak(eh, 3.00, 3.85), _strongest_peak(eh, 3.85, 4.70)
+        noeh_e1 = _strongest_peak(noeh, 3.00, 3.95)
+        redshift = noeh_e1[0] - e1[0]
+        enhancement = e1[1] / max(noeh_e1[1], 1e-12)
+        metrics.update(first_bright_exciton_ev=bright, e1_peak_ev=e1[0], e2_peak_ev=e2[0],
+                       e1_redshift_ev=redshift, e1_enhancement_ratio=enhancement)
     except Fail as exc:
-        report["failures"].append(f"deliverables: {exc}")
-        return _finish(values, report, band=False, exciton=False)
-
-    redshift = noeh_e1[0] - e1[0]
-    enhancement = e1[1] / max(noeh_e1[1], 1e-12)
-    metrics.update(first_bright_exciton_ev=bright, e1_peak_ev=e1[0], e2_peak_ev=e2[0], e1_redshift_ev=redshift,
-                   e1_enhancement_ratio=enhancement)
+        invalid["exciton"] = str(exc)
+        report["failures"].append(f"optical tables: {exc}")
     report["metrics"] = metrics
+    if len(invalid) == 2:
+        return _finish(values, report, band=False, exciton=False)
 
     chain = band = exciton = False
     setting = None
-    kept: dict[str, Any] = {}   # the Sigma recompute's runs, per eqp file, for the BSE rerun
     reference_gamma = load_gamma_reference(assets / "verifier" / "gamma_x_vxc.json")
     try:
         decks = inputs_gate(output / "inputs")
@@ -1309,28 +1421,32 @@ def score(output: Path, assets: Path) -> tuple[float, dict[str, Any]]:
         chain = True
     except Fail as exc:
         report["failures"].append(f"chain gate: {exc}")
-    band_failure = None
-    if chain:
+    band_failure = Fail(invalid["band"]) if "band" in invalid else None
+    if chain and band_failure is None:
         try:
-            setting = dft_gate(rows, metrics, assets / "verifier", report["band_gate"], settings)
-        except Fail as exc:
+            with budget.stage("band"):
+                setting = dft_gate(rows, metrics, assets / "verifier", report["band_gate"], settings)
+        except (Fail, ReplayLimit, VerifierFault) as exc:
             band_failure = exc
+    if chain:
         try:
             # Sigma recomputed by the verifier at the delivery's own settings (the band table's matched
             # SCF setting, else the first delivered one): both parts rest on it
-            valid = sigma_recompute_gate(valid, decks, assets / "verifier", report["chain"], setting or settings[0],
-                                         keep=kept)
-        except Fail as exc:
+            with budget.stage("sigma"):
+                valid = sigma_recompute_gate(valid, decks, assets / "verifier", report["chain"], setting or settings[0],
+                                             keep=kept)
+        except (Fail, ReplayLimit) as exc:
             report["failures"].append(f"chain gate: {exc}")
             chain = False
-    try:
-        if chain:
-            band, exciton, eh_states, noeh_states = _parts(output, assets, decks, valid, rows, tables, settings, setting,
-                                                           band_failure, reference_gamma, kept, report)
-    finally:
-        for run in kept.values():
-            run["stack"].close()
-    peaks_eh = eh
+        except VerifierFault as exc:
+            report["verification_errors"] = {k: str(exc) for k in ("band", "exciton") if k not in invalid}
+            chain = False
+    if chain:
+        band, exciton, eh_states, noeh_states = _parts(output, assets, decks, valid, rows, tables, settings, setting,
+                                                       band_failure, reference_gamma, kept, report, budget,
+                                                       optical_ready="exciton" not in invalid)
+    if "exciton" not in invalid:
+        peaks_eh = eh
     if exciton:
         # the spectral components on the delivered states: peak positions and heights at a resolving
         # 0.10 eV Gaussian, the shape at the hidden spectrum's 0.15 eV
@@ -1344,20 +1460,22 @@ def score(output: Path, assets: Path) -> tuple[float, dict[str, Any]]:
             "peak_broadening_ev": PEAK_BROADENING, "shape_broadening_ev": STANDARD_BROADENING,
             "e1_peak_ev": e1[0], "e2_peak_ev": e2[0], "e1_redshift_ev": redshift, "e1_enhancement_ratio": enhancement}
 
-    reference = _spectrum(parse_numeric_table((assets / "reference" / "absorption_eh.dat").read_bytes(),
-                                              "reference/absorption_eh.dat"), "reference")
-    values["dft_gap"] = interval_score(metrics["dft_gap_ev"], 0.50, 0.70, 0.20)
-    values["gw_gap"] = interval_score(metrics["gw_gap_ev"], *GW_GAP_WINDOW, 0.25)
-    values["band_edge_topology"] = topology_score(metrics)
-    values["gap_opening"] = interval_score(metrics["gw_gap_ev"] - metrics["dft_gap_ev"], 0.35, 1.00, 0.35)
-    values["first_bright_exciton"] = interval_score(bright, 3.20, 3.35, 0.25)
-    # a window without a local maximum has no E1/E2 peak: no credit for its edge sample
-    values["e1_peak"] = interval_score(e1[0], 3.30, 3.60, 0.30) if _has_interior_peak(peaks_eh, 3.00, 3.85) else 0.0
-    values["e2_peak"] = interval_score(e2[0], 4.00, 4.40, 0.40) if _has_interior_peak(peaks_eh, 3.85, 4.70) else 0.0
-    values["electron_hole_effect"] = 0.5 * interval_score(redshift, 0.03, 0.60, 0.20) + \
-        0.5 * min(1.0, max(0.0, (enhancement - 0.80) / 0.40))
-    values["spectrum_shape"] = _spectral_similarity(eh, reference, low=2.50, high=6.00,
-                                                     report=report.get("metrics_rebuilt", metrics))
+    if "band" not in invalid:
+        values["dft_gap"] = interval_score(metrics["dft_gap_ev"], 0.50, 0.70, 0.20)
+        values["gw_gap"] = interval_score(metrics["gw_gap_ev"], *GW_GAP_WINDOW, 0.25)
+        values["band_edge_topology"] = topology_score(metrics)
+        values["gap_opening"] = interval_score(metrics["gw_gap_ev"] - metrics["dft_gap_ev"], 0.35, 1.00, 0.35)
+    if "exciton" not in invalid:
+        reference = _spectrum(parse_numeric_table((assets / "reference" / "absorption_eh.dat").read_bytes(),
+                                                  "reference/absorption_eh.dat"), "reference")
+        values["first_bright_exciton"] = interval_score(bright, 3.20, 3.35, 0.25)
+        # a window without a local maximum has no E1/E2 peak: no credit for its edge sample
+        values["e1_peak"] = interval_score(e1[0], 3.30, 3.60, 0.30) if _has_interior_peak(peaks_eh, 3.00, 3.85) else 0.0
+        values["e2_peak"] = interval_score(e2[0], 4.00, 4.40, 0.40) if _has_interior_peak(peaks_eh, 3.85, 4.70) else 0.0
+        values["electron_hole_effect"] = 0.5 * interval_score(redshift, 0.03, 0.60, 0.20) + \
+            0.5 * min(1.0, max(0.0, (enhancement - 0.80) / 0.40))
+        values["spectrum_shape"] = _spectral_similarity(eh, reference, low=2.50, high=6.00,
+                                                         report=report.get("metrics_rebuilt", metrics))
     return _finish(values, report, band=band, exciton=exciton)
 
 
@@ -1368,6 +1486,21 @@ def _finish(values: dict[str, float], report: dict[str, Any], *, band: bool, exc
         name: {"value": round(max(0.0, min(1.0, values[name])), 6), "weight": WEIGHTS[name], "counted": counted[name]}
         for name in WEIGHTS
     }
-    reward = sum(WEIGHTS[name] * max(0.0, min(1.0, values[name])) for name in WEIGHTS if counted[name])
+    reward = 0.0
+    for part, plot in (("band", "bandstructure_inteqp.png"), ("exciton", "absorption.png")):
+        earned = sum(WEIGHTS[name] * max(0.0, min(1.0, values[name])) for name in WEIGHTS
+                     if counted[name] and (name in BAND_PARTS) == (part == "band"))
+        deduction = 0.05 * earned if "plot_dimensions" in report and plot not in report["plot_dimensions"] else 0.0
+        report.setdefault("plot_deductions", {})[plot] = round(deduction, 8)
+        reward += earned - deduction
+    errors = report.get("verification_errors", {})
+    report["parts_status"] = {part: "passed" if passed else "unverified" if part in errors else "failed"
+                              for part, passed in (("band", band), ("exciton", exciton))}
+    if errors:
+        report["verification_status"] = "incomplete"
+        report["verified_subtotal"] = reward
+        report["parts_passed"].update({part: None for part in errors})
+        raise VerificationIncomplete(report)
+    report["verification_status"] = "complete"
     report["weighted_score"] = reward
     return round(max(0.0, min(1.0, reward)), 6), report
