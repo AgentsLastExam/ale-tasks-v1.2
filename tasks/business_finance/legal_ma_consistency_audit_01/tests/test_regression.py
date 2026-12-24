@@ -1,5 +1,6 @@
 """Offline checks of proof, Judge inputs and aggregation. No Judge is contacted."""
 
+import itertools
 import json
 import sys
 import unittest
@@ -88,7 +89,7 @@ class Regression(unittest.TestCase):
         original = SHORT["target_b"].splitlines()[-1]
         for doc in ("Buyer 1 p.8", "Buyer 1 p.9", "Announcement p.2", "Announcement p.6", "Seller p.12"):
             result = evaluate(BASE.replace(original, doc + ": 人民币146,660,332.00 元"))
-            self.assertEqual((result["score"], result["location_failed"]), (0.7, ["target_b"]))
+            self.assertEqual((result["score"], result["location_failed"]), (0.75, ["target_b"]))
         for wrong in ("杭州景祺以现金人民币146,660,332.00 元", "`杭州景祺` / `146,660,332.00`"):
             result = evaluate(BASE.replace(original, "Seller p.11: " + wrong))
             self.assertEqual((result["score"], result["location_failed"]), (0.8, []))
@@ -108,11 +109,35 @@ class Regression(unittest.TestCase):
 
     def test_identification_is_not_proof(self):
         changed = BASE.replace(SHORT["target_d"], SHORT["target_d"].splitlines()[0])
-        self.assertEqual(evaluate(changed)["score"], 0.7)
+        self.assertEqual(evaluate(changed)["score"], 0.75)
         absent = evaluate(BASE.replace(SHORT["target_d"], ""))
-        self.assertEqual((absent["score"], absent["required_stated"], absent["required_evidenced"]), (0, 3, 3))
+        self.assertEqual((absent["score"], absent["required_stated"], absent["required_evidenced"]), (0.75, 3, 3))
         for name in ("r_dump_pages", "chinese_explanation_in_code"):
             self.assertEqual(evaluate(case(name))["required_stated"], 0)
+
+    def test_every_subset_and_repeated_findings(self):
+        for count in range(len(SHORT) + 1):
+            for keys in itertools.combinations(SHORT, count):
+                with self.subTest(keys=keys):
+                    report = "\n\n".join(["# Audit"] + [SHORT[key] for key in keys] * 2)
+                    result = evaluate(report)
+                    self.assertEqual(result["score"], count / 4)
+                    self.assertEqual(result["recall"], count / 4)
+                    self.assertEqual(set(result["missing_targets"]), SHORT.keys() - set(keys))
+                    for key, target in result["targets"].items():
+                        self.assertEqual(target["credit"], 0.25 if key in keys else 0)
+
+    def test_partial_with_proof_defects_and_extra_allegations(self):
+        # One sound, one incorrectly quoted, one unlocated, one missing.
+        report = "\n\n".join((SHORT["target_a"],
+                               SHORT["target_c"].replace("45%", "46%"),
+                               SHORT["target_d"].splitlines()[0]))
+        result = evaluate(report + "\n" + FALSE_NOTE + "\n## Recap\n" + FALSE_NOTE)
+        self.assertEqual([target["credit"] for target in result["targets"].values()], [0.25, 0, 0.05, 0])
+        self.assertEqual((result["recall"], result["subtotal"], result["score"]), (0.75, 0.3, 0.1))
+        self.assertEqual(result["unsupported_findings"], [FALSE_NOTE])
+        self.assertEqual(evaluate(report + "\n" + REAL_CONTROL)["score"], 0.3)
+        self.assertEqual(evaluate(report + "\n" + FALSE_NOTE + "\n" + FALSE_DATE)["score"], 0)
 
     def test_mixed_table_standalone_and_repeat(self):
         for extra in (FALSE_NOTE, REAL_CONTROL):

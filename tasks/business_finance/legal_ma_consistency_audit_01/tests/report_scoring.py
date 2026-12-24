@@ -1,9 +1,9 @@
 """Scorer for the share-transfer filing consistency audit (v1.1's score_audit_report.py, rebuilt).
 
-Kept from v1.1: the four planted inconsistencies are all required (any one missing scores 0);
-from 1.0, each required finding loses 0.2 when its Chinese evidence fails and 0.1 when its
-locations fail, and each unsupported further finding loses 0.2; the floor is 0. A report must
-be non-empty UTF-8 Markdown of at most 200,000 bytes.
+Each benchmark inconsistency earns an equal share. Missing findings earn zero for their
+share. Evidence and location deductions stop at the boundary of the affected share. Each
+distinct unsupported additional allegation costs 0.2 from the total, with a floor of zero.
+A report must be non-empty UTF-8 Markdown of at most 200,000 bytes.
 
 Changed:
 - The report is read as passages, segmented by structure, never by vocabulary: a headed
@@ -772,7 +772,7 @@ def score_report(report: str, pages: Pages, confirm: Confirm, assess: Assess) ->
                   and re.search(r"[a-zA-Z]", unit.text)]
     replies = confirm([{"text": unit.text, "path": [title[:160] for title in unit.path if title]}
                        for unit in candidates]) if candidates else []
-    per_target = {key: {"finding": None} for key in TARGETS}
+    per_target = {key: {"finding": None, "credit": 0.0} for key in TARGETS}
     ranks = {}
     for unit, claims in zip(candidates, replies, strict=True):
         if not claims:
@@ -794,18 +794,23 @@ def score_report(report: str, pages: Pages, confirm: Confirm, assess: Assess) ->
     missing = [key for key in TARGETS if key not in ranks]
     evidence_failed = [key for key in TARGETS if key in ranks and not per_target[key]["evidence_ok"]]
     location_failed = [key for key in TARGETS if key in ranks and not per_target[key]["location_ok"]]
+    share = 1.0 / len(TARGETS)
+    for key in ranks:
+        deduction = (PENALTY_EVIDENCE if key in evidence_failed else 0.0)
+        deduction += PENALTY_LOCATION if key in location_failed else 0.0
+        per_target[key]["credit"] = max(0.0, round(share - deduction, 6))
+    subtotal = round(sum(target["credit"] for target in per_target.values()), 6)
     diagnostics = {"required_stated": len(ranks), "required_total": len(TARGETS),
+                   "missing_targets": missing, "recall": len(ranks) / len(TARGETS), "subtotal": subtotal,
                    "required_evidenced": len(ranks) - len(evidence_failed),
                    "required_located": len(ranks) - len(location_failed), "targets": per_target,
                    "evidence_failed": evidence_failed, "location_failed": location_failed}
-    if missing:
-        return {"score": 0.0, "reason": "required findings not stated", "missing_targets": missing,
-                **diagnostics}
+    if not ranks:
+        return {"score": 0.0, "reason": "no benchmark findings stated", **diagnostics}
 
     findings = assess(review_sections(units, pages), outline(units))
     unsupported = [claim["claim"] for claim in findings if not claim["supported"]]
-    score = (1.0 - PENALTY_UNSUPPORTED * len(unsupported) - PENALTY_EVIDENCE * len(evidence_failed)
-             - PENALTY_LOCATION * len(location_failed))
+    score = subtotal - PENALTY_UNSUPPORTED * len(unsupported)
     return {"score": max(0.0, round(score, 6)), "reason": "scored", **diagnostics,
             "unsupported_findings": unsupported, "further_findings": findings,
             "supported_extras": len(findings) - len(unsupported),

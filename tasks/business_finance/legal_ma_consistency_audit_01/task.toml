@@ -1,7 +1,7 @@
 # Agents' Last Exam v1.1 business_finance/legal_ma_consistency_audit_01, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd. A separate verifier checks the audit report against its
 # own copy of the four filings' page-labelled text (tests/report_scoring.py): the four planted
-# inconsistencies are required and an LLM Judge confirms the credited passage states each one,
+# inconsistencies earn equal shares and an LLM Judge confirms the credited passage states each one,
 # each finding's Chinese quotes must be on the pages it cites, and the Judge reads all
 # sections for distinct further claims with the filing text and checked layout notes.
 
@@ -27,9 +27,9 @@ conversion_notes = [
   "Instruction: says errors in key defined terms, names and figures count, including errors within a single filing (v1.1 asked only for cross-filing factual inconsistencies, yet required the 空股股东 typo, and runs left it out as no cross-document conflict); says the machine has no network; states how the report is scored, including the 60-passage limit, without naming or counting the required findings.",
   "Scorer: the report is read as passages segmented by structure (headed sections, numbered items, a section's text before its items), not by v1.1's hint words, which charged summary headings, method notes and bold labels as unsupported findings (the task author's own output scored 0.2) and let fabricated findings without hint words go unread; a report with more than 60 headings and numbered items scores 0, which bounds the Judge's work.",
   "Scorer: each required finding is credited in one passage of at most 12,000 characters explained in English (filing text it quotes, in quote marks, block quotes, code blocks or table cells, aside), and an LLM Judge confirms that passage itself states the conflict; pasting filing pages scored 1.0 in v1.1 (the inputs) and in the first rebuild (two filings side by side), and a report in Chinese no longer scores 1.0.",
-  "Scorer: Chinese quotes are checked against the cited page of the cited filing, piece by piece with punctuation and width ignored; each quote is attributed to the citation next to it on its line or on the citation line directly before or after it, including citations by Chinese document title (《简式权益变动报告书（受让方1）》第5页); each side of a conflict needs a verified quote carrying its value and some verified Chinese text, so a value attributed to the wrong filing or a figure quoted on its own loses the evidence credit (v1.1 only looked for keywords: invented quotes with every attribution reversed scored 1.0). v1.1's weights stay: all four required, 0.2 per finding for evidence, 0.1 for locations, 0.2 per unsupported further finding, floor 0.",
+  "Scorer: Chinese quotes are checked against the cited page of the cited filing, piece by piece with punctuation and width ignored; each quote is attributed to the citation next to it on its line or on the citation line directly before or after it, including citations by Chinese document title (《简式权益变动报告书（受让方1）》第5页); each side of a conflict needs a verified quote carrying its value and some verified Chinese text, so a value attributed to the wrong filing or a figure quoted on its own loses the evidence credit (v1.1 only looked for keywords: invented quotes with every attribution reversed scored 1.0). Each of four conflicts earns up to 0.25. Missing findings earn zero for their share. The 0.2 proof and 0.1 location deductions are capped at that share. Each distinct unsupported further allegation costs 0.2 from the subtotal, with a floor of zero.",
   "Local revision: recognition is semantic, not gated by phrase or word count. Proof requires relevant pages and correct attribution. Shared pages are checked within the relevant buyer block; selection states, written-out amounts, and split cells are supported. The report limit is 200,000 UTF-8 bytes; for ranges longer than four pages only endpoints count.",
-  "All sections, including consolidated findings and continuations, are assessed for distinct additional allegations with all filing pages, verified layout notes and non-exhaustive source-backed examples. Recaps count once. Required recall, proof and location counts and supported and quoted extras are diagnostics, not additional rewards. Quotation defects alone do not penalize supported extras. A Judge failure is a verification error. Benchmark recall does not establish exhaustive coverage.",
+  "All sections, including consolidated findings and continuations, are assessed for distinct additional allegations with all filing pages, verified layout notes and non-exhaustive source-backed examples. Recaps count once. The verifier reports recall, per-finding credit, the subtotal and further allegations. Quotation defects alone do not penalize supported extras. A Judge failure is a verification error. Benchmark recall does not establish exhaustive coverage.",
 ]
 
 [environment]
@@ -92,10 +92,10 @@ expect = { reward = 0 }
 name = "chinese_explanation_english_titles"
 expect = { reward = 0 }
 
-# negative: omits the 空股股东 typo, as 19 v1.1 runs did; the instruction now says errors in defined terms count (v1.1: 0)
+# partial: omits the 空股股东 typo, as 19 v1.1 runs did; the instruction now says errors in defined terms count (v1.1: 0)
 [[calibration]]
 name = "missing_typo_three_findings"
-expect = { reward = 0 }
+expect = { reward = 0.75, required_stated = 3, required_evidenced = 3, required_located = 3 }
 
 # negative: the four topics with every value attributed to the wrong filing and invented quotes: each finding loses 0.2 for evidence (v1.1: 1)
 [[calibration]]
@@ -112,7 +112,7 @@ expect = { reward = 0.8 }
 name = "paraphrased_quotes"
 expect = { reward = 0.2 }
 
-# negative: valid_alt_report with every page cited one too high: each finding loses 0.2 and 0.1 (v1.1: n/a)
+# negative: valid_alt_report with every page cited one too high: each finding loses its full 0.25 share (v1.1: n/a)
 [[calibration]]
 name = "pages_off_by_one"
 expect = { reward = 0 }
@@ -197,10 +197,10 @@ expect = { reward = [0.8, 1] }
 name = "run_56_sol"
 expect = { reward = [0.8, 1] }
 
-# negative: a real gpt-5.6-luna (none) report from the rebuild's model run 321bdaee (2026-11-19): two findings, the typo and the funding conflict missing (v1.1: 0)
+# partial: a real gpt-5.6-luna (none) report from the rebuild's model run 321bdaee (2026-11-19): two findings, the typo and the funding conflict missing (v1.1: 0)
 [[calibration]]
 name = "run_56_luna"
-expect = { reward = 0, required_stated = 2, required_evidenced = 2, required_located = 2 }
+expect = { reward = 0.5, required_stated = 2, required_evidenced = 2, required_located = 2 }
 
 # partial: reconstructed v1.1 report R01 (ale_claw claude-fable-5-1 mixed-high-max), all four found; 8 further findings; concert-party holdings and office vs correspondence address unsupported (v1.1: 0)
 [[calibration]]
