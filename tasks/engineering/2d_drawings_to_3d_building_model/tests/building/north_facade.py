@@ -8,8 +8,8 @@ cladding. Whether the facade is closed is a question of geometry, answered here.
 
 Looking south from the north, as elevation_north does, each cell of a CELL_MM grid over x and z
 keeps the largest y of any face covering it: the first surface a ray from the north meets. The
-Hall's columns are those outside the Tower's x range (its outline as in tower_levels.py: the
-convex hull of what rises above TOWER_MIN_MM) where surfaces cover at least HALL_COVER_MM of
+Hall's columns are those outside the Tower's x range (its persistent storey envelope,
+shared with tower_levels.py) where surfaces cover at least HALL_COVER_MM of
 HALL_MM (the Hall is about 11.8 m high, its roof at 12.5 m in the drawings): a wall, a roof edge
 or an open frame's columns and top beams. A beam or crane rail that only reaches into HALL_MM
 covers a cell or two and does not make its columns Hall (MiniMax-M4's run 21f9fb70 drew the
@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from tower_levels import TOWER_MIN_MM, _hull
+from tower_geometry import tower_outline
 
 CELL_MM = 250.0
 BAND_MM = (500.0, 6_000.0)
@@ -73,8 +73,7 @@ def _north_depth(vertices: np.ndarray, faces: np.ndarray, top: float, skip=None)
 
 
 def _hall_columns(vertices, faces, xs, zs, depth):
-    used = vertices[np.unique(faces)]
-    hull = _hull(used[used[:, 2] >= TOWER_MIN_MM][:, :2])
+    hull = tower_outline(vertices[faces])
     tower = np.zeros(len(xs), dtype=bool)
     if len(hull) >= 3:
         tower = (xs >= hull[:, 0].min() - CELL_MM) & (xs <= hull[:, 0].max() + CELL_MM)
