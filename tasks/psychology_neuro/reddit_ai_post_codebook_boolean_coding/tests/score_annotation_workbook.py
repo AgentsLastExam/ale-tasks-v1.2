@@ -28,20 +28,24 @@ Changed (decision of the v1.1 rebuild; the reasons are in task.toml's conversion
   reads two ways leaves the row's whole purpose block out (rows 34 and 86). Row 76 (AIA075), a
   verbatim copy of row 67's post (AIA066) that the coder left uncoded, takes row 67's corrected
   codes and unscored cells.
-- Rows left out: 25 and 82, which the coder left nearly uncoded, and 30 and 95, whose posts have
+- Rows left out of agreement: 25 and 82, which the coder left nearly uncoded, and 30 and 95, whose posts have
   no body text (the coder saw images the workbook does not hold).
-- Columns left out: the parent flags I, U, AA and AI, which follow from their subcodes, and AM,
-  a section title in the codebook with no definition of its own.
+- Columns left out of reference agreement: I, U, AA, AI and the AM section heading.
+  Check the submission's logic independently, even where agreement is not measurable.
 - Purpose (AN-AR; AO and AP are subcodes of AN): where the reference marks one of AN, AQ and AR,
   every cell is compared as above. Where it marks more than one, the codebook's choose-one rule
-  makes each of them a fit: the three cells count as right when the workbook marks a non-empty
-  subset of the reference's, and AO and AP are compared only when both mark AN. Where the focus
+  makes each of them a fit: the three cells count as right for a single supported choice,
+  and AO and AP are compared only when both mark AN. Where the focus
   is F and the reference marks no purpose, the five cells are left out.
+- Local revision: distinguish two advice requests and omit three ambiguous comparisons.
+  Recognize constant boolean formulas without calculation; other formulas need cached values.
+- Charge one additional error per missing parent, skip violation, multiple-purpose block or
+  orphan subtype block, unless the skip or purpose error already costs agreement. On skipped
+  rows charge only for the skip, not for further inconsistencies in the skipped sections.
 - Reward: agreement on the scored cells, rescaled so that the workbook made without reading any
   post (F=1 on every row and nothing else, which passes every gate) earns 0:
-  reward = clamp((accuracy - baseline) / (1 - baseline), 0, 1), with baseline that workbook's
-  accuracy, scored the same way and computed here from the reference (about 0.758; v1.1 gave
-  that workbook 0.73).
+  reward = clamp((adjusted_accuracy - baseline) / (1 - baseline), 0, 1), with no extra
+  denominator or credit for redundant flags. Baseline is computed here from the reference.
 
 A deliverable that cannot be read as asked (missing, a link, larger than 20 MiB or 256 MiB
 unpacked, not an .xlsx, a non-boolean cell, ...) scores 0 with the reason; it never raises.
@@ -52,8 +56,10 @@ from __future__ import annotations
 import csv
 import io
 import os
+import re
 import stat
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -65,6 +71,8 @@ CODE_COLUMNS = [get_column_letter(c) for c in range(6, 45)]   # F..AR
 FOCUS = ("F", "G", "H")
 PURPOSES = ("AN", "AQ", "AR")             # AO and AP are subcodes of AN
 PURPOSE_BLOCK = ("AN", "AO", "AP", "AQ", "AR")
+PARENTS = {"I": "J K L M N O P Q R S T".split(), "U": "V W X Y Z".split(),
+           "AA": "AB AC AD AE AF AG AH".split(), "AI": "AJ AK AL".split()}
 UNSCORED_ROWS = {25: "left nearly uncoded in the reference", 30: "no body text",
                  82: "left uncoded in the reference", 95: "no body text"}
 UNSCORED_COLUMNS = {"I": "parent of J-T", "U": "parent of V-Z", "AA": "parent of AB-AH",
@@ -78,6 +86,7 @@ MAX_UNPACKED = 256 * 2**20
 MAX_MEMBERS = 10_000
 TRUE = {"1", "true", "t", "yes", "y"}
 FALSE = {"", "0", "false", "f", "no", "n"}
+CONSTANT = re.compile(r"=\s*(?:(true|false)\s*(?:\(\s*\))?|([01]))\s*", re.IGNORECASE)
 
 
 class Unreadable(Exception):
@@ -113,7 +122,7 @@ def to_bool(value: object) -> int:
 
 
 def read_grid(data: bytes) -> list[tuple]:
-    """Rows 1-96, columns A-AR, of the workbook's first sheet, as cached values."""
+    """First-sheet values, resolving literal boolean formulas in the annotation area."""
     if len(data) > MAX_BYTES:
         raise Unreadable(f"the file is larger than {MAX_BYTES} bytes (20 MiB)")
     try:
@@ -125,7 +134,7 @@ def read_grid(data: bytes) -> list[tuple]:
     if len(members) > MAX_MEMBERS or unpacked > MAX_UNPACKED:
         raise Unreadable(f"{len(members)} parts, {unpacked} bytes unpacked: too large")
     try:
-        workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
     except Exception as error:  # openpyxl raises many types for a malformed workbook
         raise Unreadable(f"openpyxl cannot open it: {type(error).__name__}: {error}") from None
     try:
@@ -136,6 +145,21 @@ def read_grid(data: bytes) -> list[tuple]:
             raise Unreadable(f"the first sheet, {sheet.title!r}, is not a worksheet")
         grid = list(sheet.iter_rows(min_row=1, max_row=LAST_ROW, min_col=1,
                                     max_col=HEADER_COLUMNS, values_only=True))
+        with closing(load_workbook(io.BytesIO(data), read_only=True, data_only=False,
+                                   keep_links=False)) as source:
+            rows = source[sheet.title].iter_rows(min_row=FIRST_ROW, max_row=LAST_ROW,
+                                                 min_col=6, max_col=HEADER_COLUMNS)
+            for index, cells in enumerate(rows, FIRST_ROW - 1):
+                values = list(grid[index])
+                for column, cell in enumerate(cells, 5):
+                    if cell.data_type != "f":
+                        continue
+                    match = CONSTANT.fullmatch(cell.value) if isinstance(cell.value, str) else None
+                    if match:
+                        values[column] = to_bool(match[1] or match[2])
+                    elif values[column] is None or values[column] == "":
+                        raise Unreadable(f"{cell.coordinate}: formula has no stored boolean result")
+                grid[index] = tuple(values)
     except Unreadable:
         raise
     except Exception as error:
@@ -154,6 +178,27 @@ def _header(value: object) -> object:
 
 def _cell(grid: list[tuple], row: int, column: str) -> object:
     return grid[row - 1][column_index_from_string(column) - 1]
+
+
+def apply_local_review(staged: list[tuple], codes: dict, unscored: set) -> None:
+    """Overlay adjudicated advice and mask ambiguous readings, never entire posts."""
+    edits = (
+        (29, "AIA028", "AO", 0, 1),
+        (29, "AIA028", "AP", 1, 0),
+        (69, "AIA068", "AP", 0, 1),
+        (49, "AIA048", "O", 1, None),
+        (49, "AIA048", "AE", 1, None),
+        (94, "AIA093", "J", 1, None),
+    )
+    for row, post_id, column, previous, revised in edits:
+        if (_cell(staged, row, "A") != post_id or not codes[row]["F"]
+                or codes[row][column] != previous or (row, column) in unscored
+                or (column in ("AO", "AP") and not codes[row]["AN"])):
+            raise ValueError(f"{column}{row}: local review no longer matches the imported reference")
+        if revised is None:
+            unscored.add((row, column))
+        else:
+            codes[row][column] = revised
 
 
 def load_reference(assets: Path) -> dict:
@@ -187,6 +232,7 @@ def load_reference(assets: Path) -> dict:
                 unscored.add((row, column))
             elif verdict != "kept":
                 raise ValueError(f"{where}: unknown verdict {verdict!r}")
+    apply_local_review(staged, codes, unscored)
     for copy, source in COPIED_ROWS.items():
         codes[copy] = dict(codes[source])
         unscored |= {(copy, column) for row, column in set(unscored) if row == source}
@@ -200,10 +246,11 @@ def load_reference(assets: Path) -> dict:
     return {"codes": codes, "unscored": unscored, "staged": staged}
 
 
-def agreement(candidate: dict, reference: dict) -> tuple[int, int]:
-    """Right and scored cells of a candidate's codes {row: {column: 0/1}}."""
+def agreement(candidate: dict, reference: dict) -> tuple[dict, int]:
+    """Mismatched columns per row and number of comparisons."""
     codes, unscored = reference["codes"], reference["unscored"]
-    right = scored = 0
+    wrong = {row: set() for row in candidate}
+    scored = 0
     for row in SCORED_ROWS:
         ref, cand = codes[row], candidate[row]
         ref_purposes = {c for c in PURPOSES if ref[c]}
@@ -211,22 +258,45 @@ def agreement(candidate: dict, reference: dict) -> tuple[int, int]:
         for column in SCORED_COLUMNS:
             if (row, column) in unscored:
                 continue
+            ok = cand[column] == ref[column]
             if column in PURPOSE_BLOCK:
                 if ref["F"] and not ref_purposes:
                     continue
                 if len(ref_purposes) > 1:
                     if column in PURPOSES:
-                        ok = bool(cand_purposes) and cand_purposes <= ref_purposes
-                    elif "AN" in cand_purposes and "AN" in ref_purposes:
-                        ok = cand[column] == ref[column]
-                    else:
+                        ok = len(cand_purposes) == 1 and cand_purposes <= ref_purposes
+                    elif "AN" not in cand_purposes or "AN" not in ref_purposes:
                         continue
-                    scored += 1
-                    right += ok
-                    continue
             scored += 1
-            right += cand[column] == ref[column]
-    return right, scored
+            if not ok:
+                wrong[row].add(column)
+    return wrong, scored
+
+
+def consistency(candidate: dict, wrong: dict) -> dict:
+    """Count structural violations; avoid charging twice for the same positive code."""
+    counts = dict(missing_parents=0, skipped_rows_with_codes=0, multiple_purposes=0,
+                  orphan_advice=0, additional_errors=0)
+    for row, codes in candidate.items():
+        positive = {column for column in CODE_COLUMNS[3:] if column != "AM" and codes[column]}
+        if not codes["F"]:
+            if positive:
+                counts["skipped_rows_with_codes"] += 1
+                counts["additional_errors"] += not positive.intersection(wrong[row])
+            continue
+        for parent, children in PARENTS.items():
+            if not codes[parent] and positive.intersection(children):
+                counts["missing_parents"] += 1
+                counts["additional_errors"] += 1
+        purposes = positive.intersection(PURPOSES)
+        if len(purposes) > 1:
+            counts["multiple_purposes"] += 1
+            counts["additional_errors"] += not purposes.intersection(wrong[row])
+        advice = positive.intersection(("AO", "AP"))
+        if advice and not codes["AN"]:
+            counts["orphan_advice"] += 1
+            counts["additional_errors"] += not advice.intersection(wrong[row])
+    return counts
 
 
 def score_bytes(data: bytes, reference: dict) -> dict:
@@ -259,13 +329,22 @@ def score_bytes(data: bytes, reference: dict) -> dict:
         if labels != 1:
             return {"reward": 0.0, "gate": "focus_not_exactly_one", "row": row,
                     "focus_labels": labels}
-    right, scored = agreement(candidate, reference)
+    wrong, scored = agreement(candidate, reference)
+    wrong_cells = sum(map(len, wrong.values()))
+    structure = consistency(candidate, wrong)
+    total_errors = wrong_cells + structure["additional_errors"]
     baseline_codes = {row: {c: int(c == "F") for c in CODE_COLUMNS} for row in candidate}
-    base_right, base_scored = agreement(baseline_codes, reference)
-    accuracy, baseline = right / scored, base_right / base_scored
-    reward = min(1.0, max(0.0, (accuracy - baseline) / (1.0 - baseline)))
-    return {"reward": reward, "accuracy": accuracy, "baseline_accuracy": baseline,
-            "scored_cells": scored, "wrong_cells": scored - right}
+    base_wrong, base_scored = agreement(baseline_codes, reference)
+    baseline_errors = sum(map(len, base_wrong.values()))
+    baseline = (base_scored - baseline_errors) / base_scored
+    accuracy = (scored - wrong_cells) / scored
+    adjusted_accuracy = max(0.0, (scored - total_errors) / scored)
+    reward = min(1.0, max(0.0, (adjusted_accuracy - baseline) / (1.0 - baseline)))
+    return {"reward": reward, "unrounded_reward": reward, "accuracy": accuracy,
+            "baseline_accuracy": baseline, "adjusted_accuracy": adjusted_accuracy,
+            "scored_cells": scored, "wrong_cells": wrong_cells, "structure": structure,
+            "total_errors": total_errors, "conditional_cells": scored - base_scored,
+            "fixed_denominator_diagnostic": max(0.0, 1 - total_errors / baseline_errors)}
 
 
 def score_path(path: Path, assets: Path) -> dict:
