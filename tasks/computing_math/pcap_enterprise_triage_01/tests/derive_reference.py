@@ -15,7 +15,7 @@ does not have the shape they assume.
   cleartext HTTP on TCP 443, so the protocol is http. The C2 window runs from the victim's
   first SYN to the server to its first POST.
 - Delivery server: the only server that sends the victim more than 1 MB over one connection.
-  Each such connection is a payload download, its window from its SYN to its first segment
+  Each such connection is a candidate payload download, its window from its SYN to its first segment
   over 1,000 bytes from the server. The delivery domains are the names the victim's DNS
   answers or TLS server names tie to that address; each one's first contact runs from its
   DNS query to the first TLS ClientHello naming it.
@@ -25,9 +25,8 @@ does not have the shape they assume.
   server (a geolocation check); window from the name's DNS query to the first request.
 - Activity: every real connection between the victim and an infection address (its TLS
   server name or HTTP host, else the address) and every DNS transaction for an infection
-  name, each with the instants of its packet-level events: for a connection its SYNs and data
-  segments (ClientHellos and HTTP requests and responses are data segments; bare ACKs and FINs
-  are not), for a DNS name the victim's queries and their responses. Events less than SPAN_GAP
+  name, each with the instants of its packet-level events: for a connection all packets
+  including teardown, for a DNS name the victim's queries and their responses. Events less than SPAN_GAP
   (1 s) apart are stored as one span; a tolerance of at least half that around the spans then
   accepts exactly the times that near an event. A chain entry timed near an event of one of
   these records is a real event of the infection.
@@ -155,11 +154,11 @@ def main() -> None:
         s = streams.setdefault(r["tcp.stream"], {
             "client": None, "server": None, "port": None, "first": r["t"], "syn": None,
             "names": set(), "hello": None, "request": None, "down": 0, "bulk": None, "events": []})
-        if true(r["tcp.flags.syn"]) or int(r["tcp.len"] or 0) > 0:
-            s["events"].append(r["t"])
+        s["events"].append(r["t"])
         if true(r["tcp.flags.syn"]) and not true(r["tcp.flags.ack"]):
             s["client"], s["server"], s["port"] = r["ip.src"], r["ip.dst"], int(r["tcp.dstport"])
             s["syn"] = s["syn"] or r["t"]
+            s.setdefault("syn_frame", int(r["frame.number"]))
         sni = r["tls.handshake.extensions_server_name"]
         if sni:
             s["names"].add(sni.lower())
@@ -228,13 +227,11 @@ def main() -> None:
     for s in sorted(streams.values(), key=lambda s: s["first"]):
         if s["server"] in infection_ips:
             activity.append({"kind": "connection", "endpoints": [victim, s["server"]],
-                             "host": s["name"], "events": spans(s["events"])})
+                             "host": s["name"], "syn_frame": s["syn_frame"], "events": spans(s["events"])})
     for name in sorted(infection_names, key=lambda n: queries[n]):
         activity.append({"kind": "dns", "endpoints": [victim, dns_server], "host": name,
                          "events": spans(dns_events[name])})
 
-    # The loader script is the injected page's fetch from the delivery domain that serves no
-    # payload; a payload download is one of the bulk downloads.
     loader = one((n for n in delivery_names if n != payload_name), "loader host")
     parent = ".".join(lookup.split(".")[-2:])
     reference = {
@@ -249,7 +246,7 @@ def main() -> None:
         "initial_vector": {
             "source_ip": delivery_ip,
             "readings": [
-                {"name": "loader script", "host": loader, "windows": [first_contact(loader)]},
+                {"name": "suspected loader", "host": loader, "windows": [first_contact(loader)]},
                 {"name": "payload download", "host": payload_name, "windows": payload_windows},
             ],
         },

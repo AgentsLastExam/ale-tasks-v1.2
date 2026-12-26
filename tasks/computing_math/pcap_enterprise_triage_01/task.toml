@@ -32,10 +32,12 @@ conversion_notes = [
   "Scorer: verification runs in a separate container against a copy of the schema in tests/assets; v1.1 read the schema back from the agent-writable input folder.",
   "Scorer: timestamps are compared as instants within 2 s of each event's window, not as strings; local time written as UTC still fails.",
   "Scorer: malware_family accepts NetSupport, NetSupport RAT, NetSupport Manager or NetSupport Manager RAT, ignoring case, punctuation and an alias in parentheses, with remote access trojan or tool read as RAT; v1.1 required NetSupport RAT.",
-  "Scorer: initial_vector accepts the loader script (taktlat.xyz) or either payload download (depostsolo.biz), as drive_by or http_download, compared by host, source and time.",
-  "Scorer: infection_chain earns its 0.20 times M/6 times M/(M+F), M the number of the six milestones matched by endpoints, host and time, F the number of entries that match none and have no packet of an infection connection or DNS lookup within 2 s, so repeated or invented entries cannot dilute the penalty; v1.1 required its own 8 entries exactly.",
+  "Scope: attribution and chronology for one incident amid synthetic background, not generalization to other networks. Encrypted content and execution are inferences. Additional supported downloads are reported diagnostically, not required for full credit.",
+  "Scorer: initial_vector accepts the suspected loader or either payload download, as drive_by or http_download, compared by host, source and time.",
+  "Scorer: infection_chain earns 0.20 times M/6 times M/(M+F+O). M counts distinct milestones matched by endpoints, host and time, F counts unsupported entries, and O is 1 for any reversal exceeding 2 s among supported entries, otherwise 0. Repeats cannot dilute these penalties.",
+  "Scorer: tests/connection_index.json supplements the pinned reference by capture hash and connection start. It includes all TCP packets, including teardown, in compact per-connection spans. A download row must resolve to a bulk connection by time or optional syn_frame. The visible schema documents this extra property without changing the schema gate.",
   "Scorer: in a chain entry's url_or_domain, text in parentheses and words that are not a URL, an address or a host name (such as a file name) are ignored.",
-  "Scorer: iocs earn their 0.10 times recall times precision over the three lists, the compromised site and the vendor's geolocation service optional; v1.1 required its four sets exactly.",
+  "Scorer: iocs earn 0.10 times recall times precision over the three lists. Cleartext C2 URLs require the observed scheme, host, path and query, and either no port or the observed port. Each distinct unobserved URL on that server counts once against precision after normalization. The compromised site and vendor service remain optional.",
   "Scorer: the no-exfiltration verdict counts only when c2_servers names the C2 server; v1.1 paid it to an empty report.",
   "Scorer: the report is read as UTF-8 with or without a byte-order mark; v1.1 rejected the mark.",
 ]
@@ -317,10 +319,10 @@ expect = { reward = 1 }
 name = "chain_entry_dns_lookup"
 expect = { reward = 0.97 }
 
-# positive: Download entry dropped, first depostsolo.biz contact listed twice (SYN, ClientHello): within 2 s of the payload window, a known limit (at most 0.033) (v1.1: 0.40)
+# negative: SYN and ClientHello of the first contact do not identify a bulk transfer: five of six milestones
 [[calibration]]
 name = "chain_no_download_depostsolo_twice"
-expect = { reward = 1 }
+expect = { reward = 0.97 }
 
 # negative: One extra C2 entry at 02:40:30Z, 27 s after the nearest beacon: inside the connection, but no packet within 2 s (v1.1: 0.40)
 [[calibration]]

@@ -60,7 +60,8 @@
           "description": { "type": "string" },
           "src_ip": { "type": "string" },
           "dst_ip": { "type": "string" },
-          "url_or_domain": { "type": "string" }
+          "url_or_domain": { "type": "string" },
+          "syn_frame": { "description": "Optional integer identifying the connection by its opening TCP SYN frame number in the original capture. Null or omission leaves only timing to distinguish overlapping connections." }
         }
       }
     },
