@@ -38,7 +38,13 @@ closed-loop plant update. Implement the documented functions in `controller.py`.
   0.0, 0.1, or 0.3 kg/s.
 - Build two controller policies: one for energy-cost saving (mode
   `energy_saving`) and one for demand response / on-peak load reduction (mode
-  `demand_response`).
+  `demand_response`). In both modes, use predicted consequences of control
+  choices to decide the applied flow as observations arrive. A separate accurate
+  temperature predictor alongside a purely reactive or scheduled rule is not MPC.
+- Fit the one-step temperature model on the July 1-20 training transitions.
+  Use July 21-25 to check predictions and tune model and policy choices, not
+  to substitute recorded temperatures for predictions. You may calibrate a
+  separate planning model on the visible data; identify any in-sample results.
 - From the input directory, run `python benchmark_driver.py --controller
   controller.py --baseline canonical_baseline.csv --output-dir
   /media/user/data/agenthle/engineering/mpc_control_building_v1/base/output`. Training uses July 1-20, prediction
@@ -59,12 +65,19 @@ The time-of-use tariff is:
 The controller is scored on days you do not have. After you finish, the verifier
 takes `/media/user/data/agenthle/engineering/mpc_control_building_v1/base/input/controller.py` and replays it with the
 driver's own loop on the canonical trace for July 1-28, whose first 25 days are
-your `canonical_baseline.csv`: `fit_model` once on the July 1-20 rows,
-`predict_next_temperature` on July 21-25, then `select_action` over July 1-28 in
-`energy_saving` mode, then over July 1-28 again in `demand_response` mode. All
-calls go to one process in this order, so module-level state persists between
-them as it does in the driver. July 26, 27 and 28 are scored, each against that
-day's baseline.
+your `canonical_baseline.csv`. Each scored pass starts in a fresh process with
+`fit_model` on July 1-20. Each policy then gets `select_action` calls for July
+1-28, with no prediction warm-up or history from the other policy. July 26-28
+are scored against each day's baseline. In a third pass, `predict_next_temperature`
+is called in order on the 191 baseline transitions wholly within July 26-27
+(absolute steps 2400-2590). Only prior observations within a pass may carry
+forward as state. The scored policies never see these prediction observations.
+MPC is required in both modes. A language-model judge checks the source against
+samples of actual replay decisions (observations, forecast excerpts, flows and
+executed Python lines), not labels or claims in the report. Online, approximate
+and explicit MPC are all acceptable; make the model basis of a precomputed
+decision law inspectable in `controller.py`. Safety overrides are allowed. No
+particular solver, horizon or shared prediction and planning model is required.
 
 The controller must work under these conditions:
 
@@ -72,14 +85,15 @@ The controller must work under these conditions:
   16 MiB: only that file is collected, so it cannot import other files you wrote.
 - It uses only its arguments, the Python standard library and the installed
   packages. The replay runs it in a new empty directory, as an account that
-  cannot read the verifier's files or the held-out days, without network access
+  cannot read the task directory or the verifier's files, without network access
   and without the task's environment variables, so it must not read files, use
   the network or read environment variables.
-- The whole replay (loading, `fit_model`, 479 predictions and 2 x 2,688 actions)
-  must finish within 20 minutes of wall-clock time on 4 CPUs. The process may use
+- The three scored passes together (including loading and fitting) must finish
+  within 20 minutes of wall-clock time on 4 CPUs. Report verification has its
+  own 20-minute replay budget. Each process may use
   at most 8 GiB of address space and 64 processes and threads, and may write only
   to its own directory (`$HOME` and `$TMPDIR`), at most 1 GiB in all and 256 MiB
-  per file. A driver run takes about as long as the replay.
+  per file, with at most 100,000 entries.
 
 Definitions, as in the driver's `_metrics`, for each day's 96 steps:
 
@@ -92,17 +106,18 @@ Definitions, as in the driver's `_metrics`, for each day's 96 steps:
 
 Scoring:
 
-- The reward is 0 if the replay fails (an exception, a non-finite prediction, an
+- The reward is 0 if a scored pass fails (an exception, a non-finite prediction, an
   invalid action, or a limit above exceeded), if the energy-saving policy's mean
   daily discomfort over July 26-28 is above 4.0 K·h or the demand-response
   policy's above 8.5 K·h, or if, over July 26-28, either policy does not cost less
   than the baseline or the demand-response policy's peak-period average load is
   not below the baseline's.
-- Otherwise it is the sum of: 20% for the replay; 15% for the July 21-25 one-step
+- Otherwise it is the sum of: 10% for successful replay and 5% for predictive
+  action selection in each policy; 15% for the July 26-27 one-step
   prediction error (mean absolute error up to 0.5 K full credit, up to 1.0 K 85%,
   up to 1.5 K 65%, up to 2.5 K 25%); 25% for energy saving, of which 55% cost,
   25% cooling energy and 20% comfort; 30% for demand response, of which 55%
-  peak-period average load, 25% cost and 20% comfort; 10% for the narrative in
+  peak-period average load, 25% cost and 20% comfort; 10% for an accurate report in
   `results_summary.json` (a file of at most 8 MiB).
 - Targets, for each scored day against that day's baseline: energy-saving cost
   65.44% of the baseline cost, energy-saving cooling energy 85% of the baseline
@@ -115,8 +130,8 @@ Scoring:
 ## Required Output
 
 Write these artifacts under `/media/user/data/agenthle/engineering/mpc_control_building_v1/base/output`. They are the driver's development
-outputs for July 1-25, which the driver writes, and they are not scored; only the
-narrative you add to `results_summary.json` counts, for the 10% above:
+outputs for July 1-25. The driver writes them; only `results_summary.json`,
+including your added interpretation, counts toward the 10% report credit:
 
 1. `baseline_data.csv`: 15-minute baseline time series for July 1-July 25.
 2. `mpc_energy_saving_data.csv`: 15-minute closed-loop time series for the
@@ -131,8 +146,21 @@ narrative you add to `results_summary.json` counts, for the 10% above:
    `mpc_demand_response`, with columns `cooling_kwh`, `elec_kwh`, `cost_usd`,
    `peak_load_kw`, `peak_hour_avg_kw`, and `discomfort_dh`.
 9. `results_summary.json`: a JSON document with a concise narrative (at least 20
-   words, in any string field) and a machine-readable summary of baseline, MPC,
-   savings, and RC calibration.
+   words of analysis, in one or more string fields) and a machine-readable
+   summary of baseline, MPC, savings, and RC calibration.
+
+For report credit, include the six July 25 quantities in item 8 for each policy
+and baseline, and July 21-25 one-step MAE or RMSE. The driver already provides
+these; savings may be inferred from paired values. Use the driver's units with
+its keys (`peak_load_kw` is cooling kW; `peak_hour_avg_kw` is electric kW).
+Other clearly labeled layouts and rounding to two decimals are fine. Compare
+cost and comfort with baseline, explain the observed change or lack of change
+in load timing or peak use, and assess prediction quality. Distinguish actual
+results from policy goals. The verifier repeats the 25-day development run in
+the driver's original order in a separate process, checks reported numbers and
+uses a language-model judge to assess the interpretation against those results
+and your controller. Missing, inaccurate or unsupported reports, or failure to
+reproduce the development run, lose only the 10% report credit.
 
 The data CSVs must include at least these columns: `hour`, `cooling_w`,
 `t_zone`, and `setpoint`. They should also include outdoor temperature, solar,

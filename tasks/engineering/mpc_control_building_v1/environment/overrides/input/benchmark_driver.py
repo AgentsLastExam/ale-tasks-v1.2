@@ -3,7 +3,8 @@
 The canonical trace here covers July 1-25. The driver fits the model on July 1-20, validates
 one-step predictions on July 21-25, runs both policies over July 1-25 and reports July 25, the
 last visible day, as a development evaluation. The score comes from the verifier, which runs
-this same loop on the July 1-28 trace and scores July 26-28, days this trace does not contain.
+the policy loop independently for each mode on July 1-28 and scores July 26-28.
+It measures prediction separately on unseen July 26-27 baseline transitions.
 """
 
 from __future__ import annotations
@@ -140,10 +141,9 @@ def _validate_flow(value: Any) -> float:
     return nearest
 
 
-def _model_validation(module: ModuleType, model: Any, baseline: pd.DataFrame) -> dict[str, float]:
+def _model_validation(module: ModuleType, model: Any, baseline: pd.DataFrame,
+                      start: int = 20 * 96, end: int = 25 * 96) -> dict[str, float]:
     errors = []
-    start = 20 * 96
-    end = 25 * 96
     for index in range(start, end - 1):
         row = baseline.iloc[index]
         observation = _observation(row, float(row.t_zone), index)
