@@ -7,8 +7,11 @@
     "training_days": "July 1-20",
     "validation_days": "July 21-25",
     "development_day": "July 25",
-    "evaluation_days": "July 26-28, not in canonical_baseline.csv; the verifier replays input/controller.py on July 1-28"
+    "evaluation_days": "July 26-28, not in canonical_baseline.csv; independent policy replays on July 1-28",
+    "scored_prediction": "July 26-27, 191 chronological transitions (steps 2400-2590), in a separate process"
   },
+  "report": "Compare July 25 costs, comfort and load timing and assess July 21-25 calibration. Supply each policy's and baseline's six development metrics plus one-step error with at least 20 words of analysis in results_summary.json. Report credit uses the 25-day development replay, not the longer control replay.",
+  "control_method": "MPC is required in each mode. Of 20% for replay, 10% is for successful execution and 5% per policy for decisions driven by predicted control consequences, assessed from source and sampled execution. Explicit or approximate MPC and safety overrides are allowed. Savings and comfort are scored separately.",
   "baseline_controller": {
     "occupied_setpoint_c": 24.0,
     "unoccupied_setback_c": 2.0,
