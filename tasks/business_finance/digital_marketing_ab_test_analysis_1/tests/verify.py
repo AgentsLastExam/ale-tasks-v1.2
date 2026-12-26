@@ -1,17 +1,4 @@
-"""Score the three outputs as v1.1's evaluate() did.
-
-verify_ab_test_outputs.py is v1.1's scripts/ file, except that the assignment table may hold
-rows beyond the six required ones and confidence-interval bounds must match to the precision
-they are written with (v1.1 allowed 0.001, which passed the pooled intervals the instruction
-excludes). It runs as v1.1 ran it, under Ubuntu 22.04's system
-Python 3.10 with --external-report, but over pristine copies of the two input files it reads
-(assets/input) and the decrypted v1.1 reference (assets/reference) rather than the live VM.
-Its deterministic checks give up to 0.8; the report's 0.2 comes from v1.1's report judge
-(report_judge.py). A report longer than the Judge's input limit (MAX_REPORT_CHARS, ten times
-the longest v1.1 report) earns no report credit; v1.1 failed verification instead. As in v1.1, a
-scorer failure, malformed scorer output or a judge failure raises, which fails verification
-rather than scoring.
-"""
+"""Score tables (0.8) and the policy report (0.2) against pristine inputs."""
 
 import json
 import math
@@ -108,9 +95,11 @@ def verify() -> dict[str, Any]:
         sample_bounds=sample_bounds,
         expected_lift=expected_lift,
         expected_recommendation=expected_recommendation,
+        metric_facts=payload["metric_facts"],
     )
     reward = round(score - report_score + (0.2 if receipt["passed"] else 0.0), 10)
     return {"reward": reward, "scorer": payload, "report_judge": receipt}
 
 
-write(verify())
+if __name__ == "__main__":
+    write(verify())
