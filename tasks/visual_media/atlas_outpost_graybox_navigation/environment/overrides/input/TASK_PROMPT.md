@@ -1,8 +1,8 @@
 # Task: Build a Multi-Route Graybox Level for Blender + Godot
 
-Use `Blender 5.0.1` and `Godot Engine 4.6.2` on this Linux machine to finish the
-`Atlas Outpost` level-blockout starter project. This task is a level-design
-grayboxing workflow, not a gameplay-scripting task.
+Use Blender 5.0.1 and Godot 4.6.2 to finish the `Atlas Outpost` starter project.
+Deliver a reviewable graybox, not a playable game. Small floor seams and
+shared junctions are fine. No navmesh, physics, or gameplay scripts are needed.
 
 You must deliver all of the following, at these paths below the project root:
 
@@ -70,16 +70,40 @@ Every one of these must hold.
    other anchor, each distance within ±0.1 m, and no two tiles of a strip closer
    than 1.5 m. A tile's centre is the centre of its mesh's bounding box in world
    space; an anchor's position is its object origin; distances are straight 3D
-   distances. A strip's length is 2 m × its tile count.
+   distances. Limits are inclusive (0.00001 m export rounding allowance).
+   A strip's length is 2 m × its tile count, not physical walking distance.
+
+   Leave a clear passage along every strip. The check sweeps the chain in
+   horizontal slices up to 0.25 m long. The nominal width is the shorter
+   outline side of the narrower adjacent tile. In each slice leave a gap at
+   least 0.5 m wide, anywhere across the lane, free of non-tile triangles
+   from 0.4 to 1.6 m above the interpolated chain. For unprefixed landing
+   pads (vertical span ≤0.5 m, both horizontal spans ≥1.5 m) the band starts
+   at 0.6 m to allow ramp joins. This checks obstruction, not continuous
+   walkability or collision between strips.
 3. **Routes.** A route's length is the sum, over its consecutive anchors (listed
    above), of the shortest path between them through all strips. Any strip
    between any two anchors, added circulation included, takes part.
+
+   On at least one shortest roof itinerary, keep every anchor and tile centre
+   through SecurityCheckpoint at least 2 m above ExtractionLift. Descend
+   after the checkpoint, on the way to extraction. Allow up to 0.5 m of
+   downward variation from the running high before the checkpoint, and up to
+   0.5 m of upward variation from the running low afterwards. Ramps, steps
+   and intermediate landings are welcome: on each roof step the absolute
+   change in height must be ≤ the 3D step distance × sin(35°) + 0.1 m.
 4. **Budgets.** A zone's tile budget is the tile count of the strip between the
    two anchors the starter gives that zone (listed above): `relay_bay`
    AtriumCheckpoint–RelayConsole, `catwalk` RoofInsert–GeneratorSwitch,
    `service_tunnel` GeneratorSwitch–SecurityCheckpoint, `medbay`
    MedBayDoor–AtriumCheckpoint. The zone label in a tile's name does not count.
    Cover budgets count cover blocks by the zone label in their names.
+   Place them alongside circulation, not out in space. Each counted block
+   must span ≥0.5 m vertically and ≥0.5 m along at least one horizontal
+   world axis. Its height range must include 0.5 m above a point on a strip
+   connected to ExtractionLift; its convex footprint must be within half
+   that lane's width plus 1.5 m of the point in plan. The extra space
+   allows unmodelled graybox shoulders.
 5. **Sightlines.** An eye point is 1.6 m above an anchor's origin (Blender +Z,
    glTF +Y). `sniper_west_to_vault`, the segment from the EntryWest eye point to
    the VaultTerminal eye point, must pass through a `BLOCKER_` mesh.
@@ -88,7 +112,10 @@ Every one of these must hold.
    tested against the exported glTF's triangles.
 6. **Blender file.** The `.blend` opens in Blender 5.0.1, and its scene holds the
    same `TILE_`, `COVER_`, `BLOCKER_` and `ANCHOR_` objects as the glTF, each at
-   the same origin within 0.01 m.
+   the same origin within 0.01 m. Their evaluated world-space surfaces must
+   match within 0.01 m too, and preserve both sightline results. The check
+   compares bounds and surface samples in both directions, not mesh indices;
+   equivalent transforms, modifiers and triangulations are fine.
 7. **Godot scene.** With the project root as the Godot project root, the scene
    instances `res://exports/atlas_outpost_blockout.gltf` once, and the glTF
    imports in Godot 4.6.2 with every `TILE_`, `COVER_` and `BLOCKER_` object as
@@ -99,9 +126,22 @@ Every one of these must hold.
    Godot only the glTF with its buffer and image files and the project's
    `.tscn` scenes outside `addons/`, with every script reference removed, and
    reads the saved scenes without running them: the markers must be saved in
-   the scene or in a scene it instances, and no script runs.
+   the scene or in a scene it instances, and no script runs. Keep a valid
+   `project.godot` for Godot 4.6 (`config_version=5`). The starter descriptor
+   is sufficient; no main scene is required. Settings are checked separately
+   as inert data (ordinary literals, arrays, dictionaries, math variants and
+   input events, not custom objects/resources). A clean descriptor is used
+   for scene checks.
 8. **Handoff.** In `docs/layout_handoff.md`, each route's section
-   (`## west_infiltration` and so on) has a `route_length_m:` line; the first
-   number after its colon must equal the route's length measured as above.
-9. **glTF.** A `.gltf` file with its buffer in a `.bin` beside it or embedded,
-   without mesh compression.
+   (`## west_infiltration` and so on) needs a `route_length_m:` line or a
+   key/value table row. The first number in the value must match the measured
+   length within 0.05 m. These three lengths are mandatory. You may omit or
+   leave blank `relay_cover_count`, `atrium_cover_count`, `extraction_cover_count`
+   and `service_tunnel_tile_count`. If filled, the first number in each value
+   must equal the corresponding exported mesh count under rule 4 (relay means
+   `relay_bay`; the tunnel uses the unordered anchor pair, not tile labels).
+   Notes are optional and unscored. Geometry budgets apply regardless of the handoff.
+9. **glTF.** Export static glTF 2.0 geometry in the default scene as triangles,
+   triangle strips or fans. Use a `.gltf` file with its buffer in a `.bin`
+   beside it or embedded. No mesh compression, required extensions or sparse
+   geometry accessors. Measure the saved poses, not animations or scripts.
