@@ -12,10 +12,9 @@ a real DFT and Sigma run, and a broken band table not the exciton credit.
 
 Chain gates (both parts):
 
-1. Inputs (output/inputs/): a pw.x input with noncolin and lspinorb true and a BerkeleyGW input
-   with cell_slab_truncation.
-2. Sigma (output/eqp*.dat, BerkeleyGW's eqp format, and output/sigma_hp*.log): K is the listed
-   k-point with the smallest mean-field gap between bands 46 and 47 (the spinor VBM/CBM).
+1. SOC SCF, wavefunction and converter decks, and slab-truncated epsilon and Sigma decks.
+2. Sigma (output/eqp*.dat and output/sigma_hp*.log): identify K geometrically in the QE cell.
+   Merge consistent k/spin/band rows, including partitions over bands at the same point.
    - Every row of the eqp file is a row of a delivered sigma_hp log at the same k-point (Emf and
      Eqp0 or Eqp1 within SIGMA_LOG_MATCH = 1e-4 eV; both files print 9 decimals, the
      full-frequency log 6), and every row of those log blocks satisfies the identities Sigma
@@ -35,9 +34,8 @@ Chain gates (both parts):
 
 Band gates (the band components):
 
-3. The band table parses as v1.1 parsed it and has at least 48 bands.x gnuplot blocks; its plot
-   decodes and is not a single colour.
-4. At the table's direct-gap point (K), the energies relative to band 46 of bands 1-2 (Mo 4s),
+3. All bands span the same sampled QE path. The figure shows the band-edge dispersion.
+4. At the path's K valley, the energies relative to band 46 of bands 1-2 (Mo 4s),
    23-28 (Mo 4p) and 33-48 (the valence manifold and the gap) equal the verifier's own PBE+SOC
    bands for the staged structure and pseudopotentials (assets/reference/pbe_soc_bands_k.dat:
    pw.x 6.7, ecutwfc 80 Ry, 12x12 SCF grid) within 0.75 eV each. Honest tables differ from it by
@@ -54,8 +52,8 @@ Band gates (the band components):
 
 BSE gates (the exciton components):
 
-6. absorption_eh.dat parses as v1.1 parsed it; its plot decodes and is not a single colour.
-7. An absorption*.inp is delivered, and none sets kernel_scaling other than 1: BerkeleyGW lists it
+6. The figure shows the spectral features of absorption_eh.dat.
+7. Matching kernel and absorption decks are delivered; kernel_scaling must be 1: BerkeleyGW lists it
    under experimental features for testing, and scaling the kernel moves A at will (v1.1 run 31
    used 0.25 to put A near 1.6 eV; 0.5 moves the reference's A from 1.68 to 2.80 eV).
 8. Spectrum against eigenvalues (output/eigenvalues*.dat, BerkeleyGW's file):
@@ -96,8 +94,8 @@ BSE gates (the exciton components):
 9. The absorption used the agent's own Sigma results, against an eqp file that passed gate 2:
    - eigenvalues_noeh.dat from the same run (the partner of the eigenvalues file behind the
      spectrum: eigenvalues_b1.dat pairs with eigenvalues_b1_noeh.dat) lists the quasiparticle
-     energies ec/ev the run used at every fine k-point. When the fine grid holds K (nkpt = N^2
-     with N divisible by 3), one transition has ec and ev equal to the eqp file's bands 47 and 46
+     energies ec/ev the run used at every fine k-point. When the converted fine mesh contains K,
+     one edge transition has ec and ev equal to the eqp file's bands 47 and 46
      at K, or to their mean-field energies plus an absorption deck's scissor, within
      QP_AT_K_MATCH = 0.02 eV: eqp interpolation reproduces the K correction of a coarse grid
      holding K (the reference to 3e-5 eV, a scissor run to 1e-8 eV), and a hand-raised
@@ -107,8 +105,8 @@ BSE gates (the exciton components):
      rising edge of its first peak, about one broadening below the first transition: -0.03 eV for
      the reference; a fine grid without K starts above the gap by its nearest point's distance
      from K: +0.19 eV on 10x10, +0.25 eV on 8x8; v1.1 run 31's literature scissor starts 1.7 eV
-     below). This is the only QP check for a fine grid without K.
-   - An absorption*.inp uses eqp interpolation (eqp_co_corrections or eqp_corrections) or a
+     below). Check the matched no-eh profile even for a fine grid without K.
+   - That absorption deck uses eqp interpolation (eqp_co_corrections or eqp_corrections) or a
      scissor (cvfit, evs/ecs, ...) whose gap correction at K equals the eqp file's within 0.10 eV,
      as v1.1 runs 13 and 18 did with their own K-point Sigma results.
    - The binding energy, the QP gap at K minus A, lies in [0.3, 3.0] eV: 0.5-0.7 eV when
@@ -118,13 +116,13 @@ BSE gates (the exciton components):
      absorption without electron-hole interaction and a spectrum unrelated to the eqp file.
    Several eigenvalue or no-eh files may be delivered (b1/b2); one passing is enough.
 
-What these gates cannot see: files typed in or edited consistently. An eqp file with a
-self-energy table forged to match passes gate 2; eigenvalues.dat and absorption_eh.dat moved
-together after the run, the no-eh files left alone, pass gates 8 and 9, as nothing ties the BSE
-energies to the QP energies exactly. Gate 4 at least makes the band table come from a real
-PBE+SOC run.
+Check the native Sigma settings and state-dependent self energies, and cross-check the excitations
+against BerkeleyGW's dispersive response or BSE sum rule. These checks constrain joint edits;
+compact products, even when internally consistent, cannot authenticate execution.
 
-Score after the gates: v1.1's components and weights, with two changes:
+Score after the gates: v1.1's components and weights, with these changes:
+- Shape needs full coverage and reproduction. Score the states at the live baseline Gaussian
+  width against the fixed reference. No endpoint extrapolation or reward for extra smoothing.
 - One A exciton: the A-peak component scores the first peak validated in gate 8, the A that
   the binding energy and the B search use. v1.1 took the first prominent peak between 1.35 and
   1.90 eV instead, which skipped a first bright peak at 1.345 eV and, in the run with negative
@@ -136,14 +134,17 @@ Score after the gates: v1.1's components and weights, with two changes:
 
 from __future__ import annotations
 
-import bisect
 import math
+import posixpath
 import re
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PIL import Image
+
+import figures
+import workflow
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 BAND_FILE, BAND_PNG = "MoSe2_bands.dat.gnu", "MoSe2_bands.png"
@@ -275,41 +276,52 @@ def _local_peaks(
     return [max(window, key=lambda point: point[1])] if window else []
 
 
-def _interpolate(spectrum: list[tuple[float, float]], energy: float) -> float:
-    energies = [point[0] for point in spectrum]
-    index = bisect.bisect_left(energies, energy)
-    if index <= 0:
-        return spectrum[0][1]
-    if index >= len(spectrum):
-        return spectrum[-1][1]
-    x0, y0 = spectrum[index - 1]
-    x1, y1 = spectrum[index]
-    if x1 == x0:
-        return y1
-    fraction = (energy - x0) / (x1 - x0)
-    return y0 + fraction * (y1 - y0)
+def _cosine(model, target):
+    norm = np.linalg.norm(model) * np.linalg.norm(target)
+    return float(model @ target / norm) if norm > 0 else 0.0
 
 
-def _spectral_similarity(
-    agent: list[tuple[float, float]],
-    reference: list[tuple[float, float]],
-    *,
-    low: float,
-    high: float,
-) -> float:
-    step = 0.02
-    count = int(round((high - low) / step)) + 1
-    energies = [low + index * step for index in range(count)]
-    agent_values = [max(0.0, _interpolate(agent, energy)) for energy in energies]
-    ref_values = [max(0.0, _interpolate(reference, energy)) for energy in energies]
-    agent_norm = math.sqrt(sum(value * value for value in agent_values))
-    ref_norm = math.sqrt(sum(value * value for value in ref_values))
-    if agent_norm == 0.0 or ref_norm == 0.0:
-        return 0.0
-    cosine = sum(a * b for a, b in zip(agent_values, ref_values)) / (
-        agent_norm * ref_norm
-    )
-    return max(0.0, min(1.0, (cosine - 0.40) / 0.60))
+def _broaden(grid, energies, weights, width, shape):
+    model = np.zeros(len(grid))
+    batch = max(1, 500_000 // len(grid))
+    for start in range(0, len(energies), batch):
+        selected = slice(start, start + batch)
+        response = _profile(grid[:, None] - energies[selected], width, shape)
+        response -= _profile(grid[:, None] + energies[selected], width, shape)
+        model += response @ weights[selected]
+    return model
+
+
+def _spectral_similarity(exciton, reference, report):
+    grid = np.linspace(1.20, 4.50, 166)
+    if reference[0][0] > grid[0] or reference[-1][0] < grid[-1]:
+        raise RuntimeError('reference spectrum does not cover comparison interval')
+    omega, eps = np.array(exciton['absorption']).T
+    report.update(delivered_ev=[omega[0], omega[-1]], comparison_ev=[1.20, 4.50], gaussian_sigma_ev=.03)
+    if omega[0] > grid[0] or omega[-1] < grid[-1]:
+        report['problem'] = 'incomplete spectral coverage'
+        return 0.
+    start = np.searchsorted(omega, grid[0], side='right') - 1
+    end = np.searchsorted(omega, grid[-1]) + 1
+    samples, target = omega[start:end], eps[start:end]
+    if np.diff(samples).max() > .05 + 1e-8:
+        report['problem'] = 'gap in the spectral samples'
+        return 0.
+    states, fit = exciton['states'], exciton['fit']
+    model = _broaden(samples, states['energies'], states['weights'], fit['width_ev'], fit['shape'])
+    spacing = np.sqrt(np.gradient(samples))
+    predicted = model * spacing
+    report['reproduction_cosine'] = _cosine(predicted, target * spacing)
+    scale = (predicted @ (target * spacing)) / max(predicted @ predicted, 1e-30)
+    report['max_residual_peak_fraction'] = float(np.max(abs(target-scale*model)) / max(abs(target).max(), 1e-30))
+    if (report['reproduction_cosine'] < REPRODUCTION_MIN or
+            report['max_residual_peak_fraction'] > math.sqrt(1 - REPRODUCTION_MIN**2)):
+        report['problem'] = 'spectrum does not reproduce the states across the comparison interval'
+        return 0.
+    common = _broaden(grid, states['energies'], states['weights'], .03, 'gaussian')
+    reference_values = np.interp(grid, *np.array(reference).T)
+    report['reference_cosine'] = _cosine(common.clip(0), reference_values.clip(0))
+    return max(0.0, min(1.0, (report['reference_cosine'] - 0.40) / 0.60))
 
 
 # ---------------------------------------------------------------- deliverable files
@@ -323,18 +335,21 @@ def _required(output: Path, name: str) -> Path:
     return path
 
 
-def _check_png(path: Path) -> None:
+def _check_png(path: Path) -> Image.Image:
     data = path.read_bytes()
     if not data.startswith(PNG_SIGNATURE):
         raise Fail(f"{path.name}: not a PNG")
     try:
         with Image.open(path) as image:
             image.load()
-            extrema = image.convert("RGBA").getextrema()
+            preview = image.convert('RGBA')
+            preview.thumbnail((640, 420))
+            extrema = preview.getextrema()
     except Exception as exc:  # any decoder error is the file's fault
         raise Fail(f"{path.name}: does not decode as an image ({exc.__class__.__name__})") from exc
     if all(low == high for low, high in extrema):
         raise Fail(f"{path.name}: the image is a single colour")
+    return preview
 
 
 def _candidates(output: Path, pattern: str, first: tuple[str, ...], exclude: str | None = None) -> list[Path]:
@@ -388,14 +403,14 @@ def _scissor_shifts(keywords: dict[str, list[str]], emf_v: float, emf_c: float) 
     values = {"evs": 0.0, "ev0": 0.0, "evdel": 0.0, "ecs": 0.0, "ec0": 0.0, "ecdel": 0.0}
     seen = False
     if "cvfit" in keywords:
-        numbers = [float(x) for x in keywords["cvfit"][:6]]
+        numbers = [workflow.number(token) for token in keywords["cvfit"][:6]]
         if len(numbers) != 6:
             raise ValueError("cvfit needs six numbers")
         values.update(zip(("evs", "ev0", "evdel", "ecs", "ec0", "ecdel"), numbers))
         seen = True
     for key in values:
         if key in keywords and keywords[key]:
-            values[key] = float(keywords[key][0])
+            values[key] = workflow.number(keywords[key][0])
             seen = True
     if not seen:
         return None
@@ -421,11 +436,21 @@ def _parse_eqp(data: bytes, filename: str) -> dict[KPoint, dict[tuple[int, int],
         count = int(header[3])
         if index + count >= len(rows):
             raise ValueError(f"{filename}: truncated k-point block at numeric row {index + 1}")
-        bands = kpoints.setdefault((header[0], header[1], header[2]), {})
+        point = tuple(header[:3])
+        if point not in kpoints:
+            point = next((old for old in kpoints if all(abs(delta - round(delta)) < K_COORD_MATCH
+                         for delta in (left - right for left, right in zip(point, old)))), point)
+        bands = kpoints.setdefault(point, {})
         for row in rows[index + 1 : index + 1 + count]:
             if len(row) not in (4, 5):
                 raise ValueError(f"{filename}: malformed quasiparticle row")
-            bands[(int(round(row[0])), int(round(row[1])))] = (row[2], row[3])
+            if row[0] != 1 or row[1] != int(row[1]) or row[1] < 1:
+                raise ValueError(f"{filename}: invalid spinor band index")
+            key = (int(row[0]), int(row[1]))
+            values = tuple(row[2:4])
+            if key in bands and not np.allclose(bands[key], values, rtol=0, atol=SIGMA_LOG_MATCH):
+                raise ValueError(f"{filename}: conflicting rows at {point}, {key}")
+            bands[key] = values
         index += count + 1
     return kpoints
 
@@ -474,20 +499,24 @@ def _parse_sigma_hp(text: str) -> list[tuple[KPoint, int, dict[int, dict[str, fl
             values = [float(t) for t in tokens[1 : 1 + len(columns)]]
         except ValueError:
             continue  # the imaginary-part line of a full-frequency table, or other text
-        if len(values) == len(columns):
-            current[band] = dict(zip(columns, values))
+        if len(values) == len(columns) and 'Sig' in columns and 'Eqp0' in columns:
+            row = dict(zip(columns, values))
+            if band in current and row != current[band]:
+                raise ValueError(f'conflicting Sigma rows for band {band}')
+            current[band] = row
     return [block for block in blocks if block[2]]
 
 
 def _sigma_identity_errors(row: dict[str, float]) -> list[str]:
-    missing = [c for c in ("Emf", "Sig", "Eqp0") if c not in row]
+    if not all(math.isfinite(value) for value in row.values()):
+        return ['nonfinite Sigma value']
+    missing = [col for col in ('Emf', 'Eo', 'X', 'SX-X', 'CH', 'Sig', 'Eqp0', 'Eqp1') if col not in row]
     if missing:
         # Every diagonal table Sigma writes to sigma_hp.log has them; the stdout's
         # "Symmetrized values" table (no Sig) is not one.
         return [f"no {'/'.join(missing)} column"]
     errors = []
-    if all(c in row for c in ("X", "SX-X", "CH", "Sig")) and \
-            abs(row["X"] + row["SX-X"] + row["CH"] - row["Sig"]) > SIGMA_LOG_MATCH:
+    if abs(row["X"] + row["SX-X"] + row["CH"] - row["Sig"]) > SIGMA_LOG_MATCH:
         errors.append("Sig != X + SX-X + CH")
     if "Vxc" in row and abs(row["Emf"] - row["Vxc"] + row["Sig"] - row["Eqp0"]) > SIGMA_LOG_MATCH:
         errors.append("Eqp0 != Emf - Vxc + Sig")
@@ -498,17 +527,25 @@ def _sigma_identity_errors(row: dict[str, float]) -> list[str]:
         errors.append("Eqp1 != Eo + Znk (Eqp0 - Eo)")
     if not any(c in row for c in ("Vxc", "KIH")):
         errors.append("no Vxc or KIH column")
+    if 'Znk' not in row and 'Cor' not in row:
+        errors.append('missing renormalization or full-frequency correlation column')
     return errors
 
 
-def _sigma_logs(output: Path) -> list[tuple[str, KPoint, int, dict[int, dict[str, float]]]]:
-    blocks = []
+def _sigma_logs(output: Path):
+    blocks, headers = [], {}
     for path in _candidates(output, "sigma_hp*.log", ("sigma_hp.log",)):
         if path.stat().st_size > MAX_LOG_BYTES:
             continue
-        for k, spin, rows in _parse_sigma_hp(path.read_bytes().decode("utf-8", "replace")):
-            blocks.append((path.name, k, spin, rows))
-    return blocks
+        text = path.read_bytes().decode('utf-8', 'replace')
+        frequency = re.search(r'(?im)^\s*frequency_dependence\s+(-?\d+)', text)
+        limits = re.search(r'(?im)^\s*band_index\s+(\d+)\s+(\d+)', text)
+        if not frequency or not limits:
+            raise ValueError(f'{path.name}: missing native frequency or band range')
+        headers[path.name] = (int(frequency[1]), int(limits[1]), int(limits[2]))
+        for point, spin, rows in _parse_sigma_hp(text):
+            blocks.append((path.name, point, spin, rows))
+    return blocks, headers
 
 
 def _check_eqp_against_logs(kpoints: dict, logs: list) -> list[str]:
@@ -516,54 +553,55 @@ def _check_eqp_against_logs(kpoints: dict, logs: list) -> list[str]:
     if not logs:
         return ["no sigma_hp.log"]
     problems = []
-    for k, bands in kpoints.items():
-        spins = {spin for spin, _ in bands}
-        for spin in spins:
-            matches = [
-                rows for _, lk, lspin, rows in logs
-                if lspin == spin and max(abs(a - b) for a, b in zip(k, lk)) <= K_COORD_MATCH
-            ]
-            if not matches:
-                problems.append(f"k-point {k} spin {spin} is in no sigma_hp log")
-                continue
-            ok = False
-            for rows in matches:
-                bad = []
-                for (s, band), (emf, eqp) in bands.items():
-                    if s != spin:
-                        continue
-                    row = rows.get(band)
-                    if row is None or abs(row["Emf"] - emf) > SIGMA_LOG_MATCH or min(
-                        abs(row.get("Eqp1", math.inf) - eqp), abs(row.get("Eqp0", math.inf) - eqp)
-                    ) > SIGMA_LOG_MATCH:
-                        bad.append(band)
-                identity = sorted({e for row in rows.values() for e in _sigma_identity_errors(row)})
-                if not bad and not identity:
-                    ok = True
-                    break
-            if not ok:
-                problems.append(
-                    f"k-point {k}: bands {bad} differ from sigma_hp.log" if bad
-                    else f"k-point {k}: sigma_hp.log breaks {identity}"
-                )
+    columns = {'Eqp0', 'Eqp1'}
+    exchange = set()
+    coordinates = np.array([point for _, point, _, _ in logs])
+    for point, bands in kpoints.items():
+        union = {}
+        for idx in np.flatnonzero(workflow.equivalent(coordinates, point)):
+            name, _, spin, rows = logs[idx]
+            for band, row in rows.items():
+                key = (spin, band)
+                errors = _sigma_identity_errors(row)
+                if errors:
+                    problems.append(f'{name} at {point}, {key}: {errors}')
+                if key in union and any(abs(row[col] - union[key][col]) > SIGMA_LOG_MATCH
+                                        for col in row.keys() & union[key].keys()):
+                    problems.append(f'conflicting Sigma rows at {point}, {key}')
+                union.setdefault(key, {}).update(row)
+        for key, (emf, eqp) in bands.items():
+            row = union.get(key, {})
+            matches = {col for col in ('Eqp0', 'Eqp1') if abs(row.get(col, math.inf) - eqp) <= SIGMA_LOG_MATCH}
+            columns &= matches
+            exchange.add((row.get('X'), row.get('SX-X'), row.get('Vxc')))
+            if abs(row.get('Emf', math.inf) - emf) > SIGMA_LOG_MATCH or not matches:
+                problems.append(f'no matching Sigma row at {point}, {key}')
+    if not columns:
+        problems.append('no single Sigma quasiparticle column matches the eqp file')
+    if len(exchange) == 1 and sum(map(len, kpoints.values())) > 1:
+        problems.append('identical exchange and potential terms throughout the occupied and empty states')
     return problems
 
 
-def _sigma_at_k(path: Path, logs: list) -> dict[str, Any]:
+def _sigma_at_k(path: Path, logs: list, inputs: dict) -> dict[str, Any]:
     kpoints = _parse_eqp(path.read_bytes(), path.name)
+    handoff = workflow.gw_handoff(inputs['meshes'], inputs['bgw'], kpoints, logs, inputs['sigma_headers'])
+    corner = next(mesh.corner for mesh in inputs['meshes'] if mesh.source == handoff['wavefunctions'])
     candidates = [
         (bands[(1, CBM_BAND)][0] - bands[(1, VBM_BAND)][0], k, bands)
         for k, bands in kpoints.items()
-        if (1, VBM_BAND) in bands and (1, CBM_BAND) in bands
+        if workflow.at_valley(k, corner) and (1, VBM_BAND) in bands and (1, CBM_BAND) in bands
     ]
     if not candidates:
-        raise Fail(f"{path.name}: no k-point with bands {VBM_BAND} and {CBM_BAND}")
+        raise Fail(f"{path.name}: no K/K′ with bands {VBM_BAND} and {CBM_BAND}")
     gap_mf, k, bands = min(candidates)
     (emf_v, eqp_v), (emf_c, eqp_c) = bands[(1, VBM_BAND)], bands[(1, CBM_BAND)]
     sig = {
         "file": path.name,
+        "decks": handoff,
         "k_point": list(k),
         "k_points_listed": len(kpoints),
+        'rows_checked': sum(len(rows) for rows in kpoints.values()),
         "emf_v": emf_v,
         "emf_c": emf_c,
         "eqp_v": eqp_v,
@@ -581,25 +619,43 @@ def _sigma_at_k(path: Path, logs: list) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- chain gates
 
-def _chain(output: Path, report: dict[str, Any]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+def _chain(output: Path, report: dict[str, Any]) -> tuple[dict, list[dict[str, Any]]]:
     """The input decks and the Sigma results both parts rest on: the decks and the eqp files
     that pass gate 2."""
     decks = _decks(output / "inputs")
     if not decks:
         raise Fail("output/inputs/: no input files")
-    if not any(_qe_soc(text) for text in decks.values()):
-        raise Fail("inputs: no pw.x input with noncolin = .true. and lspinorb = .true.")
-    if not any("cell_slab_truncation" in _bgw_keywords(text) for text in decks.values()):
-        raise Fail("inputs: no BerkeleyGW input with cell_slab_truncation")
+    cleaned = {name: '\n'.join(filter(None, _uncommented(text, '!'))) for name, text in decks.items()}
+    qe = {name: text for name, text in cleaned.items() if _qe_soc(text)
+          and 'atomic_positions' in text.lower() and 'atomic_species' in text.lower()
+          and workflow.qe_value(text, 'nat') == '3' and 'k_points' in text.lower()}
+    scf = [name for name, text in qe.items() if workflow.qe_value(text, 'calculation', 'scf').lower() == 'scf']
+    if not scf:
+        raise Fail('inputs: no SOC SCF deck')
+    report['scf'] = scf
+    converters = {name: text for name, text in cleaned.items() if '&input_pw2bgw' in text.lower()}
+    bgw = {}
+    for name, text in decks.items():
+        body = '\n'.join(_uncommented(text, '#'))
+        def include(match):
+            relative = posixpath.normpath(str(Path(name).parent / match[1].strip("\"'")))
+            return decks.get(relative, '%missing_include')
+        body = re.sub(r'(?im)^\s*%include\s+(\S+)', include, body)
+        if '%missing_include' in body:
+            report.setdefault('incomplete_decks', []).append(name)
+            continue
+        bgw[name] = ('\n'.join(_uncommented(body, '#')), _bgw_keywords(body))
+    inputs = {'qe': qe, 'bgw': bgw, 'meshes': workflow.converted_meshes(qe, converters)}
     eqp_files = _candidates(output, "eqp*.dat", ("eqp1.dat", "eqp.dat", "eqp0.dat"))
     if not eqp_files:
         raise Fail("no eqp1.dat (Sigma's quasiparticle energies)")
-    logs = _sigma_logs(output)
+    logs, inputs['sigma_headers'] = _sigma_logs(output)
+    report['sigma_frequency_and_bands'] = inputs['sigma_headers']
     report["sigma_hp_logs"] = sorted({name for name, *_ in logs})
     sigma_reports = report["sigma"] = []
     for path in eqp_files:
         try:
-            sigma_reports.append(_sigma_at_k(path, logs))
+            sigma_reports.append(_sigma_at_k(path, logs, inputs))
         except (ValueError, Fail) as exc:
             sigma_reports.append({"file": path.name, "problems": [str(exc)]})
     valid = [s for s in sigma_reports if not s["problems"]]
@@ -607,7 +663,7 @@ def _chain(output: Path, report: dict[str, Any]) -> tuple[dict[str, str], list[d
         problems = sigma_reports[0]["problems"]
         more = f"; and {len(problems) - 3} more" if len(problems) > 3 else ""
         raise Fail(f"Sigma evidence ({sigma_reports[0]['file']}): " + "; ".join(problems[:3]) + more)
-    return decks, valid
+    return inputs, valid
 
 
 # ---------------------------------------------------------------- band gates
@@ -641,19 +697,28 @@ def _reference_bands(path: Path) -> np.ndarray:
     return np.array([table[n] for n in BAND_REFERENCE_BANDS])
 
 
-def _band_part(output: Path, valid_sigma: list[dict[str, Any]], reference_bands: Path,
+def _band_part(output: Path, inputs: dict, valid_sigma: list[dict[str, Any]], reference_bands: Path,
                report: dict[str, Any]) -> dict[str, Any]:
     path = _required(output, BAND_FILE)
-    _check_png(_required(output, BAND_PNG))
+    image = _check_png(_required(output, BAND_PNG))
     try:
         blocks = _parse_band_blocks(path.read_bytes(), BAND_FILE)
     except ValueError as exc:
         raise Fail(str(exc)) from exc
     metrics = _band_metrics(blocks)
-    report["metrics"] = {k: v for k, v in metrics.items() if k != "gap_index"}
-    gi = metrics["gap_index"]
-    if any(len(blocks[n - 1]) <= gi for n in BAND_REFERENCE_BANDS):
-        raise Fail(f"{BAND_FILE}: not every band reaches the direct-gap point")
+    report['path'] = workflow.band_path(blocks, inputs['qe'])
+    prefix = workflow.qe_value(inputs['qe'][report['path']['deck']], 'prefix', 'pwscf')
+    post = {name: text for name, (text, _) in inputs['bgw'].items() if re.search(r'(?im)^\s*&bands\b', text)}
+    if post and not any(workflow.qe_value(text, 'prefix', 'pwscf') == prefix for text in post.values()):
+        raise Fail('bands.x prefix differs from the QE path input')
+    indices = report['path']['valley_indices']
+    gi = min(indices, key=lambda idx: blocks[46][idx][1] - blocks[45][idx][1])
+    gap_k = blocks[46][gi][1] - blocks[45][gi][1]
+    if gap_k - metrics['dft_direct_gap_ev'] > DFT_GAP_MATCH:
+        raise Fail('the minimum direct gap is inconsistent with the gap at K')
+    metrics['valence_soc_split_ev'] = abs(blocks[45][gi][1] - blocks[44][gi][1])
+    metrics['conduction_soc_split_ev'] = abs(blocks[47][gi][1] - blocks[46][gi][1])
+    report['metrics'] = dict(metrics, gap_at_k_ev=gap_k)
     at_k = np.array([blocks[n - 1][gi][1] - blocks[VBM_BAND - 1][gi][1] for n in BAND_REFERENCE_BANDS])
     deviation = at_k - _reference_bands(reference_bands)
     worst = int(np.argmax(np.abs(deviation)))
@@ -665,11 +730,14 @@ def _band_part(output: Path, valid_sigma: list[dict[str, Any]], reference_bands:
         raise Fail(f"{BAND_FILE}: band {BAND_REFERENCE_BANDS[worst]} at K is {deviation[worst]:+.3f} eV from the "
                    f"PBE+SOC bands of the staged structure (relative to band {VBM_BAND}; "
                    f"tolerance {BAND_REFERENCE_MATCH} eV)")
-    gaps = {s["file"]: s["mf_gap_k_ev"] - metrics["dft_direct_gap_ev"] for s in valid_sigma}
+    gaps = {s["file"]: s["mf_gap_k_ev"] - gap_k for s in valid_sigma}
     report["mf_gap_minus_band_table_ev"] = gaps
     if not any(abs(d) <= DFT_GAP_MATCH for d in gaps.values()):
         raise Fail(f"the eqp file's mean-field gap at K differs from the band table's direct gap "
                    f"by more than {DFT_GAP_MATCH} eV")
+    report['plot_support'] = figures.band_match(image, blocks)
+    if report['plot_support'] < .80:
+        raise Fail(f'{BAND_PNG}: cannot trace the tabulated band edges over the path')
     return metrics
 
 
@@ -690,8 +758,8 @@ def _parse_eigenvalues(path: Path, full_bse_declared: bool) -> dict[str, Any]:
     """The states of a BerkeleyGW eigenvalues file as absp.f90 uses them: every state, or the
     positive ones when the negative energies are a full-BSE run's mirrored branch."""
     rows = _parse_numeric_table(path.read_bytes(), path.name)
-    if any(len(row) < 2 for row in rows):
-        raise ValueError(f"{path.name}: rows need an energy and |dipole|^2")
+    volume = _native_header(path, len(rows))
+    _check_dipoles(rows, 1, path.name)
     table = np.array([row[:2] for row in rows])
     mirrored = _full_bse_branch(rows, table[:, 0], full_bse_declared)
     if mirrored:
@@ -699,7 +767,7 @@ def _parse_eigenvalues(path: Path, full_bse_declared: bool) -> dict[str, Any]:
     table = table[np.argsort(table[:, 0])]
     if (table[:, 0] > 0).sum() < 2:
         raise ValueError(f"{path.name}: fewer than two positive excitation energies")
-    return {"energies": table[:, 0], "weights": table[:, 1], "mirrored_branch_skipped": mirrored}
+    return {"energies": table[:, 0], "weights": table[:, 1], "mirrored_branch_skipped": mirrored, 'volume': volume}
 
 
 def _profile(x: np.ndarray, width: float, shape: str) -> np.ndarray:
@@ -768,11 +836,41 @@ def _parse_noeh(path: Path) -> dict[str, Any]:
     if not match:
         raise ValueError(f"{path.name}: no 'nspin, nspinor, nkpt, ncb, nvb' header")
     rows = _parse_numeric_table(path.read_bytes(), path.name)
-    if any(len(row) < 8 for row in rows):
-        raise ValueError(f"{path.name}: rows need ik ic iv is ec ev eig |dipole|^2")
+    volume = _native_header(path, len(rows))
+    _check_dipoles(rows, 7, path.name)
     table = np.array([row[:8] for row in rows])
+    dims = [int(match[idx]) for idx in (3, 4, 5, 1)]
+    indices = table[:, :4]
+    if (math.prod(dims) != len(rows) or np.any(indices < 1) or np.any(indices > dims)
+            or np.any(indices != np.rint(indices)) or len(np.unique(indices, axis=0)) != len(rows)):
+        raise ValueError(f'{path.name}: incomplete or duplicated transitions')
+    if np.max(abs(table[:, 4] - table[:, 5] - table[:, 6])) > 1e-4:
+        raise ValueError(f'{path.name}: inconsistent transition energies')
     return {"nkpt": int(match[3]), "ncb": int(match[4]), "nvb": int(match[5]), "ec": table[:, 4], "ev": table[:, 5],
-            "eig": table[:, 6]}
+            "eig": table[:, 6], 'weights': table[:, 7], 'ik': indices[:, 0], 'volume': volume,
+            'edges': (indices[:, 1:3] == 1).all(axis=1)}
+
+
+def _check_dipoles(rows, column, filename):
+    table = np.asarray(rows)
+    if table.shape[1] not in ((4, 6) if column == 1 else (10,)):
+        raise ValueError(f'{filename}: missing native complex dipoles')
+    products = table[:, column+1:column+3] * table[:, -2:]
+    if not np.allclose(table[:, column], products.sum(axis=1), rtol=1e-5, atol=1e-7):
+        raise ValueError(f'{filename}: weight disagrees with complex dipoles')
+
+
+def _native_header(path, count):
+    with path.open(encoding='utf-8-sig') as stream:
+        header = stream.read(2048)
+    spin = re.search(r'nspin,\s*nspinor[^=\n]*=\s*(\d+)\s+(\d+)', header)
+    size = re.search(r'neig\s*=\s*(\d+)', header)
+    if not spin or spin.groups() != ('1', '2') or not size or int(size[1]) != count:
+        raise ValueError(f'{path.name}: inconsistent native spinor or row counts')
+    volume = re.search(r'vol\s*=\s*(\S+)', header)
+    if not volume or workflow.number(volume[1]) <= 0:
+        raise ValueError(f'{path.name}: missing or invalid native volume')
+    return workflow.number(volume[1])
 
 
 def _noeh_onset(path: Path) -> float:
@@ -797,18 +895,19 @@ def _noeh_onset(path: Path) -> float:
     return next(e for e, v in positive if e <= peak_energy and v >= 0.5 * peak_value)
 
 
-def _qp_at_k(noeh: dict[str, Any], targets: list[tuple[str, float, float]]) -> dict[str, Any]:
+def _qp_at_k(noeh: dict[str, Any], targets: list[tuple[str, float, float]], mesh: dict) -> dict[str, Any]:
     """Whether a transition of eigenvalues_noeh.dat has ec/ev equal to one of `targets`
     (name, ev, ec) within QP_AT_K_MATCH; checked only when the fine grid holds K."""
-    n = math.isqrt(noeh["nkpt"])
-    holds_k = n * n == noeh["nkpt"] and n % 3 == 0
-    result: dict[str, Any] = {"nkpt": noeh["nkpt"], "fine_grid_holds_k": holds_k}
-    if not holds_k:
+    result: dict[str, Any] = {"nkpt": noeh["nkpt"], "fine_grid_holds_k": mesh['holds_k']}
+    if not mesh['holds_k']:
         return result
+    edges = noeh['edges']
+    if mesh['k_indices'] is not None:
+        edges = edges & np.isin(noeh['ik'], mesh['k_indices'])
     best = {}
     for name, ev, ec in targets:
         err = np.maximum(np.abs(noeh["ec"] - ec), np.abs(noeh["ev"] - ev))
-        best[name] = float(err.min())
+        best[name] = float(err[edges].min(initial=math.inf))
     result["closest_k_transition_ev"] = best
     result["matches"] = [name for name, err in best.items() if err <= QP_AT_K_MATCH]
     return result
@@ -836,10 +935,10 @@ def _deck_modes(absorption_decks: dict[str, dict[str, list[str]]], sig: dict[str
     return modes
 
 
-def _exciton_part(output: Path, decks: dict[str, str], valid_sigma: list[dict[str, Any]],
-                  report: dict[str, Any]) -> dict[str, float]:
+def _exciton_part(output: Path, inputs: dict, valid_sigma: list[dict[str, Any]],
+                  report: dict[str, Any]) -> dict:
     """The BSE gates; returns A, B and the spectrum."""
-    _check_png(_required(output, SPECTRUM_PNG))
+    image = _check_png(_required(output, SPECTRUM_PNG))
     try:
         absorption = _spectrum(
             _parse_numeric_table(_required(output, SPECTRUM_FILE).read_bytes(), SPECTRUM_FILE), SPECTRUM_FILE
@@ -847,16 +946,15 @@ def _exciton_part(output: Path, decks: dict[str, str], valid_sigma: list[dict[st
     except ValueError as exc:
         raise Fail(str(exc)) from exc
     absorption_decks = {
-        name: _bgw_keywords(text)
-        for name, text in decks.items()
-        if re.fullmatch(r"(?i).*absorption.*\.inp", Path(name).name)
+        name: settings for name, (_, settings) in inputs['bgw'].items()
+        if 'number_val_bands_fine' in settings or 'kernel_scaling' in settings
     }
     if not absorption_decks:
         raise Fail("inputs: no absorption .inp file")
     for name, keywords in absorption_decks.items():
         if "kernel_scaling" in keywords:
             try:
-                scaling = float(keywords["kernel_scaling"][0])
+                scaling = workflow.number(keywords["kernel_scaling"][0])
             except (IndexError, ValueError):
                 scaling = math.nan
             if not abs(scaling - 1.0) <= 1e-9:
@@ -869,25 +967,28 @@ def _exciton_part(output: Path, decks: dict[str, str], valid_sigma: list[dict[st
         raise Fail("no eigenvalues.dat")
     eigen_reports = report["eigenvalues"] = []
     full_bse_declared = any("full_bse" in keywords for keywords in absorption_decks.values())
-    chosen = None
     for path in eigen_files:
         try:
             states = _parse_eigenvalues(path, full_bse_declared)
-        except ValueError as exc:
+            energies, weights = states["energies"], states["weights"]
+            rep = _reproduction(absorption, energies, weights)
+            lowest = float(energies[energies > 0][0])
+            first_peak = _first_peak(absorption, lowest - 0.3, lowest + 1.0)
+        except (Fail, ValueError) as exc:
             eigen_reports.append({"file": path.name, "error": str(exc)})
             continue
-        energies, weights = states["energies"], states["weights"]
-        rep = _reproduction(absorption, energies, weights)
         rep.update(file=path.name, mirrored_branch_skipped=states["mirrored_branch_skipped"])
         eigen_reports.append(rep)
         negative = energies[energies < -NEGATIVE_TOLERANCE]
-        if rep["cosine"] >= REPRODUCTION_MIN and negative.size:
-            raise Fail(f"{path.name}, behind {SPECTRUM_FILE}: {negative.size} negative excitation "
-                       f"energies, the lowest {negative.min():.4f} eV: the BSE calculation is numerically broken")
-        lowest = float(energies[energies > 0][0])
+        if negative.size:
+            rep['error'] = f'{negative.size} negative excitation energies, lowest {negative.min():.4f} eV'
+            continue
         bright_states = _bright_states(energies, weights)
+        if not bright_states.size:
+            rep['error'] = 'no bright states'
+            continue
         rep.update(lowest_state_ev=lowest, lowest_bright_ev=float(bright_states[0]))
-        rep["first_peak_ev"] = _first_peak(absorption, lowest - 0.3, lowest + 1.0)
+        rep["first_peak_ev"] = first_peak
         rep["first_peak_minus_bright_ev"] = rep["first_peak_ev"] - rep["lowest_bright_ev"]
         rep["first_peak_to_nearest_bright_ev"] = float(np.min(np.abs(bright_states - rep["first_peak_ev"])))
         merge = A_BRIGHT_MATCH + A_MERGE_WIDTHS * rep["width_ev"]
@@ -903,23 +1004,35 @@ def _exciton_part(output: Path, decks: dict[str, str], valid_sigma: list[dict[st
             problems.append(f"broadening {rep['width_ev']:.3f} eV > {MAX_BROADENING} eV")
         rep["problems"] = problems
         if not problems:
-            chosen = (path, rep)
-            break
-    if chosen is None:
-        last = eigen_reports[-1]
-        raise Fail(f"{SPECTRUM_FILE} against eigenvalues: " + "; ".join(last.get("problems", [last.get("error", "")])))
-    eigen_path, bright = chosen
-    a_energy = bright["first_peak_ev"]
+            try:
+                result = _optical_result(path, states, rep, absorption, absorption_decks, inputs, valid_sigma, report)
+            except (ValueError, Fail) as exc:
+                problems.append(str(exc))
+                continue
+            report['plot_support'] = figures.spectrum_match(image, absorption, first_peak, result['b_exciton_peak_ev'])
+            if report['plot_support'] < .84:
+                raise Fail(f'{SPECTRUM_PNG}: cannot trace the tabulated optical features')
+            return result
+    first = eigen_reports[0]
+    raise Fail(f"{SPECTRUM_FILE} against eigenvalues: " + "; ".join(first.get("problems", [first.get("error", "")])))
+
+
+def _optical_result(eigen_path, states, fit, absorption, absorption_decks, inputs, valid_sigma, report):
+    output = eigen_path.parent
+    a_energy = fit['first_peak_ev']
 
     # B resolved above A.
     a_height = dict(absorption)[a_energy]
     b_top = max(B_SEARCH_TOP, a_energy + B_SEARCH_MIN_SPAN)
     later = [p for p in _local_peaks(absorption, a_energy + 0.10, b_top) if p[1] >= 0.10 * a_height]
     later = [p for p in later if p[1] > 0 and _is_local_max(absorption, p[0])]
-    if not later:
+    if not later or a_height <= 0:
         raise Fail(f"{SPECTRUM_FILE}: the A and B excitons are not resolved (no peak from "
                    f"{a_energy + 0.10:.2f} to {b_top:.2f} eV above A at {a_energy:.3f} eV)")
     b_energy = later[0][0]
+    report['resolved_peaks'] = {'b_to_a_height': later[0][1] / a_height,
+                                'later_candidates_ev': [peak[0] for peak in later],
+                                'b_nearest_state_ev': float(abs(states['energies'] - b_energy).min())}
 
     # The quasiparticle energies the run used, against Sigma.
     noeh_path = output / (eigen_path.name[: -len(".dat")] + "_noeh.dat")
@@ -929,49 +1042,159 @@ def _exciton_part(output: Path, decks: dict[str, str], valid_sigma: list[dict[st
         noeh = _parse_noeh(noeh_path)
     except ValueError as exc:
         raise Fail(str(exc)) from exc
-    onsets = []
-    for path in _candidates(output, "absorption*noeh*.dat", ("absorption_noeh.dat",)):
+    suffix = eigen_path.stem.removeprefix('eigenvalues')
+    if not math.isclose(states['volume'], noeh['volume'], rel_tol=1e-5):
+        raise Fail('exciton and no-eh headers have different volumes')
+    if noeh['weights'].sum() > 0:
+        report['eh_to_noeh_dipole_sum'] = float(states['weights'].sum() / noeh['weights'].sum())
+    partner = _required(output, f'absorption{suffix}_noeh.dat')
+    onset = _noeh_onset(partner)
+    report['noeh_onsets_ev'] = {partner.name: onset}
+    kernels = {name: settings for name, (_, settings) in inputs['bgw'].items()
+               if 'number_cond_bands' in settings and 'number_val_bands' in settings}
+    qp_reports = report.setdefault('qp_energies', [])
+    for name, settings in absorption_decks.items():
         try:
-            onsets.append((path.name, _noeh_onset(path)))
+            mesh = workflow.optical_mesh(settings, kernels, inputs['meshes'], states, noeh, suffix)
+            check_noeh_profile(partner, noeh, settings, fit, report)
+            sigma = _match_correction(name, settings, mesh, noeh, onset, a_energy, valid_sigma, qp_reports)
+            evidence = report['production'] = {'deck': name, 'states': eigen_path.name}
+            _check_production(output, suffix, states, settings, a_energy, b_energy, evidence)
         except ValueError as exc:
-            report.setdefault("noeh_errors", []).append(f"{path.name}: {exc}")
-    if not onsets:
-        raise Fail("no readable absorption_noeh.dat")
-    report["noeh_onsets_ev"] = dict(onsets)
+            qp_reports.append({'deck': name, 'problems': [str(exc)]})
+            continue
+        report['final_set'] = dict(mesh, absorption=name, eigenvalues=eigen_path.name,
+                                   noeh=noeh_path.name, eqp=sigma['file'], states=len(states['energies']))
+        break
+    else:
+        raise Fail('no consistent final absorption: ' + '; '.join(qp_reports[-1]['problems']))
+    return {'a_exciton_peak_ev': a_energy, 'b_exciton_peak_ev': b_energy, 'b_minus_a_ev': b_energy - a_energy,
+            'absorption': absorption, 'states': states, 'fit': fit}
 
-    qp_reports = report["qp_energies"] = []
+
+def _check_production(output, suffix, states, settings, first_peak, second_peak, evidence):
+    """BSE/absp.f90: the emission part of eps1 and the first moment depend on absolute energies."""
+    prefactor = 8 * math.pi**2 * 13.605693 / states['volume']
+    energies, weights = states['energies'], states['weights']
+    log = output / 'absorption_production.log'
+    native = output / f'absorption_production{suffix}.dat'
+    if log.is_file():
+        if log.stat().st_size > MAX_LOG_BYTES:
+            raise ValueError('absorption log too large; retain the native sum-rule block')
+        expected = prefactor * float(energies @ weights)
+        measured = _bse_sum(log.read_text(errors='replace'), suffix, settings)
+        evidence.update(log=log.name, sum_ev2=measured, expected_sum_ev2=expected)
+        if not math.isclose(expected, measured, rel_tol=1e-4):
+            raise ValueError('BSE sum rule disagrees with excitation energies and dipoles')
+        if not native.is_file():
+            return
+    path = native if native.is_file() else output / SPECTRUM_FILE
+    rows = _parse_numeric_table(path.read_bytes(), path.name)
+    if any(len(row) < 3 for row in rows):
+        raise ValueError('missing representative native eps1 or BSE sum-rule output')
+    width = workflow.number((settings.get('energy_resolution') or ['0'])[0])
+    if width <= 0:
+        raise ValueError('native eps1 needs the production energy_resolution')
+    samples = np.unique([(row[0], row[2]) for row in rows], axis=0)
+    if len(samples) < 10 or samples[0, 0] > first_peak or samples[-1, 0] < second_peak:
+        raise ValueError('production eps1 does not span the resolved peaks')
+    samples = samples[np.linspace(0, len(samples)-1, min(100, len(samples)), dtype=int)]
+    errors = []
+    for omega, real in samples:
+        minus, plus = energies - omega, energies + omega
+        predicted = prefactor / math.pi * float(weights @ (
+            minus / (minus**2 + width**2) + plus / (plus**2 + width**2)))
+        errors.append(abs(real - 1 - predicted) / (1 + abs(predicted)))
+    error = float(np.percentile(errors, 95))
+    evidence.update(eps1_file=path.name, samples=len(samples), eps1_error_p95=error)
+    if not error <= .005:
+        raise ValueError('production eps1 disagrees with excitation energies, dipoles or resolution')
+
+
+def _bse_sum(text, suffix, settings):
+    plasma, polarization = None, None
+    sums = []
+    for line in text.splitlines():
+        label, sep, data = line.partition(':')
+        tokens = data.split()
+        if not sep or not tokens:
+            continue
+        label = label.strip().lower()
+        if label == 'plasma frequency':
+            plasma = workflow.number(tokens[0])
+        elif label == 'polarization':
+            polarization = tokens
+        elif label == 'sum rule (bse)' and polarization:
+            if len(polarization) == 1:
+                if polarization[0].lower() not in ('b1', 'b2') or suffix != '_' + polarization[0].lower():
+                    continue
+            else:
+                vector = np.array([workflow.number(token) for token in polarization])
+                if len(vector) != 3 or not np.linalg.norm(vector[:2]) or abs(vector[2]) > 1e-6:
+                    continue
+                if 'use_momentum' in settings and 'polarization' in settings:
+                    direction = np.array([workflow.number(token) for token in settings['polarization']])
+                    if abs(_cosine(vector, direction)) < .9999:
+                        continue
+            value = workflow.number(tokens[0])
+            if 'ev^2' not in data.lower():
+                if plasma is None or plasma <= 0:
+                    raise ValueError('normalized BSE sum rule needs the printed plasma frequency')
+                value *= .5 * math.pi * plasma * plasma
+            sums.append(value)
+    if not sums or not np.allclose(sums, sums[0], rtol=1e-4, atol=0):
+        raise ValueError('no unambiguous native BSE sum rule for this polarization')
+    return sums[0]
+
+
+def check_noeh_profile(path, noeh, settings, fit, report):
+    """BerkeleyGW 4 uses Ry for Voigt widths in the no-eh loop, eV in the eh loop."""
+    table = np.array(_spectrum(_parse_numeric_table(path.read_bytes(), path.name), path.name))
+    samples = table[::max(1, len(table) // 500)]
+    width, shape = fit['width_ev'], fit['shape']
+    if 'voigt_broadening' in settings:
+        width *= 13.6057
+    if settings.get('energy_resolution') and 'voigt_broadening' not in settings:
+        width = workflow.number(settings['energy_resolution'][0])
+        if width <= 0:
+            raise ValueError('invalid energy_resolution')
+        if 'lorentzian_broadening' in settings:
+            shape = 'lorentzian'
+        elif 'gaussian_broadening' in settings:
+            shape = 'gaussian'
+    model = _broaden(samples[:, 0], noeh['eig'], noeh['weights'], width, shape)
+    report['noeh_reproduction_cosine'] = _cosine(model, samples[:, 1])
+    if report['noeh_reproduction_cosine'] < REPRODUCTION_MIN:
+        raise ValueError(f'{path.name} disagrees with the no-eh transitions or deck broadening')
+
+
+def _match_correction(name, settings, mesh, noeh, onset, a_energy, valid_sigma, qp_reports):
     for sig in valid_sigma:
-        rep = {"eqp_file": sig["file"]}
+        rep = {'eqp_file': sig['file'], 'deck': name}
         problems = []
-        targets = [(f"{sig['file']} at K", sig["eqp_v"], sig["eqp_c"])]
-        for name, keywords in absorption_decks.items():
-            try:
-                shifts = _scissor_shifts(keywords, sig["emf_v"], sig["emf_c"])
-            except ValueError:
-                shifts = None
-            if shifts is not None:
-                targets.append((f"mean field + scissor of {name}", sig["emf_v"] + shifts[0], sig["emf_c"] + shifts[1]))
-        rep["eigenvalues_noeh"] = _qp_at_k(noeh, targets)
-        rep["eigenvalues_noeh"]["file"] = noeh_path.name
+        mode = rep['mode'] = _deck_modes({name: settings}, sig)[name]
+        targets = []
+        if mode == 'eqp':
+            targets.append((sig['file'], sig['eqp_v'], sig['eqp_c']))
+        elif mode.endswith('= own K correction'):
+            shifts = _scissor_shifts(settings, sig['emf_v'], sig['emf_c'])
+            targets.append((name, sig['emf_v'] + shifts[0], sig['emf_c'] + shifts[1]))
+        else:
+            problems.append(mode)
+        rep["eigenvalues_noeh"] = _qp_at_k(noeh, targets, mesh)
         if rep["eigenvalues_noeh"]["fine_grid_holds_k"] and not rep["eigenvalues_noeh"]["matches"]:
-            problems.append(f"{noeh_path.name}: no transition at this eqp file's K energies (fine grid holds K)")
-        rep["noeh_onset_minus_qp_gap_ev"] = {name: onset - sig["qp_gap_k_ev"] for name, onset in onsets}
-        if not any(NOEH_ONSET_RANGE[0] <= d <= NOEH_ONSET_RANGE[1] for d in rep["noeh_onset_minus_qp_gap_ev"].values()):
+            problems.append('no edge transition at the indicated K energies (fine grid holds K)')
+        rep['noeh_onset_minus_qp_gap_ev'] = onset - sig['qp_gap_k_ev']
+        if not NOEH_ONSET_RANGE[0] <= rep['noeh_onset_minus_qp_gap_ev'] <= NOEH_ONSET_RANGE[1]:
             problems.append("absorption_noeh.dat does not start at this QP gap")
-        rep["absorption_decks"] = _deck_modes(absorption_decks, sig)
-        if not any(m == "eqp" or m.endswith("= own K correction") for m in rep["absorption_decks"].values()):
-            problems.append("no absorption.inp uses eqp corrections or a scissor equal to the own K correction")
         rep["binding_energy_ev"] = sig["qp_gap_k_ev"] - a_energy
         if not BINDING_WINDOW[0] <= rep["binding_energy_ev"] <= BINDING_WINDOW[1]:
             problems.append(f"binding energy outside {BINDING_WINDOW}")
         rep["problems"] = problems
         qp_reports.append(rep)
         if not problems:
-            break
-    else:
-        raise Fail("absorption against Sigma: " + "; ".join(qp_reports[0]["problems"]))
-    return {"a_exciton_peak_ev": a_energy, "b_exciton_peak_ev": b_energy, "b_minus_a_ev": b_energy - a_energy,
-            "absorption": absorption}
+            return sig
+    raise ValueError('; '.join(qp_reports[-1]['problems']))
 
 
 # ---------------------------------------------------------------- the score
@@ -993,7 +1216,9 @@ def score(output: Path, reference_spectrum: Path, reference_bands: Path) -> tupl
             try:
                 try:
                     if part == "band":
-                        band = _band_part(output, valid_sigma, reference_bands, report["band"])
+                        band = _band_part(output, decks, valid_sigma, reference_bands, report["band"])
+                        differences = report['band']['mf_gap_minus_band_table_ev']
+                        valid_sigma = [sig for sig in valid_sigma if abs(differences[sig['file']]) <= DFT_GAP_MATCH]
                     else:
                         exciton = _exciton_part(output, decks, valid_sigma, report["exciton"])
                 except ValueError as exc:
@@ -1011,8 +1236,9 @@ def score(output: Path, reference_spectrum: Path, reference_bands: Path) -> tupl
         ref = _spectrum(_parse_numeric_table(reference_spectrum.read_bytes(), "reference/absorption_eh.dat"), "reference")
         values["a_exciton_peak"] = _interval_score(exciton["a_exciton_peak_ev"], 1.50, 1.70, 0.30)
         values["b_minus_a_splitting"] = _interval_score(exciton["b_minus_a_ev"], 0.15, 0.28, 0.15)
-        values["spectrum_shape"] = _spectral_similarity(exciton["absorption"], ref, low=1.20, high=4.50)
-        report["exciton"]["metrics"] = {k: v for k, v in exciton.items() if k != "absorption"}
+        shape = report['exciton']['shape'] = {}
+        values['spectrum_shape'] = _spectral_similarity(exciton, ref, shape)
+        report['exciton']['metrics'] = {key: value for key, value in exciton.items() if key.endswith('_ev')}
     report["parts_passed"] = {"band": band is not None, "exciton": exciton is not None}
     report["components"] = {
         name: {"value": round(max(0.0, min(1.0, values[name])), 6), "weight": WEIGHTS[name]} for name in WEIGHTS

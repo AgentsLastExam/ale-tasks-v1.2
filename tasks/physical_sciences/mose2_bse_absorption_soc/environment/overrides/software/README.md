@@ -1,5 +1,8 @@
 # MoSe2 SOC software
 
+If QE reports `angle_rot`, check the precision of the staged in-plane geometry.
+Restoring hexagonal symmetry within its rounding precision is allowed.
+
 Quantum ESPRESSO 6.7MaX and BerkeleyGW 4.0 (complex version, built with MPI, ScaLAPACK and
 FFTW3, without HDF5) are installed under `/opt/qe-bgw-6.7.0-4.0`, with Open MPI 4.1.6,
 OpenBLAS, ScaLAPACK, FFTW3 and GCC/gfortran 14. Run them through the wrappers in
