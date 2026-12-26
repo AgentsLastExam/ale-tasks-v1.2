@@ -9,6 +9,9 @@ colony, independently of v1.1's reference. Each row is one colony with its centr
   in): either way is right;
 - not_red: cream, yellow or white colony; a row on it is an error.
 
+At load time, the disputed faint-pigment mark is treated as optional. Its centre and
+identity are retained for one-to-one matching and duplicate detection.
+
 White dots and white colonies elsewhere are not listed: a row on one matches no annotated colony
 and is an error like any other unmatched row.
 
@@ -26,8 +29,9 @@ misses <= MAX_MISSED_RED and errors <= MAX_ERRORS. Two of each leaves room for h
 differences of judgement and segmentation (a touching pair read as one colony, an oval colony
 split in two, a colour at the class boundary called the other way); the strict and the inclusive
 readings and v1.1's four careful runs (R09, R27, R30, R31) have none, while the public example
-pipeline's output (4 misses, 6 errors), v1.1 run R17 (13 misses) and tables shifted by one colony
-radius fail.
+pipeline's output, v1.1 run R17 and tables shifted by one colony
+radius fail. Required-object recall and mean distance on matched required objects are
+diagnostics only. Optional objects do not improve either measurement.
 """
 
 from __future__ import annotations
@@ -46,6 +50,8 @@ MAX_ERRORS = 2
 MAX_ROWS = 20000
 X_COLUMN, Y_COLUMN = "Location_Center_X", "Location_Center_Y"
 CLASSES = ("red", "optional", "not_red")
+DISPUTED_MARK_ID = 73
+DISPUTED_MARK_CENTRE = (513.3, 784.2)
 LISTED = 25  # objects listed per kind in the report
 
 
@@ -58,6 +64,11 @@ def load_annotation(text: str) -> list[dict]:
     objects = [{"id": int(r["id"]), "x": float(r["x"]), "y": float(r["y"]), "class": r["class"]} for r in rows]
     if not objects or any(o["class"] not in CLASSES for o in objects):
         raise RuntimeError("annotation has no objects or an unknown class")
+    for obj in objects:
+        if obj["id"] == DISPUTED_MARK_ID:
+            if (obj["x"], obj["y"]) != DISPUTED_MARK_CENTRE or obj["class"] == "not_red":
+                raise RuntimeError("disputed mark does not agree with the plate annotation")
+            obj["class"] = "optional"
     return objects
 
 
@@ -69,10 +80,11 @@ def _text(data: bytes, name: str) -> str:
 
 
 def parse_count(data: bytes) -> int:
+    text = _text(data, "answer.json")
     try:
-        payload = json.loads(_text(data, "answer.json"))
-    except json.JSONDecodeError as exc:
-        raise Invalid(f"answer.json is not JSON: {exc}") from None
+        payload = json.loads(text)
+    except (ValueError, RecursionError) as exc:
+        raise Invalid(f"cannot parse answer.json: {exc}") from None
     if not isinstance(payload, dict):
         raise Invalid("answer.json is not a JSON object")
     value = payload.get("colony_count")
@@ -82,7 +94,11 @@ def parse_count(data: bytes) -> int:
 
 
 def parse_centroids(data: bytes) -> np.ndarray:
-    rows = [row for row in csv.reader(io.StringIO(_text(data, "RedColonies.csv"))) if any(f.strip() for f in row)]
+    reader = csv.reader(io.StringIO(_text(data, "RedColonies.csv"), newline=""))
+    try:
+        rows = [row for row in reader if any(field.strip() for field in row)]
+    except csv.Error as exc:
+        raise Invalid(f"cannot parse RedColonies.csv: {exc}") from None
     if not rows:
         raise Invalid("RedColonies.csv is empty")
     header = [name.strip() for name in rows[0]]
@@ -150,12 +166,19 @@ def score(answer: bytes, table: bytes, objects: list[dict]) -> dict:
         "errors_within_limit": errors <= MAX_ERRORS,
     }
     passed = all(checks.values())
+    red_total = sum(obj["class"] == "red" for obj in objects)
+    red_distances = [
+        math.dist(points[row], centres[index])
+        for row, index in matched.items() if objects[index]["class"] == "red"
+    ]
     return {
         "reward": 1.0 if passed else 0.0,
         "colony_count": count,
         "rows": int(len(points)),
-        "red_total": sum(o["class"] == "red" for o in objects),
-        "red_found": sum(o["class"] == "red" and o["id"] in found for o in objects),
+        "red_total": red_total,
+        "red_found": len(red_distances),
+        "red_recall": len(red_distances) / red_total if red_total else None,
+        "mean_red_distance_px": math.fsum(red_distances) / len(red_distances) if red_distances else None,
         "missed_red": len(missed),
         "optional_reported": sum(o["class"] == "optional" and o["id"] in found for o in objects),
         "errors": errors,

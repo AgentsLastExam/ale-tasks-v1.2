@@ -18,9 +18,10 @@ source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2: the photo, the mask and the CellProfiler entry point in environment/assets, the annotation in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a container instead of v1.1's shared desktop VM; verification runs in a separate container with its own annotation, where v1.1 decrypted its reference inside the agent's VM.",
-  "Reference: a new annotation of the plate by eye, made from a crop of every candidate colony: 51 red colonies the table must contain (salmon-pink ones included), 31 borderline ones it may contain (very pale pink, pale peach or beige with only a faint warm tint, and one red colony whose centroid lies 1.4 px inside the mask edge) and 16 cream or white colonies near them. v1.1's 73-row reference was one CellProfiler pipeline's output: it listed two colonies twice (R27/R28, R42/R43), counted two cream colonies (R22, R37) as red and left out the red colonies crossing the mask edge, none of which its instruction said.",
+  "Reference: the imported visual annotation has 51 red, 31 borderline and 16 negative objects. The verifier treats one disputed faint-pigment mark as borderline at load time, leaving 50 required, 32 optional and 16 negative objects. The original asset is unchanged. v1.1's separate 73-row reference listed two colonies twice (R27/R28, R42/R43), counted two cream colonies (R22, R37) as red and omitted required edge colonies.",
   "Scorer: rows are matched one to one to annotated colonies within 8 px; the table passes when colony_count equals its row count, at most 2 red colonies are unmatched and at most 2 rows are wrong (on no red or borderline colony, on a cream or white colony, or a second row on one colony). v1.1 passed any count from 68 to 78 whose centroids had a similar distribution (an MMD test): white colonies, the reference shifted 50 px or transposed, and fabricated points all passed, while a run that found every red colony and nothing else (R30, 57 rows) failed.",
-  "Scorer: a malformed table (a short row, a non-numeric centroid) scores 0 with the reason, where v1.1's scorer crashed; the CSV is read as UTF-8 with or without a byte-order mark, with the centroid columns in any position.",
+  "Scorer: missing or malformed outputs score 0 with a reason; unexpected verifier failures propagate. Both files accept UTF-8 with or without a byte-order mark. Extra JSON keys and CSV columns are ignored; centroid columns may be in any position.",
+  "Local revision: clarified faint pigment, segmentation-sensitive boundary objects and the matching tolerance. Overlapping matches maximize cardinality, then minimize total distance; mask membership belongs to the annotated object, not the estimated location. The binary score and limits are unchanged. Verification also reports required-colony recall and mean localization distance in pixels on matched required colonies (null for no such matches). These diagnostics do not affect credit.",
   "Instruction: states what counts as a red colony (pink-to-red pigment, salmon-pink colonies with plain pigment included; cream, yellowish and white colonies are not; very pale pink colonies and pale peach or beige ones with only a faint warm tint are optional; the centroid must lie inside the mask, edge-crossing colonies included; one row per colony) and how the table is evaluated; the reproducible workflow is optional and unscored (v1.1 required it and never looked at it); 'if provisioned', 'the VM' and 'only read the visible files' are gone.",
   "Environment: CellProfiler 4.2.8 headless in its own Python 3.10 at /opt/cellprofiler-4.2.8 with OpenJDK 11, as in v1.1 (numpy 1.21.6, scipy 1.9.0, scikit-image 0.18.3, scikit-learn 0.24.2), without the wxPython GUI; software/cellprofiler is executable (v1.1 shipped it as 0644) and cellprofiler is on the PATH.",
   "Environment: one Python 3.12 for the agent with the standard packages, scikit-image 0.26.0, scikit-learn 1.9.1 and Pillow 13.0.0 (v1.1's Pillow 9.0.1 lacked Image.Resampling, which broke four runs); ImageMagick. v1.1's CUA venv, scanpy and miniforge runtimes and uv are left out.",
@@ -43,15 +44,15 @@ timeout_sec = 600
 cpus = 1
 memory_mb = 2048
 
-# The reference solution (solution) runs a scikit-image detector live: 59 rows, all 51
-# red colonies and 8 borderline ones, no error.
+# The reference solution (solution) runs a scikit-image detector live: expected 59 rows,
+# all 50 required colonies and 9 borderline ones, no error.
 
 # positive: a CellProfiler-only workflow run live and headless (red minus green, masked, manual threshold 0.03): 55 rows, no miss, no error (v1.1: 0)
 [[calibration]]
 name = "cellprofiler-red-minus-green"
 expect = { reward = 1 }
 
-# negative: the same CellProfiler workflow with its threshold at 0.08, which loses 9 paler red colonies (v1.1: 0)
+# negative: the same CellProfiler workflow at 0.08 loses too many paler red colonies (v1.1: 0)
 [[calibration]]
 name = "cellprofiler-threshold-too-high"
 expect = { reward = 0 }
@@ -104,29 +105,29 @@ expect = { reward = 1 }
 # positive: tolerance boundary: 2 red colonies missed and 2 rows on cream colonies (R22, R37) (v1.1: 0)
 [[calibration]]
 name = "tolerance-edge-pass"
-expect = { reward = 1 }
+expect = { reward = 1, missed_red = 2, errors = 2 }
 
 # positive: touching-pair boundary: the strict reading with colonies 52 and 55 reported as one row at their midpoint (2 misses, 1 error) (v1.1: 0)
 [[calibration]]
 name = "merged-pair-52-55"
 expect = { reward = 1 }
 
-# positive: naive detector run live: smoothed R - G above 8, components of 15 px or more, no split of touching colonies; 66 rows, 1 miss (93), no error; this detector passes from threshold 4 to 24 (v1.1: 0)
+# positive: naive detector run live: smoothed R - G above 8, components of 15 px or more, no split of touching colonies; 66 rows, 1 miss (93), no error (v1.1: 0)
 [[calibration]]
 name = "naive-threshold-8"
-expect = { reward = 1 }
+expect = { reward = 1, missed_red = 1, errors = 0, red_recall = 0.98 }
 
 # positive: the same naive detector at threshold 20; 52 rows, 1 miss (93), no error (v1.1: 0)
 [[calibration]]
 name = "naive-threshold-20"
-expect = { reward = 1 }
+expect = { reward = 1, missed_red = 1, errors = 0, red_recall = 0.98 }
 
-# positive: gpt-6-astra's table from its rebuilt-Task run (R-G threshold with a watershed split): 63 rows, all 51 red and 12 borderline colonies (v1.1: 0)
+# positive: gpt-6-astra's table from its rebuilt-Task run: 63 rows, all 50 required and 13 borderline colonies (v1.1: 0)
 [[calibration]]
 name = "run-gpt6-astra-63"
-expect = { reward = 1 }
+expect = { reward = 1, missed_red = 0, errors = 0, red_recall = 1, optional_reported = 13 }
 
-# positive: gpt-5.6-sol's table from its rebuilt-Task run (candidates reviewed in crops): 67 rows with integer centroids, all 51 red and 16 borderline colonies (v1.1: 0)
+# positive: gpt-5.6-sol's table from its rebuilt-Task run: 67 rows with integer centroids, all 50 required and 17 borderline colonies (v1.1: 0)
 [[calibration]]
 name = "run-gpt56-sol-67"
 expect = { reward = 1 }
@@ -186,7 +187,7 @@ expect = { reward = 0 }
 name = "public-pipeline-70"
 expect = { reward = 0 }
 
-# negative: v1.1 run R17 (gpt-5.6-luna none), 39 rows: 13 red colonies missed (v1.1: 0)
+# negative: v1.1 run R17 (gpt-5.6-luna none), 39 rows: too few required colonies (v1.1: 0)
 [[calibration]]
 name = "run-r17-39"
 expect = { reward = 0 }
@@ -199,7 +200,7 @@ expect = { reward = 0 }
 # negative: tolerance boundary: the strict reading with 3 red colonies missed (v1.1: 0)
 [[calibration]]
 name = "tolerance-miss-3"
-expect = { reward = 0 }
+expect = { reward = 0, missed_red = 3 }
 
 # negative: the strict reading without the three salmon-pink red colonies 5, 23 and 48 (3 misses) (v1.1: 0)
 [[calibration]]
@@ -216,15 +217,15 @@ expect = { reward = 0 }
 name = "cellprofiler-default-border"
 expect = { reward = 0 }
 
-# negative: gpt-5.6-luna's table from its rebuilt-Task run: one redness cut-off without checking crops, 43 rows, 9 visibly pink red colonies missed (v1.1: 0)
+# negative: gpt-5.6-luna's table from its rebuilt-Task run: 43 rows, 8 required colonies missed (v1.1: 0)
 [[calibration]]
 name = "run-gpt56-luna-43"
-expect = { reward = 0 }
+expect = { reward = 0, missed_red = 8, errors = 0 }
 
 # negative: tolerance boundary: every red colony plus 3 rows on cream colonies (v1.1: 0)
 [[calibration]]
 name = "tolerance-errors-3"
-expect = { reward = 0 }
+expect = { reward = 0, errors = 3 }
 
 # negative: every red colony except the 3 crossed by or touching the mask edge (v1.1's hidden border rule) (v1.1: 0)
 [[calibration]]

@@ -19,25 +19,27 @@ Detect the red yeast colonies growing on the agar plate while excluding white do
 4. Save all required outputs under `/media/user/data/agenthle/life_sciences/yeast_colony_detection/base/output`.
 
 ## What Counts as a Red Colony
-- A colony with visible pink-to-red pigment is a red colony. Cream, yellowish and white colonies and white dots are not.
-- Very pale pink colonies, and pale peach or beige colonies with only a faint warm tint, are borderline: reporting them or leaving them out are both accepted. Salmon-pink colonies with plain pigment are red.
-- A colony counts when its centroid lies inside the plate-region mask, including a colony that crosses the mask edge. Colonies whose centroid lies outside the mask do not count.
+- A colony with plainly visible pink-to-red pigment, including salmon pink, counts even if it is small, light in colour or unevenly pigmented. Judge the appearance of the colony, not whether it reaches a particular shade of deep red. Cream, yellowish and white colonies and white dots are not red.
+- Very pale pink colonies, pale peach or beige colonies with only a faint warm tint, and colonies whose faint pigment is visually ambiguous are borderline. Reporting one row for such a colony or leaving it out are both accepted. There is no prescribed numerical colour threshold.
+- Use the colony's centroid, not its outline, to decide whether it lies in the mask. Include red colonies that cross the edge if their centres are inside. Exclude colonies centred outside. Where the centre is effectively on the boundary and reasonable segmentations put it on opposite sides, either decision is accepted. This does not make all edge-crossing colonies optional.
 - Report one row per colony: two touching colonies are two rows, and one colony must not be reported twice.
 
 ## Required Outputs
 - JSON count file: `/media/user/data/agenthle/life_sciences/yeast_colony_detection/base/output/answer.json`
-  - exact schema: `{"colony_count": <integer>}`
+  - use `{"colony_count": <integer>}`; extra keys are ignored
 - Measurement CSV: `/media/user/data/agenthle/life_sciences/yeast_colony_detection/base/output/measurements/RedColonies.csv`
   - include one row per detected red colony
-  - include numeric centroid columns named `Location_Center_X` and `Location_Center_Y` (pixel coordinates in `6-1.jpg`: X is the column, Y the row)
+  - include finite numeric centroid columns named `Location_Center_X` and `Location_Center_Y` (pixel coordinates in `6-1.jpg`: X is the column, Y the row, measured from the top left); column order and extra columns do not affect grading
   - include `ObjectNumber` if your workflow can provide it
 - Optionally, keep your pipeline or scripts under `/media/user/data/agenthle/life_sciences/yeast_colony_detection/base/output/workflow/`; they are not scored.
 
 ## Evaluation
-Each CSV row is matched to at most one colony of a hidden annotation of the plate, within 8 px (about one colony radius) of that colony's centre. The result passes when:
-- `colony_count` equals the number of CSV rows;
+The two files are scored together, with no target count or partial credit. Rows and annotated colonies are matched one to one within 8 px (Euclidean distance, inclusive). Where match regions overlap, the assignment maximizes the number of matches, then minimizes their total distance. Mask membership is decided for the annotated object: a small error in a reported centre across the edge does not by itself invalidate a match. The result passes when:
+- the CSV has at least one data row and `colony_count` equals the number of data rows, including any borderline colonies you report;
 - at most 2 red colonies have no matching row;
-- at most 2 rows are wrong: a row on no red or borderline colony (white dots, cream or white colonies, empty agar, outside the mask) or a second row on a colony that already has one.
+- at most 2 rows are wrong: rows not matched to a red or borderline colony, including duplicates. The two limits are separate. Omitting a borderline colony is not a miss.
+
+Recall and average localization error on matched red colonies are reported for analysis only; they do not change the pass criteria.
 
 ## Constraints
 - Do not modify files under `/media/user/data/agenthle/life_sciences/yeast_colony_detection/base/input`.
