@@ -1,13 +1,4 @@
-"""Score the exported SMILES as v1.1's evaluate() did.
-
-verify_smiles.py is v1.1's scripts/ file with the changes its docstring states. As in v1.1 it
-runs, after the agent has finished, in the evaluator environment from the v1.1 reference archive
-(Python 3.12 with RDKit 2025.9.6), here assets/evaluator_venv, and its JSON gives the score. A
-missing evaluator is a Task error; a missing reference or output, a run that fails before
-printing JSON, or output that is not JSON scores 0. The environment's pyvenv.cfg names the
-Python it was made from on the v1.1 image; v1.1 pointed it at C:\\Python312 when that path did
-not exist, and so does this, always, since that is the Python this image has.
-"""
+"""Publish a reward only after the private RDKit evaluator returns a valid decision."""
 
 import json
 import re
@@ -34,13 +25,11 @@ def point_evaluator_at_base_python() -> None:
 
 
 def verify() -> dict:
-    if not EVALUATOR_PYTHON.exists():
+    if not EVALUATOR_PYTHON.is_file():
         raise RuntimeError(f"evaluator-controlled python missing at {EVALUATOR_PYTHON}")
-    if not REFERENCE_FILE.exists():
-        return {"reward": 0.0, "reason": f"reference file missing at {REFERENCE_FILE}"}
+    if not REFERENCE_FILE.is_file():
+        raise RuntimeError(f"reference file missing at {REFERENCE_FILE}")
     point_evaluator_at_base_python()
-    if not OUTPUT_FILE.exists():
-        return {"reward": 0.0, "reason": f"agent output not found at {OUTPUT_FILE}"}
 
     result = subprocess.run(
         [
@@ -52,27 +41,29 @@ def verify() -> dict:
             str(REFERENCE_FILE),
         ],
         capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
         timeout=300,
     )
-    if result.returncode != 0 and not result.stdout.strip():
-        return {
-            "reward": 0.0,
-            "reason": "verification failed before JSON output",
-            "stderr": result.stderr[-2000:],
-        }
-    try:
-        payload = json.loads(result.stdout)
-    except Exception:
-        return {
-            "reward": 0.0,
-            "reason": "could not parse verifier output",
-            "stdout": result.stdout[-2000:],
-            "stderr": result.stderr[-2000:],
-        }
-    return {"reward": float(payload.get("score", 0.0)), "verifier": payload}
+    if result.returncode != 0:
+        detail = result.stderr[-2000:].decode("utf-8", errors="replace")
+        raise RuntimeError(f"SMILES evaluator exited with {result.returncode}: {detail}")
+    payload = json.loads(result.stdout)
+    if not (
+        isinstance(payload, dict)
+        and type(payload.get("score")) in (int, float)
+        and isinstance(payload.get("passed"), bool)
+        and payload["score"] == int(payload["passed"])
+        and type(payload.get("similarity")) in (int, float)
+        and 0 <= payload["similarity"] <= 1
+        and isinstance(payload.get("reason"), str)
+        and payload["reason"].strip()
+        and (payload["reason"] == "ok") == payload["passed"]
+        and payload.get("editor") in ("not_checked", "missing_ket", "invalid_ket", "different_molecule", "matched")
+        and (payload["editor"] != "not_checked") == payload["passed"]
+    ):
+        raise ValueError("Invalid decision from SMILES evaluator")
+    reward = 0.5 * payload["score"] + 0.5 * (payload["editor"] == "matched")
+    return {"reward": reward, "verifier": payload}
 
 
-write(verify())
+if __name__ == "__main__":
+    write(verify())
