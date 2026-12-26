@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from orbit_verify import write
-from score_outputs import evaluate_submission_json
+from score_outputs import constant_guess_scores, evaluate_submission_json
 
 OUTPUT = Path("/media/user/data/agenthle/computing_math/synthetic_causal_structure_inference/base/output/submission.json")
 reference = json.loads(Path("assets/reference.json").read_text(encoding="utf-8"))
@@ -23,6 +23,10 @@ except (OSError, UnicodeDecodeError, ValueError, RecursionError) as error:
     write({"reward": 0.0, "error": f"submission.json is not readable UTF-8 JSON: {type(error).__name__}"})
 else:
     report = evaluate_submission_json(submission, reference)
-    aggregate = dict(report["aggregate"])
-    reward = aggregate.pop("overall_score")
-    write({"reward": reward, **aggregate, "per_dataset": report["per_dataset"]})
+    aggregate = report["aggregate"]
+    write({
+        "reward": aggregate["overall_score"],
+        **aggregate,
+        "constant_guess": constant_guess_scores(reference),
+        "per_dataset": report["per_dataset"],
+    })
