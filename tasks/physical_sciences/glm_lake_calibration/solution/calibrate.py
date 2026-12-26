@@ -11,11 +11,14 @@
    the staged wrapper once, so output/output.nc is that namelist's own output.
 """
 
+import math
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from itertools import repeat
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +34,7 @@ OBS = pd.read_csv(BASE / "input" / "field_temp_oxy.csv")
 OBS["datetime"] = pd.to_datetime(OBS["datetime"])
 OBS["depth"] = OBS["depth"].round().astype(int)
 OBS = OBS.dropna(subset=["temp"])
+REQUIRED_PAIRS = math.ceil(0.95 * len(OBS))
 
 
 def namelist(values):
@@ -46,9 +50,14 @@ def rmse_of(nc_path):
     with Dataset(nc_path) as nc:
         start = pd.Timestamp(nc["time"].units.split("since", 1)[1].strip())
         hours = np.asarray(nc["time"][:], dtype=float)
+        counts = np.ma.filled(nc["NS"][:], 0)
         z = np.ma.filled(np.ma.asarray(nc["z"][:, :, 0, 0], dtype=float), np.nan)
         t = np.ma.filled(np.ma.asarray(nc["temp"][:, :, 0, 0], dtype=float), np.nan)
-    ti, li = np.nonzero(np.isfinite(z) & np.isfinite(t))
+    if np.any(counts < 1) or np.any(counts > z.shape[1]):
+        return math.inf
+    ti, li = np.nonzero(np.arange(z.shape[1]) < counts[:, None])
+    if not np.isfinite(z[ti, li]).all() or not np.isfinite(t[ti, li]).all():
+        return math.inf
     depth = 25.0 - z[ti, li]
     ok = (depth >= 0) & (depth <= 25)
     sim = pd.DataFrame({
@@ -57,6 +66,8 @@ def rmse_of(nc_path):
         "temp_sim": t[ti[ok], li[ok]],
     }).groupby(["datetime", "depth"], as_index=False)["temp_sim"].mean()
     merged = OBS.merge(sim, on=["datetime", "depth"])
+    if len(merged) < REQUIRED_PAIRS:
+        return math.inf
     return float(np.sqrt(np.mean((merged["temp_sim"] - merged["temp"]) ** 2)))
 
 
@@ -67,7 +78,7 @@ def simulate(values, work):
     (run / "glm3.nml").write_text(namelist(values))
     result = subprocess.run([str(BASE / "software" / "glm")], cwd=run, capture_output=True)
     nc = run / "output" / "output.nc"
-    score = rmse_of(nc) if result.returncode == 0 and nc.exists() else 99.0
+    score = rmse_of(nc) if result.returncode == 0 and nc.exists() else math.inf
     shutil.rmtree(run)
     return score
 
@@ -83,19 +94,17 @@ MAX_CYCLES = 3
 
 
 def main():
-    from concurrent.futures import ThreadPoolExecutor
-
     work = Path(tempfile.mkdtemp(prefix="glm-calibrate-"))
     current = {name: float(re.search(rf"(?m)^\s*{name}\s*=\s*([^\s,]+)", SEED).group(1)) for name in NAMES}
     cache = {}
     best = None
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ProcessPoolExecutor(max_workers=4) as pool:
         for cycle in range(MAX_CYCLES):
             for name, grid in GRIDS.items():
                 candidates = [dict(current, **{name: value}) for value in grid]
                 keys = [tuple(c[n] for n in NAMES) for c in candidates]
                 todo = [k for k in dict.fromkeys(keys) if k not in cache]
-                for key, score in zip(todo, pool.map(lambda k: simulate(k, work), todo)):
+                for key, score in zip(todo, pool.map(simulate, todo, repeat(work))):
                     cache[key] = score
                     print(f"{len(cache):3d} " + " ".join(f"{n}={v:g}" for n, v in zip(NAMES, key)) + f" RMSE={score:.4f}", flush=True)
                 key = min(keys, key=cache.get)
@@ -107,7 +116,7 @@ def main():
                 break
     shutil.rmtree(work)
     print(f"best RMSE {best:.4f} after {len(cache)} GLM runs: " + " ".join(f"{n}={current[n]:g}" for n in NAMES), flush=True)
-    if best >= 1.5:
+    if not best < 1.5:
         sys.exit("calibration did not reach the threshold")
     (BASE / "input" / "glm3.nml").write_text(namelist([current[n] for n in NAMES]))
 

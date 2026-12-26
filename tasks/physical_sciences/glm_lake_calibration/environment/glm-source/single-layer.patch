@@ -1,0 +1,61 @@
+--- a/GLM/src/glm_surface.c
++++ b/GLM/src/glm_surface.c
+@@ -392,7 +392,8 @@
+                         (f_sw_wl2 * exp(-attn_ice_blue_wl2  * SurfData.delzBlueIce)));
+ 
+     //# PAR flux entering the layer below the surface layer
+-    Lake[surfLayer-1].Light = Lake[surfLayer].Light *
++    if (surfLayer > botmLayer)
++        Lake[surfLayer-1].Light = Lake[surfLayer].Light *
+                      exp(-Lake[surfLayer].ExtcCoefSW*LayerThickness[surfLayer]);
+ 
+     //# NIR/UV flux (Not using Q_shortwave as it hasnt been through ice)
+@@ -401,14 +402,22 @@
+                   exp(-2.*Lake[surfLayer].ExtcCoefSW*LayerThickness[surfLayer]);
+ 
+     //# Heating of the surface layer due to PAR & NIR/UV:
+-    flankArea = Lake[surfLayer].LayerArea - Lake[surfLayer-1].LayerArea;
+-    //  1. PAR amount in "deep water" area
+-    heat[surfLayer] = Lake[surfLayer-1].LayerArea * (Lake[surfLayer].Light - Lake[surfLayer-1].Light);
+-    //  2. PAR amount in "littoral water" area
+-    heat[surfLayer] = heat[surfLayer] + (flankArea * Lake[surfLayer].Light)
+-          - (flankArea * (1.-MAX(1.,sed_reflectivity[0])) * Lake[surfLayer-1].Light);
+-    //  3. NIR/UV amount in "deep water" area
+-    heat[surfLayer] = heat[surfLayer] + Lake[surfLayer-1].LayerArea * (NotPARLight_s - NotPARLight_sm1);
++    if (surfLayer > botmLayer) {
++        flankArea = Lake[surfLayer].LayerArea - Lake[surfLayer-1].LayerArea;
++        //  1. PAR amount in "deep water" area
++        heat[surfLayer] = Lake[surfLayer-1].LayerArea * (Lake[surfLayer].Light - Lake[surfLayer-1].Light);
++        //  2. PAR amount in "littoral water" area
++        heat[surfLayer] = heat[surfLayer] + (flankArea * Lake[surfLayer].Light)
++              - (flankArea * (1.-MAX(1.,sed_reflectivity[0])) * Lake[surfLayer-1].Light);
++        //  3. NIR/UV amount in "deep water" area
++        heat[surfLayer] = heat[surfLayer] + Lake[surfLayer-1].LayerArea * (NotPARLight_s - NotPARLight_sm1);
++    } else {
++        flankArea = Lake[surfLayer].LayerArea;
++        //  1. PAR amount in "deep water" area
++        heat[surfLayer] = Lake[surfLayer].Light;
++        //  2. PAR amount in "littoral water" area
++        heat[surfLayer] = heat[surfLayer] + (flankArea * Lake[surfLayer].Light);
++    }
+     //  4. NIR/UV amount in "littoral water" area
+     heat[surfLayer] = heat[surfLayer] + (flankArea * NotPARLight_s)
+           - (flankArea * (1.-MAX(1.,sed_reflectivity[0])) * NotPARLight_sm1);
+@@ -731,7 +740,7 @@
+         //# Update surface layer heat (J/s)
+         heat[surfLayer] = heat[surfLayer]+(Q_latentheat+Q_sensibleheat+Q_longwave)*Lake[surfLayer].LayerArea;
+ 
+-        if (littoral_sw) {
++        if (littoral_sw && surfLayer > botmLayer) {
+           heat[offshoreLayer] = heat[offshoreLayer] +
+                                 (Q_latentheat+Q_sensibleheat+Q_longwave)*Lake[surfLayer-1].LayerArea;
+           heat[onshoreLayer] = heat[onshoreLayer] +
+@@ -969,7 +978,7 @@
+         Lake[i].Temp += dTemp;
+     }
+ 
+-    if (littoral_sw) {
++    if (littoral_sw && surfLayer > botmLayer) {
+         dTemp = heat[offshoreLayer]*noSecs/(SPHEAT*offshoreDensity*offshoreVol);
+         Lake[offshoreLayer].Temp += dTemp;
+ 

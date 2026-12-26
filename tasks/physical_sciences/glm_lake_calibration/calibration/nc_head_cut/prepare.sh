@@ -22,4 +22,3 @@ with Dataset(f"{out}/output.nc") as src, Dataset(f"{out}/cut.nc", "w", format="N
         new[:] = var[31:] if var.dimensions[:1] == ("time",) else var[:]
 os.replace(f"{out}/cut.nc", f"{out}/output.nc")
 EOF
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any
