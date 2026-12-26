@@ -1,25 +1,18 @@
-"""Score output/submission/: rerun its CLI, isolated, on the public case and six hidden cases.
+"""Score output/submission/: rerun its CLI on the public case and independent hidden cases.
 
 This separate verifier runs on the Task's own image, so the CLI runs in the Python 3.12 and
 packages the agent had. ALE restores output/submission/ (regular files and directories, never
-links). v1.1's weights out of 100 are kept:
+links). The weights out of 100 are:
 
-- gate (v1.1's): scripts/remediate_catalog.py and the five public outputs in
-  outputs/public_case/ are non-empty regular files (lstat; a link, directory or FIFO counts as
-  missing). Otherwise the reward is 0.
-- artifacts (10): each of the five submitted files has its documented structure
-  (marc_scoring.load with strict=True) and the four structured ones have the same content as what
-  the CLI writes when this verifier reruns it on the public case; the memo passes v1.1's memo
-  check. v1.1 gave the 10 points to any non-empty files.
-- public case (80): the rerun's outputs, not the submitted files, against the reference:
+- public case (25): grade the saved outputs (10) and a successful public rerun (15) separately.
+  Static work is not evidence of a working CLI. Missing files lose their own credit.
+- artifacts (10): the four structured files have their documented structure and agree with the
+  public rerun. Explanations are assessed separately on both copies.
+- hidden cases (65): mean of independent artifact scores, not a count of perfect batches.
+- each case is scored out of 80 against the reference before scaling:
   remediated_records.xml 25, overlay_decisions.csv 15, folio_import_plan.json 25,
-  qa_report.json 10, remediation_summary.md 5 (marc_scoring.compare). v1.1 compared the submitted
-  files, so a CLI that did nothing kept 0.90.
-- hidden cases (10): v1.1's two (harbor_cedar, river_maple) and four that decide the rules v1.1's
-  never did (lccn_fallback, isbn_fallback, oclc_precedence: OCLC, then LCCN, then ISBN;
-  duplicate_later_stronger: the most complete duplicate arrives second, the same survivor under an
-  additive or a lexicographic ranking). Each is worth 10/6 and passes when the CLI exits 0 within
-  the time limit and its outputs score 80/80 (v1.1's rule).
+  qa_report.json 10, handoff 5 (marc_scoring.compare).
+- report the raw score; reserve Orbit's two-decimal 1.00 for full credit.
 
 Before the first rerun, the container's desktop and every process that is not root's are stopped
 (isolation.quiet_container: supervisord reloaded with no programs), so no X server, D-Bus bus or
@@ -32,15 +25,14 @@ Each rerun: every process of the account marccli is killed first; then a new roo
 (0711) at a random name under a root-owned work directory gets four account-owned directories:
 ``case/`` (a copy of the case's six input files, which the CLI may also write to: it never sees a
 reference or which case it runs, and nothing is read back from it), ``project/`` (a fresh copy of
-the submission, the CLI's cwd: what one run writes there never reaches another), ``outroot/`` and
+the submission without outputs/, the CLI's cwd), ``outroot/`` and
 ``home/``. ``/opt/python/bin/python3 <project>/scripts/remediate_catalog.py --case-dir <case>
 --output-dir <outroot>/out`` then runs as marccli (isolation.py: no network, no new privileges, a
 fixed environment, stdin from /dev/null, its own session), at most CLI_LIMIT_S = 30 s (v1.1's
-per-case limit) per case, so at most 7 x 30 s for all reruns, and with at most
+per-case limit) per case, and with at most
 isolation.MAX_PROCESSES = 512 processes at once. The output directory does not exist yet and its
 parent is the CLI's, as in the instructed run: the CLI may create it, clear it or rename a sibling
-into place. A timeout, more processes than that, or for a hidden case a non-zero exit (v1.1's
-rule), fails the case; the public rerun is scored from what it wrote (v1.1 never ran it). When it
+into place. A timeout, more processes than that, or a non-zero exit fails that case. When it
 ends, all of the account's processes are killed, and only then does root read the five outputs:
 it opens the run directory, then outroot and then out, each through the previous descriptor with
 O_DIRECTORY|O_NOFOLLOW, and each output through out's descriptor with O_NOFOLLOW|O_NONBLOCK: a
@@ -56,7 +48,7 @@ launcher runs isolation.py's source as read at start, with -c), and the stage di
 are hashed at start and must be unchanged at the end. Before any agent code runs, a self-test in
 the same jail checks what it must deny (sockets, the stage directory, the result directory, the
 interpreter, the verifier process) and runs the reference CLI (reference_cli.py) on the public
-case, which must score 80: a failure there, a launch failure or a malformed reference is a
+and sparse authority cases, which must score 80: a failure there or a malformed reference is a
 verifier error, never a score.
 """
 
@@ -71,8 +63,6 @@ import sys
 import sysconfig
 import tempfile
 from pathlib import Path
-
-from orbit_verify import write
 
 import isolation
 import marc_scoring as scoring
@@ -91,7 +81,7 @@ HIDDEN = ("harbor_cedar", "river_maple", "lccn_fallback", "isbn_fallback", "oclc
 CLI_LIMIT_S = 30.0
 MAX_FILE_BYTES = 16 << 20
 MAX_TREE_ENTRIES, MAX_TREE_BYTES = 50_000, 256 << 20
-ARTIFACT_POINTS, HIDDEN_POINTS = 10.0, 10.0
+SAVED_POINTS, RERUN_POINTS, ARTIFACT_POINTS, HIDDEN_POINTS = 10, 15, 10, 65
 
 
 def _root_only(path: Path, what: str) -> None:
@@ -160,7 +150,7 @@ def rerun(work: Path, project_src: Path, cli: tuple[str, ...], inputs: Path, acc
     case, project, outroot, home = (run_dir / name for name in ("case", "project", "outroot", "home"))
     isolation.copy_tree(inputs, case, account, 100, 64 << 20)
     try:
-        isolation.copy_tree(project_src, project, account, MAX_TREE_ENTRIES, MAX_TREE_BYTES)
+        isolation.copy_tree(project_src, project, account, MAX_TREE_ENTRIES, MAX_TREE_BYTES, omit_outputs=True)
     except isolation.TreeTooLarge as exc:
         shutil.rmtree(run_dir)
         return {"outputs": {}, "problems": {}, "reason": f"the submission is too large to run: {exc}",
@@ -189,9 +179,9 @@ def stopped_reason(outcome: dict) -> str:
     return f"the CLI was still running after {CLI_LIMIT_S:.0f} s"
 
 
-def self_test(work: Path, account, public: Case) -> None:
+def self_test(work: Path, account, public: Case, extra: Case) -> None:
     """In the jail, before agent code: what must be denied is denied (selftest/jail_probe.py), and
-    the reference CLI (selftest/reference_cli.py) scores 80 on the public case. A failure is a
+    the reference CLI (selftest/reference_cli.py) scores 80 on both cases. A failure is a
     verifier error."""
     reference = ASSETS / "public" / "reference_outputs" / "qa_report.json"
     outcome = rerun(work, HERE / "selftest", ("jail_probe.py",), public.inputs, account,
@@ -205,40 +195,54 @@ def self_test(work: Path, account, public: Case) -> None:
     failed = [name for name, denied in probes.items() if denied is not True]
     if failed or len(probes) < 20:
         raise RuntimeError(f"jail self-test: not denied: {failed} ({len(probes)} probes)")
-    outcome = rerun(work, HERE / "selftest", ("reference_cli.py",), public.inputs, account)
-    if outcome["foreign"]:
-        raise RuntimeError(f"jail self-test: processes of other accounts appeared: {outcome['foreign']}")
-    points, checks = scoring.compare(outcome["outputs"], public.expected)
-    if points != scoring.CASE_TOTAL or outcome["exit_code"] != 0:
-        raise RuntimeError(f"jail self-test: the reference CLI scores {points} in the jail: {checks}, "
-                           f"exit {outcome['exit_code']}, {outcome['log_tail'][-800:]}")
+    for case in (public, extra):
+        outcome = rerun(work, HERE / "selftest", ("reference_cli.py",), case.inputs, account)
+        if outcome["foreign"]:
+            raise RuntimeError(f"jail self-test: processes of other accounts appeared: {outcome['foreign']}")
+        points, checks = scoring.compare(outcome["outputs"], case.expected)
+        if points != scoring.CASE_TOTAL or outcome["exit_code"] != 0:
+            raise RuntimeError(f"reference CLI scores {points} on {case.name}: {checks}, "
+                               f"exit {outcome['exit_code']}, {outcome.get('log_tail', '')[-800:]}")
+
+
+def read_submission(folder: Path):
+    files = isolation.read_files(folder, (CLI[1],), MAX_FILE_BYTES, None, below=CLI[:1])
+    files.update(isolation.read_files(folder, scoring.OUTPUTS, MAX_FILE_BYTES, None, below=PUBLIC_OUTPUTS))
+    problems = {name: why or "empty" for name, (data, why) in files.items() if not data}
+    return {name: files[name][0] for name in scoring.OUTPUTS}, problems
 
 
 def main() -> None:
+    from orbit_verify import write
+
     _check_verifier_paths()
     before = _stage_digest()
     public = Case("public", ASSETS / "public")
     hidden = [Case(name, ASSETS / "hidden" / name) for name in HIDDEN]
+    extra = Case('sparse_authority', HERE / 'fixtures' / 'sparse_authority')
+    hidden.append(extra)
     account = isolation.account()
 
     if not _is(SUBMISSION, stat.S_ISDIR):
         write({"reward": 0.0, "reason": f"{SUBMISSION} is missing or not a directory"})
         return
-    gate = isolation.read_files(SUBMISSION / CLI[0], (CLI[1],), MAX_FILE_BYTES, None)
-    gate.update(isolation.read_files(SUBMISSION.joinpath(*PUBLIC_OUTPUTS), scoring.OUTPUTS, MAX_FILE_BYTES, None))
-    problems = {name: why or "empty" for name, (data, why) in gate.items() if not data}
-    if problems or not _is(SUBMISSION / CLI[0], stat.S_ISDIR) or not _is(SUBMISSION / PUBLIC_OUTPUTS[0], stat.S_ISDIR):
-        write({"reward": 0.0, "reason": "v1.1's gate: the CLI and the five public outputs must be non-empty "
-                                        "regular files", "gate_problems": problems})
+    submitted, problems = read_submission(SUBMISSION)
+    if CLI[1] in problems:
+        write({**score_runs(public, hidden, submitted, {}), "submission_problems": problems})
         return
-    submitted = {name: gate[name][0] for name in scoring.OUTPUTS}
 
     stopped = isolation.quiet_container()
+    descriptor = os.open(SUBMISSION, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fchown(descriptor, 0, 0)
+        os.fchmod(descriptor, 0o700)
+    finally:
+        os.close(descriptor)
     work = Path(tempfile.mkdtemp(prefix="marcv-", dir="/tmp"))
     work.chmod(0o711)
     foreign = {}
     try:
-        self_test(work, account, public)
+        self_test(work, account, public, extra)
         runs = {}
         for name, inputs in (("public", public.inputs), *((case.name, case.inputs) for case in hidden)):
             runs[name] = rerun(work, SUBMISSION, CLI, inputs, account)
@@ -257,45 +261,74 @@ def main() -> None:
                         for name, run in runs.items()}})
         return
 
-    pub = runs["public"]
-    if pub["timed_out"] or pub["too_many_processes"]:
-        public_points, public_checks = 0.0, {"rerun": stopped_reason(pub)}
+    write({**score_runs(public, hidden, submitted, runs), "submission_problems": problems,
+           "stage_unchanged": 1, "desktop_stopped": stopped})
+
+
+def failure(outcome):
+    if outcome["timed_out"] or outcome["too_many_processes"]:
+        return stopped_reason(outcome)
+    if outcome["exit_code"] != 0:
+        return outcome.get("reason") or f"the CLI exited with status {outcome['exit_code']}"
+    return None
+
+
+def score_runs(public, hidden, submitted, runs):
+    saved_raw, saved_checks = scoring.compare(submitted, public.expected)
+    saved_points = SAVED_POINTS * saved_raw / scoring.CASE_TOTAL
+    missing_cli = {"exit_code": None, "timed_out": False, "too_many_processes": False,
+                   "problems": {}, "reason": "missing or unusable CLI; not run"}
+    pub = runs["public"] if runs else missing_cli
+    if reason := failure(pub):
+        rerun_raw, public_checks = 0.0, {"rerun": reason}
         artifacts_ok, artifact_checks = False, {"rerun": "no rerun outputs to agree with"}
     else:
-        public_points, public_checks = scoring.compare(pub["outputs"], public.expected)
+        rerun_raw, public_checks = scoring.compare(pub["outputs"], public.expected)
         artifacts_ok, artifact_checks = scoring.agreement(submitted, pub["outputs"])
+    rerun_points = RERUN_POINTS * rerun_raw / scoring.CASE_TOTAL
+    public_points = saved_points + rerun_points
 
-    hidden_report, passed = {}, 0
+    hidden_report, passed, total = {}, 0, 0.0
+    migration_points = 0
+    migration_files = (scoring.XML, scoring.CSV, scoring.PLAN)
     for case in hidden:
-        outcome = runs[case.name]
-        if outcome["timed_out"] or outcome["too_many_processes"]:
-            ok, detail = False, stopped_reason(outcome)
-        elif outcome["exit_code"] != 0:
-            ok, detail = False, outcome.get("reason") or f"the CLI exited with status {outcome['exit_code']}"
+        outcome = runs[case.name] if runs else missing_cli
+        if reason := failure(outcome):
+            points, detail = 0.0, reason
         else:
             points, checks = scoring.compare(outcome["outputs"], case.expected)
-            ok, detail = points == scoring.CASE_TOTAL, {"points": points, **checks}
+            migration_points += sum(checks['earned'][name] for name in migration_files)
+            detail = {"points": points, **checks}
+        ok = points == scoring.CASE_TOTAL
+        total += points
         passed += ok
         hidden_report[case.name] = {"passed": ok, "detail": detail, "exit_code": outcome["exit_code"],
                                     "seconds": outcome.get("seconds"), "file_problems": outcome["problems"],
                                     "processes_killed": outcome.get("processes_killed"),
                                     "log_tail": outcome.get("log_tail", "")[-600:]}
 
-    score = (ARTIFACT_POINTS if artifacts_ok else 0.0) + public_points + HIDDEN_POINTS * passed / len(hidden)
-    write({
-        "reward": min(1.0, max(0.0, round(score / 100.0, 4))),
-        "score": round(score, 2),
-        "artifact_points": ARTIFACT_POINTS if artifacts_ok else 0.0,
+    artifact_points = ARTIFACT_POINTS if artifacts_ok else 0.0
+    hidden_fraction = total / (scoring.CASE_TOTAL * len(hidden))
+    hidden_points = HIDDEN_POINTS * hidden_fraction
+    score = artifact_points + public_points + hidden_points
+    return {
+        "reward": 1.0 if score == 100 else min(score / 100.0, 0.99),
+        "score": score,
+        "artifact_points": artifact_points,
+        "saved_points": saved_points,
+        "rerun_points": rerun_points,
         "public_points": public_points,
+        "hidden_points": hidden_points,
+        "hidden_fraction": hidden_fraction,
+        "hidden_migration_fraction": migration_points / (len(hidden) * sum(scoring.WEIGHTS[name] for name in migration_files)),
         "hidden_passed": passed,
-        "stage_unchanged": 1,
-        "desktop_stopped": stopped,
         "artifacts": artifact_checks,
-        "public": {"checks": public_checks, "exit_code": pub["exit_code"], "timed_out": pub["timed_out"],
+        "submitted": {"points": saved_raw, "checks": saved_checks},
+        "public": {"points": rerun_raw, "checks": public_checks, "exit_code": pub["exit_code"], "timed_out": pub["timed_out"],
                    "seconds": pub.get("seconds"), "file_problems": pub["problems"],
                    "processes_killed": pub.get("processes_killed"), "log_tail": pub.get("log_tail", "")[-600:]},
         "hidden": hidden_report,
-    })
+    }
 
 
 if __name__ == "__main__":

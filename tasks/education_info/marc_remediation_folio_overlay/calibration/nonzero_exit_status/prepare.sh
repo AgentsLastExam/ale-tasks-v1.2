@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# correct outputs, then exit status 3: the public rerun counts, hidden cases fail (v1.1's rule)
+# correct outputs, then exit status 3: neither public nor hidden reruns count
 set -euo pipefail
 base=/media/user/data/agenthle/education_info/marc_remediation_folio_overlay/base
 sub=$base/output/submission

@@ -103,9 +103,20 @@ def describe(record: ET.Element) -> dict:
     return {"record": record, "record_id": record_id, "owner": owner, "oclc": oclc, "rank": rank}
 
 
-def remediate(item: dict, authority: list[dict]) -> int:
-    """Convert one surviving record to RDA in place; return how many authority rows applied."""
+def rda_state(record: ET.Element) -> list:
+    """Comparable content of the fields affected by the RDA rules."""
+    state = []
+    for tag in ("040", "245", "336", "337", "338"):
+        for field in datafields(record, tag):
+            values = [(sub.get("code"), (sub.text or "").strip()) for sub in field.findall(q("subfield"))]
+            state.append((tag, field.get("ind1"), field.get("ind2"), sorted(values, key=lambda pair: pair[0])))
+    return state
+
+
+def remediate(item: dict, authority: list[dict]) -> tuple[int, bool]:
+    """Return the number of authority applications and whether RDA content changed."""
     record = item["record"]
+    before = rda_state(record)
     if item["owner"].upper() == "OCOLC":
         controlfield(record, "001").text = digits(item["record_id"])
     for field in datafields(record, "035"):
@@ -145,7 +156,7 @@ def remediate(item: dict, authority: list[dict]) -> int:
                     ET.SubElement(field, q("subfield"), {"code": "0"}).text = row["uri"].strip()
                     applied += 1  # identity rows count too: they add $0
                     break
-    return applied
+    return applied, before != rda_state(record)
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -212,8 +223,9 @@ def main() -> int:
                          action=action, reason=(f"Matched FOLIO instance on {key}." if match
                                                 else "No FOLIO instance matched; create.")))
 
-        qa["authority_replacements"] += remediate(item, authority)
-        qa["rda_conversions"] += 1
+        applied, converted = remediate(item, authority)
+        qa["authority_replacements"] += applied
+        qa["rda_conversions"] += int(converted)
         active.append(record)
 
         title = ""
@@ -233,7 +245,7 @@ def main() -> int:
             "holdings": holdings,
             "item": {"barcode": first(f949, "e"), "materialTypeId": location.get("material_type_id", ""),
                      "permanentLoanTypeId": location.get("loan_type_id", ""), "status": {"name": "Available"}},
-            "srs": {"normalizedOclc": oclc, "rdaConverted": True},
+            "srs": {"normalizedOclc": oclc, "rdaConverted": converted},
         })
     qa["active_records"] = qa["holdings_payloads"] = qa["item_payloads"] = len(active)
 

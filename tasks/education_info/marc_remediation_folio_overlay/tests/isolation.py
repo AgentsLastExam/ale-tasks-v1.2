@@ -454,7 +454,8 @@ class TreeTooLarge(Exception):
     pass
 
 
-def copy_tree(src: Path, dst: Path, owner: pwd.struct_passwd | None, max_entries: int, max_bytes: int) -> None:
+def copy_tree(src: Path, dst: Path, owner: pwd.struct_passwd | None, max_entries: int, max_bytes: int,
+              *, omit_outputs: bool = False) -> None:
     """Copy the regular files and directories of src (trusted: root's, or restored by ALE) into the
     new directory dst, owned by ``owner`` (root when None). Links and special files are skipped.
     Every file is created with O_CREAT|O_EXCL|O_NOFOLLOW and its owner changed through its
@@ -476,6 +477,8 @@ def copy_tree(src: Path, dst: Path, owner: pwd.struct_passwd | None, max_entries
         rel = Path(directory).relative_to(src)
         keep = []
         for name in names:
+            if omit_outputs and rel == Path('.') and name == 'outputs':
+                continue
             if stat.S_ISDIR(os.lstat(Path(directory) / name).st_mode):
                 keep.append(name)
                 os.mkdir(dst / rel / name, 0o755)
