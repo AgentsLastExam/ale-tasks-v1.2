@@ -8,21 +8,17 @@ All or nothing, as in v1.1: the table scores 1 when every check passes and 0 oth
   allowed; a duplicated column name takes its last value (csv.DictReader's rule).
 - Exactly 10 data rows (blank lines are skipped), whose pose ids are the integers 1 to 10, each once
   (`1`, `1.0` and `1e0` are the same id).
-- Per pose, against the reference: Overlap Score within 0.01, Fnat within 0.05, IRMSD within
-  0.1 Angstrom, Final Score within 0.05 (each with 1e-12 of float slack), and Final Rank equal.
+- Per pose, against the reference: each metric within two-place rounding plus numerical
+  slack, and Final Rank equal. Final Score must also agree with the submitted components
+  within their combined reporting precision.
 - The submitted Final Rank follows the submitted Final Score: a pose ranked above another must
-  not have a lower Final Score. Each written score stands for its value to within half a unit
-  of its last digit, so scores that agree within their rounding (`0.56` and `0.561134`) are
-  tied and may be ranked either way.
+  not have a lower Final Score beyond display rounding. A display tie does not relax
+  the exact-rank check.
 
 Changes from v1.1:
 
-- The IRMSD tolerance is 0.1 A instead of 0.5 A. The poses' coordinates have three decimals and
-  the computation is deterministic: honest variants differ by at most 0.023 A (the widest found:
-  fitting and measuring on the interface backbone N, CA, C and O instead of C-alpha alone), and
-  the instruction asks for at least two decimals, while one decimal (an error of at most 0.05 A)
-  still passes. 0.5 A accepted wrong atom sets (chain A's interface CA only, 0.41 A off; every
-  interface heavy atom, 0.34 A off) and IRMSD rounded to whole Angstrom.
+- The numerical checks distinguish the specified metric from a different atom selection
+  and reject inconsistent score calculations even when ranks are unchanged.
 - The rank-follows-score check is new: v1.1 compared ranks with the reference only, so the
   Final Scores of two poses could be swapped under unchanged ranks.
 - The encoding follows the byte-order mark: UTF-8 with or without one, UTF-16 (either byte
@@ -49,12 +45,9 @@ REQUIRED_COLUMNS = (
     "Final Rank",
 )
 
-TOLERANCES = {
-    "Overlap Score": 0.01,
-    "Fnat": 0.05,
-    "IRMSD": 0.1,
-    "Final Score": 0.05,
-}
+WEIGHTS = {"Overlap Score": 0.3, "Fnat": 0.5, "IRMSD": -0.02}
+TOLERANCES = dict.fromkeys((*WEIGHTS, "Final Score"), 0.00501)
+FORMULA_SLACK = 1e-6
 FLOAT_SLACK = 1e-12
 EXPECTED_ROW_COUNT = 10
 MAX_FAILURES_REPORTED = 40
@@ -117,13 +110,17 @@ def _parse_float(value: str, *, field: str, row_label: str) -> float:
     return parsed
 
 
-def _rounding(value: str) -> float:
-    """Half a unit in the last written digit of a numeric string (0.005 for `0.56`)."""
-    try:
-        exponent = decimal.Decimal(value).as_tuple().exponent
-    except (decimal.InvalidOperation, ValueError):
-        return 0.0
-    return 0.5 * 10.0 ** exponent if isinstance(exponent, int) else 0.0
+def _rounding(value: float) -> float:
+    """Half a decimal unit, ignoring padding and float noise, capped at two-place rounding."""
+    exponent = decimal.Decimal(format(value, ".15g")).as_tuple().exponent
+    return 0.5 * 10.0 ** min(-2, exponent)
+
+
+def _formula_error(values: dict[str, float]) -> tuple[float, float]:
+    predicted = sum(weight * values[field] for field, weight in WEIGHTS.items())
+    rounding = sum(abs(weight) * _rounding(values[field]) for field, weight in WEIGHTS.items())
+    score = values["Final Score"]
+    return abs(score - predicted), rounding + _rounding(score) + FORMULA_SLACK
 
 
 def _parse_int(value: str, *, field: str, row_label: str) -> int:
@@ -150,6 +147,9 @@ def load_reference(text: str) -> dict[int, dict[str, float]]:
                 "Final Rank": _parse_int(row["Final Rank"], field="Final Rank", row_label="reference"),
                 **{field: _parse_float(row[field], field=field, row_label="reference") for field in TOLERANCES},
             }
+            residual, allowance = _formula_error(reference[pose])
+            if residual > allowance:
+                raise ReferenceUnusable(f"reference pose {pose}: inconsistent Final Score")
     except ValueError as exc:
         raise ReferenceUnusable(str(exc)) from exc
     if set(reference) != set(range(1, EXPECTED_ROW_COUNT + 1)):
@@ -191,10 +191,13 @@ def evaluate(raw: bytes, reference: dict[int, dict[str, float]]) -> dict:
         return _result(failures)
 
     checked_values = 0
+    matches = dict.fromkeys((*TOLERANCES, "Final Rank", "formula"), 0)
+    max_residual = None
     submitted: dict[int, tuple[int, tuple[float, float]]] = {}
     for pose in sorted(reference):
         expected, row, label = reference[pose], output_by_pose[pose], f"pose {pose}"
-        rank = score = None
+        rank = None
+        metrics = {}
         try:
             rank = _parse_int(row["Final Rank"], field="Final Rank", row_label=f"output {label}")
         except ValueError as exc:
@@ -203,6 +206,8 @@ def evaluate(raw: bytes, reference: dict[int, dict[str, float]]) -> dict:
             checked_values += 1
             if rank != expected["Final Rank"]:
                 failures.append(f"{label}: Final Rank {rank} != {expected['Final Rank']}")
+            else:
+                matches["Final Rank"] += 1
         for field, tolerance in TOLERANCES.items():
             try:
                 observed = _parse_float(row[field], field=field, row_label=f"output {label}")
@@ -210,13 +215,22 @@ def evaluate(raw: bytes, reference: dict[int, dict[str, float]]) -> dict:
                 failures.append(str(exc))
                 continue
             checked_values += 1
-            if field == "Final Score":
-                score = (observed, _rounding(row[field]))
+            metrics[field] = observed
             difference = abs(observed - expected[field])
             if difference > tolerance + FLOAT_SLACK:
                 failures.append(f"{label}: {field} diff {difference:.6g} exceeds tolerance {tolerance}")
-        if rank is not None and score is not None:
-            submitted[pose] = (rank, score)
+            else:
+                matches[field] += 1
+        if len(metrics) == len(TOLERANCES):
+            residual, allowance = _formula_error(metrics)
+            max_residual = max(max_residual or 0.0, residual)
+            if residual > allowance:
+                failures.append(f"{label}: Final Score formula residual {residual:.6g} exceeds {allowance:.6g}")
+            else:
+                matches["formula"] += 1
+        if rank is not None and "Final Score" in metrics:
+            score = metrics["Final Score"]
+            submitted[pose] = (rank, (score, _rounding(score)))
 
     for upper, (upper_rank, (upper_score, upper_rounding)) in sorted(submitted.items()):
         for lower, (lower_rank, (lower_score, lower_rounding)) in sorted(submitted.items()):
@@ -225,7 +239,12 @@ def evaluate(raw: bytes, reference: dict[int, dict[str, float]]) -> dict:
                     f"pose {upper} has Final Rank {upper_rank} above pose {lower} (rank {lower_rank}) "
                     f"but a lower Final Score ({upper_score!r} < {lower_score!r})"
                 )
-    return _result(failures, checked_values=checked_values)
+    result = _result(failures, checked_values=checked_values)
+    result["diagnostics"] = {
+        "matching_rows": matches,
+        "max_formula_residual": max_residual if max_residual != math.inf else None,
+    }
+    return result
 
 
 def _result(failures: list[str], *, checked_values: int = 0) -> dict:
