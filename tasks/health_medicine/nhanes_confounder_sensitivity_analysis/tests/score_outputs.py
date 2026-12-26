@@ -34,20 +34,10 @@ Changes from v1.1, each answering an audited defect:
 - A cell that is not a finite number (text such as NA, nan, inf, a missing field in a short row)
   is a mismatch where the reference holds a number, never an exception. The 0/1 indicators ulcer and nsaid_current also accept True
   and False in any letter case, as pandas writes a boolean column; the contract fixes no encoding.
-- Metadata accepts faithful paraphrase (the METADATA_* rules below, on the lower-cased cell):
-  hpylori_variable names LBXHP1; hpylori_transform says log1p, or a log or ln of 1 + LBXHP1 in
-  any spacing or order ("log(1 + LBXHP1)", "ln(1+x)", "log(LBXHP1 + 1)", "log(LBXHP1 + 1.0)",
-  "natural log of (1 + LBXHP1)", "natural logarithm of one plus LBXHP1"; log10 does not count);
-  nsaid_rule lists all 18 contract keywords, or refers to the list (it names the contract,
-  output_contract, nsaid_keywords or task_spec, says "keyword(s)", "NSAID list", "listed", "18"
-  or "eighteen"); survey_weights_note says unweighted (un-weighted, non-weighted, not weighted)
-  or puts no / not / without / ignored / excluded / omitted / unused within 120 characters of
-  "weight(s)" in the same sentence, as in "without survey weights, PSU or strata" or "Sampling
-  weights (WTMEC2YR) and design variables (SDMVPSU, SDMVSTRA) were not used". v1.1 required the
-  single words lbxhp1, log1p,
-  ibuprofen and unweighted; every v1.1 run that wrote metadata listed all 18 keywords, so the
-  NSAID rule fails none of them. A description that contradicts itself but contains these words
-  still passes (known laxity).
+- Gate 6 recognizes the standard values in the brief and common equivalents, including the
+  reference's defined RXDDRUG shorthand. It checks exclusions together, not by proximity to
+  an unrelated negation. These are bounded text checks, not a general natural-language judge.
+- Diagnostics separate computed statistics from prescribed cells and retain the pre-Orbit score.
 
 Numeric cells match at relative or absolute tolerance 1e-9, as in v1.1: every converged maximum
 likelihood fit in Python (statsmodels Logit or GLM, Newton/IRLS) reproduces the reference within it.
@@ -151,21 +141,64 @@ WEIGHT_METADATA = 0.10
 
 # Metadata rules, applied to the lower-cased cell. The transform rule reads the cell with all
 # whitespace removed, so "log( 1 + LBXHP1 )" and "log(1+LBXHP1)" are the same text.
-METADATA_VARIABLE = re.compile(r"lbxhp1")
+METADATA_VARIABLE = re.compile(r"\blbxhp1\b")
 METADATA_TRANSFORM = re.compile(
-    r"log1p"
-    r"|(?:log|ln)[a-z_-]{0,24}[(\[]?"
-    r"(?:(?:1(?:\.0*)?|one)(?:\+|plus)|(?:lbxhp1|x)(?:\+|plus)(?:1(?:\.0+)?|one)(?![0-9]|\.[0-9]))"
+    r"(?:natural)?(?:log1p(?:(?:of)?\(?(?:lbxhp1|x)\)?)?"
+    r"|(?:log(?:arithm)?|ln)(?:of)?[(\[]?"
+    r"(?:(?:1(?:\.0+)?|one)(?:\+|plus)(?:lbxhp1|x)"
+    r"|(?:lbxhp1|x)(?:\+|plus)(?:1(?:\.0+)?|one))[)\]]?)"
 )
 METADATA_NSAID_REFERENCE = re.compile(
-    r"output_contract|nsaid_keywords|contract|task_spec|\bkeywords?\b|\bnsaid list\b|\blisted\b|\b18\b"
-    r"|eighteen"
+    r"\b(?:output_contract|nsaid_keywords|contract|task_spec|brief|step[- ]12|"
+    r"(?:nsaid|keyword) list|nsaid keywords?|listed|specified|provided|18|eighteen)\b"
 )
-METADATA_UNWEIGHTED = re.compile(
-    r"\bun-?weighted\b|\bnon-?weighted\b|\bnot (?:survey[- ])?weighted\b"
-    r"|\b(?:no|not|without|ignor\w*|exclud\w*|omit\w*|none of)\b[^.;]{0,120}\bweights?\b"
-    r"|\bweights?\b[^.;]{0,120}\b(?:not (?:applied|used|included)|unused|ignored|omitted|excluded)\b"
+DESIGN_TERMS = r"\b(?:weights|psu|strata)\b"
+DESIGN_LIST = rf"{DESIGN_TERMS}(?:(?:[, /&]|\b(?:and|or|nor)\b)+{DESIGN_TERMS})*"
+DESIGN_EXCLUSION = re.compile(
+    rf"\b(?:no|without|neither|excluding|ignoring|omitting|did not use) (?:the )?{DESIGN_LIST}"
+    rf"|{DESIGN_LIST}[: =]+(?:(?:were|are|was|is) )?(?:also )?"
+    r"(?:none|unused|ignored|omitted|excluded|not (?:used|applied|included|incorporated))\b"
 )
+
+
+def _nsaid_rule_matches(note: str) -> bool:
+    prefix = "rxddrug keyword match:"
+    if note.startswith(prefix):
+        names = re.split(r"\s*[,;]\s*", note[len(prefix):].strip())
+        return sorted(names) == sorted(NSAID_KEYWORDS)
+
+    note = re.sub(r"\bnot (?:an? )?exact (?:name )?match(?:ing)?\b", "", note)
+    if re.search(r"\b(?:case[- ]sensitive|exact[- ](?:name|match\w*)|whole[- ](?:name|word)|"
+                 r"(?:no|not) (?:a |any )?(?:substrings?|case[- ]insensitive)|"
+                 r"(?:all|every|first) (?:medication )?(?:row|record)s? (?:must|only)|"
+                 r"subset of|only [0-9]+ of)\b", note):
+        return False
+    insensitive = re.search(r"\b(?:case[- ]insensitive(?:ly)?|ignor(?:e|ing) case|casefold|lowercase\w*)\b", note)
+    substring = re.search(r"\b(?:substrings?|contains?|containing)\b", note)
+    words = set(re.findall(r"[a-z]+", note))
+    named = words.intersection(NSAID_KEYWORDS)
+    if not insensitive or not substring:
+        return False
+    if len(named) == len(NSAID_KEYWORDS):
+        return True
+    examples = re.search(r"\betc\b|\be\.g\.|for example|such as|\.\.\.", note)
+    return bool(METADATA_NSAID_REFERENCE.search(note) and (not named or examples))
+
+
+def _survey_exclusions_match(note: str) -> bool:
+    if re.search(r"\bnot (?:un|non)[- ]?weighted\b", note):
+        return False
+    note = re.sub(r"\b(?:(?:un|non)[- ]?weighted|not (?:survey[- ])?weighted)\b", "no weights;", note)
+    note = re.sub(r"\b(?:(?:survey|sampling|sample) )?weights?\b(?: \(wtmec2yr\))?|\bwtmec2yr\b", "weights", note)
+    note = re.sub(r"\b(?:sdmvpsu|psus?|primary sampling units?)\b", "psu", note)
+    note = re.sub(r"\b(?:sdmvstra|stratum|stratification)\b", "strata", note)
+    note = re.sub(r"\b(?:survey )?design variables |[()]", "", note)
+    excluded = set()
+    for match in DESIGN_EXCLUSION.finditer(note):
+        excluded.update(re.findall(DESIGN_TERMS, match.group()))
+    remaining = DESIGN_EXCLUSION.sub("", note)
+    conflicting = re.search(rf"{DESIGN_TERMS}|\b(?:weighted|clustered|stratified)\b", remaining)
+    return excluded == {"weights", "psu", "strata"} and not conflicting
 
 
 @dataclass
@@ -236,17 +269,15 @@ def _numeric_match(candidate_raw: str | None, reference_raw: str | None, *, bool
 def _metadata_semantic_match(column: str, candidate_value: str | None) -> bool:
     if not isinstance(candidate_value, str):
         return False
-    lower = " ".join(candidate_value.lower().split())
+    lower = " ".join(candidate_value.lower().split()).rstrip(".")
     if column == "hpylori_variable":
-        return bool(METADATA_VARIABLE.search(lower))
+        return bool(METADATA_VARIABLE.search(lower)) and not re.search(r"\b(?:not|unused|instead|lbxcrp)\b", lower)
     if column == "hpylori_transform":
-        return bool(METADATA_TRANSFORM.search(re.sub(r"\s+", "", lower)))
+        return bool(METADATA_TRANSFORM.fullmatch(lower.replace(" ", "")))
     if column == "nsaid_rule":
-        return all(keyword in lower for keyword in NSAID_KEYWORDS) or bool(
-            METADATA_NSAID_REFERENCE.search(lower)
-        )
+        return _nsaid_rule_matches(lower)
     if column == "survey_weights_note":
-        return bool(METADATA_UNWEIGHTED.search(lower))
+        return _survey_exclusions_match(lower)
     return False
 
 
@@ -327,14 +358,18 @@ def _score_summary_numeric(
     total = 0
     matched = 0
     matched_prescribed = 0
+    computed_total = 0
     first_mismatch = None
     for analysis in SUMMARY_ANALYSES:
         cand_row = cand_by_label[analysis]
         ref_row = ref_by_label[analysis]
         for col in columns:
             total += 1
+            prescribed = col in PRESCRIBED_STAT_COLUMNS or ref_row[col].strip() == ""
+            if not prescribed:
+                computed_total += 1
             if _numeric_match(_cell(cand_row, col), ref_row[col]):
-                if col in PRESCRIBED_STAT_COLUMNS or ref_row[col].strip() == "":
+                if prescribed:
                     matched_prescribed += 1
                 else:
                     matched += 1
@@ -346,6 +381,10 @@ def _score_summary_numeric(
                     "reference": ref_row[col],
                 }
     details: dict[str, Any] = {"total": total, "matches": matched + matched_prescribed}
+    if columns == SUMMARY_STAT_COLUMNS:
+        details.update(computed_matches=matched, computed_total=computed_total,
+                       computed_fraction=matched / computed_total,
+                       prescribed_matches=matched_prescribed, prescribed_total=total - computed_total)
     if first_mismatch:
         details["first_mismatch"] = first_mismatch
     return matched, matched_prescribed, total, details
@@ -445,9 +484,10 @@ def score_output_bundle(
             cand_by_label, ref_sum_rows, SUMMARY_STAT_COLUMNS,
         )
         stats_score = (stats_matched + prescribed_matched * subset_fraction) / stats_total
-        stats_det["prescribed_matches"] = prescribed_matched
+        stats_det["computed_subtotal"] = WEIGHT_SUMMARY_STATS * stats_matched / stats_total
+        stats_det["computed_maximum"] = WEIGHT_SUMMARY_STATS * stats_det["computed_total"] / stats_total
     else:
-        stats_score, stats_det = 0.0, {"skipped": "labels_mismatch"}
+        stats_score, stats_det = 0.0, {"skipped": "labels_mismatch", "computed_subtotal": 0.0}
     stats_det["gate_score"] = stats_score
     gate_details["summary_stats"] = stats_det
 
@@ -472,7 +512,7 @@ def score_output_bundle(
     )
     final_score = round(min(1.0, max(0.0, weighted)), 6)
 
-    passed = final_score >= 1.0 - 1e-9
+    passed = all(gate["gate_score"] == 1.0 for gate in gate_details.values())
     if passed:
         reason = "exact_match_within_tolerance"
         hard_gate = None
@@ -480,6 +520,8 @@ def score_output_bundle(
         worst = min(gate_details, key=lambda k: gate_details[k].get("gate_score", 0))
         reason = f"partial_match (worst_gate={worst})"
         hard_gate = reason
+        if labels_ok:
+            reason += f"; computed statistics matched: {stats_matched}/{stats_det['computed_total']}"
 
     return ScoreResult(
         score=final_score,
