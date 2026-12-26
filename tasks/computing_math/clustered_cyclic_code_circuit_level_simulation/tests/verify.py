@@ -5,11 +5,12 @@ Reward 1 needs every one of:
   grid's rows and parameters, consistent rates, and failure counts that pass the per-row and
   combined Fisher tests against this verifier's 100,000-shot reference (assets/reference_counts.csv);
 - output/simulation_manifest.json is a JSON object whose sampling_seeds is a list of 60
-  distinct integers from 0 to 2**64 - 1 (as in v1.1, the seeds are not tied to the counts);
+  distinct integers from 0 to 2**64 - 1, with replayable sampler calls;
 - output/circuits/row_000.stim .. row_059.stim are each at most 2,000,000 bytes of UTF-8 and
   match their grid row's experiment (circuit_contract.compare: equal dimensions first, then
   the merged detector error distribution, target sets exact, probabilities within 1e-9 relative);
-- output/source/simulate.py is a file that is not blank.
+- all shots have syndrome-consistent corrections that account for the counts;
+- output/source/simulate.py reproduces selected observations and predictions.
 
 Only a regular file below real directories counts as a deliverable: a link, directory, FIFO
 or anything else at a deliverable's path, or a link among its directories under output/, is
@@ -23,12 +24,17 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import stat
+import sys
 from pathlib import Path
 
-from orbit_verify import write
+import stim
+
 from circuit_contract import compare, load_reference
 from score_logical_error_rates import load_trusted, score_table
+from shot_audit import InvalidEvidence, check_record, fault_model, spot_check
+from source_replay import run_replay
 
 OUTPUT = Path("/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output")
 ASSETS = Path("assets")
@@ -61,22 +67,24 @@ def read_regular(relative: str, limit: int = MAX_FILE_BYTES) -> tuple[bytes | No
         return handle.read(), None
 
 
-def check_manifest() -> str | None:
+def check_manifest() -> dict:
     data, problem = read_regular("simulation_manifest.json")
     if problem:
-        return problem
+        raise InvalidEvidence(problem)
     try:
         manifest = json.loads(data)
     except (ValueError, UnicodeDecodeError, RecursionError) as exc:
-        return f"simulation_manifest.json is not JSON: {type(exc).__name__}"
+        raise InvalidEvidence(f"simulation_manifest.json is not JSON: {type(exc).__name__}") from None
     seeds = manifest.get("sampling_seeds") if isinstance(manifest, dict) else None
     if not isinstance(seeds, list) or len(seeds) != ROWS:
-        return "simulation_manifest.json: sampling_seeds is not a list of 60 seeds"
+        raise InvalidEvidence("simulation_manifest.json: sampling_seeds is not a list of 60 seeds")
     if any(type(seed) is not int or not 0 <= seed < 2**64 for seed in seeds):
-        return "simulation_manifest.json: a seed is not an integer from 0 to 2**64 - 1"
+        raise InvalidEvidence("simulation_manifest.json: a seed is not an integer from 0 to 2**64 - 1")
     if len(set(seeds)) != ROWS:
-        return "simulation_manifest.json: the seeds are not distinct"
-    return None
+        raise InvalidEvidence("simulation_manifest.json: the seeds are not distinct")
+    if not isinstance(manifest.get("shot_records"), list) or len(manifest["shot_records"]) != ROWS:
+        raise InvalidEvidence("simulation_manifest.json: expected 60 shot_records")
+    return manifest
 
 
 def check_circuits(reference: list[dict]) -> dict[str, str]:
@@ -98,10 +106,69 @@ def check_source() -> str | None:
     data, problem = read_regular("source/simulate.py")
     if problem:
         return problem
-    return None if data.strip() else "source/simulate.py is blank"
+    if not data.strip():
+        return "source/simulate.py is blank"
+    try:
+        compile(data, "simulate.py", "exec")
+    except (SyntaxError, ValueError, OverflowError, RecursionError):
+        return "source/simulate.py does not compile"
+    return None
 
 
-def main() -> None:
+def audit(manifest, parameters, observations, diagnostics):
+    from decoder_circuit import decoder_circuit
+
+    sys.path.insert(0, str(OUTPUT.parent / "input"))
+    from fd_wrapper import FastBpOsd
+
+    rng = random.Random(str(manifest["sampling_seeds"]))
+    used = set()
+    candidates = {}
+    for index, (key, row) in enumerate(parameters.items()):
+        record = manifest["shot_records"][index]
+        data, problem = read_regular(f"corrections/row_{index:03}.bin")
+        if problem:
+            raise InvalidEvidence(problem)
+        circuit_bytes, problem = read_regular(f"circuits/row_{index:03}.stim", MAX_CIRCUIT_BYTES)
+        if problem:
+            raise InvalidEvidence(problem)
+        model = fault_model(decoder_circuit(row, float(key[1])))
+        try:
+            detectors, predicted, digest = check_record(
+                circuit_bytes.decode(), manifest.get("stim_backend"), record,
+                manifest["sampling_seeds"][index], used, row["num_shots"], observations[key], data, model,
+            )
+        except InvalidEvidence as exc:
+            raise InvalidEvidence(f"row {index:03}: {exc}") from exc
+        diagnostics["shots_checked"] += len(predicted)
+        positions, differences = spot_check(model, detectors, predicted, FastBpOsd)
+        diagnostics["decoder_shots_compared"] += len(positions)
+        diagnostics["decoder_prediction_differences"] += len(differences)
+        if differences:
+            diagnostics["decoder_differences_by_row"][f"{index:03}"] = len(differences)
+            diagnostics["decoder_first_difference_by_row"][f"{index:03}"] = differences[0]
+        group = (key[0], row["num_rounds"])
+        candidates.setdefault(group, []).append((index, positions, digest, predicted[positions].tobytes()))
+
+    requests, expected = [], []
+    for group_rows in candidates.values():
+        rng.shuffle(group_rows)
+        index, positions, digest, predictions = max(
+            group_rows, key=lambda item: diagnostics["decoder_differences_by_row"].get(f"{item[0]:03}", 0)
+        )
+        streams = [{name: stream[name] for name in ("seed", "batches")}
+                   for stream in manifest["shot_records"][index]["streams"]]
+        requests.append({"row": index, "streams": streams, "shots": positions,
+                         "stim_backend": manifest["stim_backend"]})
+        expected.append((index, digest, predictions))
+    diagnostics["source_replay_rows"] = [request["row"] for request in requests]
+    run_replay(OUTPUT, requests, expected)
+    diagnostics["source_rows_replayed"] = len(requests)
+
+
+def evaluate() -> dict:
+    if stim.__version__ != "1.15.0" or stim.Circuit.__module__ != "stim._stim_sse2":
+        raise RuntimeError("verifier needs the same Stim 1.15 SSE2 runtime as the solver")
     parameters, reference_counts = load_trusted(
         (ASSETS / "simulation_grid.csv").read_bytes(), (ASSETS / "reference_counts.csv").read_bytes()
     )
@@ -115,9 +182,10 @@ def main() -> None:
     else:
         table = score_table(table_bytes, parameters, reference_counts)
         reasons += table.reasons
-    manifest_problem = check_manifest()
-    if manifest_problem:
-        reasons.append(manifest_problem)
+    try:
+        manifest = check_manifest()
+    except InvalidEvidence as exc:
+        reasons.append(str(exc))
     circuit_problems = check_circuits(circuit_reference)
     if circuit_problems:
         first = next(iter(circuit_problems))
@@ -126,8 +194,19 @@ def main() -> None:
     if source_problem:
         reasons.append(source_problem)
 
+    diagnostics = {"shots_checked": 0, "decoder_shots_compared": 0, "decoder_prediction_differences": 0,
+                   "decoder_differences_by_row": {}, "decoder_first_difference_by_row": {},
+                   "source_replay_rows": [], "source_rows_replayed": 0}
+    if not reasons:
+        try:
+            audit(manifest, parameters, table.failures, diagnostics)
+        except InvalidEvidence as exc:
+            reasons.append(str(exc))
+
     result = {
         "reward": 0.0 if reasons else 1.0,
+        "table_passed": int(table is not None and table.passed),
+        **diagnostics,
         "reasons": reasons[:60],
         "circuits_matching": ROWS - len(circuit_problems),
         "circuit_problems": circuit_problems,
@@ -137,8 +216,10 @@ def main() -> None:
         result["row_p_values"] = table.row_p_values
     if table is not None and table.combined_p is not None:
         result["combined_p"] = table.combined_p
-    write(result)
+    return result
 
 
 if __name__ == "__main__":
-    main()
+    from orbit_verify import write
+
+    write(evaluate())
