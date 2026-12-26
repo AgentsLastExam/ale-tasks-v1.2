@@ -16,14 +16,74 @@ Required outputs:
 - `output/migrated_project/migrated_project.ardour`: self-contained editable
   project with all media and plugin state, which saves and reopens in Ardour.
 - `output/mixdown.wav`: the complete mix with original group/master processing.
-- `output/stems/<track_name>.wav`: one complete solo WAV per original track/channel.
+- `output/stems/<track_name>.wav`: one complete solo WAV per instrument channel.
 - `output/overview.png`: Ardour with tracks and plugin assignments visible.
 
 Audio must agree with native project playback and be finite, unclipped mono or
 stereo WAV at 44.1 kHz or higher, starting at time zero and retaining complete
-effect tails. Each stem taps its instrument route's audio output ports after
-Inserts/Strip and before downstream group/master processing. Keep the original
+effect tails. Trailing silence can be trimmed per file. Each stem taps its
+instrument route's audio output ports after Inserts/Strip and before downstream
+group/master processing. Keep the original
 routing and group/master effects in the project and full mix.
+
+Use these 21 exact basenames with `.wav` (commas are part of the names):
+
+    Bass Trombone
+    Bassoon,Contrabasoon
+    Cello
+    Choir
+    Clarinet, Bass Clarinet
+    Contrabass
+    Harp
+    Horns
+    Oboe, English Horn
+    Percussion High
+    Percussion Low
+    Percussion Mallets
+    Piano
+    Piccolo, Flute
+    Pizzicato
+    Trombones
+    Trumpets
+    Tuba
+    Viola
+    Violin 1
+    Violin 2
+
+The inventory and overview are required for full credit. Identify each installed
+LV2/LADSPA/VST plugin by name, ID/URI or LV2 bundle. Inventory sample libraries
+by filename; check both `/usr/share/sounds` and `/opt/musescore4`. Aliases of
+one file count once. Submit a legible screenshot of the
+loaded session showing tracks and plugin assignments, at least 200 by 150 pixels
+and no larger than 20 MiB.
+
+Prerequisites are preservation and native reopening, loaded instruments
+and effective original effect roles, audible group outputs, a complete mix
+matching playback, and at least one valid stem. Installed plugins and embedded
+Lua effects need not have selector tags. A single processor can replace several
+originals on a route when their functions are demonstrated. EQ with all bands
+disabled may be omitted.
+Keep working settings in the saved session, including non-dry reverb, active
+EQ bands where needed and dynamics that reduce gain at playback levels. A
+protective limiter that never engages is insufficient. Evaluation checks native
+playback and saved controls, and probes dynamics and unfamiliar effects on
+copies of the saved chains. It looks for a reverberant tail, frequency shaping
+or compression of loud music relative to a quieter copy, as appropriate.
+Rebalancing is allowed, but processed groups
+and the master must not simply pass through their inputs with fixed gain/pan.
+
+After prerequisites, delivery counts for 20% over all 21 channels. Similarity
+counts for 80% over the 20 with original recordings, comparing both export and
+native playback. Missing, silent or materially incomplete stems earn neither
+component. Choir is checked for activity at the vocal entrances and agreement
+with playback, not proprietary timbre. Whole-song activity and audible tails
+are checked separately from sampled similarity. Envelope agreement allows
+constant gain changes and render variability (mean distance up to 2 dB for
+the mix, 3 dB for stems); it does not require identical waveforms.
+Multiply earned audio credit by 0.90 + 0.05 × inventory + 0.05 × overview.
+Inventory is the mean of the fractions of installed plugins and distinct
+libraries named. Overview is 1 for a readable Ardour view meeting the above
+requirements and 0 otherwise. Neither item earns credit without musical work.
 
 The provisioned Linux runtime includes Ardour 6.9 (`ardour`, `luasession`,
 `ardour6-export` and `ardour6-lua` in `/usr/local/bin`), Xvfb and FFmpeg.
@@ -41,10 +101,20 @@ exports selected route outputs from a separate project copy. `delivery` has a
 name), `valid: true`, `reference_audio: {"audible": true}`, and `passages: []`.
 These labels select routes; no reference audio is required for this export.
 The helper writes WAVs under `evidence` and returns their paths in its receipts.
+`ARDOUR_BATCH_SIZE` controls how many routes share each pass (default 2).
+A larger positive value, up to 21 for the full set, can save repeated loading
+and playback time at the cost of more simultaneous outputs. A failed batch
+may fall back to separate passes.
 `native_batch.py`, `prepare_batch.lua` and `native_batch_export.cc` provide its
 Ardour export adapter. `build_batch_helper.py --headers <directory>
 --library-dir <directory> --output <new-library-path>` builds the adapter against
 local Ardour headers/libraries when needed; `--dev-prefix` is optional.
-`rebind.py <snapshot.ardour>` updates media search paths after relocating a project.
+On a relocated copy, stale search paths may resolve the old media or produce
+duplicate matches and silent playback. `rebind.py <snapshot.ardour>` updates
+existing audio/MIDI search options to the copy's interchange directories; it
+does not create missing options. Check that notes load from the copy and that
+the mix and route exports contain music at expected times. Successful exit,
+file size and a peak below clipping alone do not establish this.
 `audio_delivery.py` supplies audio metadata, explicit passage extraction and
-track-name normalization for the export helper.
+track-name normalization for the export helper. Its legacy reference checks
+are not the grading rules for channel coverage or export length.
