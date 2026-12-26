@@ -38,6 +38,16 @@ WEIGHTS = {
     "helm": 0.20, "config": 0.25, "terraform": 0.10, "cicd": 0.10, "report": 0.05,
     "live_pods": 0.12, "live_endpoints": 0.045, "live_app": 0.045, "live_hpa": 0.045, "live_netpol": 0.045,
 }
+APP_FAILURES = {
+    'rendered_items': 'The browser did not display the expected items.',
+    'nodeport_seed': 'The NodePort API did not return all seed items.',
+    'ingress_seed': 'The Ingress API did not return all seed items.',
+    'post': 'The frontend POST did not confirm the new item.',
+    'both_routes_list_post': 'The new item could not be read back through both routes.',
+    'sql_rows': 'PostgreSQL did not confirm the seed rows and new item.',
+    'bound_storage': 'The PostgreSQL data directory lacked the required bound claim.',
+    'survived_replacement': 'A new Ready DB pod and retained rows could not both be confirmed.',
+}
 
 
 def finish(components, gate, detail):
@@ -45,6 +55,19 @@ def finish(components, gate, detail):
     result = {"reward": min(1.0, max(0.0, round(reward, 6)))}
     result.update({name: float(components.get(name, 0.0)) for name in WEIGHTS})
     result["hard_gate"] = gate or ""
+    deployment = detail.get('live', {})
+    milestones = deployment.get('app', {}).get('milestones', {})
+    result['functional_migration'] = float(components.get('live_app', 0))
+    result['app_milestones_passed'] = sum(passed is True for passed in milestones.values())
+    result['app_milestones_assessed'] = sum(passed is not None for passed in milestones.values())
+    result['unrounded_reward'] = result['reward']
+    detail['snapshot_evidence'] = 'Self-reported capture content; fresh deployment measured separately.'
+    detail['application_status'] = ('passed' if components.get('live_app') else
+                                    'failed' if milestones else 'not assessed')
+    detail['application_failures'] = [APP_FAILURES[name] for name, passed in milestones.items() if passed is False]
+    detail['application_not_assessed'] = [name for name in APP_FAILURES if milestones.get(name) is None]
+    if not milestones:
+        detail['application_not_assessed_reason'] = gate or deployment.get('reason', 'Live checks not reached')
     # The evidence as plain JSON (tuples become lists, anything else its text).
     result["detail"] = json.loads(json.dumps(detail, default=str))
     write(result)
@@ -65,16 +88,22 @@ def main():
             return finish(components, f"hard_gate: helm template failed ({error[:300]})", detail)
         gate = chart.plaintext_gate(chart_dir, docs)
         if gate:
-            return finish(components, f"hard_gate: plaintext secret: {gate}", detail)
+            return finish(components, f"hard_gate: Secret encoding or plaintext: {gate}", detail)
 
         components["helm"], detail["helm"] = chart.completeness(docs)
         components["config"], detail["config"] = chart.configuration(docs)
+        detail['configuration_sources'] = chart.config_sources(docs)
         (work / "terraform").mkdir()
         components["terraform"], detail["terraform"] = terraform.score(OUTPUT, work / "terraform")
-        components["cicd"], detail["cicd"] = ci.score(OUTPUT / ".github" / "workflows" / "deploy.yml")
+        def render_deploy(namespace, overrides, release=chart.RELEASE):
+            with tempfile.TemporaryDirectory(dir=work) as directory:
+                rendered, manifests, _error = chart.render(chart_dir, Path(directory), namespace, overrides, release)
+                return manifests if rendered else []
+
+        components["cicd"], detail["cicd"] = ci.score(OUTPUT / ".github" / "workflows" / "deploy.yml", docs, render_deploy)
         components["report"], detail["report"] = report.score(OUTPUT / "verification")
 
-        (work / "live").mkdir()
+        (work / "live").mkdir(mode=0o700)
         items, detail["live"] = live.score(OUTPUT, docs, work / "live", STAGE)
         for name, value in items.items():
             components[f"live_{name}"] = value
