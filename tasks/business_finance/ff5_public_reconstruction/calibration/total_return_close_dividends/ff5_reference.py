@@ -7,8 +7,8 @@ accounting, shares outstanding); Yahoo Finance monthly bars through yfinance (ad
 split-adjusted closes, splits); FRED DGS1MO (one-month Treasury rate).
 
 Conventions (one honest reading of the method in the instruction; not the only valid one):
-- Universe: one security per CIK (its first ordinary ticker in the SEC file) on NYSE or Nasdaq,
-  an operating company incorporated in a US state (or with no state on file) that files 10-K
+- Universe: one security per CIK (its first ordinary ticker in the SEC file) on NYSE, NYSE American or Nasdaq,
+  an operating company incorporated in a US state or DC that files 10-K
   reports, excluding REITs (SIC 6798), blank checks (6770), commodity trusts (6221) and funds
   (6722, 6726). This is today's listing, so firms delisted since are missing.
 - Market equity: split-adjusted close times the latest dei:EntityCommonStockSharesOutstanding
@@ -21,7 +21,9 @@ Conventions (one honest reading of the method in the instruction; not the only v
 - Accounting for June of year t: the fiscal year whose balance-sheet date falls in calendar
   year t-1 (a 52/53-week year ending by January 7 counts as the year before), as first
   reported in a 10-K. BE = stockholders' equity (else equity including noncontrolling
-  interests less those interests, else assets less liabilities) less preferred stock.
+  interests less those interests, else assets less liabilities), plus one deferred liability
+  and any investment tax credit, less preferred stock. Prefer net, then noncurrent, then
+  gross liabilities. Use the combined tax-liability tag only as a fallback.
   OP = (operating income + depreciation and amortization - interest expense) / BE: Compustat's
   cost of goods sold excludes depreciation and its SG&A includes R&D, so revenue - COGS - SG&A
   is operating income before depreciation; firms without operating income use revenue - cost
@@ -29,13 +31,11 @@ Conventions (one honest reading of the method in the instruction; not the only v
 - Breakpoints from the NYSE-listed stocks; value weights are last month's market equity; the
   risk-free rate is the last DGS1MO yield of the month before / 12.
 
-Variants for calibration cases: "alternative" keeps foreign-incorporated companies, does not
-subtract preferred stock and takes the month's mean DGS1MO; "components" computes OP from
+Variants for calibration cases: "alternative" takes the month's mean DGS1MO; "components" computes OP from
 revenue - cost of revenue - SG&A - interest without R&D (its RMW falls outside the band); "items"
 computes it item by item as the instruction reads with Compustat's items: revenue - cost of
 goods sold (the XBRL tag without depreciation where a company uses it) - SG&A - R&D - interest;
-"deftax" adds balance-sheet deferred taxes (the gross deferred tax liability tag first, else the
-net one) and the investment tax credit to BE, as the instruction's definition reads; "dividends"
+"deftax" prefers the gross rather than net or noncurrent deferred tax tag; "dividends"
 computes each month's total return from the split-adjusted close and the dividends instead of
 the adjusted close: (close + dividends) / last month's close - 1.
 
@@ -91,8 +91,10 @@ NCI = ["MinorityInterest"]
 PREFERRED = ["PreferredStockValue", "PreferredStockValueOutstanding"]
 # balance-sheet deferred taxes, the gross liability first (the "deftax" variant), and the
 # investment tax credit
-DEFERRED_TAX = ["DeferredIncomeTaxLiabilities", "DeferredTaxLiabilities", "DeferredIncomeTaxLiabilitiesNet",
-                "DeferredTaxLiabilitiesNoncurrent", "DeferredIncomeTaxesAndOtherTaxLiabilitiesNoncurrent"]
+GROSS_TAX = ["DeferredIncomeTaxLiabilities", "DeferredTaxLiabilities"]
+NET_OR_NONCURRENT_TAX = ["DeferredIncomeTaxLiabilitiesNet", "DeferredTaxLiabilitiesNoncurrent"]
+OTHER_TAX = ["DeferredIncomeTaxesAndOtherTaxLiabilitiesNoncurrent"]
+DEFERRED_TAX = NET_OR_NONCURRENT_TAX + GROSS_TAX + OTHER_TAX
 TAX_CREDIT = ["AccumulatedDeferredInvestmentTaxCredit", "InvestmentTaxCredit"]
 INSTANTS = ["Assets", "Liabilities"] + EQUITY + EQUITY_NCI + NCI + PREFERRED + DEFERRED_TAX + TAX_CREDIT
 FLOWS = REVENUE + BANK_REVENUE + COGS + SGA + SGA_PARTS + RND + INTEREST + OPERATING_INCOME + DEPRECIATION
@@ -131,7 +133,7 @@ def universe(work: Path, variant: str = "reference") -> pd.DataFrame:
                                   work / "company_tickers_exchange.json", SEC_HEADERS).read_text())
     rows, seen = [], set()
     for cik, name, ticker, exchange in tickers["data"]:
-        if exchange not in ("NYSE", "Nasdaq") or not ticker or cik in seen:
+        if exchange not in ("NYSE", "NYSE American", "Nasdaq") or not ticker or cik in seen:
             continue
         if NON_COMMON.search(ticker) or (len(ticker) == 5 and ticker[-1] in "WURP" and exchange == "Nasdaq"):
             continue
@@ -151,7 +153,7 @@ def universe(work: Path, variant: str = "reference") -> pd.DataFrame:
             state = (info.get("stateOfIncorporation") or "").upper()
             if info.get("entityType") != "operating" or info.get("sic") in EXCLUDED_SIC:
                 continue
-            if state and state not in US_STATES and variant != "alternative":
+            if state not in US_STATES:
                 continue
             keep.append(row.cik)
     frame = frame[frame.cik.isin(keep)].reset_index(drop=True)
@@ -186,6 +188,9 @@ def _annual(entries, flow):
         elif item.get("fp") != "FY":
             continue
         filed = item.get("filed", "9999")
+        formation = int(end[:4]) + (0 if end[5:] <= "01-07" else 1)
+        if filed > f"{formation}-06-30":
+            continue
         if end not in best or filed < best[end][0]:
             best[end] = (filed, float(item["val"]))
     return {end: value for end, (filed, value) in best.items()}
@@ -250,10 +255,10 @@ def accounting(record: dict, variant: str) -> dict:
                 equity = assets - values["Liabilities"][end]
         be = None
         if equity is not None:
-            preferred = 0.0 if variant == "alternative" else (first(values, PREFERRED, end) or 0.0)
-            be = equity - preferred
-            if variant == "deftax":
-                be += (first(values, DEFERRED_TAX, end) or 0.0) + (first(values, TAX_CREDIT, end) or 0.0)
+            preferred = first(values, PREFERRED, end) or 0.0
+            tax_tags = GROSS_TAX + NET_OR_NONCURRENT_TAX + OTHER_TAX if variant == "deftax" else DEFERRED_TAX
+            deferred = first(values, tax_tags, end) or 0.0
+            be = equity + deferred + (first(values, TAX_CREDIT, end) or 0.0) - preferred
         revenue = first(values, REVENUE, end)
         if revenue is None and variant != "components":
             parts = [values.get(tag, {}).get(end) for tag in BANK_REVENUE]
@@ -269,11 +274,13 @@ def accounting(record: dict, variant: str) -> dict:
         interest = first(values, INTEREST, end)
         op = None
         operating = first(values, OPERATING_INCOME, end)
-        if variant not in ("components", "items") and operating is not None and revenue is not None and be and be > 0:
+        eligible = revenue is not None and be is not None and be > 0 and any(
+            expense is not None for expense in (cogs, sga, interest))
+        if eligible and variant not in ("components", "items") and operating is not None:
             # Compustat's cost of goods sold excludes depreciation and its SG&A includes R&D,
             # so revenue - COGS - SG&A is operating income before depreciation
             op = (operating + (first(values, DEPRECIATION, end) or 0) - (interest or 0)) / be
-        elif revenue is not None and be and be > 0 and any(v is not None for v in (cogs, sga, interest)):
+        elif eligible:
             op = (revenue - (cogs or 0) - (sga or 0) - (rnd or 0) - (interest or 0)) / be
         out[year] = {"be": be, "op": op, "assets": assets}
     return out
@@ -545,7 +552,7 @@ def main():
     returns = returns.assign(month=returns.month.astype(str))
     returns[["ticker", "month", "ret", "me_lag"]].to_csv(args.out / "monthly_returns.csv", index=False,
                                                           float_format="%.6g")
-    columns = ["ticker", "cik", "year", "me_june", "be", "op", "inv",
+    columns = ["ticker", "cik", "year", "me_june", "me_dec", "nyse", "be", "op", "inv",
                "size_group", "bm_group", "op_group", "inv_group"]
     table[columns].to_csv(args.out / "june_assignments.csv", index=False, float_format="%.6g")
     result.round(4).to_csv(args.out / "ff5_factors_monthly_2015_onward.csv")

@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Calibration case: the band's edge on a real reconstruction. The reference solution runs live (a
-# copy of ff5_reference.py); attenuate_rmw.py then measures OP with error the way public data
-# does, without touching the returns (they must match Yahoo Finance month by month): robust and
-# weak stocks of the same June and size group swap their op values and op_group labels, pair by
-# pair, until the recomputed RMW, regressed on the published one, has slope 0.51; the factor file
-# is rewritten from the changed table.
+# Synthetic band test, not an accounting positive. Swap OP values and labels within June,
+# size and NYSE status until RMW slope is near 0.51; recompute factors on unchanged returns.
 set -euo pipefail
 here=$(dirname "$0")
 out=/media/user/data/agenthle/business_finance/ff5_public_reconstruction/base/output
