@@ -21,6 +21,7 @@ conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container with a desktop, where v1.1 used a shared Windows VM: the manuscript in environment/assets, the reference table in tests/assets, the reference solution in solution/ and the calibration cases under calibration/. Nothing in the work is Windows-specific; v1.1's runs rendered the PDF, looked at the drawings, built molecules in RDKit and wrote a CSV, and none of them used the Microsoft Edge or Visual Studio Code shortcuts the Task advertised.",
   "Verification runs in a separate container with RDKit of its own and only the delivered CSV. v1.1 wrote its grader into C:\\Users\\User\\AppData\\Local\\Temp\\agenthle_eval\\... and ran it there, and Python puts a script's own directory first on sys.path: a csv.py or argparse.py planted beside it printed a perfect score, and an empty deliverable scored 1.0 (the third-party review's claim, reproduced). v1.1 runs wrote .py and .png files into that same Temp tree.",
   "Scorer: the potency is compared as a number, so the printed 45,000 and 15,540, a float round-trip and scientific notation all match; v1.1 compared the stored string and rejected every spelling but its own.",
+  "CSV handoff: the instruction and verifier require the three named columns without surplus fields on any nonempty record. Commas inside quoted values are not field separators. Reward remains the fraction of Table 2 compounds with both molecule and potency correct. The verifier also reports readable_structure_rows and distinct_structures for Table 2 IDs using nonempty molecule keys; these counts do not earn credit.",
   "Scorer: a Ligand_ID loses a trailing footnote letter (35a is compound 35, whose footnote marks a diastereomeric mixture) and an ID that matches no reference row loses that row alone; v1.1 required equal ID sets and scored the whole table 0 otherwise. Blank and duplicate IDs stay whole-file failures.",
   "Scorer: the CSV is decoded by its byte-order mark, so a UTF-16 or UTF-32 file is read instead of rejected, a header name may carry surrounding whitespace, and a record whose every cell is empty (a spreadsheet's trailing ',,' line, which v1.1 read as a blank ID and scored 0) is skipped; an error while comparing one row fails that row with its reason, where v1.1 let it discard every row already matched. The reward is clamped to [0, 1], and a fault inside the scorer raises instead of scoring 0.",
   "Instruction: Linux paths; the preinstalled software is named; the CSV's columns must be in the order given; the potency is stated to be compared as a number and the footnote letter to be ignored; 'Do not save extra files' becomes 'only output/submission.csv is graded', which is what v1.1 scored and what its successful runs did; 'Do not rely on web search or external answer sources' is dropped, since the machine has no network.",
@@ -76,7 +77,7 @@ expect = { reward = 1 }
 name = "bom-crlf"
 expect = { reward = 1 }
 
-# positive: the two four-digit potencies transcribed as Table 2 prints them, 45,000 and 15,540
+# positive: the two grouped potencies quoted as single CSV fields, 45,000 and 15,540
 # (v1.1: 15/17)
 [[calibration]]
 name = "potency-as-printed"
@@ -112,10 +113,10 @@ expect = { reward = 1 }
 name = "smiles-with-title"
 expect = { reward = 1 }
 
-# positive: two undeclared cells after the three columns (v1.1: 1)
+# negative: two undeclared cells after the three columns shift data on import (v1.1: 1)
 [[calibration]]
 name = "extra-unnamed-cells"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
 # positive: scratch renders and scripts left in output/ beside the CSV (v1.1: 1)
 [[calibration]]

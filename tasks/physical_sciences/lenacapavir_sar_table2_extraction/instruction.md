@@ -22,10 +22,12 @@ Use the provided manuscript PDF to extract every compound in **Table 2** and rec
 - The file must be a CSV
 - The columns must be exactly, in this order:
   `Ligand_ID,SMILES,EC50_MT4`
+- Write three fields per compound. Enclose any value containing a comma in double quotes. An incorrect header, extra fields in a compound row, or a blank or duplicate compound ID invalidates the file. Entirely empty records are ignored.
 - Include one row for every compound listed in Table 2
 - `Ligand_ID` is the compound number printed in the table; a footnote letter after the number is ignored
 - `SMILES` must describe the full molecule, not only the R1 fragment; any SMILES of the right molecule is accepted
 - `EC50_MT4` is the MT4 EC50 in nM as reported in the table, compared as a number
+- In a valid file, credit is the fraction of Table 2 compounds for which both the molecule and the potency match. A missing compound earns no credit but does not affect other compounds.
 - Only `output/submission.csv` is graded; scratch files may stay where you like
 
 ## Important Constraints
