@@ -70,7 +70,7 @@ RUN printf '%s\n' '[org/gnome/shell]' \
 # c4-standard-4.
 ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4
 
-# The v1.1 task directory, owned by the agent. assets/variant_1/ is v1.1's data release for
+# The v1.1 task directory. assets/variant_1/ is v1.1's data release for
 # input/ (v1.1's start_http_server.bat is left out, as is its encrypted reference archive);
 # assets/added/ the IRS files beside the source pages: the blank 2025 Form W-2 (IRS prior-year
 # copy) in place of v1.1's 2026 edition, the blank Form 1099-INT (Rev. January 2024), the file this
@@ -79,18 +79,19 @@ ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4
 # Table and the Tax Computation Worksheet; overrides/ the edited and added text files (the taxpayer's
 # narrative, the README, the W-2 page labelled 2025, the stylesheet without its Google Fonts
 # import, the family's 1099-INT page and its data, and software/start_http_server.sh). Directories
-# are 0755, files 0644 and the launcher 0755, and every entry carries one modification time
+# below the variant root are 0755, files 0644 and the launcher 0755, and every entry carries one modification time
 # (2026-10-27 00:00 UTC), so no rewritten or added input stands out by its timestamp.
 ARG BASE=/media/user/data/agenthle/business_finance/taxform_4_1/variant_1
-COPY --chown=user:user assets/variant_1/ ${BASE}/
-COPY --chown=user:user assets/added/ ${BASE}/
-COPY --chown=user:user overrides/ ${BASE}/
+COPY assets/variant_1/ ${BASE}/
+COPY assets/added/ ${BASE}/
+COPY overrides/ ${BASE}/
 RUN install -d -o user -g user ${BASE}/output \
     && find ${BASE} -type d -exec chmod 0755 {} + \
     && find ${BASE} -type f -exec chmod 0644 {} + \
     && chmod 0755 ${BASE}/software/start_http_server.sh \
-    && chown user:user /media/user/data/agenthle /media/user/data/agenthle/business_finance \
+    && chown root:root /media/user/data/agenthle /media/user/data/agenthle/business_finance \
         /media/user/data/agenthle/business_finance/taxform_4_1 \
+    && chown root:user ${BASE} && chmod 1775 ${BASE} \
     && find ${BASE} -exec touch -h -d @1793059200 {} +
 
 # Smoke test, as the agent with a scratch home: the staged files are exactly the expected set with

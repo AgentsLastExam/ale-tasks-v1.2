@@ -25,6 +25,8 @@ input/instruction.txt
 software/start_http_server.sh'
 [ "$(find . -type f -printf '%P\n' | LC_ALL=C sort)" = "$expected" ] || fail "unexpected files: $(find . -type f -printf '%P ')"
 [ -d output ] && [ -z "$(ls -A output)" ] || fail "output/ is not an empty directory"
+[ -w output ] && [ -w . ] && [ -k . ] && [ ! -O . ] || fail "incorrect working directory permissions"
+[ -z "$(find input software \( -writable -o -user user \) -print -quit)" ] || fail "staged sources are not read-only"
 [ "$(find . -printf '%T@\n' | sort -u | wc -l)" = 1 ] || fail "inputs carry more than one modification time"
 ! grep -rqi 'googleapis' input || fail "a page still loads web fonts"
 ! grep -q 2026 input/forms/formw2.html || fail "the W-2 page still says 2026"
