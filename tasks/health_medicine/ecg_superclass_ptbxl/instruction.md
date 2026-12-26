@@ -1,7 +1,7 @@
 You are a computational precision health researcher working on staged ECG waveform data on Linux. The machine has 4 CPUs, 15 GB of memory and 20 GB of disk, no GPU and no network. `OMP_NUM_THREADS` is 4; Python's `os.cpu_count()` reports the host's CPUs, so size worker pools by the 4.
 
 ## Variant
-`ptbxl_1386`: Single PTB-XL-derived diagnostic superclass benchmark slice with 1,386 anonymized ECG records, and a labelled PTB-XL training corpus from other patients.
+`ptbxl_1386`: Single PTB-XL-derived diagnostic superclass benchmark slice with 1,386 anonymized ECG records, and a labelled PTB-XL training corpus from other patients. The slice need not have the same case mix or label frequencies as the training corpus.
 
 ## Your Task
 Produce multilabel diagnostic superclass predictions for the staged WFDB ECG records.
@@ -22,20 +22,24 @@ A superclass is positive for a record when at least one of its diagnostic statem
 ## What You Must Do
 1. Read the staged ECG records from `/media/user/data/agenthle/health_medicine/ecg_superclass_ptbxl/ptbxl_1386/input/records`.
 2. Use `/media/user/data/agenthle/health_medicine/ecg_superclass_ptbxl/ptbxl_1386/input/record_ids.csv` as the exact required output row set.
-3. Train on the supplied labelled records any CPU-feasible multilabel workflow you judge appropriate, including signal interpretation, feature engineering, classical ML or neural networks.
+3. Base your predictions on the staged waveforms. Any CPU-feasible method is eligible, including rule-based signal interpretation or a fitted model. Training is optional. For any training or tuning that uses labels, use only the supplied labelled records. You may adapt your method using the unlabelled waveforms, but do not look up their labels.
 4. Write one CSV exactly to:
    `/media/user/data/agenthle/health_medicine/ecg_superclass_ptbxl/ptbxl_1386/output/predictions.csv`
 
 ## Output Requirements
-- The file must be named exactly `predictions.csv`
-- The columns must be exactly:
+- Deliver `predictions.csv` as a regular UTF-8 CSV file (at most 10,000,000 bytes).
+- Use exactly these columns in template order, without an index column:
   `ecg_id, NORM, MI, STTC, CD, HYP`
 - Include exactly the ECG IDs from `/media/user/data/agenthle/health_medicine/ecg_superclass_ptbxl/ptbxl_1386/input/record_ids.csv`, one row each, in any order
 - Every label value must be binary: `0` or `1`
 - Do not save extra files into `/media/user/data/agenthle/health_medicine/ecg_superclass_ptbxl/ptbxl_1386/output`
 
 ## Scoring
-Your predictions are scored by their macro F1, the mean of the five per-label F1 scores against the hidden labels: reward = clip((macro F1 − B) / (F_FULL − B), 0, 1). B is the macro F1 of predicting 1 for every label of every record. F_FULL = 0.77 is the macro F1 that the reference solution reaches, trained only on the supplied records on this machine in about half an hour, rounded down to two decimals.
+Only `predictions.csv` is collected for automatic scoring. All eligible methods use the same scale. No code, model, report or proof of fitting is required. The data-use and cleanup instructions still apply. A missing or invalid prediction table scores zero.
+
+Macro F1 is the mean of the five positive-class F1 scores against the hidden labels on this slice. Reward = clip((macro F1 − B) / (F_FULL − B), 0, 1). B is the macro F1 of predicting 1 for every label of every record, computed on the same slice without rounding. F_FULL = 0.77 is the reference solution's macro F1 rounded down to two decimals, from training on the supplied records on this machine in about half an hour.
+
+Orbit rounds the clipped reward to two decimals. Different predictions can therefore receive the same reward, especially near or above the full-credit target. Final verification records macro F1, per-label F1, predicted positive counts and the scaled improvement before clipping or rounding for comparison; these do not award additional points.
 
 ## Important Constraints
 - Treat this as a multilabel problem; labels are not guaranteed to be mutually exclusive
