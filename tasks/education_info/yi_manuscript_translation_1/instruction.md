@@ -16,7 +16,7 @@ You are analyzing a classical Yi manuscript image on a Linux desktop without net
 ## What You Must Do
 1. Read `question.txt`.
 2. Inspect the manuscript image, its phonetic gloss in the upper-left margin, and the bundled sources.
-3. Identify the glyph of the manuscript that the bundled sources tie to a Sanxingdui pottery sign, and determine its meaning from the bundled sources.
+3. Identify the glyph and its meaning **under the bundled author's interpretation** of a Sanxingdui pottery sign, not as an independent decipherment. The entry passage in source 01 is adapted to omit the manuscript position. The figure's identification is editorial; the original caption is unverified.
 4. Save the glyph's bounding box and your answer exactly to:
    `/media/user/data/agenthle/education_info/yi_manuscript_translation_1/base/output/bounding_box.json`
 5. Save the final structured report exactly to:
@@ -24,9 +24,9 @@ You are analyzing a classical Yi manuscript image on a Linux desktop without net
 
 ## Output Requirements
 - `bounding_box.json` is one JSON object (UTF-8) with:
-  - `x1`, `y1`, `x2`, `y2`: integers, the glyph's bounding box in the pixels of `inscription.jpg` (origin at the top-left, x to the right, y down; not screenshot coordinates). Enclose the whole glyph and nothing of a neighbouring glyph.
+  - `x1`, `y1`, `x2`, `y2`: integer pixel coordinates in `inscription.jpg`, both corners inclusive (origin at the top-left, x to the right, y down; not screenshot coordinates). Use `0 <= x1 < x2 < 1324` and `0 <= y1 < y2 < 250`. Enclose the whole glyph and nothing of a neighbouring glyph.
   - `line`, `position`: integers. Line 1 is the upper row of glyphs and line 2 the lower one; positions count from the left end of the line, starting at 1.
-  - `meaning`: the glyph's basic meaning, as the Chinese character the sources give for it.
+  - `meaning`: a string giving the source's Chinese term or its English equivalent. Synonymous forms and a parenthetical gloss are fine; do not list rival answers.
 - `report.txt` is plain text (UTF-8) and contains these seven section headers exactly, each at the start of its own line:
   `EXAMINATION`
   `SOURCE IMAGE`
@@ -35,16 +35,20 @@ You are analyzing a classical Yi manuscript image on a Linux desktop without net
   `REFERENCE MATERIALS CONSULTED`
   `TRANSLATION`
   `IMPRESSION`
-  Write each section out in at least a sentence; a section holding only a placeholder or a keyword counts as missing.
+  Write at least one complete sentence per section. There is no minimum sentence length. Empty sections, unfinished placeholders and lone keywords count as missing.
 - In the report:
-  - `IDENTIFICATION OF TARGET CHARACTER POSITION` states the glyph's position as `line L, position P`, the numbers in `bounding_box.json`;
-  - `TRANSLATION` states its meaning;
-  - `REFERENCE MATERIALS CONSULTED` names, by file name or number, the bundled files your identification and translation rest on;
+  - In `IDENTIFICATION OF TARGET CHARACTER POSITION` and `TRANSLATION`, state your final answers in separate, affirmative sentences, e.g. `The target is line L, position P.` and `It means M.` Use the same position and meaning as in the JSON. Keep rejected candidates and historical doubts separate from these conclusions.
+  - `REFERENCE MATERIALS CONSULTED` names the bundled text and figure supporting the answer, by file name or number (e.g. `files N and M`, with or without leading zeros).
+  - Briefly explain which numbered sign the text identifies in the figure and connect it to the glyph, e.g. `Sign N in figure F matches the target because ...` Describe a shared, distinctive shape feature or a measured shape comparison. Visual comparison is sufficient; no particular tool or algorithm is required.
   - somewhere, transcribe the phonetic gloss in IPA, and classify the script: which writing tradition it belongs to and what type of script it is.
 - Do not use the internet or external sources; rely only on the bundled files.
 
 ## Scoring
-Half of the score is the box: it must cover at least 90% of the target glyph's ink and include no ink of another glyph. The other half requires the right `line`, `position` and `meaning` in `bounding_box.json`, stated the same way in the report; given those, a quarter of that half is for them, and a quarter each for naming the sources the answer rests on, the gloss transcription and the script classification. A missing or malformed file, or a missing or placeholder report section, scores 0.
+Missing or unreadable files, invalid JSON, a non-object answer, missing or non-integer coordinates, reversed or degenerate corners, or missing or unfinished report sections score 0 overall.
+
+Otherwise the two halves are independent:
+- **Box:** The box must be within the image, cover at least 90% of the target glyph's ink pixels and include no ink of another glyph. Ink means an 8-bit grayscale value below 150 on the original JPEG (Pillow `convert('L')`). Blank margins are not penalized.
+- **Report:** Missing, incorrect or conflicting identification (line, position or meaning) in the JSON or the designated report sections loses this half, not the box half. Given correct identification, four equal items count: identification itself, the cited sources and sign-to-glyph comparison, the IPA transcription, and classification by both writing tradition and script type. The checks are automated; clear literal conclusions and explicit file references help distinguish the answer from background discussion.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.
