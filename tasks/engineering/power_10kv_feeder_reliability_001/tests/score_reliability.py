@@ -1,10 +1,11 @@
 """Score reliability_indices.json against the reference (v1.1's scripts/verify_reliability_indices.py, revised).
 
 Scoring is v1.1's: every top-level scalar and every cell of the three section tables is one leaf
-(1577 for this feeder) and the score is the share of correct leaves. Table rows are matched to
+(1577 for this feeder) and the raw score is the share of correct leaves. Table rows are matched to
 reference rows one to one by a maximum-weight assignment over their correct leaves; rows beyond the
 reference's count add their fields to the denominator. data_quality and missing_exposure_terms form
-a gate that adds no leaves: when it fails the score is 0.
+a gate that adds no leaves: when it fails the score is 0. Partial credit is capped at 0.99 so
+that Orbit's two-decimal reward is 1.00 only when the gate passes and all leaves match.
 
 What changed from v1.1:
 - Tolerances. Counts (N_T, perm_users, users, affected_users, device_count, missing_length_count)
@@ -92,10 +93,12 @@ def _same_text(agent_value: Any, ref_value: Any) -> bool:
 
 
 def _same_number(agent_value: Any, ref_value: Any, *, field: str, rel_tol: float = REL_TOL) -> bool:
+    if type(agent_value) not in (int, float):
+        return False
     try:
         agent_num = float(agent_value)
         ref_num = float(ref_value)
-    except Exception:  # not a number, or an integer past the float range
+    except OverflowError:
         return False
     if field in COUNT_FIELDS:
         return agent_num == ref_num
@@ -209,17 +212,17 @@ def _max_weight_assignment(weights: list[list[int]]) -> list[tuple[int, int]]:
 
 def _score_table(
     agent_rows: Any, ref_rows: list[dict], table: str, sections: dict[str, str], issues: list[str]
-) -> tuple[int, int]:
-    """Return (correct, total) leaf counts for one table."""
+) -> tuple[int, int, int]:
+    """Return correct leaves, total leaves and fully matched rows in the assignment."""
     total = sum(len(ref_row) for ref_row in ref_rows)
     if not isinstance(agent_rows, list):
         issues.append(f"{table}: expected list")
-        return 0, total
+        return 0, total, 0
     fields_per_row = len(ref_rows[0]) if ref_rows else 0
     total += max(0, len(agent_rows) - len(ref_rows)) * fields_per_row
     if len(agent_rows) > MAX_ROWS:
         issues.append(f"{table}: {len(agent_rows)} rows, more than {MAX_ROWS}; not scored")
-        return 0, total
+        return 0, total, 0
 
     weights = [[_row_match_score(agent_row, ref_row, sections) for agent_row in agent_rows]
                for ref_row in ref_rows]
@@ -258,7 +261,8 @@ def _score_table(
         if agent_index not in matched_agent:
             label = _label(agent_row.get("name", agent_index)) if isinstance(agent_row, dict) else agent_index
             issues.append(f"{table}[agent={label}]: extra row not in reference")
-    return correct, total
+    full_rows = sum(weights[ref_index][agent_index] == fields_per_row for ref_index, agent_index in pairs)
+    return correct, total, full_rows
 
 
 def _nonnegative_number(value: Any) -> bool:
@@ -395,31 +399,44 @@ def score_submission(agent: dict, ref: dict) -> dict[str, Any]:
     gate_issues = _scientific_contract_issues(agent, ref)
     issues = list(gate_issues)
     sections = section_names(agent)
+    table_matches = {}
+    missed_scalars = []
     correct = 0
     total = 0
     for key, ref_val in ref.items():
         if key in SCIENTIFIC_FIELDS:
             continue
         if key in TABLE_NAMES:
-            matched, leaves = _score_table(agent.get(key), ref_val, key, sections, issues)
+            rows = agent.get(key)
+            matched, leaves, full_rows = _score_table(rows, ref_val, key, sections, issues)
+            table_matches[key] = {
+                "correct_leaves": matched,
+                "total_leaves": leaves,
+                "fully_matched_rows": full_rows,
+                "required_rows": len(ref_val),
+                "submitted_rows": len(rows) if isinstance(rows, list) else 0,
+            }
             correct += matched
             total += leaves
         else:
             total += 1
-            if key not in agent:
-                issues.append(f"{key}: missing")
-            elif _check_leaf(agent[key], ref_val, key):
+            if key in agent and _check_leaf(agent[key], ref_val, key):
                 correct += 1
             else:
-                issues.append(f"{key}: mismatch")
+                missed_scalars.append(key)
+                issues.append(f"{key}: {'mismatch' if key in agent else 'missing'}")
     leaf_score = correct / total if total > 0 else 0.0
     gate_passed = not gate_issues
+    score = min(leaf_score, 0.99) if correct < total else leaf_score
     return {
-        "score": leaf_score if gate_passed else 0.0,
+        "score": score if gate_passed else 0.0,
         "gate_passed": gate_passed,
         "leaf_score": leaf_score,
         "correct_leaves": correct,
         "total_leaves": total,
+        "missed_scalars": missed_scalars,
+        "table_matches": table_matches,
+        "gate_issue_count": len(gate_issues),
         "gate_issues": gate_issues[:20],
         "issues": issues[:40],
         "issue_count": len(issues),

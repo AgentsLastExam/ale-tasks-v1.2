@@ -147,8 +147,9 @@ outage model above. Device-fault contributions have no line-length dependence.
 No assumed length or expression-string fields are requested.
 
 Object-key and row order are immaterial. IDs and semantic rows are unique.
-Integral JSON numbers are accepted for counts. Strings may have surrounding
-whitespace. Boolean, NaN and infinity are not numerical measurements.
+Use finite JSON numbers for measurements, coefficients, indices and counts,
+not quoted numbers or booleans. Counts must be integral; `1.0` and `1` are
+equivalent. Text fields may have surrounding whitespace.
 
 
 ## What You Must Do
@@ -162,6 +163,14 @@ whitespace. Boolean, NaN and infinity are not numerical measurements.
   `feeder, N_T, SAIFI_F, SAIDI_F_h, SAIDI_F_min, SAIFI_D, SAIDI_D_h, SAIDI_D_min, SAIFI_S, SAIDI_S_h, SAIDI_S_min, SAIFI, SAIDI_h, SAIDI_min, CAIDI_h, CAIDI_min, ASAI, fault_rows, device_fault_rows, scheduled_rows, data_quality, missing_exposure_terms`
 - Keep the section tables in the JSON output.
 - Report non-integer values unrounded or with at least 6 significant digits.
+
+## Evaluation
+The `data_quality` and `missing_exposure_terms` checks must pass for any credit.
+The remaining required scalars and table cells count equally. Rows are matched
+one to one within each table; missing and extra rows count against the score.
+Full credit requires every comparison to pass, including the combined indices
+and the section assignments. Partial credit is capped at 0.99 before rounding
+to two decimal places; it is not a measure of the accuracy of the indices alone.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.
