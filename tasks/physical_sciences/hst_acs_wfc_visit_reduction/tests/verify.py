@@ -22,16 +22,13 @@ does a run after which a process of another account is found: only the run can h
 Then this process (root) reads each visit's five products under generated_output/<visit>/ (or,
 as v1.1 accepted, generated_output/outputs/<visit>/), never following a link and only regular
 files of at most MAX_FILE_BYTES each, and scores them with score_outputs.py against the
-references in assets/reference/ (rebuilt from the generator's truth). Nothing the script prints
-counts. The reward is the mean over the three visits of each visit's points divided by 106.
+references in assets/reference/ (rebuilt from the generator's truth). A second isolated call
+on a direct visit path qualifies part of the related science items. Nothing the script prints
+counts. The reward is the mean over the three original visits of each visit's points divided by 106.
 
-Root never touches by path anything the account could have replaced: everything root writes,
-chowns or chmods (the task directory and the restored output/ tree, never following links;
-/tmp/agenthle_eval/..., which must not exist beforehand; the new $HOME) happens before the
-account's first process starts, nothing is imported after it (the launcher imports isolation.py
-from this root-only stage directory), and after every account process is dead the only actions
-are lstat checks and O_NOFOLLOW reads under generated_output/ and the result write into the
-root-only /logs/verifier.
+Both input and output roots are created before launch. The second output directory stays
+root-only under a root-owned parent until the first call has finished and its files have
+been scored. Both calls use the same isolation, cleanup and bounded regular-file reader.
 
 A failure of the isolation, of this script or of the reference data is a verifier error, never
 a 0.
@@ -52,6 +49,7 @@ from pathlib import Path
 from orbit_verify import write
 
 import isolation
+import control
 import score_outputs as S
 
 BASE = Path("/media/user/data/agenthle/physical_sciences/hst_acs_wfc_visit_reduction/base")
@@ -59,11 +57,14 @@ OUTPUT = BASE / "output"
 RUN = Path("/tmp/agenthle_eval/hst_acs_wfc_visit_reduction/candidate_run")
 INPUT = RUN / "combined_input"
 GENERATED = RUN / "generated_output"
+DIRECT = RUN / control.NAME
+DIRECT_OUTPUT = RUN / "direct_output"
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE / "assets"
 VISITS = ("acs_visit_f606w_lockman", "acs_visit_f475w_egs", "acs_visit_f814w_cosmos")
 COMMAND = f"cd '{OUTPUT}' && python reduce_visit.py --input '{INPUT}' --output '{GENERATED}'"
 RUN_LIMIT_S = 1800.0
+DIRECT_LIMIT_S = 660.0
 MAX_FILE_BYTES = 16 * 1024 * 1024
 
 
@@ -126,26 +127,28 @@ def _prepare(account) -> Path | None:
     INPUT.mkdir(parents=True)
     for visit in VISITS:
         shutil.copytree(ASSETS / "visits" / visit, INPUT / visit, copy_function=shutil.copyfile)
+    control.stage(DIRECT)
     for directory, names, files in os.walk(RUN.parent.parent):
         os.chmod(directory, 0o755)
         for name in files:
             os.chmod(os.path.join(directory, name), 0o644)
     GENERATED.mkdir()
     os.chown(GENERATED, account.pw_uid, account.pw_gid)
+    DIRECT_OUTPUT.mkdir(mode=0o700)
     home = Path(tempfile.mkdtemp(prefix="reducer-home-", dir="/tmp"))
     os.chown(home, account.pw_uid, account.pw_gid)
     home.chmod(0o700)
     return home
 
 
-def visit_files(visit: str) -> tuple[dict[str, bytes | None], dict[str, str]]:
+def visit_files(visit: str, root: Path = GENERATED) -> tuple[dict[str, bytes | None], dict[str, str]]:
     """Read one visit's products. Every path component under generated_output/ is checked with
     lstat before it is used (a link is never followed, not even for a stat), files are opened
     O_NOFOLLOW | O_NONBLOCK and read only when fstat says regular and the size is within
     MAX_FILE_BYTES (isolation.read_regular): a planted link, directory or FIFO fails that file."""
-    root, rel = GENERATED, (visit,)
-    if (not _is(GENERATED / visit, stat.S_ISDIR) and _is(GENERATED / "outputs", stat.S_ISDIR)
-            and _is(GENERATED / "outputs" / visit, stat.S_ISDIR)):
+    rel = (visit,)
+    if (not _is(root / visit, stat.S_ISDIR) and _is(root / "outputs", stat.S_ISDIR)
+            and _is(root / "outputs" / visit, stat.S_ISDIR)):
         rel = ("outputs", visit)  # v1.1 also accepted <output>/outputs/<visit>/
     files, problems = {}, {}
     for name in S.REQUIRED_VISIT_FILES:
@@ -182,9 +185,23 @@ def main() -> None:
     for visit, ref in refs.items():
         files, problems[visit] = visit_files(visit)
         visits[visit] = S.score_visit(files, ref)
+    os.chown(DIRECT_OUTPUT, account.pw_uid, account.pw_gid)
+    command = f"cd '{OUTPUT}' && python reduce_visit.py --input '{DIRECT}' --output '{DIRECT_OUTPUT}'"
+    direct = isolation.run(OUTPUT, command, home, DIRECT_LIMIT_S, HERE)
+    if direct.foreign_after:
+        write({"reward": 0.0, "reason": "other accounts appeared during the direct invocation", **report})
+        return
+    files, direct_problems = visit_files(control.NAME, DIRECT_OUTPUT)
+    checks, details = control.assess(files if direct.exit_code == 0 and not direct.timed_out else {})
+    report['single_visit'] = dict(checks=checks, measurements=details, file_problems=direct_problems,
+                                  seconds=direct.seconds, timed_out=direct.timed_out, exit_code=direct.exit_code)
+    report['before_control'] = S.reward(visits)
+    for score in visits.values():
+        control.qualify(score, checks)
     reward = S.reward(visits)
     write(finite({
         "reward": reward,
+        "unrounded_reward": reward,
         "visit_points": {v: round(s.points, 4) for v, s in visits.items()},
         "visits": {v: {"items": s.items, "notes": s.notes, "file_problems": problems[v]} for v, s in visits.items()},
         **report,

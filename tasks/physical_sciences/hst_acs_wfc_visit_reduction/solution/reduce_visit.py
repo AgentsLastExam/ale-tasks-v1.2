@@ -279,7 +279,7 @@ def reduce_visit(root: Path, out_root: Path):
         f"- calacs-style calibration: (raw / flat - bias) / exptime - dark, bias {bias} e-, dark {dark} e-/s, flat `{ctx['flat_model']}`; "
         f"DQ bits tested bitwise, {cr} cosmic ray pixels (4096) and {hot} hot pixels (16) masked across {len(exps)} exposures.\n"
         f"- AstroDrizzle-style alignment and coaddition: each exposure registered to the Gaia-like anchors; convention "
-        f"x_mosaic = x_detector - dx_pix, y_mosaic = y_detector - dy_pix; square drops, pixfrac {PIXFRAC}, scale {v.scale} arcsec/pix.\n"
+        f"x_mosaic = x_detector - dx_pix, y_mosaic = y_detector - dy_pix; square drops with exposure-time weights, pixfrac {PIXFRAC}, scale {v.scale} arcsec/pix.\n"
         f"- Astrometric RMS against the {len(near)} anchors matched in the catalog: {rms_all:.4f} pix.\n"
         f"- Photometry: {len(cat)} sources, r = {RADIUS} px circular apertures after subtracting the sky and fitted neighbours, AB zeropoint {zp}.\n")
 
