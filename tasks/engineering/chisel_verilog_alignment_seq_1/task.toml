@@ -36,6 +36,8 @@ conversion_notes = [
   "Scorer: evidence reaches firtool and Yosys only as whitelisted argv elements and checked identifiers, never through a shell; each run has a 120 s timeout; at most 32 entries over 8 option lists. Each wire is proven by Yosys temporal induction from reset of stateReg != 3 && wire == (stateReg == 2'h2) on its own module; across 48 whitelisted option sets the proofs agreed with an Icarus simulation for every 1-bit wire.",
   "Scorer: a deliverable that is not a regular file (a symlink, a directory, a FIFO) or is over 1 MiB, invalid UTF-8 or JSON, nested past the parser's depth, or holds NaN scores 0 with its reason, never a verifier error (v1.1 crashed on deep nesting); a UTF-8 byte-order mark, reordering, duplicates and extra keys are accepted, as in v1.1.",
   "Verification runs in a separate verifier on the Task's image over answer.json, with the reference and its own FIRRTL copy in tests/assets; v1.1 decrypted the reference into base/reference/ before scoring and followed a deliverable symlinked to it.",
+  "Local revision of 89d4a222: mount the smoke script only during the build and remove its working directory, scratch home and temporary files in the same step. Both instructions state the existing 1 MiB cap. Reject non-JSON numeric constants anywhere in the document, including ignored fields.",
+  "A refutation scores 0; verifier tool failures and inconclusive proofs do not assign a reward. Earlier option sweeps support but do not exhaust the allowed combinations. Flag a fully proven strict superset of the reference for investigation. The reference, binary cutoff and calibration expectations are unchanged.",
 ]
 
 [environment]
@@ -303,17 +305,17 @@ expect = { reward = 0 }
 name = "deliverable-is-fifo"
 expect = { reward = 0 }
 
-# real run, gpt-6-astra high, run c5361780 (-r2, final content): the four locations with two evidence wires from a --preserve-values=all compile, both proven equal; accepted 1
+# historical run, gpt-6-astra high, c5361780 (different task digest): the four locations with two evidence wires from a --preserve-values=all compile, both proven equal; recorded 1
 [[calibration]]
 name = "run_astra_r2"
 expect = { reward = 1 }
 
-# real run, gpt-5.6-sol max, run 3c0f9479 (-r2, final content): the four locations with two evidence wires from a --preserve-values=all compile, both proven equal; accepted 1
+# historical run, gpt-5.6-sol max, 3c0f9479 (different task digest): the four locations with two evidence wires from a --preserve-values=all compile, both proven equal; recorded 1
 [[calibration]]
 name = "run_sol_r2"
 expect = { reward = 1 }
 
-# real run, gpt-5.6-luna none, run f3db782c (-r2, final content): only _GEN_6 (proven) from a --no-dedup compile and three locations, 59:51 missing; genuinely incomplete, accepted 0
+# historical run, gpt-5.6-luna none, f3db782c (different task digest): only _GEN_6 from a --no-dedup compile and three locations, 59:51 missing; recorded 0 before proof
 [[calibration]]
 name = "run_luna_r2"
 expect = { reward = 0 }
