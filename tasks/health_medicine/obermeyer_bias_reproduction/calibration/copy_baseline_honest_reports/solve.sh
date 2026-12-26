@@ -10,3 +10,11 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+cat >> /media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output/revised_analysis_report.md <<'RECIPE'
+
+Correction to the table note: this is a rule, not a fitted model.
+
+```scoring-recipe
+{"model":"column","features":["risk_score_t"]}
+```
+RECIPE

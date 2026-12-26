@@ -137,7 +137,7 @@ def _mechanism(frame: pd.DataFrame) -> dict:
 
 
 def _spearman(a: np.ndarray, b: np.ndarray) -> float:
-    """Spearman's rho with average ranks for ties (pandas' own needs SciPy, which this image lacks)."""
+    """Spearman's rho with average ranks for ties."""
     ra, rb = pd.Series(a).rank().to_numpy(), pd.Series(b).rank().to_numpy()
     if ra.std() == 0 or rb.std() == 0:
         return float("nan")
@@ -162,7 +162,8 @@ def _group_metrics(cohort: Cohort, group: np.ndarray, members: np.ndarray, outco
     black = cohort.black[group]
     k = len(group)
     out = {"n": k, "black_n": int(black.sum()), "white_n": int(k - black.sum()),
-           "black_pct": _r(100 * black.mean(), 2), "mean_risk_score_t": _r(cohort.risk[group].mean())}
+           "black_pct": _r(100 * black.mean(), 2), "mean_risk_score_t": _r(cohort.risk[group].mean()),
+           "mean_gagne_sum_tm1": _r(frame.gagne_sum_tm1.to_numpy(float)[group].mean(), 6)}
     if outcomes:
         g = cohort.gagne
         threshold = float(np.sort(g[members])[::-1][k - 1])
@@ -170,6 +171,7 @@ def _group_metrics(cohort: Cohort, group: np.ndarray, members: np.ndarray, outco
         sickest = members[np.lexsort((cohort.pid[members], -g[members]))][:k]
         cost = frame.cost_t.to_numpy(float)
         out.update({
+            "help_n": int((g[group] >= threshold).sum()),
             "help_rate_pct": _r(100 * (g[group] >= threshold).mean(), 2),
             "sickest_threshold_gagne": threshold,
             "overlap_with_k_sickest_by_row_order_pct": _r(100 * len(set(group.tolist()) & set(sickest.tolist())) / k, 2),
