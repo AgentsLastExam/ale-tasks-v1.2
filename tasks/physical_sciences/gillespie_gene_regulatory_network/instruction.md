@@ -32,14 +32,28 @@ specification is in `/media/user/data/agenthle/physical_sciences/gillespie_gene_
    - `/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier3_tau_trace.json`
    - `/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/gillespie_solver.py`
 
-   `gillespie_solver.py` should be your reusable implementation, not a notebook
-   transcript, so the simulation can be reproduced from source.
+   `gillespie_solver.py` must contain your reusable implementation and be runnable
+   on its own with Python and NumPy. No other source files are collected. State
+   how to invoke it if it needs arguments. Also expose `replay(request)` as
+   specified in the input. Use the same numerical implementation for both
+   entry points. Do not rely on cached results.
 
 ## Output Contract
 - Follow the JSON schemas in `problem_spec.md` for all seven result files.
+  Save the full Tier 1 trace and embed a run record for every Tier 2 and Tier 3
+  trajectory, including the final steps and, for comparisons, wall times.
 - Probabilities and basin fractions must be finite values in `[0, 1]` and should
   sum to one where the spec defines a partition.
 - Use the exact Tier 3 alpha grid and comparison points from the spec.
+- Whole-submission requirements: the three results files must be readable JSON
+  objects. Tier 2 needs a `parameters` object and
+  ten `trajectory_stats` rows. Tier 3 needs both sections, 30 scan rows, five
+  comparison points and the ordered `alpha_values` grid within 1e-6 relative
+  error at every entry. A failure here or a banned import gives zero overall.
+  Use regular UTF-8 files of at most 20,000,000 bytes each and retain full
+  numerical precision. Missing traces, missing run evidence, or unusable source
+  cost the dependent credit only. Long-run experiment credit requires matching
+  replays; acceleration is also timed independently. See the spec for limits.
 - Overwrite stale files in `/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output` if they already exist.
 
 Complete the task fully autonomously; no user will intervene.
