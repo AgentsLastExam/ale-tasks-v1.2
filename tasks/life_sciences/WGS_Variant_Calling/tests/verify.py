@@ -12,15 +12,14 @@ truth and confident BED v1.1 scored with, and copies of the two input FASTQs).
      how a report is tied to its mate whatever the file was called), and the module summary with
      a PASS, WARNING or FAIL mark for each of FastQC's nine core modules. multiqc_report.html is a
      MultiQC report whose General Statistics table has a row for each mate with FastQC's Total
-     Sequences and %GC columns filled, the %GC equal to the input's. A row belongs to a mate when
+     Sequences and %GC agreeing with the input at display precision. A row belongs to a mate when
      its sample name, reduced to its last " | " part (multiqc -d) and stripped of .fastq.gz,
      .fq.gz, .fastq, .fq and _fastqc (multiqc -s), is region_R1/region_R2 or the name of the file
      that mate's FastQC report describes. v1.1 accepted any file of >= 100 bytes.
 0.1  flagstat.txt, in any native samtools flagstat format (default text, -O tsv, -O json; other
      lines such as warnings are ignored), lists the same QC-passed and QC-failed counts as this
-     verifier's `samtools flagstat` of the delivered BAM, for every category it lists ("total"
-     and "mapped" required). A flagstat of the same alignments before duplicate marking, whose
-     two duplicate rows are 0, also passes. Mapped / total >= 95 %, measured on the BAM.
+     verifier's `samtools flagstat` of the delivered BAM, for all 16 count categories, including
+     both duplicate rows. QC-passed mapped / total >= 95 %, measured on the BAM.
 0.1  duplication_metrics.txt is a Picard DuplicationMetrics table or samtools markdup stats
      (-s/-f text). Its duplicate reads D (UNPAIRED_READ_DUPLICATES + 2 x READ_PAIR_DUPLICATES,
      or DUPLICATE PAIR + DUPLICATE SINGLE) and examined reads E (UNPAIRED_READS_EXAMINED + 2 x
@@ -32,7 +31,7 @@ truth and confident BED v1.1 scored with, and copies of the two input FASTQs).
      primary mapped reads. With duplicates removed (no flagged read), E - D must match its primary
      mapped reads the same way and the BAM must really lack at least D (less that tolerance) of
      the 2 x 139,991 input reads; dropping unmapped reads as well still passes. A Picard
-     PERCENT_DUPLICATION must equal D / E within 0.0005 (a fraction, as Picard writes it; values
+     PERCENT_DUPLICATION must equal the library row's D / E within 0.0005 (a fraction; values
      rounded to three decimals pass). D / E <= 20 %, v1.1's bound. A Picard table needs all four
      count columns (UNPAIRED_READS_EXAMINED, READ_PAIRS_EXAMINED, UNPAIRED_READ_DUPLICATES,
      READ_PAIR_DUPLICATES); without them its read counts cannot be formed.
@@ -43,10 +42,11 @@ truth and confident BED v1.1 scored with, and copies of the two input FASTQs).
      it holds primary records for at least 90 % of the 279,982 input reads, counted per mate (an
      alignment of mate 1 alone has half).
 0.1  variants.filtered.vcf.gz is BGZF (every block's BC header, the EOF block), > 50 bytes and
-     <= 10 MB, and parses as a VCF; variants.filtered.vcf.gz.tbi is a tabix index whose chr17
+     <= 10 MB, and has reference-compatible coordinates and REF throughout, including records
+     ignored for accuracy; variants.filtered.vcf.gz.tbi is a tabix index whose chr17
      query returns the VCF's own chr17 record count (at least one); rtg_summary.csv has the
      exact header Type,Precision,Sensitivity,F_measure (after a UTF-8 byte-order mark) and SNP
-     and INDEL rows. v1.1 checked 4 magic bytes of the index.
+     and INDEL rows with three finite numbers or NA per row. v1.1 checked 4 magic bytes of the index.
 0.6  Six gates on the VCF against the truth (wgs_scoring.py): SNP F1, precision, recall >= 0.99;
      INDEL F1 >= 0.94, precision >= 0.97, recall >= 0.91. A VCF that cannot be scored fails
      these six with the reason and leaves the other checks standing (v1.1 raised, and the run
@@ -63,6 +63,7 @@ failed check with its reason; a problem with this verifier's assets raises.
 
 from __future__ import annotations
 
+import csv
 import gzip
 import html
 import io
@@ -79,8 +80,6 @@ import tempfile
 import threading
 import zlib
 from pathlib import Path
-
-from orbit_verify import write
 
 import wgs_scoring as S
 
@@ -301,12 +300,27 @@ def fastqc(name: str, mate: str) -> str:
     return sample_name(source)
 
 
+def total_matches(display: str, expected: int, scale: int) -> bool:
+    match = re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.([0-9]+))?", display)
+    if not match:
+        return False
+    value = float(display.replace(",", ""))
+    return value > 0 and value == round(expected / scale, len(match.group(1) or ""))
+
+
 def multiqc(page: str, described: dict[str, str]) -> None:
     if not re.search(r"<title>[^<]*MultiQC[^<]*</title>", page):
         raise Failed("multiqc_report.html is not a MultiQC report")
     table = re.search(r'<table[^>]*id="general_stats_table"[^>]*>(.*?)</table>', page, re.S)
     if not table:
         raise Failed("multiqc_report.html has no General Statistics table")
+    header = re.search(r'<th\b[^>]*mqc-generalstats-fastqc-total_sequences[^>]*>.*?</th>', table.group(1), re.S)
+    units = header.group().lower() if header else ""
+    scale = 1
+    if "million" in units or "m seqs" in units:
+        scale = 1_000_000
+    elif "thousand" in units or "k seqs" in units:
+        scale = 1_000
     rows = re.findall(r'<tr>\s*<th[^>]*data-original-sn="([^"]*)"[^>]*>(.*?)</tr>', table.group(1), re.S)
     for mate in ("R1", "R2"):
         names = {f"region_{mate}", described[mate]}
@@ -317,8 +331,8 @@ def multiqc(page: str, described: dict[str, str]) -> None:
             cells = {cls: _strip_tags(cell) for cls, cell in re.findall(
                 r'<td[^>]*class="[^"]*mqc-generalstats-fastqc-([a-z_]+)[^"]*"[^>]*>(.*?)</td>', body, re.S)}
             gc = re.match(r"(\d+(?:\.\d+)?)", cells.get("percent_gc", ""))
-            if not cells.get("total_sequences"):
-                problems.append(f"{html.unescape(raw)!r} has no FastQC Total Sequences")
+            if not total_matches(cells.get("total_sequences", ""), input_facts()[mate]["total"], scale):
+                problems.append(f"{html.unescape(raw)!r} FastQC Total Sequences does not match the input")
             elif not gc or round(float(gc.group(1))) != input_facts()[mate]["gc"]:
                 problems.append(f"{html.unescape(raw)!r} FastQC %GC {cells.get('percent_gc')!r}, input {input_facts()[mate]['gc']}")
             else:
@@ -364,7 +378,7 @@ def parse_flagstat(raw: str) -> dict[str, tuple[int, int]]:
             passed, failed = data["QC-passed reads"], data["QC-failed reads"]
             for key, value in passed.items():
                 row = _row(key)
-                if row and isinstance(value, int) and isinstance(failed.get(key), int):
+                if row and type(value) is int and type(failed.get(key)) is int:
                     rows[row] = (value, failed[key])
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise Failed(f"flagstat.txt: unreadable JSON flagstat ({exc})") from exc
@@ -373,9 +387,20 @@ def parse_flagstat(raw: str) -> dict[str, tuple[int, int]]:
         match = re.fullmatch(r"\s*(\d+) \+ (\d+) (.+?)\s*", line) or re.fullmatch(r"(\d+)\t(\d+)\t(.+?)\s*", line)
         if match:
             row = _row(match.group(3))
-            if row and row not in rows:
-                rows[row] = (int(match.group(1)), int(match.group(2)))
+            if row:
+                counts = (int(match.group(1)), int(match.group(2)))
+                if row in rows and rows[row] != counts:
+                    raise Failed(f"flagstat.txt contains conflicting counts for {row}")
+                rows[row] = counts
     return rows
+
+
+def check_bam_header(header: str) -> None:
+    rows = [line.split("\t") for line in header.splitlines()]
+    if not any(row[0] == "@HD" and "SO:coordinate" in row for row in rows):
+        raise Failed("region.markdup.bam is not coordinate-sorted (@HD SO:coordinate)")
+    if not any(row[0] == "@SQ" and f"SN:{CONTIG}" in row and f"LN:{CONTIG_LENGTH}" in row for row in rows):
+        raise Failed("region.markdup.bam is not aligned to the supplied chr17")
 
 
 def bam_facts(scratch: Path) -> dict:
@@ -392,11 +417,7 @@ def bam_facts(scratch: Path) -> dict:
     stage(scratch, bam, "a.bam", BAM)
     stage(scratch, index, "a.bam.bai", BAI)
     tool(["samtools", "quickcheck", "-v", "a.bam"], scratch, 60)
-    header = tool(["samtools", "view", "-H", "a.bam"], scratch, 60)
-    if not re.search(r"^@HD\t.*SO:coordinate", header, re.M):
-        raise Failed("region.markdup.bam is not coordinate-sorted (@HD SO:coordinate)")
-    if not re.search(rf"^@SQ\tSN:{CONTIG}\tLN:{CONTIG_LENGTH}\b", header, re.M):
-        raise Failed("region.markdup.bam is not aligned to the supplied chr17")
+    check_bam_header(tool(["samtools", "view", "-H", "a.bam"], scratch, 60))
     streamed = count(["samtools", "view", "-c", "a.bam"], scratch)
     idxstats = tool(["samtools", "idxstats", "a.bam"], scratch, 60)
     indexed = on_contig = 0
@@ -411,10 +432,8 @@ def bam_facts(scratch: Path) -> dict:
         raise Failed(f"{index.name} does not index region.markdup.bam "
                      f"(index: {indexed} records, {on_contig} on chr17; BAM: {streamed}, query {queried})")
     flagstat = parse_flagstat(tool(["samtools", "flagstat", "-O", "tsv", "a.bam"], scratch))
-    if "primary mapped" not in flagstat or "total" not in flagstat or "mapped" not in flagstat:
-        raise Failed("samtools flagstat of region.markdup.bam lacks total/mapped/primary mapped")
-    if "primary" not in flagstat or "primary duplicates" not in flagstat:
-        raise Failed("samtools flagstat of region.markdup.bam lacks primary/primary duplicates")
+    if set(FLAGSTAT_ROWS.values()) != flagstat.keys():
+        raise RuntimeError("verifier samtools flagstat did not return all count rows")
     primary_mapped_dup = count(["samtools", "view", "-c", "-F", "0x904", "-f", "0x400", "a.bam"], scratch)
     known = input_facts()["names"]
     mates: dict[str, set] = {}
@@ -439,13 +458,11 @@ def bam_facts(scratch: Path) -> dict:
 
 def flagstat_check(bam: dict) -> str:
     delivered = parse_flagstat(text(read("flagstat.txt", SMALL)))
-    if "total" not in delivered or "mapped" not in delivered:
-        raise Failed("flagstat.txt is not samtools flagstat output (no total or mapped row)")
     truth = bam["flagstat"]
-    unmarked = {"duplicates", "primary duplicates"}
-    differ = [row for row, value in delivered.items()
-              if row in truth and value != truth[row]
-              and not (row in unmarked and value == (0, 0))]
+    missing = sorted(truth.keys() - delivered.keys())
+    if missing:
+        raise Failed("flagstat.txt lacks count rows: " + ", ".join(missing))
+    differ = [row for row in truth if delivered[row] != truth[row]]
     if differ:
         row = differ[0]
         raise Failed(f"flagstat.txt {row} {delivered[row]} differs from the BAM's {truth[row]}"
@@ -466,8 +483,8 @@ def _number(value: str) -> float:
     return number
 
 
-def parse_duplication(raw: str) -> tuple[int, int, float | None]:
-    """(duplicate reads D, examined reads E, stated fraction or None)."""
+def parse_duplication(raw: str) -> tuple[int, int]:
+    """Check reported counts and fractions, then return duplicate and examined read totals."""
     lines = [line.rstrip("\r\n") for line in raw.splitlines()]
     for index, line in enumerate(lines):
         if line.startswith("LIBRARY") and "PERCENT_DUPLICATION" in line:
@@ -478,7 +495,6 @@ def parse_duplication(raw: str) -> tuple[int, int, float | None]:
             if any(col not in header for col in needed):
                 raise Failed("duplication_metrics.txt: Picard table lacks " + ", ".join(c for c in needed if c not in header))
             dup = exam = 0
-            stated = []
             for row in lines[index + 1:]:
                 if not row.strip() or row.startswith("#"):
                     break
@@ -486,13 +502,21 @@ def parse_duplication(raw: str) -> tuple[int, int, float | None]:
                 if len(values) < len(header):
                     values += [""] * (len(header) - len(values))
                 get = {col: values[header.index(col)] for col in needed}
-                exam += int(_number(get["UNPAIRED_READS_EXAMINED"]) + 2 * _number(get["READ_PAIRS_EXAMINED"]))
-                dup += int(_number(get["UNPAIRED_READ_DUPLICATES"]) + 2 * _number(get["READ_PAIR_DUPLICATES"]))
-                stated.append(_number(get["PERCENT_DUPLICATION"]))
-            if not stated:
-                raise Failed("duplication_metrics.txt: Picard table has no library row")
-            fraction = stated[0] if len(stated) == 1 else (dup / exam if exam else None)
-            return dup, exam, fraction
+                counts = [_number(get[column]) for column in needed[:4]]
+                if not all(value.is_integer() and value >= 0 for value in counts):
+                    raise Failed("duplication_metrics.txt: Picard counts must be nonnegative integers")
+                single, pairs, dup_single, dup_pairs = map(int, counts)
+                row_exam = single + 2 * pairs
+                row_dup = dup_single + 2 * dup_pairs
+                if row_dup > row_exam:
+                    raise Failed("duplication_metrics.txt: library duplicates exceed examined reads")
+                fraction = row_dup / row_exam if row_exam else 0.0
+                stated = _number(get["PERCENT_DUPLICATION"])
+                if abs(stated - fraction) > 0.0005:
+                    raise Failed(f"PERCENT_DUPLICATION {stated} disagrees with library counts ({fraction:.6f})")
+                exam += row_exam
+                dup += row_dup
+            return dup, exam
     stats = {}
     for line in lines:
         match = re.fullmatch(r"([A-Z][A-Z _]+?):\s*(\d+)\s*", line)
@@ -504,16 +528,14 @@ def parse_duplication(raw: str) -> tuple[int, int, float | None]:
         dup = stats["DUPLICATE PAIR"] + stats["DUPLICATE SINGLE"]
         if "DUPLICATE PRIMARY TOTAL" in stats and stats["DUPLICATE PRIMARY TOTAL"] != dup:
             raise Failed("duplication_metrics.txt: markdup DUPLICATE PRIMARY TOTAL != PAIR + SINGLE")
-        return dup, stats["EXAMINED"], None
+        return dup, stats["EXAMINED"]
     raise Failed("duplication_metrics.txt is neither a Picard DuplicationMetrics table nor samtools markdup stats")
 
 
 def duplication_check(bam: dict) -> str:
-    dup, exam, stated = parse_duplication(text(read("duplication_metrics.txt", SMALL)))
+    dup, exam = parse_duplication(text(read("duplication_metrics.txt", SMALL)))
     if exam <= 0 or dup < 0 or dup > exam:
         raise Failed(f"duplication_metrics.txt: {dup} duplicates of {exam} examined reads")
-    if stated is not None and abs(stated - dup / exam) > 0.0005:
-        raise Failed(f"PERCENT_DUPLICATION {stated} disagrees with its counts ({dup}/{exam} = {dup / exam:.6f})")
     mapped, flagged, flagged_all = bam["primary_mapped"], bam["primary_mapped_duplicates"], bam["primary_duplicates"]
     dup_tolerance = max(10, 0.005 * dup)
     if flagged:
@@ -563,7 +585,56 @@ def bgzf_problem(data: bytes) -> str | None:
     return None
 
 
-def bundle_check(vcf: bytes | None, vcf_problem: str | None, vcf_text: str | None, scratch: Path) -> str:
+def reference_check(vcf_text: str, truth: S.Truth) -> int:
+    records = 0
+    for line in vcf_text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        records += 1
+        fields = line.split("\t", 7)
+        if len(fields) < 8:
+            raise Failed(f"VCF record {records} has fewer than 8 fields")
+        chrom, pos, _, ref = fields[:4]
+        if chrom != truth.contig:
+            raise Failed(f"VCF record {records} is not on {truth.contig}")
+        try:
+            start = int(pos) - 1
+        except ValueError as exc:
+            raise Failed(f"VCF record {records} has an invalid position") from exc
+        end = start + len(ref)
+        if not pos.isascii() or not pos.isdecimal() or not 0 <= start < end <= len(truth.reference):
+            raise Failed(f"VCF record {records} has an invalid position or REF span")
+        if ref.upper() != truth.reference[start:end]:
+            raise Failed(f"VCF record {records} REF does not match the supplied reference")
+    return records
+
+
+def summary_check(raw: str) -> None:
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not lines or lines[0] != "Type,Precision,Sensitivity,F_measure":
+        raise Failed("rtg_summary.csv does not start with the exact header Type,Precision,Sensitivity,F_measure")
+    seen = set()
+    try:
+        for row in csv.reader(lines[1:], skipinitialspace=True, strict=True):
+            if len(row) != 4:
+                raise Failed("rtg_summary.csv requires four fields per row")
+            kind = row[0].strip().upper()
+            if kind not in {"SNP", "INDEL"}:
+                continue
+            if kind in seen:
+                raise Failed(f"rtg_summary.csv has multiple {kind} rows")
+            seen.add(kind)
+            for value in row[1:]:
+                if value.strip().upper() != "NA" and not math.isfinite(float(value)):
+                    raise Failed(f"rtg_summary.csv {kind} metrics must be finite numbers or NA")
+    except (csv.Error, ValueError) as exc:
+        raise Failed("rtg_summary.csv requires valid CSV with numeric or NA metrics") from exc
+    if seen != {"SNP", "INDEL"}:
+        raise Failed("rtg_summary.csv lacks a SNP or an INDEL row")
+
+
+def bundle_check(vcf: bytes | None, vcf_problem: str | None, vcf_text: str | None,
+                 scratch: Path, truth: S.Truth) -> str:
     if vcf is None:
         raise Failed(vcf_problem or "variants.filtered.vcf.gz is missing")
     if len(vcf) <= 50:
@@ -581,21 +652,15 @@ def bundle_check(vcf: bytes | None, vcf_problem: str | None, vcf_text: str | Non
         raise Failed(f"variants.filtered.vcf.gz.tbi is not a tabix index ({exc})") from exc
     if magic != b"TBI\x01":
         raise Failed("variants.filtered.vcf.gz.tbi is not a tabix (TBI) index")
-    own = sum(1 for line in vcf_text.splitlines() if line.split("\t", 1)[0] == CONTIG)
+    own = reference_check(vcf_text, truth)
     scratch = stage_dir(scratch, "vcf")
     stage(scratch, OUT / "variants.filtered.vcf.gz", "v.vcf.gz", S.MAX_COMPRESSED_VCF_BYTES)
     stage(scratch, OUT / "variants.filtered.vcf.gz.tbi", "v.vcf.gz.tbi", SMALL)
     queried = sum(1 for line in tool(["tabix", "v.vcf.gz", CONTIG], scratch, 120).splitlines() if line)
     if own == 0 or queried != own:
         raise Failed(f"the index returns {queried} chr17 records, the VCF has {own}")
-    csv = text(read("rtg_summary.csv", SMALL))
-    lines = [line.strip() for line in csv.splitlines() if line.strip()]
-    if not lines or lines[0] != "Type,Precision,Sensitivity,F_measure":
-        raise Failed("rtg_summary.csv does not start with the exact header Type,Precision,Sensitivity,F_measure")
-    types = {line.split(",", 1)[0].strip().upper() for line in lines[1:]}
-    if not {"SNP", "INDEL"} <= types:
-        raise Failed("rtg_summary.csv lacks a SNP or an INDEL row")
-    return f"BGZF VCF, its tabix index returns all {own} chr17 records, summary CSV"
+    summary_check(text(read("rtg_summary.csv", SMALL)))
+    return f"Reference-compatible BGZF VCF, its tabix index returns all {own} chr17 records, summary CSV"
 
 
 # ---------------------------------------------------------------- main
@@ -608,7 +673,24 @@ def check(results: list, name: str, weight: float, run) -> None:
     results.append({"check": name, "weight": weight, "passed": passed, "detail": detail})
 
 
+def accuracy_checks(accuracy: dict, score_error: str | None) -> list[dict]:
+    checks = []
+    for kind, metric, threshold in GATES:
+        name = f"{kind}_{metric}"
+        if score_error:
+            checks.append({"check": name, "weight": 0.1, "passed": False, "detail": score_error})
+            continue
+        value = accuracy[kind][metric]
+        margin = value - threshold
+        checks.append({"check": name, "weight": 0.1, "passed": value >= threshold,
+                       "detail": f"{value:.6f} (needs >= {threshold}; margin {margin:+.6f})",
+                       "margin": margin})
+    return checks
+
+
 def main() -> None:
+    from orbit_verify import write
+
     truth = S.load_truth(ASSETS)
     if not (ASSETS / "region_R1.fastq.gz").is_file():
         raise RuntimeError("verifier assets lack the input FASTQ copies")
@@ -643,7 +725,7 @@ def main() -> None:
             vcf_problem = str(exc)
         except S.DeliveryError as exc:
             vcf_problem = str(exc)
-        check(results, "vcf_index_summary", 0.1, lambda: bundle_check(vcf, vcf_problem, vcf_text, scratch))
+        check(results, "vcf_index_summary", 0.1, lambda: bundle_check(vcf, vcf_problem, vcf_text, scratch, truth))
 
         accuracy: dict = {}
         try:
@@ -654,14 +736,7 @@ def main() -> None:
             score_error = None
         except (Failed, S.DeliveryError) as exc:
             score_error = str(exc)
-        for kind, metric, threshold in GATES:
-            name = f"{kind}_{metric}"
-            if score_error:
-                results.append({"check": name, "weight": 0.1, "passed": False, "detail": score_error})
-                continue
-            value = accuracy[kind][metric]
-            results.append({"check": name, "weight": 0.1, "passed": value >= threshold,
-                            "detail": f"{value:.4f} (needs >= {threshold})"})
+        results.extend(accuracy_checks(accuracy, score_error))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     reward = round(min(1.0, max(0.0, sum(r["weight"] for r in results if r["passed"]))), 4)
