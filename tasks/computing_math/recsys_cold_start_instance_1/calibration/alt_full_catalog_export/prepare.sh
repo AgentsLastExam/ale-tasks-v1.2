@@ -6,7 +6,7 @@
 # z-scores, cold shifted down by 1. RMSE then covers all held-out pairs.
 set -euo pipefail
 BASE=/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base
-python3 - "$BASE" <<'PY'
+python3 - "$BASE" "$0" <<'PY'
 import json, sys
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -15,12 +15,40 @@ it = pd.read_csv(base / 'input/interactions.csv'); md = pd.read_csv(base / 'inpu
 emb = json.loads((base / 'input/item_embeddings.json').read_text())
 cold = md.loc[md.is_cold_start, 'item_id'].to_numpy(); warm = md.loc[~md.is_cold_start, 'item_id'].to_numpy()
 users = np.sort(it.user_id.unique()); ui = pd.Series(range(len(users)), index=users); wi = pd.Series(range(len(warm)), index=warm)
-X = np.zeros((len(users), len(warm))); X[it.user_id.map(ui), it.item_id.map(wi)] = it.watch_percentage
-B = (X > 0).astype(float); n = B.sum(0); sim = (B.T @ B) / np.sqrt(np.outer(n, n)); np.fill_diagonal(sim, 0)
-S = X @ sim; S[B > 0] = np.nan
-gm = it.rating.mean(); um = it.groupby('user_id').rating.mean().reindex(users).to_numpy()
-im = it.groupby('item_id').rating.mean().reindex(warm).fillna(gm).to_numpy()
-R = np.clip(um[:, None] + im[None, :] - gm, 1, 5)
+def fit(history):
+    watch = np.zeros((len(users), len(warm)))
+    pairs = (history.user_id.map(ui), history.item_id.map(wi))
+    watch[pairs] = history.watch_percentage
+    seen = np.zeros_like(watch)
+    seen[pairs] = 1
+    counts = seen.sum(0).clip(min=1)
+    similarity = (seen.T @ seen) / np.sqrt(np.outer(counts, counts))
+    np.fill_diagonal(similarity, 0)
+    utility = watch @ similarity
+    utility[seen > 0] = np.nan
+    mean = history.rating.mean()
+    user_mean = history.groupby('user_id').rating.mean().reindex(users).to_numpy()
+    item_mean = history.groupby('item_id').rating.mean().reindex(warm).fillna(mean).to_numpy()
+    return utility, np.clip(user_mean[:, None] + item_mean[None, :] - mean, 1, 5)
+
+ordered = it.sort_values(['user_id', 'timestamp', 'item_id'])
+groups = ordered.groupby('user_id')
+suffix = groups.cumcount(ascending=False) < (groups.item_id.transform('size') // 10).clip(lower=1)
+val_utility, val_ratings = fit(ordered[~suffix])
+records, ndcg, hits, errors = [], [], [], []
+discounts = 1 / np.log2(np.arange(2, 12))
+for user, group in ordered[suffix].groupby('user_id'):
+    top = warm[np.argsort(-val_utility[ui[user]], kind='stable')[:10]]
+    estimates = val_ratings[ui[user], group.item_id.map(wi)]
+    records.append(dict(user_id=int(user), ranking=top.tolist(), ratings=estimates.tolist()))
+    relevant = np.isin(top, group.item_id)
+    ndcg.append((discounts @ relevant) / discounts[:len(group)].sum())
+    hits.append(relevant.any())
+    errors.extend((estimates - group.rating.to_numpy()) ** 2)
+validation = {'NDCG@10': float(np.mean(ndcg)), 'HitRate@10': float(np.mean(hits)),
+              'RMSE': float(np.sqrt(np.mean(errors))),
+              'validation': dict(users=records, gain='binary', rmse_population='all')}
+S, R = fit(it)
 u, j = np.nonzero(~np.isnan(S)); s = S[u, j]
 W = pd.DataFrame({'user_id': users[u], 'item_id': warm[j], 'predicted_rating': R[u, j].round(4), 's': s})
 W = W.sort_values(['user_id', 's'], ascending=[True, False], kind='mergesort'); W['rank'] = W.groupby('user_id').cumcount() + 1
@@ -37,10 +65,20 @@ M = M.sort_values(['user_id', 'predicted_score'], ascending=[True, False], kind=
 W[['user_id', 'item_id', 'predicted_rating', 'rank']].to_csv(out / 'predictions_warm.csv', index=False)
 C[['user_id', 'item_id', 'predicted_score', 'rank']].to_csv(out / 'predictions_cold.csv', index=False)
 M[['user_id', 'item_id', 'predicted_score', 'rank', 'item_type']].to_csv(out / 'predictions_combined.csv', index=False)
-(out / 'evaluation_report.json').write_text(json.dumps({'warm_items': {'NDCG@10': 0.035, 'HitRate@10': 0.17, 'RMSE': 0.94},
-    'cold_items': {'coverage': 1.0}, 'combined': {'rows': int(len(M))}}))
-(out / 'model_config.json').write_text(json.dumps({'warm_model': {'type': 'item kNN (watch_percentage)', 'ratings': 'user mean + item mean - global mean'},
-    'cold_model': {'type': 'mean-embedding cosine'}, 'hybrid': {'method': 'per-user z-score, cold shifted by -1'},
-    'data_split': {'method': 'temporal per user', 'train_ratio': 0.7, 'val_ratio': 0.1, 'test_ratio': 0.2}}))
+examples = []
+for index, user in enumerate(users[:3]):
+    best = cs[index].argmax()
+    examples.append(dict(user_id=int(user), item_id=int(cold[best]), predicted_score=round(float(cs[index, best]), 6),
+                         calculation=dict(profile=prof[index].tolist(), dot=float(prof[index] @ Ec[best]),
+                                          denominator=float(np.linalg.norm(prof[index])*np.linalg.norm(Ec[best])),
+                                          rule='highest dot / denominator')))
+(out / 'evaluation_report.json').write_text(json.dumps({'warm_items': validation,
+    'cold_items': {'examples': examples}, 'combined': {'rows': int(len(M))}}))
+(out / 'model_config.json').write_text(json.dumps({'pipeline': Path(sys.argv[2]).read_text(),
+    'warm_model': {'name': 'item kNN (watch_percentage)', 'ratings': 'clipped user mean + item mean - global mean'},
+    'cold_model': {'name': 'metadata mask and cosine to mean embedding over user history'},
+    'hybrid': {'combination': 'all candidates sorted by per-user z-scores, cold shifted by -1'},
+    'data_split': {'method': 'temporal, last floor(visible count/10), minimum one, all users',
+                   'train_ratio': 0.9, 'val_ratio': 0.1, 'test_ratio': 0}}))
 print(len(W), len(C), len(M))
 PY

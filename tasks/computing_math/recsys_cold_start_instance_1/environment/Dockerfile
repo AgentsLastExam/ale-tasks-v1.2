@@ -30,6 +30,7 @@ RUN python -m pip install --no-cache-dir \
 ARG BASE=/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base
 COPY --chown=user:user assets/base/input/ ${BASE}/input/
 COPY --chown=user:user overrides/ ${BASE}/
+COPY --chown=root:root --chmod=0444 assets/base/input/item_embeddings.json /opt/recsys-evidence/item_embeddings.json
 RUN chmod -R u=rwX,go=rX ${BASE} \
     && chmod 0755 ${BASE}/software/setup_runtime_env.sh ${BASE}/software/run_recommender_env.sh \
     && install -d -o user -g user ${BASE}/output \
