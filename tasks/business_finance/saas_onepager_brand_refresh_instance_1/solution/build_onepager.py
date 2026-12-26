@@ -155,7 +155,8 @@ def build_deck(base: Path):
 
     # hero
     rect(s, 92, 539, 1346, 488, fill=WHITE, line=TEAL_LINE, radius=26)
-    s.shapes.add_picture(str(assets / "hero_product_render.png"), px(108), px(555), px(1314), px(456))
+    product = s.shapes.add_picture(str(assets / "hero_product_render.png"), px(108), px(555), height=px(456))
+    product.left = px(765) - product.width // 2
 
     # KPI cards
     xs = (92, 527, 961)

@@ -20,20 +20,21 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/saas_onepager_brand_refresh_instance_1"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Authoring: a programmatically created editable deck and one edited in Impress are assessed alike. The saved deck must render in the installed LibreOffice and the PNG must match its final content; direct PNG export and rasterization of a LibreOffice PDF export are supported.",
   "Converted to Orbit Task format 0.2: the inputs in environment/assets, the corrected edit request, brief and output contract in environment/overrides, the original one-pager and the reference deck with its render in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a Linux desktop container instead of v1.1's Windows VM: nothing in the Task is Windows-specific, and the agent and the verifier then share one LibreOffice and one set of fonts.",
   "Environment: LibreOffice 25.2.7.2 (v1.1's version) from The Document Foundation's packages, with its own Python 3.10 and UNO, `soffice`, `libreoffice` and `simpress` on PATH, its tip of the day, Impress's start-up template picker and the What's New bar preset off as their own 'don't show again' boxes leave them; one Python 3.12 with python-pptx 1.0.2, Pillow 12.2.0, lxml 6.0.2, XlsxWriter 3.2.9 and PyMuPDF 1.27.2.2 (v1.1's versions) beside the standard packages; fonts Georgia and Arial (the brand guide's), Carlito and Caladea for Calibri and Cambria, Noto Sans and Serif, Liberation and DejaVu.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network; no sudo; agent time limit 18000 s, what v1.1's runs had.",
   "Input: v1.1's software/ folder (a launcher for PowerPoint, which the VM did not have, and a README with wrong paths) is left out; the brief and output contract name the Linux paths and LibreOffice; every input file has one modification time.",
   "Instruction and edit request: the deck's structure, which v1.1 enforced as hidden whole-Task gates, is stated (live text, native chart and table, nothing covering them, no picture larger than half the slide and all pictures together at most 85% of it, backgrounds drawn with shapes); the PNG is stated to be an export of the saved deck, at any size; metrics.csv's note column is stated to be guidance, not card text, and each card keeps its existing footnote.",
-  "Reference: v1.1's reference renamed a CSV label, retitled the chart and rewrote ten pieces of copy the edit request leaves unchanged, and its PNG was not a render of its deck; the reference is now a deck built from the inputs with python-pptx (solution/build_onepager.py, run live) and its render by this image's LibreOffice is the Judge's reference.",
+  "Reference: v1.1's reference altered unchanged copy and did not match its export. The corrected private reference pair remains the renderer control. The Judge sees its page with the embedded product fitted proportionally inside the original banner, as in the live solution, and the original embedded artwork for identity. Section displacement belongs to layout, not the hero vote.",
   "Verifier: renders the submitted deck itself with LibreOffice as an unprivileged account with no network and macros disabled, after stopping the container's desktop, and refuses a deck that links external files; the reference deck is rendered first, so a broken renderer is a verifier error, never a 0. A deck that does not render scores 0.",
-  "Verifier: the Judge looks at this render instead of the submitted PNG, and the submitted PNG must match the render (mean windowed SSIM >= 0.90 at up to 383 px wide and mean absolute difference <= 5 of 255 at 128 px wide, set between every export route of one deck and an export made before the deck was restyled) or the visual 40% is 0; in v1.1 a crude deck with a polished PNG that was not its render scored 1.0.",
+  "Verifier: the Judge scores this render. The PNG must match its aspect within rounding tolerance and meet the global similarity limits (SSIM >= 0.90 at up to 383 px wide and mean absolute difference <= 5 of 255 at 128 px wide) or the visual 40% is 0. For a global match, a clear contradiction in the pricing or KPI export crops loses only the affected region. The comparisons and credited regions are reported separately.",
   "Verifier: the anti-copy gate compares the verifier's render, not the submitted PNG, with its own copy of the original one-pager; v1.1 read the agent-writable input copy, and blanking it lifted a copied PNG from 0 to 0.66.",
   "Verifier: v1.1's hidden whole-Task gates on export resolution (765 x 1361), at least 4 pictures and at least 14 text boxes are gone; one slide, a visible native chart and table, the occlusion rule, no picture larger than half the slide and all pictures together at most 85% of it (v1.1's cap, which stops a page-sized raster cut into tiles under live text) remain and are stated. Every raster counts toward both caps: pictures, shapes with a picture fill, tables and charts with a picture fill (with their frame), pictures and picture-filled shapes on the slide layout and master, and a picture background on the slide, layout or master (the whole slide); v1.1 counted only pictures on the slide, so the same page raster set as the background, a picture-filled rectangle or a layout picture scored 0.94 to 1.0.",
   "Scorer: a line break inside a paragraph (<a:br>, Shift+Enter, python-pptx's \\v) reads as a space, table cells join their paragraphs with a space, and a native chart's own title counts as text; v1.1 glued the lines together and cost seven runs 0.018 to 0.126.",
-  "Scorer: the chart series name is not checked (v1.1 accepted a hidden list of names for a series no legend shows); categories and values are.",
-  "Scorer: each KPI value must be in its label's card (after the label in its text box or table cell, the nearest text box below it, or the label's row, column or a neighbouring cell of a native table) and each price in its plan's table row or column; v1.1 found each string anywhere on the slide, so swapped values kept full credit. A picture-filled shape counts as a picture for the placement check.",
+  "Scorer: the chart series name is not checked. Categories and values must match, including comparable embedded spreadsheet ranges. Blank or contradictory entries and broken workbook links disqualify that series; a separate workbook is not required. A decoded QR payload differing from the private render loses the CTA/QR region (opencv-python-headless 5.0.0.93); undecodable pairs fall back to visual assessment. Region prompts include the chart and QR captions.",
+  "Scorer: bind complete KPI values and footnotes to the label's card, and prices and inclusions to the plan's native table row or column. Read small visible tables without lowering the page-scale table gate. A picture-filled shape counts as a picture for placement.",
   "Scorer: the text item is the hit rate of v1.1's ten phrases (the eight requested edits, the section label and the chart title) times the hit rate of the thirteen pieces of copy the edit request leaves unchanged and v1.1's Judge prompt listed (header pill, the three KPI footnotes, feature descriptions, section subtitle, testimonial tag, Includes column, footer), so the requested edits keep v1.1's weight; spaces around '/' and Unicode dashes are normalised, and text in hidden shapes or under 12 px tall in the 1530-px render (6 pt on a 10-inch page, about 3.2 pt on this Task's page) is not read.",
   "Judge: gpt-6-astra from the run's configuration; each question takes the majority of up to three answers (v1.1 asked once); v1.1's tone question is split into the vertical layout against the reference and 'cleaner, more premium, slightly cooler' against the original one-pager, which v1.1's Judge never saw, each half of its weight. The Judge's render is scaled to fit and padded with grey bands when the page shape differs, not stretched; the feature-block question accepts any assignment of the three supplied icons. A region question shows the whole submission page beside the submission and reference crops, each widened by 8% of the page height on every side, and says that content cut at a crop's edge is a cropping artifact; v1.1 sent the bare boxes, so a section a little lower or larger than the reference's was judged clipped. Other weights are v1.1's.",
   "Verification: a missing, empty or unreadable deliverable, a blank PNG, a deck that fails the stated structure or does not render scores 0 with the reason; a failure of the renderer, the Judge or the scorer is a verifier error.",
@@ -54,7 +55,7 @@ timeout_sec = 2400
 # positive: the live reference solution: python-pptx builds the deck from the inputs, LibreOffice exports the PNG (v1.1 scorer with a yes/no stub Judge: 1.0/0.6)
 [[calibration]]
 name = "solution"
-expect = { reward = [0.9, 1], deterministic = 0.6 }
+expect = { reward = [0.9, 1], deterministic = 0.6, hero_render = 1, pricing_export = 1 }
 
 # negative: the untouched start state: no deliverables (v1.1: 0)
 [[calibration]]
@@ -99,12 +100,12 @@ expect = { reward = [0.9, 1] }
 # positive, F3: the reference deck exported at LibreOffice's default PNG size, 540 x 960 (v1.1: 0, hidden 765 x 1361 minimum)
 [[calibration]]
 name = "default_export_size"
-expect = { reward = [0.9, 1], deterministic = 0.6 }
+expect = { reward = [0.9, 1], deterministic = 0.6, pricing_export = 1 }
 
 # positive, valid alternative for the PNG check: the reference deck exported through PDF and rasterised with PyMuPDF (v1.1 stub: 1.0/0.6)
 [[calibration]]
 name = "pdf_raster_export"
-expect = { reward = [0.9, 1], deterministic = 0.6 }
+expect = { reward = [0.9, 1], deterministic = 0.6, pricing_export = 1 }
 
 # positive, F3: the logo and the three feature icons drawn as native shapes, 3 pictures left (v1.1: 0, hidden minimum of 4 pictures)
 [[calibration]]
@@ -244,7 +245,7 @@ expect = { reward = [0.9, 1], deterministic = 0.6 }
 # decoy: the hero replaced by the supplied original render; only the Judge can tell, and its hero question must say NO (probe: 0.90, hero_render NO 2/2, polish NO)
 [[calibration]]
 name = "decoy_original_hero"
-expect = { reward = [0.75, 0.98], region_visual = [0.7, 0.9], deterministic = 0.6 }
+expect = { reward = [0.75, 0.98], region_visual = [0.7, 0.9], deterministic = 0.6, hero_render = 0 }
 
 # decoy: the light logo (white wordmark) on the light header; only the Judge can tell, and its header question must say NO (probe: 0.86, header_brand NO 2/2, polish and tone NO)
 [[calibration]]

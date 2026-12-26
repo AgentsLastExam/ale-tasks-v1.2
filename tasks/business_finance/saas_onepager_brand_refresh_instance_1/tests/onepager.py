@@ -11,13 +11,11 @@ rebuild's changes:
 - Normalisation also maps Unicode dashes to "-", ignores spaces around "/" ("$99/store/month" is
   "$99 / store / month") and collapses the spaces left where other characters are removed.
 - The chart check reads every visible chart and series: one series must hold exactly the six
-  months and values of chart_data.csv. The series name is not checked (v1.1 accepted only a
+  months and values of chart_data.csv, with no contradiction in comparable editing data.
+  The series name is not checked (v1.1 accepted only a
   hidden list of names; the chart has no legend, so the name is never seen).
-- KPI values and prices are bound to their labels and plans: a KPI value counts when it follows
-  its label in the label's own text box or table cell, is in the nearest text box below the label
-  that overlaps it horizontally (the card's value line), or is in the label's row or column of a
-  native table or a cell next to it; a price counts when it is in the same row (or column) of a
-  native table as its plan. v1.1 looked for each string anywhere on the slide.
+- KPI values and footnotes belong to a single card, and prices and inclusions to one plan in
+  a native table. Small readable tables contribute text without satisfying the structure gate.
 - The text item is the hit rate of v1.1's ten phrases (the eight requested edits, the section
   label and the chart title) times the hit rate of the thirteen pieces of copy the edit request
   leaves unchanged, so the requested edits keep their v1.1 weight and rewritten copy scales the
@@ -98,6 +96,7 @@ class TextBox:
 class Table:
     box: Box | None
     rows: list[list[str]]
+    substantial: bool = True
 
 
 @dataclass
@@ -105,6 +104,7 @@ class Series:
     name: str
     categories: list[str]
     values: list[str]
+    editing_data: str = "no linked workbook"
 
 
 @dataclass
@@ -407,6 +407,70 @@ class _Package:
         return found
 
 
+def _workbook_range(book: _Package, formula: str) -> list[str | None] | None:
+    """Read direct ranges only. Blank cells are empty strings; unevaluated formulas are unknown."""
+    from openpyxl.utils.cell import get_column_letter, range_boundaries
+
+    sheet_name, _, address = formula.rpartition("!")
+    if not sheet_name or not re.fullmatch(r"\$?[A-Za-z]{1,3}\$?\d+:\$?[A-Za-z]{1,3}\$?\d+", address):
+        return None
+    left, top, right, bottom = range_boundaries(address)
+    if (left != right and top != bottom) or not 0 < (right - left + 1) * (bottom - top + 1) <= 100:
+        return None
+    workbook = "xl/workbook.xml"
+    sheets = book.xml(workbook).findall("{*}sheets/{*}sheet")
+    sheet_name = sheet_name.removeprefix("=").strip("'").replace("''", "'")
+    if "[" in sheet_name or ":" in sheet_name:
+        return None
+    sheet = next((sheet for sheet in sheets if sheet.get("name", "").lower() == sheet_name.lower()), None)
+    if sheet is None:
+        return []
+    target = book.rels(workbook)[sheet.attrib[f"{{{NS['r']}}}id"]][1]
+    cells = {cell.get("r"): cell for cell in book.xml(target).findall("{*}sheetData/{*}row/{*}c")}
+    strings = _rel_target(book, workbook, "sharedStrings")
+    shared = book.xml(strings).findall("{*}si") if strings else []
+    values = []
+    for row in range(top, bottom + 1):
+        for column in range(left, right + 1):
+            cell = cells.get(f"{get_column_letter(column)}{row}")
+            if cell is None:
+                values.append("")
+                continue
+            value = cell.findtext("{*}v")
+            if not value and cell.find("{*}f") is not None:
+                values.append(None)
+                continue
+            if cell.get("t") in ("s", "inlineStr"):
+                source = shared[int(value)] if cell.get("t") == "s" and value else cell
+                value = "".join(node.text or "" for node in source.findall(".//{*}t"))
+            values.append((value or "").strip())
+    return values
+
+
+def _editing_data(book: _Package, node: ET.Element, series: Series) -> str:
+    complete = True
+    for key, cached in (("cat", series.categories), ("val", series.values)):
+        formula = node.findtext(f"c:{key}//c:f", "", NS)
+        mismatch = "value mismatch" if key == "val" else "category mismatch"
+        try:
+            cells = _workbook_range(book, formula)
+            if cells is None:
+                complete = False
+                continue
+            if len(cells) != len(cached):
+                return mismatch
+            for cell, point in zip(cells, cached):
+                if cell is None or (key == "cat" and cell.isdigit()):
+                    complete = False
+                elif key == "val" and float(cell) != float(point):
+                    return mismatch
+                elif key == "cat" and cell != point:
+                    return mismatch
+        except (Unreadable, KeyError, IndexError, ValueError):
+            return mismatch
+    return "consistent" if complete else "not fully comparable"
+
+
 def _chart(pkg: _Package, part: str, box: Box | None, min_pt: float = 0.0) -> Chart:
     root = pkg.xml(part)
     title_el = root.find("c:chart/c:title", NS)
@@ -431,10 +495,26 @@ def _chart(pkg: _Package, part: str, box: Box | None, min_pt: float = 0.0) -> Ch
             pts.append((idx, (v.text or "").strip() if v is not None else ""))
         return [v for _, v in sorted(pts)]
 
+    editing = root.find("c:externalData", NS)
+    book = None
+    workbook_status = "not comparable"
+    if editing is not None:
+        relation = pkg.rels(part).get(editing.get(f"{{{NS['r']}}}id"))
+        if not relation or relation[1] not in pkg.names:
+            workbook_status = "missing linked workbook"
+        elif relation[2] == "Internal" and relation[1].lower().endswith(".xlsx"):
+            try:
+                if pkg.zip.getinfo(relation[1]).file_size <= MAX_PART_BYTES:
+                    book = _Package(pkg.zip.read(relation[1]))
+            except (Unreadable, zipfile.BadZipFile):
+                workbook_status = "unreadable linked workbook"
     series = []
     for ser in root.iter(f"{{{NS['c']}}}ser"):
         name = " ".join((v.text or "") for v in ser.findall("c:tx//c:v", NS))
-        series.append(Series(name, points(ser.find("c:cat", NS)), points(ser.find("c:val", NS))))
+        item = Series(name, points(ser.find("c:cat", NS)), points(ser.find("c:val", NS)))
+        if editing is not None:
+            item.editing_data = _editing_data(book, ser, item) if book else workbook_status
+        series.append(item)
     return Chart(box, title, series)
 
 
@@ -469,6 +549,17 @@ def _bg_is_raster(pkg: _Package, root: ET.Element, master: str | None) -> bool |
 
 def _shows_master_shapes(root: ET.Element) -> bool:
     return root.attrib.get("showMasterSp", "1") not in ("0", "false")
+
+
+def reference_hero(data: bytes) -> bytes:
+    """The largest picture in the private single-slide reference is the product asset."""
+    package = _Package(data)
+    slide = _rel_target(package, "ppt/presentation.xml", "slide")
+    tree = package.xml(slide).find("p:cSld/p:spTree", NS)
+    pictures = [(box[2] * box[3], node) for kind, node, box in _objects(tree, []) if kind == "pic" and box]
+    picture = max(pictures, key=lambda item: item[0])[1]
+    embedded = picture.find("p:blipFill/a:blip", NS).attrib[f"{{{NS['r']}}}embed"]
+    return package.zip.read(package.rels(slide)[embedded][1])
 
 
 def read_deck(data: bytes) -> Deck:
@@ -571,10 +662,10 @@ def read_deck(data: bytes) -> Deck:
             gd = el.find(".//a:graphicData", NS)
             uri = gd.attrib.get("uri", "") if gd is not None else ""
             if uri.endswith("/table"):
-                if _visible(box, covers, sw, sh, MIN_TABLE_BOX_AREA):
+                if _visible(box, covers, sw, sh, MIN_TEXT_BOX_AREA):
                     rows = [[" ".join(paragraphs(tc, min_pt)) for tc in tr.findall("a:tc", NS)]
                             for tr in el.iter(f"{{{NS['a']}}}tr")]
-                    deck.tables.append(Table(box, rows))
+                    deck.tables.append(Table(box, rows, _visible(box, covers, sw, sh, MIN_TABLE_BOX_AREA)))
             elif uri.endswith("/chart"):
                 ref = el.find(".//c:chart", NS)
                 rid = ref.attrib.get(f"{{{NS['r']}}}id", "") if ref is not None else ""
@@ -596,8 +687,8 @@ def structure_problem(deck: Deck) -> str | None:
         return "the slide is a single full-slide picture"
     if not deck.charts:
         return "no visible native chart"
-    if not deck.tables:
-        return "no visible native table"
+    if not any(table.substantial for table in deck.tables):
+        return "no visible page-scale native table"
     if deck.max_picture_ratio > MAX_PICTURE_RATIO:
         return f"a picture covers {deck.max_picture_ratio:.0%} of the slide (at most half is allowed)"
     if deck.total_picture_ratio > MAX_TOTAL_PICTURE_RATIO:
@@ -613,7 +704,9 @@ def text_score(deck: Deck, expected: dict) -> tuple[float, dict]:
     """(hit rate of v1.1's ten phrases) x (hit rate of the thirteen unchanged phrases)."""
     haystack = normalize(" ".join(deck.pool()))
     v11 = {k: _contains(haystack, v) for k, v in {**expected["requested_text"], **expected["v11_kept_text"]}.items()}
-    kept = {k: _contains(haystack, v) for k, v in expected["preserved_text"].items()}
+    records = business_records(deck, expected)
+    kept = {key: any(_field(record, phrase) for record in records[key]) if key in records
+            else _contains(haystack, phrase) for key, phrase in expected["preserved_text"].items()}
     score = (sum(v11.values()) / len(v11)) * (sum(kept.values()) / len(kept))
     return score, {**v11, **kept}
 
@@ -648,69 +741,82 @@ def _label_holders(texts: list[TextBox], lab: str) -> list[list[TextBox]]:
     return []
 
 
-def _table_bound(deck: Deck, lab: str, val: str) -> bool:
-    """Label and value in one cell (value after the label), in the same row or column of a
-    native table, or in cells next to each other."""
+def _field(record: str, value: str) -> bool:
+    return re.search(r"(?<![\w.$%/+\-])" + re.escape(normalize(value)) + r"(?![\w%$/]|\.\d)", record) is not None
+
+
+def _table_records(table: Table, labels: dict[str, str], pricing: bool):
+    rows = [[normalize(cell) for cell in row] for row in table.rows]
+    columns = [[row[index] for row in rows if index < len(row)]
+               for index in range(max(map(len, rows), default=0))]
+
+    def holds(cell, label):
+        if pricing:
+            return cell == label or cell.startswith((label + " $", label + " custom"))
+        return _field(cell, label)
+
+    for line in rows + columns:
+        owners = [key for key, label in labels.items() if any(holds(cell, label) for cell in line)]
+        if len(owners) == 1:
+            yield owners[0], normalize(" ".join(line))
+
+
+def business_records(deck: Deck, expected: dict) -> dict[str, list[str]]:
+    """Collect single-owner rows/columns and nearby, horizontally aligned card text."""
+    cards = {f"kpi_footnote_{index}": normalize(item["label"]) for index, item in enumerate(expected["kpis"], 1)}
+    plans = {f"includes_{index}": normalize(item["plan"]) for index, item in enumerate(expected["pricing"], 1)}
+    records = {key: [] for key in cards | plans}
     for table in deck.tables:
-        rows = [[normalize(c) for c in row] for row in table.rows]
-        for i, row in enumerate(rows):
-            for j, cell in enumerate(row):
-                if lab not in cell:
-                    continue
-                if val in cell[cell.find(lab) + len(lab):]:
-                    return True
-                for i2, row2 in enumerate(rows):
-                    for j2, cell2 in enumerate(row2):
-                        if (i2, j2) != (i, j) and val in cell2 and (
-                                i2 == i or j2 == j or (abs(i2 - i) <= 1 and abs(j2 - j) <= 1)):
-                            return True
-    return False
+        for key, record in _table_records(table, cards, False):
+            records[key].append(record)
+        if table.substantial:
+            for key, record in _table_records(table, plans, True):
+                records[key].append(record)
 
-
-def kpi_value_bound(deck: Deck, label: str, value: str) -> bool:
-    lab, val = normalize(label), normalize(value)
-    if _table_bound(deck, lab, val):
-        return True
-    for group in _label_holders(deck.texts, lab):
-        if len(group) == 1:
-            own = normalize(" ".join(group[0].paragraphs))
-            if val in own[own.find(lab) + len(lab):]:
-                return True
-        boxes = [t.box for t in group if t.box is not None]
-        if not boxes:
+    anchors = []
+    for key, label in cards.items():
+        for group in _label_holders(deck.texts, label):
+            own = normalize(" ".join(" ".join(item.paragraphs) for item in group))
+            if not _field(own, label) or any(_field(own, other) for other in cards.values() if other != label):
+                continue
+            records[key].append(own)
+            boxes = [item.box for item in group if item.box]
+            if boxes:
+                anchors.append((key, _union(boxes)))
+    assigned = {key: [] for key in cards}
+    for item in deck.texts:
+        if item.box is None:
             continue
-        ub = _union(boxes)
-        below = [t for t in deck.texts if all(t is not g for g in group) and t.box is not None
-                 and _center_y(t.box) > _center_y(ub)
-                 and min(t.box[0] + t.box[2], ub[0] + ub[2]) > max(t.box[0], ub[0])]
-        if below:
-            nearest = min(below, key=lambda t: _center_y(t.box) - _center_y(ub))
-            if val in normalize(" ".join(nearest.paragraphs)):
-                return True
-    return False
-
-
-def price_bound(deck: Deck, plan: str, price: str) -> bool:
-    pl, pr = normalize(plan), normalize(price)
-    for table in deck.tables:
-        rows = [[normalize(c) for c in row] for row in table.rows]
-        width = max((len(r) for r in rows), default=0)
-        cols = [[r[k] for r in rows if k < len(r)] for k in range(width)]
-        for line in rows + cols:
-            if any(pl in c for c in line) and any(pr in c for c in line):
-                return True
-    return False
+        content = normalize(" ".join(item.paragraphs))
+        if any(_field(content, label) for label in cards.values()):
+            continue
+        left, _, width, _ = item.box
+        candidates = []
+        for key, anchor in anchors:
+            overlap = min(left + width, anchor[0] + anchor[2]) - max(left, anchor[0])
+            vertical = abs(_center_y(item.box) - _center_y(anchor))
+            if overlap > 0 and vertical <= 0.10 * deck.height:
+                horizontal = abs(left + width / 2 - anchor[0] - anchor[2] / 2)
+                candidates.append((horizontal + vertical, key))
+        if candidates:
+            assigned[min(candidates)[1]].append((item.box[1], left, content))
+    for key, items in assigned.items():
+        if items:
+            records[key].append(normalize(" ".join(content for _, _, content in sorted(items))))
+    return records
 
 
 def numeric_score(deck: Deck, expected: dict) -> tuple[float, dict[str, bool]]:
-    haystack = normalize(" ".join(deck.pool()))
+    records = business_records(deck, expected)
     detail = {}
-    for k, kpi in enumerate(expected["kpis"], 1):
-        detail[f"kpi_{k}_label"] = _contains(haystack, kpi["label"])
-        detail[f"kpi_{k}_value_in_card"] = kpi_value_bound(deck, kpi["label"], kpi["value"])
-    for row in expected["pricing"]:
-        detail[f"plan_{row['plan']}"] = _contains(haystack, row["plan"])
-        detail[f"price_{row['plan']}_in_row"] = price_bound(deck, row["plan"], row["price"])
+    for index, kpi in enumerate(expected["kpis"], 1):
+        card = records[f"kpi_footnote_{index}"]
+        detail[f"kpi_{index}_label"] = bool(card)
+        detail[f"kpi_{index}_value_in_card"] = any(_field(record, kpi["value"]) for record in card)
+    for index, row in enumerate(expected["pricing"], 1):
+        plan = records[f"includes_{index}"]
+        detail[f"plan_{row['plan']}"] = bool(plan)
+        detail[f"price_{row['plan']}_in_row"] = any(_field(record, row["price"]) for record in plan)
     return sum(detail.values()) / len(detail), detail
 
 
@@ -720,13 +826,16 @@ def chart_score(deck: Deck, expected: dict) -> tuple[float, dict]:
     seen = []
     for chart in deck.charts:
         for ser in chart.series:
-            seen.append({"categories": ser.categories, "values": ser.values})
+            seen.append({"categories": ser.categories, "values": ser.values, "editing_data": ser.editing_data})
+            if ser.editing_data.endswith("mismatch") or ser.editing_data in (
+                    "missing linked workbook", "unreadable linked workbook"):
+                continue
             try:
                 vals = [float(v) for v in ser.values]
             except ValueError:
                 continue
             if ser.categories == want_cats and vals == want_vals:
-                return 1.0, {"matched": True}
+                return 1.0, {"matched": True, "editing_data": ser.editing_data}
     return 0.0, {"matched": False, "series_seen": seen[:6]}
 
 

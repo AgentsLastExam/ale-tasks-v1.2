@@ -4,7 +4,7 @@ Rebuild the staged one-pager as a meaningfully editable single-slide PowerPoint 
 
 ## Runtime
 
-Use LibreOffice Impress (`simpress`, LibreOffice 25.2) to edit the presentation and the installed LibreOffice renderer to export it. Save in PowerPoint (.pptx) format and export a matching PNG. Microsoft PowerPoint is not required.
+You may author the editable presentation programmatically or in LibreOffice Impress (`simpress`, LibreOffice 25.2). Save it in PowerPoint (.pptx) format. The saved deck must render correctly in the installed LibreOffice. Use it to export the slide to PNG, directly or by rasterizing its PDF export. Match the saved slide's proportions and final content, including pricing. Microsoft PowerPoint is not required.
 
 ## Inputs
 
@@ -27,6 +27,6 @@ Use LibreOffice Impress (`simpress`, LibreOffice 25.2) to edit the presentation 
 ## Rules
 
 - Keep the output to a single-slide one-pager.
-- The `.pptx` must remain meaningfully editable; do not submit only a single full-slide raster.
+- Keep slide copy live, use a native chart and pricing table, and keep their editable data consistent with the displayed content. Do not submit only a single full-slide raster.
 - Keep final deliverables at the output-directory root.
 - Do not modify files under `input/`.

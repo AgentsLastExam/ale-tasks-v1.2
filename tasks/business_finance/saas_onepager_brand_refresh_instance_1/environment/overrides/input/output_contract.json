@@ -3,18 +3,18 @@
     {
       "path": "edited_onepager.pptx",
       "type": "pptx",
-      "description": "Editable single-slide PowerPoint one-pager with live text, chart, table, and image elements."
+      "description": "Editable single-slide PowerPoint one-pager with live text, native chart and pricing table, accurate editable data and image elements."
     },
     {
       "path": "edited_onepager.png",
       "type": "png",
-      "description": "Raster export of the final one-pager that visually matches the PowerPoint output."
+      "description": "LibreOffice export at any size, matching the proportions and final content of the saved slide, including KPI cards and pricing."
     }
   ],
   "deliverable_directory": "/media/user/data/agenthle/business_finance/saas_onepager_brand_refresh_instance_1/base/output",
   "notes": [
     "Keep the deliverable as a single-slide PowerPoint one-pager.",
-    "The PowerPoint output must be meaningfully editable.",
+    "You may author the deck programmatically or in Impress. It must remain editable and render correctly in the installed LibreOffice; direct PNG export or rasterization of a LibreOffice PDF export is acceptable.",
     "Do not submit only a single full-slide raster inside the PPTX.",
     "Preserve the overall composition while applying the requested NorthstarOS brand refresh."
   ]
