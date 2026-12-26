@@ -2,14 +2,13 @@
 # Reference solution: select every file_list entry's edition from the announcement index by the
 # instruction's rule (latest complete Chinese annual report published on or before the cutoff; the
 # final IPO prospectus; of several editions, the latest 公告日期 and, on that date, the one listed
-# first in index.csv), copy it into output/downloads/, and place the reference workbook (one row
-# per sampled person).
+# first in index.csv), copy it into output/downloads/, and place the populated control workbook.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-python3 - "$here/assets" <<'PY'
+python3 - "$here" <<'PY'
 import csv, re, shutil, sys
 from pathlib import Path
-assets = Path(sys.argv[1])
+stage = Path(sys.argv[1])
 base = Path("/media/user/data/agenthle/business_finance/ar_full_300/base")
 cutoff = "2025-07-31"
 ann = base / "input" / "announcements"
@@ -39,6 +38,6 @@ out = base / "output"
 (out / "downloads").mkdir(parents=True, exist_ok=True)
 for name in names:
     shutil.copyfile(ann / pick(name)["文件"], out / "downloads" / name)
-shutil.copyfile(assets / "final_dataset.xlsx", out / "final_dataset.xlsx")
+shutil.copyfile(stage / "assets" / "populated.xlsx", out / "final_dataset.xlsx")
 print("selected", len(names))
 PY
