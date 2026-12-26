@@ -64,12 +64,14 @@ with open(OUTPUT / "overlap_report.tsv", "w", newline="") as f:
     for a in audiences:
         c = one(f"SELECT COUNT(*) FROM seg WHERE {a['definition']}")
         counts.append(c)
-        w.writerow([a["audience_id"], a["name"], c, f"{100 * c / n:.2f}", "no"])
+        pct = round(100 * c / n, 2)
+        w.writerow([a["audience_id"], a["name"], c, pct, pct >= 10])
 
 definition = {
     "segment_name": "Email-dark frequent buyers, SMS/push win-back",
     "created_date": "2026-11-21",
     "version": "v1",
+    "high_overlap_threshold_pct": 10,
     "filter_predicates": [
         {"field": "purchase_count_90d", "operator": ">=", "value": 3},
         {"field": "email_opens_30d", "operator": "=", "value": 0},
@@ -81,7 +83,7 @@ definition = {
     "activation_channels": {
         "sms": {"eligibility_field": "sms_opt_in", "required_value": 1},
         "push": {"eligibility_field": "push_opt_in", "required_value": 1,
-                 "also_excluded": "email_opt_out = 1 (push copy references our last email)"},
+                 "additional_conditions": [{"field": "email_opt_out", "operator": "=", "value": 0}]},
     },
     "governance_applied": {"pii_fields_removed": sorted(PII), "opt_out_compliance": True, "support_suppression": True},
     "audience_stats": {

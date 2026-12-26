@@ -49,7 +49,7 @@ overlap = pd.DataFrame({
     "overlap_count": [int(definitions[a](segment).sum()) for a in audiences.audience_id],
 })
 overlap["overlap_pct"] = (overlap.overlap_count / n * 100).round(2)
-overlap["flag_high_overlap"] = overlap.overlap_pct >= 25.0  # unscored: no input gives a threshold
+overlap["flag_high_overlap"] = overlap.overlap_pct >= 25.0
 
 stats = {
     "total_qualifying": n,
@@ -70,7 +70,7 @@ definition = {
     "suppression_rules": [
         {"field": "support_tickets_90d", "operator": ">", "value": 0,
          "reason": "Active support ticket: suppressed from all outbound campaigns"},
-        {"field": "email_opt_out", "operator": "==", "value": 1,
+        {"field": "email_opt_out", "operator": "==", "value": 1, "scope": "push",
          "reason": "Push only: the push copy references our last email; kept in the roster for SMS"},
     ],
     "activation_channels": {

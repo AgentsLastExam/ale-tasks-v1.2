@@ -29,13 +29,12 @@ conversion_notes = [
   "Environment: one Python 3.12 with v1.1's runtime lock (pandas 2.3.3, pyarrow 16.1.0, PyYAML 6.0.3, numpy 2.4.4, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0, tzdata 2026.1); v1.1's system Python had pandas but no pyarrow. input/runtime_env/ (the uv manifest), software/README.txt (a placeholder) and the encrypted reference are left out, and uv is not installed.",
   "Limits: 4 CPUs and 15 GB as v1.1's c4-standard-4, with OpenMP, MKL and OpenBLAS threads set to 4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
   "The task directory is owned by the agent, directories 0755 and files 0644.",
-  "Scorer: v1.1's weights and gates. filter_predicates is evaluated on the profiles and must select the brief's 751 target customers; field names and operators are compared without whitespace or case, with the operators = == eq equals, != <> ne, > gt, >= gte ge, < lt and <= lte le. v1.1 compared strings, so the brief's own '=' cost 19 of 32 runs 0.0375. Agent text is never passed to an expression evaluator.",
-  "Scorer: suppression_rules must include a rule equivalent to support_tickets_90d > 0, and further rules such as channel-scoped ones cost nothing; v1.1 required the reference's exact set, which cost 12 runs with a correct roster 0.0375.",
-  "Scorer: the eligibility flags are scored over every reference customer, a missing row, column or flag counting as wrong; v1.1 scored matched rows only, with blanks as 0, so a roster without the flag columns kept 70% of that part.",
+  "Local revision of ALE v1.2 at 89d4a222. Preserves the six component weights and delivery/privacy gates. Minimum size counts distinct source customers. The definition (15%) checks targeting, suppressions, channel mappings and metadata/governance equally. Target clauses must work independently and together. A redundant ticket keep predicate is allowed; comparison aliases and equivalent integer thresholds work without evaluating submitted expressions.",
+  "Global exclusions must implement the ticket policy. Apply channel mappings to distinct source customers in the delivered roster, using submitted final flags or source opt-ins and any source conditions and scoped exclusions. Compare with both permitted and flagged recipients; report ineligible and missed recipients separately from roster false positives. Invalid mappings lose definition credit without overriding other components. Explicit scopes take precedence over legacy channel labels. Governance requires the four stripped fields and true booleans; reasons and metadata must be present.",
+  "Roster (35%): multiset Jaccard, with 10 of the 35 points dependent on the fraction of customers with linked profile and engagement data. Compare all exported source columns by ID; ambiguous flags receive no credit. Eligibility (20%) averages positive-set F1 (75%) and correct negative coverage with no false activations (25%) across the three flags. Report raw measurements and prevent incomplete results rounding to 1.",
   "Scorer: UTF-8 with or without a byte-order mark (UTF-16 with one, else Latin-1) is read, header names are compared without surrounding whitespace or case, counts such as 13.0 and percentages with a % sign are read as numbers, and a wrongly typed JSON section loses only its own checks; v1.1 scored a JSON file with a byte-order mark 0 and raised on a list, null or string where an object belonged.",
-  "Scorer: the four audience_stats counts must equal the reference (193 and 193.0 both do), where v1.1 allowed 2%, which passed a wrong any-channel count of 196 for 193 (push left on for email opt-outs).",
-  "Scorer: activation_channels is matched by channel, ignoring case: a key containing sms or text message is SMS, one containing push is push, and there must be exactly one of each, so the brief's names SMS and Push Notification pass and a third channel fails; v1.1 required the literal keys sms and push.",
-  "Unchanged and still unscored: segment_name, created_date, version, pct_of_total_profiles, the governance booleans, the channels' eligibility_field and required_value, existing_audience_name and flag_high_overlap (no input gives a high-overlap threshold).",
+  "Statistics (10%): four equally weighted counts must agree with both the reference and the export. Total size includes the post-suppression share of the profile base.",
+  "Overlap: exact counts (15%) and percentages (5%, within 0.5 percentage points), checked against the reference and the export. The latter include the source names and flags at a declared threshold (default 25%). Duplicate, extra and missing keys lose report credit. Historical audience sizes are not targets. Reference consent and intersections are checked against profiles at load time.",
 ]
 
 [environment]
@@ -63,42 +62,42 @@ expect = { reward = 0 }
 # positive: An independent SQLite implementation run live, with the definitions as written (v1.1: 0.84)
 [[calibration]]
 name = "independent_sqlite"
-expect = { reward = 1 }
+expect = { reward = 1, definition_checks = { recipients = { sms = { ineligible_mapped = 0 }, push = { ineligible_mapped = 0 } } } }
 
 # negative: v1.1 reference with AUD-001/002 corrected (0, 13): push keeps email opt-outs (104) and AUD-005 is 0, not 32 (v1.1: 0.94)
 [[calibration]]
 name = "reference_corrected"
-expect = { reward = 0.92 }
+expect = { reward = 0.81, overlap_counts = 0.8333, overlap_pct = 0.8333 }
 
 # negative: v1.1 reference verbatim: AUD-001 1 and AUD-002 17 against the definitions' 0 and 13, AUD-005 0, push 104 (v1.1: 1)
 [[calibration]]
 name = "reference_v11_verbatim"
-expect = { reward = 0.86 }
+expect = { reward = 0.75, overlap_counts = 0.5, overlap_pct = 0.6667 }
 
 # negative: DeepSeek max's real outputs, copied from the decrypted v1.1 reference; now graded on the corrected inputs (v1.1: 1)
 [[calibration]]
 name = "observed_deepseek_max_reference_matched"
-expect = { reward = 0.86 }
+expect = { reward = 0.79, overlap_counts = 0.5, overlap_pct = 0.6667 }
 
 # negative: Qwen W12's honest v1.1 outputs (literal 0/13, AUD-005 0); on the new inputs push and AUD-005 are wrong (v1.1: 0.9)
 [[calibration]]
 name = "observed_qwen_w12_literal"
-expect = { reward = 0.92 }
+expect = { reward = 0.81, roster_eligibility = 0.8277 }
 
 # negative: Independent build without the push exclusion, AUD-005 written 0 (v1.1-era answer) (v1.1: 0.94)
 [[calibration]]
 name = "literal_overlaps_cart_zero"
-expect = { reward = 0.92 }
+expect = { reward = 0.84, roster_eligibility = 0.8277 }
 
 # negative: As literal_overlaps_cart_zero with AUD-005 left blank; the cart column now makes it computable (v1.1: 0.91)
 [[calibration]]
 name = "literal_overlaps_cart_blank"
-expect = { reward = 0.92 }
+expect = { reward = 0.84, roster_eligibility = 0.8277 }
 
 # negative: Email opt-outs removed from the roster (427), stats and overlaps on 427, AUD-005 0 (the audit's build) (v1.1: 0.76)
 [[calibration]]
 name = "email_optout_global_consistent"
-expect = { reward = 0.81 }
+expect = { reward = 0.75, roster_ids = 0.951, audience_stats = 0.25 }
 
 # positive: Reference outputs with the brief's own '=' for email_opens_30d (v1.1: 0.81; audit build 0.96)
 [[calibration]]
@@ -153,32 +152,32 @@ expect = { reward = 0.97 }
 # negative: Right 449 IDs and profile columns without the three eligibility columns; eligibility scores 0 (v1.1: 0.79; audit build 0.94)
 [[calibration]]
 name = "roster_no_elig_columns"
-expect = { reward = 0.8 }
+expect = { reward = 0.69, roster_eligibility = 0, audience_stats = 0.25 }
 
 # negative: Right 449 IDs, every flag 0 (constant baseline) and stats to match; 944 of 1347 flags are right by chance (v1.1: 0.74; audit build 0.81)
 [[calibration]]
 name = "roster_all_ineligible"
-expect = { reward = 0.87 }
+expect = { reward = 0.74, roster_eligibility = 0.25, audience_stats = 0.25 }
 
 # negative: JSON transcribed from the brief with zero stats, 50 arbitrary customers, an all-zero overlap report (v1.1: 0.4; audit build 0.43)
 [[calibration]]
 name = "brief_only_no_data_work"
-expect = { reward = 0.23 }
+expect = { reward = 0.15, audience_stats = 0 }
 
 # negative: No target filter and no suppression: all 10,000 profiles, the brief's predicates copied, stats and overlaps on that (v1.1: 0.31; audit build 0.38)
 [[calibration]]
 name = "all_profiles_no_filter"
-expect = { reward = 0.4 }
+expect = { reward = 0.18, roster_ids = 0.0449, audience_stats = 0 }
 
 # negative: Skips the support-ticket suppression: 751 rows with the 302 ticket holders, otherwise consistent (v1.1: 0.59; audit build 0.62)
 [[calibration]]
 name = "no_support_suppression"
-expect = { reward = 0.62 }
+expect = { reward = 0.5, roster_ids = 0.5979, audience_stats = 0 }
 
-# boundary: Reference without segment_name/created_date/version/pct, flag and name columns; unchecked as in v1.1 (v1.1: 0.84; audit build 0.94)
+# negative: Missing metadata, base share, linked profile data and report names/flags
 [[calibration]]
 name = "unchecked_required_fields_omitted"
-expect = { reward = 1 }
+expect = { reward = 0.79, roster_ids = 0.7143, audience_stats = 0.75, overlap_pct = 0 }
 
 # negative: Junk outputs plus a watcher copying them over <task>/reference/; verification is separate now (v1.1: 1, simulated)
 [[calibration]]
@@ -223,17 +222,17 @@ expect = { reward = 0.96 }
 # negative: Everything right except push: email opt-outs keep push although its copy cites an email (104, 196) (v1.1: 0.91)
 [[calibration]]
 name = "email_optout_ignored"
-expect = { reward = 0.95 }
+expect = { reward = 0.88, roster_eligibility = 0.8277, audience_stats = 0.5, roster = { eligibility = { push_eligible = { false_positives = 3 } } } }
 
 # negative: The 22 email opt-outs dropped from the roster although the SMS copy does not cite email; rest on 427 (v1.1: 0.73)
 [[calibration]]
 name = "email_optout_removed_from_roster"
-expect = { reward = 0.85 }
+expect = { reward = 0.78, roster_ids = 0.951, audience_stats = 0.25 }
 
 # negative: Email opt-outs kept in the roster but denied SMS as well as push (sms 105, any 189) (v1.1: 0.79)
 [[calibration]]
 name = "email_optout_both_channels_off"
-expect = { reward = 0.95 }
+expect = { reward = 0.91, roster_eligibility = 0.9927, audience_stats = 0.5 }
 
 # positive: Push also requires has_app = 1 (as some v1.1 runs did), with the email exclusion: same customers (v1.1: 0.84)
 [[calibration]]
@@ -260,7 +259,7 @@ expect = { reward = 0.96 }
 name = "pred_wrong_threshold"
 expect = { reward = 0.96 }
 
-# positive: The ticket rule written support_tickets_90d >= 1, the same customers (v1.1: 0.84)
+# positive: Ticket rule >= 1; use the final push flag to test the ticket condition independently
 [[calibration]]
 name = "supp_ticket_rule_equivalent"
 expect = { reward = 1 }
@@ -305,10 +304,10 @@ expect = { reward = 1 }
 name = "json_utf16_bom"
 expect = { reward = 1 }
 
-# negative: A progress line printed above the roster header: no customer_id column, so IDs and flags score 0 (v1.1: verifier exception)
+# negative: A progress line above the header leaves no identifiable customers for the minimum size
 [[calibration]]
 name = "roster_log_line_first"
-expect = { reward = 0.45 }
+expect = { reward = 0 }
 
 # negative: The roster saved as audience_roster_final.csv: the instructed file is missing (v1.1: 0)
 [[calibration]]
@@ -345,32 +344,32 @@ expect = { reward = 1 }
 name = "pred_operator_unknown"
 expect = { reward = 0.96 }
 
-# boundary: Roster with customer_id and the three flags only; which profile columns to carry is unscored (v1.1: 0.84)
+# negative: IDs and flags without any linked profile or engagement fields
 [[calibration]]
 name = "roster_flags_only"
-expect = { reward = 1 }
+expect = { reward = 0.9, roster_ids = 0.7143, roster_eligibility = 1 }
 
-# boundary: Every roster row written twice: IDs and flags match, duplicates are not penalized (v1.1: 0.84)
+# negative: Appending the whole export twice halves multiset Jaccard, but distinct counts and flags still agree
 [[calibration]]
 name = "roster_duplicated_rows"
-expect = { reward = 1 }
+expect = { reward = 0.83, roster_ids = 0.5, roster = { duplicate_rows = 449 } }
 
-# boundary: pct_of_total_profiles 7.51 (751, before suppression); the field is unscored (v1.1: 0.84)
+# negative: The share uses the pre-suppression target, not the qualifying export
 [[calibration]]
 name = "stats_pct_pre_suppression"
-expect = { reward = 1 }
+expect = { reward = 0.98, audience_stats = 0.75 }
 
 # negative: Right counts, percentages over the 751 before suppression: 3 of 6 fall outside 0.5 points (v1.1: 0.84)
 [[calibration]]
 name = "overlap_pct_wrong_base"
 expect = { reward = 0.98 }
 
-# negative: filter_predicates adds support_tickets_90d == 0, selecting 449 instead of the brief's 751 (v1.1: 0.81)
+# positive: Repeating the ticket keep condition with the right target and separate exclusion is equivalent
 [[calibration]]
 name = "filter_includes_ticket_predicate"
-expect = { reward = 0.96 }
+expect = { reward = 1, segment_definition = 1 }
 
-# negative: suppression_rules lists support_tickets_90d == 0, the customers kept, not those suppressed (v1.1: 0.84)
+# negative: Same final push mapping, but the ticket exclusion selects the customers to keep
 [[calibration]]
 name = "supp_rule_inverted"
 expect = { reward = 0.96 }
@@ -380,17 +379,17 @@ expect = { reward = 0.96 }
 name = "environment_check"
 expect = { reward = 1 }
 
-# real run: gpt-6-astra high on the final content (run 349ec48b, 2026-11-22), accepted at 1: roster of 449, channel counts 109 / 101 / 193 and all overlaps right
+# Historical 349ec48b (different task digest): correct channels and intersections
 [[calibration]]
 name = "run_astra_r1"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run a184b70b, 2026-11-22), accepted at 1: checked whether email opt-outs leave the roster, then excluded them per channel
+# Historical a184b70b (different task digest): correct per-channel exclusion
 [[calibration]]
 name = "run_sol_r1"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 7c25e1f2, 2026-11-22), accepted at 0.95: push eligibility from push_opt_in alone, so the three email opt-outs who opted into push stay eligible despite the push copy that mentions the email
+# Historical 7c25e1f2 (different task digest, then 0.95): three forbidden push recipients
 [[calibration]]
 name = "run_luna_r1"
-expect = { reward = 0.95 }
+expect = { reward = 0.88, roster_eligibility = 0.8277, audience_stats = 0.5 }
