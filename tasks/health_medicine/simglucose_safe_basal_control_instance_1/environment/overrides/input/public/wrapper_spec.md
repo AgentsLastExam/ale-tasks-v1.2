@@ -22,8 +22,8 @@ The controller returns a single scalar basal command in **U/min**.
 - the controller runs in a separate process, a new one for every episode; it receives only the
   observation fields and returns only the action
 - control happens every **3 minutes**
-- every episode lasts **24 hours**
-- each episode contains **480 control decisions**
+- a full episode lasts **24 hours** and contains **480 control decisions**; see
+  `metric_definitions.md` for early stops and continued sampling after a low BG event
 - no meal announcement is exposed
 - no patient identity is exposed
 - no raw BG is exposed to the controller
