@@ -1,5 +1,5 @@
 """Structured scoring of cm_mapping.csv: v1.1's score_crf_sdtm_mapping.py and cm_contract.py at
-2e91edd, for the base (CM) variant, with three changes.
+2e91edd, for the base (CM) variant.
 
 v1.1's rules, kept: the exact eleven-column header; the composite key (form, field label, item or
 placeholder, dataset, variable) must give the reference's 41 rows, no missing, extra or duplicate
@@ -11,6 +11,8 @@ dataset; mapping_rule must be non-empty and name the row's target variable as a 
 notes must be non-empty. The score is all or nothing.
 
 Changes from v1.1:
+- Exact print variants are additional aliases only on the affected form and source column.
+  An agent rule consisting only of a target name is not a transfer.
 - A SUPPCM row may name the storage column instead of the qualifier, as the instruction now says
   ("either its supplemental qualifier name (QNAM) or QVAL itself; with QVAL, the row's mapping_rule
   must name the QNAM"): sdtm_variable exactly QVAL is read as the annotated QNAM (CMCODE, the
@@ -103,11 +105,36 @@ def _source_text(value: str) -> str:
     return "".join(character for character in value if character.isalnum())
 
 
+def _printed_fields():
+    """Exact dropped-letter variants in the annotated and sample forms."""
+    for page, title, _, _, last_item in CM_FORMS:
+        form = _source_text("CONCOMITANT MEDICATIONS - " + title)
+        sample = {1: "What is the med cation dentifier?", 4: "Medicat on"}
+        if page in (15, 76):
+            sample[last_item] = "Standardized Medication Code - Dict onary derived"
+            labels = {1: "What is the medication dentifier?", 4: "Med cation",
+                      last_item - 1: "Standardized Med cat on Name - Dict onary derived",
+                      last_item: "Standardized Med cat on Code - D ctionary derived"}
+        else:
+            sample[last_item - 1] = "Standardized Medication Name - D ctionary derived"
+            labels = {last_item - 1: "Standardized Medicat on Name - Dict onary derived",
+                      last_item: "Standardized Med cat on Code - Dictionary derived"}
+        placeholders = {last_item - 1: "Standardized Med cat on Name",
+                        last_item: "Standardized Med cat on Code"}
+        if page in (16, 110):
+            placeholders[2] = "Category for Med cat on"
+        for column, fields in (("crf_field_label", labels), ("crf_field_label", sample),
+                               ("crf_item_or_placeholder", placeholders)):
+            for number, text in fields.items():
+                yield (form, column, _source_text(text)), f"acrf:{page}:{number}"
+
+
 CM_SOURCE_ALIASES = {
     (_source_text(source["form"]), column, _source_text(source[field])): source["locator"].casefold()
     for source in cm_source_fields()
     for column, field in (("crf_field_label", "label"), ("crf_item_or_placeholder", "placeholder"))
 }
+CM_SOURCE_ALIASES.update(_printed_fields())
 FORM_PAGES = {_source_text("CONCOMITANT MEDICATIONS - " + title): page for page, title, *_ in CM_FORMS}
 
 
@@ -215,6 +242,10 @@ def _index_rows(rows: list[dict[str, str]], *, label: str):
             errors.append(f"{label}: row {row_index} has an empty mapping_rule")
         elif target_variable and not _mentions_target_variable(mapping_rule, target_variable):
             errors.append(f"{label}: row {row_index} mapping_rule must name target variable {target_variable!r}")
+        elif label == "agent" and _unquote(mapping_rule).upper() in (
+            target_variable, f"{dataset}.{target_variable}"
+        ):
+            errors.append(f"{label}: row {row_index} mapping_rule names a target but states no transfer")
         if not notes:
             errors.append(f"{label}: row {row_index} has empty notes")
         key = _format_key(row)
@@ -314,6 +345,6 @@ def score_structure(agent_csv: str, reference_csv: str) -> dict:
         forms: dict[int, list[dict[str, str]]] = {}
         for row, original in zip(rows, originals):
             forms.setdefault(FORM_PAGES[row["crf_form"]], []).append(
-                {**original, "target": row["sdtm_variable"]})
+                {**original, "target": row["sdtm_variable"], "locator": row["crf_field_label"]})
         result["forms"] = forms
     return result
