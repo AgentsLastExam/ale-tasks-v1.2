@@ -5,9 +5,9 @@ appearance = 0.3 x render score + 0.7 x Judge score when colour fidelity >= 0.75
 
 - singing.obj must be the input mesh with texture coordinates (bundle.py); otherwise the reward
   is 0, as in v1.1.
-- Appearance also needs the material library singing.obj names (material.mtl when it names
-  none) and at least one material its faces use with a readable map_Kd texture; without them
-  appearance is 0 and the UV layout is still scored. v1.1 scored such a bundle 0.
+- Appearance needs a linked library and a textured material used on a UV-bearing face.
+  The library and the maps referenced by used materials must travel with the bundle.
+  A broken handoff zeroes appearance only. v1.1 scored an incomplete bundle 0.
 - UV fidelity (bundle.py): the share of input face corners within 2 layout pixels of the target.
   v1.1 checked only that one `vt` line existed.
 - Render score (appearance.py): colour fidelity of the six views, 0 at 0.75 and 1 from 0.95.
@@ -19,6 +19,7 @@ appearance = 0.3 x render score + 0.7 x Judge score when colour fidelity >= 0.75
 
 from __future__ import annotations
 
+from base64 import b64encode
 from pathlib import Path
 from typing import Callable
 
@@ -34,27 +35,36 @@ JUDGE_ATTEMPTS = 3
 def _material_problem(bundle) -> str | None:
     """Why the bundle's materials cannot be rendered, or None."""
     if bundle.mtl is None:
-        if bundle.obj.mtllibs:
-            named = ", ".join(bundle.obj.mtllibs)
-            return f"the material library singing.obj names ({named[:200]}) is not in the submission folder"
-        return "singing.obj names no material library (mtllib) and there is no material.mtl"
-    used = {face.material for face in bundle.obj.faces if face.uvs is not None}
-    for name in used:
+        if not bundle.obj.mtllibs:
+            return "singing.obj names no material library (mtllib)"
+        return "mtllib must resolve to a supplied file by a relative path inside the bundle"
+    used = {face.material for face in bundle.obj.faces if face.material is not None}
+    mapped = {face.material for face in bundle.obj.faces if face.uvs is not None}
+    textured = False
+    for name in sorted(used):
+        material = bundle.materials.get(name)
+        if material is None:
+            return f"usemtl {name[:100]!r} is not defined in the linked material library"
+        if material.texture is None:
+            continue
         path = bundle.textures.get(name)
-        if path is not None and load_texture(path) is not None:
-            return None
-    return ("no material that the faces use has a readable map_Kd texture (a common image format, at most "
-            "16384 x 16384 pixels) in the submission folder")
+        if path is None:
+            return f"map_Kd for {name[:100]!r} must resolve inside the bundle relative to the material library"
+        if load_texture(path) is None:
+            return f"map_Kd for {name[:100]!r} is unreadable or exceeds the texture size limit"
+        if name in mapped:
+            textured = True
+    return None if textured else "no UV-bearing face uses a textured material (usemtl and map_Kd)"
 
 
-def evaluate(submission: Path, agent_root: str, assets: Path, work: Path,
+def evaluate(submission: Path, assets: Path, work: Path,
              judge: Callable[..., dict]) -> dict:
     result: dict = {"reward": 0.0, "uv_fidelity": 0.0, "colour_fidelity": 0.0,
                     "render_score": 0.0, "judge_score": 0.0}
     reference_root = assets / "reference"
     reference = read_obj(reference_root / "singing.obj")
     try:
-        bundle = read_bundle(submission, agent_root)
+        bundle = read_bundle(submission)
         match = match_faces(bundle.obj, reference)
     except BundleError as error:
         result["invalid"] = str(error)
@@ -72,7 +82,10 @@ def evaluate(submission: Path, agent_root: str, assets: Path, work: Path,
         result["reward"] = round(min(1.0, max(0.0, UV_WEIGHT * uv["uv_fidelity"])), 4)
         return result
 
-    reference_bundle = read_bundle(reference_root, agent_root)
+    reference_bundle = read_bundle(reference_root)
+    problem = _material_problem(reference_bundle)
+    if problem:
+        raise RuntimeError(f"invalid reference material: {problem}")
     reference_match = match_faces(reference, reference)
     reference_views = render(write_scene(work / "reference", reference, reference, reference_match,
                                          reference_bundle), work / "reference_views")
@@ -105,4 +118,8 @@ def evaluate(submission: Path, agent_root: str, assets: Path, work: Path,
     result["appearance"] = round(appearance_score, 4)
     reward = UV_WEIGHT * uv["uv_fidelity"] + (1 - UV_WEIGHT) * appearance_score
     result["reward"] = round(min(1.0, max(0.0, reward)), 4)
+    if colour["colour_gate"]:
+        result["judge_pairs_png_base64"] = {
+            view: b64encode(Path(path).read_bytes()).decode("ascii") for view, path in zip(VIEWS, pairs)
+        }
     return result

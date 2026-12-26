@@ -1,9 +1,8 @@
 """Read a delivered OBJ bundle, match it to the input mesh and measure its UV layout.
 
-The bundle is singing.obj, the material library its `mtllib` names (material.mtl in the same
-folder when it names none) and the textures that library's `map_Kd` statements reference. Paths
-are resolved inside the submission folder only: relative to the file that writes them, or
-absolute below the submission folder; backslashes are read as separators and a name that
+The bundle is singing.obj, the material library its `mtllib` explicitly names and the textures
+that library's `map_Kd` statements reference. Paths must be relative to the file that writes
+them and resolve inside the bundle; backslashes are read as separators and a name that
 differs only in letter case is found. `map_Kd` options are read (`-o` and `-s` move and scale
 the texture as Blender's importer applies them; the others do not change the base colour).
 
@@ -12,8 +11,8 @@ or after moving, uniformly scaling and turning the whole mesh to another axis co
 face is an input face, and every input face is delivered once, a polygon possibly as a
 triangulation of it. UV fidelity compares each input face corner's texture coordinate with the
 reference layout: a corner counts when it lies within 2 pixels of the 1024-pixel layout image
-(2/1024 in UV units). Where the layout image cannot tell assignments apart, every such assignment
-counts, per island the one that matches best: an island that is a single polygon (here only the
+(2/1024 in UV units). Per island the best supported symmetry counts, not arbitrary assignments
+with the same wire coverage: an island that is a single polygon (here only the
 six-sided microphone cap, a regular hexagon in 3D) takes any cyclic or mirrored relabeling of its
 corners, which draws the same outline; a larger island any rotation or reflection of its drawing
 onto itself.
@@ -36,7 +35,7 @@ from scipy.spatial import cKDTree
 Image.MAX_IMAGE_PIXELS = None  # load_texture checks MAX_TEXTURE_PIXELS itself
 
 LAYOUT_PIXELS = 1024
-MAX_TEXTURE_PIXELS = 16384 * 16384  # 1 GB as RGBA; the verifier has 8 GB
+MAX_TEXTURE_PIXELS = 16384 * 16384  # 1 GiB per RGBA texture
 UV_TOLERANCE_PIXELS = 2.0
 VERTEX_TOLERANCE = 1e-4  # of the input mesh's bounding-box diagonal
 SYMMETRY_TOLERANCE_PIXELS = 0.5
@@ -227,36 +226,24 @@ def read_mtl(path: Path) -> dict[str, Material]:
     return materials
 
 
-def resolve(root: Path, base: Path, written: str, agent_root: str) -> Path | None:
+def resolve(root: Path, base: Path, written: str) -> Path | None:
     """A file the bundle names, inside the private copy `root` of the submission folder."""
     text = written.strip().replace("\\", "/")
-    if not text:
+    if not text or text.startswith("/") or re.match(r"^[A-Za-z]:", text):
         return None
-    if text.startswith("/") or re.match(r"^[A-Za-z]:/", text):
-        prefix = agent_root.rstrip("/") + "/"
-        if not text.startswith(prefix):
+    current = base
+    for part in PurePosixPath(text).parts:
+        if not current.is_dir():
             return None
-        parts = list(PurePosixPath(text[len(prefix):]).parts)
-    else:
-        parts = list(base.relative_to(root).parts) + list(PurePosixPath(text).parts)
-    clean: list[str] = []
-    for part in parts:
-        if part in ("", "."):
-            continue
         if part == "..":
-            if not clean:
+            if current == root:
                 return None
-            clean.pop()
-        else:
-            clean.append(part)
-    current = root
-    for part in clean:
+            current = current.parent
+            continue
         exact = current / part
         if exact.exists():
             current = exact
             continue
-        if not current.is_dir():
-            return None
         matches = [entry for entry in current.iterdir() if entry.name.lower() == part.lower()]
         if len(matches) != 1:
             return None
@@ -278,29 +265,26 @@ def load_texture(path: Path) -> Image.Image | None:
         return None
 
 
-def read_bundle(root: Path, agent_root: str, obj_name: str = "singing.obj") -> Bundle:
+def read_bundle(root: Path, obj_name: str = "singing.obj") -> Bundle:
     obj_path = root / obj_name
     if not obj_path.is_file():
         raise BundleError(f"{obj_name} is missing")
     obj = read_obj(obj_path)
-    notes = []
     mtl = None
     for written in obj.mtllibs:
-        mtl = resolve(root, root, written, agent_root)
-        if mtl is None:  # several names on one line
-            for name in written.split():
-                mtl = mtl or resolve(root, root, name, agent_root)
+        mtl = resolve(root, obj_path.parent, written)
+        names = written.split()
+        if mtl is None and len(names) > 1 and all(name.lower().endswith(".mtl") for name in names):
+            for name in names:
+                mtl = mtl or resolve(root, obj_path.parent, name)
         if mtl is not None:
             break
-    if mtl is None and not obj.mtllibs and (root / "material.mtl").is_file():
-        mtl = root / "material.mtl"
-        notes.append("singing.obj names no mtllib; material.mtl is used")
     materials = read_mtl(mtl) if mtl is not None else {}
     textures: dict[str, Path | None] = {}
     for name, material in materials.items():
         if material.texture:
-            textures[name] = resolve(root, mtl.parent, material.texture, agent_root)
-    return Bundle(obj, mtl, materials, textures, notes)
+            textures[name] = resolve(root, mtl.parent, material.texture)
+    return Bundle(obj, mtl, materials, textures)
 
 
 def _rotations() -> list[np.ndarray]:

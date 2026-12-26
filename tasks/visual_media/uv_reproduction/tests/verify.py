@@ -48,7 +48,7 @@ def verify() -> dict:
         private_copy(Path(SUBMISSION), local)
         work = Path(directory) / "work"
         work.mkdir()
-        return evaluate(local, SUBMISSION, HERE / "assets", work, visual_judge)
+        return evaluate(local, HERE / "assets", work, visual_judge)
 
 
 write(verify())
