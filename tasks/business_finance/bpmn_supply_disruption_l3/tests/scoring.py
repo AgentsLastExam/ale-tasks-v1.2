@@ -38,9 +38,8 @@ are v1.1's; what changed:
   property of the seven original user tasks (v1.1: the outputs of six). F4 accepts a task whose
   role matches any role its lane names (v1.1: only the first keyword in the lane name); F5
   accepts candidateUsers.
-- Section C: every modification_1..18 and rule (rule_1..rule_22 with rule_8 and rule_8a) must
-  cite elements that exist in the BPMN; a rule whose enforcing element the discovery finds
-  (rule_6, 9-15, 17-20, 22) must cite it (or a flow into or out of it); and the cross-checks C30
+- Section C: each distinct modification cites a change; every rule cites a relevant enforcer
+  (or an adjacent flow). Typed claims must match the BPMN. The cross-checks C30
   (Rule 17 guard), C32 (cost thresholds stated in rule_16/rule_21, in text or as JSON numbers,
   equal the cited gateways' compared thresholds) and C33 (rationale outputs on override tasks)
   join its denominator; v1.1 counted keys only.
@@ -51,8 +50,9 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from lxml import etree as LET
@@ -96,6 +96,50 @@ ORIGINAL_ROLE_ASSIGNMENTS = {
     "task_procurementExecution": ("${procurementLead}", "procurement"),
     "task_factoryExecution": ("${productionLead}", "production"),
 }
+ANCHORS = dict.fromkeys(ORIGINAL_FORM_PROPERTIES, 'userTask') | {
+    'startEvent': 'startEvent', MAIN_END: 'endEvent',
+    'gw_parallel_split': 'parallelGateway', 'gw_parallel_join': 'parallelGateway',
+}
+ORIGINAL_TYPES = {
+    'in_revenue_target': 'double', 'in_gross_margin_target': 'double', 'in_volume_target': 'long',
+    'out_overall_verdict': 'enum', 'out_plan_status': 'enum', 'out_approval_date': 'date',
+}
+OPTIONAL_PROPERTIES = {
+    'task_salesDemand': {'in_product_mix_direction', 'out_market_constraints'},
+    CAPACITY: {'in_changeover_plan', 'in_warehouse_rhythm'},
+    PLAN: {name for name in ORIGINAL_FORM_PROPERTIES[PLAN] if name.startswith('in_')} | {'out_warehouse_plan'},
+    'task_procurementExecution': {'in_plan_id'},
+}
+AUTHORITY = {
+    'executive': {'executive', 'executiverole', 'executivelead', 'ceo', 'chiefexecutiveofficer'},
+    'qa': {'quality', 'qualityassurance', 'qualityassurancelead', 'qa', 'qalead'},
+    'supplychainlead': {'supplychainlead', 'supplychain', 'supplychainplanninglead', 'planninglead'},
+    'finance': {'financecontroller', 'finance', 'financemgmt'},
+    'procurement': {'procurementlead', 'procurement'},
+    'scdirector': {'supplychaindirector', 'supplychainmgmt'},
+    'salesdirector': {'salesdirector', 'salesmgmt'},
+}
+DECISION_ROLES = {
+    'procurement_check_outcome': 'procurement', 'sourcing_attempt_outcome': 'procurement',
+    'quality_inspection_outcome': 'qa', 'expedited_quality_outcome': 'supplychainlead',
+    'cost_variance_review_outcome': 'finance', 'executive_cost_escalation_outcome': 'executive',
+    'executive_waiver_outcome': 'executive', 'escalation_outcome': 'executive',
+    'channel_review_outcome': 'salesdirector', 'sc_director_review_outcome': 'scdirector',
+}
+RATIONALES = {
+    'quality_waiver_outcome': 'waiver_rationale', 'expedited_quality_outcome': 'expedited_rationale',
+    'escalation_outcome': 'escalation_rationale', 'executive_waiver_outcome': 'executive_waiver_rationale',
+    'executive_cost_escalation_outcome': 'executive_cost_rationale',
+}
+
+
+def reason_output(model, task, field):
+    reasons = [prop for prop in model.writable(task) if prop.type == 'string'
+               and re.search('rationale|justification|reason', ' '.join(prop.names), re.I)]
+    return next((prop for prop in reasons if var_key(field) in {var_key(name) for name in prop.names}),
+                reasons[0] if len(reasons) == 1 else None)
+
+
 REQUIRED_MODIFICATIONS = [f"modification_{n}" for n in range(1, 19)]
 REQUIRED_RULES = (
     [f"rule_{n}" for n in range(1, 9)] + ["rule_8a"] + [f"rule_{n}" for n in range(9, 23)]
@@ -201,6 +245,13 @@ class Prop:
     type: str
     default: str | None
     writable: bool
+    readable: bool
+    required: bool
+    choices: set[str]
+
+    @property
+    def input_name(self) -> str:
+        return self.binding or self.id.removeprefix('in_')
 
     @property
     def variable(self) -> str:
@@ -309,6 +360,9 @@ class Model:
                 id=attrs["id"], binding=binding,
                 type=attrs.get("type", ""), default=attrs.get("default"),
                 writable=(attrs.get("writable", "true").strip().lower() != "false"),
+                readable=attrs.get('readable', 'true').lower() != 'false',
+                required=attrs.get('required', 'false').lower() == 'true',
+                choices={child.get('id') for child in element if local(child.tag) == 'value'},
             ))
         return props
 
@@ -354,25 +408,28 @@ class Model:
 
     def role_tags(self, task: str) -> set[str]:
         tags = set()
+        element = self.elements.get(task)
+        if element is None:
+            return tags
         for name in ("assignee", "candidateUsers", "candidateGroups"):
-            for part in re.split(r"[,\s]+", self.attr(task, name)):
+            for part in re.split(r"[,\s]+", element.get(f'{{{FLOWABLE_NS}}}{name}', '')):
                 part = re.sub(r"^[$#]\{|\}$", "", part.strip())
                 if part:
                     tags.add(var_key(part))
         return tags
 
     def has_role(self, task: str, role: str) -> bool:
+        return bool(self.role_tags(task) & AUTHORITY[role])
+
+    def authorized(self, task: str, role: str) -> bool:
         tags = self.role_tags(task)
-        tests = {
-            "executive": lambda t: "executive" in t or t.startswith("exec") or "ceo" in t,
-            "qa": lambda t: "quality" in t or t == "qa" or t.startswith("qalead") or t == "qateam",
-            "supplychainlead": lambda t: t in {"supplychainlead", "supplychain", "supplychainplanninglead", "planninglead"},
-            "finance": lambda t: "finance" in t,
-            "procurement": lambda t: "procurement" in t,
-            "scdirector": lambda t: t in {"supplychaindirector", "supplychainmgmt"},
-            "salesdirector": lambda t: t in {"salesdirector", "salesmgmt"},
-        }
-        return any(tests[role](t) for t in tags)
+        return bool(tags) and tags <= AUTHORITY[role]
+
+    def takes_waiver(self, task: str) -> bool:
+        return any(var_key(name) == 'waiverdecision' for prop in self.writable(task) for name in prop.names)
+
+    def inputs(self, task: str) -> set[str]:
+        return {prop.input_name for prop in self.properties(task) if prop.readable and not prop.writable}
 
     def level(self, task: str) -> str:
         best = "Unknown"
@@ -404,9 +461,11 @@ class Model:
         """Rule 12's joint sign-off: two different tasks, one that only the QA Lead and one that
         only the Supply Chain Lead can complete (a task either role can complete is one person's
         sign-off, which "neither has unilateral waiver authority" rules out)."""
-        qa = {t for t in tasks if self.has_role(t, "qa") and not self.has_role(t, "supplychainlead")}
-        sc = {t for t in tasks if self.has_role(t, "supplychainlead") and not self.has_role(t, "qa")}
-        return any(a != b for a in qa for b in sc)
+        if not all(self.takes_waiver(task) for task in tasks):
+            return False
+        qa = {task for task in tasks if self.authorized(task, 'qa')}
+        sc = {task for task in tasks if self.authorized(task, 'supplychainlead')}
+        return bool(qa and sc) and qa | sc == tasks
 
     def lane_of(self, task: str) -> str | None:
         for lane in (self.process if self.process is not None else self.root).iter():
@@ -548,7 +607,7 @@ def discover(model: Model, fields: dict[str, set[str]]) -> dict:
         """The tasks that perform the group's decision, as the replay counts them: those taking
         its fields and the fewest other groups (an initializer is not a decision), nearest the
         start first."""
-        found = performers(group)
+        found = [task for task in performers(group) if group != 'quality_waiver_outcome' or model.takes_waiver(task)]
         fewest = min((len(every[t]) for t in found), default=0)
         return [t for t in found if len(every[t]) == fewest]
 
@@ -604,16 +663,14 @@ def discover(model: Model, fields: dict[str, set[str]]) -> dict:
         before.sort(key=lambda t: (not model.has_role(t, "scdirector"), dist.get(t, 10**6), t))
         mix = before[0] if before else None
     d["mix_adjustment_task"] = mix
-    def restricting(task: str) -> list[Prop]:
-        return [p for p in model.writable(task) if any("restriction" in var_key(n) for n in p.names)]
-
-    restriction = [t for t in model.user_tasks if restricting(t)]
     waivers = set(d["quality_waiver_tasks"])
-    restriction.sort(key=lambda t: (not any(t in model.reach(w, include_start=True) for w in waivers), dist.get(t, 10**6), t))
+    restriction = [task for task in model.user_tasks if restriction_properties(model, task)]
+    restriction.sort(key=lambda task: (not model.authorized(task, 'qa'),
+        not any(model.reachable(waiver, task) for waiver in waivers), dist.get(task, 10**6), task))
+    d['restriction_producers'] = restriction
     d["material_restriction_task"] = restriction[0] if restriction else None
-    d["material_restriction_vars"] = sorted(
-        n for p in restricting(d["material_restriction_task"]) for n in p.names
-    ) if d["material_restriction_task"] else []
+    d['material_restriction_vars'] = sorted({name for task in restriction
+        for prop in restriction_properties(model, task) for name in prop.names})
     # gateways deciding on each output
     d["risk_gateway"] = gateway_reading(d["procurement_task"], output_vars(d["procurement_task"], "procurement_check_outcome"))
     src_vars = output_vars(d["sourcing_task"], "sourcing_attempt_outcome")
@@ -790,7 +847,7 @@ def check_structural(model: Model, d: dict, replay: dict | None) -> dict:
                     if model.is_decision(t2):
                         state_vars |= model.condition_variables(t2)
     r["check_14_state_dependent_routing"] = len(state_vars) >= 2
-    r["original_elements_preserved"] = ORIGINAL_ELEMENTS <= set(model.elements)
+    r["original_elements_preserved"] = ANCHORS.items() <= model.types.items()
     r["role_assignments_correct"] = bool(mix and sales) and model.has_role(mix, "scdirector") and \
         model.has_role(sales, "salesdirector")
     r["check_15_quality_inspection_inserted"] = bool(qi) and model.reachable(qi, CAPACITY) and (
@@ -814,13 +871,18 @@ def check_structural(model: Model, d: dict, replay: dict | None) -> dict:
     r["check_21_cost_variance_gateway"] = bool(cg and fin) and len(cg_flows) >= 2 and any(
         t == fin or fin in model.reach(t, through_tasks=False) for _, t, _ in cg_flows) and any(
         t != fin and fin not in model.reach(t, through_tasks=False) for _, t, _ in cg_flows)
+    r['check_21_cost_variance_gateway'] &= {15, 25} <= set().union(*(
+        _cost_thresholds(model, node, set(d['cost_variance_vars'])) for node in model.elements
+        if model.is_decision(node)))
     mr = d["material_restriction_task"]
     r["check_22_material_restriction_doc"] = bool(mr) and model.reachable(mr, CAPACITY) and any(
         w == mr or model.reachable(w, mr) for w in waivers)
     sc_keys = {var_key(n) for p in model.writable(sc) for n in p.names} if sc else set()
     sales_keys = {var_key(n) for p in model.writable(sales) for n in p.names} if sales else set()
-    ag_keys = {var_key(v) for v in model.condition_variables(ag)} if ag else set()
-    r["check_25_parallel_var_production"] = bool(ag) and bool(ag_keys & sc_keys) and bool(ag_keys & sales_keys)
+    chain = model.next_gateways(d['approval_join']) if d['approval_join'] else []
+    ag_keys = {var_key(variable) for gateway in chain for variable in model.condition_variables(gateway)}
+    r["check_25_parallel_var_production"] = bool(ag_keys & sc_keys and ag_keys & sales_keys) and (
+        replay is None or all(runs.get(case, {}).get('checks', {}).get('director_veto') for case in ('S31', 'S32')))
     # the loop counter: a variable a loop guard reads that the model maintains with
     # setVariable (a form may declare it too), other than the pre-validation's verdict
     validation_keys = {var_key(n) for n in d["mix_validation_vars"]}
@@ -845,7 +907,13 @@ def check_structural(model: Model, d: dict, replay: dict | None) -> dict:
             if inputs & {var_key(p.variable) for p in model.writable(task)} | (
                     inputs & {var_key(p.id) for p in model.writable(task)}):
                 lanes.add(_lane_or_role(model, task))
-    r["check_29_cross_lane_dependency"] = len(lanes) >= 2
+    def linked(task, field):
+        return bool(task and mix and model.reachable(task, mix)) and any(
+            var_key(field) in {var_key(name) for name in prop.names}
+            and model.inputs(mix).intersection(prop.stored_names) for prop in model.writable(task))
+
+    r["check_29_cross_lane_dependency"] = len(lanes) >= 2 and linked(qi, 'material_grade') and all(
+        linked(src, field) for field in ('resolution_status', 'cost_variance_pct'))
     r["check_31_temporal_constraint"] = bool(timer and exp) and _within_two(model, timer, exp)
     r["check_process_definition_key"] = model.process_key == MODIFIED_PROCESS_KEY
     return r
@@ -884,7 +952,7 @@ def check_anti_gaming(model: Model, d: dict, replay: dict | None) -> dict:
         re.fullmatch(r"[$#]\{.+\}", c.strip(), re.S) for c in conditions) and not hardcoded
     r["no_hardcoded_conditions"] = not hardcoded
     r["min_conditions_met"] = len(conditions) >= 3
-    r["original_elements_preserved"] = ORIGINAL_ELEMENTS <= set(model.elements)
+    r["original_elements_preserved"] = ANCHORS.items() <= model.types.items()
     exclusive = [g for g, t in model.types.items() if t == "exclusiveGateway" and g not in ORIGINAL_ELEMENTS
                  and len(model.outgoing(g)) >= 2]
     ok = 0
@@ -944,18 +1012,50 @@ def check_anti_gaming(model: Model, d: dict, replay: dict | None) -> dict:
         to_end.add(node)
         queue.extend(model.reverse.get(node, []))
     r["d15_no_dead_branches"] = all(n in from_start and n in to_end for n in model.elements if n not in ORIGINAL_ELEMENTS)
-    r["d16_all_new_branches_exercised"] = all(
+    r["d16_new_branches_reach_end"] = all(
         t in to_end for g in model.types if model.is_decision(g) and g not in ORIGINAL_ELEMENTS
         for _, t, _ in model.outgoing(g))
     return r
 
 
 # ---- Section E ---------------------------------------------------------------------------
+def shares(model: Model, task: str) -> list[Prop]:
+    return [prop for prop in model.writable(task) if any(
+        re.search('share|pct|percent', var_key(name)) for name in prop.names) and not any(
+        re.search('total|cost|variance|volumeadjustment', var_key(name)) for name in prop.names)]
+
+
+def numeric_proposal(model: Model, task: str) -> bool:
+    outputs = shares(model, task)
+    return len(outputs) >= 2 and len({prop.variable for prop in outputs}) == len(outputs) and all(
+        prop.type in {'long', 'double'} for prop in outputs)
+
+
+def original_forms(model: Model) -> bool:
+    for task, expected in ORIGINAL_FORM_PROPERTIES.items():
+        props = {prop.id: prop for prop in model.properties(task)}
+        if model.types.get(task) != 'userTask' or not expected <= props.keys():
+            return False
+        for name in expected:
+            prop = props[name]
+            if (prop.type != ORIGINAL_TYPES.get(name, 'string') or not prop.readable
+                    or prop.writable != name.startswith('out_')
+                    or prop.required != (name not in OPTIONAL_PROPERTIES.get(task, set()))):
+                return False
+            if prop.type == 'enum' and ('CONFIRMED' not in prop.choices or (
+                    name == 'out_overall_verdict' and 'NEEDS_ADJUSTMENT' not in prop.choices)):
+                return False
+    return True
+
+
+def restriction_properties(model: Model, task: str) -> list[Prop]:
+    return [prop for prop in model.writable(task) if prop.type == 'string' and
+            any('restriction' in var_key(name) for name in prop.names)]
+
+
 def check_data_flow(model: Model, d: dict) -> dict:
     r = {}
-    r["e1_original_form_properties_preserved"] = all(
-        task in model.elements and expected <= {p.id for p in model.properties(task)}
-        for task, expected in ORIGINAL_FORM_PROPERTIES.items())
+    r["e1_original_form_properties_preserved"] = original_forms(model)
     e2 = True
     for role in ("procurement_task", "sourcing_task", "mix_adjustment_task", "sales_confirmation_task"):
         task = d.get(role)
@@ -963,7 +1063,7 @@ def check_data_flow(model: Model, d: dict) -> dict:
             continue
         ids = [p.id for p in model.properties(task)]
         e2 &= any(i.startswith("in_") for i in ids) and any(i.startswith("out_") for i in ids)
-    r["e2_new_tasks_have_io_properties"] = e2
+    r["e2_new_tasks_have_io_properties"] = e2 and numeric_proposal(model, d['mix_adjustment_task'])
     made = producers(model)
     made_keys: dict[str, set[str]] = {}
     for variable, tasks in made.items():
@@ -992,16 +1092,17 @@ def check_data_flow(model: Model, d: dict) -> dict:
         for g in model.types if model.is_decision(g) for v in model.condition_variables(g))
     r["e5_quality_produces_grade"] = bool(d["quality_inspection_task"])
     mix = d["mix_adjustment_task"]
-    restriction_keys = {var_key(v) for v in d["material_restriction_vars"]}
-    mix_inputs = {var_key(p.binding) if p.binding else var_key(p.id) for p in model.properties(mix)
-                  if not p.writable or p.id.startswith("in_")} if mix else set()
-    r["e6_restriction_propagates_to_mix"] = bool(restriction_keys & mix_inputs)
+    r['e6_restriction_reaches_both_consumers'] = bool(mix) and any(
+        all(model.reachable(producer, task) and model.inputs(task).intersection(prop.stored_names)
+            for task in (mix, 'task_procurementExecution')) for producer in d['restriction_producers']
+        for prop in restriction_properties(model, producer))
     r["e7_cost_variance_data_chain"] = bool(d["cost_variance_vars"]) and bool(d["cost_variance_gateway"])
     return r
 
 
 # ---- Section F ---------------------------------------------------------------------------
 LANE_ROLES = {
+    "directors": ("supplychaindirector", "supplychainmgmt", "salesdirector", "salesmgmt"),
     "sales": ("saleslead", "sales", "salesdirector", "salesmgmt"),
     "production": ("productionlead", "production"),
     "plant": ("productionlead", "production"),
@@ -1009,9 +1110,9 @@ LANE_ROLES = {
     "procurement": ("procurementlead", "procurement"),
     "supplychain": ("supplychainlead", "supplychain", "supplychaindirector", "supplychainmgmt"),
     "supplychaindirector": ("supplychaindirector", "supplychainmgmt"),
-    "quality": ("qualityassurancelead", "quality", "qa"),
+    "quality": AUTHORITY['qa'],
     "finance": ("financecontroller", "finance", "financemgmt"),
-    "executive": ("executive",),
+    "executive": AUTHORITY['executive'],
     "escalation": ("executive",),
     "logistics": ("logisticscoordinator", "logistics"),
 }
@@ -1020,18 +1121,16 @@ LANE_ROLES = {
 def check_role_coupling(model: Model, d: dict) -> dict:
     r = {}
     r["f1_original_assignees_preserved"] = all(
-        model.attr(task, "assignee") == assignee and group in model.attr(task, "candidateGroups")
+        model.attr(task, "assignee") == assignee and model.attr(task, 'candidateGroups').strip() == group
+        and model.role_tags(task) <= {var_key(assignee), group}
         for task, (assignee, group) in ORIGINAL_ROLE_ASSIGNMENTS.items())
-    f2 = True
-    checks = [("procurement_task", lambda t: model.has_role(t, "procurement")),
-              ("sourcing_task", lambda t: model.has_role(t, "procurement")),
-              ("mix_adjustment_task", lambda t: model.has_role(t, "scdirector")),
-              ("sales_confirmation_task", lambda t: model.has_role(t, "salesdirector")),
-              ("escalation_task", lambda t: model.has_role(t, "executive"))]
-    for role, test in checks:
-        task = d.get(role)
-        f2 &= bool(task) and test(task)
-    r["f2_new_task_roles_correct"] = f2
+    required = {'procurement_task': 'procurement', 'sourcing_task': 'procurement',
+                'mix_adjustment_task': 'scdirector', 'sc_director_review_task': 'scdirector',
+                'sales_confirmation_task': 'salesdirector', 'expedited_quality_task': 'supplychainlead',
+                'executive_cost_task': 'executive', 'executive_waiver_task': 'executive',
+                'escalation_task': 'executive'}
+    r['f2_new_task_roles_correct'] = (model.joint_signoff(set(d['quality_waiver_tasks']))
+                                     and all(model.authorized(d[key], role) for key, role in required.items()))
     level = 0
     monotonic = True
     for role in ("procurement_task", "sourcing_task", "mix_adjustment_task", "sales_confirmation_task", "escalation_task"):
@@ -1056,16 +1155,13 @@ def check_role_coupling(model: Model, d: dict) -> dict:
         if not allowed:
             continue
         tags = model.role_tags(task)
-        if tags and not (tags & allowed or any(a in t for t in tags for a in allowed if len(a) > 3)):
+        if not tags or not tags <= allowed:
             f4 = False
     r["f4_lane_task_consistency"] = f4
-    r["f5_all_new_tasks_have_role"] = all(
-        model.attr(d[role], "assignee") or model.attr(d[role], "candidateUsers") or model.attr(d[role], "candidateGroups")
-        for role in ("procurement_task", "sourcing_task", "mix_adjustment_task", "sales_confirmation_task", "escalation_task")
-        if d.get(role))
+    r['f5_all_new_tasks_have_role'] = all(model.role_tags(task) for task in model.user_tasks if task not in ANCHORS)
     qa_tasks = [d["quality_inspection_task"], d["material_restriction_task"]]
-    r["f6_quality_tasks_qa_assigned"] = all(t and model.has_role(t, "qa") for t in qa_tasks)
-    r["f7_finance_controller_assigned"] = bool(d["cost_variance_task"]) and model.has_role(d["cost_variance_task"], "finance")
+    r["f6_quality_tasks_qa_assigned"] = all(model.authorized(task, 'qa') for task in qa_tasks)
+    r["f7_finance_controller_assigned"] = model.authorized(d['cost_variance_task'], 'finance')
     return r
 
 
@@ -1075,13 +1171,13 @@ def check_role_coupling(model: Model, d: dict) -> dict:
 # "timer_duration": "PT48H" is a duration, not a citation.
 ELEMENT_WORDS = {"node", "nodes", "task", "tasks", "gateway", "gateways", "event", "events", "flow", "flows",
                  "element", "elements", "after", "before", "source", "target", "boundary", "merge", "split",
-                 "join", "timer", "end", "start", "id", "ids", "sequence", "ref", "refs"}
+                 "join", "timer", "end", "start", "id", "ids", "sequence", "ref", "refs", "producer", "consumer"}
 NOT_ELEMENT_WORDS = {"type", "types", "role", "roles", "assigned", "assignee", "assignees", "group", "groups",
                      "variable", "variables", "condition", "conditions", "description", "name", "names",
                      "rationale", "output", "outputs", "input", "inputs", "property", "properties", "removed",
                      "deleted", "replaced", "former", "original", "old", "text", "how", "note", "notes",
                      "threshold", "thresholds", "value", "values", "key", "keys", "expression", "candidate",
-                     "duration", "date", "cycle", "definition"}
+                     "duration", "date", "cycle", "definition", "listener"}
 ID_LIKE = re.compile(r"[A-Za-z_][\w\-.]*")
 
 
@@ -1136,12 +1232,150 @@ def _cited(value, key: str = ""):
         yield key, value.strip()
 
 
-def modification_ok(model: Model, entry) -> bool:
+def description(entry, keys):
     if not isinstance(entry, dict):
+        return ''
+    return ' '.join(text for key in keys for text in _strings(entry.get(key))).strip()
+
+
+def expression_key(text):
+    body = text.strip().removeprefix('${').removeprefix('#{').removesuffix('}')
+    operators = dict(eq='==', ne='!=', gt='>', ge='>=', lt='<', le='<=', **{'and': '&&', 'or': '||'})
+    tokens = re.findall(r'''"[^"]*"|'[^']*'|\w+|[^\s]''', body)
+    body = ''.join(operators.get(token, token.replace('"', "'")) for token in tokens)
+    reversed_ops = {'>': '<', '>=': '<=', '<': '>', '<=': '>=', '==': '==', '!=': '!='}
+    return re.sub(r"(?<![\w.])(\d+(?:\.\d+)?|'[^']*')([<>]=?|==|!=)([a-zA-Z_]\w*)(?=$|[)&|])",
+                  lambda match: match[3] + reversed_ops[match[2]] + match[1], body)
+
+
+def claimed_conditions(model, entry, direct, scope):
+    """Conditions on cited edges, or on the cited gateway when only context/default
+    edges are given. Explicit flow claims remain bound to their cited edges."""
+    conditions = {flow: condition for flow, (source, _, condition) in model.flows.items()
+                  if condition and source in model.elements
+                  and model.elements[source].get('default') != flow}
+    local_flows = direct & model.flows.keys()
+    conditional_flows = local_flows & conditions.keys()
+    gateways = {node for node in direct if model.is_decision(node)}
+    explicit_flows = {identity for key, value in entry.items()
+                      if re.sub('ids?$', '', var_key(key)) in ('flow', 'flows', 'sequenceflow', 'sequenceflows')
+                      for _, identity in _cited(value, key)} & local_flows
+    if explicit_flows:
+        selected = explicit_flows
+    elif conditional_flows:
+        selected = conditional_flows
+    elif gateways:
+        selected = {flow for flow, (source, _, _) in model.flows.items() if source in gateways}
+    elif local_flows:
+        selected = local_flows
+    else:
+        selected = {flow for flow, (source, _, _) in model.flows.items() if source in scope or flow in scope}
+    return [conditions[flow] for flow in selected if flow in conditions]
+
+
+def claim_matches(model, entry, scope):
+    if isinstance(entry, list):
+        return all(claim_matches(model, item, scope) for item in entry)
+    if not isinstance(entry, dict):
+        return True
+    direct = {identity for key, value in entry.items()
+              for item in (value if isinstance(value, list) else [value]) if isinstance(item, str)
+              for _, identity in _cited(item, key)}
+    scope = scope | direct
+    source = entry.get('producer', entry.get('source'))
+    target = entry.get('consumer', entry.get('target'))
+    if isinstance(source, str) and isinstance(target, str) and 'variable' in entry:
+        name = entry['variable']
+        if not isinstance(name, str) or not model.reachable(source, target) or not any(
+                var_key(name) in {var_key(alias) for alias in prop.names}
+                and model.inputs(target).intersection(prop.stored_names) for prop in model.writable(source)):
+            return False
+    focus = {name for obj in (entry, entry.get('elements')) if isinstance(obj, dict)
+             for key in ('node', 'nodes', 'task', 'tasks', 'element', 'element_id') for name in _strings(obj.get(key))}
+    tasks = (focus & set(model.user_tasks)) or (scope & set(model.user_tasks))
+    for key, value in entry.items():
+        if isinstance(value, (dict, list)) and not claim_matches(model, value, scope):
+            return False
+        kind = var_key(key)
+        strings = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+        for text in (item.strip() for item in strings if isinstance(item, str)):
+            if text and kind in ('assignedto', 'assignee', 'role', 'candidategroup', 'candidategroups', 'candidateusers'):
+                attribute = {'assignee': 'assignee', 'candidategroup': 'candidateGroups',
+                             'candidategroups': 'candidateGroups', 'candidateusers': 'candidateUsers'}.get(kind)
+                tags = ({var_key(tag) for task in tasks for tag in model.attr(task, attribute).split(',')}
+                        if attribute else {tag for task in tasks for tag in model.role_tags(task)})
+                if any(var_key(part) not in tags for part in text.split(',')):
+                    return False
+            if kind in ('nodetype', 'gatewaytype'):
+                identity = entry.get('node' if kind == 'nodetype' else 'gateway')
+                if isinstance(identity, str) and var_key(text) != var_key(model.types.get(identity, '')):
+                    return False
+            if kind == 'listenerevent' and not any(
+                    child.get('event') == text for node in scope if node in model.elements
+                    for child in model.elements[node].iter() if local(child.tag).endswith('Listener')):
+                return False
+            if kind.endswith(('variable', 'variables')) or kind in ('input', 'output', 'inputs', 'outputs', 'addedoutput'):
+                if not re.fullmatch(r'[\w*]+', text):
+                    continue
+                direction = 'output' if 'output' in kind else 'input' if 'input' in kind else None
+                props = [prop for task in (tasks if direction else scope) for prop in model.properties(task)
+                         if not direction or prop.writable == (direction == 'output')]
+                names = {name for prop in props for name in prop.names}
+                if direction is None or not tasks:
+                    names.update(set_variables(model.all_expression_text()))
+                    for node in scope:
+                        names.update(model.condition_variables(node))
+                        if node in model.flows:
+                            names.update(el_variables(model.flows[node][2] or ''))
+                pattern = '*'.join(var_key(part) for part in text.split('*'))
+                if not any(fnmatchcase(var_key(name), pattern) for name in names):
+                    return False
+            if kind in ('condition', 'conditions', 'conditionexpression', 'conditionexpressions') and (
+                    text.startswith(('${', '#{')) or re.match(r'^\w+\s*[<>=!]', text)):
+                expressions = claimed_conditions(model, entry, direct, scope)
+                candidates = {expression_key(cond) for cond in expressions}
+                if not text.startswith(('${', '#{')):
+                    candidates |= {part for cond in candidates for part in cond.split('&&')}
+                if expression_key(text) not in candidates:
+                    return False
+    if isinstance(entry.get('flow'), str) and entry['flow'] in model.flows:
+        src, target, _ = model.flows[entry['flow']]
+        if entry.get('source', src) != src or entry.get('target', target) != target:
+            return False
+    return True
+
+
+def valid_references(model, entry, cited):
+    for key, identity in _cited(entry):
+        kind = re.sub('ids?$', '', var_key(key))
+        if identity not in model.elements and identity not in model.flows:
+            return False
+        if kind.endswith(('task', 'tasks')) and model.types.get(identity) != 'userTask':
+            return False
+        if kind.endswith(('gateway', 'gateways')) and not model.types.get(identity, '').endswith('Gateway'):
+            return False
+        if kind.endswith(('flow', 'flows')) and identity not in model.flows:
+            return False
+        if kind.endswith(('event', 'events')) and not model.types.get(identity, '').endswith('Event'):
+            return False
+    return claim_matches(model, entry, set(cited))
+
+
+def changed(model, identity):
+    if identity in model.flows:
+        src, target, condition = model.flows[identity]
+        return src not in ANCHORS or target not in ANCHORS or bool(condition)
+    if identity not in model.elements:
         return False
-    if not any(s.strip() in model.all_ids for s in _strings(entry)):
-        return False
-    return all(identity in model.all_ids for _, identity in _cited(entry))
+    return (identity not in ANCHORS or any(prop.id not in ORIGINAL_FORM_PROPERTIES.get(identity, ())
+            for prop in model.properties(identity)) or bool(set_variables(model.expressions_text(identity))))
+
+
+def modification_ok(model: Model, entry) -> bool:
+    summary = description(entry, ('description', 'change', 'how'))
+    cited = {identity for _, identity in _cited(entry)}
+    return (bool(re.search(r'[a-zA-Z]', summary)) and summary not in cited and any(changed(model, node) for node in cited)
+            and valid_references(model, entry, cited))
 
 
 def rule_elements(entry) -> list | None:
@@ -1196,8 +1430,7 @@ def rule17_gateways(model: Model, d: dict) -> tuple[set[str], bool]:
 def enforcing_elements(model: Model, d: dict) -> dict[str, set[str]]:
     """For each rule whose enforcing element follows from its text, the elements the discovery
     finds for it; its compliance entry must cite one of them, or a sequence flow into or out of
-    one (a boundary event on such a task counts as well). When the discovery finds none, the
-    rule only needs existing elements, as rules 1-5, 7, 8 and 8a do; rule_16 and rule_21 are
+    one (a boundary event on such a task counts as well). Rules 16 and 21 are
     tied to the cost gateways by C32."""
     waivers = set(d["quality_waiver_tasks"])
     after_cv = {g for g in model.reach(d["capacity_verdict_gateway"], through_tasks=False) if model.is_decision(g)} \
@@ -1214,7 +1447,20 @@ def enforcing_elements(model: Model, d: dict) -> dict[str, set[str]]:
     mix = d["mix_adjustment_task"]
     into_mix = {g for g in model.elements if model.is_decision(g) and mix
                 and mix in model.reach(g, through_tasks=False)} - set(d["loop_guards"])
+    cost = {node for node in model.elements if model.is_decision(node) and
+            _cost_thresholds(model, node, set(d['cost_variance_vars']))}
+    kpi = {d['escalation_task'], d['escalation_end'], 'task_salesDemand', mix}
     sets = {
+        'rule_1': {*ORIGINAL_FORM_PROPERTIES, d['procurement_task'], d['sourcing_task'], mix,
+                   d['mix_precheck_task'], d['timer_boundary_event'], d['expedited_quality_task']},
+        'rule_2': kpi | {PLAN, CAPACITY, d['sales_confirmation_task']},
+        'rule_3': kpi | cost | {CAPACITY, d['cost_variance_task'], d['executive_cost_task'], d['sourcing_task']},
+        'rule_4': kpi | {CAPACITY, d['mix_precheck_task'], d['sales_confirmation_task']},
+        'rule_5': {mix, d['procurement_task'], d['sourcing_task'], d['risk_gateway'], d['sourcing_gateway']},
+        'rule_7': {d['escalation_task'], d['escalation_end'], d['sales_gateway'], *d['loop_guards']},
+        'rule_8': {CAPACITY, d['capacity_verdict_gateway'], d['sales_gateway']},
+        'rule_8a': {d['capacity_verdict_gateway'], d['inclusive_merge'], *into_mix, mix},
+        'rule_16': cost, 'rule_21': cost,
         "rule_6": {d["mix_precheck_task"], d["mix_validation_gateway"], *d["loop_guards"]},
         "rule_9": {d["sc_director_review_task"], d["sales_confirmation_task"], d["approval_split"],
                    d["approval_join"], d["sales_gateway"]},
@@ -1222,10 +1468,10 @@ def enforcing_elements(model: Model, d: dict) -> dict[str, set[str]]:
         "rule_11": {d["quality_inspection_task"], d["quality_grade_gateway"]},
         "rule_12": {*waivers, *waiver_gateways},
         "rule_13": {grade, d["inclusive_merge"], *into_mix, *(grade_branches - ORIGINAL_ELEMENTS)},
-        "rule_14": {d["material_restriction_task"], d["mix_adjustment_task"]},
+        "rule_14": {*d['restriction_producers'], d["mix_adjustment_task"]},
         "rule_15": {d["timer_boundary_event"], d["expedited_quality_task"]},
         "rule_17": rule17_gateways(model, d)[0],
-        "rule_18": {d["material_restriction_task"], d["mix_adjustment_task"], "task_procurementExecution"},
+        "rule_18": {*d['restriction_producers'], d["mix_adjustment_task"], "task_procurementExecution"},
         "rule_19": {d["timer_boundary_event"], d["expedited_quality_task"]},
         "rule_20": {d["mix_adjustment_task"]},
         "rule_22": {*waivers, d["expedited_quality_task"], d["escalation_task"], d["executive_waiver_task"],
@@ -1251,7 +1497,12 @@ def _cost_thresholds(model: Model, gateway: str, cost_vars: set[str]) -> set[flo
     keys = {var_key(v) for v in cost_vars}
     for _, _, condition in model.outgoing(gateway):
         if condition and {var_key(v) for v in el_variables(condition)} & keys:
-            out |= {_percent(n) for n in el_numbers(condition)}
+            body = expression_key(condition)
+            for number in el_numbers(condition):
+                token = re.escape(format(number, 'g')) + r'(?:\.0+)?'
+                if re.search(r'(?:>(?!=)|<=)\(*' + token + r'(?![\d.])', body) or re.search(
+                        r'(?<![\d.])' + token + r'\)*(?:<(?!=)|>=)', body):
+                    out.add(_percent(number))
     return out
 
 
@@ -1267,19 +1518,67 @@ def _entry_numbers(entry) -> tuple[set[float], set[float]]:
     return numbers, percents
 
 
+def threshold_claims_ok(entry):
+    if isinstance(entry, list):
+        return all(threshold_claims_ok(item) for item in entry)
+    if not isinstance(entry, dict):
+        return True
+    for key, value in entry.items():
+        if not threshold_claims_ok(value):
+            return False
+        kind = var_key(key)
+        if 'threshold' in kind or kind.endswith('above'):
+            numbers, _ = _entry_numbers(value)
+            allowed = {15} if 'finance' in kind else {25} if 'executive' in kind else {15, 25}
+            if not numbers <= allowed:
+                return False
+        if kind == 'comparison' and isinstance(value, str) and re.search(r'>=|\bge\b', value):
+            return False
+    return True
+
+
+def change_evidence(model, entry):
+    def details(obj):
+        if isinstance(obj, list):
+            for item in obj:
+                yield from details(item)
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                if re.search('variable|input|output|condition|assigned|assignee|candidate|listenerevent', var_key(key)):
+                    yield from (expression_key(text) for text in _strings(value))
+                yield from details(value)
+    return (frozenset(node for _, node in _cited(entry) if changed(model, node)), frozenset(details(entry)))
+
+
 def check_compliance(model: Model, d: dict, structural, rules) -> dict:
     r: dict = {}
     mods = structural.get("modifications") if isinstance(structural, dict) else None
     mods = mods if isinstance(mods, dict) else {}
     rule_entries = rules.get("rules") if isinstance(rules, dict) else None
     rule_entries = rule_entries if isinstance(rule_entries, dict) else {}
-    mod_ok = {m: modification_ok(model, mods.get(m)) for m in REQUIRED_MODIFICATIONS}
+    mod_ok = {}
+    summaries = {key: re.sub(r'\W+|\d+', '', description(mods.get(key), ('description', 'change', 'how')).lower())
+                 for key in REQUIRED_MODIFICATIONS}
+    occurrences = Counter(summaries.values())
+    changes = set()
+    for key in REQUIRED_MODIFICATIONS:
+        entry = mods.get(key)
+        evidence = change_evidence(model, entry)
+        mod_ok[key] = occurrences[summaries[key]] == 1 and evidence not in changes and modification_ok(model, entry)
+        if mod_ok[key]:
+            changes.add(evidence)
     enforcing = enforcing_elements(model, d)
     rule_ok = {}
     for name in REQUIRED_RULES:
-        cited = rule_elements(rule_entries.get(name))
-        rule_ok[name] = bool(cited) and all(c in model.all_ids for c in cited) and (
-            not enforcing.get(name) or bool(set(cited) & enforcing[name]))
+        entry = rule_entries.get(name)
+        cited = rule_elements(entry)
+        rule_ok[name] = bool(cited and set(cited) & enforcing[name] and
+                             re.search('[A-Za-z]', description(entry, ('text', 'description', 'how'))) and
+                             all(node in model.types or node in model.flows for node in cited) and
+                             valid_references(model, entry, cited))
+    rule_ok['rule_12'] &= model.joint_signoff(set(d['quality_waiver_tasks']))
+    rule_ok['rule_18'] &= check_data_flow(model, d)['e6_restriction_reaches_both_consumers']
+    rule_ok['rule_20'] &= numeric_proposal(model, d['mix_adjustment_task'])
     r["modifications"] = mod_ok
     r["rules"] = rule_ok
     # C30: Rule 17 guard on the timer path, documented in rule_17
@@ -1295,13 +1594,16 @@ def check_compliance(model: Model, d: dict, structural, rules) -> dict:
             continue
         thresholds = set().union(*(_cost_thresholds(model, g, cost_vars) for g in gateways))
         numbers, percents = _entry_numbers(rule_entries[name])
-        c32 &= thresholds <= numbers and percents <= thresholds
+        required = {15} if name == 'rule_16' else {15, 25}
+        c32 &= (rule_ok[name] and threshold_claims_ok(rule_entries[name]) and required <= thresholds and required <= numbers and
+                percents <= {15, 25} and thresholds <= {15, 25})
     r["check_32_cost_thresholds_consistent"] = c32
     # C33: rationale outputs on the override tasks
-    overrides = [t for t in [*d["quality_waiver_tasks"][:1], d["expedited_quality_task"], d["escalation_task"]] if t]
-    r["check_33_rationale_on_overrides"] = len(overrides) == 3 and all(
-        any(re.search(r"rationale|justification|reason", " ".join(p.names), re.I) for p in model.writable(t))
-        for t in overrides)
+    overrides = [(task, 'waiver_rationale') for task in d['quality_waiver_tasks']] + [
+        (d['expedited_quality_task'], 'expedited_rationale'), (d['escalation_task'], 'escalation_rationale'),
+        (d['executive_cost_task'], 'executive_cost_rationale'), (d['executive_waiver_task'], 'executive_waiver_rationale')]
+    r['check_33_rationale_on_overrides'] = bool(d['quality_waiver_tasks']) and all(
+        task and reason_output(model, task, field) for task, field in overrides)
     passed = sum(mod_ok.values()) + sum(rule_ok.values()) + sum(
         r[k] for k in ("check_30_rule17_structural_match", "check_32_cost_thresholds_consistent",
                        "check_33_rationale_on_overrides"))

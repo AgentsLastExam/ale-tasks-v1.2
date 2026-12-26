@@ -8,7 +8,6 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 base=/media/user/data/agenthle/business_finance/bpmn_supply_disruption_l3/base
 mkdir -p "$base/output"
-python3 "$here/drive.py" "$here/assets/modified_process.bpmn20.xml" \
+python3 "$here/prepare_reference.py" "$base/output"
+python3 "$here/drive.py" "$base/output/modified_process.bpmn20.xml" \
   "$base/input/starter_project/test_scenarios_L3.json" "$base/output/test_results.json"
-cp "$here/assets/modified_process.bpmn20.xml" "$here/assets/structural_changes.json" \
-  "$here/assets/business_rules_compliance.json" "$base/output/"

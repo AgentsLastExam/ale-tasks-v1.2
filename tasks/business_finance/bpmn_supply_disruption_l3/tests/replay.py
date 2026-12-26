@@ -33,13 +33,13 @@ judges each run from the engine's history. The contract, as the instruction stat
   but does not stand for the decision); the assertions below count those tasks.
 - Assertions: every run must end through the model's end events; the procurement check runs and
   the quality inspection is reached; a sourcing attempt, when one runs, finishes before the
-  inspection starts; the inspection starts, and any cost review, executive cost decision and
-  Grade B waiver finishes, before the first capacity assessment finishes (Rules 11, 12, 16);
+  inspection starts; quality clearance, cost reviews and waiver decisions finish before
+  capacity assessment starts (Rules 11, 12, 16);
   director reviews start only after a mix pre-validation finished (Rule 6). Then each
   scenario's `replay` object: `end` normal (the original endEvent, plan confirmation and both
-  executions completed, no other end event) or escalation (an end event other than endEvent, no
+  executions concurrent after confirmation and completed, no other end event) or escalation (an end event other than endEvent, no
   plan confirmation, an executive-role task completed); `ran` / `not_ran` groups; exact
-  `visits`; `revalidated` (a capacity assessment finishes after the last director review, Rule
+  `visits`; `revalidated` (a capacity assessment starts after the last director review and finishes, Rule
   8); `timer`; `fields` that some completed task took; `joint_waiver` (two different completed
   tasks took the waiver decision, one only the QA Lead and one only the Supply Chain Lead can
   complete, Rule 12); `restriction_documented`; `roles_not_ran`; `variants`, further runs with
@@ -49,12 +49,16 @@ judges each run from the engine's history. The contract, as the instruction stat
   Lead's accepting and once the other way round, every other task taking the waiver deciding
   rejected; each must meet S41's assertions, so either signer's rejection stops the material
   whichever signs first (Rule 12, "neither has unilateral waiver authority").
+- Supplemental cases keep the base denominator. Cost decisions exercise both sides of each
+  threshold and independent denials. Mix defects require correction before review, by a guard
+  or an informed pre-validator. Evidence checks the handoffs against engine variable values.
 """
 
 from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import re
 import time
 import uuid
@@ -70,6 +74,14 @@ TIMEOUT_FLAG = "quality_inspection_timeout"
 WAIVER_GROUP = "quality_waiver_outcome"
 VETO_SCENARIO = "S41"  # Grade B waiver rejected: the material takes the adjustment path
 BY_SIGNER = "by_signer"  # a group value chosen by the completing task's sign-off role
+FINANCE = 'cost_variance_review_outcome'
+EXEC_COST = 'executive_cost_escalation_outcome'
+PRECHECK = 'mix_feasibility_outcome'
+RELEASE = {'task_procurementExecution', 'task_factoryExecution'}
+DECISIONS = {WAIVER_GROUP: 'waiver_decision', 'expedited_quality_outcome': 'expedited_decision',
+             FINANCE: 'financial_approval', EXEC_COST: 'executive_cost_decision',
+             'executive_waiver_outcome': 'waiver_granted', 'sc_director_review_outcome': 'feasibility_verdict',
+             'channel_review_outcome': 'market_response'}
 
 
 class EvaluationError(RuntimeError):
@@ -158,6 +170,7 @@ class Bindings:
 
     def __init__(self, model: scoring.Model, fields: dict[str, set[str]]):
         self.model = model
+        self.discovery = scoring.discover(model, fields)
         self.fields = fields
         self.performs: dict[str, set[str]] = {}
         for task in model.user_tasks:
@@ -171,6 +184,8 @@ class Bindings:
         """The tasks that perform a group's decision: of the tasks taking its fields, those taking
         the fewest groups (a task declaring many other tasks' outputs, such as an initializer,
         takes the fields but does not stand for the decision)."""
+        if group == WAIVER_GROUP:
+            return set(self.discovery['quality_waiver_tasks'])
         takers = [task for task, groups in self.performs.items() if group in groups]
         if not takers:
             return set()
@@ -188,7 +203,7 @@ class Bindings:
 
     def signer(self, task: str) -> str:
         """qa or sc for a task only the QA Lead or only the Supply Chain Lead can complete, else other."""
-        qa, sc = self.model.has_role(task, "qa"), self.model.has_role(task, "supplychainlead")
+        qa, sc = self.model.authorized(task, "qa"), self.model.authorized(task, "supplychainlead")
         return "qa" if qa and not sc else "sc" if sc and not qa else "other"
 
     def submission(self, task: str, visit: int, outputs: dict) -> tuple[dict, set[str]]:
@@ -343,11 +358,15 @@ class Flowable:
         return {"deployment_id": deployment["id"], "process_definition_id": definition["id"],
                 "tenant_id": tenant, "bpmn_sha256": digest}
 
-    def variables(self, process_id: str) -> set[str]:
+    def variables(self, process_id: str) -> dict:
         rows = self.request("GET", f"runtime/process-instances/{process_id}/variables")
         if not isinstance(rows, list):
             raise EvaluationError("Invalid Flowable process-variable response")
-        return {row["name"] for row in rows if isinstance(row, dict) and "name" in row}
+        return {row['name']: row['value'] for row in rows}
+
+    def recorded_variables(self, process_id: str) -> dict:
+        rows = self.all('history/historic-variable-instances', processInstanceId=process_id)
+        return {row['variable']['name']: row['variable']['value'] for row in rows if not row.get('taskId')}
 
     def fire_timer(self, process_id: str, boundary: str, deadline: float) -> dict:
         timers = [j for j in self.all("management/timer-jobs", processInstanceId=process_id)
@@ -383,14 +402,183 @@ def _candidate_engine_error(api: Flowable, error: FlowableResponseError) -> bool
     return error.status == 500 and api.engine_alive()
 
 
-def _first(rows: list[dict], key: str) -> str | None:
-    values = sorted(row[key] for row in rows if row.get(key))
-    return values[0] if values else None
+def supplemental_cases(scenarios, scenario):
+    by_id = {row['id']: row for row in scenarios}
+    probes = {
+        'S50': [('S50', 14.99), ('S50', 15)],
+        'S49': [('S49', 15.01), ('S51', 22)],
+        'S63': [('S63', 24.99), ('S63', 25)],
+        'S64': [('S64', 25.01), ('S51', 30)],
+    }
+    for template, cost in probes.get(scenario['id'], []):
+        case = copy.deepcopy(by_id[template])
+        outputs = case['task_outputs']
+        outputs['sourcing_attempt_outcome']['cost_variance_pct'] = cost
+        if template == 'S51':
+            if cost <= 25:
+                del outputs[EXEC_COST]
+                case['replay']['ran'].remove(EXEC_COST)
+                case['replay']['not_ran'] = [EXEC_COST]
+            else:
+                outputs[FINANCE]['financial_approval'] = 'approved'
+        yield {**case, 'id': scenario['id'], 'probe': f'cost:{cost}'}, outputs
+    if scenario['id'] == 'S64':
+        case = copy.deepcopy(by_id['S51'])
+        case['task_outputs']['sourcing_attempt_outcome'] = copy.deepcopy(scenario['task_outputs']['sourcing_attempt_outcome'])
+        case['task_outputs'][EXEC_COST] = copy.deepcopy(scenario['task_outputs'][EXEC_COST])
+        yield {**case, 'id': scenario['id'], 'probe': 'finance_denied_executive_approved'}, case['task_outputs']
+    if scenario['id'] == 'S59':
+        for defect in ('total', 'prohibited'):
+            for mode in ('automatic', 'manual'):
+                case = copy.deepcopy(scenario)
+                case.update(probe=f'mix:{defect}:{mode}', defect=defect, mode=mode)
+                del case['replay']['visits'][PRECHECK]
+                if mode == 'manual':
+                    case['task_outputs'][PRECHECK] = [{'validation_result': 'fails'}, {'validation_result': 'passes'}]
+                yield case, case['task_outputs']
 
 
-def _last(rows: list[dict], key: str) -> str | None:
-    values = sorted(row[key] for row in rows if row.get(key))
-    return values[-1] if values else None
+def store(values, prop, value):
+    for name in prop.stored_names:
+        values[name] = _typed(value, prop.type)
+
+
+def proposal(model, task, restricted, defect, values):
+    shares = scoring.shares(model, task)
+    if not scoring.numeric_proposal(model, task):
+        return {}
+    premium = [prop for prop in shares if any(re.search('premium|singleorigin|gradea', scoring.var_key(name))
+               for name in prop.names)] or shares[:1]
+    eligible = [prop for prop in shares if prop not in premium]
+    if not eligible:
+        return {}
+    preferred = [prop for prop in eligible if any(re.search('concentrate|flavor|bulk', scoring.var_key(name))
+                 for name in prop.names)]
+    recipients = (preferred or eligible) if restricted else shares
+    total = 99 if defect == 'total' else 100
+    premium_share = 10 if defect == 'prohibited' else 0
+    amounts = {prop.variable: 0 for prop in shares}
+    amounts[premium[0].variable] = premium_share
+    portion, remainder = divmod(total - premium_share, len(recipients))
+    for index, prop in enumerate(recipients):
+        amounts[prop.variable] = portion + int(index < remainder)
+    for prop in shares:
+        store(values, prop, amounts[prop.variable])
+    for prop in model.writable(task):
+        keys = {scoring.var_key(name) for name in prop.names}
+        if prop.type in {'double', 'long'} and any('total' in key and re.search('mix|sku|share|pct', key) for key in keys):
+            store(values, prop, total)
+        if prop.type == 'string' and keys & {'mixproposal', 'adjustedmix', 'mixalternatives'}:
+            store(values, prop, json.dumps(amounts, sort_keys=True))
+    return amounts
+
+
+class Evidence:
+    def __init__(self, binding, scenario, outputs):
+        self.binding = binding
+        self.model = binding.model
+        self.discovered = binding.discovery
+        self.scenario = scenario
+        self.audit = scenario['id'] in ('S60', 'S61', 'S62', 'S64', 'S67')
+        self.outputs = outputs
+        waiver = outputs.get(WAIVER_GROUP, {})
+        self.restriction = waiver.get('waiver_rationale') if waiver.get('waiver_decision') == 'accepted' else None
+        self.reasons = []
+        self.restriction_names = set()
+        self.proposals = 0
+        self.amounts = {}
+        self.checks = {}
+
+    def require(self, key, passed):
+        self.checks[key] = self.checks.get(key, True) and bool(passed)
+
+    def supplement(self, task, values, fields):
+        for group, field in DECISIONS.items():
+            if group in self.outputs and task in self.binding.tasks_for(group):
+                self.require('decision:' + field, field in fields)
+        if task == scoring.PLAN:
+            for prop in self.model.writable(task):
+                if prop.id == 'out_plan_status':
+                    store(values, prop, 'CONFIRMED')
+        if self.restriction and task in self.discovered['restriction_producers'] and self.model.authorized(task, 'qa'):
+            for prop in scoring.restriction_properties(self.model, task):
+                store(values, prop, self.restriction)
+                self.restriction_names.update(prop.stored_names)
+        if task == self.discovered['mix_adjustment_task']:
+            self.proposals += 1
+            self.require('proposal_authority', self.model.authorized(task, 'scdirector'))
+            defect = self.scenario.get('defect') if self.proposals == 1 else None
+            self.amounts = proposal(self.model, task, bool(self.restriction), defect, values)
+        for group, field in scoring.RATIONALES.items():
+            if task not in self.binding.tasks_for(group) and not (
+                    group == 'escalation_outcome' and task == self.discovered['escalation_task']):
+                continue
+            prop = scoring.reason_output(self.model, task, field)
+            if not prop:
+                if self.audit:
+                    self.require('reason:' + task, False)
+                continue
+            supplied = self.outputs.get(group, {})
+            if BY_SIGNER in supplied:
+                supplied = supplied[BY_SIGNER][self.binding.signer(task)]
+            reason = supplied.get(field) or {
+                EXEC_COST: 'Executive assessment of sourcing premium against margin tolerance.',
+                'executive_waiver_outcome': 'Executive review of supplier risk against delivery commitments.',
+            }.get(group)
+            if reason:
+                store(values, prop, reason)
+                fields.add(field)
+            if self.audit:
+                self.reasons.append((task, prop.variable, reason))
+
+    def check_reason(self, task, variables):
+        for owner, name, reason in self.reasons:
+            if owner == task:
+                self.require('reason:' + owner, reason and variables.get(name) == reason)
+
+    def observe(self, task, variables):
+        inputs = self.model.inputs(task)
+        mix = self.discovered['mix_adjustment_task']
+        pre = self.discovered['mix_precheck_task']
+        if self.restriction and self.scenario['id'] in ('S40', 'S42', 'S59') and task in (
+                mix, 'task_procurementExecution', scoring.CAPACITY, pre):
+            names = self.restriction_names if task == scoring.CAPACITY else inputs & self.restriction_names
+            if task != pre or self.scenario.get('mode') == 'manual':
+                self.require('restrictions:' + task, any(variables.get(name) == self.restriction for name in names))
+        if task == pre and self.scenario['id'] in ('S40', 'S59'):
+            self.require('numeric_proposal', self.amounts and all(
+                type(variables.get(name)) in (int, float) and variables[name] == value
+                for name, value in self.amounts.items()))
+            if self.scenario.get('mode') == 'manual':
+                detail = json.dumps(self.amounts, sort_keys=True)
+                visible = any(variables.get(name) == detail for name in inputs) or all(
+                    any(variables.get(name) == self.amounts[prop.variable] for name in inputs.intersection(prop.stored_names))
+                    for prop in scoring.shares(self.model, mix) if prop.variable in self.amounts)
+                self.require('informed_prevalidation', self.amounts and visible and self.model.role_tags(pre))
+        if task == mix and self.scenario['id'] in ('S52', 'S59'):
+            for group, field in (('quality_inspection_outcome', 'material_grade'),
+                                 ('sourcing_attempt_outcome', 'resolution_status'),
+                                 ('sourcing_attempt_outcome', 'cost_variance_pct')):
+                if field not in self.outputs[group]:
+                    continue
+                expected = self.outputs[group][field]
+                self.require('mix_input:' + field, any(variables.get(name) == expected
+                    for task_id in self.binding.tasks_for(group) for prop in self.model.writable(task_id)
+                    if scoring.var_key(field) in {scoring.var_key(name) for name in prop.names}
+                    for name in inputs.intersection(prop.stored_names)))
+        if self.scenario.get('defect') and task in (
+                self.discovered['sc_director_review_task'], self.discovered['sales_confirmation_task']):
+            self.require('corrected_before_review', self.proposals == 2)
+        if task in RELEASE:
+            self.require('plan_confirmed', any(variables.get(prop.variable) == 'CONFIRMED'
+                         for prop in self.model.writable(scoring.PLAN) if prop.id == 'out_plan_status'))
+
+    def finish(self, recorded):
+        for task, name, reason in self.reasons:
+            self.require('reason:' + task, reason and recorded.get(name) == reason)
+        if self.scenario.get('defect'):
+            self.require('mix_corrected', self.proposals == 2 and self.amounts)
+        return self.checks
 
 
 def judge(binding: Bindings, scenario: dict, expect: dict, run: dict) -> dict:
@@ -416,23 +604,57 @@ def judge(binding: Bindings, scenario: dict, expect: dict, run: dict) -> dict:
         "procurement_check_ran": count("procurement_check_outcome") > 0,
         "inspection_reached": bool(rows_of("quality_inspection_outcome", finished=False)),
     }
-    first_cap = _first(rows_of("plan_assessment_outcome"), "endTime")
-    first_qi = _first(rows_of("quality_inspection_outcome", finished=False), "startTime")
-    first_src = _first(rows_of("sourcing_attempt_outcome"), "endTime")
-    if first_src and first_qi:
-        checks["inspection_after_sourcing"] = first_src <= first_qi
-    if first_cap:
-        checks["inspection_before_planning"] = bool(first_qi) and first_qi <= first_cap
-        for group in ("cost_variance_review_outcome", "executive_cost_escalation_outcome", "quality_waiver_outcome"):
-            first = _first(rows_of(group), "endTime")
-            if first:
-                checks[f"{group}_before_planning"] = first <= first_cap
+    capacity = [row for row in tasks if row['taskDefinitionKey'] == scoring.CAPACITY]
+
+    def before(earlier, later):
+        return bool(earlier and later) and all(
+            left.get('endTime') and right.get('startTime') and left['endTime'] <= right['startTime']
+            and right['id'] not in run['active_at_completion'].get(left['id'], set())
+            for left in earlier for right in later)
+
+    inspections = rows_of('quality_inspection_outcome', False)
+    checks['procurement_before_inspection'] = before(rows_of('procurement_check_outcome'), inspections)
+    if rows_of('sourcing_attempt_outcome'):
+        checks['inspection_after_sourcing'] = before(rows_of('sourcing_attempt_outcome'), inspections)
+    for group, role in scoring.DECISION_ROLES.items():
+        checks['authority:' + group] = all(model.authorized(row['taskDefinitionKey'], role) for row in rows_of(group))
+    checks['authority:waiver'] = all(binding.signer(row['taskDefinitionKey']) != 'other' for row in rows_of(WAIVER_GROUP))
+    if scenario.get('veto'):
+        checks['waiver_veto_exercised'] = any(binding.signer(row['taskDefinitionKey']) == scenario['veto']
+                                               for row in rows_of(WAIVER_GROUP))
+    if rows_of(FINANCE):
+        checks['sourcing_before_finance'] = before(rows_of('sourcing_attempt_outcome'), rows_of(FINANCE))
+    if rows_of(EXEC_COST):
+        checks['finance_before_executive'] = before(rows_of(FINANCE), rows_of(EXEC_COST))
+    outputs = scenario.get('task_outputs', {})
+    proposals = [row for row in done if row['taskDefinitionKey'] == binding.discovery['mix_adjustment_task']]
+    if scenario['id'] == 'S57':
+        checks['proposal_limit'] = len(proposals) == expect['visits'][PRECHECK]
+    if scenario.get('defect'):
+        checks['corrected_mix_prevalidated'] = any(before(proposals, [row]) for row in rows_of(PRECHECK))
+    if any(outputs.get(group, {}).get(DECISIONS[group]) == 'rejected' for group in (FINANCE, EXEC_COST)):
+        checks['adjustment_after_cost_refusal'] = (before(rows_of(FINANCE) + rows_of(EXEC_COST), proposals)
+                and any(before([proposal], rows_of(PRECHECK)) for proposal in proposals))
+    if capacity:
+        checks['authority:capacity'] = model.authorized(scoring.CAPACITY, 'supplychainlead')
+        clearance = 'expedited_quality_outcome' if run['timer_fired'] else 'quality_inspection_outcome'
+        checks['inspection_before_planning'] = before(rows_of(clearance), capacity)
+        for group in (FINANCE, EXEC_COST, WAIVER_GROUP, 'executive_waiver_outcome'):
+            if rows_of(group):
+                checks[f'{group}_before_planning'] = before(rows_of(group), capacity)
     reviews = rows_of("sc_director_review_outcome", False) + rows_of("channel_review_outcome", False)
     if reviews:
-        first_review = _first(reviews, "startTime")
-        first_preval = _first(rows_of("mix_feasibility_outcome"), "endTime")
-        checks["prevalidated_before_review"] = bool(first_preval) and first_preval <= first_review
+        checks['prevalidated_before_review'] = before(rows_of(PRECHECK), reviews)
+        checks['independent_reviews'] = any(
+            any(row['id'] in active for row in rows_of('sc_director_review_outcome')) and
+            any(row['id'] in active for row in rows_of('channel_review_outcome'))
+            for active in run['active_at_completion'].values())
+    released = [row for row in tasks if row['taskDefinitionKey'] in RELEASE]
     if expect["end"] == "normal":
+        checks['authority:plan'] = model.authorized(scoring.PLAN, 'supplychainlead')
+        checks['capacity_before_plan'] = before(capacity, plan)
+        checks['parallel_release_after_plan'] = (len(released) == 2 and before(plan, released) and any(
+            {row['id'] for row in released} <= active for active in run['active_at_completion'].values()))
         checks["end_normal"] = (
             "endEvent" in ends and not (ends - {"endEvent"})
             and bool(plan)
@@ -440,8 +662,12 @@ def judge(binding: Bindings, scenario: dict, expect: dict, run: dict) -> dict:
             and any(r["taskDefinitionKey"] == "task_factoryExecution" for r in done)
         )
     else:
-        executive = [r for r in done if model.has_role(r["taskDefinitionKey"], "executive")]
-        checks["end_escalation"] = bool(ends - {"endEvent"}) and "endEvent" not in ends and not plan and bool(executive)
+        executive = [row for row in done if model.authorized(row['taskDefinitionKey'], 'executive')
+                     and scoring._terminal(model, row['taskDefinitionKey'])]
+        checks['end_escalation'] = bool(ends - {'endEvent'}) and 'endEvent' not in ends and not plan and not released and bool(executive)
+    if scenario['id'] in ('S31', 'S32'):
+        checks['director_veto'] = bool(checks.get('end_escalation') and checks.get('independent_reviews')
+                                       and before(reviews, executive) and not any(before(reviews, [row]) for row in capacity))
     for group in expect.get("ran", []):
         checks[f"ran:{group}"] = count(group) > 0
     for group in expect.get("not_ran", []):
@@ -449,30 +675,21 @@ def judge(binding: Bindings, scenario: dict, expect: dict, run: dict) -> dict:
     for group, number in expect.get("visits", {}).items():
         checks[f"visits:{group}={number}"] = count(group) == number
     if expect.get("revalidated"):
-        last_review = _last([r for r in reviews if r.get("endTime")], "endTime")
-        last_cap = _last(rows_of("plan_assessment_outcome"), "endTime")
-        checks["revalidated"] = bool(last_review and last_cap and last_cap > last_review) and (
-            expect["end"] != "normal" or (bool(plan) and _last(plan, "endTime") >= last_cap)
-        )
+        checks['revalidated'] = any(before(reviews, [row]) for row in capacity if row in done)
     if expect.get("timer"):
         inspections = rows_of("quality_inspection_outcome", finished=False)
         cancelled = [r for r in inspections if r.get("endTime") and r.get("deleteReason")]
         checks["timer_fired"] = run["timer_fired"] and bool(cancelled) and not rows_of("quality_inspection_outcome")
     for name in expect.get("fields", []):
         checks[f"field:{name}"] = name in run["taken"]
-    if expect.get("joint_waiver"):
+    accepted = scenario.get('task_outputs', {}).get(WAIVER_GROUP, {}).get('waiver_decision') == 'accepted'
+    if expect.get('joint_waiver') or accepted:
         signers = {r["taskDefinitionKey"] for r in rows_of("quality_waiver_outcome")}
         checks["joint_waiver"] = model.joint_signoff(signers)
-    if expect.get("restriction_documented"):
-        waiver_end = _first(rows_of("quality_waiver_outcome"), "endTime")
-        restricted = [
-            r for r in done
-            if any("restriction" in scoring.var_key(p.variable) or "restriction" in scoring.var_key(p.id)
-                   for p in model.writable(r["taskDefinitionKey"]))
-        ]
-        checks["restriction_documented"] = bool(waiver_end) and any(
-            waiver_end <= r["endTime"] <= (first_cap or "9999") for r in restricted
-        )
+    if expect.get('restriction_documented') or (accepted and scenario['id'] in ('S40', 'S59')):
+        checks['restriction_documented'] = any(before(rows_of(WAIVER_GROUP), [row]) and before([row], capacity)
+            for row in done if row['taskDefinitionKey'] in binding.discovery['restriction_producers']
+            and model.authorized(row['taskDefinitionKey'], 'qa'))
     for role in expect.get("roles_not_ran", []):
         checks[f"role_not_ran:{role}"] = not any(model.has_role(r["taskDefinitionKey"], role) for r in done)
     return checks
@@ -496,6 +713,8 @@ def veto_cases(scenarios: list[dict], scenario: dict) -> list[tuple[dict, dict]]
 def run_case(api: Flowable, binding: Bindings, deployment: dict, scenario: dict, outputs: dict, *,
              timeout_s: float = 60, global_deadline: float = float("inf")) -> dict:
     result: dict = {"scenario_id": scenario["id"], "pass": False, "trace": []}
+    evidence = Evidence(binding, scenario, outputs)
+    active_at_completion = {}
     deadline = time.monotonic() + timeout_s
     visits: Counter = Counter()
     taken: set[str] = set()
@@ -539,10 +758,14 @@ def run_case(api: Flowable, binding: Bindings, deployment: dict, scenario: dict,
                 timer_fired = True
                 continue
             visits[identity] += 1
+            active_at_completion[task['id']] = {row['id'] for row in active}
+            if identity in RELEASE or scenario['id'] in ('S40', 'S42', 'S52', 'S59'):
+                evidence.observe(identity, api.variables(process_id))
             values, fields = binding.submission(identity, visits[identity], outputs)
+            evidence.supplement(identity, values, fields)
             unbound = binding.unbound_routing_outputs(identity, values, set())
             if unbound:
-                unbound = binding.unbound_routing_outputs(identity, values, api.variables(process_id))
+                unbound = binding.unbound_routing_outputs(identity, values, set(api.variables(process_id)))
             if unbound:
                 raise CandidateFailure(f"No scenario value or process variable for {identity} outputs {unbound}")
             try:
@@ -557,6 +780,8 @@ def run_case(api: Flowable, binding: Bindings, deployment: dict, scenario: dict,
                 exception = error.payload.get("exception", "") if isinstance(error.payload, dict) else ""
                 raise CandidateFailure(f"Completing {identity} failed: {str(exception)[:500]}") from error
             taken |= fields
+            if evidence.reasons and evidence.reasons[-1][0] == identity:
+                evidence.check_reason(identity, api.recorded_variables(process_id))
             result["trace"].append({"action": "complete", "task": identity, "values": values})
         else:
             raise CandidateFailure("Scenario exceeded 100 task completions")
@@ -565,10 +790,14 @@ def run_case(api: Flowable, binding: Bindings, deployment: dict, scenario: dict,
             "tasks": api.all("history/historic-task-instances", processInstanceId=process_id),
             "timer_fired": timer_fired,
             "taken": taken,
+            'active_at_completion': active_at_completion,
         }
         activities = api.all("history/historic-activity-instances", processInstanceId=process_id)
         run["ends"] = {r["activityId"] for r in activities if r.get("activityType") == "endEvent" and r.get("endTime")}
-        checks = judge(binding, scenario, scenario["replay"], run)
+        checks = judge(binding, scenario, scenario['replay'], run)
+        if scenario['id'] in ('S40', 'S52', 'S59'):
+            checks['proposal_observed'] = evidence.proposals > 0 and bool(evidence.amounts)
+        checks.update(evidence.finish(api.recorded_variables(process_id) if evidence.reasons else {}))
         result.update({
             "pass": all(checks.values()),
             "checks": checks,
@@ -608,9 +837,16 @@ def run_suite(xml: bytes, manifest: dict, model: scoring.Model, *, api_url: str,
         cases = [(scenario, outputs) for outputs in variants]
         if scenario["replay"].get("joint_waiver"):
             cases += veto_cases(scenarios, scenario)
+        cases.extend(supplemental_cases(scenarios, scenario))
         try:
             for case, outputs in cases:
+                if case.get('mode') == 'manual' and runs[-1]['pass']:
+                    continue
                 run = run_case(api, binding, deployment, case, outputs, global_deadline=started + timeout_s)
+                if 'probe' in case:
+                    run['probe'] = case['probe']
+                if case.get('mode') == 'manual' and run['pass']:
+                    runs[-1]['manual_alternative_passed'] = True
                 if "veto" in case:
                     run["veto"] = case["veto"]
                 runs.append(run)
@@ -620,7 +856,7 @@ def run_suite(xml: bytes, manifest: dict, model: scoring.Model, *, api_url: str,
         result = dict(runs[0])
         if len(runs) > 1:
             result["variants"] = runs[1:]
-            result["pass"] = all(r["pass"] for r in runs)
+            result['pass'] = all(row['pass'] or row.get('manual_alternative_passed', False) for row in runs)
         progress({k: result.get(k) for k in ("scenario_id", "pass", "failure")})
         results.append(result)
     passed = sum(1 for r in results if r["pass"])

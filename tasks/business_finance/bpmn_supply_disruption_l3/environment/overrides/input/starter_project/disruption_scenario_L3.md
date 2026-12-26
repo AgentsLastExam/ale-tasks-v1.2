@@ -167,7 +167,7 @@ Any mismatch between the compliance documentation and the deployed BPMN XML cons
 The mix validation loop (where a proposed product mix fails capacity pre-validation and is returned for revision) must implement bounded retry semantics:
 
 - A loop counter variable must be maintained, incremented on each iteration of the mix revision cycle.
-- A maximum retry threshold must be defined (recommended: 3 iterations). When the loop counter exceeds this threshold, the process must exit the loop and route to escalation rather than attempting further revisions.
+- Allow at most three proposals including the original (S57). Escalate on the third failed pre-validation; do not request a fourth proposal.
 - The loop counter must be a process-level variable visible to gateway conditions, not an internal task property hidden from the flow logic.
 - This prevents infinite loops in pathological cases where the mix can never satisfy pre-validation constraints (e.g., material restrictions are too severe for any feasible mix).
 
@@ -207,7 +207,7 @@ Gateway conditions in the modified BPMN must produce different routing outcomes 
 
 - The supply risk gateway must route differently when `supply_status = "available"` vs. `supply_status = "at_risk"`.
 - The quality grade gateway must route differently for Grade A, Grade B, and Grade C outcomes.
-- The cost variance gateway must route differently when variance is below 15%, between 15-25%, and above 25% (per the tiered threshold in Rule 21).
+- At or below 15% procurement has standing authority. Above 15% through 25% require Finance approval. Above 25% Executive reviews after Finance, even on refusal. Both must approve, and neither can override the other. A refusal requires mix adjustment and re-validation before the plan can proceed (Rules 16 and 21).
 - The capacity assessment gateway must route differently when the result is `"feasible"` vs. `"needs_revision"`.
 
-Gateway conditions that always evaluate to the same branch (e.g., hardcoded `true`/`false`, or conditions that do not reference the actual decision variables) constitute an anti-gaming violation. Every exclusive or inclusive gateway must have at least two outgoing paths with mutually exclusive or condition-dependent routing.
+Gateway conditions that always evaluate to the same branch (e.g., hardcoded `true`/`false`, or conditions that do not reference the actual decision variables) constitute an anti-gaming violation. Exclusive or inclusive decisions must have at least two outgoing paths with mutually exclusive or condition-dependent routing. A converging gateway, including the inclusive merge for overlapping triggers, may have one outgoing flow.

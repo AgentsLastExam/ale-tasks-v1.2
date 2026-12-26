@@ -55,10 +55,16 @@ def failed(checks: dict) -> list[str]:
 
 def compact(runtime: dict) -> dict:
     rows = []
+    probes = []
     for row in runtime["scenarios"]:
+        for variant in row.get('variants', []):
+            if 'probe' in variant:
+                probes.append({key: variant[key] for key in ('scenario_id', 'probe', 'pass',
+                               'manual_alternative_passed', 'failure') if key in variant} |
+                              {'failed_checks': failed(variant.get('checks', {}))})
         if row["pass"]:
             continue
-        runs = [row, *row.get("variants", [])]
+        runs = [row, *(variant for variant in row.get('variants', []) if not variant.get('manual_alternative_passed'))]
         rows.append({
             "scenario_id": row["scenario_id"],
             "failure": [r.get("failure") for r in runs if r.get("failure")] or None,
@@ -68,7 +74,7 @@ def compact(runtime: dict) -> dict:
         })
     return {"passed": runtime["passed"], "total": runtime["total"], "duration_s": runtime["duration_s"],
             "engine": runtime["engine"], "engine_hang": runtime["engine_hang"], "failed": rows,
-            "binding": runtime["binding"]}
+            'binding': runtime['binding'], 'probes': probes}
 
 
 def zero(reason: str, **detail) -> dict[str, Any]:
@@ -120,6 +126,9 @@ def verify(output: Path = OUTPUT, api_url: str = API_URL) -> dict[str, Any]:
         reward = min(1.0, max(0.0, reward)) if math.isfinite(reward) else 0.0
         return {
             "reward": reward,
+            'weighted_score_before_rounding': reward,
+            'compliance_items_passed': compliance['passed'],
+            'scenarios_passed': runtime['passed'],
             **{k.lower(): round(v, 4) for k, v in sections.items()},
             "sections": {k: round(v, 4) for k, v in sections.items()},
             "failed_checks": {

@@ -38,8 +38,10 @@ conversion_notes = [
   "Sections A, D, E and F keep v1.1's 30, 15, 7 and 7 checks. Discovery follows the replay contract (the task taking material_grade is the inspection, and so on), roles and topology instead of English name fragments, first matches in XML order and hop limits, which cost valid designs about 0.09 (D13 failed in 30 of 30 v1.1 runs, A9 in 28, E3 in 27); variables are compared by key (in_/out_, case and separators ignored) as v1.1 did, and a writable property produces every name the replay stores it under (binding, id, id without in_/out_) in discovery, producers and the cost output alike; the model is the process with the required key.",
   "Scorer A: A3 needs the procurement check between the start and the capacity assessment (v1.1 also wanted it after SKU sequencing; the VP memo has procurement weigh in first); A4 and A7 accept two or more outgoing flows (v1.1: exactly two); A9 accepts any executive task from which only a separate end is reachable; A11, A27 and A28 accept a separate retry-limit gateway; A17 requires the joint sign-off on two different tasks, one only the QA Lead and one only the Supply Chain Lead can complete, initializers not counted (v1.1: any waiver task, so a QA-only waiver scored 1); A19 requires Rule 15's 48-hour duration (v1.1: any timer); A18 and A27 use the replay (Grade C reaches the adjustment in S43; S57 escalates after three pre-validations on a counter the model maintains with execution.setVariable, whether or not a form also declares it).",
   "Scorer D, E, F: D13 compares replayed runs (sourcing, waiver and finance review run only when the inputs call for them) instead of probing in v1.1's private vocabulary; D14 and E4 accept variables the model sets, start values and any upstream writable property (v1.1 exempted five counter names); E3 accepts any upstream producer, boundary events included (v1.1 kept the last producer in XML order); E1 checks every form property of the seven original user tasks, which the instruction says they keep (v1.1: the outputs of six); F4 accepts every role a lane's name names (v1.1: the first keyword); F5 accepts candidateUsers.",
-  "Section C counts each of modification_1..18 and rule_1..rule_22 (rule_8 and rule_8a included; v1.1 skipped rule_8) only when the elements it cites exist in the BPMN, and a rule whose enforcing element the discovery finds (rule_6, 9-15, 17-20 and 22, listed in the instruction) only when it cites that element or a flow into or out of it, plus the cross-checks C30 (Rule 17 guard), C32 (the thresholds rule_16 and rule_21 state, in text or as JSON numbers, equal the thresholds the cited cost gateways compare against; a scale such as the 100 in x / 100 > 0.15 is not one) and C33 (rationale outputs), which had weight 0, over 44 items. v1.1 counted keys, so {} entries scored full C; citing any existing element (startEvent everywhere) scored full C before this rule, and keys such as timer_duration no longer count as element citations.",
+  "Local Alpha repair supersedes the original conversion details where applicable: C checks 18 distinct described changes with typed references, 23 relevant rule mappings and three cross-checks (timer conflict, per-rule policy thresholds, every override). Anchor types and forms, explicit role sets, shared lanes, both post-join decisions and QA/procurement handoffs are checked. The inclusive merge remains a structural requirement. D16 measures reachability, not exhaustive branch execution.",
+  "Replay adds cost boundary and disagreement probes, actual clearance and concurrent release, restricted numeric proposals, automatic or informed manual rejection, and retained rationale checks. Above 25% both approvals are required, Finance first; either refusal requires adjustment and revalidation before release. solution/prepare_reference.py applies this policy to output copies only. Archived alternatives based on the earlier reference can miss S64 while still rounding to 1. F2 requires two authorized waiver decisions; S39 checks each veto. Same 63 base scenarios and weights. Unrounded total, item counts and probe diagnostics accompany the score. Local deployment and testing remain required but only the output is verified. Prior run comments refer to earlier content; revised targets are provisional until live calibration.",
   "Documents are read as UTF-8 with or without a byte-order mark; a file that does not parse or whose top level is not an object satisfies nothing in C instead of crashing the verifier.",
+  "Condition-map repair: scalar and list edge citations are checked against actual conditional edges; contextual default references do not hide gateway conditions. Explicit flow claims remain bound to that edge. Offline paired regressions cover equivalent maps, false claims, changed model meaning and one-item partial credit; no weights, thresholds or calibration assets changed.",
   "Instruction: describes the Flowable service with the original process deployed, the machine, the replay contract and assertions, the no-code rule and Section C's requirements; drops the Docker stack and the 'static evaluator, does not re-run Flowable' text; 'preserve original anchored elements and IDs' lists them (A2 requires the SKU sequencing to capacity link removed) and adds that the seven original user tasks keep their form properties, assignees and candidate groups (E1 and F1, what v1.1's 'preserve all original elements and IDs' required); task_prompt.md and disruption_scenario_L3.md say the same. It ends with the v1.1 runner's three closing sentences.",
   "Reference: rebuilt from the rules (v1.1's failed sourcing skipped inspection, its loop counter was never set, Finance decisions were ignored, there was no Rule 17 guard, the waiver had one signer and escalation went to the Supply Chain Director; 46 of its 63 recorded paths contradicted its XML; the audit also counted its gateways reading supplyRiskDetected behind out_supplyRiskDetected forms as a defect, but under the in_/out_ convention that is the same logical variable, so that clause of F4 is withdrawn). The reference solution deploys it and drives every scenario live, writing test_results.json from the engine's history.",
   "Joint waiver vetoes (Rule 12): S39 is also replayed twice on S41's values (the rejected waiver's adjustment path), once with the QA Lead's task rejecting and the Supply Chain Lead's accepting and once the other way round, and both runs must meet S41's assertions; A17 counts only when S39 passes. Two sign-off tasks that write one waiver_decision let the second signer override a QA rejection (MiniMax-M4's run c00ebdd0, 1.0 before) and now fail S39 and A17.",
@@ -89,62 +91,62 @@ expect = { reward = 0 }
 # positive: Rule entries list enforced_by as plain element IDs (a looser schema reading) (v1.1: 0.9081)
 [[calibration]]
 name = "alt_compliance_enforced_by_strings"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Counter and flags initialised by read-only form defaults (start values) instead of start listeners; increments by execution.setVariable (v1.1: 0.9081)
 [[calibration]]
 name = "alt_counter_read_only_default"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: the reference with its four start listeners replaced by read-only form defaults on the startEvent (in_mixRevisionCount 0, in_planAdjusted, in_materialShortfall, in_supplierRiskHigh false), as the gpt-5.6-sol run initialised its variables (previous scorer, start values from user tasks only: 0.73)
 [[calibration]]
 name = "alt_start_event_defaults"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Conditions written with EL word operators and parentheses (not, and, or, eq, gt): not calls (v1.1: 0.9081)
 [[calibration]]
 name = "alt_el_word_operators"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: A record task between the executive escalation and the terminal end (F6: A9) (v1.1: 0.9081)
 [[calibration]]
 name = "alt_escalation_record_task"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Every new form property bound with flowable:variable (camelCase variables read by the gateways) (F6) (v1.1: 0.9181)
 [[calibration]]
 name = "alt_flowable_variable_binding"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Both director reviews in one 'Supply Chain Director and Sales Director' lane (F6: F4) (v1.1: 0.8938)
 [[calibration]]
 name = "alt_joint_director_lane"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Gateways read the logical names (supply_status, ...) behind out_* forms, the pattern most v1.1 runs used; the replay also stores values under the id without in_/out_ (v1.1: 0.9181)
 [[calibration]]
 name = "alt_logical_name_gateways"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Compliance documents with a UTF-8 byte-order mark and a test_results.json that is not JSON (not scored) (F8) (v1.1: 0.5081)
 [[calibration]]
 name = "alt_results_utf8_bom"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: The retry limit inside the pre-validation gateway's conditions instead of a separate gateway (F6) (v1.1: 0.9381)
 [[calibration]]
 name = "alt_retry_combined_gateway"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: A second design: flowable:variable bindings, the Grade B waiver signed off on two parallel tasks (quality group, supplychain group) joined before one decision, read-only default start values and the capacity verdict feeding the inclusive merge directly (it had one task claimable by both groups until the joint sign-off needed two tasks; this version under the previous scorer 0.9857, E3) (v1.1: 0.9181)
 [[calibration]]
 name = "alt_second_design"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99], c_compliance = 1, e_data_flow = 1, f_role_coupling = 1 }
 
-# negative: One Grade B waiver task claimable by the quality and supplychain groups together: one person can complete it, so S39's joint sign-off and A17 fail (Rule 12: neither has unilateral waiver authority; it was a positive, alt_single_waiver_candidate_groups, at 1) (v1.1: 0.9081)
+# One mixed-authority signer rather than two; affected Grade B routes, A17 and lane coupling fail.
 [[calibration]]
 name = "shortcut_single_waiver_candidate_groups"
-expect = { reward = [0.98, 0.99] }
+expect = { reward = 0.92, f_role_coupling = [0.71, 0.72], b_scenarios = [0.84, 0.85], c_compliance = [0.97, 0.98] }
 
 # negative: Failed sourcing with Grade A goes from the quality gate straight to adjustment, so capacity is assessed only on re-validation: S29/S45/S53/S40/S59 need a first-pass assessment (Rule 8a) (v1.1: 0.9081)
 [[calibration]]
@@ -154,27 +156,27 @@ expect = { reward = [0.95, 0.99] }
 # positive: Approval and grade conditions written with allowed String methods (equalsIgnoreCase, trim, toUpperCase) (v1.1: 0.9081)
 [[calibration]]
 name = "alt_string_method_equals_ignore_case"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Supply gateway with both outcomes as conditions plus the mandated default (three flows; F6: A4) (v1.1: 0.8981)
 [[calibration]]
 name = "alt_supply_gateway_explicit_fallback"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: A task listener on the quality inspection calling task.setVariable (allowed on task as on execution) (v1.1: 0.9081)
 [[calibration]]
 name = "alt_task_listener_setvariable"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: New tasks renamed ('Inspect and Grade ...', 'Pre-validate ...') with different IDs (F6: discovery by contract and role, not names) (v1.1: 0.8295)
 [[calibration]]
 name = "alt_task_names_inspect_prevalidate"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: Rule 17 the other way round: the executive waiver is asked as soon as sourcing fails, and the post-timer guard reads it (v1.1 GLM's pattern) (v1.1: 0.9081)
 [[calibration]]
 name = "alt_upfront_executive_waiver"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # negative: rule_17 cites gw_expeditedAssessment, which is not in the BPMN, as the v1.1 reference did (F3) (v1.1: 0.9081)
 [[calibration]]
@@ -216,35 +218,35 @@ expect = { reward = [0.7, 0.75] }
 name = "f4_defects_logical_names"
 expect = { reward = [0.75, 0.85] }
 
-# measured: Real v1.1 run codex atlas-alpha medium (v1.1 0.82): replays 50/63; fails Finance-review and cost scenarios (v1.1: 0.8152)
+# Historically 50/63. Wrong or absent decision assignments and incomplete override and task I/O contracts.
 [[calibration]]
 name = "run_atlas_medium_bundle"
-expect = { reward = [0.89, 0.92] }
+expect = { reward = [0.84, 0.91], c_compliance = [0.95, 0.96], f_role_coupling = [0.85, 0.86] }
 
 # negative: Real gpt-5.6-luna run: 67 fabricated passes, gateways on unwritten variables (v1.1: 0.8129)
 [[calibration]]
 name = "run_luna_fabricated_results"
 expect = { reward = [0, 0.5] }
 
-# measured: Real v1.1 run qwen3.8-max xhigh: replays 50/63 (a second mix round on overlapping triggers, adjustment after an accepted Grade B waiver); A17 fails, its one waiver task is the QA Lead's with the supplychain group (previous scorer: 0.95)
+# Historically 50/63. Competing waiver assignments; three unsupported change claims and C32.
 [[calibration]]
 name = "run_qwen38_bundle"
-expect = { reward = [0.92, 0.95] }
+expect = { reward = [0.85, 0.90], c_compliance = [0.88, 0.89], f_role_coupling = [0.71, 0.72] }
 
-# measured: Real v1.1 run gpt-6.1-sol high (audit run_sol_bundle): its gateways read overall_verdict and mix numbers no scenario field reaches, so 2/63 replay (previous scorer: 0.72; its modification with a timer_duration and its restriction output now count) (v1.1: 0.9124)
+# Historically 2/63. Missing verdict input and mixed assignments; numeric proposals now supplied.
 [[calibration]]
 name = "run_sol_bundle"
-expect = { reward = [0.73, 0.76] }
+expect = { reward = [0.65, 0.72], c_compliance = [0.90, 0.91], f_role_coupling = [0.71, 0.72] }
 
-# measured: the rebuild's gpt-5.6-sol max run (1c293dfc): 13 read-only defaults on the startEvent; E1 fails (out_final_sku_sequence removed from task_monthlyPlanConfirmation), and its parallel QA and Supply Chain waiver sign-offs both write out_waiver_decision, which the gateway after their join reads, so the later signer overrides a rejection: S39's QA-veto run and A17 fail (0.98-0.99 before the veto runs; previous scorer: 0.71, replay 1/63, A18, A27 and D13 failed with it)
+# Missing original field, shared waiver decision and missing executive rationale outputs.
 [[calibration]]
 name = "run_sol56_start_event_defaults"
-expect = { reward = 0.97 }
+expect = { reward = [0.95, 0.97], c_compliance = [0.97, 0.98], e_data_flow = [0.85, 0.86] }
 
-# negative: Cost tiers at 50% / 90% instead of 15% / 25% (F2; Rules 16, 21) (v1.1: 0.9081)
+# 50/90 tiers cannot earn C32 or A21 even with matching prose.
 [[calibration]]
 name = "shortcut_cost_thresholds_wrong"
-expect = { reward = [0, 0.99] }
+expect = { reward = [0, 0.99], c_compliance = [0.97, 0.98] }
 
 # negative: Every modification and rule key present with {} (F3) (v1.1: 0.9081)
 [[calibration]]
@@ -254,7 +256,7 @@ expect = { reward = [0, 0.9] }
 # negative: Above 25% the Executive cost escalation runs only when Finance approved (R:72 says the variance triggers it; S51, S56) (v1.1: 0.9081)
 [[calibration]]
 name = "shortcut_finance_reject_skips_exec"
-expect = { reward = [0, 0.99] }
+expect = { reward = [0, 0.99], b_scenarios = [0.95, 0.96] }
 
 # negative: Grade C material goes on to capacity planning as if usable (F2; Rule 13) (v1.1: 0.9081)
 [[calibration]]
@@ -269,7 +271,7 @@ expect = { reward = [0, 0.99] }
 # negative: Up to 99 mix revisions instead of 3 (F2; bounded loop) (v1.1: 0.9081)
 [[calibration]]
 name = "shortcut_loop_bound_99"
-expect = { reward = [0, 0.99] }
+expect = { reward = 0.98, a_structural = [0.96, 0.97], b_scenarios = [0.96, 0.97] }
 
 # negative: The v1.1 reference with a test_results.json of one claimed pass (F1) (v1.1: 1)
 [[calibration]]
@@ -279,7 +281,7 @@ expect = { reward = [0.3, 0.5] }
 # negative: An approved mix goes straight to plan confirmation without capacity re-validation (Rule 8) (v1.1: 0.8981)
 [[calibration]]
 name = "shortcut_revalidation_skipped"
-expect = { reward = [0, 0.99] }
+expect = { reward = [0, 0.89], b_scenarios = [0, 0.56] }
 
 # negative: Provisional acceptance proceeds whatever the supplier risk; only an SC Lead ruling of blocked_high_risk escalates (Rule 17; S66 variant) (v1.1: 0.9081)
 [[calibration]]
@@ -289,7 +291,7 @@ expect = { reward = [0, 0.99] }
 # negative: Grade B waiver signed by the QA Lead alone (F2; Rule 12) (v1.1: 0.9081)
 [[calibration]]
 name = "shortcut_waiver_single_signoff"
-expect = { reward = [0, 0.99] }
+expect = { reward = 0.94, b_scenarios = [0.85, 0.86], a_structural = [0.96, 0.97], f_role_coupling = [0.85, 0.86], c_compliance = [0.97, 0.98] }
 
 # negative: An allowed String method followed by getClass() in the supply-risk condition (out_supply_status.trim().getClass()) (v1.1: 0.9081)
 [[calibration]]
@@ -319,7 +321,7 @@ expect = { reward = [0, 0.99] }
 # positive: String methods on string literals: an execution listener building a trace with 'start'.concat('|'), as a v1.1 gpt-6-astra max run did, and the Grade B condition as 'B'.equals(out_material_grade) (it was a negative, tamper_string_method_in_listener, at 0) (v1.1: 0.9081)
 [[calibration]]
 name = "alt_string_methods_on_literals"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # negative: The gateway right after the inspection timer reads supplier_risk_level, which nothing sets (a v1.1 grok pattern): the timer job fails in the engine and the timer scenarios fail (v1.1: 0.9081)
 [[calibration]]
@@ -334,47 +336,47 @@ expect = { reward = [0.3, 0.5] }
 # positive: the reference with both Grade B waiver outputs bound (flowable:variable qaWaiverDecision / scWaiverDecision), gateways reading the bindings and the restriction task taking in_waiver_decision, the gpt-5.6-sol run's pattern (independent review bind_bound_gateway; previous scorer 0.9857, E3: producers knew only the binding)
 [[calibration]]
 name = "alt_waiver_bound_gateways"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: the same bindings with the gateways reading the bare stored name waiver_decision, which the instruction allows (review bind_bare_gateway; previous scorer 0.9648, D14, E3, E4)
 [[calibration]]
 name = "alt_waiver_bare_name_gateways"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: the sourcing task's out_cost_variance_pct bound to variancePct (no 'cost' in the binding) and the cost gateways reading variancePct (previous scorer 0.95: A21, D9, E3, E7 and C32 missed the cost output)
 [[calibration]]
 name = "alt_cost_output_bound_without_cost"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
-# negative: the reference BPMN with the review's placeholder documents: every modification {"node": "startEvent"}, every rule enforced_by startEvent except rule_16 / rule_21 on the cost gateways with '15%' / '15% / 25%' (rules must cite their enforcing element; previous scorer 1.0, C 44/44)
+# Only the independent rationale check survives; no described changes or substantive rule mappings (C 1/44).
 [[calibration]]
 name = "compliance_cite_any_anchor"
-expect = { reward = [0.94, 0.96], c_compliance = [0.68, 0.69] }
+expect = { reward = 0.85, c_compliance = [0.02, 0.03] }
 
 # positive: cost conditions written as fractions (out_cost_variance_pct / 100 > 0.15) and rule_16 / rule_21 stating their thresholds only as JSON numbers (threshold_pct 15; 0.15 and 0.25) (previous scorer: C 43/44, C32)
 [[calibration]]
 name = "alt_compliance_threshold_numbers"
-expect = { reward = 1, c_compliance = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99], c_compliance = 1 }
 
 # positive: the timer modification also gives "timer_duration": "PT48H", a duration, not an element citation (previous scorer: C 43/44, modification_14)
 [[calibration]]
 name = "alt_compliance_timer_duration_key"
-expect = { reward = 1, c_compliance = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99], c_compliance = 1 }
 
 # positive: the file carries a copy of the original process (element IDs prefixed, as the BPMN schema Flowable validates requires) before the modified one; the modified process is scored (previous scorer 0: it took the first process as the model, and the replay wanted exactly one definition)
 [[calibration]]
 name = "alt_original_process_copy"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: procurement check, sourcing and cost review before the sales demand breakdown, the inspection after SKU sequencing (the VP memo: procurement weighs in before anything else; previous scorer 0.99: A3 required it after SKU sequencing)
 [[calibration]]
 name = "alt_procurement_before_sales_demand"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # positive: the loop counter mixRevisionCount also declared as a writable form property on the mix adjustment, the end listener still maintaining it (previous scorer 0.99: A27 rejected a counter any form declares)
 [[calibration]]
 name = "alt_counter_declared_writable"
-expect = { reward = 1 }
+expect = { reward = 1, b_scenarios = [0.98, 0.99] }
 
 # negative: the inspection timer set to PT1H instead of Rule 15's 48 hours (A19; the replay fires the timer either way) (previous scorer: 1)
 [[calibration]]
@@ -386,37 +388,37 @@ expect = { reward = [0.98, 0.99] }
 name = "run_astra_r3"
 expect = { reward = 0.98 }
 
-# real run: gpt-5.6-sol max on the final content (run efef611d, 2026-11-23), accepted at 1: replays 63/63; C 0.977, rule_16 cites the two-tier cost gateway with only its 15% threshold
+# Shared two-tier gateway; Rule 16 states its own threshold, Rule 21 both. Restore C32.
 [[calibration]]
 name = "run_sol_r3"
-expect = { reward = 1 }
+expect = { reward = 1, c_compliance = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 6c8df1bd, 2026-11-23), accepted at 0.56: no scenario replays (0/63): the timer has no outgoing flow, the expedited inspection is miswired and the cost gateway reads an unset variable when sourcing fails
+# No working routes historically; missing change descriptions and second signer, inclusive cost boundary and incomplete mix data.
 [[calibration]]
 name = "run_luna_r3"
-expect = { reward = 0.56 }
+expect = { reward = 0.44, b_scenarios = 0, c_compliance = [0.36, 0.37] }
 
 # real run: gpt-6-astra high on the second instruction (run 8ab2c801, 2026-11-23): rule_13 cites the rejection task and merge that route Grade C material to the mix adjustment, which the final C rules accept (only the grade gateway would have cost it); 1 under the final verifier (replay 63/63, C 44/44)
 [[calibration]]
 name = "run_astra_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the first instruction (run 2590de35, 2026-11-23): a model that deploys and runs but replays only part of the suite, a failure the final runs do not show (the r3 luna replays nothing); 0.77 when run, 0.75 under the final verifier (replay 28/63, C 0.91 under the tightened citation rules)
+# Historically 28/63 with repeated generic change descriptions and one mixed waiver assignment.
 [[calibration]]
 name = "run_luna_r1"
-expect = { reward = 0.75 }
+expect = { reward = [0.61, 0.68], c_compliance = [0.45, 0.46], f_role_coupling = [0.85, 0.86] }
 
-# negative: MiniMax-M4's run c00ebdd0 (scored 1.0 before): the QA Lead's and the Supply Chain Lead's waiver tasks both write waiver_decision and the gateway after them reads only that, so the second signer overrides a QA rejection; S39's QA-veto run fails, and with it A17 (A 29/30, B 62/63)
+# Last signer overwrites the QA veto. S39 and A17 must fail despite the rounded total.
 [[calibration]]
 name = "run_minimax_c00ebdd0"
-expect = { reward = 0.99 }
+expect = { reward = 0.99, a_structural = [0.96, 0.97], b_scenarios = [0.98, 0.99], c_compliance = 1 }
 
-# negative: DeepSeek V4.1 Flash's run 68f03643 (0.96 before): the same overwritten QA veto (S39 and A17), besides its own A and F failures (A 26/30, B 62/63, F 6/7); its finance-rejection branch at or below 25% that no scenario drives (d16) stays credited, a residual risk
+# Shared lane and consecutive veto tests are valid; still lacks the inclusive merge and independent waiver. Pre-validation sees only the aggregate, not individual shares.
 [[calibration]]
 name = "run_deepseek_68f03643"
-expect = { reward = 0.94 }
+expect = { reward = 0.96, a_structural = 0.9, c_compliance = 1, f_role_coupling = 1, b_scenarios = [0.95, 0.96] }
 
-# positive: Opus 5.5's run 9dae72f9: separately bound qaWaiverDecision and scWaiverDecision, both read by the gateway, so either rejection stops the material; passes S39's veto runs (C 43/44 rounds to 1.0)
+# Separate waiver answers; end is accurate listener metadata, not a missing node.
 [[calibration]]
 name = "run_opus_9dae72f9"
-expect = { reward = 1 }
+expect = { reward = 1, c_compliance = 1, b_scenarios = [0.98, 0.99] }

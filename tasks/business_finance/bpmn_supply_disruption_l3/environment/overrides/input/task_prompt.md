@@ -34,6 +34,9 @@ Your modified process must:
 - preserve the original anchored elements and their IDs (the start event, the seven original user tasks, the two parallel gateways and `endEvent`; their flows may be rewired), and keep the seven original user tasks' form properties, assignees and candidate groups,
 - use process definition key **`monthlyProductionScheduling_modified_L3`**,
 - implement supply risk routing, sourcing branch, quality inspection/grade handling, waiver logic, cost variance gate, parallel director review, state-dependent re-validation, bounded loop with counter, and terminal escalation,
+- apply the cost tiers to resolved alternative sourcing: no financial review at or below 15%; Finance approval above 15% through 25%; both approvals above 25%. Executive reviews after Finance finishes even if Finance refused. Executive approval with conditions cannot override Finance. Any refusal requires mix adjustment, director approvals and capacity re-validation before proceeding,
+- require separate Grade B decisions by the QA Lead and Supply Chain Lead, with either able to refuse. Citing a waiver step without both authorized decision tasks does not establish Rule 12. On repeated mix pre-validation failures, escalate after the third proposal (S57),
+- use an inclusive merge for overlapping triggers (S43–45); preserve original element types and form contracts, and release both execution tasks in parallel only after plan confirmation,
 - keep all new task nodes as `userTask` (no custom Java delegates),
 - maintain typed `formProperty` data flow (`in_*` / `out_*`) for new tasks — every new task's `in_*` property must have a matching `out_*` producer on a **topological predecessor** in the BPMN sequence-flow graph (see "Evaluation Method" below),
 - rejoin successful exception handling into the main flow (closed-loop),
@@ -81,9 +84,9 @@ Your output is scored by an evaluator that deploys your exact BPMN to a Flowable
 | Section | Weight | What it checks |
 |---------|--------|---------------|
 | A. Structural topology | 30% | Detection of required elements (tasks, gateways, boundary events) by the scenario fields their tasks take, their roles and their position, and their connectivity via sequence-flow graph traversal |
-| B. Scenario replay | 25% | The share of the 63 replayed scenarios whose run meets the scenario's `replay` assertions |
+| B. Scenario replay | 25% | The share of 63 scenarios meeting their assertions and the instruction's supplemental checks for vetoes, authority, clearance, financial boundaries, retained override reasons, numeric proposals and restriction handoffs |
 | C. Compliance cross-validation | 15% | Compares `structural_changes.json` and `business_rules_compliance.json` against the actual BPMN XML: cited element IDs exist, each rule cites the element that enforces it, documented cost thresholds equal the gateway conditions, the Rule 17 guard and rationale outputs exist |
-| D. Anti-gaming | 10% | Verifies gateway conditions use real variables (not hardcoded), different inputs produce different routing paths in the replay, and all new branches are exercised |
+| D. Anti-gaming | 10% | Checks variable-based conditions, path sensitivity on selected replays and whether new branches can reach an end; not exhaustive branch execution |
 | E. Data flow | 10% | For each new task's `in_*` form property, traces the BPMN sequence-flow graph to verify a matching `out_*` producer exists on a topological predecessor |
 | F. Role-data coupling | 10% | Verifies role assignments on new tasks match the org hierarchy and authority escalation rules |
 
@@ -97,7 +100,7 @@ Flowable process variables are globally scoped at runtime, but the evaluator enf
 
 ### `test_results.json`
 
-Your own record of the scenarios you ran and what you observed; it is not scored.
+Keep the original deployment, validate beside it and record what you observed. All four files are required; local service state, testing method and self-reported passes do not earn points. See the instruction's additional replay conventions for variable binding, SKU shares, restriction text, approval variants and rationale fields.
 
 ```json
 {
@@ -132,7 +135,7 @@ Give each scenario entry a boolean `"pass"` field. Use the top-level key `"scena
         "node_type": "userTask",
         "assigned_to": "procurementLead",
         "candidate_groups": "procurement",
-        "key_output_variable": "supplyRiskDetected",
+        "key_output_variable": "out_supply_status",
         "inserted_between": {"after": "task_skuSequencing", "before": "gw_supplyRisk"}
       }
     }
@@ -140,7 +143,7 @@ Give each scenario entry a boolean `"pass"` field. Use the top-level key `"scena
 }
 ```
 
-Keys: `modification_1` through `modification_18`. Each must reference the actual BPMN node IDs and variables from your XML.
+Keys: `modification_1` through `modification_18`, in any order. Describe distinct changes and cite their changed elements. Task, variable, role and condition claims must match the cited XML. If two changes use the same elements, identify their distinct variables, assignments or conditions.
 
 ### `business_rules_compliance.json`
 
