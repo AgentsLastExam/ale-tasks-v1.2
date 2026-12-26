@@ -11,4 +11,3 @@ from netCDF4 import Dataset
 with Dataset(sys.argv[1], "r+") as nc:
     nc["temp"][:] = nc["temp"][:] + 5.0
 EOF
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any

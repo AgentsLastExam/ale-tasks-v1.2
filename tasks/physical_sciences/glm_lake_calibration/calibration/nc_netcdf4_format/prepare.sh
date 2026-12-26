@@ -21,4 +21,3 @@ with Dataset(f"{out}/output.nc") as src, Dataset(f"{out}/output4.nc", "w", forma
         new[:] = var[:]
 os.replace(f"{out}/output4.nc", f"{out}/output.nc")
 EOF
-rm -f "$BASE/glm3.nml" "$BASE/bcs" "$BASE/Glm.bin-Log.txt"  # v1.1 wrapper leftovers, if any
