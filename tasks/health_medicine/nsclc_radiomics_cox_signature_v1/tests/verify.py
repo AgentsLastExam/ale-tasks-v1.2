@@ -1,7 +1,7 @@
 """Score output/features.csv against the reference extraction and output/risk_scores.csv against
 the hidden outcomes of the 210 held-out patients.
 
-The instruction states the rule: the task passes when both checks hold.
+Full credit also requires independently refitting the submitted model recipe.
 
 Features. features.csv must give, for the 420 patients with a mask (train_clinical.csv plus
 prediction_ids.csv), the four Aerts-2014 signature features as PyRadiomics 3.1.0 computes them
@@ -31,13 +31,8 @@ missing ID, every score a finite number. As in v1.1, the CSVs may carry a UTF-8 
 mark, any column order and extra columns, and the ID column may also be named patient_id,
 PatientId or id.
 
-Why 0.55 on this hold-out: with the features check in place the bar only has to tell a model
-that ranks patients from one that does not; 6 of 1000 uniformly random score vectors reach it
-(the 99th percentile is 0.5474). Every honest model tried passes (the reference recipe 0.5764,
-log tumour volume 0.5798, LASSO-Cox 0.5523, gradient boosting 0.5566) except a first-order-only
-model (0.5258), a known honest failure with 210 patients, whose C has a standard error of about
-0.02. Rankings by tumour size or by NIfTI header fields also reach 0.55; with a correct
-features table they pass.
+Pair counts and single-patient omissions describe fixed predictions. Refit uses only
+the pristine image inputs, the trusted extraction cache and the public training outcomes.
 
 A deliverable that fails a check scores 0 with the reason; anything else that goes wrong here
 is a verifier error, never a silent 0. The hidden outcomes (assets/ground_truth.csv), the
@@ -51,11 +46,11 @@ import csv
 import math
 from pathlib import Path
 
-from orbit_verify import write
-
 OUTPUT = Path("/media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output")
 RISK = OUTPUT / "risk_scores.csv"
 FEATURES = OUTPUT / "features.csv"
+MODEL = OUTPUT / "model.json"
+INPUT = OUTPUT.parent / "input"
 TRUTH = Path("assets/ground_truth.csv")
 REFERENCE = Path("assets/reference_features.csv")
 PASS_THRESHOLD = 0.55
@@ -82,27 +77,56 @@ def patient_id(row: dict[str, str]) -> str:
     raise ValueError("missing patient id column")
 
 
-def harrell_c_index(durations: list[float], events: list[int], risks: list[float]) -> float:
-    concordant = 0.0
+def concordance_stats(durations: list[float], events: list[int], risks: list[float]) -> dict:
+    """Omitting a patient removes exactly the pairs touching that patient."""
+    concordant = 0
+    tied = 0
     comparable = 0
-    n = len(durations)
-    for i in range(n):
-        for j in range(i + 1, n):
-            if durations[i] == durations[j]:
-                continue
-            early, late = (i, j) if durations[i] < durations[j] else (j, i)
-            if events[early] == 0:
+    pair_counts = [0] * len(durations)
+    pair_credits = [0.0] * len(durations)
+    for early, duration in enumerate(durations):
+        if not events[early]:
+            continue
+        for late, later_duration in enumerate(durations):
+            if duration >= later_duration:
                 continue
             comparable += 1
+            credit = 0.0
             if risks[early] > risks[late]:
-                concordant += 1.0
+                concordant += 1
+                credit = 1.0
             elif risks[early] == risks[late]:
-                concordant += 0.5
-    return concordant / comparable
+                tied += 1
+                credit = 0.5
+            for patient in (early, late):
+                pair_counts[patient] += 1
+                pair_credits[patient] += credit
+
+    total_credit = concordant + 0.5 * tied
+    c_index = total_credit / comparable
+    omissions = [
+        (total_credit - credit) / (comparable - count)
+        for count, credit in zip(pair_counts, pair_credits)
+        if comparable > count
+    ]
+    return {
+        "c_index": round(c_index, 6),
+        "c_index_raw": c_index,
+        "c_index_margin": c_index - PASS_THRESHOLD,
+        "comparable_pairs": comparable,
+        "concordant_pairs": concordant,
+        "tied_risk_pairs": tied,
+        "leave_one_out": {
+            "evaluated": len(omissions),
+            "min_c_index": min(omissions, default=None),
+            "max_c_index": max(omissions, default=None),
+            "threshold_flips": sum((value >= PASS_THRESHOLD) != (c_index >= PASS_THRESHOLD)
+                                   for value in omissions),
+        },
+    }
 
 
-def check_risk(truth: dict[str, tuple[float, int]]) -> tuple[float | None, str | None]:
-    """The C-index, or None and the gate the file fails."""
+def check_risk(truth: dict[str, tuple[float, int]]) -> tuple[tuple[dict, dict] | None, str | None]:
     if not RISK.is_file():
         return None, f"missing required file: {RISK}"
     try:
@@ -112,6 +136,7 @@ def check_risk(truth: dict[str, tuple[float, int]]) -> tuple[float | None, str |
     if len(rows) != len(truth):
         return None, f"risk_scores.csv has {len(rows)} rows, expected {len(truth)}"
     risks: dict[str, float] = {}
+    evidence = {}
     for row in rows:
         try:
             pid = patient_id(row)
@@ -125,8 +150,41 @@ def check_risk(truth: dict[str, tuple[float, int]]) -> tuple[float | None, str |
         if pid not in truth:
             return None, f"unknown patient id in risk_scores.csv: {pid}"
         risks[pid] = value
-    ids = sorted(truth)
-    return harrell_c_index([truth[p][0] for p in ids], [truth[p][1] for p in ids], [risks[p] for p in ids]), None
+        evidence[pid] = row.get("fitted_score", value)
+    return (risks, evidence), None
+
+
+def check_fit(reference, submitted, evidence):
+    if not MODEL.is_file():
+        return 0, "missing model.json"
+    from imaging import predictors
+    from radiomic_model import RecipeError, predict, read_recipe
+
+    try:
+        recipe = read_recipe(MODEL)
+        table = predictors(INPUT, recipe, reference)
+        fitted = predict(recipe, INPUT, table)
+    except RecipeError as exc:
+        return 0, f"invalid model.json: {exc}"
+    if fitted.keys() != submitted.keys():
+        raise RuntimeError("verifier's prediction IDs and outcome IDs disagree")
+    ordered = sorted(fitted, key=fitted.get)
+    for first, second in zip(ordered, ordered[1:]):
+        tied = fitted[first] == fitted[second]
+        if submitted[first] > submitted[second] or tied != (submitted[first] == submitted[second]):
+            return 0, "refit does not reproduce the submitted ranking and ties"
+    try:
+        evidence = {pid: float(value) for pid, value in evidence.items()}
+    except (TypeError, ValueError) as exc:
+        return 0, f"invalid fitted_score: {exc}"
+    if not all(math.isfinite(value) for value in evidence.values()):
+        return 0, "nonfinite fitted_score"
+    anchor = ordered[0]
+    span = fitted[ordered[-1]] - fitted[anchor]
+    error = max(abs((evidence[pid] - evidence[anchor]) - (fitted[pid] - fitted[anchor])) for pid in fitted)
+    if not math.isfinite(error) or error > 1e-5 * span:
+        return 0, "scores do not reproduce the fitted scale; provide untransformed fitted_score for rescaled risks"
+    return 1, f"refitted {len(recipe['models'])} model(s); fitted scores, ranking and ties reproduced"
 
 
 def matches(value: str | None, ref: float) -> bool:
@@ -137,8 +195,7 @@ def matches(value: str | None, ref: float) -> bool:
     return math.isfinite(x) and abs(x - ref) <= FEATURE_RTOL * abs(ref)
 
 
-def check_features(reference: dict[str, dict[str, float]]) -> tuple[int | None, str | None]:
-    """The number of reference patients whose four features match, or None and why the file fails."""
+def check_features(reference: dict[str, dict[str, float]]) -> tuple[dict | None, str | None]:
     if not FEATURES.is_file():
         return None, f"missing required file: {FEATURES}"
     try:
@@ -163,7 +220,13 @@ def check_features(reference: dict[str, dict[str, float]]) -> tuple[int | None, 
         for pid, ref in reference.items()
         if pid in by_id and all(matches(by_id[pid].get(name), ref[name]) for name in AERTS)
     )
-    return matched, None
+    absent = len(reference.keys() - by_id.keys())
+    return {
+        "features_matched": matched,
+        "feature_rows_missing": absent,
+        "feature_rows_outside_tolerance_or_invalid": len(reference) - absent - matched,
+        "feature_rows_extra": len(by_id.keys() - reference.keys()),
+    }, None
 
 
 def score() -> dict:
@@ -174,29 +237,40 @@ def score() -> dict:
     reference = {row["PatientID"]: {name: float(row[name]) for name in AERTS} for row in read_csv(REFERENCE)}
     needed = math.ceil(FEATURE_MIN_SHARE * len(reference))
 
-    result: dict = {"reward": 0.0, "pass_threshold": PASS_THRESHOLD, "n_patients": len(truth),
+    result: dict = {"reward": 0.0, "fit_verified": 0,
+                    "pass_threshold": PASS_THRESHOLD, "n_patients": len(truth),
                     "features_needed": needed, "n_feature_patients": len(reference)}
     reasons = []
-    matched, feature_failure = check_features(reference)
-    if matched is not None:
-        result["features_matched"] = matched
+    feature_stats, feature_failure = check_features(reference)
+    if feature_stats is not None:
+        result.update(feature_stats)
+        matched = result["features_matched"]
         features_ok = matched >= needed
         reasons.append(f"features of {matched}/{len(reference)} patients within {FEATURE_RTOL:.0%} "
                        f"({'>=' if features_ok else '<'} {needed} needed)")
     else:
         features_ok = False
         reasons.append(feature_failure)
-    c_index, risk_failure = check_risk(truth)
-    if c_index is not None:
-        result["c_index"] = round(c_index, 6)
+    risk_input, risk_failure = check_risk(truth)
+    if risk_input is not None:
+        risks, evidence = risk_input
+        ids = sorted(truth)
+        result.update(concordance_stats([truth[pid][0] for pid in ids], [truth[pid][1] for pid in ids],
+                                        [risks[pid] for pid in ids]))
+        c_index = result["c_index_raw"]
         risk_ok = c_index >= PASS_THRESHOLD
-        reasons.append(f"C-index {c_index:.6f} {'>=' if risk_ok else '<'} {PASS_THRESHOLD}")
+        reasons.append(f"C-index {c_index} {'>=' if risk_ok else '<'} {PASS_THRESHOLD}")
+        result["fit_verified"], fit_reason = check_fit(reference, risks, evidence)
+        reasons.append(fit_reason)
     else:
         risk_ok = False
         reasons.append(risk_failure)
-    result["reward"] = 1.0 if features_ok and risk_ok else 0.0
+    result["reward"] = 1.0 if features_ok and risk_ok and result["fit_verified"] else 0.0
     result["reason"] = "; ".join(reasons)
     return result
 
 
-write(score())
+if __name__ == "__main__":
+    from orbit_verify import write
+
+    write(score())

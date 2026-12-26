@@ -10,3 +10,4 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+printf '%s\n' '{"models":[{"estimator":"coxph","features":["original_shape_MeshVolume"],"transform":"asinh","standardize":true,"penalty":10,"ties":"efron"}]}' > /media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base/output/model.json

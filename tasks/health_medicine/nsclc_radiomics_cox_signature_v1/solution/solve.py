@@ -14,6 +14,7 @@ risk_scores.csv.
 usage: python solve.py <task base directory>
 """
 
+import json
 import logging
 import sys
 import time
@@ -92,6 +93,9 @@ def main():
     out.mkdir(exist_ok=True)
     table.loc[ids].to_csv(out / "features.csv", index_label="PatientID")
     pd.DataFrame({"PatientID": test_ids, "risk_score": np.asarray(risk, float)}).to_csv(out / "risk_scores.csv", index=False)
+    recipe = {"models": [{"features": PAPER_FEATURES, "estimator": "cox", "penalty": 0.05,
+                          "transform": "log1p"}]}
+    (out / "model.json").write_text(json.dumps(recipe), encoding="utf-8")
     print(f"training C {model.concordance_index_:.4f}; wrote {len(ids)} feature rows and {len(test_ids)} risk scores", flush=True)
 
 
