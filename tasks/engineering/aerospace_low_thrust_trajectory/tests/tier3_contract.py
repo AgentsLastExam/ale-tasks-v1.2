@@ -4,6 +4,7 @@ v1.1's scripts/tier3_contract.py; every threshold is unchanged and now stated in
 ("Tier 3 acceptance"), except the reported final mass and fuel (+-1e-3 kg, v1.1 1e-5 kg) and
 delta-v (+-0.05 m/s, v1.1 1e-3 m/s): those copies are recomputed from the certified arrays anyway,
 and a value reported to the gram or the centimetre per second describes the same trajectory.
+The required method description is checked for presence, not for a particular solver name.
 """
 
 from __future__ import annotations
@@ -80,6 +81,17 @@ def integrated_defects(trajectory, control):
     return defects, errors
 
 
+def terminal_norm(row):
+    state = row[1:8] / model.SCALE
+    costate = row[8:15] * model.SCALE / model.M0
+    boundary = np.r_[
+        (state[:5] - model.TARGET) / np.r_[model.TARGET[0], np.ones(4)],
+        costate[5],
+        costate[6] + 1,
+    ]
+    return float(np.linalg.norm(boundary))
+
+
 def optimality_metrics(trajectory, control):
     state = trajectory[:, 1:8] / model.SCALE
     costate = trajectory[:, 8:15] * model.SCALE / model.M0
@@ -107,13 +119,8 @@ def optimality_metrics(trajectory, control):
     midpoint_gap = np.maximum(0, midpoint_hamiltonian - midpoint_minimum)
     gap_integral = np.sum(np.diff(times) * (gap[:-1] + 4 * midpoint_gap + gap[1:]) / 6)
     all_hamiltonians = np.r_[hamiltonian, midpoint_hamiltonian]
-    boundary = np.r_[
-        (state[-1, :5] - model.TARGET) / np.r_[model.TARGET[0], np.ones(4)],
-        costate[-1, 5],
-        costate[-1, 6] + 1,
-    ]
     return {
-        "constraint_norm": float(np.linalg.norm(boundary)),
+        "constraint_norm": terminal_norm(trajectory[-1]),
         "hamiltonian_initial": float(hamiltonian[0] * model.M0 / model.TF),
         "hamiltonian_final": float(hamiltonian[-1] * model.M0 / model.TF),
         "hamiltonian_range_normalized": float(np.ptp(all_hamiltonians)),
@@ -123,9 +130,13 @@ def optimality_metrics(trajectory, control):
     }
 
 
-def check(results, reference, trajectory, control):
-    """Return failures; references supply only a versioned fuel-quality incumbent."""
+def check(results, reference, trajectory, control, diagnostics=None):
+    """Return failures and record measurements only for the stages reached."""
     incumbent = validate_incumbent(reference)
+    if diagnostics is None:
+        diagnostics = {}
+    diagnostics.clear()
+    diagnostics["replay"] = {"status": "not_run"}
     if trajectory.ndim != 2 or trajectory.shape[1] != 15 or not 1000 <= len(trajectory) <= 2000000:
         return [
             f"tier3_trajectory.npy requires 1000..2000000 rows and 15 columns, got {trajectory.shape}"
@@ -154,13 +165,36 @@ def check(results, reference, trajectory, control):
         return ["tier3 initial MEE/mass state is wrong"]
     if np.max(np.linalg.norm(control[:, 1:], axis=1)) > 1 + 1e-10:
         return ["tier3 control norm exceeds unit magnitude"]
-    if np.any(np.diff(state[:, 5]) <= 0) or np.max(np.diff(state[:, 5])) > 0.2:
+    final_mass = float(state[-1, 6])
+    fuel = model.M0 - final_mass
+    diagnostics["fuel_consumed_kg"] = fuel
+    boundary_norm = terminal_norm(trajectory[-1])
+    if math.isfinite(boundary_norm):
+        diagnostics["constraint_norm"] = boundary_norm
+    increments = np.diff(state[:, 5])
+    if np.any(increments <= 0) or np.max(increments) > 0.2:
         return ["tier3 unwrapped longitude increments must be in (0, 0.2] radians"]
-    if (
-        np.max(np.diff(times)) > 3600
-        or np.max(np.linalg.norm(np.diff(control[:, 1:], axis=0), axis=1)) > 0.05
-    ):
-        return ["tier3 refine output: gaps <=3600 s and adjacent control changes <=0.05 required"]
+    max_gap = np.max(np.diff(times))
+    changes = np.linalg.norm(np.diff(control[:, 1:], axis=0), axis=1)
+    oversized = changes > 0.05
+    diagnostics.update(
+        max_time_gap_s=float(max_gap),
+        max_control_change=float(np.max(changes)),
+        control_change_violations=int(np.count_nonzero(oversized)),
+    )
+    failures = []
+    if max_gap > 3600:
+        failures.append("tier3 time gap exceeds 3600 s")
+    if np.any(oversized):
+        first = int(np.argmax(oversized))
+        diagnostics["first_control_change_violation"] = {
+            "rows_zero_based": [first, first + 1],
+            "change_norm": float(changes[first]),
+        }
+        failures.append("tier3 adjacent control change exceeds 0.05")
+    if failures:
+        return failures
+    del increments, changes, oversized
     candidate = results.get("tier3", {})
     if not isinstance(candidate, dict) or candidate.get("formulation") != VERSION:
         return [f"tier3 formulation must be {VERSION}"]
@@ -175,10 +209,9 @@ def check(results, reference, trajectory, control):
             raise ValueError(f"tier3 field must be finite numeric: {key}")
         return float(value)
 
-    failures = []
+    if not isinstance(candidate.get("method"), str) or not candidate["method"].strip():
+        failures.append("tier3.method must be a nonblank method description")
     final = state[-1]
-    final_mass = float(final[6])
-    fuel = model.M0 - final_mass
     final_ecc = float(eccentricity[-1])
     scalars = {
         "final_sma_km": (float(final[0] / (1 - final_ecc**2) / 1000), 1e-3),
@@ -212,6 +245,9 @@ def check(results, reference, trajectory, control):
     metrics = optimality_metrics(trajectory, control)
     if not all(math.isfinite(value) for value in metrics.values()):
         return failures + ["tier3 non-finite physical/optimality diagnostics"]
+    diagnostics.update(metrics)
+    drift_limit = 1e-4 + 0.01 * metrics["hamiltonian_scale_normalized"]
+    diagnostics["hamiltonian_range_limit"] = drift_limit
     if metrics["constraint_norm"] > 1e-4:
         failures.append("tier3 recomputed terminal state/transversality norm exceeds 1e-4")
     if abs(number(candidate, "constraint_violation_norm") - metrics["constraint_norm"]) > 1e-7:
@@ -219,10 +255,7 @@ def check(results, reference, trajectory, control):
     for key in ("hamiltonian_initial", "hamiltonian_final"):
         if abs(number(candidate, key) - metrics[key]) > 1e-10:
             failures.append(f"tier3 {key} differs from the recomputed Hamiltonian")
-    if (
-        metrics["hamiltonian_range_normalized"]
-        > 1e-4 + 0.01 * metrics["hamiltonian_scale_normalized"]
-    ):
+    if metrics["hamiltonian_range_normalized"] > drift_limit:
         failures.append("tier3 full-history Hamiltonian drift exceeds tolerance")
     if (
         metrics["hamiltonian_gap_integral"] > GAP_INTEGRAL_LIMIT
@@ -231,20 +264,25 @@ def check(results, reference, trajectory, control):
         failures.append("tier3 control violates Pontryagin minimization including throttle/coast")
     defects, errors = integrated_defects(trajectory, control)
     if not np.all(np.isfinite(defects)) or not np.all(np.isfinite(errors)):
-        failures.append("tier3 non-finite canonical propagation defects")
-    elif np.max(errors) > QUADRATURE_LIMIT:
+        return failures + ["tier3 non-finite canonical propagation defects"]
+    diagnostics["summed_defects"] = defects.tolist()
+    diagnostics["summed_richardson_corrections"] = errors.tolist()
+    if np.max(errors) > QUADRATURE_LIMIT:
         failures.append("tier3 output mesh too coarse for canonical propagation certification")
     if np.max(defects[:7]) > DEFECT_LIMIT:
         failures.append("tier3 full MEE/J2 state or throttle mass-flow dynamics fail")
     if np.max(defects[7:]) > DEFECT_LIMIT:
         failures.append("tier3 seven-costate adjoint dynamics fail")
     if not failures:
+        diagnostics["replay"] = {"status": "failed"}
         replay = cartesian_check.replay(trajectory, control)
         if not replay["success"]:
-            failures.append("tier3 independent full-duration Cartesian replay failed")
-        elif (
-            not all(math.isfinite(value) for value in replay.values())
-            or replay["terminal_orbit_norm"] > 1e-4
+            return ["tier3 independent full-duration Cartesian replay failed: " + replay["message"]]
+        if not all(math.isfinite(value) for value in replay.values()):
+            return ["tier3 non-finite Cartesian replay diagnostics"]
+        diagnostics["replay"].update({key: value for key, value in replay.items() if key != "success"})
+        if (
+            replay["terminal_orbit_norm"] > 1e-4
             or replay["position_discrepancy"] > 1e-3
             or replay["velocity_discrepancy"] > 1e-3
             or replay["mass_discrepancy_normalized"] > 1e-4
@@ -252,4 +290,6 @@ def check(results, reference, trajectory, control):
             failures.append(
                 "tier3 independent Cartesian replay violates the endpoint or saved-state consistency limits"
             )
+        else:
+            diagnostics["replay"]["status"] = "passed"
     return failures

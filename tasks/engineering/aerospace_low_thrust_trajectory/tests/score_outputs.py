@@ -1,6 +1,6 @@
 """Scoring helpers for aerospace_low_thrust_trajectory.
 
-v1.1's scripts/score_outputs.py with three Tier 2 changes, each stated in problem_spec.md:
+Tier 2 changes to v1.1's scripts/score_outputs.py, stated in problem_spec.md:
 
 - tier2.edelbaum_dv_m_s must equal Edelbaum's pure orbit raise sqrt(mu/a_0) - sqrt(mu/a_GEO)
   (4651.17 m/s) within 1 m/s; v1.1 only used it as the centre of the agent's own 10% band.
@@ -10,6 +10,7 @@ v1.1's scripts/score_outputs.py with three Tier 2 changes, each stated in proble
 - The dynamics gate between consecutive rows takes a median defect of 1e-4 m/s^2, 0.4 times the
   thrust acceleration (v1.1: 5e-3, 20 times it, which a closed-form spiral passed at 3.1e-3);
   the maximum stays at v1.1's 0.08. RK45 at rtol 1e-6 gives 1.2e-5.
+- Check the required method, integer count and consistency of reported days and delta-v ratio.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import io
 import json
 import math
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -55,12 +56,14 @@ class ScoreReport:
     score: float
     passed: bool
     failures: tuple[str, ...]
+    tier3_diagnostics: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "score": self.score,
             "passed": self.passed,
             "failures": list(self.failures),
+            "tier3_diagnostics": self.tier3_diagnostics,
         }
 
 
@@ -235,6 +238,25 @@ def _tier2_dynamics_residuals(traj: np.ndarray) -> np.ndarray:
     return np.asarray(residuals)
 
 
+def _check_tier2_reporting(results: dict[str, Any]) -> list[str]:
+    seconds = _number(results, "tier2.transfer_time_s")
+    days = _number(results, "tier2.transfer_time_days")
+    delta_v = _number(results, "tier2.dv_total_m_s")
+    edelbaum = _number(results, "tier2.edelbaum_dv_m_s")
+    ratio = _number(results, "tier2.dv_ratio_to_edelbaum")
+    section = results["tier2"]
+    failures = []
+    if not isinstance(section.get("method"), str) or not section["method"].strip():
+        failures.append("tier2.method must be a nonblank method description")
+    if type(section.get("n_revolutions")) is not int:
+        failures.append("tier2.n_revolutions must be a JSON integer")
+    if abs(days - seconds / 86400) > 0.01:
+        failures.append("tier2.transfer_time_days does not match transfer_time_s / 86400")
+    if edelbaum <= 0 or abs(ratio - delta_v / edelbaum) > 2e-6:
+        failures.append("tier2.dv_ratio_to_edelbaum must match dv_total_m_s / positive edelbaum_dv_m_s")
+    return failures
+
+
 def _check_tier2(
     results: dict[str, Any],
     reference: dict[str, Any],
@@ -284,7 +306,8 @@ def _check_tier2(
         failures.append(
             f"tier2 edelbaum_dv_m_s is not the pure orbit-raise value {EDELBAUM_DV:.2f} m/s (+-1 m/s)"
         )
-    if abs(dv_total - edelbaum) / edelbaum > 0.10:
+    failures.extend(_check_tier2_reporting(results))
+    if edelbaum <= 0 or abs(dv_total - edelbaum) / edelbaum > 0.10:
         failures.append("tier2 delta-v is not within 10% of Edelbaum")
     if not _close(dv_total, _number(reference, "tier2.dv_total_m_s"), atol=250.0, rtol=0.05):
         failures.append("tier2 delta-v is implausible relative to hidden reference")
@@ -364,11 +387,12 @@ def _check_tier3(
     control: np.ndarray,
     reference_trajectory: np.ndarray,
     reference_control: np.ndarray,
+    diagnostics: dict[str, Any],
 ) -> list[str]:
     from tier3_contract import check
 
     _validate_reference_tier3(reference, reference_trajectory, reference_control)
-    return check(results, reference, trajectory, control)
+    return check(results, reference, trajectory, control, diagnostics)
 
 
 def _validate_reference_tier3(reference, trajectory, control):
@@ -443,6 +467,7 @@ def score_submission(candidate_files: dict[str, bytes], reference_files: dict[st
     for array in (tier2_traj, tier3_traj, tier3_control):
         if not np.issubdtype(array.dtype, np.number) or not np.isrealobj(array):
             return ScoreReport(score=0.0, passed=False, failures=("Candidate arrays must be real numeric arrays",))
+    diagnostics = {}
     try:
         failures.extend(_check_tier1(candidate_results, reference_results))
         failures.extend(
@@ -456,10 +481,14 @@ def score_submission(candidate_files: dict[str, bytes], reference_files: dict[st
                 tier3_control,
                 reference_tier3_traj,
                 reference_tier3_control,
+                diagnostics,
             )
         )
     except (ValueError, ArithmeticError) as exc:
         failures.append(str(exc))
 
     passed = not failures
-    return ScoreReport(score=1.0 if passed else 0.0, passed=passed, failures=tuple(failures))
+    return ScoreReport(
+        score=1.0 if passed else 0.0, passed=passed, failures=tuple(failures),
+        tier3_diagnostics=diagnostics,
+    )
