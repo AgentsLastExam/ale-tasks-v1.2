@@ -1,0 +1,72 @@
+{
+  "aliases": [
+    {"row_id": "炬芯科技周正宇", "stock": "炬芯科技", "names": ["周正宇", "ZHOU ZHENYU"], "source": "688049, 2021 and 2022 annuals pp. 38-40; prospectus pp. 126-127"},
+    {"row_id": "南微医学李常青", "stock": "南微医学", "names": ["李常青", "CHANGQING LI", "Li Changqing"], "source": "688029, 2021 annual pp. 55, 71"},
+    {"row_id": "南微医学奚杰峰", "stock": "南微医学", "names": ["JIEFENG XI", "奚杰锋", "奚杰峰"], "source": "688029, 2021 annual pp. 55, 58, 71"},
+    {"row_id": "成大生物孙韦强", "stock": "成大生物", "names": ["孙韦强", "WEIQIANG SUN"], "source": "688739, 2021 annual p. 63"},
+    {"row_id": "天合光能冯志强", "stock": "天合光能", "names": ["冯志强", "FENG ZHIQIANG"], "source": "688599, 2020 annual p. 111"},
+    {"row_id": "聚辰股份汤浩", "stock": "聚辰股份", "names": ["汤浩", "Tang Hao"], "source": "688123, prospectus p. 71"},
+    {"row_id": "芯原股份戴伟民", "stock": "芯原股份", "names": ["戴伟民", "Wayne Wei-Ming Dai"], "source": "688521, prospectus pp. 110-111"},
+    {"row_id": "芯原股份戴伟进", "stock": "芯原股份", "names": ["戴伟进", "Wei-Jin Dai"], "source": "688521, prospectus pp. 110-111"}
+  ],
+  "additional_files": {
+    "688200_华峰测控_2020年年报.pdf": {
+      "art_code": "AN202104141484864727", "size": 3773388,
+      "sha256": "0908a599d0141ad0935231799af5161d14609baf563778dc4d905e2e54ea74cb"
+    }
+  },
+  "panels": {
+    "博汇科技": {
+      "sources": "688004, prospectus pp. 68-70, 77; annuals 2020 pp. 96-97, 2021 pp. 48-49, 2022 pp. 56-57, 2023 pp. 57-58, 2024 pp. 56-57",
+      "roster": ["纪军", "韩煜", "王荣芳", "陈书军", "姜卫平", "李国华", "张家斌", "李法"],
+      "checks": [
+        {"source": "prospectus_pay", "pages": "76-77", "column": "2019薪酬", "values": {"纪军": 31.43, "韩煜": 48.89, "王荣芳": 56.04, "陈书军": 60.14, "姜卫平": 44.87, "李国华": 54.14, "张家斌": 56.18, "李法": 53.16}},
+        {"source": "opening_balance", "pages": "2020 p. 96", "column": "2019持股", "values": {"王荣芳": 800000}},
+        {"source": "closing_balance", "pages": "2020 p. 97", "column": "2020持股", "values": {"纪军": 0}}
+      ]
+    },
+    "中科通达": {
+      "sources": "688038, prospectus pp. 94-98, 101; annuals 2021 pp. 41-42, 2022 pp. 57-58, 2023 pp. 66-67, 2024 pp. 66-67",
+      "roster": ["蒋远发", "蔡青", "唐志斌", "罗伦文", "谭军胜", "黎祖勋", "任明", "王洵", "朱博"],
+      "checks": [
+        {"source": "prospectus_pay", "pages": "100-101", "column": "2020薪酬", "values": {"蒋远发": 25.58, "蔡青": 57.60, "唐志斌": 43.39, "罗伦文": 42.33, "谭军胜": 34.96, "黎祖勋": 29.57, "任明": 34.44}},
+        {"source": "undisclosed_pay", "pages": "100-101: 2019 aggregate only", "column": "2019薪酬", "values": {"任明": null}}
+      ]
+    },
+    "芯原股份": {
+      "sources": "688521, prospectus pp. 110-112; annuals 2020 pp. 136-138, 2021 pp. 78-80, 91, 2022 pp. 88-90, 99, 2023 pp. 87-89, 2024 pp. 93-95",
+      "roster": ["戴伟民", "戴伟进", "范灏成", "钱哲弘", "汪志伟", "张慧明", "杨海"],
+      "checks": [
+        {"source": "opening_balance", "pages": "2021 pp. 78-80 (absent); 2022 pp. 88-90", "column": "2021持股", "values": {"张慧明": 111377}}
+      ]
+    },
+    "中科蓝讯": {
+      "sources": "688332, prospectus pp. 112-113, 117, 215; annuals 2022 pp. 49-51, 2023 pp. 58-60, 2024 pp. 64-66",
+      "roster": ["刘助展", "张仕兵", "梁明亮", "吴瀚平", "孔繁波", "林锦鸿", "芦文"],
+      "checks": [
+        {"source": "prospectus_pay", "pages": "122-123", "column": "2021薪酬", "values": {"张仕兵": 84.93, "林锦鸿": 86.96}}
+      ]
+    },
+    "盛邦安全": {
+      "sources": "688651, prospectus pp. 70, 77, 80; annuals 2023 pp. 60-61, 2024 pp. 56-57",
+      "roster": ["权晓文", "陈四强", "刘天翔", "方伟", "王雪松", "张峰"],
+      "checks": [
+        {"source": "prospectus_pay", "pages": "80", "column": "2022薪酬", "values": {"刘天翔": 51.32, "方伟": 67.36}}
+      ]
+    },
+    "龙图光罩": {
+      "sources": "688721, prospectus pp. 68, 70-72; 2024 annual pp. 47-48",
+      "roster": ["柯汉奇", "何祥", "王栋", "黄执祥", "肖宝铎", "白永智"],
+      "checks": [
+        {"source": "prospectus_pay", "pages": "72", "column": "2023薪酬", "values": {"柯汉奇": 93.10, "肖宝铎": 45.79}}
+      ]
+    },
+    "禾元生物": {
+      "sources": "688765, prospectus pp. 67, 107-109, 223 (no listed annual)",
+      "roster": ["杨代常", "欧吉权", "董亮亮", "余文卉", "王妮丽", "QIN ZHIJIE"],
+      "checks": [
+        {"source": "prospectus_pay", "pages": "108-109", "column": "2024薪酬", "values": {"杨代常": 178.25, "QIN ZHIJIE": 220.95}}
+      ]
+    }
+  }
+}
