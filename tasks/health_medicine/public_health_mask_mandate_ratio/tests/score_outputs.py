@@ -1,10 +1,10 @@
 """Deterministic scorer for public_health_mask_mandate_ratio (v1.1's scripts/score_outputs.py, revised).
 
 v1.1 paid 1/6 for each of six keys, two of them counts read straight off matched_pairs.csv, so
-every run earned 1/3 without fitting anything. The counts are now a gate, and the score is the
+the counts could earn 1/3 without a fit. The counts are now a gate, and the score is the
 share of the seven estimates that match: the four ratios and the three 95% intervals (both
 bounds). An estimate matches under v1.1's rule: equal to the reference at two decimals and
-within 0.001 at three. A missing, non-numeric or non-finite estimate fails alone; the file
+within 0.001 at three. A null, non-numeric or non-finite estimate fails alone; the file
 fails as a whole only when it is not a JSON object with exactly the instructed keys or when a
 count is wrong. A count may be written as an integer-valued float (351.0). An integer past
 the float range fails like any other non-numeric value, and a file Python's JSON reader refuses
@@ -75,17 +75,26 @@ def score_submission(submission: Any, reference: dict[str, Any]) -> dict[str, An
         return {"score": 0.0, "error": "a count is wrong", "counts": counts}
 
     estimates: dict[str, Any] = {}
+    errors: list[float | None] = []
     for key in RATIO_KEYS:
         actual = _number(submission[key])
+        error = None if actual is None else abs(actual - reference[key])
+        errors.append(error)
         estimates[key] = {"agent": _shown(submission[key]), "reference": reference[key],
-                          "match": _matches(actual, reference[key])}
+                          "match": _matches(actual, reference[key]), "abs_error": error}
     for key in CI_KEYS:
         value = submission[key]
         bounds = value if isinstance(value, list) and len(value) == 2 else [None, None]
-        ok = all(_matches(_number(a), e) for a, e in zip(bounds, reference[key]))
-        estimates[key] = {"agent": _shown(value), "reference": reference[key], "match": ok}
+        comparisons = list(zip(map(_number, bounds), reference[key]))
+        ok = all(_matches(actual, expected) for actual, expected in comparisons)
+        bound_errors = [None if actual is None else abs(actual - expected)
+                        for actual, expected in comparisons]
+        errors.extend(bound_errors)
+        estimates[key] = {"agent": _shown(value), "reference": reference[key],
+                          "match": ok, "abs_error": bound_errors}
     matched = sum(entry["match"] for entry in estimates.values())
-    return {"score": matched / len(estimates), "counts": counts, "estimates": estimates}
+    return {"score": matched / len(estimates), "counts": counts, "estimates": estimates,
+            "max_abs_error": None if None in errors else max(errors)}
 
 
 def score_output_bundle(*, results_path: Path, reference_path: Path) -> dict[str, Any]:

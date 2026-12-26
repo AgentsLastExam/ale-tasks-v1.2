@@ -1,9 +1,4 @@
-"""Score results.json against the reference the reference solution computes (assets/reference.json).
-
-v1.1's hidden reference matched no reading of the instruction; the reference is now the output
-of solution/solve.R, which implements the instruction step by step. A separate
-verifier reads only the collected results.json.
-"""
+"""Compare the collected results.json with the separate reference for the specified analysis."""
 
 from pathlib import Path
 
