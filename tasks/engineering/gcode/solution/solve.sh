@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Reference solution, run live: the auditor's independent heightmap drop-cutter (no expert
-# FreeCAD project exists; the expert stock is a PowerMill simulation, so 1.0 is unreachable).
+# Reference solution, run live: the auditor's independent heightmap drop-cutter.
 # FreeCAD tessellates the Job's two models, gen_dropcutter.py turns their upper envelope into a
 # 3 mm flat end-mill raster in X and Y (tool 91) and a 2 mm ball-end rest raster (tool 96), and
 # FreeCAD saves both as Custom operations in output/machining.FCStd with 10 mm holder overhang.

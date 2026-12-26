@@ -90,6 +90,7 @@ class SafetyReplay:
         pocket_tools=None,
         collision_python=None,
         surface_deflection_mm=0.01,
+        check_feed=None,
     ):
         import FreeCAD
         import Part
@@ -102,6 +103,7 @@ class SafetyReplay:
         self.started = time.monotonic()
         self.deadline = self.started + time_limit_s
         self.controllers = dict(controllers)
+        self.check_feed = check_feed
         self.calibration = {
             _number(number): _point(offset) for number, offset in tool_gauge_offsets_mm.items()
         }
@@ -220,6 +222,14 @@ class SafetyReplay:
             if int(controller.ToolNumber) != tool:
                 raise SafetyUnavailable("Controller ordinal differs from the motion tool")
             shapes = original_shapes(controller)
+            if "Holder" in shapes and "Shank" not in shapes:
+                top = shapes["Cutter"].optimalBoundingBox(False).ZMax
+                gap = shapes["Holder"].optimalBoundingBox(False).ZMin - top
+                if gap > 1e-6:
+                    radius = float(controller.Tool.ShankDiameter.Value) / 2
+                    shapes["ShankEnvelope"] = self.part.makeCylinder(
+                        radius, gap, self.app.Vector(0, 0, top)
+                    )
             for role, shape in shapes.items():
                 self._validate_solid(shape, f"Original tool {tool} {role}")
             self.shapes[tool] = shapes
@@ -921,6 +931,22 @@ class SafetyReplay:
             self.tool = tool
             self._placement(tool, self.gauge, {"event_ordinal": ordinal, "placement": name})
 
+    def _cutter_clearance(self, tool, start, end, error):
+        if (error == 0 and self.previous_tool == tool and self.previous_rapid is False
+                and start[:2] == end[:2] and end[2] > start[2]):
+            column = self._retract_column(tool)
+            if column is not None:
+                result = self._stock_result(tool, column, start, end, 0.0)
+                if result["status"] == "clear":
+                    self.report["retract_column_proofs"] += 1
+                    return {
+                        "status": "clear",
+                        "proof": "+Z retract from the end of this cutter's feed: start placement"
+                        " cut by that feed, column above the top section clear",
+                        "column_proof": result.get("proof"),
+                    }
+        return self._stock_result(tool, self._components(tool)["Cutter"], start, end, error)
+
     def _motion(self, motion):
         self._budget()
         start, end = _point(motion["start_mm"]), _point(motion["end_mm"])
@@ -954,17 +980,8 @@ class SafetyReplay:
             "source_ordinal": motion.get("source_ordinal"),
         }
         components = self._components(tool)
-        column = None
-        if (
-            rapid
-            and error == 0
-            and self.previous_tool == tool
-            and self.previous_rapid is False
-            and start[0] == end[0]
-            and start[1] == end[1]
-            and end[2] > start[2]
-        ):
-            column = self._retract_column(tool)
+        if not rapid and self.check_feed is not None:
+            self.check_feed(motion, lambda: self._cutter_clearance(tool, start, end, error))
         for role, shape in components.items():
             if role == "Cutter":
                 self._record(
@@ -974,9 +991,9 @@ class SafetyReplay:
                     self._target_sweep(tool, shape, start, end, error),
                     context,
                 )
-                if column is not None:
-                    continue
-            if role != "Cutter" or rapid:
+                if rapid:
+                    self._record("rapid_stock", role, tool, self._cutter_clearance(tool, start, end, error), context)
+            else:
                 self._stock_check(
                     "rapid_stock" if rapid else "noncutting_stock",
                     role,
@@ -988,21 +1005,6 @@ class SafetyReplay:
                     context,
                     feed=None if rapid else motion,
                 )
-        if column is not None:
-            # A pure +Z rapid out of the cutter's own last feed (see the module docstring): the
-            # start placement holds no stock, so the column above the top section decides.
-            result = self._stock_result(tool, column, start, end, 0.0)
-            if result["status"] == "clear":
-                self.report["retract_column_proofs"] += 1
-                result = {
-                    "status": "clear",
-                    "proof": "+Z retract from the end of this cutter's feed: start placement"
-                    " cut by that feed, column above the top section clear",
-                    "column_proof": result.get("proof"),
-                }
-            else:
-                result = self._stock_result(tool, components["Cutter"], start, end, error)
-            self._record("rapid_stock", "Cutter", tool, result, context)
         row = {
             "start_mm": start,
             "end_mm": end,

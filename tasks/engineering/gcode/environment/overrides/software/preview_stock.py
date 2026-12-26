@@ -84,6 +84,7 @@ def main():
             {
                 "phase": "export",
                 "project": str(args.source.resolve()),
+                "source_document": config["source_document"],
                 "library_root": config["library_root"],
                 "work_dir": str(export_dir),
             },
