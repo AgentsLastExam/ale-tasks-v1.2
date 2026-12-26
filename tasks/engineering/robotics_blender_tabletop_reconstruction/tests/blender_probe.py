@@ -23,7 +23,7 @@ settings in the gate cannot affect the measurements. Steps, in order (each outpu
 soon as it exists):
 - load: open the blend; DIR/status.json gets {"loaded": false} if Blender cannot read it.
 - load also records the active camera (evaluated world matrix, type, orthographic scale, sensor
-  fit, shift, resolution) for the camera check.
+  fit, shift, resolution, clipping range and projection) for the camera and still checks.
 - geometry: for each prop name, the evaluated world-space vertices of the mesh object with that
   exact name in the blend's scene (modifiers applied, any way of storing the transform), and for
   the table, every other mesh object that renders and lies within the table's footprint; the
@@ -150,8 +150,11 @@ def camera_info(scene) -> dict | None:
                            scene.render.resolution_percentage],
             "pixel_aspect": [scene.render.pixel_aspect_x, scene.render.pixel_aspect_y]}
     if camera.type == "CAMERA":
+        projection = evaluated.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(),
+                                                   x=scene.render.resolution_x, y=scene.render.resolution_y)
         info.update(type=data.type, ortho_scale=float(data.ortho_scale), sensor_fit=data.sensor_fit,
-                    shift=[float(data.shift_x), float(data.shift_y)])
+                    shift=[float(data.shift_x), float(data.shift_y)],
+                    clip=[data.clip_start, data.clip_end], projection=np.array(projection).tolist())
     return info
 
 
@@ -177,6 +180,123 @@ def albedo_tree():
     tree.links.new(layers.outputs["Alpha"], alpha.inputs["Alpha"])
     tree.links.new(alpha.outputs[0], output.inputs[0])
     return tree
+
+
+def static_factor(socket, groups):
+    """Recognize constant mix weights, including user-facing group controls."""
+    for _ in range(32):
+        if not socket.is_linked:
+            return socket.default_value
+        upstream = socket.links[0].from_socket
+        node = upstream.node
+        if node.type == 'VALUE':
+            return upstream.default_value
+        if node.type == 'REROUTE' and node.inputs[0].is_linked:
+            socket = node.inputs[0]
+        elif node.type == 'GROUP_INPUT' and groups:
+            socket = next(port for port in groups[-1].inputs if port.identifier == upstream.identifier)
+            groups = groups[:-1]
+        else:
+            return None
+    return None
+
+
+def linked_images(surface):
+    """Walk live colour paths, matching group sockets by identifier in the calling instance."""
+    images, visited = {}, set()
+
+    def walk(socket, groups=(), mapping=None):
+        key = (socket, groups, mapping)
+        if key in visited:
+            return
+        visited.add(key)
+        if not socket.is_output:
+            for link in socket.links:
+                if link.is_valid and not link.is_muted:
+                    walk(link.from_socket, groups, mapping)
+            return
+        node = socket.node
+        if node.mute:
+            for link in node.internal_links:
+                if link.to_socket == socket:
+                    walk(link.from_socket, groups, mapping)
+            return
+        if node.type == 'GROUP' and node.node_tree:
+            for output in node.node_tree.nodes:
+                if output.type == 'GROUP_OUTPUT' and output.is_active_output:
+                    for port in output.inputs:
+                        if port.identifier == socket.identifier:
+                            walk(port, (*groups, node), mapping)
+            return
+        if node.type == 'GROUP_INPUT' and groups:
+            for port in groups[-1].inputs:
+                if port.identifier == socket.identifier:
+                    walk(port, groups[:-1], mapping)
+            return
+        if mapping is not None:
+            if node.type in ('TEX_COORD', 'UVMAP', 'NEW_GEOMETRY', 'CAMERA', 'ATTRIBUTE'):
+                images[mapping].add(f'{node.type}:{socket.name}')
+                return
+        elif node.type in ('TEX_IMAGE', 'TEX_ENVIRONMENT') and node.image:
+            images.setdefault(node.image, set())
+            vector = node.inputs['Vector']
+            if not vector.is_linked:
+                images[node.image].add('implicit UV' if node.type == 'TEX_IMAGE' else 'environment')
+            walk(vector, groups, node.image)
+            return
+        inputs = [port for port in node.inputs if port.enabled]
+        if socket.type == 'SHADER' and node.type not in ('MIX_SHADER', 'ADD_SHADER'):
+            inputs = [port for port in inputs if port.type == 'SHADER' or
+                      port.name in ('Base Color', 'Color', 'Emission Color')]
+            strength = node.inputs.get('Emission Strength')
+            if strength is not None and not strength.is_linked and strength.default_value == 0:
+                inputs = [port for port in inputs if port.name != 'Emission Color']
+        if node.type in ('MIX', 'MIX_RGB', 'MIX_SHADER') and len(inputs) == 3:
+            factor, first, second = inputs
+            weight = static_factor(factor, groups)
+            if weight == 0:
+                inputs = [first]
+            elif weight == 1 and getattr(node, 'blend_type', 'MIX') == 'MIX' and not getattr(node, 'use_alpha', False):
+                inputs = [second]
+        for port in inputs:
+            walk(port, groups, mapping)
+
+    walk(surface)
+    return images
+
+
+def image_grid(image):
+    """Block means of actual decoded pixels, including packed and renamed images."""
+    width, height = image.size
+    if not width or not height or not len(image.pixels):
+        return np.zeros((0, 0, 3))
+    pixels = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(height, width, -1)
+    pixels = pixels[..., :3] if pixels.shape[-1] >= 3 else pixels[..., :1]
+    for axis, size in enumerate((height, width)):
+        edges = np.linspace(0, size, 129, dtype=int)
+        lengths = np.maximum(np.diff(edges), 1)
+        pixels = np.add.reduceat(pixels, edges[:-1], axis=axis)
+        pixels /= lengths[:, None, None] if axis == 0 else lengths[None, :, None]
+    return np.broadcast_to(pixels, (128, 128, 3)).copy()
+
+
+def colour_sources(obj):
+    images = {}
+    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    slots = evaluated.material_slots
+    for index in {face.material_index for face in evaluated.data.polygons}:
+        if index >= len(slots):
+            continue
+        material = slots[index].material
+        if not material or not material.node_tree:
+            continue
+        output = material.original.node_tree.get_output_node('CYCLES')
+        if output:
+            for image, mapping in linked_images(output.inputs['Surface']).items():
+                images.setdefault(image, set()).update(mapping)
+    return images
 
 
 def principled_base_colour_only() -> int:
@@ -434,6 +554,7 @@ class Probe:
                 if obj.type == "MESH" and name in owned:
                     vertices, triangles = merged(owned[name])
                     arrays[f"{name}_vertices"] = vertices
+                    arrays[f"{name}_triangles"] = triangles
                     self.prop_vertices[name] = vertices
                     info["vertices"] = int(len(vertices))
                     info["blocks"] = len(owned[name])
@@ -464,6 +585,7 @@ class Probe:
         else:
             table_vertices, table_triangles = np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
         arrays["table_vertices"] = table_vertices
+        arrays["table_triangles"] = table_triangles
         np.savez(self.out / "geometry.npz", **arrays)
 
         points = np.load(self.args.table_points)
@@ -554,6 +676,15 @@ class Probe:
         self.stage("appearance-setup")
         scene = bpy.context.scene
         view_layer = bpy.context.view_layer
+        sources, grids = {}, {}
+        for name in self.prop_vertices:
+            sources[name] = []
+            for image, mapping in colour_sources(scene.objects[name]).items():
+                key = f'image_{len(grids)}'
+                grids[key] = image_grid(image)
+                sources[name].append({'key': key, 'image': image.name, 'mapping': sorted(mapping)})
+        self.status['colour_sources'] = sources
+        np.savez(self.out / 'sources.npz', **grids)
         keep = set(PROPS) | set(self.table_part_names)
         hidden = []
         for obj in view_layer.objects:
@@ -749,6 +880,11 @@ class Probe:
             matrix[:3, 3] = np.array(entry["origin"])
             obj.matrix_world = Matrix(matrix.tolist())
             objects[name] = obj
+        scans = {}
+        for name, entry in spec["props"].items():
+            path = Path(entry['mesh']).with_name('texture_map.png')
+            scans[name] = image_grid(bpy.data.images.load(str(path), check_existing=True))
+        np.savez(self.out / 'sources.npz', **scans)
         principled_base_colour_only()
         verifier_camera(scene)
         render = scene.render
@@ -788,4 +924,5 @@ def main() -> None:
     probe.stage("done")
 
 
-main()
+if __name__ == '__main__':
+    main()
