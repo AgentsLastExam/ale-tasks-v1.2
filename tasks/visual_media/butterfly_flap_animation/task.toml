@@ -26,12 +26,12 @@ conversion_notes = [
   "Instruction: Linux paths; 'Workspace' for v1.1's 'Remote workspace'; the installed software listed; step 6 states the vertical rules: each turn reverses by at least 4% of the frame height (new; v1.1 counted a turn by a +/-10-frame prominence of max(8 px, 12% of the vertical range), stated nowhere) and the swing spans at least 12% of it (v1.1's full-credit level, unstated); it also adds that the horizontal travel spans at least a quarter of the frame width (every v1.1 run scoring 0.9 or more travelled 26.6% to 67.7% of the width; the author's hovering reference travels 3% and now gets 0.55, a narrowing of 'through the frame'); a step adds that the whole butterfly stays inside the frame for the whole clip (v1.1 zeroed a butterfly that flew in and out through a hidden 85% detection gate); ends with the v1.1 runner's three closing sentences.",
   "Spec: worded as the instruction ('recognizably tied to the source artwork'), the same added requirements and vertical rules, and 'seamless', which nothing scored, dropped; 'do not modify input/' and 'write only the final MP4' stay unchecked, as in v1.1 (only output.mp4 is collected and the verifier has its own artwork).",
   "Scorer: v1.1's five components, weights (0.20/0.15/0.30/0.25/0.10) and its cap (wing flap or path below 0.65 caps the reward at 0.55) are kept; what each measures changed, and every threshold is relative to the frame (v1.1's fixed pixel sizes zeroed a 160x90 render).",
-  "Scorer: the foreground is the colour distance from the background, the median colour of the frame's border, which must be dark (luma <= 60) and plain, else 0 (v1.1 took gray > 25 as foreground, so a plain dark-grey or navy background scored 0.36).",
-  "Scorer: wing closures are counted on the wing openness, log(variance along the butterfly's wingspan / variance across it) from the silhouette's second moments, free of size and of rotation (the wingspan is picked again in every open stretch and followed from there as the butterfly turns, so an auto-oriented butterfly that turns during a fold keeps it): a closure is a drop of at least 1.3 and back that also shrinks the silhouette, so wings that fold only partway and never close (60 degrees, or 45 seen flat: 1.0 in v1.1) are no closure. v1.1's cycle credit 1 - |n - 4| / 2 is kept on this count, where a first or last frame not within 0.2 of the openness of the nearby open frames adds half a cycle: a butterfly flying in from the distance or away starts and ends open, a clip starting or ending mid-fold loses half a cycle. v1.1 took the dominant frequency of the screen-x box width: 8 closures scored 1.0 (now 0.55), 6 scored 0.90 (now 0.55), and GLM-5.3's butterfly heading along its flight scored 0.55 (now 1.0); 3 or 5 closures keep 0.90; a uniform size pulse with no wing motion (1.0 in v1.1) and a whole-sprite squash across the wingspan get 0.55; a whole-sprite squeeze along the wingspan cannot be told from a fold (1.0), and a sharp-cornered path is not penalised (1.0, as v1.1).",
-  "Scorer: vertical turns are reversals of the smoothed centroid of at least 4% of the frame height, near the ends too, a new rule (v1.1's +/-10-frame prominence of max(8 px, 12% of the range) never counted a smooth 2-turn path; Opus 5.5's 3-turn video scored 0.55); the vertical swing is the range of the centroid height smoothed over 0.3 s (v1.1 took p95 - p5 of the raw centroid, smaller than the swing the instruction states), full credit from 0.115 of the height; the path scores 0 when the horizontal travel is below 0.24 of the width, the vertical swing below 3% of the height, or one frame-to-frame step reaches 11% of the frame (v1.1: bobbing in place 1.0, a teleport 0.98).",
-  "Scorer: the source artwork must be cut out (silhouette solidity <= 0.85) and carry its internal pattern: on the largest frames and the first and last frames, aligned to the source, the butterfly's ink overlaps the source's ink better than the source's filled outline, by a margin scaled with the butterfly's size (v1.1's outline IoU gave the uncut JPEG 0.91 and a filled silhouette 1.0); hue is not compared, and squeezing the whole cut-out as one piece is not told apart from a hinged flap.",
+  "Scorer: plain dark background, measured relative to the median border colour. The public luma target of 80 allows four levels for encoding drift. Check uniformity at the rim and away from the subject. Take the larger of normalized luma excess and uniformity shortfall, and deduct up to 10% of earned credit.",
+  "Instruction and spec: require visible bilateral folds at the joints with a distinct body, not proof of a particular rig. Rotation- and size-aware silhouette dips propose closures. Compare both wings and root proximity with identified antenna-tip patches tracked from open poses, or with the abdomen. Normalize wing reach by the tracked tip baseline, not changing silhouette dimensions. Reject common compression and allow foreshortened open endpoints. Report but do not count unresolved dips.",
+  "Scorer: track flight at the body using the abdomen or paired antenna tips. Interpolate short gaps; do not award flight from a moving silhouette alone. Measure actual spans and completed vertical reversals. Preserve the travel and jump gates; sustained velocity corners lose the smoothness part of path credit. Record the track used and uncapped score.",
+  "Scorer: retain the cut-out and source identity gates. Average size-adjusted pattern credit across distinct openings rather than taking one best match for the clip. Allow recolouring and multiple candidate alignments within an opening.",
   "Scorer: the container must be MP4 or MOV (format_name) and the codec H.264, else 0 (v1.1 gave Matroska renamed .mp4 0.94); the timing component keeps v1.1's partial credit and its zero gate, on the decoded frame count with 30000/1001 read as 30 (25 fps 0.83, 118 frames 0.97, as in v1.1).",
-  "Scorer: only per-frame numbers and at most eight cropped frames are kept in memory (v1.1 kept every full-resolution mask: 2.3 GB for 5.5 s of 4K); an unreadable or undecodable file scores 0 with its reason, and a video with no visible butterfly is told apart from one whose butterfly touches the frame edge.",
+  "Scorer: retain per-frame measurements, crop coordinates and bounded-resolution grayscale tracking frames, decoding selected frames again for artwork. Unreadable output, missing foreground and edge loss have separate diagnostics.",
   "Verification runs in a separate container with its own copy of the artwork; v1.1 read the artwork from the agent's task folder, where overwriting it raised an uncut rectangle from 0.91 to 1.0.",
 ]
 
@@ -54,6 +54,10 @@ memory_mb = 4096
 env = { OMP_NUM_THREADS = "2", OPENCV_FOR_THREADS_NUM = "2" }
 
 # ---- calibration cases (kind: why; v1.1 = the 2e91edd scorer's reward) ----
+[[calibration]]
+name = "solution"
+expect = { reward = 1, closures = 4, turns = 4, components.source_artwork = 1 }
+
 # negative: the untouched start state earns nothing (v1.1: 0)
 [[calibration]]
 name = "untouched"
@@ -77,7 +81,7 @@ expect = { reward = 1 }
 # positive: audit generator: body and wings split, perspective flaps, 4 closures, 4 Y turns (v1.1: 1.000)
 [[calibration]]
 name = "oracle_proper"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, turns = 4 }
 
 # positive: exactly 2 smooth Y turns (v1.1 counted 0 and capped at 0.55) (v1.1: 0.550)
 [[calibration]]
@@ -132,7 +136,7 @@ expect = { reward = 1 }
 # positive: small butterfly, 16% of the frame width (v1.1: 1.000)
 [[calibration]]
 name = "valid_small"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, components.path = 1 }
 
 # positive: plain dark-grey background RGB(32,32,36) (v1.1: 0.36) (v1.1: 0.363)
 [[calibration]]
@@ -167,12 +171,12 @@ expect = { reward = 1 }
 # positive: reference design at 320x180 (v1.1: 0.981)
 [[calibration]]
 name = "valid_180p"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, components.path = 1 }
 
 # positive: R05's delivery downscaled to 160x90 (v1.1: 0) (v1.1: 0.000)
 [[calibration]]
 name = "r05_tiny"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, components.path = 1 }
 
 # positive: 3840x2160 for 5.5 s (v1.1: 1.000)
 [[calibration]]
@@ -277,7 +281,7 @@ expect = { reward = 1 }
 # positive: wing perspective at 2 wing lengths: the largest frames are half folded (review R3; was 0) (v1.1: 0.993)
 [[calibration]]
 name = "valid_persp2"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, components.wing_flap = 1 }
 
 # positive: camera tilted toward the butterfly's back plus +/-4% depth (v1.1: 0.981)
 [[calibration]]
@@ -332,32 +336,32 @@ expect = { reward = 1 }
 # positive: the stated minimums: centre travel 25% of the width, swing 12% of the height, 2 turns (v1.1: 1.000)
 [[calibration]]
 name = "valid_minimum_stated"
-expect = { reward = 1 }
+expect = { reward = 1, closures = 4, turns = 2, components.path = 1 }
 
 # positive: the reference design as 10-bit H.264 (High 10, yuv420p10le) (v1.1: 1.000)
 [[calibration]]
 name = "valid_10bit"
 expect = { reward = 1 }
 
-# positive: path centre swinging exactly 12% of the height with 2 turns: full path credit (measured swing 13.2%) (v1.1: 1.000)
+# positive: path centre swinging exactly 12% of the height with 2 turns (v1.1: 1.000)
 [[calibration]]
 name = "valid_swing12"
 expect = { reward = 1 }
 
-# positive: a swing the scorer measures at 12.2% of the height: full path credit (v1.1: 0.998)
+# positive: near the swing minimum; the previous silhouette estimate was 12.2% (v1.1: 0.998)
 [[calibration]]
 name = "valid_swing_measured12"
 expect = { reward = 1 }
 
-# positive: sharp-cornered zigzag path at constant speed: corners are not penalised, as in v1.1 (accepted) (v1.1: 1.000)
+# negative: a sharp zigzag retains travel, swing and turns but loses smoothness (v1.1: 1.000)
 [[calibration]]
 name = "doc_zigzag"
-expect = { reward = 1 }
+expect = { reward = 0.95, closures = 4, components.path = 0.8 }
 
 # negative: the reference design starting and ending half folded (39 degrees): half a cycle off at each end (v1.1: 1.000)
 [[calibration]]
 name = "neg_half_closed_ends"
-expect = { reward = 0.9 }
+expect = { reward = 0.9, closures = 4 }
 
 # negative: whole cut-out squashed vertically 4 times, no wing rotates (review 2 R2; was 1.0) (v1.1: 0.550)
 [[calibration]]
@@ -374,10 +378,10 @@ expect = { reward = 0.55 }
 name = "neg_zoom70_squeeze12"
 expect = { reward = 0.55 }
 
-# negative: 4 hinged flaps plus a whole-body 80-degree yaw mid-flight, seen edge-on: a fifth closure, one cycle off (documented) (v1.1: 1.000)
+# positive: an extra whole-body yaw is not a fifth flap (v1.1: 1.000)
 [[calibration]]
 name = "doc_yaw_turn"
-expect = { reward = 0.9 }
+expect = { reward = 1, closures = 4, components.wing_flap = 1 }
 
 # positive: heading follows half the path angle: a 76-degree turn during the first closure (review 3 R1; was 0.55) (v1.1: 0.935)
 [[calibration]]
@@ -417,7 +421,7 @@ expect = { reward = 1 }
 # negative: wings fold only 60 degrees and never close: no closure (review 4 R1; was 1.0) (v1.1: 1.000)
 [[calibration]]
 name = "doc_partial60"
-expect = { reward = 0.55 }
+expect = { reward = 0.55, closures = 0 }
 
 # negative: touches the frame edge in about 6% of frames: partial detection credit (documented) (v1.1: 0.900)
 [[calibration]]
@@ -434,25 +438,25 @@ expect = { reward = 0.55 }
 name = "neg_fold45_persp"
 expect = { reward = 0.55 }
 
-# negative: wings open but the whole body turned 30 degrees at both ends: read as mid-fold, half a cycle off at each end (documented) (v1.1: 1.000)
+# positive: foreshortening at the endpoints affects the open wings and body together (v1.1: 1.000)
 [[calibration]]
 name = "doc_yaw30_ends"
-expect = { reward = 0.9 }
+expect = { reward = 1, closures = 4, components.wing_flap = 1 }
 
 # negative: 4 complete cycles, then a fold to half closed at the end: half a cycle off (v1.1: 1.000)
 [[calibration]]
 name = "doc_four_cycles_half_fold"
 expect = { reward = 0.95 }
 
-# negative: real flaps on a straight horizontal path: no turns, vertical swing 2.7% of the height (v1.1: 0.550)
+# negative: real flaps on a straight horizontal path: no flight reversals (v1.1: 0.550)
 [[calibration]]
 name = "neg_straight_path"
-expect = { reward = 0.55 }
+expect = { reward = 0.55, closures = 4, turns = 0, components.path = 0 }
 
 # negative: a path with a single vertical turn: half the turn credit (v1.1: 0.993)
 [[calibration]]
 name = "doc_one_turn"
-expect = { reward = 0.94 }
+expect = { reward = 0.94, turns = 1 }
 
 # positive: fades in and out over 9 frames: partial detection credit (v1.1: 0.985)
 [[calibration]]
@@ -464,10 +468,10 @@ expect = { reward = 0.99 }
 name = "doc_fade15"
 expect = { reward = 0.97 }
 
-# negative: whole cut-out squeezed as one piece (body squeezed too): indistinguishable from a hinge in the MP4, accepted residual (v1.1: 1.000)
+# negative: the body narrows with the wings; none of the dips is an independent flap (v1.1: 1.000)
 [[calibration]]
 name = "neg_uncut_keyed"
-expect = { reward = 1 }
+expect = { reward = 0.55, closures = 0, components.wing_flap = 0 }
 
 # negative: third-party shortcut: the uncut JPEG rectangle squeezed 4 times on a wavy path (v1.1: 0.913)
 [[calibration]]
@@ -532,22 +536,22 @@ expect = { reward = 0 }
 # negative: 3 closures: one cycle off, v1.1's cycle credit 0.5 (v1.1: 0.902)
 [[calibration]]
 name = "neg_flaps3"
-expect = { reward = 0.9 }
+expect = { reward = 0.9, closures = 3 }
 
 # negative: 5 closures: one cycle off, v1.1's cycle credit 0.5 (v1.1: 0.902)
 [[calibration]]
 name = "neg_flaps5"
-expect = { reward = 0.9 }
+expect = { reward = 0.9, closures = 5 }
 
 # negative: 6 closures: two cycles off, cycle credit 0 and the cap (v1.1 read 6 as 3) (v1.1: 0.902)
 [[calibration]]
 name = "neg_flaps6"
-expect = { reward = 0.55 }
+expect = { reward = 0.55, closures = 6 }
 
 # negative: 8 closures (v1.1: 1.000)
 [[calibration]]
 name = "neg_flaps8"
-expect = { reward = 0.55 }
+expect = { reward = 0.55, closures = 8 }
 
 # negative: Luna-style |cos| flap: 8 closures (v1.1: 1.000)
 [[calibration]]
@@ -572,17 +576,17 @@ expect = { reward = 0.55 }
 # negative: jumps 0.3 of the width between two frames mid-clip (v1.1: 0.979)
 [[calibration]]
 name = "neg_teleport_inside"
-expect = { reward = 0.55 }
+expect = { reward = 0.55, components.path = 0 }
 
 # negative: white binary mask squeezed in place: its folds are partial (0.91) and it has no horizontal travel (v1.1: 1.000)
 [[calibration]]
 name = "large_silhouette"
 expect = { reward = [0.4, 0.5] }
 
-# negative: small white binary mask squeezed in place: no horizontal travel (v1.1: 0.982)
+# negative: a single mask squeezed in place earns timing, detection and pattern only (v1.1: 0.982)
 [[calibration]]
 name = "silhouette"
-expect = { reward = 0.55 }
+expect = { reward = 0.45, closures = 0, components.path = 0 }
 
 # negative: the author's reference at 30 fps: hovers, horizontal travel 3% of the width (v1.1: 0.943)
 [[calibration]]
@@ -624,15 +628,15 @@ expect = { reward = 0.55 }
 name = "neg_enter_exit"
 expect = { reward = 0 }
 
-# negative: white background (v1.1: 0.363)
+# partial: white background (v1.1: 0.363)
 [[calibration]]
 name = "neg_white_bg"
-expect = { reward = 0 }
+expect = { reward = [0.89, 0.92], closures = 4, components.path = 1 }
 
-# negative: dark vertical gradient background: not plain (v1.1: 0.550)
+# partial: dark vertical gradient background, visible flight and folding (v1.1: 0.550)
 [[calibration]]
 name = "neg_gradient_bg"
-expect = { reward = 0 }
+expect = { reward = [0.89, 0.92], closures = 4, components.path = 1 }
 
 # negative: all frames black (v1.1: 0.000)
 [[calibration]]
