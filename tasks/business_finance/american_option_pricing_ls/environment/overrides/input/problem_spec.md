@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-Price American-style options using Monte Carlo simulation with the Longstaff-Schwartz least-squares regression algorithm. The task escalates from a closed-form European option (calibration check) through a single-asset American put where the Black-Scholes formula provably fails, to a multi-asset basket American put with correlated assets and pathwise sensitivity computation (Greeks).
+Price American-style options using Monte Carlo simulation with the Longstaff-Schwartz least-squares regression algorithm. The task escalates from a closed-form European option (calibration check) through a single-asset American put where the Black-Scholes formula provably fails, to a multi-asset basket American put with correlated assets and fixed-stop sensitivities (Greeks).
 
 ## Background
 
@@ -29,6 +29,14 @@ For exact log-normal simulation (required):
 where Z = L * epsilon, L is the Cholesky factor of the correlation matrix, and epsilon is a vector of independent standard normals.
 
 Do NOT use Euler discretization of the SDE; use the exact log-normal formula above. Euler discretization introduces discretization bias for GBM.
+
+### Reproducibility and precision
+
+Restart `numpy.random.default_rng(77777)` for each tier. Use float64 standard normals. For 100-step paths, the independent draws must correspond to either C-order `(n_paths, 100)` or `(100, n_paths)`; in Tier 3 append a final axis of length 5 in the stated asset order, before applying Cholesky. Choose the order separately for each tier. Batching, transposing and equivalent ways of accumulating and discounting paths are fine if they preserve the assignment of draws to paths, dates and assets.
+
+For Tier 1 you can use a single terminal draw per path or the 100-step grid. Ordinary sampling and 50,000 antithetic pairs are supported here. For pairs, use 50,000 independent draws (or paths on the grid) and their negatives, and compute uncertainty from the 50,000 **pair means**. In Tiers 2 and 3 use the indicated number of independent paths. Report standard errors of means of **discounted** payoffs including zeros; either population or sample standard deviation is fine.
+
+Prices, standard errors, the Tier 2 exercise profile and the Tier 3 Greeks are checked jointly within each tier against seeded results, not just broad pricing ranges. Keep full precision internally; write the estimates and standard errors to at least four decimal places, Greeks to at least five, and the boundary and its JSON sample to at least cents. No draw-order label or extra files are needed.
 
 ## Tier 1: European Put (Black-Scholes Validation)
 
@@ -97,6 +105,8 @@ The Black-Scholes formula gives the European put price: approximately 10.68. But
 
 6. **Exercise boundary**: At each time step, record the highest asset price among paths that exercised. This traces out the estimated early-exercise boundary.
 
+Always report `european_mc_from_paths` as the **discounted** European terminal-payoff mean from these same paths. The early-exercise premium can use that price or `bs_european_put` as the comparator. Tier 3 uses only the discounted same-path European basket price.
+
 ### Key Implementation Details
 
 - **ITM filtering**: Only include paths with positive intrinsic value in the regression. Using all paths (including out-of-the-money) degrades the regression fit in the region that matters.
@@ -148,9 +158,11 @@ The regression at each time step uses richer basis functions than the single-ass
 
 Require at least 2 * poly_degree * N_assets + 1 ITM paths to run the regression. Otherwise, skip the time step.
 
-### Pathwise Greeks (Frozen Exercise Boundary)
+### Greeks at Fixed Exercise Times
 
-After running LS to determine the stopping time tau(omega) for each path, compute sensitivities by differentiating through the discounted payoff while holding the exercise decision fixed.
+Use the same paths and stopping dates as for the American basket price. Keep each path's unbumped LS stopping date tau fixed, using maturity if not exercised early. Average over **all** paths, including zero payoffs and in-the-money payoffs at maturity. The pathwise formulas below give zero contribution when the base payoff is zero.
+
+Alternatively, estimate these derivatives by finite differences. Bump one spot or volatility at a time, reuse the same random draws, and evaluate the discounted put payoff at each path's original stopping date. Do not re-fit LS or apply an exercise rule again to the bumped states: that changes the quantity being measured. Choose bumps small enough for convergence. For either method, the absolute error of each reported delta and vega must be at most **0.1% of the absolute pathwise estimate for the same draw order**.
 
 **Delta_j = dPrice / dS0_j:**
 
@@ -230,7 +242,7 @@ where BM_j(t) = sum_{s=0}^{t/dt - 1} sqrt(dt) * Z_corr[s, j] is the cumulative c
 
 ### 2. exercise_boundary_tier2.npy
 
-NumPy array of shape (N_steps,) containing the estimated exercise boundary at each time step for the Tier 2 American put. Entry t is the highest asset price among paths that exercised at step t, or NaN if no path exercised at that step.
+NumPy array of shape (N_steps,) containing the estimated exercise boundary for the Tier 2 American put. Record the highest price among exercising paths, or NaN when there is no exercise. Use dates 0–99 (date 0 is NaN) or 1–100 (maturity may be left NaN if recording only early exercise). You may record exercise decisions during backward induction or use final stopping times. In either case, take the JSON sample from the actual saved array at indices 0, 10, …, 90, using null for NaN.
 
 ## Self-Check Before Submitting
 
