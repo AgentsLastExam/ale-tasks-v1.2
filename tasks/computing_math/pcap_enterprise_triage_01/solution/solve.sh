@@ -99,18 +99,17 @@ geo_t, geo_ip, geo_host, geo_url = geo[0]
 
 chain = [
     (first_hello[site_host][0], site_ip, site_host,
-     "Victim browses the compromised website, whose page carries the injected script"),
+     "TLS contact with the suspected compromised site; page contents are not visible"),
     (first_hello[loader_host][0], delivery_ip, loader_host,
-     "The injected script loads the attackers' script from this domain"),
+     "TLS contact consistent with a loader; the script itself is not visible"),
     (first_hello[payload_host][0], delivery_ip, payload_host,
-     "Fake browser update page served from this domain"),
+     "First TLS contact with the suspected payload host"),
 ]
-for n, s in enumerate(downloads):
-    kind = "Payload" if n == 0 else "Second-stage"
-    chain.append((syns[s], delivery_ip, payload_host,
-                  f"{kind} download ({received[s]} bytes over TLS)"))
+for stream in downloads:
+    chain.append((syns[stream], delivery_ip, payload_host,
+                  f"Suspected payload transfer ({received[stream]} inbound TCP payload bytes); contents encrypted"))
 chain += [
-    (float(geo_t), geo_ip, geo_url, "Installed NetSupport client checks its location"),
+    (float(geo_t), geo_ip, geo_url, "Location lookup consistent with client startup"),
     (c2_syn, c2_ip, c2_urls[0],
      "First connection to the NetSupport C2 server (HTTP POSTs on TCP 443)"),
 ]
