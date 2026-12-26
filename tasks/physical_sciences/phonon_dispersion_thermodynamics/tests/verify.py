@@ -1,10 +1,4 @@
-"""Score the five deliverables with v1.1's scripts/verify_outputs.py, unchanged, against the
-output of the reference solution (assets/reference/).
-
-v1.1's hidden reference counted every triangle whose two lowest corner frequencies tie twice,
-so no correct implementation could pass; the reference is now solution/solve.py's
-output, which follows the conventions problem_spec.md now states.
-"""
+"""Score the five deliverables only after validating the staged private reference."""
 
 from pathlib import Path
 

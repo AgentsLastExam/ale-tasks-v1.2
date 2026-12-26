@@ -65,11 +65,11 @@ Phonon frequencies are obtained from the eigenvalues of D(q):
 
     omega_n(q) = sqrt(lambda_n(q))
 
-where lambda_n are the eigenvalues of D(q). All eigenvalues must be non-negative for a stable structure. Negative eigenvalues indicate an error in the force constants or dynamical matrix construction.
+where lambda_n are the eigenvalues of D(q). The structure should be stable. In the units here, treat eigenvalues with |lambda_n| <= 1e-10 as numerical zeros before taking square roots. Eigenvalues below -1e-10 indicate an instability or a construction error; do not hide them when computing the stability diagnostic.
 
-## Tier 1: 1D Diatomic Chain Validation
+## Tier 1: 1D Diatomic Chain Benchmark
 
-Before solving the 2D problem, validate your dynamical matrix construction on the 1D diatomic chain:
+Compute the dispersion of this 1D diatomic chain:
 - Two atoms per cell, masses m1 = 1.0, m2 = 1.7
 - Spring constant k = 1.0 (nearest-neighbor only)
 - Lattice constant a_1D = 1.0
@@ -78,7 +78,7 @@ The 1D diatomic chain has the analytic dispersion:
 
     omega^2 = k*(1/m1 + 1/m2) +/- k*sqrt((1/m1 + 1/m2)^2 - 4*sin^2(q*a_1D/2)/(m1*m2))
 
-Compute the dispersion on 101 uniformly spaced q-points from q=0 to q=pi/a_1D. The acoustic branch should be zero at q=0 and the optical branch should be sqrt(2*k*(1/m1 + 1/m2)) at q=0.
+Report both branches on 101 uniformly spaced q-points from q=0 to q=pi/a_1D. You may use the analytic dispersion directly or an equivalent matrix calculation. Comparing the two is an optional diagnostic, not a prerequisite for the 2D calculation. The acoustic branch should be zero at q=0 and the optical branch should be sqrt(2*k*(1/m1 + 1/m2)) at q=0.
 
 Save as `diatomic_1d.npz` with keys: `q_points` (101,), `omega_acoustic` (101,), `omega_optical` (101,).
 
@@ -100,10 +100,12 @@ Save as `dispersion_2d.npz` with keys:
 - `q_distance` (200,): cumulative distance along the path (for plotting)
 - `frequencies` (200, 4): omega values, sorted ascending at each q-point
 
+For `results.json`, count **all raw eigenvalues strictly below -1e-10** on this 200-point path, before clipping or taking square roots, as `negative_eigenvalue_count`. Include both Gamma endpoints; do not count the separate DOS grid. Report `freq_range` as the smallest nonzero and largest path frequencies after roundoff cleanup, excluding the translational zeros from the minimum. Report the two acoustic frequencies at the first Gamma point in `acoustic_at_gamma`.
+
 Self-checks:
-- At Gamma: two acoustic branches should be exactly zero (< 1e-10). Two optical branches should be positive.
+- At both Gamma endpoints: two acoustic branches should be zero (absolute tolerance 1e-10). Two optical branches should be positive.
 - The dispersion should be continuous along the path.
-- No negative eigenvalues anywhere (all omega^2 >= 0).
+- No eigenvalues below the stability threshold.
 - At K point: check for possible degeneracies due to symmetry.
 
 ## Tier 3: Density of States and Thermodynamics
@@ -173,9 +175,9 @@ Physical self-checks:
 
 ## Required Output
 
-Save every array as float64; each `.npz` file holds exactly the keys listed for it, and `results.json` holds exactly the keys shown below, at the top level and within each tier.
+Save every array as finite float64 values; each `.npz` file holds exactly the keys listed for it, and `results.json` holds exactly the keys shown below, at the top level and within each tier. Use JSON integers for counts and both grid dimensions, and finite JSON numbers for physical quantities (including list entries). Strings and booleans are not numbers.
 
-1. `diatomic_1d.npz`: Tier 1 validation (1D chain dispersion)
+1. `diatomic_1d.npz`: Tier 1 benchmark (1D chain dispersion)
 2. `dispersion_2d.npz`: Tier 2 (2D dispersion along high-symmetry path)
 3. `dos.npz`: Tier 3 (phonon density of states)
 4. `thermodynamics.npz`: Tier 3 (thermodynamic properties vs temperature)
