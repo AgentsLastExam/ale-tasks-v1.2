@@ -111,7 +111,7 @@ def antibiotics(d, icu, cfg):
     m.loc[~inside, 'stay_id'] = np.nan
     m = m.sort_values(['subject_id', 'starttime', 'stay_id']).drop_duplicates(
         ['subject_id', 'hadm_id', 'drug', 'starttime', 'stoptime'], keep='first')
-    return m.drop(columns=['intime', 'outtime'])
+    return m
 
 
 SCREEN_SPEC = re.compile(r'MRSA SCREEN|Staph aureus swab|SEROLOGY|EBV|CMV|LYME|Influenza', re.I)
@@ -150,7 +150,8 @@ def suspicion_of_infection(ab, me, cfg):
             # date-only cultures (charttime missing)
             adate = t.normalize()
             c1d = (~has) & (adate >= cand.chartdate) & (adate <= cand.chartdate + pd.Timedelta(days=3))
-            p = cand[c1 | c1d]
+            collected = ct.fillna(cand.chartdate)
+            p = cand[(c1 | c1d) & (collected >= r.intime) & (collected < r.outtime)]
             if len(p):
                 prior = p.iloc[0]
             c2 = has & (t < ct) & (ct <= t + aft)
@@ -528,7 +529,8 @@ def run(d, cfg=CFG):
     sep_rows = []
     pre = pd.Timedelta(hours=cfg['sofa_pre_h']); post = pd.Timedelta(hours=cfg['sofa_post_h'])
     for s in icu.itertuples(index=False):
-        si = soi[(soi.stay_id == s.stay_id) & (soi.suspected_infection == 1)].sort_values(
+        si = soi[(soi.stay_id == s.stay_id) & (soi.suspected_infection == 1)
+                 & (soi.suspected_infection_time >= s.intime) & (soi.suspected_infection_time < s.outtime)].sort_values(
             ['suspected_infection_time', 'antibiotic_time', 'culture_time'])
         sf = sofa[sofa.stay_id == s.stay_id]
         first_si = si.suspected_infection_time.min() if len(si) else pd.NaT
@@ -542,16 +544,19 @@ def run(d, cfg=CFG):
             else:
                 ok = w[w.sofa_24h >= 2]
             if len(ok):
-                hit = (r, ok.sort_values('endtime').iloc[0])
-                break
+                first_sofa = ok.sort_values('endtime').iloc[0]
+                sit, stt = r.suspected_infection_time, first_sofa.endtime
+                onset = {'si': sit, 'sofa': stt, 'min': min(sit, stt), 'max': max(sit, stt)}[cfg['onset']]
+                if s.intime <= onset < s.outtime:
+                    hit = (r, first_sofa, onset)
+                    break
         if hit is None:
             sep_rows.append(dict(stay_id=s.stay_id, si_time=first_si, onset=pd.NaT, sofa_time=pd.NaT,
                                  sofa=np.nan, antibiotic=None, antibiotic_time=pd.NaT, culture_time=pd.NaT,
                                  specimen=None))
             continue
-        r, srow = hit
+        r, srow, onset = hit
         sit = r.suspected_infection_time; stt = srow.endtime
-        onset = {'si': sit, 'sofa': stt, 'min': min(sit, stt), 'max': max(sit, stt)}[cfg['onset']]
         sep_rows.append(dict(stay_id=s.stay_id, si_time=sit, onset=onset, sofa_time=stt,
                              sofa=srow.sofa_24h, antibiotic=r.antibiotic, antibiotic_time=r.antibiotic_time,
                              culture_time=r.culture_time, specimen=r.specimen))
@@ -567,7 +572,7 @@ def run(d, cfg=CFG):
         st[c] = st[c].astype(float)
     st['stage'] = st[['stage_cr', 'stage_uo', 'stage_rrt']].fillna(0).max(axis=1)
     st = st.merge(icu[['stay_id', 'intime', 'outtime']], on='stay_id')
-    st['in_icu'] = (st.charttime >= st.intime) & (st.charttime <= st.outtime)
+    st['in_icu'] = (st.charttime >= st.intime) & (st.charttime < st.outtime)
 
     out = []
     for s in icu.itertuples(index=False):
@@ -613,7 +618,7 @@ def main():
     d = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
     o = sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(os.path.abspath(__file__))
     res, _ = run(d)
-    per = res[['subject_id', 'stay_id', 'suspected_infection_time', 'sepsis_onset', 'aki_time',
+    per = res[['subject_id', 'stay_id', 'antibiotic_time', 'culture_time', 'suspected_infection_time', 'sepsis_onset', 'aki_time',
                'aki_source', 'hours_onset_to_aki', 'included']]
     per.to_csv(os.path.join(o, 'per_stay.csv'), index=False)
     subj = sorted(int(v) for v in res.loc[res.included == 'yes', 'subject_id'].unique())

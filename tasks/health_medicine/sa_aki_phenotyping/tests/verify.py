@@ -10,8 +10,8 @@ are UTF-16 (what PowerShell 5.1's `>` writes); everything else is UTF-8 with or 
 byte-order mark. Only a regular file is read, and it is never followed as a link; a missing,
 non-regular, oversized or undecodable output scores 0.
 
-The reference is this verifier's own copy (assets/gold_labels.csv): the cohort every reasonable
-Sepsis-3/KDIGO convention gives on the staged tables (solution/grid.py derives it).
+The reference is this verifier's own copy (assets/gold_labels.csv), for the in-stay
+suspected-infection clock in the instruction. Counts and F1 are diagnostics only.
 An unreadable reference is a verifier error, never a 0.
 """
 
@@ -72,23 +72,30 @@ def delivered_text() -> tuple[str | None, str | None]:
         return None, f"undecodable: {exc.reason}"
 
 
-reference, problem = subject_ids(REFERENCE.read_text(encoding="utf-8"), strict=False)
-if problem or not reference:
-    raise RuntimeError(f"unusable reference {REFERENCE}: {problem}")
+def verify() -> dict:
+    reference, problem = subject_ids(REFERENCE.read_text(encoding="utf-8"), strict=False)
+    if problem or not reference:
+        raise RuntimeError(f"unusable reference {REFERENCE}: {problem}")
 
-text, reason = delivered_text()
-predicted = set()
-if reason is None:
-    predicted, reason = subject_ids(text, strict=True)
-if reason is not None:
-    write({"reward": 0.0, "reason": reason, "reference_count": len(reference)})
-else:
-    write({
+    text, reason = delivered_text()
+    if reason is None:
+        predicted, reason = subject_ids(text, strict=True)
+    if reason is not None:
+        return {"reward": 0.0, "reason": reason, "reference_count": len(reference)}
+    matches = len(predicted & reference)
+    return {
         "reward": 1.0 if predicted == reference else 0.0,
         "reason": "exact_match" if predicted == reference else "set_mismatch",
         "predicted_count": len(predicted),
         "reference_count": len(reference),
-        "true_positives": len(predicted & reference),
+        "true_positives": matches,
+        "false_positive_count": len(predicted) - matches,
+        "false_negative_count": len(reference) - matches,
+        "f1": 2 * matches / (len(predicted) + len(reference)),
         "false_positives": sorted(predicted - reference)[:50],
         "false_negatives": sorted(reference - predicted),
-    })
+    }
+
+
+if __name__ == "__main__":
+    write(verify())
