@@ -2,8 +2,7 @@
 
 assets/reference_nuclei.csv holds the 4,860 nuclei of v1.1's released CellProfiler reference
 (centre, nuclear and cytoplasm mean GFP); assets/Translocation_doses_and_controls.csv is a copy of
-the input metadata. A scorer failure on a malformed submission scores 0 with the error recorded
-(v1.1 crashed on a non-finite ImageNumber).
+the input metadata. Submission failures are handled by score(); verifier errors propagate.
 """
 
 import math
@@ -33,8 +32,4 @@ def clean(value):
     return number if math.isfinite(number) else None
 
 
-try:
-    result = clean(score(OUTPUT, ASSETS / "reference_nuclei.csv", ASSETS / "Translocation_doses_and_controls.csv"))
-except Exception as exc:  # noqa: BLE001 - a scorer crash is a 0, never a silent pass
-    result = {"reward": 0.0, "reason": f"scorer error: {exc!r}"}
-write(result)
+write(clean(score(OUTPUT, ASSETS / "reference_nuclei.csv", ASSETS / "Translocation_doses_and_controls.csv")))
