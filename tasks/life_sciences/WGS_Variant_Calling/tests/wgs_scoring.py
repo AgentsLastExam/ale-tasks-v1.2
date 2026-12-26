@@ -1,13 +1,14 @@
-"""Variant accuracy for WGS_Variant_Calling: v1.1's scoring.py with three changes.
+"""Variant accuracy for WGS_Variant_Calling, based on v1.1's scoring.py.
 
 Kept from v1.1: the evaluator truth is one contig (chr17); a variant counts only inside a
 confident interval, REF included; each ALT allele is canonicalised by the SHA-256 of the
 interval's sequence with that one allele applied, so equivalent indel placements match;
-SNP means one-base REF and ALT, everything else is INDEL; query records count when FILTER is
-PASS or "."; symbolic, breakend, "*" and non-ACGTN alleles are ignored; precision, recall and
-F1 per type, 0 on an empty denominator.
+query records count when FILTER is PASS or "."; symbolic, breakend, "*" and non-ACGTN
+alleles are ignored; precision, recall and F1 per type, 0 on an empty denominator.
 
 Changed:
+- Type is assigned per ALT: a single substitution, even with shared padding, is a SNP;
+  other scored alleles are INDELs. Interval containment still uses the full REF.
 - When a query record's first sample has a GT field, only the ALT alleles that GT names count
   as calls: a record whose GT names none (0/0, ./., 0|0) is skipped, and an ALT listed but not
   genotyped (bcftools call -A keeps such alleles) is ignored; v1.1 counted every listed ALT.
@@ -134,6 +135,12 @@ def _genotyped_alts(format_field: str, sample_field: str) -> set[int] | None:
     return {int(allele) for allele in alleles if allele.isascii() and allele.isdigit() and int(allele) > 0}
 
 
+def _variant_type(ref: str, alt: str) -> str:
+    if len(ref) == len(alt) and sum(left != right for left, right in zip(ref, alt)) == 1:
+        return "snp"
+    return "indel"
+
+
 def _parse_variant_sets(text: str, truth: Truth | None, *, contig: str, reference: str,
                         intervals, query: bool):
     error = DeliveryError if query else ValueError
@@ -191,7 +198,7 @@ def _parse_variant_sets(text: str, truth: Truth | None, *, contig: str, referenc
             if any(base not in "ACGTN" for base in ref + alt):
                 ignored += 1
                 continue
-            variant_type = "snp" if len(ref) == len(alt) == 1 and ref != alt else "indel"
+            variant_type = _variant_type(ref, alt)
             if mismatch:
                 # a call against another sequence: a false positive that can match no truth
                 key = (interval_start, interval_end, b"REF-MISMATCH:%d:%s:%s" % (position, ref.encode(), alt.encode()))
