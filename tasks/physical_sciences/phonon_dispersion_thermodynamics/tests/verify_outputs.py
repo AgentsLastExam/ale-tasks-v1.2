@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +14,7 @@ import numpy as np
 
 NPZ_SPECS = {
     "diatomic_1d.npz": {
-        "keys": ("q_points", "omega_acoustic", "omega_optical"),
+        "shapes": {"q_points": (101,), "omega_acoustic": (101,), "omega_optical": (101,)},
         "tolerances": {
             "q_points": (1e-10, 1e-12),
             "omega_acoustic": (1e-8, 1e-10),
@@ -20,7 +22,7 @@ NPZ_SPECS = {
         },
     },
     "dispersion_2d.npz": {
-        "keys": ("q_points", "q_distance", "frequencies"),
+        "shapes": {"q_points": (200, 2), "q_distance": (200,), "frequencies": (200, 4)},
         "tolerances": {
             "q_points": (1e-10, 1e-12),
             "q_distance": (1e-10, 1e-12),
@@ -28,14 +30,14 @@ NPZ_SPECS = {
         },
     },
     "dos.npz": {
-        "keys": ("omega_bins", "dos"),
+        "shapes": {"omega_bins": (500,), "dos": (500,)},
         "tolerances": {
             "omega_bins": (1e-10, 1e-12),
             "dos": (2e-3, 1e-5),
         },
     },
     "thermodynamics.npz": {
-        "keys": ("temperatures", "energy", "heat_capacity", "free_energy"),
+        "shapes": {"temperatures": (20,), "energy": (20,), "heat_capacity": (20,), "free_energy": (20,)},
         "tolerances": {
             "temperatures": (1e-10, 1e-12),
             "energy": (2e-3, 1e-5),
@@ -69,10 +71,82 @@ RESULTS_SPEC = {
 }
 
 REQUIRED_FILES = tuple(NPZ_SPECS) + ("results.json",)
+PAIR_FIELDS = {"freq_range", "acoustic_at_gamma", "q_grid_size"}
+GAMMA_ATOL = 1e-10
+READ_ERRORS = (OSError, ValueError, TypeError, EOFError, OverflowError, zipfile.BadZipFile, zlib.error)
 
 
-def _fail(failures: list[str], message: str) -> None:
-    failures.append(message)
+def _check_keys(payload: Any, expected: dict, path: str) -> None:
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path} should be an object")
+    if payload.keys() != expected.keys():
+        raise ValueError(f"{path} keys mismatch: expected {tuple(expected)}, got {tuple(payload)}")
+
+
+def _load_payload(path: Path) -> dict:
+    if path.name in NPZ_SPECS:
+        shapes = NPZ_SPECS[path.name]["shapes"]
+        with path.open("rb") as stream, np.load(stream, allow_pickle=False) as archive:
+            if sorted(archive.files) != sorted(shapes):
+                raise ValueError(f"keys mismatch: expected {tuple(shapes)}, got {tuple(archive.files)}")
+            arrays = {key: archive[key] for key in shapes}
+        for key, array in arrays.items():
+            if not isinstance(array, np.ndarray) or array.dtype.type is not np.float64:
+                raise ValueError(f"{key} must be a float64 array")
+            if array.shape != shapes[key]:
+                raise ValueError(f"{key} shape mismatch ({array.shape} != {shapes[key]})")
+            if not np.isfinite(array).all():
+                raise ValueError(f"{key} contains non-finite values")
+        return arrays
+
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    _check_keys(summary, RESULTS_SPEC, "top level")
+    for tier, fields in RESULTS_SPEC.items():
+        _check_keys(summary[tier], fields, tier)
+        for key, tolerance in fields.items():
+            values = summary[tier][key]
+            if key in PAIR_FIELDS:
+                if not isinstance(values, list) or len(values) != 2:
+                    raise ValueError(f"{tier}.{key} must be a two-element list")
+            else:
+                values = [values]
+            for value in values:
+                if tolerance is None:
+                    if type(value) is not int:
+                        raise ValueError(f"{tier}.{key} requires JSON integers")
+                elif type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError(f"{tier}.{key} requires finite JSON numbers")
+    return summary
+
+
+def _load_reference(reference_dir: Path) -> dict:
+    reference = {}
+    for name in REQUIRED_FILES:
+        try:
+            reference[name] = _load_payload(reference_dir / name)
+        except READ_ERRORS as exc:
+            raise RuntimeError(f"Invalid private reference {name}: {exc}") from exc
+
+    summary = reference["results.json"]
+    chain, path, thermal = summary["tier1"], summary["tier2"], summary["tier3"]
+    counts = (chain["num_q_points"], path["num_q_points"], path["num_branches"],
+              path["negative_eigenvalue_count"], thermal["num_temperatures"], thermal["q_grid_size"])
+    if counts != (101, 200, 4, 0, 20, [100, 100]):
+        raise RuntimeError("Invalid private reference results.json: unexpected counts")
+    gamma = reference["dispersion_2d.npz"]["frequencies"][[0, -1], :2]
+    if (
+        np.any(np.abs(gamma) > GAMMA_ATOL)
+        or abs(reference["diatomic_1d.npz"]["omega_acoustic"][0]) > GAMMA_ATOL
+        or abs(chain["max_acoustic_at_gamma"]) > GAMMA_ATOL
+        or np.any(np.abs(path["acoustic_at_gamma"]) > GAMMA_ATOL)
+    ):
+        raise RuntimeError("Invalid private reference: nonzero acoustic modes at Gamma")
+    centers = (np.arange(500) + 0.5) * (thermal["omega_max"] / 500)
+    if thermal["omega_max"] <= 0 or not np.allclose(
+        reference["dos.npz"]["omega_bins"], centers, rtol=1e-10, atol=1e-12
+    ):
+        raise RuntimeError("Invalid private reference dos.npz: inconsistent bin centers")
+    return reference
 
 
 def _compare_array(
@@ -85,47 +159,27 @@ def _compare_array(
     atol: float,
     failures: list[str],
 ) -> None:
-    if agent.shape != reference.shape:
-        _fail(
-            failures,
-            f"{name}:{key} shape mismatch ({agent.shape} != {reference.shape})",
-        )
-        return
-    if not np.allclose(agent, reference, rtol=rtol, atol=atol, equal_nan=False):
+    matches = np.isclose(agent, reference, rtol=rtol, atol=atol)
+    if name == "dispersion_2d.npz" and key == "frequencies":
+        acoustic = agent[[0, -1], :2]
+        if np.any(np.abs(acoustic) > GAMMA_ATOL):
+            failures.append(f"{name}:{key} acoustic modes at Gamma exceed {GAMMA_ATOL} "
+                            f"(max_abs={np.abs(acoustic).max()})")
+    if not matches.all():
         max_abs = float(np.max(np.abs(agent - reference)))
-        _fail(
-            failures,
-            f"{name}:{key} values differ (rtol={rtol}, atol={atol}, max_abs_diff={max_abs})",
+        failures.append(
+            f"{name}:{key} {np.count_nonzero(~matches)}/{matches.size} values differ "
+            f"(rtol={rtol}, atol={atol}, max_abs_diff={max_abs})"
         )
 
 
-def _load_npz(path: Path) -> dict[str, np.ndarray]:
-    with np.load(path, allow_pickle=False) as payload:
-        return {key: payload[key] for key in payload.files}
-
-
-def _compare_npz(name: str, output_path: Path, reference_path: Path, failures: list[str]) -> None:
-    agent_payload = _load_npz(output_path)
-    reference_payload = _load_npz(reference_path)
-    expected_keys = tuple(NPZ_SPECS[name]["keys"])
-
-    if tuple(sorted(agent_payload)) != tuple(sorted(expected_keys)):
-        _fail(failures, f"{name} keys mismatch in agent output: {tuple(sorted(agent_payload))}")
-        return
-    if tuple(sorted(reference_payload)) != tuple(sorted(expected_keys)):
-        _fail(
-            failures,
-            f"{name} keys mismatch in reference payload: {tuple(sorted(reference_payload))}",
-        )
-        return
-
-    for key in expected_keys:
-        rtol, atol = NPZ_SPECS[name]["tolerances"][key]
+def _compare_npz(name: str, agent_payload: dict, reference_payload: dict, failures: list[str]) -> None:
+    for key, (rtol, atol) in NPZ_SPECS[name]["tolerances"].items():
         _compare_array(
             name,
             key,
-            np.asarray(agent_payload[key]),
-            np.asarray(reference_payload[key]),
+            agent_payload[key],
+            reference_payload[key],
             rtol=rtol,
             atol=atol,
             failures=failures,
@@ -142,82 +196,49 @@ def _compare_scalar(
 ) -> None:
     if tolerance is None:
         if agent_value != reference_value:
-            _fail(failures, f"{path} mismatch ({agent_value!r} != {reference_value!r})")
+            failures.append(f"{path} mismatch ({agent_value!r} != {reference_value!r})")
         return
 
     rtol, atol = tolerance
     if isinstance(reference_value, list):
-        if not isinstance(agent_value, list):
-            _fail(failures, f"{path} should be a list")
-            return
-        if len(agent_value) != len(reference_value):
-            _fail(failures, f"{path} length mismatch ({len(agent_value)} != {len(reference_value)})")
-            return
         for idx, (agent_item, reference_item) in enumerate(zip(agent_value, reference_value)):
-            if not math.isclose(float(agent_item), float(reference_item), rel_tol=rtol, abs_tol=atol):
-                _fail(
-                    failures,
-                    f"{path}[{idx}] mismatch ({agent_item!r} != {reference_item!r})",
-                )
+            if not math.isclose(agent_item, reference_item, rel_tol=rtol, abs_tol=atol):
+                failures.append(f"{path}[{idx}] mismatch ({agent_item!r} != {reference_item!r})")
         return
 
-    if not math.isclose(float(agent_value), float(reference_value), rel_tol=rtol, abs_tol=atol):
-        _fail(failures, f"{path} mismatch ({agent_value!r} != {reference_value!r})")
+    if not math.isclose(agent_value, reference_value, rel_tol=rtol, abs_tol=atol):
+        failures.append(f"{path} mismatch ({agent_value!r} != {reference_value!r})")
 
 
-def _compare_results(output_path: Path, reference_path: Path, failures: list[str]) -> None:
-    agent = json.loads(output_path.read_text(encoding="utf-8"))
-    reference = json.loads(reference_path.read_text(encoding="utf-8"))
-
-    if tuple(sorted(agent)) != tuple(sorted(RESULTS_SPEC)):
-        _fail(failures, f"results.json top-level keys mismatch: {tuple(sorted(agent))}")
-        return
-    if tuple(sorted(reference)) != tuple(sorted(RESULTS_SPEC)):
-        _fail(failures, f"reference results.json top-level keys mismatch: {tuple(sorted(reference))}")
-        return
-
+def _compare_results(agent: dict, reference: dict, failures: list[str]) -> None:
     for tier_name, fields in RESULTS_SPEC.items():
-        agent_tier = agent.get(tier_name)
-        reference_tier = reference.get(tier_name)
-        if not isinstance(agent_tier, dict) or not isinstance(reference_tier, dict):
-            _fail(failures, f"{tier_name} should be a JSON object")
-            continue
-        if tuple(sorted(agent_tier)) != tuple(sorted(fields)):
-            _fail(failures, f"{tier_name} keys mismatch: {tuple(sorted(agent_tier))}")
-            continue
         for key, tolerance in fields.items():
             _compare_scalar(
                 f"{tier_name}.{key}",
-                agent_tier.get(key),
-                reference_tier.get(key),
+                agent[tier_name][key],
+                reference[tier_name][key],
                 tolerance=tolerance,
                 failures=failures,
             )
 
 
 def evaluate_output_tree(output_dir: Path, reference_dir: Path) -> dict[str, Any]:
+    reference = _load_reference(reference_dir)
     failures: list[str] = []
 
     for name in REQUIRED_FILES:
-        output_path = output_dir / name
-        reference_path = reference_dir / name
-        if not output_path.exists():
-            _fail(failures, f"missing output file: {name}")
+        try:
+            agent = _load_payload(output_dir / name)
+        except FileNotFoundError:
+            failures.append(f"missing output file: {name}")
             continue
-        if not reference_path.exists():
-            _fail(failures, f"missing reference file: {name}")
+        except READ_ERRORS as exc:
+            failures.append(f"invalid output {name}: {exc}")
             continue
-
-        if name.endswith(".npz"):
-            try:
-                _compare_npz(name, output_path, reference_path, failures)
-            except Exception as exc:
-                _fail(failures, f"{name} could not be compared: {exc}")
+        if name in NPZ_SPECS:
+            _compare_npz(name, agent, reference[name], failures)
         else:
-            try:
-                _compare_results(output_path, reference_path, failures)
-            except Exception as exc:
-                _fail(failures, f"{name} could not be compared: {exc}")
+            _compare_results(agent, reference[name], failures)
 
     return {
         "score": 1.0 if not failures else 0.0,
