@@ -53,7 +53,7 @@ RUN --mount=type=bind,source=assets/base/input,target=/tmp/stage \
     && printf '%s\n' \
         "af6e51452d85e63120592c6d3a1d5801caaa8a731defc1c5fc98834aa05d0ed4  ${BASE}/input/tms_marrow_unlabeled.h5ad" \
         "6b63ce68a7f9ed1b3539e1ff10379ae5f0f85c4d3892764f1c6a12da6ed5a2ca  ${BASE}/input/allowed_labels.txt" \
-        "54802affe5740f89e7b055760f13746c79eaf09cdc3bfa97ba2f66edfa9fee59  ${BASE}/input/label_definitions.tsv" \
+        "dc277456b72858f6f3aa6e1ba92284a2fd000a3397135f34cd44ad1200593feb  ${BASE}/input/label_definitions.tsv" \
         | sha256sum -c --quiet - \
     && [ "$(find ${BASE} -mindepth 1 | wc -l)" = 5 ] \
     && test -z "$(find /media/user/data -iname '*reference*' -o -iname '*ground_truth*' -o -iname '*.7z')" \

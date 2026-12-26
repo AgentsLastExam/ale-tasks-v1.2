@@ -2,7 +2,7 @@
 10,000 and log1p, 3,000 highly variable genes (Seurat flavour, batch = mouse), scale, 50 PCs, Harmony by
 mouse, 15-neighbour graph, Leiden at resolution 2; every cluster gets the label whose definition scores
 highest, a label's score being the mean z-score of its "High:" markers minus that of its "Low or absent:"
-markers (z over all cells, clipped at +-5); a label whose row gives no markers (a standard label) is never
+markers (z over all cells, clipped at +-5); a label whose row gives no marker lists is never
 chosen. No reference label is used.
 
 usage: python annotate.py <task base directory>
