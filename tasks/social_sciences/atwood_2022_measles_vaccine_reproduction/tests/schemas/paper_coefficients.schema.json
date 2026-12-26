@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "paper_coefficients.json",
+  "type": "object",
+  "required": ["task_id", "table_id", "row_label", "coefficients"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "table_id": {"type": "string"},
+    "row_label": {"type": "string"},
+    "coefficients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["outcome", "paper_estimate_display", "paper_estimate", "paper_estimate_decimals"],
+        "properties": {
+          "outcome": {"type": "string"},
+          "paper_estimate_display": {"type": "string"},
+          "paper_estimate": {"type": "number"},
+          "paper_estimate_decimals": {"type": "integer", "minimum": 0},
+          "paper_se_display": {"type": ["string", "null"]},
+          "paper_se": {"type": ["number", "null"]}
+        }
+      }
+    }
+  }
+}
