@@ -1,8 +1,8 @@
 """Score output/root_cause_analysis.json in a separate verifier (rca_score.py has the rules).
 
 Only the collected deliverable is read; the four inputs the report is checked against are this
-verifier's own copies in assets/input (v1.1 read them back from the agent's machine, where the
-agent could rewrite them). A delivery that fails a gate scores 0 with the reason and never reaches
+verifier's own captures in assets/input and updated task_prompt.md beside this script.
+A delivery that fails a gate scores 0 with the reason and never reaches
 the Judge; a Judge failure or a missing input copy raises, so verification errors.
 """
 
@@ -23,7 +23,8 @@ def rca_judge(prompt: str, schema: dict, name: str) -> dict:
 
 
 def verify() -> dict:
-    inputs = {name: (HERE / "assets" / "input" / name).read_text(encoding="utf-8") for name in INPUTS}
+    inputs = {name: ((HERE if name == "task_prompt.md" else HERE / "assets" / "input") / name)
+              .read_text(encoding="utf-8") for name in INPUTS}
     data, problem = read_deliverable(OUTPUT)
     report = None
     if data is not None:
