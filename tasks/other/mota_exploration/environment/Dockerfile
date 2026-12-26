@@ -82,9 +82,9 @@ RUN printf '%s\n' 'default-server = unix:/tmp/runtime-user/pulse/native' \
 # The Flash player: Ruffle 0.2.0's self-hosted web build, the release v1.1's machine had as a
 # desktop program (whose Linux build needs glibc 2.39; this base has 2.35, and in v1.1 the desktop
 # build stalled on the intro without a sound device). GitHub's release asset, checked against its
-# published SHA-256. The page (player/index.html) loads input/mota-24.swf through the link input,
+# published SHA-256. The page (player/index.html) loads input/mota-24.swf,
 # with Ruffle's autoplay on, its unmute overlay hidden and its WebGL renderer; serve_player.py
-# serves it on 127.0.0.1:8095, started at login. The player is read-only to the agent.
+# serves it on 127.0.0.1:8095, started by setup. The player is read-only to the agent.
 ARG RUFFLE_URL=https://github.com/ruffle-rs/ruffle/releases/download/v0.2.0/ruffle-0.2.0-web-selfhosted.zip
 ARG RUFFLE_SHA256=4b64aad3e188a02fc8775fdbe9da73d1d9e6c71c476ce20ce26ee0343f08d153
 ARG BASE=/media/user/data/agenthle/other/mota_exploration/mota_24_ez
@@ -94,13 +94,10 @@ RUN curl -fsSLo /tmp/ruffle.zip "$RUFFLE_URL" \
     && echo "${RUFFLE_SHA256}  /tmp/ruffle.zip" | sha256sum -c - \
     && unzip -q /tmp/ruffle.zip -d /opt/mota-player/ruffle && rm /tmp/ruffle.zip \
     && grep -q '"version":"0.2.0"' /opt/mota-player/ruffle/package.json \
-    && ln -s ${BASE}/input /opt/mota-player/input \
     && chown -R root:root /opt/mota-player \
     && chmod -R u+rwX,go+rX,go-w /opt/mota-player \
-    && printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Magic Tower page server' \
-        'Exec=/usr/local/bin/python /opt/mota-player/serve_player.py' 'Terminal=false' \
-        'NoDisplay=true' 'X-GNOME-Autostart-enabled=true' \
-        > /etc/xdg/autostart/mota-player-server.desktop \
+    && useradd --system --no-create-home --user-group --shell /usr/sbin/nologin mota-player \
+    && install -d -m 0755 -o mota-player -g mota-player /var/lib/mota-player \
     && printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Magic Tower (Ruffle)' \
         'Comment=Play input/mota-24.swf in Ruffle 0.2.0' "Exec=${BASE}/software/play_mota.sh" \
         'Icon=applications-games' 'Terminal=false' 'Categories=Game;' \
@@ -125,19 +122,17 @@ RUN install -d -o user -g user /home/user/.config \
 # OpenMP start are held to the 8 CPUs of v1.1's g2-standard-8.
 ENV OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8
 
-# The v1.1 task directory, owned by the agent: input/ holds only the game, byte for byte from the
+# The v1.1 task directory: input/ holds only the game, byte for byte from the
 # v1.1 data release (its unrelated RPG Maker template, mota_template/, is left out), and software/
 # the launcher; v1.1's Ruffle.lnk and its encrypted reference archive are not staged. Directories
-# 0755, files 0644, the launcher 0755, and every file and directory one fixed time.
-COPY --chown=user:user assets/mota_24_ez/input/ ${BASE}/input/
-RUN install -d -m 0755 -o user -g user ${BASE}/software
-COPY --chown=user:user --chmod=0755 player/play_mota.sh ${BASE}/software/play_mota.sh
+# allow scratch files without allowing replacement of the supplied game or launcher.
+COPY --chown=root:root assets/mota_24_ez/input/ /opt/mota-player/input/
+RUN install -d -m 1775 -o root -g user ${BASE} ${BASE}/input ${BASE}/software \
+    && ln /opt/mota-player/input/mota-24.swf ${BASE}/input/mota-24.swf
+COPY --chown=root:root --chmod=0755 player/play_mota.sh ${BASE}/software/play_mota.sh
 RUN install -d -o user -g user ${BASE}/output \
-    && find ${BASE} -type d -exec chmod 0755 {} + \
-    && find ${BASE} -type f -exec chmod 0644 {} + \
-    && chmod 0755 ${BASE}/software/play_mota.sh \
-    && chown user:user /media/user/data/agenthle /media/user/data/agenthle/other \
-        /media/user/data/agenthle/other/mota_exploration \
+    && chmod 0755 /opt/mota-player/input \
+    && chmod 0644 /opt/mota-player/input/mota-24.swf ${BASE}/input/mota-24.swf \
     && find ${BASE} -exec touch -h -d @1779472440 {} +
 
 # Smoke test, as the agent: the game is the v1.1 file, the inputs share one time, the screenshot
@@ -149,11 +144,13 @@ RUN echo "40926f44642f8b810caec67a80ac371080f34b7064fdf86a5dc1b4bd66101896  ${BA
         | sha256sum -c - \
     && test "$(find ${BASE} -printf '%T@\n' | sort -u)" = "1779472440.0000000000" \
     && test "$(stat -c %a ${BASE}/input/mota-24.swf)" = 644 \
+    && test ! -w ${BASE}/input/mota-24.swf && test -k ${BASE}/input \
+    && test ! -w /opt/mota-player/input && test ! -w /var/lib/mota-player \
     && test "$(stat -c %a ${BASE}/software/play_mota.sh)" = 755 \
     && for c in scrot import xdotool wmctrl firefox curl; do command -v $c > /dev/null || exit 1; done \
     && HOME=/tmp/smoke-home python -c "import PIL.Image, PIL.ImageGrab, numpy, pyscreeze, pytweening, pymsgbox; \
 assert PIL.__version__ == '13.0.0'" \
-    && (python /opt/mota-player/serve_player.py > /tmp/player.log 2>&1 & echo $! > /tmp/player.pid) \
+    && (python /opt/mota-player/serve_player.py /tmp/smoke-receipt > /tmp/player.log 2>&1 & echo $! > /tmp/player.pid) \
     && for i in $(seq 30); do curl -fsS --max-time 2 http://127.0.0.1:8095/index.html > /tmp/index.html && break || sleep 1; done \
     && grep -q 'input/mota-24.swf' /tmp/index.html \
     && curl -fsS --max-time 10 -o /tmp/ruffle.js http://127.0.0.1:8095/ruffle/ruffle.js \
@@ -163,6 +160,9 @@ assert PIL.__version__ == '13.0.0'" \
            | grep -qx 'application/wasm' && cmp -s /tmp/r.wasm "$w" || exit 1; done \
     && curl -fsS --max-time 30 -o /tmp/game.swf http://127.0.0.1:8095/input/mota-24.swf \
     && cmp -s /tmp/game.swf ${BASE}/input/mota-24.swf \
+    && for attempt in $(seq 10); do test -s /tmp/smoke-receipt && break || sleep 1; done \
+    && test "$(cat /tmp/smoke-receipt)" = "$(sha256sum /tmp/game.swf | cut -d' ' -f1)" \
+    && rm /tmp/smoke-receipt \
     && kill "$(cat /tmp/player.pid)" \
     && rm -rf /tmp/index.html /tmp/ruffle.js /tmp/r.wasm /tmp/game.swf /tmp/player.pid /tmp/player.log /tmp/smoke-home
 USER root
