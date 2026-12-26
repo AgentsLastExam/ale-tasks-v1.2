@@ -18,6 +18,7 @@ TERRAIN_HASH = "f5b136d233c8bb62bfbb6f1cfba44a48470a6cccf4077a7e883c9286b9f356df
 # BSpline through 1 m samples, which stays within micrometres of the clothoid.
 EDGE_TOLERANCE_MM = 0.001
 SPIRAL_EDGE_TOLERANCE_MM = 1.0
+REGISTRATION_TOLERANCE_M = 0.001
 JOINT_STEP_M = 1e-3
 PROFILE_POINT_TOLERANCE_M = 0.01
 PROFILE_POINT_SPACING_M = 0.25
@@ -177,6 +178,77 @@ def terrain_integrity(terrain, vertices, faces):
     return maximum
 
 
+def placed_edge_error(alignment, terrain, elements):
+    """Compare placed edges in the same frame as the hash-checked mesh facets."""
+    edges = alignment.Shape.Edges
+    if not elements or len(edges) != len(elements):
+        raise ValueError("Native shape/model element mismatch")
+    alignment_parent = alignment.getGlobalPlacement().multiply(alignment.Placement.inverse())
+    terrain_parent = terrain.getGlobalPlacement().multiply(terrain.Placement.inverse())
+    to_mesh_frame = terrain_parent.inverse().multiply(alignment_parent)
+    origin = terrain.Geolocation.Base.sub(terrain.Placement.Base)
+    maximum = 0.0
+    for edge, element in zip(edges, elements):
+        if abs(edge.Length / 1000 - element.get_length()) > 1e-6:
+            raise ValueError("Native edge/model length mismatch")
+        if element.get_type() == "Curve" and (not hasattr(edge.Curve, "Radius") or abs(edge.Curve.Radius / 1000 - element.radius) > 1e-7):
+            raise ValueError("Native edge is not the declared circular arc")
+        tolerance = SPIRAL_EDGE_TOLERANCE_MM if element.get_type() == "Spiral" else EDGE_TOLERANCE_MM
+        for fraction in (0, 0.5, 1):
+            point = edge.valueAt(edge.FirstParameter + fraction * (edge.LastParameter - edge.FirstParameter))
+            survey = element.get_point_at_distance(element.get_length() * fraction)
+            local = alignment.Model.coordinate_system.transform_to_system(survey)
+            expected = alignment.Placement.multVec(FreeCAD.Vector(*local).multiply(1000))
+            if not point.distanceToPoint(expected) <= tolerance:
+                raise ValueError("Native edge placement/model mismatch")
+            placed = to_mesh_frame.multVec(point)
+            recovered = ((placed.y + origin.y) / 1000, (placed.x + origin.x) / 1000)
+            error = math.dist(recovered, survey)
+            if not math.isfinite(error):
+                raise ValueError("Invalid native edge coordinates")
+            maximum = max(maximum, error)
+    return maximum
+
+
+def check_registration(receipt, error):
+    receipt["native_checks"]["registration_max_xy_error_m"] = error
+    if error > REGISTRATION_TOLERANCE_M:
+        receipt["native_road_verified"] = False
+        receipt["error"] = f"Placed alignment is not registered with the terrain: {error:.9g} m"
+    return receipt
+
+
+def road_type(obj):
+    return getattr(getattr(obj, "Proxy", None), "Type", None)
+
+
+def surface_profile(objects, alignment, terrain):
+    profiles = alignment.Model.get_profiles().surface_profiles
+    frames = [obj for obj in objects if road_type(obj) == "Road::ProfileFrame"]
+    if len(profiles) != 1 or len(frames) != 1:
+        raise ValueError("Need exactly one native ProfileFrame and one surface profile")
+    frame = frames[0]
+    group = frame.getParentGroup()
+    if (road_type(group) != "Road::Profiles" or group.getParentGroup() != alignment
+            or list(frame.Terrains) != [terrain] or not frame.Shape.Edges):
+        raise ValueError("Need a nonempty ProfileFrame linked to the supplied terrain in the alignment's Profiles group")
+    return profiles[0]
+
+
+def profile_spacing(points, length):
+    if len(points) < 2 or not all(math.isfinite(value) for point in points for value in point):
+        raise ValueError("Need finite ground profile points")
+    if abs(points[0][0]) > 1e-6 or abs(points[-1][0] - length) > 1e-6:
+        raise ValueError("Profile must include station 0 and the traced alignment end")
+    intervals = [following[0] - previous[0] for previous, following in zip(points, points[1:])]
+    if min(intervals) <= 0:
+        raise ValueError("Profile points must have increasing stations")
+    spacing = max(intervals)
+    if spacing > PROFILE_POINT_SPACING_M + 1e-6:
+        raise ValueError(f"Profile points are more than 0.25 m apart: {spacing}")
+    return spacing
+
+
 def joint_continuity(model):
     """Gaps, heading changes and stationing gaps between consecutive elements, all measured on
     the traced geometry (get_point_at_distance), never on declared Start/End attributes."""
@@ -205,11 +277,40 @@ def joint_continuity(model):
     return {"max_joint_gap_m": max_gap, "max_joint_turn_deg": max_turn, "max_station_gap_m": max_station_gap}
 
 
+def checked_table(path, alignment, length, vertices, faces):
+    with Path(path).open(encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream, delimiter="\t")
+        headers = reader.fieldnames
+        rows = list(reader)
+    if headers != ["Station", "X", "Y", "Z"]:
+        raise ValueError("Expected TSV columns Station, X, Y, Z in that order")
+    if not all(math.isfinite(float(value)) for row in rows for value in row.values()):
+        raise ValueError("TSV contains nonfinite values")
+    stations = [float(row["Station"]) for row in rows]
+    expected_stations = list(np.arange(0, length, 20)) + [length]
+    if len(stations) != len(expected_stations) or any(abs(actual - expected) > 0.5 for actual, expected in zip(stations, expected_stations)):
+        raise ValueError("TSV does not cover the saved route at 20 m stations including its end")
+    queries = [world_point(alignment, min(length, max(0, station))) for station in stations]
+    xy_error = max(math.dist(point, (float(row["Y"]), float(row["X"]))) for point, row in zip(queries, rows))
+    if xy_error > TSV_XY_TOLERANCE_M:
+        raise ValueError("TSV XY does not belong to saved native alignment")
+    return headers, rows, xy_error, independent_ground(vertices, faces, queries)
+
+
+def check_native_export(path, alignment, length, vertices, faces):
+    from road_compat import export_metrics
+
+    export_metrics(alignment, path)
+    _, rows, xy_error, heights = checked_table(path, alignment, length, vertices, faces)
+    return {"native_export_rows": len(rows), "native_export_max_xy_error_m": xy_error,
+            "native_export_max_z_error_m": max(abs(float(row["Z"]) - ground) for row, ground in zip(rows, heights))}
+
+
 def verify(request):
     vertices, faces = source_mesh(request["terrain"])
     source_document = FreeCAD.openDocument(str(Path(request["terrain"]).with_suffix(".FCStd")))
-    source_terrains = [obj for obj in source_document.Objects if getattr(getattr(obj, "Proxy", None), "Type", None) == "Road::Terrain"]
-    if len(source_terrains) != 1 or any(getattr(getattr(obj, "Proxy", None), "Type", None) in {"Road::Alignment", "Road::ProfileFrame"} for obj in source_document.Objects):
+    source_terrains = [obj for obj in source_document.Objects if road_type(obj) == "Road::Terrain"]
+    if len(source_terrains) != 1 or any(road_type(obj) in {"Road::Alignment", "Road::ProfileFrame"} for obj in source_document.Objects):
         raise ValueError("Native source input must contain only the fixed terrain, without route answers")
     terrain_integrity(source_terrains[0], vertices, faces)
     FreeCAD.closeDocument(source_document.Name)
@@ -221,32 +322,16 @@ def verify(request):
             f"Delivered alignment holds an object FreeCAD would not restore safely: {foreign}"
         )
     document = FreeCAD.openDocument(request["alignment"])
-    alignments = [obj for obj in document.Objects if getattr(getattr(obj, "Proxy", None), "Type", None) == "Road::Alignment"]
-    terrains = [obj for obj in document.Objects if getattr(getattr(obj, "Proxy", None), "Type", None) == "Road::Terrain"]
+    alignments = [obj for obj in document.Objects if road_type(obj) == "Road::Alignment"]
+    terrains = [obj for obj in document.Objects if road_type(obj) == "Road::Terrain"]
     if len(alignments) != 1 or len(terrains) != 1:
         raise ValueError("Need one native Road alignment and its fixed source terrain")
     alignment, terrain = alignments[0], terrains[0]
     mesh_error = terrain_integrity(terrain, vertices, faces)
     elements = alignment.Model.get_elements()
-    if len(alignment.Shape.Edges) != len(elements):
-        raise ValueError("Native shape/model element mismatch")
-    for edge, element in zip(alignment.Shape.Edges, elements):
-        if abs(edge.Length / 1000 - element.get_length()) > 1e-6:
-            raise ValueError("Native edge/model length mismatch")
-        if element.get_type() == "Curve" and (not hasattr(edge.Curve, "Radius") or abs(edge.Curve.Radius / 1000 - element.radius) > 1e-7):
-            raise ValueError("Native edge is not the declared circular arc")
-        tolerance = SPIRAL_EDGE_TOLERANCE_MM if element.get_type() == "Spiral" else EDGE_TOLERANCE_MM
-        for fraction in (0, 0.5, 1):
-            point = edge.valueAt(edge.FirstParameter + fraction * (edge.LastParameter - edge.FirstParameter))
-            expected = alignment.Model.coordinate_system.transform_to_system(element.get_point_at_distance(element.get_length() * fraction))
-            expected = FreeCAD.Vector(*expected).multiply(1000).add(alignment.Placement.Base)
-            if point.distanceToPoint(expected) > tolerance:
-                raise ValueError("Native edge placement/model mismatch")
+    registration_error = placed_edge_error(alignment, terrain, elements)
     continuity = joint_continuity(alignment.Model)
-    profiles = alignment.Model.get_profiles().surface_profiles
-    frames = [obj for obj in document.Objects if getattr(getattr(obj, "Proxy", None), "Type", None) == "Road::ProfileFrame" and terrain in obj.Terrains and obj.getParentGroup().getParentGroup() == alignment]
-    if len(profiles) != 1 or not frames or not frames[0].Shape.Edges:
-        raise ValueError("Missing associated native terrain profile")
+    profile = surface_profile(document.Objects, alignment, terrain)
     # Length is the traced route's, and stations are distances along it from 0: a declared
     # length or a station equation could otherwise stretch a route past the length gates.
     length = sum(element.get_length() for element in elements)
@@ -260,40 +345,39 @@ def verify(request):
     # length; stationing is checked contiguous from 0), not the declared Start/End attributes.
     start = elements[0].get_point_at_distance(0)
     end = elements[-1].get_point_at_distance(elements[-1].get_length())
-    with Path(request["tsv"]).open(encoding="utf-8-sig") as stream:
-        reader = csv.DictReader(stream, delimiter="\t")
-        headers = reader.fieldnames
-        rows = list(reader)
-    stations = [float(row["Station"]) for row in rows]
-    expected_stations = list(np.arange(0, length, 20)) + [length]
-    if len(stations) != len(expected_stations) or any(abs(actual - expected) > 0.5 for actual, expected in zip(stations, expected_stations)):
-        raise ValueError("TSV does not cover the saved route at 20 m stations including its end")
-    queries = [world_point(alignment, min(length, max(0, station))) for station in stations]
-    xy_errors = [math.dist(point, (float(row["Y"]), float(row["X"]))) for point, row in zip(queries, rows)]
-    if not all(math.isfinite(float(value)) for row in rows for value in row.values()) or max(xy_errors) > TSV_XY_TOLERANCE_M:
-        raise ValueError("TSV XY does not belong to saved native alignment")
-    reference_heights = independent_ground(vertices, faces, queries)
+    headers, rows, xy_error, reference_heights = checked_table(request["tsv"], alignment, length, vertices, faces)
     # The route lies on the surface at every 0.25 m (raises otherwise).
     surface_stations = np.linspace(0, length, math.ceil(length / PROFILE_POINT_SPACING_M) + 1)
-    independent_ground(vertices, faces, [world_point(alignment, float(station)) for station in surface_stations])
+    joint_points = [element.get_point_at_distance(distance)[::-1] for element in elements
+                    for distance in (0, element.get_length())]
+    independent_ground(vertices, faces, joint_points + [world_point(alignment, float(station)) for station in surface_stations])
     # Every stored profile point is a ground height at its station, at most 0.25 m apart,
     # covering the route; the profile is no longer judged by interpolating between its points.
-    points = [(float(entry["pvi"]["station"]), float(entry["pvi"]["elevation"])) for entry in profiles[0].data]
+    points = [(float(entry["pvi"]["station"]), float(entry["pvi"]["elevation"])) for entry in profile.data]
+    spacing = profile_spacing(points, length)
     point_stations = [station for station, _ in points]
-    if len(points) < 2 or any(following <= previous for previous, following in zip(point_stations, point_stations[1:])):
-        raise ValueError("Profile points must have increasing stations")
-    if point_stations[0] < -1e-6 or point_stations[-1] > length + 1e-6:
-        raise ValueError("Profile points lie outside the route")
-    spacing = max([point_stations[0] - 0.0, length - point_stations[-1]] + [following - previous for previous, following in zip(point_stations, point_stations[1:])])
-    if spacing > PROFILE_POINT_SPACING_M + 1e-6:
-        raise ValueError(f"Profile points are more than 0.25 m apart: {spacing}")
     point_ground = independent_ground(vertices, faces, [world_point(alignment, min(length, max(0.0, station))) for station in point_stations])
     point_error = max(abs(elevation - ground) for (_, elevation), ground in zip(points, point_ground))
     if point_error > PROFILE_POINT_TOLERANCE_M:
         raise ValueError(f"Profile points differ from fixed source terrain: {point_error}")
     curves = [element.to_dict() for element in elements if element.get_type() == "Curve"]
     spirals = [element.to_dict() for element in elements if element.get_type() == "Spiral"]
-    return {"native_road_verified": True, "terrain_sha256": TERRAIN_HASH, "alignment_info": {"start_x": start[0], "start_y": start[1], "end_x": end[0], "end_y": end[1], "length": length, "n_curves": len(curves), "curves": curves, "spirals": spirals, **continuity}, "profile_info": {"count": len(profiles)}, "tsv_exists": True, "tsv_headers": headers, "tsv_row_count": len(rows), "surface_elevations": reference_heights, "tsv_rows": rows, "native_checks": {"fresh_process_reopen": True, "shape_edges": len(alignment.Shape.Edges), "mesh_vertices": terrain.Mesh.CountPoints, "mesh_faces": terrain.Mesh.CountFacets, "mesh_max_vertex_error_m": mesh_error, "tsv_max_xy_error_m": max(xy_errors), "profile_points": len(points), "profile_point_max_z_error_m": point_error, "profile_point_max_spacing_m": spacing, "surface_samples": len(surface_stations), "native_shape_length_m": alignment.Shape.Length / 1000}}
+    checks = {"fresh_process_reopen": True, "shape_edges": len(elements),
+              "mesh_vertices": terrain.Mesh.CountPoints, "mesh_faces": terrain.Mesh.CountFacets,
+              "mesh_max_vertex_error_m": mesh_error, "tsv_max_xy_error_m": xy_error,
+              "profile_points": len(points),
+              "profile_point_max_z_error_m": point_error, "profile_point_max_spacing_m": spacing,
+              "surface_samples": len(surface_stations) + len(joint_points),
+              "native_shape_length_m": alignment.Shape.Length / 1000}
+    checks.update(check_native_export(Path(request["receipt"]).with_suffix(".tsv"), alignment, length, vertices, faces))
+    receipt = {"native_road_verified": True, "terrain_sha256": TERRAIN_HASH,
+            "alignment_info": {"start_x": start[0], "start_y": start[1], "end_x": end[0], "end_y": end[1],
+                               "length": length, "n_curves": len(curves), "curves": curves,
+                               "spirals": spirals, **continuity},
+            "profile_info": {"count": 1}, "tsv_exists": True, "tsv_headers": headers,
+            "tsv_row_count": len(rows), "surface_elevations": reference_heights,
+            "tsv_rows": rows, "native_checks": checks}
+    return check_registration(receipt, registration_error)
 
 
 def run(request):
