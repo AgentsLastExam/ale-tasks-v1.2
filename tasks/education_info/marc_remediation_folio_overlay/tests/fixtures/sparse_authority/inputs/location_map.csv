@@ -1,0 +1,2 @@
+local_code,permanent_location_id,folio_location_name,loan_type_id,material_type_id
+MAIN,loc-main-stacks,Main Library stacks,loan-circ,mat-book

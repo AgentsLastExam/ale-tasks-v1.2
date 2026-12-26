@@ -1,4 +1,4 @@
-"""Read the five artifacts of one case and score them as v1.1's compare_outputs did.
+"""Read the five artifacts of one case and score them independently.
 
 Every reader takes the file's bytes (None when it is missing or unusable) and raises Unusable
 for anything that is not the documented artifact, never another exception: a malformed, empty,
@@ -12,13 +12,10 @@ binary or oddly encoded file is "not satisfied", whatever the CLI wrote.
   prefix; attribute order, xsi:* attributes, the record's type attribute and anything outside
   leader, controlfield, datafield and subfield are ignored (v1.1 compared ET.tostring strings and
   failed a reordered attribute or a schemaLocation). Indicators are compared exactly.
-- overlay_decisions.csv (15): the six documented columns in any order; every row needs a
-  non-empty reason, whose wording is not compared; the rows without reason are compared as a
-  multiset (v1.1's rule). A UTF-8 byte-order mark is accepted.
-- folio_import_plan.json (25) and qa_report.json (10): JSON equality (key order and whitespace
-  free), as v1.1.
-- remediation_summary.md (5): v1.1's check: at least 40 characters, the words "decision" and
-  "assumption", and every job, match and action profile name of the same directory's plan.
+- overlay_decisions.csv (15): compare structured rows as a multiset, ignoring column order.
+- folio_import_plan.json (25): JSON equality including the SRS boolean type.
+- qa_report.json (10): fraction of the nine counts correct in a well-formed report.
+- Handoff (5): memo (3) and explanatory CSV reasons (2), independent of machine credit.
 
 load(..., strict=True) also checks the documented shape of a submitted artifact on its own: the
 CSV's action and match_key values are documented ones; the plan has exactly the documented
@@ -33,14 +30,18 @@ import csv
 import io
 import json
 import math
+from collections import Counter
 from xml.etree import ElementTree as ET
+
+import handoff
 
 NS = "http://www.loc.gov/MARC21/slim"
 OUTPUTS = ("remediated_records.xml", "overlay_decisions.csv", "folio_import_plan.json", "qa_report.json",
            "remediation_summary.md")
 WEIGHTS = {"remediated_records.xml": 25, "overlay_decisions.csv": 15, "folio_import_plan.json": 25,
            "qa_report.json": 10, "remediation_summary.md": 5}
-CASE_TOTAL = sum(WEIGHTS.values())  # 80, what a hidden case must reach to pass
+CASE_TOTAL = sum(WEIGHTS.values())
+XML, CSV, PLAN, QA, MEMO = OUTPUTS
 COLUMNS = ("record_id", "normalized_oclc", "match_key", "matched_instance_hrid", "action", "reason")
 ACTIONS = {"update_instance", "create_instance", "suppress_duplicate"}
 MATCH_KEYS = {"oclc", "lccn", "isbn", "no_match", "duplicate_oclc"}
@@ -113,27 +114,32 @@ def marc(data: bytes | None, strict: bool = False) -> list:
     return content
 
 
-def decisions(data: bytes | None, strict: bool = False) -> list:
-    """The rows without reason, sorted (a multiset). strict also requires documented values."""
+def decision_rows(data: bytes | None, strict: bool = False) -> list:
     rows = list(csv.reader(io.StringIO(_text(data), newline="")))
     if not rows:
         raise Unusable("empty CSV")
     header = rows[0]
-    if len(header) != len(COLUMNS) or set(header) != set(COLUMNS):
+    if len(set(header)) != len(header) or set(header) not in (set(COLUMNS), set(COLUMNS[:-1])):
         raise Unusable(f"columns {header[:12]!r}, expected {list(COLUMNS)}")
     out = []
     for number, row in enumerate(rows[1:], 2):
         if not row:
             continue  # a blank line, as csv.DictReader skips it
-        if len(row) != len(COLUMNS):
+        if len(row) != len(header):
             raise Unusable(f"line {number} has {len(row)} fields")
         values = dict(zip(header, row))
-        if not values.pop("reason").strip():
-            raise Unusable(f"line {number} has no reason")
+        values.setdefault("reason", "")
         if strict and (values["action"] not in ACTIONS or values["match_key"] not in MATCH_KEYS):
             raise Unusable(f"line {number}: action {values['action'][:40]!r} or match_key "
                            f"{values['match_key'][:40]!r} is not a documented value")
         out.append(values)
+    return out
+
+
+def decisions(data: bytes | None, strict: bool = False) -> list:
+    out = decision_rows(data, strict)
+    for values in out:
+        del values["reason"]
     return sorted(out, key=lambda values: json.dumps(values, sort_keys=True))
 
 
@@ -156,6 +162,11 @@ def plan(data: bytes | None, strict: bool = False):
                 and all(isinstance(value[k], list) and all(isinstance(p, str) for p in value[k])
                         for k in ("matchProfiles", "actionProfiles"))):
             raise Unusable("profile names are not strings and lists of strings")
+    if isinstance(value, dict) and isinstance(value.get("records"), list):
+        for position, record in enumerate(value["records"], 1):
+            srs = record.get("srs") if isinstance(record, dict) else None
+            if not isinstance(srs, dict) or not isinstance(srs.get("rdaConverted"), bool):
+                raise Unusable(f"record {position}: srs.rdaConverted must be a JSON boolean")
     return value
 
 
@@ -170,23 +181,6 @@ def qa_report(data: bytes | None, strict: bool = False):
             if not integral or count < 0:
                 raise Unusable(f"{key} is not a non-negative integer count")
     return value
-
-
-def memo_ok(memo: bytes | None, plan_data: bytes | None) -> tuple[bool, str]:
-    """v1.1's validate_summary: the memo against the profile names of the same directory's plan."""
-    try:
-        text = _text(memo).strip()
-        value = _json(plan_data)
-        profiles = [value["jobProfileName"], *value["matchProfiles"], *value["actionProfiles"]]
-    except (Unusable, KeyError, TypeError) as exc:
-        return False, f"memo or plan unusable ({str(exc)[:120]})"
-    if not all(isinstance(p, str) for p in profiles):
-        return False, "the plan's profile names are not strings"
-    missing = [p for p in profiles if p not in text]
-    if len(text) < 40 or "decision" not in text.lower() or "assumption" not in text.lower() or missing:
-        return False, ("shorter than 40 characters, or without 'decision'/'assumption', or missing profile "
-                       f"names {missing[:3]}")
-    return True, "ok"
 
 
 LOADERS = {"remediated_records.xml": marc, "overlay_decisions.csv": decisions,
@@ -206,9 +200,14 @@ def load(name: str, data: bytes | None, strict: bool = False):
 def expected_forms(files: dict[str, bytes]) -> dict:
     """The reference outputs of one case, loaded strictly (a failure is a verifier error)."""
     forms = {name: load(name, files[name], strict=True) for name in LOADERS}
-    ok, why = memo_ok(files["remediation_summary.md"], files["folio_import_plan.json"])
-    if not ok:
-        raise RuntimeError(f"reference memo fails its own check: {why}")
+    memo = handoff.flat(handoff.rendered(_text(files[MEMO])))
+    profiles = [forms[PLAN]['jobProfileName'], *forms[PLAN]['matchProfiles'], *forms[PLAN]['actionProfiles']]
+    if not all(label.casefold() in memo for label in ['decision', 'assumption', *profiles]):
+        raise RuntimeError("reference memo missing sections or profiles")
+    if not all(row['reason'].strip() for row in decision_rows(files[CSV])):
+        raise RuntimeError("empty reference reason")
+    if len(forms[PLAN]['records']) != len(forms[XML]):
+        raise RuntimeError("reference plan and XML do not cover the same number of records")
     return forms
 
 
@@ -219,25 +218,62 @@ def same(a, b) -> bool:
         return False
 
 
+def record_diagnostics(name, candidate, target):
+    if name == QA:
+        wrong = sorted(key for key in target if candidate[key] != target[key])
+        return {"correct": len(target) - len(wrong), "expected": len(target), "wrong_counts": wrong}
+    detail = {}
+    if name == PLAN:
+        detail['profiles_correct'] = all(same(candidate[key], target[key]) for key in PLAN_KEYS - {'records'})
+        candidate, target = candidate['records'], target['records']
+        detail['components_correct'] = {
+            key: sum(same(mine[key], gold[key]) for mine, gold in zip(candidate, target))
+            for key in sorted(RECORD_KEYS)}
+    if name == CSV:
+        def counts(rows):
+            return Counter(tuple(row[key] for key in COLUMNS[:-1]) for row in rows)
+
+        correct = sum((counts(candidate) & counts(target)).values())
+    else:
+        correct = sum(same(mine, gold) for mine, gold in zip(candidate, target))
+    return {**detail, "correct": correct, "expected": len(target), "received": len(candidate)}
+
+
+def check_handoff(files, expected):
+    try:
+        rows = decision_rows(files.get(CSV))
+    except (Unusable, csv.Error):
+        rows = []
+    reasons = handoff.check_reasons(rows, expected[CSV], expected[PLAN], expected[XML])
+    try:
+        memo = handoff.check_memo(_text(files.get(MEMO)), expected[PLAN], expected[QA],
+                                  rows or expected[CSV], expected[XML])
+    except Unusable as exc:
+        memo = str(exc)
+    return {"memo": memo, "reasons": reasons}
+
+
 def compare(actual: dict[str, bytes | None], expected: dict) -> tuple[float, dict]:
-    """v1.1's compare_outputs: (points out of 80, {artifact: 'ok' or why not})."""
-    points, checks = 0.0, {}
+    checks, earned, diagnostics = {}, {}, {}
     for name in LOADERS:
         try:
-            matched = same(load(name, actual.get(name)), expected[name])
+            candidate = load(name, actual.get(name), strict=True)
+            detail = diagnostics[name] = record_diagnostics(name, candidate, expected[name])
+            matched = same(candidate, expected[name])
             checks[name] = "ok" if matched else "differs from the reference"
+            fraction = detail["correct"] / detail["expected"] if name == QA else int(matched)
+            earned[name] = WEIGHTS[name] * fraction
         except Unusable as exc:
-            matched, checks[name] = False, f"unusable: {exc}"
-        points += WEIGHTS[name] if matched else 0
-    ok, why = memo_ok(actual.get("remediation_summary.md"), actual.get("folio_import_plan.json"))
-    checks["remediation_summary.md"] = why
-    points += WEIGHTS["remediation_summary.md"] if ok else 0
-    return points, checks
+            checks[name], earned[name] = f"unusable: {exc}", 0
+    report = check_handoff(actual, expected)
+    checks[MEMO] = report["memo"]
+    earned[MEMO] = 3 * int(checks[MEMO] == "ok")
+    earned["reasons"] = 2 * report["reasons"]["fraction"]
+    return sum(earned.values()), {**checks, "earned": earned, "diagnostics": diagnostics, "handoff": report}
 
 
 def agreement(submitted: dict[str, bytes | None], rerun: dict[str, bytes | None]) -> tuple[bool, dict]:
-    """The artifact points: each submitted file has its documented structure and, for the four
-    structured ones, the same content as the verifier's rerun of the CLI on the public case."""
+    """Compare the four structured outputs; explanations have separate handoff credit."""
     checks = {}
     for name in LOADERS:
         try:
@@ -246,11 +282,9 @@ def agreement(submitted: dict[str, bytes | None], rerun: dict[str, bytes | None]
             checks[name] = f"submitted file unusable: {exc}"
             continue
         try:
-            theirs = load(name, rerun.get(name))
+            theirs = load(name, rerun.get(name), strict=True)
         except Unusable as exc:
             checks[name] = f"the rerun's file is unusable: {exc}"
             continue
         checks[name] = "ok" if same(mine, theirs) else "differs from what the CLI writes when rerun"
-    ok, why = memo_ok(submitted.get("remediation_summary.md"), submitted.get("folio_import_plan.json"))
-    checks["remediation_summary.md"] = why
     return all(value == "ok" for value in checks.values()), checks
