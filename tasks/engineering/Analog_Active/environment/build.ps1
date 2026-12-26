@@ -74,7 +74,7 @@ Format-Volume -Partition $partition -FileSystem NTFS -NewFileSystemLabel TaskDat
 Write-Output ("partitions: C: {0:N1} GiB, E: {1:N1} GiB" -f ((Get-Partition -DriveLetter C).Size / 1GB),
     ($partition.Size / 1GB))
 
-# ---- The v1.1 task directory: input/ as v1.1 shipped it and an empty output/ ----
+# ---- The v1.1 task directory: pinned inputs and an empty output/ ----
 # v1.1's software\LTspice.lnk pointed at D:\LTspice\LTspice.exe, which never existed; it is left
 # out, and the Start menu and desktop get working shortcuts below.
 $task = 'E:\agenthle\engineering\Analog_Active\Analog_Active_v1'
@@ -88,6 +88,11 @@ foreach ($name in $inputs.Keys) {
     Assert-Sha256 ".\assets\Analog_Active_v1\input\$name" $inputs[$name]
     Copy-Item -LiteralPath ".\assets\Analog_Active_v1\input\$name" -Destination "$task\input\$name"
 }
+Add-Content -LiteralPath "$task\input\design_spec.txt" -Encoding UTF8 -Value @'
+
+Keep an active 1 ms startup transient in the saved schematic. Local simulation is recommended, not required. The verifier measures the first rise to 99% of target, no later than 0.62 ms; this is not a sustained 1% settling band.
+Over 0.7-1.0 ms the verifier checks time-average voltage (within 5%), time-average total resistive load current (within 10%) and peak-to-peak ripple. Size the equivalent load to within 1% of nominal. See the task instruction for schematic and value conventions.
+'@
 
 # ---- LTspice 26.0.2, where its per-user installer puts it ----
 # The program folder is v1.1's (LTspice.exe 26.0.2.1, taken from the v1.1 Windows image), with
