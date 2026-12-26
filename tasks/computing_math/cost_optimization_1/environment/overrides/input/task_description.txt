@@ -9,12 +9,16 @@ Goal:
 Analyze the dashboard image plus the structured CSV inputs to identify wasteful cloud spend across EC2, RDS, S3, VPC, and CloudWatch-related services. The dashboard may include additional findings that do not appear in resource_usage.csv, so the image must be inspected directly.
 
 Decision rules:
-1. EC2 downsize: running instances with avg_cpu_pct < 15 are candidates. Choose a smaller type that still provides at least 2x the observed CPU and memory utilization. If avg_cpu_pct < 10, prefer the t3 burstable family when it can satisfy the workload.
+1. EC2 downsize: running instances with avg_cpu_pct < 15 are candidates. Choose a cheaper listed type that still provides at least 2x the observed CPU and memory demand, in vCPUs and GB respectively. Equal capacity at a lower price qualifies. If avg_cpu_pct < 10 and a cheaper t3 meets both requirements, use t3. The cheapest qualifying type is not mandatory.
 2. EC2 terminate: stopped instances with days_since_last_activity >= 30 should be terminated. Savings are based on retained EBS storage: ebs_storage_gb / 100 * 8 USD per month.
 3. RDS terminate: databases with avg_connections == 0 and days_since_last_activity >= 30 should be terminated.
 4. RDS change deployment: non-production databases (staging/dev/test) using Multi-AZ should be changed to Single-AZ for 50% savings.
 5. S3 change storage class: last_access_days >= 90 should move from Standard to Glacier Flexible Retrieval (3.6 USD/TB). last_access_days >= 180 should move to Glacier Deep Archive (1.0 USD/TB).
-6. Dashboard-only findings: include any additional non-CSV findings visible in the dashboard itself.
+6. Dashboard-only findings: include any additional non-CSV findings visible in the dashboard itself. Use the suggested changes and their inclusive projected costs. Put the entire Resource cell in resource_id, joining wrapped lines.
+
+Billing basis (monthly USD, both the rows and the portfolio):
+- Use monthly_cost_usd for resources in resource_usage.csv, even where the dashboard or list rates disagree. The exception is stopped EC2: replace its zero compute bill with the retained EBS charge in rule 2 and project zero after termination and storage removal. Do not add EBS for running EC2; project the listed price of the new type.
+- Count every CSV resource and every dashboard-only resource exactly once, including resources that need no change. Use the detailed rows, not dashboard headline totals. Recommend only resources that warrant a change.
 
 Required output files under output/:
 - optimization_report.json
@@ -41,7 +45,9 @@ resource_id,resource_type,name,action,current_cost,projected_cost,monthly_saving
 
 Output requirements:
 - action is one of: downsize, terminate, change-deployment, change-storage-class, add-vpc-endpoints, change-retention, release (one per rule and per kind of dashboard finding; hyphens, underscores and spaces are treated alike).
-- current_config and recommended_config may be strings or JSON objects. For an EC2 downsize, recommended_config names the target instance type as written in aws_pricing_reference.csv (for example m5.large), and no instance type other than the current one.
+- current_config and recommended_config may be strings or JSON objects. Identify the relevant current setting and the actual destination, including the deployment, storage class, endpoint services or retention/archive policy as applicable. For removal, a terminated/released state or N/A is sufficient. For an EC2 downsize, name exactly one new target type from aws_pricing_reference.csv; the current type may also be mentioned.
+- In reason, explain why the rule applies to this resource: CPU and memory utilization or capacity needs, days of inactivity and connection count where applicable, days since access, deployment and environment, or the dashboard's waste indicator. Label numerical facts with units (e.g. CPU and memory percentages or vCPU and GB needs). You can also put source fields and their values in current_config and explain their relevance in reason. No particular prose style is required.
+- For each resource, an applicable action can earn partial credit for a justified decision or a valid target. Savings credit requires both, as well as correct prices. An empty or unsupported explanation cannot justify the decision or its savings, even when the files agree.
 - In executive_summary, total_current_cost is the sum of the current monthly costs of all resources analyzed: every resource in resource_usage.csv and the dashboard-only resources.
-- savings_summary.csv has one row per recommendation, with the same resource_id, action and amounts as optimization_report.json.
+- savings_summary.csv has one row per recommendation, with the same resource_id, action and amounts as optimization_report.json. An unpaired or duplicated row loses that resource's action and savings credit, not other rows' credit. Missing CSV columns and individual action or cost discrepancies lose the corresponding checks. An unavailable CSV preserves report coverage and completeness credit but cannot support row-level credit; an unavailable report cannot supply recommendations. Each file has a 2 MiB limit.
 - Amounts are checked to within 1 USD (0.50 USD between the two files, total_current_cost to the cent) and savings_percentage to within 0.5 percentage points.

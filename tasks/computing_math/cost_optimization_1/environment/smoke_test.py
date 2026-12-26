@@ -3,6 +3,7 @@
 usage: python smoke_test.py <task base dir>
 """
 
+import csv
 import os
 import re
 import subprocess
@@ -31,6 +32,10 @@ print("wrapper:", out.strip())
 versions, rows = out.split()[:4], out.split()[4]
 assert versions[0].startswith("3.12.") and versions[1:] == ["2.4.4", "2.3.3", "12.2.0"], versions
 assert rows == "32", rows
+with (inp / "resource_usage.csv").open(newline="") as handle:
+    header, *records = csv.reader(handle)
+assert len(header) == 18 and all(len(row) == len(header) for row in records)
+assert len({row[header.index("resource_id")] for row in records}) == 32
 
 # Pillow crops and enlarges the dashboard's "Additional Findings (Image-Only)" table.
 from PIL import Image  # noqa: E402
