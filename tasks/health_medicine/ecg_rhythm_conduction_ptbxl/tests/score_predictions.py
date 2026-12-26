@@ -4,8 +4,8 @@ v1.1 computed the macro F1 (mean of the 13 per-label F1 scores) against the gold
 1.0 at macro F1 >= 0.70, macro F1 / 0.70 below it. Its parse is kept as a gate (the header, one
 row per required ecg_id, every value binary), with these differences:
 
-- Scale: reward = clip((F1 - B) / (F_FULL - B), 0, 1). B = 0.243 is the macro F1 of predicting
-  every label 1 for every test record (0.24280), so zero work earns 0; the instruction defines B
+- Scale: reward = clip((F1 - B) / (F_FULL - B), 0, 1). B = 0.243 is the all-ones macro F1
+  (0.24280) rounded to three decimals, so all ones earns 0; the instruction defines B
   but does not print it, as its value follows from the hidden label prevalences. F_FULL = 0.79 is
   the macro F1 of the reference solution (solution: LightGBM on 100 Hz and 500 Hz
   features, refitted on all training patients, and a 1D CNN, averaged with a weight chosen on
@@ -95,12 +95,13 @@ def parse_table(text: str, labels: list[str]) -> dict[str, tuple[int, ...]]:
     return table
 
 
-def f1(pred: list[int], gold: list[int]) -> float:
-    tp = sum(1 for p, g in zip(pred, gold) if p == 1 and g == 1)
-    fp = sum(1 for p, g in zip(pred, gold) if p == 1 and g == 0)
-    fn = sum(1 for p, g in zip(pred, gold) if p == 0 and g == 1)
+def label_metrics(pred: list[int], gold: list[int]) -> tuple[float, dict[str, int]]:
+    tp = sum(1 for predicted, actual in zip(pred, gold) if predicted == actual == 1)
+    fp = sum(pred) - tp
+    fn = sum(gold) - tp
     denom = 2 * tp + fp + fn
-    return 0.0 if denom == 0 else 2.0 * tp / denom
+    f1 = 0.0 if denom == 0 else 2.0 * tp / denom
+    return f1, {"tp": tp, "fp": fp, "fn": fn}
 
 
 def score(agent_bytes: bytes, gold_text: str, labels: list[str] = LABELS, b: float = B, f_full: float = F_FULL) -> dict:
@@ -120,8 +121,13 @@ def score(agent_bytes: bytes, gold_text: str, labels: list[str] = LABELS, b: flo
         return {"reward": 0.0, "error": f"ecg_id set differs: {len(missing)} missing (e.g. {missing[:3]}), "
                                         f"{len(extra)} not in record_ids.csv (e.g. {[e[:40] for e in extra[:3]]})"}
     ids = sorted(gold)
-    per_label = {l: f1([agent[i][j] for i in ids], [gold[i][j] for i in ids]) for j, l in enumerate(labels)}
+    per_label = {}
+    counts = {}
+    for column, label in enumerate(labels):
+        per_label[label], counts[label] = label_metrics(
+            [agent[key][column] for key in ids], [gold[key][column] for key in ids]
+        )
     macro = sum(per_label.values()) / len(labels)
     reward = min(1.0, max(0.0, (macro - b) / (f_full - b)))
     return {"reward": reward, "macro_f1": macro, "per_label_f1": per_label, "baseline_b": b, "f_full": f_full,
-            "rows": len(ids)}
+            "rows": len(ids), "macro_f1_minus_full": macro - f_full, "per_label_counts": counts}
