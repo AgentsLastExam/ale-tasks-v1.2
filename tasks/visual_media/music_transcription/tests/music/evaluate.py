@@ -4,18 +4,21 @@ The flow and weights are v1.1's: the notation file (a native score exported by M
 else the MusicXML) is compared with the reference for pitch 30%, rhythm 30%, dynamics 20% and
 instruments 10%; each of these is scaled by the fidelity of the submitted MIDI to the
 candidate's own notation (and instruments also by its program accuracy); a document Judge
-gates everything on the screenshot showing a notation editor and the PDF being the same
-complete score; layout is the remaining 10%. Changes from v1.1:
+checks the editor screenshot and the identity, usability and completeness of the printed
+score; layout is the remaining 10%. Changes from v1.1:
 - Layout credit is scaled by musical accuracy, the mean of the pitch and rhythm scores; v1.1
   paid up to 0.10 for a well-engraved score whatever its notes.
-- Only an unreadable file scores 0: a notation file, MIDI, PDF or screenshot that cannot be
+- Missing, unrelated or unusable exports score 0, including a deliverable that cannot be
   read, or a score MuseScore cannot convert. Local notation defects are local losses
   (notation.py), and an unreadable MIDI file is now one of the unreadable files (v1.1 read it
   as empty). Only reading and converting the deliverables can find a file unreadable; an
   error while scoring what was read is the verifier's own error and fails verification.
 - MIDI fidelity is capped at 1: v1.1's playback coverage can count a note twice.
-- The result reports musical_accuracy whenever the deliverables were read, also when the
-  document Judge fails them.
+- Report part-balanced accuracy, event coverage and pre-gate music credit even for a failed
+  document review. MIDI fidelity includes gross release errors; marked dynamics require
+  playback expression as well as notation. Written players and MIDI programs are distinct.
+- Local PDF omissions scale the score by the surviving share of sounding part-measures.
+  Timing and duration marks carry most rhythm credit even when legato differs.
 """
 
 import io
@@ -32,6 +35,7 @@ from .musescore import ConversionError, export_native, render_musicxml
 from .notation import dynamic_values, group_reference_parts, parse_musicxml
 from .notation_scoring import check_size, compare_notation, normalize_ornaments
 from .performance_dynamics import compare_performance_dynamics
+from .roles import identify_players
 from .playback import compare_playback, reference_tremolo_timing, reference_trill_timing
 from .review import pdf_page_count, prepare_review, review_documents
 
@@ -53,6 +57,7 @@ def load_reference(assets):
     if grouping.get("version") != 1 or grouping.get("variant") != "dorico_prelude":
         raise RuntimeError("Notation reference manifest does not match the task")
     reference = group_reference_parts(reference, grouping["groups"])
+    identify_players(reference, brief)
     if len(reference.parts) != len(brief["instruments"]):
         raise RuntimeError("Notation reference instrument count differs from the public brief")
     self_check = compare_notation(reference, reference)
@@ -62,9 +67,7 @@ def load_reference(assets):
         index for index, part in enumerate(reference.parts)
         if all(dynamic_values(part, note.staff, [note.start])[0] is None for note in part.notes)
     ]
-    reference_tracks = []
-    if performance_parts or any(note.trill_pitch is not None or note.tremolo for part in reference.parts for note in part.notes):
-        reference_tracks = extract_tracks((assets / "reference.mid").read_bytes())
+    reference_tracks = extract_tracks((assets / "reference.mid").read_bytes())
     trill_timing = reference_trill_timing(reference, reference_tracks)
     tremolo_timing = reference_tremolo_timing(reference, reference_tracks)
     if performance_parts:
@@ -107,32 +110,41 @@ def evaluate(output_dir, reference, judge, workdir):
     except UNREADABLE as error:
         return {"reward": 0.0, "route": route, "unreadable": f"{type(error).__name__}: {error}"[:2000]}
     # Scoring what was read: an error here is the verifier's and propagates.
+    music = score_music(candidate, candidate_tracks, reference)
+    review = review_documents(evidence, judge)
+    return score_delivery({"route": route, "independent_render": render_method, "review": review, **music})
+
+
+def score_music(candidate, candidate_tracks, reference):
+    identify_players(candidate, reference["brief"])
     candidate = normalize_ornaments(candidate, reference["score"])
     notation = compare_notation(candidate, reference["score"])
     playback = compare_playback(candidate, candidate_tracks, trill_timing=reference["trill_timing"], tremolo_timing=reference["tremolo_timing"])
-    if reference["performance_parts"]:
-        dynamics = compare_performance_dynamics(reference["score"], reference["tracks"], candidate_tracks, reference["performance_parts"], trill_timing=reference["trill_timing"], tremolo_timing=reference["tremolo_timing"])
-        for index, details in dynamics.items():
-            entry = notation["parts"][index]
+    dynamics = compare_performance_dynamics(reference["score"], reference["tracks"], candidate_tracks, reference["performance_parts"], trill_timing=reference["trill_timing"], tremolo_timing=reference["tremolo_timing"])
+    for index, details in dynamics.items():
+        entry = notation["parts"][index]
+        if index in reference["performance_parts"]:
             entry["dynamic_profile"] = details["score"]
             entry["dynamics"] = details["score"] * (.8 + .2 * entry["force_articulations"])
-            entry["performance_dynamics"] = details
-        notation["dynamics"] = sum(entry["dynamics"] for entry in notation["parts"]) / len(notation["parts"]) * notation["extra_note_penalty"]
-    review = review_documents(evidence, judge)
+        else:
+            entry["dynamics"] *= details["score"]
+        entry["performance_dynamics"] = details
+    notation["dynamics"] = sum(entry["dynamics"] for entry in notation["parts"]) / len(notation["parts"]) * notation["extra_note_penalty"]
     accuracy = (notation["pitch"] + notation["rhythm"]) / 2
-    result = {
-        "route": route,
+    return {
         "musical_accuracy": accuracy,
         "notation": {key: notation[key] for key in ("pitch", "rhythm", "dynamics", "instruments", "extra_note_penalty", "unassigned_extra_notes")},
         "notation_parts": notation["parts"],
+        "event_coverage": notation["event_coverage"],
         "notation_defects": candidate.defects[:50],
         "playback": {key: value for key, value in playback.items() if key != "parts"},
         "playback_parts": playback["parts"],
-        "independent_render": render_method,
-        "review": review,
     }
-    if not all(review[key] for key in ("notation_ui", "same_score", "complete_pdf")):
-        return {"reward": 0.0, "documents_passed": False, **result}
+
+
+def score_delivery(result):
+    notation, playback, review = result["notation"], result["playback"], result["review"]
+    passed = all(review[key] for key in ("notation_ui", "same_score", "usable_pdf")) and review["pdf_coverage"] > 0
     # v1.1's coverage can count one note twice (a trilled principal of a grace group), so both
     # are capped at 1 and fidelity cannot exceed 1.
     recall, precision = min(1.0, playback["notation_coverage"]), min(1.0, playback["midi_precision"])
@@ -143,6 +155,10 @@ def evaluate(output_dir, reference, judge, workdir):
         if metric == "instruments":
             value *= playback["program_accuracy"]
         components[metric] = weight * value
-    components["layout"] = LAYOUT_WEIGHT * review["layout_score"] * accuracy
+    music = sum(components.values())
+    components["layout"] = LAYOUT_WEIGHT * review["layout_score"] * result["musical_accuracy"]
+    factor = review["pdf_coverage"] if passed and precision > 0 else 0.0
+    components = {key: value * factor for key, value in components.items()}
     reward = min(1.0, max(0.0, sum(components.values())))
-    return {"reward": reward, "documents_passed": True, "fidelity": fidelity, "components": components, **result}
+    return {**result, "reward": reward, "documents_passed": passed, "fidelity": fidelity,
+            "delivery_factor": factor, "music_before_document_gate": music, "components": components}

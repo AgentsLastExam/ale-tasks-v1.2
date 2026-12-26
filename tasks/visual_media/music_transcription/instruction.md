@@ -37,7 +37,7 @@ Steps:
 
 Output files (all saved to /media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output):
 - transcription.pdf: Exported PDF of the complete score with all parts.
-- transcription.mid: Exported MIDI file. Each track must have correct MIDI Program Change messages matching the GM program numbers in task_brief.json.
+- transcription.mid: Exported MIDI file. Use MIDI Program Change messages to set the sounding channels to the GM programs in task_brief.json. Program changes may be shared across tracks on the same port and channel. Use GM percussion for the unpitched player (null program).
 - transcription.mscz or transcription.mscx, or transcription.musicxml: The same complete editable score.
 - overview.png: Screenshot of the notation software showing the transcribed score with instrument staves visible.
 
@@ -46,20 +46,41 @@ The instrument "Clash Cymbal [Track]" also plays the suspended cymbal and the ba
 The machine has no network.
 Track order and names, equivalent MIDI encodings, correctly transposed notation,
 and alternative readable page layouts are unrestricted.
+Where the recording admits different spellings, bar divisions or slur groupings,
+choose notation that conveys the same sounding pitches, timing and phrasing.
+For example, a scoped legato direction can convey connected playing instead
+of slurs. Exact engraving choices are not the target.
 GM program numbers in the brief are zero-based; follow the explicit numbers.
+Identify the written players by their instrument names or conventional abbreviations
+in the score. Instruments that share a playback patch are still distinct players.
+Use distinguishable voices or instrument assignments on a shared staff. The score
+need not duplicate the MIDI patch numbers for clearly identified players.
 Preserve the complete pitches, written rhythms, ornaments, playing techniques,
 articulations, pedal spans and relative dynamics of every part in both notation
 and playback. Equivalent standard words or symbols and complete written-out
 ornaments are accepted, including alternative complete roll rates and grace
 timing that preserve the local musical passage. A staccato note and a note of at
 most three quarters of its value followed by a rest to its end are equivalent
-written forms. Overall volume scaling is allowed.
+written forms. Measured two-note tremolo may replace the same written-out
+alternation with its rhythm and phrasing intact. Preserve held and detached
+notes in playback; normal release margins are fine. Velocity, volume or
+expression controllers may convey dynamics. Overall volume scaling is allowed.
 For passages without written dynamic markings, retain their expressive loudness
 in MIDI playback. Sustain controllers or equivalent extended note releases may
-represent pedal regions. Instruments may span multiple staves or MIDI tracks.
+represent pedal regions. Instruments may span multiple staves or MIDI tracks,
+and compatible lines may share a MIDI track.
 Use readable professional notation with the correct title and composer and no
 material collisions or clipping. Cover pages, valid condensed staves and
 alternative spacing are accepted.
+All four deliverables must be present, usable and related to the same score.
+An absent or unusable export, unrelated music, or a screenshot that does not
+show the score in a notation editor earns no credit. In an otherwise usable,
+matching PDF, local omissions or clipping reduce credit in proportion to the
+sounding music not shown across parts and measures. Check the bottom of each
+page and the ending for cut-off music.
+Missing or inaccurate lines in the transcription itself lose music credit.
+Each player's part counts equally, including sparse parts. Correct timing and
+duration marks retain most written rhythm credit when legato phrasing differs.
 For D.C., D.S., coda and fine, submit your native MuseScore score with playback
 navigation intact. Ordinary repeats, numbered endings and transposed instruments
 are supported.
