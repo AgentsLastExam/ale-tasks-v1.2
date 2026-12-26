@@ -3,7 +3,7 @@
 
 v1.1's scripts/score_outputs.py with lower thresholds: PSNR 24.5 dB and SSIM 0.84 (v1.1: 32.0 dB
 and 0.90, which DPS-style reconstructions with the staged checkpoint do not reach even on v1.1's
-noise-free sinogram). Nothing else is changed.
+noise-free sinogram). Signed margins and individual decisions are diagnostic only.
 """
 
 from __future__ import annotations
@@ -82,6 +82,10 @@ def score_reconstruction_arrays(recon: np.ndarray, reference: np.ndarray) -> tup
     details = {
         "psnr": psnr_val,
         "ssim": ssim_val,
+        "psnr_margin_db": psnr_val - PSNR_THRESHOLD,
+        "ssim_margin": ssim_val - SSIM_THRESHOLD,
+        "psnr_passed": psnr_val >= PSNR_THRESHOLD,
+        "ssim_passed": ssim_val >= SSIM_THRESHOLD,
         "thresholds": {
             "psnr": PSNR_THRESHOLD,
             "ssim": SSIM_THRESHOLD,
