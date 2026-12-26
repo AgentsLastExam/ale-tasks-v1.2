@@ -21,7 +21,7 @@ REQUIRED_FILES = (
 IGNORED_FILENAMES = {".gitkeep"}
 
 
-def _evaluate(files: Mapping[str, str], present_files: list[str], reference: dict) -> list[str]:
+def _evaluate(files: Mapping[str, str], present_files: list[str], reference: dict, diagnostics: dict) -> list[str]:
     reasons: list[str] = []
     visible = sorted(name for name in present_files if name not in IGNORED_FILENAMES)
     expected = sorted(REQUIRED_FILES)
@@ -33,17 +33,18 @@ def _evaluate(files: Mapping[str, str], present_files: list[str], reference: dic
     for name in REQUIRED_FILES:
         if name not in files:
             reasons.append(f"missing {name}")
-    reasons.extend(check_workflow(dict(files)))
+    reasons.extend(check_workflow(dict(files), diagnostics["workflow"]))
     if "FINAL_RESULTS_MMGBSA.dat" in files:
-        reasons.extend(check_results(files["FINAL_RESULTS_MMGBSA.dat"], reference, dict(files)))
+        reasons.extend(check_results(files["FINAL_RESULTS_MMGBSA.dat"], reference, dict(files), diagnostics["errors_by_backend"]))
     return list(dict.fromkeys(reasons))
 
 
 def evaluate_output_bundle(
     files: Mapping[str, str], *, present_files: list[str], reference: dict
 ) -> dict:
+    diagnostics = {"workflow": {}, "errors_by_backend": {}}
     try:
-        reasons = _evaluate(files, present_files, reference)
+        reasons = _evaluate(files, present_files, reference, diagnostics)
     except Exception as error:  # noqa: BLE001 - an unreadable deliverable scores 0, not a crash
         reasons = [f"unscorable deliverable: {type(error).__name__}: {str(error)[:300]}"]
     passed = not reasons
@@ -51,4 +52,5 @@ def evaluate_output_bundle(
         delta = parse_delta_total(files.get("FINAL_RESULTS_MMGBSA.dat"))
     except Exception:  # noqa: BLE001
         delta = None
-    return {"score": 1.0 if passed else 0.0, "passed": passed, "reasons": reasons, "delta_total": delta}
+    return {"score": 1.0 if passed else 0.0, "passed": passed, "reasons": reasons,
+            "delta_total": delta, "diagnostics": diagnostics}

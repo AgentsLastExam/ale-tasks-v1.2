@@ -8,7 +8,8 @@ v1.1's tasks/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/scripts/
   skips it); `parmstrip <mask>`, `parmwrite out <file>` and `trajin` act on the topology that
   `parm <name|[tag]>` or `parmindex <n>` selects, by default the first one; `trajout <file>`
   writes the frames left by every `strip <mask>` action. So a split that reloads the same file
-  without tags (a 0-atom ligand in cpptraj 6.18.1) fails and the tagged split passes.
+  without tags or a reset (a 0-atom ligand in cpptraj 6.18.1) fails. `clear all` resets
+  in-memory state but not written products.
 - LEaP: ff14SB must be loaded before `loadpdb` (without it LEaP cannot type a single atom), and the
   mbondi3 radii must be in force at `saveamberparm` (LEaP assigns radii when it saves; setting
   them after loadpdb writes an identical prmtop). Sourcing another leaprc (water, GAFF) no longer
@@ -45,7 +46,11 @@ from functools import lru_cache
 from pathlib import Path
 
 from workflow_parser import (
+    BASE_DIR,
+    SCRIPT_DIR,
+    Command,
     ContractError,
+    Product,
     Shell,
     leap_commands,
     namelists,
@@ -58,8 +63,9 @@ SYSTEM_BASENAME = "GLN_phb2_parl_pgam5_model_0"
 RECEPTOR = frozenset(range(1, 300))
 LIGAND = frozenset(range(300, 965))
 COMPLEX = RECEPTOR | LIGAND
-STAGED_TRAJECTORY = "staged:trajectory"
+STAGED_TRAJECTORY = Product("staged:trajectory", COMPLEX)
 STRUCTURE = "complex_structure.pdb"
+STAGES = ("submit_min.sh", "submit_prod.sh", "submit_mmgbsa.sh")
 CNTRL_VARIABLES = frozenset(
     json.loads((Path(__file__).with_name("amber_cntrl_variables.json")).read_text())["variables"]
 )
@@ -73,55 +79,70 @@ SHEBANG = re.compile(r"#!\s*(?:\S*/)?(?:env\s+(?:-\S+\s+)*)?bash(?:\s[^\n]*)?")
 
 
 class _StageShell(Shell):
-    def __init__(self, script: str, files: dict, products: dict, directories: set):
-        self.initial_state = (products.copy(), directories.copy())
-        super().__init__(script, files)
+    def __init__(self, script, files, products, directories, *, cwd, name, assumed_files=frozenset()):
+        self.builds = {}
+        self.requested = set()
+        self.measurements = {}
+        super().__init__(script, files, products, directories, cwd=cwd, name=name, assumed_files=assumed_files)
 
-    def _command(self, raw: list[str]) -> bool:
-        if self.initial_state is not None:
-            self.products, directories = self.initial_state
-            self.directories.update(directories)
-            self.initial_state = None
-        return super()._command(raw)
+    def retains(self, product, basename):
+        return any(value is product and posixpath.basename(key) == basename
+                   for key, value in self.products.items())
+
+    def tool_outputs(self, command: Command) -> None:
+        executable = posixpath.basename(command.argv[0])
+        flags = options(command.argv)
+        if executable == "pmemd.cuda":
+            mode, length, params = _md_control(command, flags)
+            outputs = {"-o": "log", "-r": "restart"}
+            if not mode and _writes_trajectory(params, length):
+                outputs["-x"] = "trajectory"
+            for option, kind in outputs.items():
+                if option in flags:
+                    command.outputs[path(flags[option], command.cwd)] = Product(f"{executable}:{kind}")
+        elif executable == "MMPBSA.py":
+            command.outputs[path(flags["-o"], command.cwd)] = Product("report")
+        else:
+            if executable == "ante-MMPBSA.py" and "-c" in flags:
+                self.requested.add(path(flags["-c"], command.cwd))
+            for pair in _topology_command(command, flags):
+                self.builds[pair] = frozenset(self.file_tests)
 
 
 @lru_cache(maxsize=16)
-def _resolve_stages(scripts: tuple[str | None, ...]) -> tuple[dict, list[str], set[str]]:
-    shells, errors, text_files, products = {}, [], {}, {}
-    directories = set()
-    for input_dir in (
-        "/input",
-        "/script/input",
-        "/media/user/data/agenthle/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base/input",
-    ):
-        for basename, kind in {
-            "prod.mdcrd": STAGED_TRAJECTORY,
-            "complex_structure.pdb": "staged:pdb",
-            "input_environment_spec.md": "staged:spec",
-            "task_sop.md": "staged:spec",
-        }.items():
-            products[posixpath.join(input_dir, basename)] = kind
-        directory = input_dir
-        while directory != "/":
-            directories.add(directory)
-            directory = posixpath.dirname(directory)
-    known_products = set(products)
-    for name, script in zip(("submit_min.sh", "submit_prod.sh", "submit_mmgbsa.sh"), scripts):
+def _resolve_stages(scripts: tuple[str | None, ...]) -> tuple[dict, list[str]]:
+    primary = _check_stages(scripts, BASE_DIR)
+    if not primary[1]:
+        return primary
+    alternate = _check_stages(scripts, SCRIPT_DIR)
+    return min((primary, alternate), key=lambda result: len(result[1]))
+
+
+def _check_stages(scripts, cwd):
+    shells, errors, text_files = {}, [], {}
+    input_dir = BASE_DIR + "/input"
+    products = {
+        path("prod.mdcrd", input_dir): STAGED_TRAJECTORY,
+        path(STRUCTURE, input_dir): Product("staged:pdb", COMPLEX),
+        path("input_environment_spec.md", input_dir): Product("staged:spec"),
+        path("task_sop.md", input_dir): Product("staged:spec"),
+    }
+    directories = {input_dir, BASE_DIR + "/software", SCRIPT_DIR, BASE_DIR}
+    for name, script in zip(STAGES, scripts):
         if script is None:
             continue
-        if name == "submit_mmgbsa.sh":
-            products["/script/prod.mdcrd"] = STAGED_TRAJECTORY
-            text_files.pop("/script/prod.mdcrd", None)
         try:
-            shell = _StageShell(script, text_files, products, directories)
+            initial = text_files, products, directories
+            shell = _StageShell(script, *initial, cwd=cwd, name=name)
+            if name == STAGES[2]:
+                shell = _resolve_prebuilt_checks(shell, shells, script, initial, cwd)
             shells[name] = shell
             text_files, products, directories = shell.files, shell.products, shell.directories
-            known_products.update(products)
-            for command in shell.commands:
-                known_products.update(command.products)
+            if name == STAGES[0] or (name == STAGES[2] and "tleap" in script):
+                _check_guards(script, initial, shells, cwd, name)
         except (ContractError, KeyError, ValueError, IndexError) as error:
             errors.append(f"{name}:{error}")
-    return shells, errors, known_products
+    return shells, errors + _check_calls(shells)
 
 
 def _atom_mask(mask: str) -> frozenset[int]:
@@ -243,12 +264,8 @@ def parse_delta_total(text: str | None) -> float | None:
     return values[0]
 
 
-def _topology_role(filename: str, roles: dict[str, frozenset]) -> frozenset:
-    if filename in roles:
-        return roles[filename]
+def _prebuilt_role(filename: str) -> frozenset | None:
     basename = posixpath.basename(filename)
-    if basename == STRUCTURE:
-        return COMPLEX
     if basename in {SYSTEM_BASENAME + ".prmtop", SYSTEM_BASENAME + "_hmr.prmtop"}:
         return COMPLEX
     for suffix, role in {
@@ -263,21 +280,27 @@ def _topology_role(filename: str, roles: dict[str, frozenset]) -> frozenset:
     }.items():
         if basename == f"{SYSTEM_BASENAME}_{suffix}.prmtop":
             return role
-    raise ContractError(f"unresolved topology role: {filename}")
+    return None
 
 
-def _known_role(filename: str, roles: dict[str, frozenset]) -> frozenset | None:
-    try:
-        return _topology_role(filename, roles)
-    except ContractError:
-        return None
+def cpptraj_effects(content: str, cwd: str, products: dict, preload: str | None = None) -> dict:
+    outputs = {}
 
+    def read(filename: str) -> Product:
+        product = outputs.get(filename, products.get(filename))
+        if product is None:
+            raise ContractError(f"missing cpptraj input: {filename}")
+        return product
 
-def cpptraj_effects(content: str, cwd: str, roles: dict, preload: str | None = None) -> None:
-    """Apply a cpptraj input's topology and coordinate outputs to `roles` (see module docstring)."""
+    def load(filename: str, tag: str | None) -> dict:
+        product = read(filename)
+        if not product.kind.endswith((":pdb", ":topology")):
+            raise ContractError(f"not a cpptraj topology: {filename}")
+        return {"path": filename, "tag": tag, "role": product.role}
+
     loaded: list[dict] = []
     if preload is not None:
-        loaded.append({"path": path(preload, cwd), "tag": None, "role": _known_role(path(preload, cwd), roles)})
+        loaded.append(load(path(preload, cwd), None))
     strips: list[frozenset] = []
     trajectory = None
 
@@ -305,7 +328,11 @@ def cpptraj_effects(content: str, cwd: str, roles: dict, preload: str | None = N
         if not words:
             continue
         keyword = words[0]
-        if keyword == "parm":
+        if words == ["clear", "all"]:
+            loaded.clear()
+            strips.clear()
+            trajectory = None
+        elif keyword == "parm":
             if len(words) < 2:
                 raise ContractError("cpptraj parm without a file")
             file = path(words[1], cwd)
@@ -315,125 +342,108 @@ def cpptraj_effects(content: str, cwd: str, roles: dict, preload: str | None = N
                 continue
             if tag is not None and any(entry["tag"] == tag for entry in loaded):
                 raise ContractError(f"cpptraj tag used twice: {tag}")
-            loaded.append({"path": file, "tag": tag, "role": _known_role(file, roles)})
+            loaded.append(load(file, tag))
         elif keyword == "parmstrip" and len(words) >= 2:
             entry = select(words)
-            if entry["role"] is not None:
-                entry["role"] = entry["role"] - mask_residues(words[1])
+            entry["role"] -= mask_residues(words[1])
         elif keyword == "parmwrite" and "out" in words[1:-1]:
             entry = select(words)
-            roles[path(words[words.index("out", 1) + 1], cwd)] = entry["role"] or frozenset()
+            target = path(words[words.index("out", 1) + 1], cwd)
+            outputs[target] = Product("cpptraj:topology", entry["role"])
         elif keyword == "trajin" and len(words) >= 2:
+            source = read(path(words[1], cwd))
             trajectory = select(words)
+            if not source.kind.endswith((":pdb", ":trajectory", ":coordinates", ":restart")):
+                raise ContractError("not a cpptraj coordinate input")
+            if source.role and source.role != trajectory["role"]:
+                raise ContractError("cpptraj topology and coordinate roles differ")
         elif keyword == "strip" and len(words) >= 2:
             strips.append(mask_residues(words[1]))
         elif keyword == "trajout" and len(words) >= 2:
             role = trajectory["role"] if trajectory is not None else None
-            roles[path(words[1], cwd)] = (role or frozenset()) - frozenset().union(*strips)
+            kind = "pdb" if words[1].lower().endswith(".pdb") or "pdb" in words else "coordinates"
+            outputs[path(words[1], cwd)] = Product(
+                f"cpptraj:{kind}", (role or frozenset()) - frozenset().union(*strips)
+            )
+    return outputs
 
 
-def _topology_commands(commands: list, roles: dict[str, frozenset], builds: list) -> None:
-    previous_files = {}
-    for command in commands:
-        executable = posixpath.basename(command.argv[0])
-        for filename, content in command.files.items():
-            if filename.endswith((".prmtop", ".parm7")) and previous_files.get(filename) != content:
-                roles[filename] = frozenset()
-        previous_files = command.files
-        if executable == "MMPBSA.py":
+def _topology_command(command: Command, flags: dict) -> list:
+    executable = posixpath.basename(command.argv[0])
+    outputs = command.outputs
+    if executable == "ante-MMPBSA.py":
+        source = command.products.get(path(flags["-p"], command.cwd))
+        if not source or not source.kind.endswith(":topology") or source.role != COMPLEX:
+            raise ContractError("ante-MMPBSA input is not the built complex topology")
+        if flags.get("--radii", "mbondi3").lower() != "mbondi3":
+            raise ContractError("MMGBSA topology radii must be mbondi3")
+        if flags.get("-s"):
+            if not re.fullmatch(r":(?:WAT|HOH|Na\+|Cl-|K\+)(?:,(?:WAT|HOH|Na\+|Cl-|K\+))*", flags["-s"]):
+                if mask_residues(flags["-s"]):
+                    raise ContractError("ante-MMPBSA strip removes part of the complex")
+            outputs[path(flags["-c"], command.cwd)] = Product("ante:topology", COMPLEX)
+            if not {"-m", "-n", "-r", "-l"}.intersection(flags):
+                return []
+        if ("-m" in flags) == ("-n" in flags):
+            raise ContractError("provide exactly one receptor or ligand split mask")
+        selected = mask_residues(flags.get("-m", flags.get("-n", "")))
+        receptor = selected if "-m" in flags else COMPLEX - selected
+        outputs[path(flags["-r"], command.cwd)] = Product("ante:topology", receptor)
+        outputs[path(flags["-l"], command.cwd)] = Product("ante:topology", COMPLEX - receptor)
+        return []
+    key = "-i" if executable == "cpptraj" else "-f"
+    content = command.files.get(path(flags[key], command.cwd)) if key in flags else command.stdin
+    if content is None:
+        raise ContractError(f"missing {executable} input")
+    if executable == "cpptraj":
+        outputs.update(cpptraj_effects(content, command.cwd, command.products, flags.get("-p")))
+        return []
+    builds = []
+    units: dict[str, frozenset] = {}
+    force_field = radii = False
+    for words in leap_commands(content):
+        head = words[0].lower()
+        if head == "quit":
             break
-        if executable in {"cp", "mv"}:
-            args = [value for value in command.argv[1:] if not value.startswith("-")]
-            if len(args) == 2:
-                source, target = (path(value, command.cwd) for value in args)
-                role = _known_role(source, roles)
-                if role is not None:
-                    roles[target] = role
-                elif target.endswith((".prmtop", ".parm7")):
-                    roles[target] = _topology_role(source, roles)
-                else:
-                    roles.pop(target, None)
-        elif executable == "rm":
-            for value in command.argv[1:]:
-                if not value.startswith("-"):
-                    roles[path(value, command.cwd)] = frozenset()
-        elif executable == "ante-MMPBSA.py":
-            flags = options(command.argv)
-            aliases = {
-                "--prmtop": "-p",
-                "--complex-prmtop": "-c",
-                "--receptor-prmtop": "-r",
-                "--ligand-prmtop": "-l",
-                "--receptor-mask": "-m",
-                "--ligand-mask": "-n",
-            }
-            flags = {aliases.get(key, key): value for key, value in flags.items()}
-            source = path(flags["-p"], command.cwd)
-            if _topology_role(source, roles) != COMPLEX:
-                raise ContractError("ante-MMPBSA input is not the full complex")
-            if "--radii" in flags and flags["--radii"] != "mbondi3":
-                raise ContractError("MMGBSA topology radii must be mbondi3")
-            if ("-m" in flags) == ("-n" in flags):
-                raise ContractError("provide exactly one receptor or ligand split mask")
-            selected = mask_residues(flags.get("-m", flags.get("-n", "")))
-            receptor = selected if "-m" in flags else COMPLEX - selected
-            ligand = COMPLEX - receptor
-            if "-c" in flags:
-                roles[path(flags["-c"], command.cwd)] = COMPLEX
-            roles[path(flags["-r"], command.cwd)] = receptor
-            roles[path(flags["-l"], command.cwd)] = ligand
-        elif executable == "cpptraj":
-            flags = options(command.argv)
-            content = command.stdin or command.files.get(path(flags.get("-i", ""), command.cwd))
-            if content is None:
-                continue
-            cpptraj_effects(content, command.cwd, roles, flags.get("-p"))
-        elif executable == "tleap":
-            flags = options(command.argv)
-            content = command.files.get(path(flags.get("-f", ""), command.cwd), command.stdin)
-            if content is None:
-                continue
-            units: dict[str, frozenset] = {}
-            force_field = radii = False
-            for words in leap_commands(content):
-                head = words[0].lower()
-                if head == "quit":
-                    break
-                if head == "source" and len(words) == 2:
-                    leaprc = posixpath.basename(words[1])
-                    if leaprc.startswith("leaprc.protein.") or leaprc.startswith("leaprc.ff"):
-                        force_field = leaprc == "leaprc.protein.ff14SB"
-                if (
-                    len(words) >= 3
-                    and head == "set"
-                    and words[1].lower() == "default"
-                    and words[2].lower() == "pbradii"
-                ):
-                    radii = [word.lower() for word in words[3:]] == ["mbondi3"]
-                if len(words) == 4 and words[1] == "=" and words[2].lower() == "loadpdb":
-                    if not force_field:
-                        raise ContractError("MMGBSA build must use ff14SB and mbondi3")
-                    units[words[0]] = _known_role(path(words[3], command.cwd), roles) or frozenset()
-                elif len(words) >= 4 and words[1] == "=" and words[2].lower() == "combine":
-                    members = [word.strip("{}") for word in words[3:]]
-                    units[words[0]] = frozenset().union(
-                        *(units.get(member, frozenset()) for member in members if member)
-                    )
-                elif len(words) == 4 and words[1] == "=" and words[2].lower() == "copy":
-                    units[words[0]] = units.get(words[3], frozenset())
-                if head == "savepdb" and len(words) == 3:
-                    roles[path(words[2], command.cwd)] = units.get(words[1], frozenset())
-                if head == "saveamberparm" and len(words) == 4:
-                    if not (force_field and radii):
-                        raise ContractError("MMGBSA build must use ff14SB and mbondi3")
-                    role = units.get(words[1], frozenset())
-                    topology, coordinates = (path(word, command.cwd) for word in words[2:4])
-                    roles[topology] = role
-                    roles[coordinates] = role
-                    if role == COMPLEX:
-                        builds.append((topology, coordinates))
+        if head == "source" and len(words) == 2:
+            leaprc = posixpath.basename(words[1])
+            if leaprc.startswith("leaprc.protein.") or leaprc.startswith("leaprc.ff"):
+                force_field = leaprc == "leaprc.protein.ff14SB"
+        if (
+            len(words) >= 3
+            and head == "set"
+            and words[1].lower() == "default"
+            and words[2].lower() == "pbradii"
+        ):
+            radii = [word.lower() for word in words[3:]] == ["mbondi3"]
+        if len(words) == 4 and words[1] == "=" and words[2].lower() == "loadpdb":
+            if not force_field:
+                raise ContractError("MMGBSA build must use ff14SB and mbondi3")
+            filename = path(words[3], command.cwd)
+            structure = outputs.get(filename, command.products.get(filename))
+            if not structure or not structure.kind.endswith(":pdb") or not structure.role:
+                raise ContractError(f"loadpdb input is not derived from the staged structure: {filename}")
+            units[words[0]] = structure.role
+        elif len(words) >= 4 and words[1] == "=" and words[2].lower() == "combine":
+            members = [word.strip("{}") for word in words[3:]]
+            units[words[0]] = frozenset().union(*(units[member] for member in members if member))
+        elif len(words) == 4 and words[1] == "=" and words[2].lower() == "copy":
+            units[words[0]] = units[words[3]]
+        if head == "savepdb" and len(words) == 3:
+            outputs[path(words[2], command.cwd)] = Product("tleap:pdb", units[words[1]])
+        if head == "saveamberparm" and len(words) == 4:
+            if not (force_field and radii):
+                raise ContractError("MMGBSA build must use ff14SB and mbondi3")
+            role = units[words[1]]
+            topology, coordinates = (path(word, command.cwd) for word in words[2:4])
+            outputs[topology] = Product("tleap:topology", role)
+            outputs[coordinates] = Product("tleap:coordinates", role)
+            if role == COMPLEX:
+                builds.append((topology, coordinates))
+    return builds
 
 
+@lru_cache(maxsize=64)
 def _cntrl(content: str) -> dict:
     params = namelists(content).get("cntrl", {})
     unknown = sorted(key for key in params if key not in CNTRL_VARIABLES)
@@ -442,13 +452,127 @@ def _cntrl(content: str) -> dict:
     return params
 
 
-def check_workflow(files: dict[str, str]) -> list[str]:
-    shells, resolution_errors, known_products = _resolve_stages(
-        tuple(files.get(name) for name in ("submit_min.sh", "submit_prod.sh", "submit_mmgbsa.sh"))
-    )
-    errors, roles = list(resolution_errors), {}
-    builds: dict[str, list] = {}
-    for name in ("submit_min.sh", "submit_prod.sh", "submit_mmgbsa.sh"):
+def _md_control(command, flags):
+    filename = path(flags["-i"], command.cwd)
+    if filename not in command.files:
+        raise ContractError(f"missing MD control file at use: {filename}")
+    params = _cntrl(command.files[filename])
+    mode = number(params.get("imin", 0))
+    if (mode not in {0, 1} or number(params.get("ntb", 0)) != 0
+            or number(params.get("igb")) not in {1, 2, 5, 7, 8}):
+        raise ContractError("incorrect implicit-solvent MD stage")
+    length = number(params.get("maxcyc" if mode else "nstlim", 1))
+    if length is None or length <= 0 or not length.is_integer():
+        raise ContractError("MD stage must have a positive integer step count")
+    if not mode and (number(params.get("dt", 1)) or 0) <= 0:
+        raise ContractError("MD time step must be positive")
+    return mode, int(length), params
+
+
+def _writes_trajectory(params, length):
+    interval = number(params.get("ntwx"))
+    return interval is not None and interval.is_integer() and 0 < interval <= length
+
+
+def _check_md(shell, name, previous_restart):
+    preparation = name == STAGES[0]
+    runs = [cmd for cmd in shell.commands if posixpath.basename(cmd.argv[0]) == "pmemd.cuda"]
+    if (preparation and len(runs) < 2) or (not preparation and len(runs) != 1):
+        raise ContractError("missing minimization/equilibration or single production command")
+    cycles = steps = 0
+    multistep_modes = set()
+    for command in runs:
+        flags = options(command.argv)
+        if not {"-i", "-p", "-c", "-o", "-r"} <= flags.keys():
+            raise ContractError("missing MD options")
+        topology = command.products.get(path(flags["-p"], command.cwd))
+        if not topology or not topology.kind.endswith(":topology") or topology.role != COMPLEX:
+            raise ContractError("MD topology is not a built full complex at use")
+        coordinates = command.products.get(path(flags["-c"], command.cwd))
+        if previous_restart is None:
+            if not coordinates or coordinates.kind != "tleap:coordinates" or coordinates.role != COMPLEX:
+                raise ContractError("incorrect starting coordinates")
+        elif coordinates is not previous_restart:
+            raise ContractError("broken restart handoff between MD stages")
+        if "-ref" in flags:
+            reference = command.products.get(path(flags["-ref"], command.cwd))
+            if not reference or not (reference.kind == "pmemd.cuda:restart" or
+                                     reference.kind == "tleap:coordinates" and reference.role == COMPLEX):
+                raise ContractError("missing or invalid MD reference coordinates at use")
+        previous_restart = command.outputs[path(flags["-r"], command.cwd)]
+        if previous_restart.kind != "pmemd.cuda:restart":
+            raise ContractError("MD restart overwritten by another output")
+        mode, length, params = _md_control(command, flags)
+        if length > 1:
+            multistep_modes.add(mode)
+        if mode:
+            if not preparation or steps:
+                raise ContractError("minimization must precede preparation MD and production")
+            cycles += length
+        else:
+            steps += length
+        if not preparation:
+            expected = {"-o": "prod.out", "-r": "prod.rst", "-x": "prod.mdcrd"}
+            if not expected.keys() <= flags.keys():
+                raise ContractError("incorrect production output wiring")
+            if not _writes_trajectory(params, length) or number(params.get("ntwprt", 0)) not in {0, ATOMS}:
+                raise ContractError("production must write full-system trajectory frames within the run")
+            if len(command.outputs) != len(expected):
+                raise ContractError("overlapping production output paths")
+            for option, basename in expected.items():
+                if not shell.retains(command.outputs[path(flags[option], command.cwd)], basename):
+                    raise ContractError("missing or overwritten production output")
+            shell.measurements.update(steps=length, scheduled_frames=length // int(params["ntwx"]))
+    if preparation:
+        shell.measurements.update(minimization_cycles=cycles, preparation_steps=steps)
+        if multistep_modes != {0, 1}:
+            raise ContractError("missing or trivial minimization or preparation MD phase")
+    return previous_restart
+
+
+def _preparation_pairs(shell):
+    pairs = {pair: pair for pair in shell.builds}
+    origins = {}
+    for command in shell.commands:
+        if posixpath.basename(command.argv[0]) == "pmemd.cuda":
+            flags = options(command.argv)
+            used = tuple(path(flags[key], command.cwd) for key in ("-p", "-c"))
+            saved = tuple(origins.get(command.products.get(alias)) for alias in used)
+            if saved in pairs:
+                pairs.setdefault(used, saved)
+            break
+        origins.update({product: target for target, product in command.outputs.items()})
+    return pairs
+
+
+def _check_guards(script, initial, shells, cwd, name):
+    files, products, directories = initial
+    shell = shells[name]
+    pairs = _preparation_pairs(shells[STAGES[0]]) if STAGES[0] in shells else {}
+    pairs.update({pair: pair for pair in shell.builds})
+    for pair, saved in pairs.items():
+        if not shell.builds.get(saved, shell.file_tests).intersection(pair):
+            continue
+        base = {key: value for key, value in products.items() if key not in pair}
+        existing = (Product("tleap:topology", COMPLEX), Product("tleap:coordinates", COMPLEX))
+        for present in ((), (0,), (1,), (0, 1)):
+            seeded = {**base, **{pair[index]: existing[index] for index in present}}
+            trial = shell if seeded == products else _StageShell(
+                script, files, seeded, directories, cwd=cwd, name=name, assumed_files=shell.assumed_files
+            )
+            rebuilt = saved in trial.builds or pair in trial.builds
+            if not present and name == STAGES[2] and not rebuilt:
+                break
+            if rebuilt != (len(present) < 2):
+                raise ContractError("build guard must rebuild with either file missing and skip a complete pair")
+            if name == STAGES[0]:
+                _check_md(trial, name, None)
+
+
+def check_workflow(files: dict[str, str], diagnostics: dict | None = None) -> list[str]:
+    shells, resolution_errors = _resolve_stages(tuple(files.get(name) for name in STAGES))
+    errors = list(resolution_errors)
+    for name in STAGES:
         if name not in files:
             continue
         text = files[name]
@@ -461,13 +585,14 @@ def check_workflow(files: dict[str, str]) -> list[str]:
             prefix.append(line)
         if not any(line.startswith("#SBATCH ") for line in prefix):
             errors.append(f"{name}:missing active sbatch directives")
-        try:
-            if name in shells:
-                builds[name] = []
-                _topology_commands(shells[name].commands, roles, builds[name])
-        except (ContractError, KeyError, ValueError, IndexError) as error:
-            errors.append(f"{name}:{error}")
-    if "submit_min.sh" in shells and not builds.get("submit_min.sh"):
+    if diagnostics is not None:
+        diagnostics.update({name: shell.measurements for name, shell in shells.items()})
+    return errors
+
+
+def _check_calls(shells):
+    errors = []
+    if "submit_min.sh" in shells and not shells["submit_min.sh"].builds:
         errors.append(
             "submit_min.sh:missing a tleap build that loads complex_structure.pdb and saves the complex topology and coordinates"
         )
@@ -476,84 +601,7 @@ def check_workflow(files: dict[str, str]) -> list[str]:
         if name not in shells:
             continue
         try:
-            runs = [
-                command
-                for command in shells[name].commands
-                if posixpath.basename(command.argv[0]) == "pmemd.cuda"
-            ]
-            if len(runs) < 2 if name == "submit_min.sh" else len(runs) != 1:
-                raise ContractError(
-                    "missing minimization/equilibration or single production command"
-                )
-            seen_minimization = seen_md = False
-            for index, command in enumerate(runs):
-                flags = options(command.argv)
-                if not {"-i", "-p", "-c", "-o", "-r"} <= flags.keys():
-                    raise ContractError("missing MD options")
-                if _topology_role(path(flags["-p"], command.cwd), roles) != COMPLEX:
-                    raise ContractError("MD topology is not the full complex")
-                topology = path(flags["-p"], command.cwd)
-                coordinates = path(flags["-c"], command.cwd)
-                if topology in command.files or (
-                    topology in known_products
-                    and not command.products.get(topology, "").endswith(":topology")
-                ):
-                    raise ContractError("MD topology product is missing or overwritten")
-                if name == "submit_min.sh" and not command.products.get(topology, "").endswith(":topology"):
-                    raise ContractError("minimization topology is not built by the workflow")
-                if previous_restart is not None and coordinates != previous_restart:
-                    raise ContractError("broken restart handoff between MD stages")
-                if previous_restart is None and (
-                    roles.get(coordinates) != COMPLEX
-                    or command.products.get(coordinates) != "tleap:coordinates"
-                ):
-                    raise ContractError("incorrect starting coordinates")
-                coordinate_kind = "pmemd.cuda:restart" if previous_restart else "tleap:coordinates"
-                if coordinates in command.files or (
-                    (coordinates in known_products or previous_restart is not None)
-                    and command.products.get(coordinates) != coordinate_kind
-                ):
-                    raise ContractError("MD coordinate/restart product is missing or overwritten")
-                previous_restart = path(flags["-r"], command.cwd)
-                content = command.files.get(path(flags["-i"], command.cwd))
-                mode = 1 if name == "submit_min.sh" and index == 0 else 0
-                if content is not None:
-                    params = _cntrl(content)
-                    mode = number(params.get("imin", 0))
-                    igb = number(params.get("igb", 0))
-                    if (
-                        mode not in {0, 1}
-                        or number(params.get("ntb", 0 if igb is not None and igb > 0 else 1)) != 0
-                        or igb not in {1, 2, 5, 7, 8}
-                    ):
-                        raise ContractError("incorrect implicit-solvent MD stage")
-                    length = number(params.get("maxcyc" if mode else "nstlim", 1))
-                    if length is None or length <= 0 or not length.is_integer():
-                        raise ContractError("MD stage must have a positive integer step count")
-                elif not flags["-i"].endswith((".mdin", ".in")):
-                    raise ContractError("incorrect MD input artifact")
-                if name == "submit_min.sh":
-                    if mode == 1:
-                        if seen_md:
-                            raise ContractError("minimization must precede preparation MD")
-                        seen_minimization = True
-                    else:
-                        if not seen_minimization:
-                            raise ContractError("preparation MD must follow minimization")
-                        seen_md = True
-                elif mode != 0:
-                    raise ContractError("production must be molecular dynamics")
-                if name == "submit_prod.sh" and any(
-                    posixpath.basename(flags.get(key, "")) != value
-                    for key, value in {
-                        "-o": "prod.out",
-                        "-r": "prod.rst",
-                        "-x": "prod.mdcrd",
-                    }.items()
-                ):
-                    raise ContractError("incorrect production output wiring")
-            if name == "submit_min.sh" and not (seen_minimization and seen_md):
-                raise ContractError("missing minimization or preparation MD phase")
+            previous_restart = _check_md(shells[name], name, previous_restart)
         except (ContractError, KeyError, ValueError) as error:
             errors.append(f"{name}:{error}")
     shell = shells.get("submit_mmgbsa.sh")
@@ -568,24 +616,31 @@ def check_workflow(files: dict[str, str]) -> list[str]:
                 raise ContractError("must invoke exactly one active MMPBSA.py calculation")
             run = runs[0]
             flags = options(run.argv)
+            assumptions = {}
             for key, role in {"-cp": COMPLEX, "-rp": RECEPTOR, "-lp": LIGAND}.items():
                 topology = path(flags[key], run.cwd)
-                if _topology_role(topology, roles) != role:
-                    raise ContractError(f"incorrect {key} topology role")
-                if topology in run.files or (
-                    topology in known_products
-                    and not run.products.get(topology, "").endswith(":topology")
-                ):
+                product = run.products.get(topology)
+                if product is None and _prebuilt_role(topology) == role:
+                    if _may_assume_prebuilt(topology, role, shells, run):
+                        assumptions[key] = topology
+                        continue
+                if not product or not product.kind.endswith(":topology"):
                     raise ContractError(f"missing or overwritten {key} topology product")
-            if posixpath.basename(flags["-o"]) != "FINAL_RESULTS_MMGBSA.dat":
-                raise ContractError("incorrect MMGBSA result/trajectory artifact")
+                if product.role != role:
+                    raise ContractError(f"incorrect {key} topology role")
+            if not shell.assumed_files.issubset(assumptions.values()):
+                raise ContractError("file test assumes an undeclared prebuilt analysis input")
+            if assumptions:
+                shell.measurements["assumed_prebuilt"] = list(assumptions)
+            if not shell.retains(run.outputs[path(flags["-o"], run.cwd)], "FINAL_RESULTS_MMGBSA.dat"):
+                raise ContractError("missing or overwritten MMGBSA report product")
             if any(
                 option in flags
                 for option in {"-yr", "-yl", "-use-mdins", "-make-mdins", "-rewrite-output"}
             ):
                 raise ContractError("must calculate from the staged single trajectory")
             trajectory = path(flags["-y"], run.cwd)
-            if run.products.get(trajectory) != STAGED_TRAJECTORY or trajectory in run.files:
+            if run.products.get(trajectory) is not STAGED_TRAJECTORY:
                 raise ContractError("MMGBSA trajectory is not the unmodified staged input")
             content = run.files.get(path(flags["-i"], run.cwd))
             if content is None:
@@ -596,47 +651,120 @@ def check_workflow(files: dict[str, str]) -> list[str]:
     return errors
 
 
-def differences_table(text: str) -> dict[str, list[float]]:
-    """The GB section's Differences rows: {row: [average, std. dev., std. err. of mean]}."""
-    lines = text.splitlines()
-    sections = [i for i, line in enumerate(lines) if line.strip().upper() == "GENERALIZED BORN:"]
-    if len(sections) != 1:
-        raise ContractError("missing Generalized Born result section")
-    heads = [
-        i
-        for i in range(sections[0], len(lines))
-        if lines[i].strip().startswith("Differences (Complex - Receptor - Ligand):")
-    ]
-    if len(heads) != 1:
-        raise ContractError("missing or repeated GB Differences table")
-    rows: dict[str, list[float]] = {}
-    for line in lines[heads[0] + 1 :]:
-        words = line.split()
-        if not words or set(line.strip()) == {"-"}:
-            continue
-        split = next((k for k, word in enumerate(words) if re.fullmatch(r"[-+]?\d[\d.eE+-]*", word)), len(words))
-        label, values = " ".join(words[:split]), words[split:]
-        if label not in DIFFERENCE_ROWS:
-            continue
-        if label in rows or len(values) != 3:
-            raise ContractError(f"malformed Differences row: {label}")
-        numbers = [float(value) for value in values]
-        if not all(math.isfinite(value) for value in numbers):
-            raise ContractError(f"nonfinite Differences row: {label}")
-        rows[label] = numbers
-        if label == "DELTA TOTAL":
+def _resolve_prebuilt_checks(shell, earlier, script, initial, cwd):
+    """Try declared external inputs only if file tests prevented analysis on the ordinary path."""
+    while not any(posixpath.basename(cmd.argv[0]) == "MMPBSA.py" for cmd in shell.commands):
+        known = {**earlier, STAGES[2]: shell}
+        candidates = {target for target in shell.file_tests - shell.assumed_files
+                      if (role := _prebuilt_role(target)) and _may_assume_prebuilt(target, role, known, None)}
+        assumed = shell.assumed_files.union(candidates)
+        if not candidates or len(assumed) > 3:
             break
-    missing = [label for label in DIFFERENCE_ROWS if label not in rows]
-    if missing:
-        raise ContractError(f"missing Differences rows: {', '.join(missing)}")
-    return rows
+        shell = _StageShell(script, *initial, cwd=cwd, name=STAGES[2], assumed_files=assumed)
+    return shell
 
 
-def check_reference(rows: dict[str, list[float]], reference: dict) -> None:
+def _may_assume_prebuilt(topology, role, shells, run):
+    basename = posixpath.basename(topology)
+    for shell in shells.values():
+        if topology in shell.requested:
+            return False
+        for command in shell.commands:
+            if topology in command.files or any(posixpath.basename(key) == basename for key in command.products):
+                return False
+            if command is run:
+                return True
+            if posixpath.basename(command.argv[0]) in {"rm", "cp", "mv"} and any(
+                path(value, command.cwd) == topology for value in command.argv[1:] if not value.startswith("-")
+            ):
+                return False
+            for target, product in command.outputs.items():
+                if posixpath.basename(target) == basename or (
+                    role != COMPLEX and product.kind.endswith(":topology") and product.role == role
+                ):
+                    return False
+    return run is None
+
+
+PARTICIPANTS = ("Complex", "Receptor", "Ligand")
+BONDED = ("BOND", "ANGLE", "DIHED", "1-4 VDW", "1-4 EEL")
+
+
+def _gb_tables(text: str, verbose: float) -> dict:
+    sections = re.split(r"^\s*GENERALIZED BORN:\s*$", text, flags=re.I | re.M)
+    if len(sections) != 2:
+        raise ContractError("missing or repeated Generalized Born result section")
+    headers = {name + ":": name for name in PARTICIPANTS}
+    headers["Differences (Complex - Receptor - Ligand):"] = "Differences"
+    tables = {}
+    active = None
+    for line in sections[1].splitlines():
+        if line.strip() in headers:
+            active = headers[line.strip()]
+            if active in tables:
+                raise ContractError(f"repeated GB {active} table")
+            tables[active] = {}
+        elif active:
+            words = line.split()
+            label = " ".join(words[:-3])
+            if label not in (*DIFFERENCE_ROWS, *BONDED, "G gas", "G solv", "TOTAL"):
+                continue
+            numbers = [float(value.lower().replace("d", "e")) for value in words[-3:]]
+            if (label in tables[active] or not all(math.isfinite(value) for value in numbers)
+                    or min(numbers[1:]) < 0):
+                raise ContractError(f"invalid {active} row: {label}")
+            tables[active][label] = numbers
+            if label == "DELTA TOTAL":
+                break
+    for name in PARTICIPANTS:
+        if name not in tables:
+            raise ContractError(f"missing GB {name} table")
+    if "Differences" not in tables:
+        raise ContractError("missing GB Differences table")
+    detailed = verbose >= 2 or any(set(BONDED).intersection(rows) for rows in tables.values())
+    labels = DIFFERENCE_ROWS + (BONDED if detailed else ())
+    for name, rows in tables.items():
+        for label in labels:
+            key = label if name == "Differences" else label.removeprefix("DELTA ")
+            if key not in rows:
+                raise ContractError(f"missing {name} row: {key}")
+    return tables
+
+
+def differences_table(text: str) -> dict[str, list[float]]:
+    return _gb_tables(text, 0)["Differences"]
+
+
+def _check_sum(total: float, terms: list[float], label: str) -> None:
+    rounding = 0.00005 * (1 + len(terms)) + 1e-8
+    if not math.isclose(total, sum(terms), rel_tol=0, abs_tol=rounding):
+        raise ContractError(f"inconsistent GB means: {label}")
+
+
+def _check_tables(tables: dict) -> None:
+    for name, rows in tables.items():
+        means = {label.removeprefix("DELTA "): values[0] for label, values in rows.items()}
+        gas = [means[label] for label in ("VDWAALS", "EEL", *BONDED) if label in means]
+        _check_sum(means["G gas"], gas, f"{name} gas")
+        _check_sum(means["G solv"], [means["EGB"], means["ESURF"]], f"{name} solvation")
+        _check_sum(means["TOTAL"], [means["G gas"], means["G solv"]], f"{name} total")
+    for label, values in tables["Differences"].items():
+        key = label.removeprefix("DELTA ")
+        complex_mean, receptor, ligand = (tables[name][key][0] for name in PARTICIPANTS)
+        _check_sum(values[0], [complex_mean, -receptor, -ligand], f"Differences {label}")
+
+
+def check_reference(rows: dict[str, list[float]], reference: dict, diagnostics=None) -> None:
     """Pass when the report agrees with one of the reference calculations (one per GB backend)."""
     tolerance = reference["tolerance"]
     misses = {}
     for backend, table in reference["tables"].items():
+        if diagnostics is not None:
+            diagnostics[backend] = {
+                "max_mean_error": max(abs(rows[key][0] - table[key][0]) for key in DIFFERENCE_ROWS),
+                "total_sd_error": abs(rows["DELTA TOTAL"][1] - table["DELTA TOTAL"][1]),
+                "total_sem_error": abs(rows["DELTA TOTAL"][2] - table["DELTA TOTAL"][2]),
+            }
         off = [
             label
             for label in DIFFERENCE_ROWS
@@ -647,15 +775,14 @@ def check_reference(rows: dict[str, list[float]], reference: dict) -> None:
             for stat, column in (("std. dev.", 1), ("std. err.", 2))
             if abs(rows["DELTA TOTAL"][column] - table["DELTA TOTAL"][column]) > tolerance["delta_total_sd_sem"]
         ]
-        if not off:
-            return
         misses[backend] = off
     closest = min(misses.values(), key=len)
-    raise ContractError(f"energies disagree with the independent calculation: {', '.join(closest)}")
+    if closest:
+        raise ContractError(f"energies disagree with the independent calculation: {', '.join(closest)}")
 
 
 def check_results(
-    text: str, reference: dict, files: dict[str, str] | None = None
+    text: str, reference: dict, files: dict[str, str] | None = None, diagnostics=None
 ) -> list[str]:
     errors = []
     delta = parse_delta_total(text)
@@ -667,7 +794,10 @@ def check_results(
         echoed = "\n".join(
             line.lstrip()[1:] for line in text.splitlines() if line.lstrip().startswith("|")
         )
-        mmgbsa_parameters(echoed)
+        groups = mmgbsa_parameters(echoed)
+        verbose = number(groups.get("general", {}).get("verbose", 1))
+        if verbose is None or verbose < 0 or not verbose.is_integer():
+            raise ContractError("invalid result verbosity")
         frames = re.findall(
             r"Calculations\s+performed\s+using\s+(\S+)\s+complex\s+frames\.", text, re.I
         )
@@ -677,31 +807,14 @@ def check_results(
             masks = re.findall(rf"^\|?\s*{label}\s+mask:\s*(.+)$", text, re.I | re.M)
             if len(masks) != 1 or mask_residues(masks[0]) != expected:
                 raise ContractError(f"incorrect result {label.lower()} mask")
-        if "GENERALIZED BORN:" not in text.upper():
-            raise ContractError("missing Generalized Born result section")
-        subtotals = []
-        for label in ("gas", "solv"):
-            rows = [
-                line.split()
-                for line in text.splitlines()
-                if line.upper().split()[:3] == ["DELTA", "G", label.upper()]
-            ]
-            if len(rows) != 1 or len(rows[0]) != 6:
-                raise ContractError("missing or malformed GB component totals")
-            values = [float(value) for value in rows[0][3:]]
-            if not all(math.isfinite(value) for value in values):
-                raise ContractError("nonfinite GB component total")
-            subtotals.append(values[0])
-        if not math.isclose(sum(subtotals), delta, rel_tol=0, abs_tol=0.0002):
-            raise ContractError("DELTA TOTAL inconsistent with gas and solvation components")
-        check_reference(differences_table(text), reference)
+        trajectories = re.findall(r"^\|?\s*Initial mdcrd\(s\):[ \t]*(\S.*)$", text, re.I | re.M)
+        if len(trajectories) != 1:
+            raise ContractError("missing or repeated initial trajectory header")
+        tables = _gb_tables(text, verbose)
+        _check_tables(tables)
+        check_reference(tables["Differences"], reference, diagnostics)
         if files and "submit_mmgbsa.sh" in files:
-            shells, _, _ = _resolve_stages(
-                tuple(
-                    files.get(name)
-                    for name in ("submit_min.sh", "submit_prod.sh", "submit_mmgbsa.sh")
-                )
-            )
+            shells, _ = _resolve_stages(tuple(files.get(name) for name in STAGES))
             shell = shells.get("submit_mmgbsa.sh")
             if shell is None:
                 raise ContractError("MMGBSA workflow could not be resolved")

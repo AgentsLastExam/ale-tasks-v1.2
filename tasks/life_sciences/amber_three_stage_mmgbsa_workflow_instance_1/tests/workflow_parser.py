@@ -12,13 +12,12 @@ substitution, pipeline and background job is still rejected, each with its own r
 
 from __future__ import annotations
 
-import copy
 import math
 import posixpath
 import re
 import shlex
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pyparsing as pp
 
@@ -30,8 +29,20 @@ SHELL_CONTRACT = """Supported shell contract (these artifacts are checked static
 - Simple called helper functions, positional arguments, quoted "$@", local assignments, shift, and return are supported. Do not use loops, case/elif, traps, aliases, pipelines, background jobs, or recursive helpers. Use set only for -e, -u and -o pipefail.
 - Supported commands are module load/add/purge, mkdir, mv, cp, rm, cat, printf, echo, ls, pwd, nvidia-smi, and the required Amber tools. Amber tools may be invoked directly, through command/exec/env, or through the provided run_ambertools.sh <tool> wrapper. Diagnostic commands do not establish workflow steps.
 - Generate control text with cat heredocs or printf '%s\\n'/'%s' and > or >>. Heredocs may use quoted delimiters (literal content), or unquoted delimiters with simple $NAME/${NAME} expansion. Input redirection with < is supported. Do not redirect file descriptors, except echo/printf diagnostics to stderr with >&2, or use process substitution.
-- Put #SBATCH long-option directives before all executable statements. Preserve filename and variable-name case. Keep any required MMGBSA control text inside the submitted script; do not rely on undeclared external control files.
+- Put #SBATCH long-option directives before all executable statements. Preserve filename and variable-name case. Generate all required control text in the submitted scripts before use; no MD or MMGBSA control files are supplied.
 """
+
+BASE_DIR = "/media/user/data/agenthle/life_sciences/amber_three_stage_mmgbsa_workflow_instance_1/base"
+SCRIPT_DIR = BASE_DIR + "/output"
+AMBER_TOOLS = {"pmemd.cuda", "tleap", "MMPBSA.py", "ante-MMPBSA.py", "cpptraj"}
+ALIASES = {
+    "MMPBSA.py": {"--overwrite": "-O"},
+    "ante-MMPBSA.py": {
+        "--prmtop": "-p", "--complex-prmtop": "-c", "--strip-mask": "-s",
+        "--receptor-prmtop": "-r", "--ligand-prmtop": "-l",
+        "--receptor-mask": "-m", "--ligand-mask": "-n",
+    },
+}
 
 
 class ContractError(ValueError):
@@ -145,7 +156,7 @@ def leap_commands(text: str) -> list[list[str]]:
     return commands
 
 
-def path(value: str, cwd: str = "/script") -> str:
+def path(value: str, cwd: str = SCRIPT_DIR) -> str:
     """Resolve paths using the Linux sandbox's single-root semantics."""
     if "__UNKNOWN__" in value or "$" in value or any(char in value for char in "*?\n"):
         raise ContractError(f"unresolved path: {value}")
@@ -153,8 +164,9 @@ def path(value: str, cwd: str = "/script") -> str:
 
 
 def options(argv: list[str], flags: set[str] | None = None) -> dict[str, str]:
+    executable = posixpath.basename(argv[0])
     if flags is None:
-        flags = {"-O", "-s"} if posixpath.basename(argv[0]) == "tleap" else {"-O"}
+        flags = {"-O", "-s"} if executable == "tleap" else {"-O"}
     result = {}
     index = 1
     while index < len(argv):
@@ -162,8 +174,11 @@ def options(argv: list[str], flags: set[str] | None = None) -> dict[str, str]:
         attached = None
         if key.startswith("--") and "=" in key:
             key, attached = key.split("=", 1)
+        key = ALIASES.get(executable, {}).get(key, key)
         if not key.startswith("-") or key in result:
             raise ContractError(f"unexpected or duplicate command option: {key}")
+        if key in flags and attached is not None:
+            raise ContractError(f"unexpected value for {key}")
         index += 1
         if attached is not None:
             result[key] = attached
@@ -214,6 +229,12 @@ _tokens = pp.ZeroOrMore(_fd_redirect | _word | _operator).ignore(pp.python_style
 _tokens.set_whitespace_chars(" \t\r")
 
 
+@dataclass(frozen=True, eq=False)
+class Product:
+    kind: str
+    role: frozenset[int] = frozenset()
+
+
 @dataclass
 class Command:
     argv: list[str]
@@ -221,13 +242,17 @@ class Command:
     stdin: str | None
     files: dict[str, str]
     guards: tuple[str, ...]
-    products: dict[str, str]
+    products: dict[str, Product]
+    outputs: dict[str, Product] = field(default_factory=dict)
 
 
 class Shell:
     """Resolve literal workflow data and reachable commands in a bounded Bash subset."""
 
-    def __init__(self, script: str, files: dict[str, str] | None = None):
+    def __init__(
+        self, script: str, files=None, products=None, directories=(), *, cwd=BASE_DIR, name="submit.sh",
+        assumed_files=frozenset(),
+    ):
         checked = subprocess.run(
             ["/bin/bash", "--noprofile", "--norc", "-n"],
             input=script,
@@ -238,17 +263,21 @@ class Shell:
         )
         if checked.returncode or "here-document" in checked.stderr:
             raise ContractError("invalid bash syntax")
+        script_path = path(name, SCRIPT_DIR)
         self.env = {
-            "0": "/script/submit.sh",
-            "BASH_SOURCE[0]": "/script/submit.sh",
-            "BASH_SOURCE": "/script/submit.sh",
+            "0": script_path,
+            "BASH_SOURCE[0]": script_path,
+            "BASH_SOURCE": script_path,
             "AMBERHOME": "/amber",
-            "SLURM_SUBMIT_DIR": "/script",
+            "SLURM_SUBMIT_DIR": cwd,
+            "PWD": cwd,
         }
-        self.cwd = "/script"
-        self.files = {path(name): content for name, content in (files or {}).items()}
-        self.products: dict[str, str] = {}
-        self.directories = {"/script", "/amber"}
+        self.cwd = cwd
+        self.files = {path(filename, cwd): content for filename, content in (files or {}).items()}
+        self.products = dict(products or {})
+        self.directories = {SCRIPT_DIR, BASE_DIR, "/amber", *directories}
+        self.file_tests = set()
+        self.assumed_files = assumed_files
         self.commands: list[Command] = []
         self.functions = {}
         self.guards: tuple[str, ...] = ()
@@ -592,18 +621,17 @@ class Shell:
                 args = args[1:]
             if len(args) == 2 and args[0] in {"-f", "-s", "-e", "-d", "-x"}:
                 target = path(args[1], self.cwd)
+                if args[0] in {"-f", "-s", "-e"}:
+                    self.file_tests.add(target)
                 result = bool(self.files.get(target)) if args[0] == "-s" else target in self.files
-                result = result or target in self.products
+                result = result or target in self.products or target in self.assumed_files
                 if args[0] == "-d":
                     result = target in self.directories
                 elif args[0] == "-e":
                     result = result or target in self.directories
                 if args[0] == "-x":
-                    result = posixpath.basename(target) in {
-                        "run_ambertools.sh",
-                        "tleap",
-                        "pmemd.cuda",
-                        "MMPBSA.py",
+                    result = posixpath.basename(target) in AMBER_TOOLS | {
+                        "run_ambertools.sh", "antechamber", "parmchk2"
                     }
             elif len(args) == 3 and args[1] in {"=", "==", "!="}:
                 result = (args[0] == args[2]) != (args[1] == "!=")
@@ -615,15 +643,11 @@ class Shell:
             if len(target) != 1:
                 raise ContractError("unresolved working directory")
             self.cwd = path(target[0], self.cwd)
+            self.env["PWD"] = self.cwd
             return True
         if executable in {"eval", "bash", "sh", "source", "."}:
             raise ContractError("dynamic shell execution is not statically verifiable")
-        if executable not in {
-            "pmemd.cuda",
-            "tleap",
-            "MMPBSA.py",
-            "ante-MMPBSA.py",
-            "cpptraj",
+        if executable not in AMBER_TOOLS | {
             "module",
             "mkdir",
             "mv",
@@ -638,10 +662,10 @@ class Shell:
             "nvidia-smi",
         }:
             raise ContractError(f"unsupported shell command: {executable}")
-        if executable in {"pmemd.cuda", "tleap", "MMPBSA.py", "ante-MMPBSA.py", "cpptraj"}:
+        if executable in AMBER_TOOLS:
             path(argv[0], self.cwd)
         self.commands.append(
-            Command(argv, self.cwd, stdin, copy.copy(self.files), self.guards, self.products.copy())
+            Command(argv, self.cwd, stdin, self.files.copy(), self.guards, self.products.copy())
         )
         if output:
             self.products.pop(output, None)
@@ -679,6 +703,8 @@ class Shell:
                     )
                     if source == destination:
                         continue
+                    if source not in self.files and source not in self.products:
+                        return False
                     self.files.pop(destination, None)
                     self.products.pop(destination, None)
                     if source in self.files:
@@ -693,59 +719,13 @@ class Shell:
                 if not value.startswith("-"):
                     self.files.pop(path(value, self.cwd), None)
                     self.products.pop(path(value, self.cwd), None)
-        if executable in {"tleap", "pmemd.cuda", "ante-MMPBSA.py", "cpptraj", "MMPBSA.py"}:
-            flags = options(argv)
-            outputs = {}
-            if executable == "tleap":
-                content = self.files.get(path(flags.get("-f", ""), self.cwd), stdin)
-                units = set()
-                for words in leap_commands(content or ""):
-                    if words[0].lower() == "quit":
-                        break
-                    if (
-                        len(words) >= 4
-                        and words[1] == "="
-                        and words[2].lower() in {"loadpdb", "combine", "copy"}
-                    ):
-                        units.add(words[0])
-                    if (
-                        len(words) == 4
-                        and words[0].lower() == "saveamberparm"
-                        and words[1] in units
-                    ):
-                        outputs.update({words[2]: "tleap:topology", words[3]: "tleap:coordinates"})
-                    if len(words) == 3 and words[0].lower() == "savepdb" and words[1] in units:
-                        outputs[words[2]] = "tleap:pdb"
-            elif executable == "cpptraj":
-                content = stdin or self.files.get(path(flags.get("-i", ""), self.cwd), "")
-                for line in content.splitlines():
-                    words = shlex.split(line, comments=True)
-                    if not words:
-                        continue
-                    if words[0] == "parmwrite" and "out" in words[1:-1]:
-                        outputs[words[words.index("out", 1) + 1]] = "cpptraj:topology"
-                    elif words[0] == "trajout" and len(words) >= 2:
-                        outputs[words[1]] = "cpptraj:coordinates"
-            else:
-                output_flags = {
-                    "pmemd.cuda": {"-o": "log", "-r": "restart", "-x": "trajectory"},
-                    "ante-MMPBSA.py": {
-                        "-c": "topology",
-                        "-r": "topology",
-                        "-l": "topology",
-                        "--complex-prmtop": "topology",
-                        "--receptor-prmtop": "topology",
-                        "--ligand-prmtop": "topology",
-                    },
-                    "MMPBSA.py": {"-o": "report"},
-                }[executable]
-                outputs = {
-                    flags[key]: f"{executable}:{kind}"
-                    for key, kind in output_flags.items()
-                    if key in flags
-                }
-            for filename, kind in outputs.items():
-                target = path(filename, self.cwd)
+        if executable in AMBER_TOOLS:
+            command = self.commands[-1]
+            self.tool_outputs(command)
+            for target, product in command.outputs.items():
                 self.files.pop(target, None)
-                self.products[target] = kind
+                self.products[target] = product
         return True
+
+    def tool_outputs(self, command: Command) -> None:
+        raise NotImplementedError
