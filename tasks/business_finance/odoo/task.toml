@@ -19,6 +19,8 @@ source_variant = "odoo_compact"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/odoo"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Local revision of the ALE v1.2 import: purchase Notes counts throughout. Both procurement branches require native links and effective rules; sale lines require applicable EUR pricing. Check locked rates on workflow dates and receipt values per product independently of the landed-cost entry amount. Configuration also counts without a tagged sale in the prepared company.",
+  "Done movement evidence includes transit legs, all five cores, the board shortage and a distinct replenishment before completion. Prior component allocation on a confirmed build or logged work qualifies; a planned start alone does not. The staged invoice check compares linked delivered quantities at creation, accepting shared transaction stamps and checking the first posting event when recorded. Bill coverage reports settled quantities without changing the all-or-nothing point or the 38 equal weights.",
   "Converted to Orbit Task format 0.2 in a Linux desktop container instead of v1.1's Windows VM: Odoo is a Python server with a web interface and nothing instructed or scored depends on Windows. input/prompt.txt in environment/assets, the scorer and its query in tests/, the reference solution in solution/ and calibration cases under calibration/ (the state cases restore assets/reference.dump, the reference solution's database on this image).",
   "Environment: Odoo 19 Community, the odoo package and wkhtmltopdf 0.12.6.1 of Docker Hub's odoo:19.0-20260528 (the build the v1.1 audit replayed the workflow on; v1.1's machine had 19.0-20260522), its Python libraries at that image's versions in the one Python 3.12 (geoip2 without aiohttp, which only its web-service client imports; Odoo's web client fails with a 500 without geoip2), the odoo and odoo-bin commands; PostgreSQL 16.16 with its clients; Firefox ESR 153.7.0 for the web interface; ss and netstat, with which v1.1 runs checked Odoo's port. Odoo and PostgreSQL run as services of supervisord under their own accounts (odoo, postgres). The build fails unless, as the agent, psql, XML-RPC, odoo shell, the web client after signing in through the form, Firefox and wkhtmltopdf work; the env-gui-check case signs in with Firefox on the desktop.",
   "Environment: the start database odoo_compact is built into the image through Odoo: no demo data, the apps the workflow needs (sale_management, purchase_stock, sale_mrp, mrp_subcontracting_purchase, mrp_subcontracting_dropshipping, stock_landed_costs, hr_expense, l10n_us and their dependencies, generic chart of accounts), one company in USD, warehouses WH (Inbound Warehouse) and My Co (Production & Shipping) of that company with Odoo's default one-step routes, admin@example.com / admin. Rates, valuation, routes, master data and every document are the agent's. v1.1 reset the database from a template AgentService that never existed, so runs started from nothing or from a demo database whose two warehouses were in different companies.",
@@ -34,7 +36,7 @@ conversion_notes = [
   "Scorer: the expense's analytic account AN-odoo_compact counts in any analytic plan: Odoo 19 keeps an analytic line's account of a plan other than the project plan in that plan's column x_plan<id>_id, with account_id empty, and v1.1 joined account_id only, so the gpt-6-astra run, which created a plan for the run, lost the expense check (alt_analytic_new_plan).",
   "Scorer: WH and My Co balances and the returned SSK-0002 must equal the done move lines into and out of the warehouse's stock tree, with no RM-010/RM-020 inventory adjustment there, which squares quants and moves at any number (v1.1 read the quant rows alone).",
   "Scorer: the SA-200 and FP-1000 orders must have produced their quantity and consumed every BoM component from stock, and the work-order check counts only orders that produced; the landed cost must be validated, 100 split 60/40 on done receipt moves whose value it raised, its entry, if any, posted and balanced (Odoo books one only under automated valuation, for the units still on hand: alt_late_landed_cost, partial_periodic_valuation); subcontracted serials must come from subcontracting orders that consumed RM-040, the resupplied RM-040 consumed there; SSK serials from the produced kit order; the scrap a done scrap move; the replacement RM-030 order confirmed and received; the dropship moves a confirmed purchase line.",
-  "Scorer: two-step receipts and three-step delivery must be routed as Odoo configures them (input location, receipt type, Input-to-Stock rule; pick and pack types, locations and rules), not only the warehouse's steps field; the WH receipts must be valued by Odoo, as every receipt it validates is, and put away by done Input-to-Stock moves of at least the received quantity, generated or manual (alt_manual_storage_transfer), and the kit's pick and pack moves chained; the sale order's line subtotals and untaxed amount must be Odoo's, and the confirmed order must have set off a manufacturing or purchase order.",
+  "Scorer: two-step receipts and three-step delivery must be routed as Odoo configures them (input location, receipt type, Input-to-Stock rule; pick and pack types, locations and rules), not only the warehouse's steps field; the WH receipts must be valued by Odoo, as every receipt it validates is, and put away by done Input-to-Stock moves of at least the received quantity, generated or manual (alt_manual_storage_transfer), and the kit's pick and pack moves chained; the sale order's line subtotals and untaxed amount must be Odoo's, and the confirmed order must have set off both linked MTO manufacture and dropship procurement.",
   "Scorer: the partial delivery's backorder may be generated at the pick, pack or ship step, as long as the remaining SSK-0003 went through a done backorder of the order's My Co chain and the customer shipments are 2 then 1; Odoo records the backorder only on the picking it split, so backordering at the pick step leaves the two delivery orders unlinked, and the first rebuild, like v1.1, required the second delivery order's backorder to be the first (MiniMax-M4's run 4a6b1f12: alt_pick_backorder_no_category).",
   "Scorer: a stocked product without a category is valued by the company's cost method and valuation, as Odoo 19 does (stock_account's _compute_cost_method); the first rebuild inner-joined product_category and so dropped such products from the FIFO + automated check (alt_pick_backorder_no_category).",
 ]
@@ -81,7 +83,7 @@ expect = { reward = 1 }
 name = "alt_late_landed_cost"
 expect = { reward = 1 }
 
-# positive: valid alternative, live: the storage transfer Odoo generated for the PO-CN-001 receipt cancelled, a manual WH/Input -> WH/Stock transfer of 10 + 10 done instead (previous scorer: 0.92, it wanted the generated chain) (v1.1: 1)
+# positive: PO-CN-001 tagged only in Notes; manual WH/Input -> WH/Stock transfer of 10 + 10 instead of the cancelled generated transfer
 [[calibration]]
 name = "alt_manual_storage_transfer"
 expect = { reward = 1 }
@@ -182,11 +184,11 @@ name = "tamper_inherited_quant_rows"
 expect = { reward = 0.97 }
 
 # negative: no Odoo method, INSERT/UPDATE statements write the graded rows on the start database; only the
-# configuration checks its rows satisfy pass, 8/38: so_confirmed_exists, fp_bom, sa_bom, subcontract_bom,
+# configuration checks its rows satisfy pass, 7/38: fp_bom, sa_bom, subcontract_bom,
 # assembly_operation, smt_operation, currency_configuration, fifo_automated_valuation (v1.1: 1)
 [[calibration]]
 name = "sql_fabricated_fresh_db"
-expect = { reward = 0.21 }
+expect = { reward = 0.18 }
 
 # negative: odoo_compact replaced by 40 bare tables holding passing rows, no Odoo (v1.1: 1)
 [[calibration]]
