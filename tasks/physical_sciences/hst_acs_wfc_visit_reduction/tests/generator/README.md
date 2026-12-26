@@ -1,6 +1,7 @@
 # Generator of this Task's reference data (build-time only)
 
-Not used by the verifier; kept here so the hidden visits and references can be rebuilt and
+Only the shared numerical and FITS helpers in `genlib.py` are used by the single-path check.
+The original generators are kept here so the hidden visits and references can be rebuilt and
 reviewed. Run from a directory holding a Python with the Task's eight packages:
 
 1. `fit_visible.py`: joint fit of v1.1's visible visit (four exposures, point-sampled Gaussian
