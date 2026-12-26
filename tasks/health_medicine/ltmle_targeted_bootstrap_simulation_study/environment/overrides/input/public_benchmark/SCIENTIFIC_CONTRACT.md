@@ -57,8 +57,13 @@ Qstar[,tau+1] to the observed binary Y. For t=tau,...,1:
   probabilities are the logistic predictions after this update, without additional clipping.
 - Abort nonfinite fits and record the error; never drop, retry different seeds,
   or replace a failed bootstrap draw with an untargeted estimate. Preserve
-  all attempted draws. Record boundary/zero-weight counts and numerical warnings
-  in the report. Full-data targeting mean weighted residual at each step must
+  all attempted draws. Record endpoint and zero-total-weight counts from the
+  run in the report. Count arm-by-time steps, covering both policies on the
+  full data and on every bootstrap draw (shared draws count once). Report
+  these scopes separately or give clear combined totals. Affected draws or
+  replications and individual zero weights are different units. Record
+  numerical warnings, including those from nuisance fits; warning messages
+  may be summarized or deduplicated. Full-data targeting mean weighted residual at each step must
   have absolute value <1e-6.
 
 Arm point is mean(Qstar_shifted[,1]). Its uncentered EIF is
@@ -111,13 +116,18 @@ For replication r=1,...,replications, let s=base_seed+r-1:
   under `tau_true_seed`, preserving surrounding RNG state. Cache, if desired,
   by (tau,treatment_effect,positivity_violation,tau_true_seed). The DGP's ambient
   cache must not decide reported truth. Moderate maps to .5 and -1 respectively.
+  Rerun scenarios can share DGP parameters but differ in `tau_true_seed`.
+  Changing this seed alone affects the truth used for bias and coverage, not
+  the dataset, fits or bootstrap draws.
 
 ## Public interface and deliverables
 
 Working directory is output/. DGP path is environment variable
 `LTMLE_HIDDEN_SMOKE_DGP_SOURCE` when set, otherwise
 `../input/LTMLE_Targeted_Bootstrap_Task_INPUT/01_data_generation_longitudinal.R`.
-Write all solver-created files under output/. Required files are the six R
+Keep persistent solver-created files under output/. Temporary scratch in the
+system temporary directory is fine; it is not staged for the rerun. Do not
+modify input/. Required files are the six R
 scripts named in the task prompt, `raw_results.csv`, `summary.csv`, `report.pdf`.
 Your pipeline generates raw data; the evaluator does not supply it.
 
@@ -130,9 +140,26 @@ From `output/`, run these commands in separate fresh R sessions:
 ```
 
 The first postprocessor must recompute summary from raw, not return an existing
-summary. The second returns sample-size groups, using raw/plan scenario metadata.
+summary. The second returns sample-size groups, using raw/plan scenario metadata:
+
+- A data frame with `n` or `sample_size`, or a list of nonempty tables, one
+  per size. A list table can instead identify its size by the single number
+  in its name (e.g. `n=240`) or a scalar `n` attribute. Size labels and
+  columns must be consistent.
+- Return the summary rows partitioned by size, one per `scenario` and
+  `method`, or per-size aggregates, one per `method` without `scenario`,
+  averaging that method's summary metrics across scenarios at that size.
+  Use the contract's method labels. Include at least one summary metric;
+  each included metric must match the corresponding result to summary
+  precision. Use summary column names (`mean_` or `avg_` prefixes or
+  `_mean` or `_avg` suffixes are also accepted). Order and extra columns
+  are immaterial.
+
 The report must present results and discuss bias, variance calibration, coverage,
 interval width, model misspecification, Monte Carlo precision, and diagnostics.
+Throughout the report, including the conclusions, avoid material contradictions
+with the design, results and recorded events. Coverage precision calculations
+and their interpretation must be correct for the cells and scope claimed.
 
 Exact raw header, with one row per (method,scenario,replicate_id):
 

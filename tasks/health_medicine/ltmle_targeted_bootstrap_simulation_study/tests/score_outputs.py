@@ -276,65 +276,68 @@ def check_summary(summary_rows: list[dict[str, str]], raw_rows: list[dict[str, s
                                        f"{what} vs the evaluator's summary")
 
 
-# -- 06b: analyze_results_by_sample_size() ---------------------------------------------------
-#
-# The rerun's third command describes the value the function returned (verify.py GROUPS_PROBE):
-# one line per top-level element, tab-separated:
-#   top     <kind: data.frame | list | other>  <length>
-#   column  <distinct values of an n / sample_size column of a data.frame result, ';'-joined>
-#   element <index> <name> <is data.frame: 1/0> <distinct n values of its n/sample_size
-#           column, ';'-joined> <its "n" attribute, if a single number>
-# The return value must identify every distinct sample size of the plan, once, and no other:
-# a list with one element per n, the element's n read from its n / sample_size column (when
-# that holds one value), else from the one integer in its name ("240", "n=240", "n_240"), else
-# from its n attribute; or a data frame with an n / sample_size column whose distinct values
-# are the plan's sizes. v1.1's 33 delivered pipelines return one of these shapes.
-
-def _numbers(field: str) -> set[float]:
-    values = set()
-    for item in field.split(";"):
-        number = _number(item)
-        if item and math.isfinite(number):
-            values.add(number)
-    return values
-
-
-def check_groups(description: bytes, plan: list[dict[str, Any]]) -> str | None:
-    """None when the described return value has one group per plan sample size; else why."""
-    sizes = {float(row["n"]) for row in plan}
-    shown = sorted(int(size) for size in sizes)
+def check_groups(description: bytes, plan: list[dict[str, Any]], summary: list[dict[str, str]]) -> str | None:
+    """Check the actual grouped rows against a summary recomputed from the rerun."""
+    size_of = {row["scenario"]: row["n"] for row in plan}
+    expected = {(size_of[row["scenario"]], row["method"], row["scenario"]): row for row in summary}
+    sizes = set(size_of.values())
+    remaining = set(expected)
+    seen_sizes = set()
     try:
-        lines = [line.split("\t") for line in description.decode("utf-8").splitlines() if line]
-    except UnicodeDecodeError:
-        return "the description of the grouped result is not UTF-8"
-    top = next((line for line in lines if line[0] == "top"), None)
-    if top is None or len(top) < 3:
-        return "analyze_results_by_sample_size() returned nothing the evaluator could describe"
-    kind = top[1]
-    if kind == "data.frame":
-        column = next((line for line in lines if line[0] == "column"), None)
-        if column is None or len(column) < 2 or not column[1]:
-            return "the returned data frame has no n or sample_size column"
-        found = _numbers(column[1])
-        if found != sizes:
-            return f"the returned data frame's sample sizes are {sorted(found)}, the plan's {shown}"
-        return None
-    if kind != "list":
-        return f"analyze_results_by_sample_size() returned a {kind}, not a list or data frame"
-    groups = []
-    for line in lines:
-        if line[0] != "element":
-            continue
-        name, column, attribute = (line[2] if len(line) > 2 else ""), (line[4] if len(line) > 4 else ""), (line[5] if len(line) > 5 else "")
-        integers = re.findall(r"\d+", name)
-        if len(_numbers(column)) == 1:
-            groups.append(next(iter(_numbers(column))))
-        elif len(integers) == 1:
-            groups.append(float(integers[0]))
-        elif len(_numbers(attribute)) == 1:
-            groups.append(next(iter(_numbers(attribute))))
-        else:
-            return f"list element {line[1]} ({name!r}) names no single sample size"
-    if sorted(groups) != sorted(sizes):
-        return f"the returned groups are for sample sizes {sorted(int(g) for g in groups)}, the plan's are {shown}"
+        records = csv.reader(io.StringIO(description.decode("utf-8")), delimiter="\t", strict=True)
+        kind, length = next(records)
+        if kind not in ("list", "data.frame"):
+            return "expected a list or data frame"
+        if int(length) != (len(sizes) if kind == "list" else 1):
+            return "wrong number of groups"
+        for index in range(int(length)):
+            label, attribute, count = next(records)
+            columns = [name.lower() for name in next(records)]
+            if int(count) < 1 or "method" not in columns:
+                return f"element {index + 1} has no method rows"
+            if len(set(columns)) != len(columns):
+                return f"element {index + 1} has ambiguous columns"
+            metrics = {name: re.sub(r"^(?:mean|avg)_|_(?:mean|avg)$", "", name) for name in columns}
+            metrics = {name: metric for name, metric in metrics.items() if metric in METRICS}
+            if not metrics:
+                return f"element {index + 1} has no summary metrics"
+            size_columns = set(columns) & {"n", "sample_size"}
+            group_sizes = set()
+            hints = []
+            if kind == "list":
+                integers = re.findall(r"\d+", label)
+                if len(integers) == 1 and (not size_columns or _number(integers[0]) in sizes or re.fullmatch(
+                        r"(?:(?:n|sample_size)[ =:_-]*)?\d+", label.strip().lower())):
+                    hints.append(_number(integers[0]))
+                if attribute:
+                    hints.append(_number(attribute))
+            for _ in range(int(count)):
+                values = next(records)
+                if len(values) != len(columns):
+                    return "incomplete grouped row"
+                row = dict(zip(columns, values))
+                candidates = set(hints + [_number(row[name]) for name in size_columns])
+                if len(candidates) != 1 or not candidates <= sizes:
+                    return f"element {index + 1} has missing, inconsistent or unknown sample size"
+                size = candidates.pop()
+                group_sizes.add(size)
+                method = row["method"]
+                keys = ({(size, method, row["scenario"])} if "scenario" in row else
+                        {key for key in expected if key[:2] == (size, method)})
+                if not keys or not keys <= remaining:
+                    return f"unexpected or repeated group membership: {size:g}, {method}, {row.get('scenario')}"
+                remaining.difference_update(keys)
+                for name, metric in metrics.items():
+                    target = statistics.fmean(float(expected[key][metric]) for key in keys)
+                    if not abs(_number(row[name]) - target) <= DERIVATION_TOLERANCE:
+                        return f"n={size:g}, {method}: grouped {name} does not match the verified results"
+            if kind == "list" and (len(group_sizes) != 1 or group_sizes & seen_sizes):
+                return "each list element must contain a different single sample size"
+            seen_sizes.update(group_sizes)
+        if next(records, None) is not None:
+            return "unexpected extra grouped rows"
+    except (ValueError, StopIteration, csv.Error):
+        return "invalid grouped result description"
+    if remaining:
+        return f"grouped results omit {len(remaining)} method/scenario rows, including {min(remaining)}"
     return None

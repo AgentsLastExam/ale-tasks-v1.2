@@ -26,6 +26,8 @@ run_replication <- function(p, r, truth) {
   if (any(!is.finite(as.matrix(vals[,-1]))) || any(vals$std_error<0) || any(vals$conf_low>vals$conf_high)) stop('Invalid result')
   meta <- data.frame(scenario=p$scenario,replicate_id=r,seed=s,bootstrap_seed=s+5000L,n=n,tau=as.integer(p$tau),bootstrap_B=B,folds=folds,learners_outcome=p$learners_outcome,learners_trt=p$learners_trt,treatment_effect=p$treatment_effect,positivity_violation=p$positivity_violation,reference_policy='never_treat',target_policy='always_treat')
   raw <- cbind(method=vals$method,meta,vals[,-1],tau_true=truth)
-  list(raw=raw,diag=data.frame(scenario=p$scenario,replicate_id=r,boundary=boundary,zero_weight=zero,max_full_residual=max(f0$residual,f1$residual),warning_count=length(warns),warnings=paste(unique(warns),collapse=' | ')))
+  list(raw=raw,diag=data.frame(scenario=p$scenario,replicate_id=r,boundary=boundary,zero_weight=zero,
+    full_boundary=f0$boundary+f1$boundary,full_zero=f0$zero+f1$zero,
+    max_full_residual=max(f0$residual,f1$residual),warning_count=length(warns),warnings=paste(unique(warns),collapse=' | ')))
  }, warning=function(w){warns <<- c(warns,conditionMessage(w)); invokeRestart('muffleWarning')}), error=function(e) {list(error=conditionMessage(e),scenario=p$scenario,replicate_id=r,seed=s,completed_draws=completed,draws=draws,warnings=warns)})
 }
