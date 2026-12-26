@@ -8,3 +8,5 @@ if [ -d "$here/assets/files" ]; then
     dst="/${f#./}"; mkdir -p "$(dirname "$dst")"; cp "$f" "$dst"
   done
 fi
+states=/media/user/data/agenthle/physical_sciences/mose2_bse_absorption_soc/base/output/eigenvalues.dat
+sed -i '1s/577/576/;8d' "$states"
