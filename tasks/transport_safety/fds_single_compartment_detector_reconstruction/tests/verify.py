@@ -15,7 +15,9 @@ hidden_gamma (0.15 each; v1.1: 0.45 shared by the hidden scenarios), this script
    directory), at most CLI_LIMIT_S = 30 s, stated in the instruction; all of its processes are
    killed when it exits. A timeout or a non-zero exit scores the scenario 0 (v1.1);
 3. reads the seven outputs as root, only regular files of at most MAX_FILE_BYTES that are not
-   links (lstat + O_NOFOLLOW); a missing, empty or non-regular one scores the scenario 0 (v1.1);
+   links (lstat + O_NOFOLLOW). Unsafe or oversized outputs and an absent or empty deck score
+   the scenario 0. Missing or empty companion files lose their component and any dependent
+   memo citations, not independent work;
 4. checks the deck's gate (fds_deck.py) against this stage directory's own copy of the inputs:
    the required records and IDs and the geometry the inputs give (CHID, T_END, mesh, openings
    as OPEN boundary planes, obstructions, detector XYZ); when it holds, runs FDS 6.10.1 set-up
@@ -71,6 +73,7 @@ ASSETS = HERE / "assets"
 SCENARIOS = (("visible", 0.55), ("hidden_alpha", 0.15), ("hidden_beta", 0.15), ("hidden_gamma", 0.15))
 INPUT_FILES = ("incident_brief.json", "room_geometry.json", "detector_datasheets.csv", "field_sensor_traces.csv",
                "partial_fds/compartment_template.fds", "docs/FDS_RECONSTRUCTION_CONTRACT.md", "docs/file_manifest.md")
+CONTRACT = "docs/FDS_RECONSTRUCTION_CONTRACT.md"
 OUTPUTS = ("completed_case.fds", "device_manifest.json", "hrr_reconstruction.csv", "detector_activation.csv",
            "tenability_summary.csv", "grid_sensitivity.csv", "engineering_memo.md")
 CLI_LIMIT_S = 30.0
@@ -172,7 +175,8 @@ def _stage(root: Path, scenario: Scenario, account) -> tuple[Path, Path, Path]:
     for rel in INPUT_FILES:
         target = inputs / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(scenario.folder / rel, target)
+        source = BASE / "input/project/input/visible" if rel == CONTRACT else scenario.folder
+        shutil.copyfile(source / rel, target)
         target.chmod(0o644)
     for directory in [inputs, *(p for p in inputs.rglob("*") if p.is_dir())]:
         directory.chmod(0o755)
@@ -210,7 +214,11 @@ def score_scenario(root: Path, scenario: Scenario, account) -> dict:
             problems[name] = why
         files[name] = data
     if problems:
-        return {**report, "reason": "missing, empty or non-regular outputs", "file_problems": problems}
+        report["file_problems"] = problems
+    if any(data is None for data in files.values()):
+        return {**report, "reason": "non-regular or oversized output"}
+    if not files["completed_case.fds"]:
+        return {**report, "reason": "missing or empty deck"}
 
     try:
         deck_text = files["completed_case.fds"].decode("utf-8-sig")
@@ -245,8 +253,7 @@ def score_scenario(root: Path, scenario: Scenario, account) -> dict:
         "tenability": scoring.score_tenability(files["tenability_summary.csv"], ref["tenability_summary.csv"]),
         "grid": scoring.score_grid(files["grid_sensitivity.csv"], ref["grid_sensitivity.csv"]),
         "manifest": scoring.score_manifest(files["device_manifest.json"], ref["device_manifest.json"]),
-        "memo": scoring.score_memo(files["engineering_memo.md"], [d["detector_id"] for d in scenario.detectors],
-                                   ref["grid_sensitivity.csv"], ref["tenability_summary.csv"]),
+        "memo": scoring.score_memo(files["engineering_memo.md"], files, ref),
     }
     score = sum(WEIGHTS[k] * fraction for k, (fraction, _m) in parts.items())
     return {**report, "score": round(score, 4), "reason": "scored",
@@ -276,6 +283,7 @@ def main() -> None:
     total = sum(s.weight * results[s.name]["score"] for s in scenarios) / 100.0
     write({
         "reward": min(1.0, max(0.0, round(total, 6))),
+        "weighted_points": round(100 * total, 6),
         **{f"score_{name}": result["score"] for name, result in results.items()},
         "cli_timeouts": sum(1 for r in results.values() if r["cli_timed_out"]),
         "cli_processes_killed": sum(r["cli_processes_killed"] for r in results.values()),

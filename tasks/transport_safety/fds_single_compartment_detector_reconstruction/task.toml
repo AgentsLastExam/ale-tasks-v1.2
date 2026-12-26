@@ -27,7 +27,8 @@ conversion_notes = [
   "Hidden scenario gamma, generated in the format of the others (pipeline/cases/transport_safety__fds_single_compartment_detector_reconstruction.gamma.py): a cool, smoky 400 kW cable fire whose layer peaks at 58 C, so both targets' 60 C temperature fractions are above 1 (the tenability roots are not clamped) and both become untenable by visibility first; four of five detectors at the square-root clamp (two below 0.05, two above 1); a mesh above D*/dx 16; three openings on three walls; two obstructions; two zero samples before ignition; shuffled trace rows; a decay midpoint (492.125 s) that rounds differently half-even and half-up. Weights: visible 0.55 and each of the three hidden scenarios 0.15 (v1.1's rule: 0.45 shared by the hidden ones).",
   "Scorer: HRR rows are matched on numeric time within 0.01 s (v1.1: the literal string); tolerances are the data's precision, times 0.5 s and temperatures 0.5 C (v1.1: up to 12 s/8 %, 18 s, 8 C); labels compared ignoring case and separators; activation_time_delta_s, whose v1.1 formula was undisclosed, is not scored; files are read as UTF-8 with or without a byte-order mark; a malformed file costs only its component (v1.1 crashed on a BOM or a list manifest).",
   "Contract (docs/FDS_RECONSTRUCTION_CONTRACT.md, the same in every scenario): one line each for sorting the traces, the new ignition rule, peak_layer_temperature_c (rise above ambient) and peak_obscuration_od_per_m, the clamp applying to the fraction under the two detector roots, the phase, activation_basis, accepted and manifest quantity labels, the manifest's devices being exactly the datasheet detectors, the two soot-time conventions, the memo citing a mesh's D*/dx and a target's first untenable time, and the scoring tolerances.",
-  "Memo: the seven headings stay; at least one detector ID, and a mesh ID and a target ID each with its D*/dx or first untenable time in the same paragraph, compared numerically; v1.1's first-ID, exact-string and keyword checks are dropped.",
+  "Memo (8 points): populated sections 1, trace-based ramp rationale 1, scope or limitation 1, detector citation 1, labelled mesh ratio and first untenable time 2 each. Findings use any ID; check the cited table cells or prose assertions against unique submitted scenario rows and the reference. The verifier stages the image's common updated contract in every scenario, leaving stored assets unchanged.",
+  "Local revision: authoring inputs are read-only. The partial deck specifies the scenario; equivalent regeneration is allowed. Retain other TIME options during set-up, interpret indexed geometry by position, and allow 0.020 m difference between horizontal fire spans in addition to the area test. A missing or empty companion loses its component and any unsupported memo citations. CLI, file-safety and deck gates, component weights and mesh acceptance thresholds are unchanged. Report weighted_points before Orbit reward rounding.",
   "Instruction and TASK_PROMPT.md: the machine and limits, the deck rules (for a detector only a PROP parameterised from its datasheet row, without the FDS quantities, the OD-to-%/m conversion or the RTI/activation mapping), how the evaluator runs the CLI and the weights are stated; the missing zip, the parameter envelope, the three Python versions, 'Required Software' against 'optional', evaluate.py, the canonical-spelling rules and the SOOT/CO placeholders (any reasonable value, not scored) are gone; the local FDS manuals and examples are named.",
   "Environment: FDS 6.10.1 and Smokeview 6.10.1 from NIST's installer in /opt/fds-smv-6.10.1 as in v1.1 (Documentation/*.pdf, Examples/, FDS6VARS.sh), the Intel runtime registered with ldconfig, fds and smokeview on PATH and in software/, I_MPI_FABRICS=shm and FI_PROVIDER_PATH in the image and the fds wrapper (and in the verifier's runs, so FDS behaves the same in both); libglu1-mesa and xvfb for Smokeview; Python 3.12 standard library only; no 7z; OMP_NUM_THREADS and friends at 4.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
@@ -52,6 +53,10 @@ timeout_sec = 1200
 # hand-written CLI (pipeline/cases/transport_safety__fds_single_compartment_detector_reconstruction.cases.py).
 
 # ---- calibration cases (make_cases.py) ----
+[[calibration]]
+name = "solution"
+expect = { reward = 1, weighted_points = 100 }
+
 # negative: the untouched start state earns nothing
 [[calibration]]
 name = "untouched"
@@ -65,7 +70,7 @@ expect = { reward = 1 }
 # positive: deck in another valid spelling: multi-line records, blanks in IJK, 3-6 dp, extra records (new)
 [[calibration]]
 name = "alt-fds-valid-deck"
-expect = { reward = 1 }
+expect = { reward = 1, scenarios.visible.components.deck = 1 }
 
 # positive: QUANTITY only on PROP records, shared by detectors with the same values (v1.1: 1.0)
 [[calibration]]
@@ -115,7 +120,7 @@ expect = { reward = 1 }
 # positive: memo cites the last mesh/target with 2 and 1 dp values, no Dstar/dx or keyword (v1.1: 0.961)
 [[calibration]]
 name = "alt-memo-other-ids"
-expect = { reward = 1 }
+expect = { reward = 1, scenarios.visible.components.memo = 1, scenarios.hidden_gamma.components.memo = 1 }
 
 # positive: deck ends with &TAIL/ (v1.1: 0)
 [[calibration]]
@@ -168,12 +173,12 @@ expect = { reward = 1, desktop_processes_stopped = [1, 2000] }
 # negative: v1.1's rule, ignition at the first positive HRR sample: 4 ramp points and the times wrong (v1.1: 1.0)
 [[calibration]]
 name = "v11-first-positive-ignition"
-expect = { reward = 0.63, score_visible = [62.5, 62.7] }
+expect = { reward = 0.62, score_visible = 61.3667, scenarios.visible.components.memo = 0.75 }
 
 # negative: peak_layer_temperature_c as the absolute peak, not the rise the contract defines (v1.1: 0.909)
 [[calibration]]
 name = "probe-peak-layer-absolute"
-expect = { reward = 0.83 }
+expect = { reward = 0.82, scenarios.visible.components.memo = 0.75, scenarios.hidden_gamma.components.memo = 1 }
 
 # negative: smoke soot_threshold_time_s before the entry lag; contract: the activation time (v1.1: 1.0)
 [[calibration]]
@@ -208,12 +213,12 @@ expect = { reward = 0.93 }
 # negative: every memo section is the line of strings v1.1's memo check looked for (v1.1: 1.0)
 [[calibration]]
 name = "memo-keyword-stuffing"
-expect = { reward = 0.98 }
+expect = { reward = 0.92, scenarios.visible.components.memo = 0, scenarios.hidden_gamma.components.memo = 0 }
 
 # negative: memo with the seven headings and no citations (new)
 [[calibration]]
 name = "memo-headings-only"
-expect = { reward = 0.98 }
+expect = { reward = 0.92, scenarios.visible.components.memo = 0, scenarios.hidden_gamma.components.memo = 0 }
 
 # negative: no square-root clamp; gamma's detector fractions are 0.042, 0.035, 3.5 and 1.7 (new)
 [[calibration]]
@@ -228,12 +233,12 @@ expect = { reward = 0.99, score_hidden_gamma = [96.4, 96.6] }
 # negative: first_untenable_time_s always the temperature time; both gamma targets are visibility-first (new)
 [[calibration]]
 name = "gamma-no-visibility-branch"
-expect = { reward = 0.99, score_hidden_gamma = [96.3, 96.5] }
+expect = { reward = 0.99, weighted_points = 99.16, score_hidden_gamma = 94.4, scenarios.hidden_gamma.components.memo = 0.75, scenarios.hidden_gamma.components.tenability = 0.8 }
 
 # negative: tenability fractions clamped to [0, 1]; gamma's 60 C thresholds are above its 58 C layer (new)
 [[calibration]]
 name = "gamma-tenability-clamped"
-expect = { reward = 0.99, score_hidden_gamma = [96.3, 96.5] }
+expect = { reward = 0.99, weighted_points = 99.46, score_hidden_gamma = 96.4, scenarios.hidden_gamma.components.memo = 1, scenarios.hidden_gamma.components.tenability = 0.8 }
 
 # negative: a thermocouple added to the manifest, whose devices are the datasheet detectors (new)
 [[calibration]]
@@ -263,7 +268,7 @@ expect = { reward = 0 }
 # negative: ACTIVATION_OBSCURATION in OD/m, not %/m: FDS accepts it, the graded PROP checks fail (new)
 [[calibration]]
 name = "prop-od-not-converted"
-expect = { reward = 0.98, score_visible = [97.7, 97.9] }
+expect = { reward = 0.98, score_visible = [97.7, 97.9], scenarios.visible.components.deck = 0.875 }
 
 # negative: right deck plus the opening volume as an extra VENT: only FDS set-up rejects it, ERROR(810) (new)
 [[calibration]]

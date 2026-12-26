@@ -87,7 +87,7 @@ The manifest's `devices` are the detectors of `detector_datasheets.csv`, one ent
 
 In the manifest, `type` is the datasheet `detector_type`, `xyz` the datasheet location, and `quantity` the FDS device quantity: `CHAMBER OBSCURATION` for smoke detectors and `LINK TEMPERATURE` for heat detectors.
 
-## Required Memo Headings
+## Engineering Memo
 
 The memo must contain these exact headings:
 
@@ -99,11 +99,19 @@ The memo must contain these exact headings:
 - `## FDS and Smokeview Package Notes`
 - `## Assumptions and Limits`
 
-It must cite at least one detector ID, one mesh ID, and one tenability target ID from the generated outputs.
+Write a short case-specific memo. Of its 8 points:
 
-A cited mesh is stated with its `dstar_over_dx` and a cited target with its `first_untenable_time_s`, in the same paragraph as the ID.
+- 1 is divided equally among the seven exact headings on their own lines with nonempty, distinct section bodies. An empty outline or the same boilerplate under every heading earns nothing.
+- 1 is for the ramp rationale. Explain how a trace observation or anchor determines the ramp. The check looks for a reference to traces, observations, samples, readings, measurements, data or anchors and a sentence linking a phase to its rule (e.g. ignition and last zero, growth and first peak or quadratic rise, steady burning and final peak, decay and linear fall).
+- 1 is for assumptions and limits. State a concrete qualification of the model or its use. For example, explain what the model assumes or what these estimates do **not** establish about CFD, validation or safety. Use the corresponding sections for these two explanations. These are minimum content checks, not an assessment of writing quality.
+- 1 is for citing a detector ID from `detector_activation.csv` in the body.
+- 2 are for a mesh ID and its `dstar_over_dx`; 2 are for a target ID and its `first_untenable_time_s`. Use at least one of each, not necessarily the first. Each labelled finding of that kind must agree with both the correct result and a unique matching row of your CSV for this case. The cited CSV value must itself be within the CSV tolerance. Other metrics and competing thresholds are not substitutes.
+
+For unambiguous prose or bullets, put the exact ID before the labelled number in the same sentence on one line, e.g. `MESH_ID: dstar_over_dx=VALUE` and `TARGET_ID: first_untenable_time_s=VALUE s`. Replace the placeholders with your IDs and numbers. `D*/dx`, `Dstar/dx`, `first untenable time` and `becomes untenable at` are also recognized. Alternatively, use Markdown pipe tables with `mesh_id` and `dstar_over_dx` or `target_id` and `first_untenable_time_s` column headers; put each ID and its number on the same row. Extra columns are fine. Do not give conflicting values. Use the rest of the memo to interpret the findings.
 
 ## Scoring Tolerances
+
+All seven outputs are required. Once the CLI, file-safety and deck checks pass, a missing or empty CSV, manifest or memo earns zero for its component, without rescaling the others. A missing detector, mesh or target table cannot support the corresponding memo finding.
 
 CSV rows are matched on `case_id` and `detector_id`, `target_id` or `mesh_id`; HRR rows on `case_id` and `time_s` within 0.01 s, and the HRR table must have exactly the nine rows. A table with a missing, extra or duplicate row scores 0.
 
