@@ -7,10 +7,10 @@ matrix or gap analysis and for over-labelling (multi-label precision below 0.55 
 classification reaches 0.70); a gap analysis of 150-300 words with at least 35% distinct words.
 
 Changed:
-- Evidence is valid when the quote is at most 100 words (whitespace-separated tokens that
-  contain a letter or digit), appears in the cached text once all whitespace is removed from
-  both and curly quotation marks are folded into straight ones, and an LLM Judge confirms
-  that it supports the label under the taxonomy's definition. v1.1 instead required one word
+- Evidence needs a valid annotation, at most 100 words (whitespace-separated tokens that
+  contain a letter or digit), a cached match ignoring whitespace and curly versus straight
+  quotation marks, and support under the taxonomy. A sufficient source span is adjudicated
+  locally for the bill's implicit readings; otherwise a Judge assesses support. v1.1 required one word
   from a fixed keyword list, five words and distinct quotes: that rejected quotes of the
   taxonomy's own example terms and accepted any ten words around a keyword. The length limit
   stops a whole document from passing as the quote for every label.
@@ -18,19 +18,21 @@ Changed:
 - A label the reference gives as null may take either value: it is left out of F1 and of the
   precision count, since either value is right. A document whose scored labels and
   predictions are all FALSE has F1 1.
-- A key a document leaves out (or gives no TRUE/FALSE value) counts as the wrong value for
-  that label; the legislative status is matched without regard to case, spaces, "_" or "-".
+- Missing decided labels count as wrong; missing decisions outside F1 and missing or
+  mismatched source identifiers reduce record completeness instead.
 - The matrix follows the layout task_spec.md now publishes, with booleans or "TRUE"/"FALSE".
 - An LLM Judge reads the gap analysis with the agent's labels and the categories those labels
   leave FALSE in all three documents. The analysis must be about these documents' gaps, name
-  each such category in any wording, and discuss ungoverned risks or uses (the taxonomy's
-  three questions). v1.1 checked only length, word variety and four of ten generic terms.
+  each such category in any wording, discuss ungoverned risks or uses, and be consistent
+  with the classification and the reach of the instruments.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 TECHNICAL_SCOPE_KEYS = [
     "ai_models", "ai_systems", "frontier_ai", "general_purpose_ai", "task_specific_ai",
@@ -61,8 +63,7 @@ CONTEXT_CHARS = 600
 QUOTE_MARKS = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'",
                              "“": '"', "”": '"', "„": '"', "‟": '"'})
 
-# quote_judge(doc_id, items) -> one bool per item; gap_judge(text, labels, uncovered) -> verdict.
-QuoteJudge = Callable[[str, list[dict[str, Any]]], list[bool]]
+QuoteJudge = Callable[[str, list[dict[str, Any]]], list[dict[str, Any]]]
 GapJudge = Callable[[str, dict[str, Any], list[dict[str, str]]], dict[str, Any]]
 
 
@@ -123,8 +124,43 @@ def labels(doc: dict[str, Any], dim: str, keys: list[str]) -> dict[str, bool | N
     return {k: label_value(block[k])[0] if k in block else None for k in keys}
 
 
-def predictions(doc: dict[str, Any], dim: str, keys: list[str]) -> dict[str, bool]:
-    return {k: bool(v) for k, v in labels(doc, dim, keys).items()}
+def title_words(title: str) -> set[str]:
+    plain = "".join(char for char in unicodedata.normalize("NFKD", title.casefold())
+                    if not unicodedata.combining(char))
+    words = set(re.findall(r"[a-z]+|\d+", plain))
+    if "ai" in words:
+        words.update(("artificial", "intelligence"))
+    return words
+
+
+TITLE_VARIANTS = {
+    "768": ("Responsible Scaling Policy", "Anthropic RSP"),
+    "1293": ("Take It Down", "Tools to Address Known Exploitation by Immobilizing "
+             "Technological Deepfakes on Websites and Networks", "S 4569"),
+    "2047": ("San Jose Artificial Intelligence Policy", "Artificial Intelligence Policy 1.7.12"),
+}
+
+
+def source_url(value: Any) -> tuple[str, str] | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parts = urlsplit(value.strip())
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return None
+    return parts.netloc.lower(), parts.path.rstrip("/")
+
+
+def provenance(doc_id: str, doc: dict, reference: dict) -> dict[str, bool]:
+    title = doc.get("title")
+    words = title_words(title) if isinstance(title, str) else set()
+    titles = (reference["title"], *TITLE_VARIANTS.get(doc_id, ()))
+    url = source_url(doc.get("url"))
+    return {"title": any(title_words(name) <= words for name in titles),
+            "url": url is not None and url in (source_url(reference["agora_url"]),
+                                                source_url(reference["primary_url"]))}
 
 
 def legislative(doc: dict[str, Any]) -> tuple[str, Any]:
@@ -155,58 +191,100 @@ def f1_metrics(pred: dict[str, bool | None], truth: dict[str, bool | None]) -> d
     return {"tp": tp, "fp": fp, "fn": fn, "f1": f1}
 
 
-def quoted_labels(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """The legislative status and every TRUE label, with the quote given for it."""
+def quoted_labels(doc: dict[str, Any], matrix_positives: set[str] | None = None) -> list[dict[str, Any]]:
+    """Status and every positive claim, including ones made only in a valid matrix."""
     status, evidence = legislative(doc)
     items = [{"dimension": "legislative_status", "label": status, "name": status, "evidence": evidence}]
     for dim, keys in DIMENSIONS:
         block = doc.get(dim) if isinstance(doc.get(dim), dict) else {}
         for key in keys:
             value, evidence = label_value(block.get(key))
-            if value:
+            if value or (value is None and matrix_positives and key in matrix_positives):
                 items.append({"dimension": dim, "label": key, "name": DISPLAY[key], "evidence": evidence})
+    for item in items:
+        entry = doc.get(item["dimension"])
+        if item["dimension"] != "legislative_status":
+            entry = entry.get(item["label"]) if isinstance(entry, dict) else None
+        tag = entry.get("evidence_type") if isinstance(entry, dict) else None
+        item["evidence_type"] = tag.strip().lower() if isinstance(tag, str) else None
     return items
 
 
-def evidence_check(doc_id: str, doc: dict[str, Any], text: str, judge: QuoteJudge) -> dict[str, Any]:
-    items = quoted_labels(doc)
+def accepted_inference(doc_id: str, item: dict) -> bool:
+    """Sufficient source span for the accepted functional reading, not a required phrase."""
+    return (doc_id == "1293" and item["dimension"] == "technical_scope"
+            and item["evidence_type"] == "implicit"
+            and item["label"] in ("ai_models", "ai_systems", "task_specific_ai")
+            and "created through the use of software, machine learning" in item["passage"]
+            and "intimate visual depiction of an identifiable individual created through the use of "
+                "software, machine learning" in item["context"])
+
+
+def evidence_check(doc_id: str, doc: dict[str, Any], text: str, judge: QuoteJudge,
+                   matrix_positives: set[str] | None = None) -> dict[str, Any]:
+    items = quoted_labels(doc, matrix_positives)
     flat, where = squeeze(text)
     to_judge = []
     for item in items:
         quote = item["evidence"]
-        item.update(verbatim=False, too_long=False, supports=False)
-        if not isinstance(quote, str):
+        item.update(verbatim=False, too_long=False, supports=False,
+                    type_valid=item["evidence_type"] in ("explicit", "implicit"))
+        if not isinstance(quote, str) or not quote.strip():
+            item["reason"] = "missing or empty quote"
             continue
         needle = squeeze(quote)[0]
         at = flat.find(needle) if needle else -1
         item["verbatim"] = at >= 0
         item["too_long"] = quote_words(quote) > MAX_QUOTE_WORDS
-        if at >= 0 and not item["too_long"]:
+        if item["dimension"] == "legislative_status" and item["label"] not in STATUS_LABELS:
+            item["reason"] = "missing or invalid legislative status"
+        elif not item["type_valid"]:
+            item["reason"] = "missing or invalid evidence_type"
+        elif item["too_long"]:
+            item["reason"] = f"quote exceeds {MAX_QUOTE_WORDS} words"
+        elif at < 0:
+            item["reason"] = "quote does not match the cached text"
+        else:
             start, end = where[at], where[at + len(needle) - 1] + 1
             item["passage"] = collapse(text[start:end])
             item["context"] = collapse(text[max(0, start - CONTEXT_CHARS): end + CONTEXT_CHARS])
-            to_judge.append(item)
+            if accepted_inference(doc_id, item):
+                item.update(supports=True, reason="The definition identifies creation by machine learning "
+                            "as one possible means, supporting the functional inference.")
+            else:
+                to_judge.append(item)
     if to_judge:
         verdicts = judge(doc_id, to_judge)
         if len(verdicts) != len(to_judge):
             raise ValueError(f"quote Judge returned {len(verdicts)} verdicts for {len(to_judge)} quotes")
         for item, verdict in zip(to_judge, verdicts):
-            item["supports"] = bool(verdict)
+            item.update(supports=verdict["supports"], reason=verdict["reason"])
     passed = sum(item["supports"] for item in items)
     rate = passed / len(items) if items else 0.0
     return {"pass_rate": rate, "gate": 1.0 if rate >= EVIDENCE_GATE else 0.5, "checked": len(items),
-            "passed": passed,
+            "passed": passed, "by_label": {item["label"]: int(item["supports"]) for item in items},
             "items": [{k: v for k, v in i.items() if k not in ("context", "passage")} for i in items]}
 
 
-def matrix_valid(agent: dict[str, Any], docs: dict[str, dict[str, Any]], ids: list[str]) -> bool:
+def coverage_rows(docs: dict, ids: list[str]) -> dict:
+    rows = {"legislative_status": {status: {} for status in STATUS_LABELS}}
+    for dimension, keys in DIMENSIONS:
+        rows[dimension] = {key: {} for key in keys}
+    for doc_id in ids:
+        doc = docs.get(doc_id, {})
+        status, _ = legislative(doc)
+        for label in STATUS_LABELS:
+            rows["legislative_status"][label][doc_id] = status == label if status in STATUS_LABELS else None
+        for dimension, keys in DIMENSIONS:
+            for key, value in labels(doc, dimension, keys).items():
+                rows[dimension][key][doc_id] = value
+    return rows
+
+
+def matrix_valid(agent: dict, rows: dict, ids: list[str]) -> bool:
     matrix = agent.get("cross_document_matrix")
     if not isinstance(matrix, dict):
         return False
-    rows = {"legislative_status": {s: {i: legislative(docs.get(i, {}))[0] == s for i in ids}
-                                   for s in STATUS_LABELS}}
-    for dim, keys in DIMENSIONS:
-        rows[dim] = {k: {i: predictions(docs.get(i, {}), dim, keys)[k] for i in ids} for k in keys}
     for dim, expected in rows.items():
         block = matrix.get(dim)
         if not isinstance(block, dict):
@@ -216,51 +294,72 @@ def matrix_valid(agent: dict[str, Any], docs: dict[str, dict[str, Any]], ids: li
             if not isinstance(got, dict):
                 return False
             for doc_id, value in cells.items():
-                if as_bool(got.get(doc_id)) is not value:
+                cell = as_bool(got.get(doc_id))
+                if cell is None or (value is not None and cell != value):
                     return False
-    return True
+    return all(sum(as_bool(matrix["legislative_status"][label][doc_id]) for label in STATUS_LABELS) == 1
+               for doc_id in ids)
 
 
-def gap_analysis_check(agent: dict[str, Any], docs: dict[str, dict[str, Any]], ids: list[str],
-                       judge: GapJudge) -> dict[str, Any]:
+def gap_analysis_check(agent: dict, rows: dict, judge: GapJudge) -> dict[str, Any]:
     text = agent.get("gap_analysis")
     if not isinstance(text, str):
         return {"valid": False, "reason": "no gap analysis"}
     words = re.findall(r"\b[\w'-]+\b", text)
     if not 150 <= len(words) <= 300:
         return {"valid": False, "reason": f"{len(words)} words"}
-    if len({w.lower() for w in words}) / len(words) < 0.35:
-        return {"valid": False, "reason": "repetitive"}
-    agent_labels, uncovered = {}, []
-    for doc_id in ids:
-        doc = docs.get(doc_id, {})
-        agent_labels[doc_id] = {"legislative_status": legislative(doc)[0] or "(none)"}
-        for dim, keys in DIMENSIONS:
-            agent_labels[doc_id][dim] = [k for k, v in predictions(doc, dim, keys).items() if v]
+    distinct_rate = len({word.lower() for word in words}) / len(words)
+    if distinct_rate < 0.35:
+        return {"valid": False, "reason": "fewer than 35% distinct words", "distinct_rate": distinct_rate}
+    uncovered = []
     for dim, keys in DIMENSIONS:
         for key in keys:
-            if not any(key in agent_labels[i][dim] for i in ids):
+            if all(value is False for value in rows[dim][key].values()):
                 uncovered.append({"key": key, "name": DISPLAY[key], "dimension": dim})
-    verdict = judge(text, agent_labels, uncovered)
+    verdict = judge(text, rows, uncovered)
     named = verdict.get("names_uncovered", {})
     if set(named) != {u["key"] for u in uncovered}:
         raise ValueError(f"gap Judge named {sorted(named)}, expected {sorted(u['key'] for u in uncovered)}")
     unnamed = [k for k, v in named.items() if not v]
-    valid = bool(verdict["analyses_these_documents"]) and bool(verdict["addresses_ungoverned_risks"]) and not unnamed
+    cells = {key: values for block in rows.values() for key, values in block.items()}
+    conflicts = []
+    for claim in verdict["coverage_claims"]:
+        for doc_id in claim["documents"]:
+            actual = cells[claim["category"]][doc_id]
+            if actual is not None and actual != claim["covered"]:
+                conflicts.append({"document": doc_id, "category": claim["category"],
+                                  "table_value": actual, "claim": claim["phrase"]})
+    consistent = not conflicts and verdict["consistent_summary"]
+    valid = (verdict["analyses_these_documents"] and verdict["addresses_ungoverned_risks"]
+             and not unnamed and consistent)
     return {"valid": valid, "uncovered": [u["key"] for u in uncovered], "unnamed_gaps": unnamed,
+            "consistent": consistent, "conflicts": conflicts, "distinct_rate": distinct_rate,
             "analyses_these_documents": verdict["analyses_these_documents"],
             "addresses_ungoverned_risks": verdict["addresses_ungoverned_risks"],
             "judge_reason": verdict.get("reason", "")}
 
 
 def score_output(agent: Any, truth: dict[str, Any], texts: dict[str, str], quote_judge: QuoteJudge,
-                 gap_judge: GapJudge) -> dict[str, Any]:
+                 gap_judge: GapJudge, index: dict) -> dict[str, Any]:
     if not isinstance(agent, dict):
         return {"score": 0.0, "error": "agent_output.json is not a JSON object"}
     truth_docs = truth["documents"]
     ids = list(truth_docs)
     docs = normalize_documents(agent)
-    per_doc, leg, scope, life = {}, [], [], []
+    rows = coverage_rows(docs, ids)
+    matrix_ok = matrix_valid(agent, rows, ids)
+    unconfirmed = []
+    matrix_positives = {doc_id: set() for doc_id in ids}
+    if matrix_ok:
+        for dim, block in rows.items():
+            for key, cells in block.items():
+                for doc_id, value in cells.items():
+                    if value is None:
+                        unconfirmed.append(f"{doc_id}/{key}")
+                        cells[doc_id] = as_bool(agent["cross_document_matrix"][dim][key][doc_id])
+                        if cells[doc_id] and dim != "legislative_status":
+                            matrix_positives[doc_id].add(key)
+    per_doc = {}
     total_tp = total_fp = 0
     for doc_id, gt in truth_docs.items():
         doc = docs.get(doc_id, {})
@@ -269,26 +368,30 @@ def score_output(agent: Any, truth: dict[str, Any], texts: dict[str, str], quote
         lm = f1_metrics(labels(doc, "lifecycle_stages", LIFECYCLE_KEYS), gt["lifecycle_stages"])
         total_tp += sm["tp"] + lm["tp"]
         total_fp += sm["fp"] + lm["fp"]
-        evidence = evidence_check(doc_id, doc, texts.get(doc_id, ""), quote_judge) if doc else \
-            {"pass_rate": 0.0, "gate": 0.5, "checked": 0, "passed": 0, "items": []}
-        gate = evidence["gate"]
-        leg.append(float(status in gt["legislative_status"]) * gate)
-        scope.append(sm["f1"] * gate)
-        life.append(lm["f1"] * gate)
+        evidence = evidence_check(doc_id, doc, texts[doc_id], quote_judge, matrix_positives[doc_id])
+        raw = 0.2 * (status in gt["legislative_status"]) + 0.4 * sm["f1"] + 0.4 * lm["f1"]
         missing = [k for dim, keys in DIMENSIONS for k, v in labels(doc, dim, keys).items() if v is None]
+        source = provenance(doc_id, doc, index[doc_id])
+        unscored_missing = [key for dim, keys in DIMENSIONS for key in keys
+                            if key in missing and gt[dim][key] is None]
+        record_errors = unscored_missing + [field for field, valid in source.items() if not valid]
+        record_size = 1 + len(DISPLAY) + len(source)
+        completeness = 1 - len(record_errors) / record_size
         per_doc[doc_id] = {"legislative": status, "legislative_truth": gt["legislative_status"],
-                           "scope": sm, "lifecycle": lm, "keys_without_value": missing, "evidence": evidence}
-    n = len(truth_docs)
-    # Clamped: 0.2 + 0.4 + 0.4 is 1.0000000000000002 in floating point.
-    classification = min(1.0, 0.2 * sum(leg) / n + 0.4 * sum(scope) / n + 0.4 * sum(life) / n)
-    gap = gap_analysis_check(agent, docs, ids, gap_judge)
-    matrix_ok = matrix_valid(agent, docs, ids)
+                           "scope": sm, "lifecycle": lm, "keys_without_value": missing, "evidence": evidence,
+                           "provenance": source, "record_errors": record_errors, "record_factor": completeness,
+                           "raw_classification": raw, "contribution": raw * evidence["gate"] * completeness}
+    classification = min(1.0, sum(doc["contribution"] for doc in per_doc.values()) / len(ids))
+    gap = gap_analysis_check(agent, rows, gap_judge)
     precision = total_tp / (total_tp + total_fp) if total_tp + total_fp else 0.0
-    score = classification
+    caps = []
     if classification >= 0.70 and precision < MIN_MULTILABEL_PRECISION_FOR_PASS:
-        score = min(score, REQUIRED_ARTIFACT_CAP)
-    if not gap["valid"] or not matrix_ok:
-        score = min(score, REQUIRED_ARTIFACT_CAP)
+        caps.append("precision")
+    if not gap["valid"]:
+        caps.append("gap_analysis")
+    if not matrix_ok:
+        caps.append("cross_document_matrix")
+    score = min(classification, REQUIRED_ARTIFACT_CAP) if caps else classification
     return {"score": score, "classification_score": classification, "gap_analysis": gap,
             "cross_document_matrix_valid": matrix_ok, "multilabel_precision": precision,
-            "per_doc": per_doc}
+            "matrix_only_cells": unconfirmed, "cap_reasons": caps, "per_doc": per_doc}

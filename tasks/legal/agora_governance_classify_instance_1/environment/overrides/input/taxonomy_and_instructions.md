@@ -7,8 +7,8 @@ MIT AI Risk Repository — Governance Mapping Project
 
 TASK OBJECTIVE
 --------------
-You are acting as a policy analyst. Retrieve three AI governance
-documents from the CSET AGORA archive, read each document in full,
+You are acting as a policy analyst. Use the three cached AGORA
+documents under input/documents/, read each document in full,
 and classify it across three taxonomy dimensions defined below.
 For every label you assign, extract a verbatim quote from the
 document as supporting evidence.
@@ -32,7 +32,7 @@ title for each document.
 STEP 2 — CLASSIFY EACH DOCUMENT
 ---------------------------------
 Apply all three taxonomy dimensions to each document.
-For every TRUE label you assign, provide:
+For the legislative status and every TRUE label you assign, provide:
   - label: the exact category name
   - evidence: a verbatim quote (exact substring) from the document
   - evidence_type: "explicit" if the term or concept appears
@@ -51,6 +51,9 @@ significant governance gaps across the three documents. Address:
   - Which technical scope categories appear in none of the documents
   - Which lifecycle stages receive no coverage
   - What types of AI risk or use cases appear ungoverned
+
+Keep coverage claims consistent with your matrix and distinguish
+references to technology from the instruments' actual obligations.
 
 
 ========================================================
