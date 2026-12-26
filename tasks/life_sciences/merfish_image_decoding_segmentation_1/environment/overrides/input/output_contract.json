@@ -1,5 +1,6 @@
 {
   "output_root": "output/",
+  "analysis": "Derive calls from the supplied fluorescence images and nuclear boundaries from DAPI. Starfish and Cellpose are optional. Use the provided scale factors as intensity divisors for their round/channel tiles and the full 16-component MHD4 codewords with 1-bit error correction.",
   "files": [
     {
       "path": "decoded_transcripts.csv",
@@ -26,7 +27,7 @@
           "dtype": "float"
         }
       ],
-      "notes": "One row per decoded spot that survived threshold filtering. Coordinates are zero-based pixels within the 2048x2048 FOV. is_exact: true for a zero-bit-error codeword match, false for a 1-bit-corrected one (True/False or 1/0)."
+      "notes": "Report all retained calls across the full field using codebook target names and identical selection rules for genes and Blank controls. Coordinates are zero-based pixels (0 <= x, y < 2048 before rounding). Unknown targets and out-of-frame coordinates invalidate consistency and are excluded from measured summaries. is_exact: true for a zero-bit-error codeword match, false for a 1-bit-corrected one (True/False or 1/0). total_magnitude: finite, nonnegative brightness from scaled intensities before unit normalization; sums or means and common rescaling are acceptable if brightness differences are preserved."
     },
     {
       "path": "segmentation.tiff",
@@ -36,7 +37,7 @@
         2048,
         2048
       ],
-      "notes": "Labeled nuclear mask for the DAPI FOV. Background = 0, nuclei = positive integers. Labels must be contiguous."
+      "notes": "Labeled nuclear mask for the DAPI FOV. Background = 0, nuclei = distinct positive integers, not necessarily consecutive. Include each positive label exactly once in the matrix. Excess labeling beyond nuclear boundaries affects assignment credit."
     },
     {
       "path": "cell_by_gene.csv",
@@ -88,9 +89,11 @@
     "applies_to": [
       "per_gene_correlation",
       "real_transcript_count",
-      "spatial_concordance"
+      "spatial_concordance",
+      "matched_coverage",
+      "matched_spot_annotations"
     ],
-    "notes": "Apply the same region to submitted and reference transcripts. The benchmark has no labels outside this region. Keep full-frame decoded outputs, nuclear assignments, matrix and quality metrics. Per-gene correlation, blank rate and spatial concordance earn credit only when the submitted real-gene transcripts in this region number at least a tenth of the reference's."
+    "notes": "Apply the same region to submitted and reference transcripts. The benchmark has no labels outside this region. Keep full-frame outputs; perimeter coverage is assessed for omissions only. Decoding credit requires at least a tenth of the reference interior real-gene count and grows with matched coverage across the interior as well as precision. Blank-rate credit requires at least 0.1% controls; report the observed rate even below this floor. Error flags and brightness are assessed separately from matrix and summary consistency."
   },
   "nuclear_assignment": {
     "coordinates": "Original zero-based pixel coordinates; retain decoded x and y in the CSV.",

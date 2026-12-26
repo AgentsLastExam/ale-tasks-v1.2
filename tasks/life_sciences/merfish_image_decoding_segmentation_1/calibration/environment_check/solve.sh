@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Calibration case: the agent's environment, checked as the agent sees it (offline, no sudo), then
 # the canonical recipe's files put in place (assets/files) only when every check passes, so a
-# failed check scores 0 instead of the expected 1. Prints what it checked.
+# failed check scores 0; task.toml gives the expected score for the archived files.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 echo "user $(id -un), HOME $HOME, nproc $(nproc), OMP_NUM_THREADS ${OMP_NUM_THREADS:-unset}"
