@@ -11,13 +11,14 @@ reference performance's.
 
 from collections import defaultdict
 from bisect import bisect_right
-from dataclasses import replace
 from fractions import Fraction
 from statistics import median
 
+import numpy as np
+
 from .notation import Note, Part, Score
-from .expression import pedal_spans
-from .notation_scoring import TIMING_TOLERANCE_SECONDS, assign_parts, match_notes, paired_tremolos
+from .expression import expressive_notes, pedal_spans
+from .notation_scoring import TIMING_TOLERANCE_SECONDS, match_notes, paired_tremolos
 
 # The longest step between the strikes of a roll performed at another rate than written: an
 # eighth note (in quarter notes), the rate of the slowest written tremolo.
@@ -103,18 +104,111 @@ def playback_score(tracks):
     return Score(parts, [(Fraction(0), 60.0)], "", ""), locations
 
 
-def reference_tremolo_timing(notation, tracks):
-    if not any(note.tremolo for part in notation.parts for note in part.notes):
+def playback_pairs(performance, actual, notation, expected):
+    if not actual or not expected:
         return []
-    performance, _ = playback_score(tracks)
-    routed, _ = assign_parts(performance, notation)
+    programs = np.equal.outer([note.program for note in expected], [note.program for note in actual])
+    durations = np.array([(notation.seconds(note.end) - notation.seconds(note.start)) *
+                          (.25 if 'staccatissimo' in note.articulations else .5 if 'staccato' in note.articulations else 1)
+                          for note in expected])
+    lengths = np.array([float(note.end - note.start) for note in actual])
+    preference = .7 * programs + .3 / (1 + abs(durations[:, None] - lengths) / TIMING_TOLERANCE_SECONDS)
+    return match_notes(performance, actual, notation, expected, preference=preference)
+
+
+def route_events(notation, performance, tracks, locations):
+    """Pool attacks by sounding key. Reserve individual anchors, then route ornament fills."""
+    targets = defaultdict(list)
+    windows = defaultdict(list)
+    tolerance = TIMING_TOLERANCE_SECONDS
+    for part_index, part in enumerate(notation.parts):
+        rolls = set()
+
+        def window(note, start, end, pitches):
+            for pitch in pitches:
+                windows[pitch, note.percussion].append((start, end, note.program, part_index))
+
+        for phases, start, end, _ in tremolo_regions(part):
+            for phase in phases:
+                for note in phase:
+                    rolls.add(id(note))
+                    window(note, notation.seconds(start) - tolerance, notation.seconds(end), [note.pitch])
+        grace_positions = {note.start for note in part.notes if 'grace' in note.articulations}
+        for note in part.notes:
+            if id(note) not in rolls:
+                targets[note.pitch, note.percussion].append((part_index, note))
+            if note.trill_pitch is not None:
+                window(note, notation.seconds(note.start) - tolerance, notation.seconds(note.end), [note.pitch, note.trill_pitch])
+            if note.arpeggio or note.start in grace_positions:
+                members = [other for other in part.notes if other.start == note.start and other.end > other.start]
+                if members:
+                    window(note, *ornament_window(notation, part, members), [note.pitch])
+        slides = {}
+        for mark in part.marks:
+            if mark.kind not in ('glissando', 'slide'):
+                continue
+            key = mark.kind, mark.number
+            if mark.value == 'start':
+                slides[key] = mark
+            elif mark.value == 'stop' and key in slides:
+                first = slides.pop(key)
+                for note in part.notes:
+                    if note.start == first.position and note.staff == first.staff:
+                        window(note, notation.seconds(first.position), notation.seconds(mark.position), range(128))
+
+    controls = [tuple((control.time, control.number, control.value) for control in track.control_changes
+                      if control.number in (7, 11, 64)) for track in tracks]
+
+    def order(note):
+        track, event = locations[id(note)]
+        return note.start, note.end, note.program, tracks[track].notes[event].velocity, controls[track]
+
+    pooled = defaultdict(list)
+    for part in performance.parts:
+        for note in part.notes:
+            pooled[note.pitch, note.percussion].append(note)
+    routed = [[] for part in notation.parts]
+    extras = 0
+    for key, events in sorted(pooled.items()):
+        events.sort(key=order)
+        starts = defaultdict(list)
+        for event in events:
+            starts[event.program].append(float(event.start))
+        fills = [(start, end, program, part_index,
+                  bisect_right(starts[program], end - 1e-9) > bisect_right(starts[program], start - 1e-9))
+                 for start, end, program, part_index in windows[key]]
+        expected = targets[key]
+        pairs = playback_pairs(performance, events, notation, [note for _, note in expected])
+        owners = {actual: expected[source] for actual, source in pairs}
+        last = defaultdict(lambda: float('-inf'))
+        for index, event in enumerate(events):
+            owner, target = owners.get(index, (None, None))
+            if owner is None or target.program != event.program:
+                choices = [(program != event.program, last[part_index], end - start, part_index)
+                           for start, end, program, part_index, played in fills
+                           if start <= float(event.start) < end - 1e-9 and (program == event.program or not played)]
+                if choices and (owner is None or not min(choices)[0]):
+                    owner = min(choices)[-1]
+                if owner is None:
+                    extras += 1
+                    continue
+            routed[owner].append(event)
+            last[owner] = float(event.start)
+    return routed, extras
+
+
+def reference_tremolo_timing(notation, tracks):
+    if not any(tremolo_regions(part) for part in notation.parts):
+        return []
+    performance, locations = playback_score(tracks)
+    routed, _ = route_events(notation, performance, tracks, locations)
     timing = []
-    for part, (_, fragments) in zip(notation.parts, routed, strict=True):
+    for part, fragments in zip(notation.parts, routed, strict=True):
         for phases, beginning, ending, _ in tremolo_regions(part):
             start, end = notation.seconds(beginning), notation.seconds(ending)
             for members in phases:
                 for note in members:
-                    events = [event for _, event in fragments if event.pitch == note.pitch and event.percussion == note.percussion]
+                    events = [event for event in fragments if event.pitch == note.pitch and event.percussion == note.percussion]
                     boundary = end
                     if any(following.start == ending and (following.pitch, following.percussion) == (note.pitch, note.percussion) for following in part.notes):
                         boundary = min((float(event.start) for event in events if abs(float(event.start) - end) <= TIMING_TOLERANCE_SECONDS), key=lambda instant: abs(instant - end), default=end)
@@ -126,13 +220,31 @@ def reference_tremolo_timing(notation, tracks):
     return timing
 
 
+def release_agrees(notation, note, event, sustain, pedals):
+    duration = notation.seconds(note.end) - notation.seconds(note.start)
+    length = event.end - event.start
+    detached = note.articulations & {'staccato', 'staccatissimo', 'tech:spiccato', 'tech:pizzicato'}
+    minimum = .12 if detached else .75 if 'legato' in note.articulations else .65
+    maximum = .8 * duration + .060 if detached else 1.35 * duration + TIMING_TOLERANCE_SECONDS
+    if note.pedals:
+        for start, end in pedals:
+            if start < note.end and note.start < end:
+                span = notation.seconds(end) - notation.seconds(start)
+                maximum = max(maximum, notation.seconds(end) - event.start + .125 + .05 * span)
+    index = bisect_right(sustain, (event.end, 127)) - 1
+    if index >= 0 and sustain[index][1] >= 64:
+        release = next((time for time, value in sustain[index + 1:] if value < 64),
+                       max((notation.seconds(end) for _, end in note.pedals), default=float('inf')))
+        length = max(length, release - event.start)
+    return max(.08 * duration, minimum * duration - .025) <= length <= maximum
+
+
 def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, tremolo_timing=None):
     performance, locations = playback_score(tracks)
-    routing = replace(notation, parts=[replace(part, notes=part.notes + [replace(note, pitch=note.trill_pitch, trill_pitch=None) for note in part.notes if note.trill_pitch is not None]) for part in notation.parts])
-    groups, extra_notes = assign_parts(performance, routing)
+    groups, extra_notes = route_events(notation, performance, tracks, locations)
+    sustain = [sorted((control.time, control.value) for control in track.control_changes if control.number == 64) for track in tracks]
     details = []
-    for part, (_, fragments) in zip(notation.parts, groups, strict=True):
-        actual = [note for _, note in fragments]
+    for part, actual in zip(notation.parts, groups, strict=True):
         regions = tremolo_regions(part)
         tremolo_ids = {id(note) for phases, _, _, _ in regions for members in phases for note in members}
         arpeggios = defaultdict(list)
@@ -157,18 +269,12 @@ def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, 
                 note_matches[id(source_note)] = [locations[id(actual[index])] for index in indices]
 
         ordinary = [note for note in part.notes if id(note) not in tremolo_ids | arpeggio_ids | ornament_ids]
-        remaining = [index for index in range(len(actual)) if index not in consumed]
-        anchors = [(remaining[agent_index], source_index) for agent_index, source_index in match_notes(performance, [actual[index] for index in remaining], notation, ordinary)]
+        anchors = playback_pairs(performance, actual, notation, ordinary)
         consumed.update(agent_index for agent_index, _ in anchors)
-        represented = defaultdict(list)
-        for agent_index, index in anchors:
-            represented[ordinary[index].pitch, ordinary[index].percussion, ordinary[index].program, ordinary[index].start].append(agent_index)
-        covered += sum((note.pitch, note.percussion, note.program, note.start) in represented for note in ordinary)
+        covered += len(anchors)
         correct_programs += sum(actual[agent_index].program == ordinary[source_index].program for agent_index, source_index in anchors)
-        for note in ordinary:
-            indices = represented.get((note.pitch, note.percussion, note.program, note.start), [])
-            if indices:
-                remember(note, indices)
+        for agent_index, source_index in anchors:
+            remember(ordinary[source_index], [agent_index])
         for (position, staff, voice), graces in grace_groups.items():
             principals = [note for note in part.notes if note.start == position and note.staff == staff and note.voice == voice and "grace" not in note.articulations]
             if not principals:
@@ -349,8 +455,7 @@ def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, 
                     correct_programs += sum(actual[index].program == first[0].program for index in selected)
                 else:
                     for note in first + last:
-                        identity = note.pitch, note.percussion, note.program, note.start
-                        if represented.get(identity) and id(note) not in deducted:
+                        if id(note) in local_matches and id(note) not in deducted:
                             covered -= 1
                             deducted.add(id(note))
                         if note_matches is not None:
@@ -369,7 +474,7 @@ def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, 
                     event = tracks[track_index].notes[event_index]
                     if event.end >= end - TIMING_TOLERANCE_SECONDS:
                         continue
-                    controls = sorted((control.time, control.value) for control in tracks[track_index].control_changes if control.number == 64)
+                    controls = sustain[track_index]
                     times = [instant for instant, _ in controls]
                     midpoint = (start + end) / 2
                     for instant in (min(start + TIMING_TOLERANCE_SECONDS, midpoint), midpoint, max(end - TIMING_TOLERANCE_SECONDS, midpoint)):
@@ -379,8 +484,20 @@ def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, 
             if not valid:
                 covered -= 1
                 missing_pedal += 1
+                deducted.add(id(note))
                 if note_matches is not None:
                     note_matches.pop(id(note), None)
+        expressive = expressive_notes(part, ordinary)
+        release_errors = checked = 0
+        for agent_index, source_index in anchors:
+            note = expressive[source_index]
+            if note.percussion or 'glissando:start' in note.articulations or id(ordinary[source_index]) in deducted:
+                continue
+            track, event = locations[id(actual[agent_index])]
+            checked += 1
+            if not release_agrees(notation, note, tracks[track].notes[event], sustain[track], pedals):
+                release_errors += 1
+        covered -= release_errors
         details.append({
             "part": part.name,
             "notation_notes": len(part.notes),
@@ -389,6 +506,8 @@ def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, 
             "explained_midi_notes": len(consumed),
             "correct_program_notes": correct_programs,
             "missing_pedal_notes": missing_pedal,
+            "release_errors": release_errors,
+            "releases_checked": checked,
         })
     expected = sum(entry["notation_notes"] for entry in details)
     observed = sum(entry["midi_notes"] for entry in details) + extra_notes
@@ -398,5 +517,7 @@ def compare_playback(notation, tracks, *, note_matches=None, trill_timing=None, 
         "midi_precision": explained / observed if observed else 0.0,
         "program_accuracy": sum(entry["correct_program_notes"] for entry in details) / explained if explained else 0.0,
         "unassigned_midi_notes": extra_notes,
+        "release_errors": sum(entry["release_errors"] for entry in details),
+        "releases_checked": sum(entry["releases_checked"] for entry in details),
         "parts": details,
     }
