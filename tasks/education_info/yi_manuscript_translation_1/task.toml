@@ -1,6 +1,6 @@
 # Agents' Last Exam v1.1 education_info/yi_manuscript_translation_1, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd. The agent learns from the bundled 2011 article which
-# Sanxingdui pottery sign (the catalogue's second, in the article's own figure, now bundled) is a
+# Sanxingdui pottery sign (the catalogue's second, in the figure attributed to the article) is a
 # glyph of a Yi character-collection entry, matches it against the entry's 54 glyphs, boxes it and
 # reports. A separate verifier scores the box, the structured answer and the report
 # (tests/score_outputs.py).
@@ -25,20 +25,20 @@ conversion_notes = [
   "Converted to Orbit Task format 0.2 in a Linux desktop container: v1.1's input in environment/assets, the rewritten brief, index and source 01 and the added catalogue figure in environment/overrides, the scorer in tests/, the reference solution in solution/ and calibration cases under calibration/.",
   "Platform: v1.1's Windows VM becomes an Ubuntu 22.04 desktop container, as nothing in the Task is Windows-specific; the task directory is /media/user/data/agenthle/education_info/yi_manuscript_translation_1/base.",
   "Evidence: v1.1's answer (line 1, glyph 3, meaning two) rested on one sentence of source 01 that the visible copy dropped, and nothing visible pointed to glyph 3; the visible evidence pointed to glyph 1, the standard Yi syllable NYI, read like the gloss. The expert confirmed the answer, and the evidence it rests on is now bundled.",
-  "Input: added reference_materials/08_阿余铁日_大公报2011配图_三星堆遗址出土陶器刻划符号图录.jpg, the seven-sign figure of Ayu Tieri's Ta Kung Pao column of 2011-10-03 (《用古彝文破解三星堆》, 上古映像 no. 5), 500x118 JPEG, SHA-256 899f7f8f45c411d8d248356d31d954c5f79fb64b711c6c1126284e819e9cc6b3, as reposted with the article's text in Douban group topic 41285209 (2013-07-12, image p4882754); the newspaper's page and the Zhihu, NetEase and 360doc reposts were unreachable. Its second sign, a chevron, matches glyph 3 of line 1 and none of the other 53 glyphs, mirrored or inverted.",
-  "Input: the figure is the article's copyrighted illustration, used without a licence, as v1.1 already used the article's other figure, inscription.png.",
+  "Input: added reference_materials/08_阿余铁日_大公报2011配图_三星堆遗址出土陶器刻划符号图录.jpg, the seven-sign figure attributed to Ayu Tieri's Ta Kung Pao column of 2011-10-03 (《用古彝文破解三星堆》, 上古映像 no. 5), 500x118 JPEG, SHA-256 899f7f8f45c411d8d248356d31d954c5f79fb64b711c6c1126284e819e9cc6b3, as reposted with the article's text in Douban group topic 41285209 (2013-07-12, image p4882754); the newspaper's page and the Zhihu, NetEase and 360doc reposts were unreachable. Its second sign, a chevron, matches glyph 3 of line 1 and none of the other 53 glyphs, mirrored or inverted.",
+  "Provenance: the import records use of the illustration without a licence. The original caption and permission to redistribute the images remain unverified. The brief and instruction identify the adapted passage and limit the inference to the bundled author's interpretation.",
   "Input: the only located repost captions the figure 上古文化艺术馆玉器上的文字; the article's text and Xinhua's account of the seven pottery signs (天地阴阳, 两个, ...) place it as the pottery-sign catalogue, and 00 and 01 say so only in notes marked 编者注 as the editor's judgement from 01's text, not as the original caption.",
   "Risk: the article's sentence giving the answer (第一行第三个字是三星堆遗址出土陶器刻划符号图录的第二个字) is public, so a model may recall it; the blocked network stops lookup, not recall.",
   "Input: source 01 restores the article's sentences around both figures (the first catalogue sign read ge, the entry's glyphs, 'one of them is the catalogue's second sign', meaning 二 or 两, the other five signs) without v1.1's line-and-position clause, and marks where each figure stood in editor's notes; the index 00 lists 08 and says what 01's 上图 and 以上字例 and 02's missing 上表 refer to, and no longer steers toward glyph positions. Sources 02 to 07 are v1.1's.",
   "Input: inscription.png is JPEG data and is renamed inscription.jpg, bytes unchanged; v1.1's software/ (a Windows launcher for the default image program) is left out.",
   "Brief and instruction: the image is an entry of 《滇川黔桂彝文字集》 whose gloss is the entry's reading, not a pointer to one glyph (v1.1 said the gloss marks one character and told agents to count positions); the task is the glyph the bundled sources tie to a Sanxingdui pottery sign, and which sign (the catalogue's second) the agent reads in source 01, as in the article. Lines count from the top and positions from the left; the brief notes mirrored and inverted forms (source 02).",
   "Deliverables: bounding_box.json adds integer line and position and a meaning; the report keeps v1.1's seven sections, must state the position as line L, position P, name the sources it rests on by file name or number, transcribe the gloss in IPA and classify the script (v1.1 scored the classification without asking for it); UTF-8 with or without a BOM and UTF-16 with a BOM are read, and headers may carry Markdown, numbering or a colon.",
-  "Scorer: 0.5 box + 0.5 report as in v1.1. The box must cover at least 90% of the target's ink box (182,90,214,131) and stay inside (173,0,226,150), the largest rectangle holding no other glyph's ink, both at grey level < 150 (nothing lies above the glyph); v1.1 only required containment in (180,80,270,180), which a 1x1 box, blank paper, glyph 4 or row 2 passed and a 1-2 px margin failed.",
-  "Scorer: the report half needs line 1, position 3 and meaning 二/两 in bounding_box.json and the same position and meaning in the report (v1.1 credited rejected, negated or hedged position words and refused 'row 1 ... glyph 3' or '第1行第3个'); then a quarter each for that, for citing source 01 and the catalogue file 08, for the gloss as ȵi33 and for a script classification anywhere. v1.1's always-true 'supported translation' quarter becomes the identification's quarter.",
+  "Scorer: 0.5 box + 0.5 report. Inclusive in-image coordinates must capture at least 90% of actual target ink and no neighbouring ink (Pillow L < 150). The isolated verifier holds 344 target pixel positions and four boundary witnesses derived from inscription.jpg, SHA-256 65abdb0760786584072b182e1229001bddcf84b429dd3a19a5f366fe5cb74d9d. Blank margins are allowed.",
+  "Scorer: the report half requires affirmative position and meaning consistent with the correct structured answer. Four equal items: identification, cited evidence including the numbered sign and a shape comparison, IPA, and both tradition and script type. These deterministic English/Chinese checks do not establish historical truth or fully interpret unrestricted prose.",
   "Scorer: the meaning may carry a gloss ('二（数词，two）', '二 (numeral two)', '两个', 'the number two'), but every alternative must be two ('二或祖先' and 'two or ancestor' fail); v1.1 had no meaning field and only looked for an accepted term in the TRANSLATION section.",
-  "Scorer: citing 08 needs the file (its number or file name), not a passing mention of the catalogue; only 08's file-name stem 大公报2011配图 is set aside before looking for 01, so '08_….jpg，01_….txt' written without a space cites both; v1.1 accepted any of 01_, 02_, 03_, the author, the paper or Xinhua.",
+  "Scorer: the source item needs 01 and 08 by title, filename or number (including unpadded references and lists), plus the comparison. The newspaper name inside the figure filename does not cite the text. Diagnostics distinguish sources named from comparison evidence, and tradition from type.",
   "Scorer: the gloss counts as ȵi33 after folding ɲ to ȵ, dropping diacritics on the nasal, reading a lone Chao letter as a level tone ([ɲi˧] is 33) and folding superscripts and tone letters to digits; v1.1 accepted only ȵi³³ written exactly or its reference report's misreading ṇɔi³³ / noi33.",
-  "Scorer: a section with fewer than 12 content units (letters and digits 1, CJK ideographs 2) counts as missing, so a keyword stub is a gate failure (v1.1: 1.0); valid JSON that is not an object scores 0 (v1.1 crashed).",
+  "Scorer: absent, empty, keyword-only or explicitly unfinished sections fail the overall gate; short complete translations are allowed. Invalid JSON or missing, non-integer or unordered box coordinates also fail the gate. Missing identification fields lose only report credit.",
   "Environment: one Python 3.12 with the standard packages plus Pillow 12.2.0 (v1.1's), OpenCV 4.13.0.92 and scikit-image 0.26.0 (missing in 4 and 1 v1.1 runs); GIMP 2.10.30 and the base's Image Viewer, the default for JPEG; Noto Sans Yi in place of Microsoft Yi Baiti, so the local rendering of NYI (U+A44C) that resembles glyph 1 stays available; Noto CJK for the Chinese sources.",
   "Limits: no network, no administrator rights, agent time limit 18000 s, as v1.1's runs had; v1.1's encrypted reference archive is not in the image, and Astra runs' infeasible.txt prompt suffix is gone.",
   "Verification runs in a separate verifier over the two output files; v1.1 decrypted its reference inside the agent's VM.",
@@ -210,7 +210,7 @@ expect = { reward = 1 }
 name = "valid_cite_08_first_chinese"
 expect = { reward = 1 }
 
-# positive: Every section one short real sentence (at least 12 content units) (v1.1: 0.88)
+# positive: Every section one short real sentence (v1.1: 0.88)
 [[calibration]]
 name = "valid_terse_report"
 expect = { reward = 1 }
@@ -365,7 +365,7 @@ expect = { reward = 0.5 }
 name = "line_position_strings"
 expect = { reward = 0.5 }
 
-# positive: gpt-6-astra's final run (e433326a, 2026-11-20, accepted at 1.0): line 1 position 3 traced through source 01 and the catalogue, box (179,87,217,136), full report
+# positive: gpt-6-astra's final run (e433326a, 2026-11-20, accepted at 1.0): line 1 position 3 traced through source 01 and the catalogue, box (179,88,217,136), full report
 [[calibration]]
 name = "run_astra_r2"
 expect = { reward = 1 }
