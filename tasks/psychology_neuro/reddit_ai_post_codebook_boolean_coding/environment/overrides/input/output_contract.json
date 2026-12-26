@@ -1,0 +1,15 @@
+{
+  "expected_nonempty_posts": 95,
+  "required_output_filename": "ai_addiction_annotations_output.xlsx",
+  "scored_sheet_index": 0,
+  "scored_rows": [2, 96],
+  "scored_columns_excel": ["F", "AR"],
+  "scored_columns_count": 39,
+  "notes": [
+    "Keep the first worksheet's rows, A:E values and A1:AR1 headers in place. Header spacing may be normalized.",
+    "Use boolean codes in F:AR. Blanks mean false. See task_prompt.md for accepted text and formula representations.",
+    "Choose exactly one of F, G, H. Skip the remaining codes for G or H. For F, each positive child in J:T, V:Z, AB:AH or AJ:AL requires I, U, AA or AI, respectively.",
+    "Choose the single best-fitting purpose AN, AQ or AR; none if inapplicable. AO and AP require AN. AM is an optional section flag, not a purpose.",
+    "The scored_rows and scored_columns fields describe the required grid, not the agreement denominator. All 95 rows are checked for validity and consistency. Agreement excludes unreliable labels and rows, parent flags and AM. See task_prompt.md for assessment details."
+  ]
+}
