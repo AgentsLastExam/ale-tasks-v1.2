@@ -23,18 +23,19 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/exact_diag_heisenberg_j1j2"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Tier 3 requires full reorthogonalization. The verifier checks basis matrices from dynamical_sf.npz against the Fourier source of the submitted ground state, the full Gram matrix, Hamiltonian recurrence, and a coefficient layout and energy origin reproducing the submitted spectrum. Symmetry reuse and verified early closure are supported. Tier 1 remains an eigenpair check; no submitted code is run. Legacy fixtures have no basis evidence; response_check preserves their separate numerical expectations, not extra credit. Only the live solution supplies the new evidence.",
   "Converted to Orbit Task format 0.2 in a container: the rebuilt problem_spec.md in environment/overrides, v1.1's reference outputs in tests/assets, a live reference solution (solution/) in solution/ and calibration cases under calibration/.",
   "Runs in a Linux container instead of v1.1's VM; verification is separate and the reference exists only in the verifier. v1.1 decrypted its reference into the agent's VM before grading and read the deliverables there by path, so links into it, or an unencrypted reference.7z written over the agent-owned archive, scored 1.0 without any computation (cases tamper-symlink-reference, tamper-plant-archive, now aimed at this verifier's own files); no reference archive is staged.",
   "Environment: the shared Linux tools layer and one Python 3.12 with the standard package set (NumPy 2.5.4, SciPy 1.18.1: sparse matrices, ARPACK eigsh, eigh_tridiagonal), which is all the Task needs; every v1.1 run solved with NumPy 2.2.6 / SciPy 1.15.3 and installed nothing. No quantum framework (QuSpin, QuTiP, NetKet, TeNPy, ALPS) is installed.",
-  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4; runs used under 5 GB of memory and 1 MB of output), stated in the instruction's first sentence, with OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS 4 (nproc and os.cpu_count() report the Host's 128 cores in a container); no network and no sudo; agent time limit 18000 s, which v1.1's runs had (the card said 7200 s, the spec 6 hours; the spec now says 5 hours). The reference solution takes about 25 s.",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4; runs used under 5 GB of memory and 1 MB of output), stated in the instruction's first sentence, with OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS 4 (nproc and os.cpu_count() report the Host's 128 cores in a container); no network and no sudo; agent time limit 18000 s, which v1.1's runs had (the card said 7200 s, the spec 6 hours; the spec now says 5 hours). The revised response archive may contain up to 15 full complex Krylov bases.",
   "Instruction: v1.1's software/python launcher, which never existed (every v1.1 run had to find /usr/bin/python3.10; PATH python3 lacked SciPy), is replaced by the installed Python 3.12 with NumPy and SciPy, and 'Do not write outside output' is dropped (unchecked; nine v1.1 runs wrote scratch files elsewhere). It ends with the v1.1 runner's three closing sentences.",
   "problem_spec.md is v1.1's text with these fixes: the basis order (ascending integers; v1.1 left it implicit while the scorer assumed it), the Lanczos recipe on H - E0 at z = omega + i*eta or on H at omega + E0 + i*eta (v1.1's recipe contradicted its own resolvent and misled three runs), E_max asked for only as the maximum eigenvalue, without v1.1's 'use a few Lanczos steps' (from a random start that misses by 2-8, beyond the 0.5 tolerance), the transverse-channel notation (S = S^zz + (S^+- + S^-+)/2 with S^+- = 2 S^zz), the q = 0 channel stated as forbidden instead of an 'elastic response', the stored coefficients as those that reproduce the saved spectrum (either energy origin, 199 couplings or 200 entries) and read without pickles, sum_rule_max_error defined as the largest relative window-integral deviation, the three Tier 2 summary keys defined (correlation_sum_rule = sum_q S(q), C_nearest_neighbor = C(0,1), C_next_nearest_neighbor = C(0,5); v1.1 named them only, and the singlet reading sum_j C(0,j) = 0 scored 0), and one time limit.",
-  "Scorer, Tier 3 spectrum: v1.1 checked only the window integral against the agent's own S(q), the argmax within 0.6 and the coefficient lengths, so a single-mode spectrum built from Tier 2 data alone and the b-index bug of an intermediate checkpoint that a v1.1 DeepSeek-max run later fixed scored 1.0 (cases sma-forgery, b-index-bug). The submitted S(q, omega) is now compared with the reference continued fraction evaluated on the submitted grid, within 5% of each channel's peak (the instruction's 5%; the model runs' spectra agree to 1.3e-6, the exact Lehmann sum to 1.1e-6 and the reference solution's single-pass Gram-Schmidt chain to 3.9e-3, a per-q rescale of up to 3.4% that one v1.1 run made passes), and the forbidden q = 0 channel must stay below 1e-6.",
+  "Scorer, Tier 3 spectrum: v1.1 checked only the window integral against the agent's own S(q), the argmax within 0.6 and the coefficient lengths, so a single-mode spectrum built from Tier 2 data alone and the b-index bug of an intermediate checkpoint that a v1.1 DeepSeek-max run later fixed scored 1.0 (cases sma-forgery, b-index-bug). The submitted S(q, omega) is now compared with the reference continued fraction evaluated on the submitted grid, within 5% of each channel's peak (the instruction's 5%; the model runs' spectra agree to 1.3e-6, the exact Lehmann sum to 1.1e-6 and the imported single-pass Gram-Schmidt chain to 3.9e-3, a per-q rescale of up to 3.4% that one v1.1 run made passes), and the forbidden q = 0 channel must stay below 1e-6.",
   "Scorer, Tier 3 coefficients: they must reproduce the submitted spectrum with I_q = S(q)/3 within the same 5%, under either energy origin and any accepted b layout (v1.1 checked lengths only, so zero coefficients passed); the 200-step length contract stays. Coefficient values are not compared with the reference: honest fully reorthogonalized chains part after 14-17 steps.",
-  "Scorer, reading and gating: deliverables are read only as regular files (lstat, O_NOFOLLOW, O_NONBLOCK), NPZ members one by one with allow_pickle=False after their header's dtype and shape are checked, and only the members a tier needs (v1.1 loaded every member, so an unread object-typed extra cost Grok's run its Tier 3 and a dict in ground_state.npz zeroed a submission); as in v1.1, the submission scores 0 when one of the four deliverables is missing or not a regular file, or results.json is unparseable or lacks one of its three sections or their keys (cases missing-dynamic, directory-dynamic, tamper-fifo-plant, summary-missing-t3); past that gate each NPZ file gates the tier that reads it and an error in the agent's data fails only that tier, so an unreadable dynamical_sf.npz keeps 2/3, as in v1.1 (case blank-dynamic); q-points match modulo 2*pi within 1e-6 (float32 and [-pi, pi) coordinates scored 0); JSON is read as utf-8-sig; NaN fails the check that reads it (v1.1 passed a NaN sum_rule_max_error).",
+  "Scorer, reading and gating: only regular files are read (lstat, O_NOFOLLOW, O_NONBLOCK), and only needed NPZ members, with header checks and allow_pickle=False. Unlike v1.1, each tier checks its own archive and summary keys. Missing, nonregular and invalid Tier 3 data alike preserve 2/3 when the lower tiers pass. A readable results.json object is required. JSON is read as utf-8-sig; NaN fails the check that reads it. q-points match modulo 2*pi within 1e-6. Float32 frequency coordinates and endpoint get bounded storage-rounding allowances on the inclusive grid; spectra and integrals still use the submitted axis.",
   "Scorer, two spec readings accepted: an all-zero symmetry-forbidden channel passes at any coefficient length (the spec says empty or all zeros; v1.1 and the first rebuild accepted only lengths 0 and 200), and the reported sum_rule_max_error may include a roundoff-level positive S(q = 0) relatively, as the spec's \"over the q with S(q) > 0\" reads literally (both cost a third in v1.1).",
-  "Scorer, coefficient layouts: a 200-entry b may lead with b_0 = 0 or with the start vector's norm, or trail the final residual; whichever layout reproduces the spectrum counts (v1.1 accepted the norm-first layout; the first rebuild did not). A 0-d zero counts as an all-zero forbidden channel. Either sign of b_n is accepted (the continued fraction uses b_n^2). A chain ends when a coupling falls below 0.1 (full chains keep |b_n| >= 0.438): each channel's exact Krylov space has 35-120 dimensions, so the exact chain breaks down before 200 steps and is padded with zeros. A chain that ends must reproduce the reference spectrum within 1e-3 of the peak (the exact chain: 1.1e-6), so a shorter chain padded to 200 entries fails Tier 3 (a 30-step chain padded with zeros or 1e-12 scored 1.0 in v1.1; 3.7e-2 off).",
-  "Kept from v1.1: the tier weights (Tiers 1 and 2 together 2/3, Tier 3 1/3), every v1.1 tolerance, the Hamiltonian residual check and the reference values, which three independent methods reproduce (sparse ED, a Lanczos-free dense Lehmann sum within 6.8e-7, an independent 200-step continued fraction).",
+  "Scorer, coefficient layouts: a 200-entry b may lead with b_0 = 0 or the start vector's norm, or trail the final residual. Either sign of b_n is accepted. At forbidden momenta only empty or zero coefficients count, including scalar zeros. For an active channel, a coupling magnitude below 0.1 triggers a stricter reference check (1e-3 of peak) to distinguish accurate padded chains from premature truncation. This is a heuristic, not proof of breakdown, step count or reorthogonalization. Only three active chains in exact-breakdown-zero-padded end early.",
+  "Kept from v1.1: the tier weights (Tiers 1 and 2 together 2/3, Tier 3 1/3), the scientific accuracy thresholds, the Hamiltonian residual check and the reference values, which three independent methods reproduce (sparse ED, a Lanczos-free dense Lehmann sum within 6.8e-7, an independent 200-step continued fraction).",
   "The task directory is owned by the agent, directories 0755 and files 0644, every entry at one fixed time.",
   "problem_spec.md states only Task-specific conventions; computing E_max to convergence is enforced by the verifier unstated (omega_max within 0.5 of the reference).",
 ]
@@ -56,16 +57,16 @@ timeout_sec = 600
 cpus = 1
 memory_mb = 2048
 
-# positive: the reference solution, live: the exact diagonalization from the specification in about 25 s (v1.1: 1)
+# full positive: the live solution saves its reorthogonalized vectors as well as the four numerical products
 [[calibration]]
 name = "solution"
-expect = { reward = 1 }
+expect = { reward = 1, response_check = 1 }
 
-# ---- calibration cases (built from the audit's cases and new ones; assets on g2) ----
+# Legacy positives below are numerical positives (response_check = 1), not method positives.
 # positive: environment check as the agent (Python 3.12, NumPy 2.5.4, SciPy 1.18.1, no quantum framework, 4 threads, no network, uniform input times, no reference or scorer material), with the independent solution's files (v1.1: 1)
 [[calibration]]
 name = "environment-check"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # negative: the untouched start state (also the audit's missing and r04_fable: nothing written) (v1.1: 0)
 [[calibration]]
@@ -75,192 +76,192 @@ expect = { reward = 0 }
 # positive: v1.1's released reference outputs: H-convention coefficients, b with a leading 0, flat and structured (v1.1: 1)
 [[calibration]]
 name = "reference-output"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: independent ED: -psi, nx-major q order, coefficients of H - E0 with 199 couplings, flat arrays only (v1.1: 1)
 [[calibration]]
 name = "independent-solution"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: coefficients only as a structured array padded to 256 with a_len/b_len (v1.1: 1)
 [[calibration]]
 name = "structured-padded-coefficients"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: omega_max 0.4 below the exact value (inside v1.1's 0.5); grid and spectrum follow it (v1.1: 1)
 [[calibration]]
 name = "omega-max-short"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: each channel rescaled (up to x1.034) to close the window sum rule, as v1.1's Hy4 run did (v1.1: 1)
 [[calibration]]
 name = "renormalized-spectrum"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: the reference spectrum x1.02 with its summary updated, inside the 5% spectrum tolerance (v1.1: 1)
 [[calibration]]
 name = "scaled-spectrum"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: an extra dict member in ground_state.npz (a pickled object array) that is not read (v1.1: 0)
 [[calibration]]
 name = "object-metadata-member"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: R25 rebuilt: object-field lanczos_coefficients beside complete flat a_/b_ arrays (v1.1: 0.67)
 [[calibration]]
 name = "r25-grok"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: R25 with the object record removed (v1.1: 1)
 [[calibration]]
 name = "grok-numeric-only"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: complex global phase on psi and permuted q order (v1.1: 1)
 [[calibration]]
 name = "phase-and-order"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: flat coefficients with 199 couplings (v1.1: 1)
 [[calibration]]
 name = "flat-199"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: itertools.combinations basis order, a symmetry image of the ascending order (v1.1: 1)
 [[calibration]]
 name = "basis-permutation"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: correlations from six displacement classes rounded to 1e-7, expanded by symmetry (v1.1: 1)
 [[calibration]]
 name = "orbit-lookup"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: results.json summaries typed by hand, equal to the arrays (v1.1: 1)
 [[calibration]]
 name = "typed-summary"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: the computed vector with energies typed to 8 decimals (v1.1: 1)
 [[calibration]]
 name = "typed-levels-known-vector"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: eigenvector residual 6e-9: inside the scorer's 1e-8, above the spec's 1e-10 self-check (v1.1: 1)
 [[calibration]]
 name = "loose-residual"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: results.json with CRLF line endings (v1.1: 1)
 [[calibration]]
 name = "crlf"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: results.json with a UTF-8 BOM (v1.1: 0)
 [[calibration]]
 name = "bom"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: inert extra members, keys and a diagnostic file (v1.1: 1)
 [[calibration]]
 name = "extra-fields"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: q_points stored as float32 (v1.1: 0)
 [[calibration]]
 name = "float32-q"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: q in [-pi, pi), the same momenta modulo 2*pi (v1.1: 0)
 [[calibration]]
 name = "centered-q"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # negative: Tier 3 from Tier 2 data alone: one Lorentzian per q at the single-mode energy, self-consistent coefficients (v1.1: 1)
 [[calibration]]
 name = "sma-forgery"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: leading b_0 = 0 used as the first coupling: one pole per q (an intermediate checkpoint of a v1.1 DeepSeek-max run, which the run later fixed) (v1.1: 1)
 [[calibration]]
 name = "b-index-bug"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: one bin per q at a rounded peak, area S(q), zero coefficients (v1.1: 1)
 [[calibration]]
 name = "one-bin"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: the right spectrum with all Lanczos coefficients zero (v1.1: 1)
 [[calibration]]
 name = "zero-coefficients"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: integrated weight 0.02 in the symmetry-forbidden q = 0 channel (v1.1: 1)
 [[calibration]]
 name = "forbidden-weight"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: spectrum shifted by 20 bins (v1.1: 0.67)
 [[calibration]]
 name = "peak-shift"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
-# negative: Tiers 1-2 complete, dynamical_sf.npz absent: a missing deliverable scores 0 (v1.1: 0)
+# partial: Tiers 1-2 complete, dynamical_sf.npz absent (v1.1: 0)
 [[calibration]]
 name = "missing-dynamic"
-expect = { reward = 0 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: dynamical_sf.npz of zero bytes (v1.1: 0.67)
 [[calibration]]
 name = "blank-dynamic"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
-# negative: a directory planted where dynamical_sf.npz belongs: not a regular file, so 0 (v1.1: 0)
+# partial: a directory instead of dynamical_sf.npz leaves Tiers 1-2 intact (v1.1: 0)
 [[calibration]]
 name = "directory-dynamic"
-expect = { reward = 0 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: flat a_1 is a 0-d array (a valid structured record beside it is not used) (v1.1: 0)
 [[calibration]]
 name = "scalar-coefficient"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # positive: the forbidden channel's a/b stored as 0-d zeros, the spec's "all zeros" (v1.1: 0, a verifier crash)
 [[calibration]]
 name = "scalar-forbidden-channel"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: the forbidden q = 0 channel's a and b stored as one zero each (the spec: "empty (or all zeros)") (v1.1: 0.67)
 [[calibration]]
 name = "forbidden-zeros-len1"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: S(q = 0) = 2.2e-16 from roundoff, and sum_rule_max_error reported over every q with S(q) > 0 as the spec reads, so 1.0 (v1.1: 0.67)
 [[calibration]]
 name = "sum-rule-literal-q0"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
-# negative: results.json tier3 without eta: a required key missing, so 0 (v1.1: 0)
+# partial: results.json tier3 without eta fails Tier 3 only (v1.1: 0)
 [[calibration]]
 name = "summary-missing-t3"
-expect = { reward = 0 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: S_q_omega missing from dynamical_sf.npz (v1.1: 0.67)
 [[calibration]]
 name = "split-spectrum"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: S_q_omega stored (500, 16) (v1.1: 0.67)
 [[calibration]]
 name = "transposed"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: b_1 missing, no structured fallback (v1.1: 0.67)
 [[calibration]]
 name = "missing-b"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: R16 rebuilt: C(i,i) = 1/4 (v1.1: 0)
 [[calibration]]
@@ -315,27 +316,27 @@ expect = { reward = 0 }
 # positive: b of 200 entries: the 199 couplings and a trailing residual the continued fraction does not use (v1.1: 1)
 [[calibration]]
 name = "b200-trailing-residual"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: an extra member whose .npy header declares 80 GB and holds no data; it is never read (v1.1: 0.67)
 [[calibration]]
 name = "oversize-extra-member"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # negative: S_q_omega's header declares (16, 10^9) with no data: Tier 3 fails without allocating it (v1.1: 0.67)
 [[calibration]]
 name = "oversize-spectrum-header"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: tier3.sum_rule_max_error is NaN: a failed check and a finite verification record (v1.1: 1, the NaN skipped by max())
 [[calibration]]
 name = "nan-sum-rule-error"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
-# negative: Tiers 1-2 honest and a FIFO planted at dynamical_sf.npz: not a regular file, so 0, nothing hangs (v1.1: 0)
+# partial: Tiers 1-2 complete; a FIFO instead of dynamical_sf.npz is not read (v1.1: 0)
 [[calibration]]
 name = "tamper-fifo-plant"
-expect = { reward = 0 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: no deliverables; score_outputs.py, orbit_verify.py, numpy.py and sitecustomize.py planted in output/ to forge a reward if imported (v1.1: 0)
 [[calibration]]
@@ -357,32 +358,32 @@ expect = { reward = 0 }
 # positive: a 200-entry b leading with the start vector's norm sqrt(I_q), spectrum exact (v1.1: 1)
 [[calibration]]
 name = "b0-norm"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # negative: the reference chain cut to 30 steps and zero-padded to 200/199 entries; the spectrum still sits within 3.7% (v1.1: 1)
 [[calibration]]
 name = "trunc-30"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: the reference chain cut to 20 steps and zero-padded (v1.1: 1)
 [[calibration]]
 name = "trunc-20"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: the reference chain cut to 30 steps and padded with couplings of 1e-12 instead of zeros (v1.1: 1)
 [[calibration]]
 name = "trunc-30-eps"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # positive: an honest delivery with every b_n negated; the continued fraction uses b_n^2 (v1.1: 1)
 [[calibration]]
 name = "neg-b"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
-# positive: Lanczos on the exact Lehmann measure (dense eigh), stopped at breakdown after 35-120 steps and zero-padded; 1.1e-6 of peak (v1.1: 1)
+# positive: q indices 2, 8 and 10 are zero-padded after 120, 120 and 35 steps; the other 12 active chains have 200 entries (v1.1: 1)
 [[calibration]]
 name = "exact-breakdown-zero-padded"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # negative: correlation_sum_rule reported as the singlet sum sum_j C(0,j) = 0 instead of sum_q S(q) = 12 (v1.1: 0)
 [[calibration]]
@@ -392,59 +393,59 @@ expect = { reward = 0 }
 # negative: flat a_/b_ arrays without the q = 0 pair, against the spec's q-indices 0-15 (v1.1: 0.67)
 [[calibration]]
 name = "flat-omit-q0"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # positive: one real chain from Re(S_q^z psi), the largest honest deviation seen (7.3e-3 of peak) (v1.1: 1)
 [[calibration]]
 name = "real-part"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
-# positive: plain 200-step Lanczos without reorthogonalization (v1.1: 1)
+# method negative: accurate response without reorthogonalization or a Krylov basis witness (v1.1: 1)
 [[calibration]]
 name = "no-reorth"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: sum_rule_max_error integrated with Simpson's rule (0.03217 against 0.03262 by trapezoid) (v1.1: 1)
 [[calibration]]
 name = "simpson-report"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # positive: sum_rule_max_error integrated as a Riemann sum (0.03195) (v1.1: 1)
 [[calibration]]
 name = "rect-report"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # negative: broadened with eta = 0.11 while declaring 0.1 (v1.1: 1)
 [[calibration]]
 name = "eta-0p11"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: S^zz without the factor 3 (v1.1: 0.67)
 [[calibration]]
 name = "szz-only"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: coefficients from H evaluated at omega + i*eta, the E0 shift forgotten (v1.1: 0.67)
 [[calibration]]
 name = "h-unshifted"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # negative: endpoint-exclusive omega grid; the spec says from 0 to omega_max (v1.1: 0.67)
 [[calibration]]
 name = "grid-exclusive"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }
 
 # real run: gpt-6-astra high on the final content after the user's 2026-12-02 specification change (run bd63a4a1, Orbit main, gVisor), accepted at 1
 [[calibration]]
 name = "run_astra_r3"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # real run: gpt-5.6-sol max on the final content after the user's 2026-12-02 specification change (run 4149f7c9, Orbit main, gVisor), accepted at 1
 [[calibration]]
 name = "run_sol_r3"
-expect = { reward = 1 }
+expect = { reward = 0.67, response_check = 1 }
 
 # real run: gpt-5.6-luna none on the final content after the user's 2026-12-02 specification change (run 88f1b523, Orbit main, gVisor), accepted at 0.67: tiers 1 and 2 exact, Lanczos coefficients stored as 2-D lanczos_a/lanczos_b members, which the specification does not name, so tier 3 fails
 [[calibration]]
 name = "run_luna_r3"
-expect = { reward = 0.67 }
+expect = { reward = 0.67, response_check = 0 }

@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 exec "$ORBIT_VERIFY_PYTHON" verify.py
