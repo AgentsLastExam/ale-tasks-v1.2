@@ -15,6 +15,8 @@ why (the Task's conversion notes carry the same list):
   loop and discard every row already matched.
 
 A record whose every cell is empty (a spreadsheet's trailing `,,` line) is skipped.
+Extra fields in any other record invalidate the table. Counts of readable and distinct
+structures for Table 2 IDs are diagnostics only, using the same keys as the comparison.
 
 Blank or duplicate IDs, a missing file, an unparsable file and wrong columns remain whole-file
 failures, as in v1.1. A failure inside this scorer that is not the submission's fault raises, so
@@ -107,20 +109,22 @@ def read_table(raw: bytes) -> tuple[dict[str, dict[str, str]], str | None]:
     except UnicodeDecodeError as exc:
         return {}, f"the file is not UTF-8, UTF-16 or UTF-32 text: {exc}"
     try:
-        reader = csv.DictReader(io.StringIO(body, newline=""))
-        names = [text(name) for name in (reader.fieldnames or [])]
+        reader = csv.reader(io.StringIO(body, newline=""))
+        names = [text(name) for name in next(reader, [])]
         if names != COLUMNS:
             return {}, f"the columns must be exactly {COLUMNS}, in that order; found {names}"
         rows: dict[str, dict[str, str]] = {}
         for record in reader:
             # A record whose every cell is empty, such as the trailing ',,' line a spreadsheet
             # export leaves, is not a row; v1.1 read it as a blank ID and scored the file 0.
-            cells = [v for k, v in record.items() if k is not None and isinstance(v, str)]
-            cells += [v for v in (record.get(None) or []) if isinstance(v, str)]
-            if not any(text(v) for v in cells):
+            cells = [text(cell) for cell in record]
+            if not any(cells):
                 continue
-            row = {name: text(record.get(original, ""))
-                   for name, original in zip(names, reader.fieldnames or [])}
+            if len(cells) > len(names):
+                return {}, (f"CSV record ending on line {reader.line_num} has {len(cells)} fields; "
+                            f"expected {len(names)}")
+            row = dict.fromkeys(names, "")
+            row.update(zip(names, cells))
             key = ligand_id(row["Ligand_ID"])
             if not key:
                 return {}, "a row has a blank Ligand_ID"
@@ -147,16 +151,17 @@ else:
     else:
         results: dict[str, dict[str, object]] = {}
         matched = 0
+        structure_keys: list[str] = []
         for key, expected in reference.items():
             row = submitted.get(key)
             if row is None:
                 results[key] = {"matched": False, "reason": "no row with this Ligand_ID"}
                 continue
             try:
-                same_molecule = (
-                    molecule_key(row["SMILES"]) is not None
-                    and molecule_key(row["SMILES"]) == molecule_key(expected["SMILES"])
-                )
+                submitted_key = molecule_key(row["SMILES"])
+                if submitted_key:
+                    structure_keys.append(submitted_key)
+                same_molecule = submitted_key is not None and submitted_key == molecule_key(expected["SMILES"])
                 same_potency = same_value(row["EC50_MT4"], expected["EC50_MT4"])
             except Exception as exc:  # one unusable cell costs its own row, not the table
                 results[key] = {"matched": False, "reason": f"{type(exc).__name__}: {exc}"}
@@ -168,4 +173,6 @@ else:
         reward = min(1.0, max(0.0, matched / len(reference)))
         extra = sorted(set(submitted) - set(reference))
         write({"reward": reward, "matched_rows": matched, "total_rows": len(reference),
+               "readable_structure_rows": len(structure_keys),
+               "distinct_structures": len(set(structure_keys)),
                "rows_not_in_table_2": extra, "rows": results})
