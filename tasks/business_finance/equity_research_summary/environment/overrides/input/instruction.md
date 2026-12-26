@@ -1,6 +1,13 @@
 # Tesla Equity Research Summary Task
 
-Build a single-sheet workbook named `TSLA_Financial_Summary.xlsx`.
+Build `TSLA_Financial_Summary.xlsx` with the full report on one worksheet. Leave
+that sheet active and include `TSLA` in its name. The saved report must print on
+one page in Calc, in either orientation. Keep the required header text, labels
+and values visible without clipping or overflow marks, in readable type (at
+least 6 pt after print scaling). Other tabs may contain supporting material such
+as sources, raw inputs or calculation notes, but not another summary or
+dashboard. The one-page limit applies to the active report, not the supporting
+material.
 
 ## Data Sources
 
@@ -9,7 +16,12 @@ Build a single-sheet workbook named `TSLA_Financial_Summary.xlsx`.
 
 ## Required Sections and Labels
 
-Your workbook must contain the following six sections. Use the **exact label text** listed below in column A (or whichever column you use for labels), with values in the adjacent column. The layout and cell positions are up to you — organize the sections however you prefer.
+Arrange these six sections in any order, stacked or side by side. Put each
+section's header above its fields, over the label or value columns (a merged
+header can span multiple pairs). Use the **exact label text** listed below, with
+the value immediately right or left on the same row, outside any merged span.
+Keep pairs unambiguous: if both neighbors look like values, the right one is
+used. Do not insert a notes or spacer column between a label and its value.
 
 ### Section: Market Data (from Yahoo Finance)
 
@@ -86,5 +98,5 @@ Section header text must contain "Key Metrics Dashboard". Use these labels and f
 
 - Use spreadsheet **formulas** (starting with `=`) for all calculated fields listed above — not hardcoded values.
 - Section headers should be **bold** with a **colored background fill**.
-- Keep the live Yahoo Finance cells populated with actual numeric values.
-- Launch LibreOffice Calc with `libreoffice --calc`.
+- Enter Yahoo Finance inputs as numeric constants in the labeled units, not text or formulas. Use number formats for currency symbols or separators.
+- Use LibreOffice Calc. Launch it with `libreoffice --calc` or use headless Calc.
