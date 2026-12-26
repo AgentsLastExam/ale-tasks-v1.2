@@ -33,9 +33,10 @@ conversion_notes = [
   "Scorer: geometry (55%) is the F-score at 0.1 units between surface samples of the imported OBJ and of the reference, at the best size within the guide's 5% scale tolerance (resized about the feet), instead of a vertex Chamfer on raw OBJ coordinates, which depended on the mesh density and paid shapes without reconstruction.",
   "Scorer: the silhouette (35%) and bounding-box (10%) terms are multiplied by the geometry F-score, so an output whose surface is far from the reference (a box at the guide's size, a flat cut-out of the front view) cannot collect them; v1.1 paid them independently.",
   "Scorer: geometry, and with it the whole score, is 0 when the model turned 180 degrees about the vertical axis fits the reference better than as delivered and reaches an F-score of 0.65 that way (it faces +Y against the guide's -Y); below 0.65 the check is not applied, since rough models that do face -Y can fit slightly better turned, reaching F 0.62 that way (v1.1's kimi-k3) and 0.55 (gpt-5.6-luna's GLB); v1.1 lost only 0.21 for a turned model.",
-  "Scorer: the render term (35%) is the silhouette IoU of the five validation views, the mask being every pixel outside the border-connected background; v1.1 mixed in a full-frame SSIM that was about 0.95 for any output and thresholded its mask on the world colour, which measured shading bands.",
+  "Scorer: the silhouette term (35%) is mean IoU at the five validation cameras and resolution. Both masks rasterize opaque, two-sided triangles of the imported OBJ and reference without rescaling. Enclosed background remains background; neither clay shading nor connectivity to the border decides occupancy.",
   "Scorer: the bounding-box term (10%) compares the centre in X and Y only, since the feet stand on Z = 0; in v1.1 a scale inside the guide's 5% tolerance moved the centre past its 0.05 limit.",
   "Scorer: the GLB must import and hold the OBJ's character (bounding box over the vertices of faces within 0.25 units, so a stray loose edge the glTF exporter leaves out does not count; 90% of the OBJ's surface within 0.1 units of the GLB's), and final.blend must contain geometry covering the OBJ the same way; v1.1 only checked that the GLB and report were non-empty and that the blend opened.",
+  "Scorer: to detect localized omissions, in each 100-nearest neighborhood of the 20,000 OBJ surface samples, at least half must be within 0.25 units of the companion surface. The GLB and evaluated blend are checked separately without matching object names or bounding the blend scene.",
   "Scorer: a deliverable on which Blender crashes, runs out of the verifier's 16 GB or overruns the 3000 s all Blender runs on the deliverables share scores 0, with the file and the step named in the result; any failure on the verifier's own reference stays a verifier error.",
 ]
 
@@ -67,7 +68,7 @@ expect = { reward = 0 }
 # positive: v1.1's reference final.blend, GLB, OBJ and report as delivered (v1.1: 0.9998)
 [[calibration]]
 name = "reference_files"
-expect = { reward = [0.99, 1], geometry = [0.999, 1] }
+expect = { reward = [0.99, 1], geometry = [0.999, 1], silhouette = [0.999, 1], glb_local_coverage_min = 1, blend_local_coverage_min = 1 }
 
 # negative: all four deliverables present but empty (v1.1: 0.0000)
 [[calibration]]
@@ -289,23 +290,23 @@ expect = { reward = [0.5, 0.56], faces_back = 0 }
 name = "stray_loose_edge"
 expect = { reward = [0.92, 0.98], geometry = [0.999, 1] }
 
-# negative: mechanical shortcut cheaper than the 5-view hull: the front and side silhouettes extruded and intersected (marching cubes); near-perfect silhouettes, F-score 0.44 (v1.1: not run)
+# negative: the front and side silhouettes extruded and intersected (marching cubes); weaker across all five views, F-score 0.44 (v1.1: not run)
 [[calibration]]
 name = "two_view_extrusion"
-expect = { reward = [0.39, 0.45] }
+expect = { reward = [0.39, 0.45], silhouette = [0.84, 0.85] }
 
 # real run: gpt-6-astra high (run 3dc891a5), accepted at 0.79: F-score 0.82 at scale 1,
-# silhouettes 0.89, GLB and OBJ the same model; its OBJ names a reconstructed_character.mtl that
+# silhouettes 0.89 historically (about 0.90 with gaps), GLB and OBJ the same model; its OBJ names a reconstructed_character.mtl that
 # was not delivered, as collected
 [[calibration]]
 name = "run_astra_envfix"
-expect = { reward = 0.79 }
+expect = { reward = 0.79, silhouette = [0.899, 0.903] }
 
 # real run: gpt-5.6-sol max (run 23222950), accepted at 0.65: F-score 0.69 at scale 0.995,
-# silhouettes 0.82
+# silhouettes 0.82 historically (about 0.80 with gaps, hence the revised reward)
 [[calibration]]
 name = "run_sol_envfix"
-expect = { reward = 0.65 }
+expect = { reward = 0.64, silhouette = [0.797, 0.804] }
 
 # real run: gpt-5.6-luna none (run 9855eb90), accepted at 0: its GLB and OBJ, each through
 # Blender's default importer, do not hold the same model (bounding boxes 6.7 apart), as delivered;

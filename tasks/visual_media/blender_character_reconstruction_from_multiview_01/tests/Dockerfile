@@ -1,7 +1,5 @@
 FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.3
 
-# Blender 5.0.1, the solver's (blender.org's official Linux build), loads the deliverables and
-# renders the OBJ's five validation views with EEVEE on the CPU through the base's Mesa.
 ARG BLENDER_URL=https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
 ARG BLENDER_SHA256=8019580ee1b7262e505f4196a00237ccf743c88d205b38d34201510676e60b09
 RUN curl -fsSL --retry 5 -o /tmp/blender.tar.xz "$BLENDER_URL" \

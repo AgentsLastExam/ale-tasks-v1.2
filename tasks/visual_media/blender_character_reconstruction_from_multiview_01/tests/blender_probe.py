@@ -1,18 +1,16 @@
 """Run by the verifier's Blender 5.0.1 on one deliverable, never on more than one:
 
     blender -b --factory-startup --disable-autoexec --python blender_probe.py -- \
-        --kind obj|glb|blend --input FILE --out-dir DIR [--views validation_views.json]
+        --kind obj|glb|blend --input FILE --out-dir DIR
         [--query POINTS.npy --query-distance D]
 
 It loads the file the way the instruction says the evaluator does and writes DIR/geometry.npz
 (the world-space vertices and triangles of every mesh the file yields, Blender's +Z-up world)
 and DIR/status.json. A file Blender cannot load gives {"loaded": false}; any other failure
-leaves no status.json, and DIR/stage.txt names the step that failed (load, extract, query,
-render), so the verifier can tell a file that crashes Blender from its own error.
+leaves no status.json, and DIR/stage.txt names the step that failed (load, extract, query),
+so the verifier can tell a file that crashes Blender from its own error.
 
-- obj: Blender's default OBJ importer (forward -Z, up +Y), as v1.1's helper did; with --views
-  it also renders the five validation views with v1.1's helper settings (EEVEE, clay override,
-  the guide's lights, cameras and colour management) into DIR/renders/.
+- obj: Blender's default OBJ importer (forward -Z, up +Y), as v1.1's helper did.
 - glb: Blender's default glTF importer, which converts glTF's +Y up to Blender's +Z up.
 - blend: opened without running its scripts; every object is unhidden, so geometry the agent
   hid still counts, and each object's evaluated geometry (modifiers, instances, curves and
@@ -43,7 +41,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--kind", choices=("obj", "glb", "blend"), required=True)
     parser.add_argument("--input", required=True)
     parser.add_argument("--out-dir", required=True)
-    parser.add_argument("--views")
     parser.add_argument("--query")
     parser.add_argument("--query-distance", type=float, default=1.0)
     return parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
@@ -126,73 +123,6 @@ def query_distances(vertices: np.ndarray, triangles: np.ndarray, points: np.ndar
     return distances
 
 
-# ---- v1.1's render set-up (scripts/blender_eval_submission.py), unchanged ----
-
-def setup_world(views: dict) -> None:
-    scene = bpy.context.scene
-    scene.render.resolution_x = int(views["render_resolution"][0])
-    scene.render.resolution_y = int(views["render_resolution"][1])
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.engine = str(views["render_engine"])
-    scene.display_settings.display_device = "sRGB"
-    scene.view_settings.view_transform = str(views["color_management"]["view_transform"])
-    scene.view_settings.look = str(views["color_management"]["look"])
-    scene.view_settings.exposure = float(views["color_management"]["exposure"])
-    scene.view_settings.gamma = float(views["color_management"]["gamma"])
-    if scene.world is None:
-        scene.world = bpy.data.worlds.new("EvalWorld")
-    scene.world.use_nodes = True
-    background = scene.world.node_tree.nodes.get("Background")
-    background.inputs[0].default_value = tuple(views["background_color"])
-    background.inputs[1].default_value = float(views["background_strength"])
-
-
-def create_clay_material(views: dict):
-    spec = views["material_override_policy"]
-    material = bpy.data.materials.new(spec["material_name"])
-    material.use_nodes = True
-    principled = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
-    principled.inputs["Base Color"].default_value = tuple(spec["base_color_rgba"])
-    principled.inputs["Roughness"].default_value = float(spec["roughness"])
-    principled.inputs["Specular IOR Level"].default_value = float(spec["specular_ior_level"])
-    return material
-
-
-def create_lights(views: dict) -> None:
-    for spec in views["lighting_settings"]["lights"]:
-        light_data = bpy.data.lights.new(spec["name"], type=spec["type"])
-        light_data.energy = float(spec["energy"])
-        if hasattr(light_data, "shape"):
-            light_data.shape = "SQUARE"
-        if hasattr(light_data, "size"):
-            light_data.size = float(spec["size"])
-        light_obj = bpy.data.objects.new(spec["name"], light_data)
-        light_obj.location = tuple(spec["position"])
-        light_obj.rotation_euler = tuple(spec["rotation_euler"])
-        bpy.context.scene.collection.objects.link(light_obj)
-
-
-def render_views(views: dict, render_dir: Path) -> None:
-    scene = bpy.context.scene
-    render_dir.mkdir(parents=True, exist_ok=True)
-    for view in views["per_view_cameras"]:
-        camera_data = bpy.data.cameras.new(view["camera_name"])
-        camera_data.type = view["camera_type"]
-        if camera_data.type == "ORTHO":
-            camera_data.ortho_scale = float(view["orthographic_scale"])
-        camera_data.clip_start = float(view["clip_range"][0])
-        camera_data.clip_end = float(view["clip_range"][1])
-        camera_obj = bpy.data.objects.new(view["camera_name"], camera_data)
-        camera_obj.location = tuple(view["camera_position"])
-        camera_obj.rotation_euler = tuple(view["camera_rotation_euler"])
-        bpy.context.scene.collection.objects.link(camera_obj)
-        scene.camera = camera_obj
-        scene.render.filepath = str(render_dir / Path(str(view["output_image_path"])).name)
-        bpy.ops.render.render(write_still=True)
-
-# ---- end of v1.1's render set-up ----
-
-
 def load(kind: str, path: str) -> set[str] | None:
     """Load the deliverable; the names of the objects it brought, None for a whole blend."""
     if kind == "blend":
@@ -229,14 +159,6 @@ def main() -> None:
         stage.write_text("query")
         points = np.load(args.query)
         np.save(out / "query_distance.npy", query_distances(vertices, triangles, points, args.query_distance))
-    if args.kind == "obj" and args.views and objects:
-        stage.write_text("render")
-        views = json.loads(Path(args.views).read_text(encoding="utf-8"))
-        setup_world(views)
-        create_lights(views)
-        bpy.context.view_layer.material_override = create_clay_material(views)
-        render_views(views, out / "renders")
-        status["rendered"] = True
     (out / "status.json").write_text(json.dumps(status))
 
 
