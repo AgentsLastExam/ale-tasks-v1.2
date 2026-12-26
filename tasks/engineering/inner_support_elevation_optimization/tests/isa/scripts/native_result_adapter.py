@@ -3,6 +3,7 @@
 import numpy as np
 
 if __package__:
+    from .native_member_sections import PERIMETER_TOLERANCE_M
     from .native_result_reader import (
         COMPONENTS as COMPONENTS,
         ROTATIONS as ROTATIONS,
@@ -14,6 +15,7 @@ if __package__:
         trusted_bytes as trusted_bytes,
     )
 else:
+    from native_member_sections import PERIMETER_TOLERANCE_M
     from native_result_reader import (
         COMPONENTS as COMPONENTS,
         ROTATIONS as ROTATIONS,
@@ -321,6 +323,18 @@ def beam_physical_point(result, definition, point):
     )
 
 
+def snap_endpoint(point, start, end):
+    for endpoint in (start, end):
+        if np.linalg.norm(point - endpoint) <= 2 * PERIMETER_TOLERANCE_M:
+            return endpoint
+    return point
+
+
+def crown_point(definition, point):
+    reference = np.asarray(definition["reference_axis_m"], dtype=float)
+    return np.array([*snap_endpoint(point[:2], *reference[:, :2]), point[2]])
+
+
 def crown_intervals(result, definitions, point, wall_range):
     intervals = []
     for definition in definitions:
@@ -328,8 +342,9 @@ def crown_intervals(result, definitions, point, wall_range):
         if np.ptp(reference[:, 2]) > 1e-8:
             raise ValueError("Crown profiles require a horizontal reviewed beam axis")
         direction = reference[1, :2] - reference[0, :2]
-        fraction = np.dot(point[:2] - reference[0, :2], direction) / np.dot(direction, direction)
-        distance = np.linalg.norm(point[:2] - reference[0, :2] - fraction * direction)
+        location = crown_point(definition, point)[:2]
+        fraction = np.dot(location - reference[0, :2], direction) / np.dot(direction, direction)
+        distance = np.linalg.norm(location - reference[0, :2] - fraction * direction)
         if not -1e-8 <= fraction <= 1 + 1e-8 or distance > GEOMETRY_ATOL_M:
             continue
         lower, upper = definition["profile_range_z_m"]
@@ -337,7 +352,7 @@ def crown_intervals(result, definitions, point, wall_range):
         if upper <= lower:
             continue
         values = [
-            beam_physical_point(result, definition, np.array([*point[:2], elevation]))
+            beam_physical_point(result, definition, np.array([*location, elevation]))
             for elevation in (lower, upper)
         ]
         intervals.append((lower, upper, definition["element"], values))
@@ -353,6 +368,17 @@ def crown_section_placement(definition, point):
     frame = np.asarray(definition["native_initial_frame"], dtype=float)
     reference_frame = np.asarray(definition["reference_frame"], dtype=float)
     return frame @ reference_frame.T @ offset - offset
+
+
+def crown_joint_motion(result, definition, point, motion):
+    location = crown_point(definition, point)
+    for endpoint, axis in enumerate(definition["reference_axis_m"]):
+        if np.array_equal(location[:2], axis[:2]):
+            node = result.elements[definition["element"]][2][endpoint]
+            rotation = [result.rotations[name][node] for name in ROTATIONS]
+            correction = np.cross(rotation, crown_section_placement(definition, location))
+            return node, motion - correction
+    return None, motion
 
 
 def validate_crown_attachments(result, baseline, panels, definitions):
@@ -549,8 +575,9 @@ def extract_monitors(
             length = np.linalg.norm(direction)
             if length <= GEOMETRY_ATOL_M:
                 raise ValueError("Degenerate native wall span")
-            fraction = np.dot(point[:2] - start, direction) / length**2
-            distance = np.linalg.norm(point[:2] - start - fraction * direction)
+            location = snap_endpoint(point[:2], start, end)
+            fraction = np.dot(location - start, direction) / np.dot(direction, direction)
+            distance = np.linalg.norm(location - start - fraction * direction)
             if distance > GEOMETRY_ATOL_M or not 0 <= fraction <= 1:
                 continue
             if upper < toe or lower > wall_top:
@@ -584,7 +611,7 @@ def extract_monitors(
             for elevation, displacement in zip((lower, upper), values):
                 physical_point = np.array([*point[:2], elevation])
                 placement = (
-                    crown_section_placement(crowns[identifier], physical_point)
+                    crown_section_placement(crowns[identifier], crown_point(crowns[identifier], physical_point))
                     if identifier in crowns
                     else np.zeros(3)
                 )
@@ -634,8 +661,20 @@ def extract_monitors(
                                 "attachment_motion_difference_m": difference,
                             }
                         )
-                    elif not continuous:
-                        raise ValueError(discontinuity)
+                    else:
+                        if identifier in crowns:
+                            node, motion = crown_joint_motion(
+                                result, crowns[identifier], physical_point, attachment_motion
+                            )
+                            other_node, other_motion = crown_joint_motion(
+                                result, crowns[previous[0]], physical_point, previous[1]
+                            )
+                            if node is not None and node == other_node:
+                                continuous = np.allclose(
+                                    motion, other_motion, rtol=FIELD_RTOL, atol=FIELD_ATOL_M
+                                )
+                        if not continuous:
+                            raise ValueError(discontinuity)
                 at_elevation.setdefault(elevation, []).append((identifier, attachment_motion))
                 profiles.append(
                     {

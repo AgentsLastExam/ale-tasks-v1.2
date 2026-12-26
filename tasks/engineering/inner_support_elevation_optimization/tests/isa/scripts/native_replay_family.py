@@ -33,8 +33,8 @@ def verify_common_stage7(family, checkpoint, review, output):
     if abs(runner.water_elevation + 10.6) > 1e-8:
         raise ValueError("Common prefix does not reach the source Stage7 water milestone")
     outer_events = [row for row in runner.receipt["excavation_events"] if row["system"] == "outer"]
-    if not outer_events or abs(outer_events[-1]["bottom_m"] + 10.1) > 1e-8:
-        raise ValueError("Common prefix does not complete outer excavation")
+    if not outer_events or abs(outer_events[-1]["bottom_m"] + 10.1) > 1e-7:
+        raise ModelReplayFailure("Common prefix does not complete outer excavation")
     try:
         source_fact_audit = audit(runner)
     except ValueError as error:

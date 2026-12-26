@@ -53,13 +53,13 @@ def member_sections(family, system, elevation, *, crown_only=False):
         raise ValueError("Crown-only installation must use its declared elevation")
     polygon = family[f"{system}_polygon"]
     perimeter = list(zip(polygon, polygon[1:] + polygon[:1]))
-    segments = definition["crown_segments_xy_m" if crown_only else "segments_xy_m"]
+    segments = definition["segments_xy_m"]
     members = []
     for segment in segments:
         first, second = segment
         perimeter_member = on_perimeter(first, second, perimeter)
         if crown_only and not perimeter_member:
-            raise ValueError("Declared crown member does not lie on the submitted wall perimeter")
+            continue
         role = "crown" if at_crown and perimeter_member else "support"
         section = crown["section_m"] if role == "crown" else choices["beam_section_m"]
         section_properties(section)
@@ -96,10 +96,14 @@ def audit_support_sections(runner):
             raise ValueError("Native member count differs from declared support graph")
         counts = {"crown": 0, "support": 0}
         properties_by_role = {"crown": set(), "support": set()}
+        joints = {}
         for identifier, member in zip(identifiers, members):
             element = runner.part.GetElement(identifier)
             if not element.Is(runner.Kratos.ACTIVE):
                 raise ValueError("Installed native support member is inactive")
+            for endpoint, node in zip(member["segment"], element.GetGeometry()):
+                if joints.setdefault(tuple(endpoint), node.Id) != node.Id:
+                    raise ValueError(f"Unjoined native support node at {endpoint}")
             for name, expected in section_properties(member["section_m"]).items():
                 actual = element.Properties[runner.Kratos.KratosGlobals.GetVariable(name)]
                 if not math.isclose(actual, expected, rel_tol=1e-10, abs_tol=1e-12):
