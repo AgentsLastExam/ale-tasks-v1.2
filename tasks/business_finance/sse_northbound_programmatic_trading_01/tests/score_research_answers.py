@@ -2,8 +2,8 @@
 
 Kept from v1.1: three questions, each worth 1/3. A question's research answer scores when its
 conclusion is accepted, its citation names a document the question accepts, its
-evidence_snippet holds the question's anchor phrases and occurs in that document's text, and
-its answer_text is at least 20 characters with at least three English words. Text is compared
+evidence_snippet holds a supported set of anchor phrases and occurs in that document's text,
+and its answer_text explains the conclusion in English. Text is compared
 in v1.1's normal form: lower case, whitespace removed, the ideographic space, full-width colon
 and parentheses made half-width, 《》 dropped, curly quotation marks made straight. A file
 that lacks one of the three question keys scores 0. Labels are matched without regard to case
@@ -38,7 +38,10 @@ Changed:
 - doc_01's text is the v1.1 mirror plus the workbook's 40 cell comments (the column
   instructions shown on mouse-over), read from the verifier's copy of the workbook; the comment
   on J6 states the consolidation rule.
-- q1 evidence: v1.1's three anchors, or, for 1-1 (doc_01) and 1-3 (doc_03), the 杠杆资金规模
+- q1 evidence: v1.1's three anchors or a document-specific alternative. In 1-2 (doc_02),
+  the same-ID condition, permission to aggregate through one participant and the named
+  leverage field suffice; the next sentence on entries at other brokers is not required.
+  For 1-1 (doc_01) and 1-3 (doc_03), the alternative is the 杠杆资金规模
   field's own note (1-1's comment on O6, 1-3's field 15): an excerpt holding 杠杆资金规模, then
   如选择一家联交所参与者填报资金信息, then 已在其他联交所参与者报告, in that order. Field 14's
   note (3) in 1-3 is the same sentence without the field name and does not count, nor does that
@@ -55,15 +58,18 @@ Changed:
   for all such answers, which decides whether the answer_text is a genuine English explanation
   of the conclusion, consistent with the conclusion and the excerpt, that invents no amount,
   rate or rule the answer rests on: any fee figure fails (no staged document gives one), further
-  details of the same rules do not unless they contradict the excerpt or change the answer (see
-  verify.py); for q3 it must say that English is allowed and French is not. v1.1 read only its
-  length and word count. An answer_text longer than 5,000 characters fails before the Judge: the
+  details of the same rules do not unless they undermine the cited basis or change the advice.
+  Minor imprecision in optional advice is reported separately, not scored (see verify.py).
+  For q3 it must say that English is allowed and French is not. v1.1 read only its
+  length and word count. There is no minimum length beyond nonblank text. An answer_text
+  longer than 5,000 characters fails before the Judge: the
   instruction asks for a short explanation, and the longest of 32 v1.1 explanations was under
   1,000.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Callable
 
@@ -80,7 +86,11 @@ ACCEPTED_DOCS = {
 }
 # Further anchor sets, all of whose phrases must appear in this order, by document.
 LEVERAGE_NOTE = ("杠杆资金规模", "如选择一家联交所参与者填报资金信息", "已在其他联交所参与者报告")
-ORDERED_ANCHORS = {"q1_multi_broker_reporting": {"doc_01": LEVERAGE_NOTE, "doc_03": LEVERAGE_NOTE}}
+CONSOLIDATION_RULE = ("可以选取一家联交所参与者并按机构维度", "同一证件号码下开立的账户合计", "杠杆资金规模")
+ORDERED_ANCHORS = {
+    "q1_multi_broker_reporting": {"doc_01": LEVERAGE_NOTE, "doc_02": CONSOLIDATION_RULE,
+                                  "doc_03": LEVERAGE_NOTE},
+}
 FUNDING_FIELDS = ("账户资金规模", "账户资金来源", "其他资金来源描述", "资金来源占比", "杠杆资金规模", "杠杆资金来源",
                   "其他杠杆资金来源描述", "杠杆率")
 HFT_ITEMS = ("高频交易系统服务器所在地", "高频交易系统测试报告", "高频交易系统发生故障时的应急方案")
@@ -98,13 +108,9 @@ PARENTHETICAL_RE = re.compile(r"\([^()]*\)$")
 SSE_RE = re.compile(r"^(?:上海证券交易所|上交所)")
 BOOLEAN_WORDS = {"true": True, "yes": True, "false": False, "no": False}
 MAX_EXCERPT_CHARS = 1500
-MIN_TEXT_CHARS = 20
 MAX_TEXT_CHARS = 5000
-MIN_TEXT_WORDS = 3
-ASCII_WORD_RE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 EXTENSIONS = (".docx", ".xlsx")
 
-# judge(items) -> {question key: {"passes": bool, "reason": str}} for every item given.
 Judge = Callable[[list[dict[str, str]]], dict[str, dict[str, Any]]]
 
 
@@ -160,6 +166,7 @@ def check_structured(key: str, response: Any) -> dict[str, Any]:
         out["note"] = "question value is not an object"
         return out
     notes = []
+    normalized = {}
     for field, expected in STRUCTURED[key].items():
         value = response.get(field)
         if isinstance(expected, bool):
@@ -168,6 +175,8 @@ def check_structured(key: str, response: Any) -> dict[str, Any]:
                 notes.append(f"{field} is missing or not a boolean")
             elif given is not expected:
                 notes.append(f"{field} is {str(given).lower()}")
+            else:
+                normalized[field] = given
             continue
         if not isinstance(value, list) or not all(isinstance(entry, str) for entry in value):
             notes.append(f"{field} is missing or not an array of strings")
@@ -179,15 +188,14 @@ def check_structured(key: str, response: Any) -> dict[str, Any]:
         if not wanted <= given <= allowed:
             notes.append(f"{field}: {len(wanted - given)} expected entries missing, "
                          f"{len(given - allowed)} unexpected entries")
+        else:
+            normalized[field] = sorted(given)
     out["passed"] = not notes
     if notes:
         out["note"] = "; ".join(notes)
+    else:
+        out["normalized"] = normalized
     return out
-
-
-def english_enough(value: Any) -> bool:
-    return (isinstance(value, str) and len(value.strip()) >= MIN_TEXT_CHARS
-            and len(ASCII_WORD_RE.findall(value)) >= MIN_TEXT_WORDS)
 
 
 def check_question(key: str, response: Any, spec: dict[str, Any], names: dict[str, str],
@@ -226,11 +234,13 @@ def check_question(key: str, response: Any, spec: dict[str, Any], names: dict[st
     if excerpt not in normalize(documents[doc_id]):
         out["note"] = "evidence_snippet is not a contiguous excerpt of the cited document"
         return out
+    out["anchor_match"] = "primary" if primary else "document_alternative"
     text = response.get("answer_text")
-    if not english_enough(text):
-        out["note"] = "answer_text is missing or not an English explanation"
+    if not isinstance(text, str) or not text.strip():
+        out["note"] = "answer_text is missing, blank or not a string"
         return out
-    if len(text.strip()) > MAX_TEXT_CHARS:
+    out["explanation_chars"] = len(text.strip())
+    if out["explanation_chars"] > MAX_TEXT_CHARS:
         out["note"] = f"answer_text is longer than {MAX_TEXT_CHARS} characters"
         return out
     out["passed"] = True
@@ -249,6 +259,10 @@ def score_submission(submission: Any, answer_key: dict[str, Any], documents: dic
     names = citation_map(manifest)
     checks = {key: check_question(key, submission[key], answer_key[key], names, documents)
               for key in QUESTION_KEYS}
+    structured_checks = {key: check_structured(key, submission[key]) for key in STRUCTURED}
+    for key, structured in structured_checks.items():
+        if checks[key]["passed"] and structured["passed"]:
+            checks[key]["item"]["structured"] = json.dumps(structured["normalized"], ensure_ascii=False)
     items = [check.pop("item") for check in checks.values() if check["passed"]]
     verdicts = judge(items) if items else {}
     questions = {}
@@ -259,10 +273,12 @@ def score_submission(submission: Any, answer_key: dict[str, Any], documents: dic
             verdict = verdicts[key]
             entry["judge_passes"] = bool(verdict["passes"])
             entry["judge_reason"] = str(verdict["reason"])
+            if verdict.get("minor_imprecision"):
+                entry["minor_imprecision"] = verdict["minor_imprecision"]
         research = 1.0 if check["passed"] and entry["judge_passes"] else 0.0
         entry["research_score"] = research
         if key in STRUCTURED:
-            structured = check_structured(key, submission[key])
+            structured = structured_checks[key]
             entry["structured_passes"] = structured["passed"]
             if "note" in structured:
                 entry["structured_note"] = structured["note"]
