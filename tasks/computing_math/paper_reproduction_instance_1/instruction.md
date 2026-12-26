@@ -13,8 +13,8 @@ You are reproducing Table 2 and Table 11 of the ICML 2024 paper "LCA-on-the-Line
   files hold pairwise prediction agreement between models and are not needed
   for these tables. You do NOT need to re-run the full inference pipeline on raw
   images to reproduce them - the shipped `main.py` / `draw_plot.py` already
-  consume those cached artifacts, but `main.py` reads from the authors'
-  private paths, which you must adapt.
+  consume those cached artifacts. If running `main.py`, adapt its references
+  to the authors' private paths.
 - `README.md` - short orientation note.
 
 ## Software
@@ -33,10 +33,13 @@ You are reproducing Table 2 and Table 11 of the ICML 2024 paper "LCA-on-the-Line
 
 1. Read `paper.pdf` and inspect `codebase.zip` to confirm that Table 2 and
    Table 11 are the correlation tables you are asked to reproduce.
-2. Unpack the codebase and run (or adapt) its correlation pipeline. The
+2. Unpack the codebase and run or adapt its correlation pipeline. Equivalent
+   independent implementations using the same cached statistics are welcome. The
    shipped `ICML_dict_result_metric_dict` is sufficient to regenerate all 40
    Table 2 correlation cells and the 80 cells of Table 11's VLM and VM groups
-   without downloading the OOD validation images themselves.
+   without downloading the OOD validation images themselves. In particular,
+   Top5 means the authors' cached `leaf_top5_acc` as shipped, not a new or
+   corrected measurement from predictions.
 3. Write `/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base/output/results.json` with the schema below.
 
 ## Output Schema
@@ -49,6 +52,11 @@ You are reproducing Table 2 and Table 11 of the ICML 2024 paper "LCA-on-the-Line
   },
   "table11_values": {
     "<group>_<ID>_<OOD>_<dataset>_<metric>": <float>,
+    ...
+  },
+  "cross_products": {
+    "<ID>_<OOD>_<dataset>": <float>,
+    "<group>_<ID>_<OOD>_<dataset>": <float>,
     ...
   }
 }
@@ -63,17 +71,31 @@ You are reproducing Table 2 and Table 11 of the ICML 2024 paper "LCA-on-the-Line
     - metric in {`R2`, `PEA`} - coefficient of determination and Pearson
       correlation. Per the paper's Table 2 caption, report the absolute value
       of Pearson.
-  Example: `Top1_Top1_ImgNv2_R2 = 0.962`, `LCA_Top1_ObjN_PEA = 0.956`.
+  Example keys: `Top1_Top1_ImgNv2_R2`, `LCA_Top1_ObjN_PEA`.
 - `table11_values` holds the 2 groups x 40 = 80 cells of Table 11's VLM and
   VM groups (its ALL group is Table 2). Each key is the group, `VLM` or `VM`,
   followed by `_` and a key of the Table 2 form, for example
   `VM_LCA_Top1_ObjN_PEA`.
-- The example shows the paper's printed values; keep at least 4 decimals in
-  every cell rather than rounding to the paper's 3.
+- Report the computed cells, even when the paper's last digit differs. Keep
+  at least 4 decimal places of precision; trailing zeros need not be printed.
+- `cross_products` records the signed, centered cross-product sum for each
+  pair of model-aligned columns used in the analysis (20 per cohort, 60
+  total). Use the cell key without `_PEA` or `_R2`, e.g.
+  `Top1_Top1_ImgNv2` or `VM_LCA_Top1_ObjN`. For the ID and OOD vectors
+  `x` and `y` in **original cache units**, report
+  `sum((x[i] - mean(x)) * (y[i] - mean(y)) for i in cohort)`.
+  Both means are over that same cohort. Do not rescale, take the absolute
+  value or divide by the model count. Keep full precision here.
+
+Each of the 120 table cells counts equally. A cell must be within 0.0001
+absolute error of the unrounded result and its pair's cross-product sum
+must agree with the cache to 0.00001 relative error. Missing or incorrect
+evidence affects only the corresponding pair. No script or log is required;
+printed table values alone do not establish reproduction.
 
 ## Rules
 
-- Write only under `/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base/output/`.
+- Within the task tree, write only under `/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base/output/`. Disposable scratch files may also be kept outside the task tree (e.g. in `/tmp` or your home directory). Only `output/results.json` is collected.
 - Do not modify anything under `/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base/input/`.
 - `results.json` must be valid UTF-8 JSON.
 
