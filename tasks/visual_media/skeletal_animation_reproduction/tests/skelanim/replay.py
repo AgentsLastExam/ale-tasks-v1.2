@@ -11,12 +11,13 @@ verifier scores in its own process. The reference animation goes through the sam
 
 - The character is the mesh object, in the view layer, with the input's 1113 vertices that an
   enabled Armature modifier deforms (the first such modifier names the armature); the 19
-  required bones are found on that armature by name (v1.1's aliases also count).
+  required bones are found on that armature by exact name (aliases only for the reference).
 - Time base: the armature's active action range, or its unmuted NLA strips' span when it has no
   active action, intersected with the scene's frame range; the scene range when the armature has
   neither. Normalised position p is frame round(t0 + p * (t1 - t0)).
 - dump: joint heads of the 19 bones at the 409 reference frames (p = k / 408); the character's
-  deformed vertices at the 46 sample positions (p = k / 45) and at the anchor p = 44/408 (the
+  indexed faces and evaluated vertices with and without skinning at the 46 sample positions
+  (p = k / 45), and deformed vertices at the anchor p = 44/408 (the
   input OBJ is reference frame index 44); its undeformed vertices placed by its object transform
   at the anchor; vertex-group weights of deforming bones; Workbench renders of the character
   alone through the file's own scene camera at the 46 samples (its aspect, longer side 512).
@@ -43,7 +44,6 @@ REQUIRED = [
     "clavicle.R", "upper_arm.R", "lower_arm.R", "hand.R",
     "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R",
 ]
-# v1.1's accepted aliases (package.json bone_semantics), kept as v1.1 accepted them.
 ALIASES = {
     "pelvis": ["Bip001_Pelvis", "Pelvis", "Hips", "hips", "Hip", "hip", "mixamorig:Hips", "Root", "root"],
     "spine": ["Bip001_Spine", "Spine", "Spine1", "spine1", "mixamorig:Spine"],
@@ -105,7 +105,7 @@ def find_character(view_layer, n_vertices: int):
         if obj.type != "MESH" or len(obj.data.vertices) != n_vertices:
             continue
         mods = [m for m in obj.modifiers if m.type == "ARMATURE" and m.object is not None
-                and m.object.type == "ARMATURE" and (m.show_viewport or m.show_render)]
+                and m.object.type == "ARMATURE" and m.show_render]
         found.append((obj, mods))
     if not found:
         raise Gate("character_mesh_missing")
@@ -116,11 +116,12 @@ def find_character(view_layer, n_vertices: int):
     return driven[0][0], driven[0][1][0]
 
 
-def bone_mapping(armature) -> tuple[dict, list]:
+def bone_mapping(armature, reference=False) -> tuple[dict, list]:
     names = {b.name for b in armature.data.bones}
     mapping, missing = {}, []
     for required in REQUIRED:
-        match = next((n for n in [required] + ALIASES[required] if n in names), None)
+        accepted = [required] + (ALIASES[required] if reference else [])
+        match = next((name for name in accepted if name in names), None)
         if match is None:
             missing.append(required)
         else:
@@ -165,6 +166,43 @@ def joint_heads(armature, mapping: dict, depsgraph) -> np.ndarray:
     ev = armature.evaluated_get(depsgraph)
     mw = ev.matrix_world
     return np.array([list(mw @ ev.pose.bones[mapping[r]].head) for r in REQUIRED], dtype=np.float64)
+
+
+def skin_samples(character, modifiers, fixed_axes, count):
+    """Probe full geometry without skin, then skin alone on the base geometry."""
+    active = [modifier for modifier in modifiers if modifier.show_viewport]
+    other = [mod for mod in character.modifiers if mod.show_viewport and mod not in active]
+    keys = character.data.shape_keys
+    muted = [key for key in keys.key_blocks if key != keys.reference_key and not key.mute] if keys else []
+    envelopes = [mod for mod in active if mod.use_bone_envelopes]
+    try:
+        for modifier in active:
+            modifier.show_viewport = False
+        unbound = world_vertices(character, bpy.context.evaluated_depsgraph_get())
+        if len(unbound) != count:
+            raise Gate("character_not_evaluable")
+        for modifier in active:
+            modifier.show_viewport = True
+        for mod in other:
+            mod.show_viewport = False
+        for key in muted:
+            key.mute = True
+        for mod in envelopes:
+            mod.use_bone_envelopes = False
+        evaluated = character.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        if len(evaluated.data.vertices) != count:
+            raise Gate("character_not_evaluable")
+        coords = np.empty(count * 3, dtype=np.float32)
+        evaluated.data.vertices.foreach_get("co", coords)
+        return coords.reshape(-1, 3) @ fixed_axes.T, unbound
+    finally:
+        for modifier in active + other:
+            modifier.show_viewport = True
+        for key in muted:
+            key.mute = False
+        for mod in envelopes:
+            mod.use_bone_envelopes = True
+        bpy.context.view_layer.update()
 
 
 def weight_facts(character, armature) -> dict:
@@ -263,7 +301,7 @@ def run(args, report: dict) -> None:
             coll.hide_viewport = False
     report["character"] = character.name
     report["armature"] = armature.name
-    mapping, missing = bone_mapping(armature)
+    mapping, missing = bone_mapping(armature, reference=bool(args.fbx))
     report["bone_mapping"] = mapping
     if missing:
         report["missing_bones"] = missing
@@ -283,12 +321,18 @@ def run(args, report: dict) -> None:
         scene.camera = cam
         for item in spec["renders"]:
             set_frame(scene, t0, t1, float(item["position"]))
+            scene.camera = cam
             cam.matrix_world = Matrix(item["matrix"])
             render(scene, out / f"{item['name']}.png")
         return
 
+    report["faces"] = [list(face.vertices) for face in character.data.polygons]
     report["weights"] = weight_facts(character, armature)
-    report["armature_modifier_uses_vertex_groups"] = bool(modifier.use_vertex_groups)
+    modifiers = [mod for mod in character.modifiers if mod.type == "ARMATURE"]
+    for mod in modifiers:
+        mod.show_viewport = mod.show_render
+    group_mods = [mod for mod in modifiers if mod.object == armature and mod.use_vertex_groups and mod.show_render]
+    report["armature_modifier_uses_vertex_groups"] = bool(group_mods)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     if len(character.evaluated_get(depsgraph).data.vertices) != len(anchor):
         for m in character.modifiers:
@@ -312,12 +356,19 @@ def run(args, report: dict) -> None:
         set_frame(scene, t0, t1, k / (N_REF - 1))
         joints[k] = joint_heads(armature, mapping, depsgraph)
     sample_vertices = np.zeros((N_SAMPLES, len(anchor), 3))
+    skin_vertices = np.empty_like(sample_vertices)
+    unbound_vertices = np.empty_like(sample_vertices)
     frames = []
     for i, p in enumerate(positions(N_SAMPLES)):
         frames.append(set_frame(scene, t0, t1, p))
-        sample_vertices[i] = world_vertices(character, depsgraph)
+        current = world_vertices(character, depsgraph)
+        if len(current) != len(anchor):
+            raise Gate("character_not_evaluable")
+        sample_vertices[i] = current
+        skin_vertices[i], unbound_vertices[i] = skin_samples(character, group_mods, mw[:3, :3], len(anchor))
     report["sample_frames"] = frames
     np.savez_compressed(out / "dump.npz", joints=joints, sample_vertices=sample_vertices,
+                        skin_vertices=skin_vertices, unbound_vertices=unbound_vertices,
                         anchor_posed=posed, anchor_rest=rest)
 
     # The file's own scene camera, at its aspect ratio, for the preview check.
