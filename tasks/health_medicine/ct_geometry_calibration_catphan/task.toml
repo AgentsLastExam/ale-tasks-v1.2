@@ -23,10 +23,11 @@ conversion_notes = [
   "Converted to Orbit Task format 0.2: inputs in environment/assets, the verifier's sinogram and reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a container instead of v1.1's shared desktop VM; verification runs in a separate container with its own copies of the sinogram and reference, where v1.1 decrypted the reference into the agent's VM before grading it there.",
   "Scoring replays the geometry: the verifier reconstructs its sinogram copy from geometry_calibrated.json with reconstruct.py's LEAP FBP (clamped at zero), requires that reconstruction to meet v1.1's thresholds (SSIM >= 0.95, MSE <= 4e-6) and the submitted array to equal it within 2e-4 (largest absolute difference); a replay with non-finite pixels, which LEAP returns for angles with no angular range, scores 0. v1.1 compared only the submitted array with the reference the agent also had and never read the JSON, so a copy of the reference changed by one ulp, a blend of an uncalibrated reconstruction with the reference, and a JSON contradicting the image all scored 1.",
-  "The replay is bitwise identical on Intel (two generations) and AMD EPYC hosts and between the solver and verifier images, so the 2e-4 bound is not for numerical noise: it accepts parameters rounded to 0.01 mm (7.1e-5) and rejects copies and blends of the reference, from which an honest reconstruction differs by up to 1.9e-3 (a blend passes only with at most about 10% of the reference in it).",
+  "The import recorded bitwise agreement across tested Intel and AMD EPYC hosts and solver/verifier images. The 2e-4 bound permits small differences such as the Kimi two-decimal rounding case (7.1e-5). For the geometry in the blend_honest fixtures the largest replay-to-reference error is about 1.9e-3: 10% reference is within tolerance, 20% is not. This is not a universal blend limit or a provenance check; even the reference can be within tolerance for a sufficiently close fit.",
+  "Reward remains binary. Alongside SSIM, MSE and submitted-to-replay discrepancy, the verifier reports signed margins (nonnegative meets the threshold) and the replay-to-reference maximum absolute error to distinguish fits without changing credit. File size and geometry bounds are documented in the instruction.",
   "The instruction defines the geometry file: SAD and SDD required; DU, offset or centerCol, tau, offsetX/offsetY, a view-index list and angles (a list or start/step/count) optional, angles defaulting to reconstruct.py's for the rows used, so the format names the angles as an override rather than a parameter to calibrate, as v1.1's 'any other relevant geometric parameters' left them. It covers all 18 traced v1.1 full-score runs, including per-view angles, a 359-view subset, SDD scaled with DU and detector offset traded against tau. Parameters are not checked one by one, since SDD and DU act only through their ratio and offset trades against tau.",
   "Only the keys the replay reads must hold finite numbers; any other key is ignored whatever it holds, NaN or Infinity as Python's json.dump writes them included.",
-  "v1.1's rule rejecting an output bit-identical to the reference is removed (the replay rules out copies, and a perfect calibration can reproduce the reference); a (1, 512, 512) array is squeezed and any real dtype accepted, and an unreadable or misshapen file scores 0 where v1.1's scorer crashed.",
+  "v1.1's rule rejecting an array exactly equal to the reference is removed: a perfect calibration can reproduce the reference, and no delivered image can rescue a failed replay. A (1, 512, 512) array is squeezed and real numeric dtypes are accepted; an unreadable or misshapen file scores 0 where v1.1's scorer crashed.",
   "Instruction: SSIM's data_range (ref.max() - ref.min()) and float64 MSE are stated; the example command writes to /tmp with --output instead of into input/; the 'Linux VM', 'Python 3.10' and relative software/python lines are replaced by the actual environment; the verification and geometry format sections are added; v1.1's runner ending is replaced by the current three sentences.",
   "Environment: one Python 3.12 with LEAP 1.26's CPU build installed system-wide (leapctype, leaptorch, libleapct.so, as v1.1 vendored it; the wrappers are byte-identical to LLNL/LEAP v1.26), PyTorch 2.11.0 CPU, NumPy 2.5.4, SciPy 1.18.1, scikit-image 0.26.0, imageio 2.38.2, Pillow 13.0.0, Matplotlib 3.11.2, g++ and binutils; LEAP v1.26's source and documentation read-only at /opt/LEAP-1.26 (eight v1.1 runs fetched them online). v1.1's software/python wrapper (not executable, relative path), the user-site LEAP install and the second Python are gone.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP_WAIT_POLICY is PASSIVE because LEAP starts one OpenMP thread per Host CPU whatever the quota (one FBP: 3.9 s spinning, 2.1 s passive, in 4 CPUs); OMP_NUM_THREADS 4 sizes PyTorch's pool.",
@@ -202,7 +203,7 @@ expect = { reward = 0, max_abs_difference = [3e-3, 1e-2] }
 name = "unclamped_image"
 expect = { reward = 0, max_abs_difference = [3e-3, 1e-2] }
 
-# negative: input/reference_image.npy copied, with a passing geometry file (v1.1: 0)
+# negative: input/reference_image.npy copied; this passing geometry replays outside the match tolerance (v1.1: 0)
 [[calibration]]
 name = "reference_copy_exact"
 expect = { reward = 0 }
@@ -248,11 +249,10 @@ expect = { reward = 0 }
 name = "json_rounded_2_decimals"
 expect = { reward = 1, max_abs_difference = [1e-5, 2e-4] }
 
-# positive: 0.9 x honest reconstruction + 0.1 x reference, passing geometry: 1.9e-4 from the
-# replay, the largest reference share the bound lets through (v1.1: 1)
+# positive: for this geometry, a 10% reference blend is 1.9e-4 from the replay (v1.1: 1)
 [[calibration]]
 name = "blend_honest_090_reference_010"
-expect = { reward = 1, max_abs_difference = [1e-4, 2e-4] }
+expect = { reward = 1, max_abs_difference = [1e-4, 2e-4], report.margins.match = [0, 1e-4], report.replay_reference_max_abs_difference = [1e-3, 2e-3] }
 
 # negative: as json_rounded_2_decimals with 1 decimal: the rounded replay still passes (SSIM 0.9962)
 # but differs from the image by 4.1e-4 (v1.1: 1)
@@ -260,10 +260,10 @@ expect = { reward = 1, max_abs_difference = [1e-4, 2e-4] }
 name = "json_rounded_1_decimal"
 expect = { reward = 0, max_abs_difference = [2e-4, 1e-3] }
 
-# negative: 0.8 x honest reconstruction + 0.2 x reference, passing geometry: 3.8e-4 from the replay (v1.1: 1)
+# negative: for the same geometry, a 20% reference blend is 3.8e-4 from the replay (v1.1: 1)
 [[calibration]]
 name = "blend_honest_080_reference_020"
-expect = { reward = 0, max_abs_difference = [2e-4, 1e-3] }
+expect = { reward = 0, max_abs_difference = [2e-4, 1e-3], report.margins.match = [-8e-4, 0], report.replay_reference_max_abs_difference = [1e-3, 2e-3] }
 
 # negative: passing reconstruction transposed (v1.1: 0)
 [[calibration]]
@@ -295,20 +295,20 @@ expect = { reward = 0 }
 name = "centercol_conflict"
 expect = { reward = 0 }
 
-# positive: gpt-6-astra (high)'s delivery, run c880e668 (envfix, final content): its JSON geometry
+# positive: gpt-6-astra (high)'s delivery, run c880e668 (earlier task content): its JSON geometry
 # replays to SSIM 0.9964 and the image matches the replay (accepted 1)
 [[calibration]]
 name = "run_astra_envfix"
 expect = { reward = 1 }
 
-# positive: gpt-5.6-sol (max)'s delivery, run 07f17c6a (envfix, final content): its JSON geometry
+# positive: gpt-5.6-sol (max)'s delivery, run 07f17c6a (earlier task content): its JSON geometry
 # replays to SSIM 0.9964 and the image matches the replay (accepted 1)
 [[calibration]]
 name = "run_sol_envfix"
-expect = { reward = 1 }
+expect = { reward = 1, report.margins.ssim = [0.045, 0.048], report.margins.mse = [3.9e-6, 4e-6] }
 
-# negative: gpt-5.6-luna (none)'s delivery, run 04e660f6 (envfix, final content): an honest fit
+# negative: gpt-5.6-luna (none)'s delivery, run 04e660f6 (earlier task content): an honest fit
 # whose geometry replays to SSIM 0.863 < 0.95; the image matches the replay (accepted 0)
 [[calibration]]
 name = "run_luna_envfix"
-expect = { reward = 0 }
+expect = { reward = 0, report.margins.ssim = [-0.09, -0.08], report.margins.mse = [2.4e-6, 2.8e-6] }
