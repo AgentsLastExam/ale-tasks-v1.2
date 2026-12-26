@@ -3,15 +3,15 @@
 Reward 1 when every check passes and 0 otherwise, v1.1's pass rule (its 85-point threshold was
 reachable only with every gate passed). Every check is a rule the instruction states:
 
-- the six required files exist;
+- the required files exist and the Godot descriptor is valid;
 - the glTF (atlas_scorer.measure_gltf): anchors, object names and meshes, strips as tile chains,
-  the three route lengths, the four tile budgets, the three cover budgets, both sightlines;
+  the routes and roof profile, clearance, tile budgets, usable cover and both sightlines;
 - the .blend opens in Blender 5.0.1 and holds the glTF's TILE_/COVER_/BLOCKER_/ANCHOR_ objects
-  at the same origins (0.01 m);
+  at the same origins with matching evaluated geometry (0.01 m);
 - the Godot scene instances the glTF once, every TILE_/COVER_/BLOCKER_ object of the glTF
   imports as a MeshInstance3D and every ANCHOR_ object as a node, and the ten markers sit below
   NavigationRoot within 1.0 m of their anchors;
-- the handoff states each route's measured length.
+- the handoff states each route's measured length and any filled count fields match the export.
 
 Godot never runs code from the delivery. It gets a sanitized project (sanitized_project): this
 verifier's own project.godot, the glTF with its buffer and image files, and the delivered .tscn
@@ -39,6 +39,7 @@ from collections import Counter
 from pathlib import Path
 
 import atlas_scorer as sc
+from project_descriptor import validate_project
 from orbit_verify import write
 
 OUTPUT = Path("/media/user/data/agenthle/visual_media/atlas_outpost_graybox_navigation/base/output")
@@ -131,7 +132,8 @@ def check_blend(blend: Path, gltf_objects: list[dict], work: Path) -> tuple[dict
     report: dict = {"blender": data["blender"] if data else None}
     if not opened:
         report["log"] = _tail(proc)
-        checks.update(blend_same_objects=False, blend_same_origins=False, blend_meshes=False)
+        checks.update(blend_same_objects=False, blend_same_origins=False, blend_meshes=False,
+                      blend_same_geometry=False, blend_sightlines=False)
         return checks, report
     blend_rows = {row["name"]: row for row in data["objects"]}
     names = [row["name"] for row in gltf_objects]
@@ -139,17 +141,23 @@ def check_blend(blend: Path, gltf_objects: list[dict], work: Path) -> tuple[dict
     duplicates = sorted({n for n in names if names.count(n) > 1})
     only_gltf = sorted(set(gltf_rows) - set(blend_rows))
     only_blend = sorted(set(blend_rows) - set(gltf_rows))
-    moved = []
+    moved, changed = [], []
     for name in sorted(set(gltf_rows) & set(blend_rows)):
         gap = math.dist(gltf_rows[name]["origin"], blend_rows[name]["origin"])
-        if gap > BLEND_TOL:
+        if not math.isfinite(gap) or gap > BLEND_TOL + sc.ROUNDING:
             moved.append({"name": name, "gap_m": round(gap, 4)})
+        if not sc.same_surface(gltf_rows[name]['triangles'], blend_rows[name]['triangles'], BLEND_TOL + sc.ROUNDING):
+            changed.append(name)
     not_mesh = sorted(
         n for n, row in blend_rows.items()
-        if not n.startswith("ANCHOR_") and (row["type"] != "MESH" or row["polygons"] == 0))
+        if not n.startswith("ANCHOR_") and (row["type"] != "MESH" or not row['triangles']))
     checks["blend_same_objects"] = not (duplicates or only_gltf or only_blend)
     checks["blend_same_origins"] = not moved
     checks["blend_meshes"] = not not_mesh
+    checks['blend_same_geometry'] = not changed
+    report['changed_surfaces'] = changed[:20]
+    report['sightlines'] = sc.source_sightlines(blend_rows)
+    checks['blend_sightlines'] = all(report['sightlines'].values())
     report.update(objects=len(blend_rows), only_in_gltf=only_gltf[:20], only_in_blend=only_blend[:20],
                   duplicate_gltf_names=duplicates[:20], moved=moved[:20], not_mesh=not_mesh[:20])
     return checks, report
@@ -429,6 +437,7 @@ def main() -> None:
         return
     checks: dict[str, bool] = {"required_files": True}
     report: dict = {}
+    checks['godot_project_valid'], report['project_descriptor'] = validate_project(OUTPUT / REQUIRED['project'])
     try:
         geometry = sc.measure_gltf(OUTPUT / REQUIRED["gltf"], OUTPUT)
     except sc.Fail as exc:
@@ -448,12 +457,9 @@ def main() -> None:
     checks.update(godot_checks)
 
     text = (OUTPUT / REQUIRED["handoff"]).read_text(encoding="utf-8", errors="replace")
-    stated = sc.handoff_lengths(text)
-    for route, value in stated.items():
-        measured = geometry["route_lengths_m"].get(route)
-        checks[f"handoff_{route}"] = (
-            value is not None and measured is not None and abs(value - measured) <= sc.HANDOFF_TOL)
-    report["handoff_route_length_m"] = stated
+    handoff_checks, handoff_report = sc.check_handoff(text, geometry)
+    checks.update(handoff_checks)
+    report.update(handoff_report)
 
     passed = all(checks.values())
     write({"reward": 1.0 if passed else 0.0, "checks": checks,

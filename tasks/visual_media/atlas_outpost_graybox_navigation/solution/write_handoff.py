@@ -34,9 +34,8 @@ def shortest(a, b):
 
 
 length = {r: sum(shortest(a, b) for a, b in zip(c, c[1:])) for r, c in ROUTES.items()}
-zones = defaultdict(int)
-for strip in spec["strips"]:
-    zones[strip["zone"]] += strip["tiles"]
+tunnel_tiles = sum(strip['tiles'] for strip in spec['strips']
+                   if {strip['a'], strip['b']} == {'GeneratorSwitch', 'SecurityCheckpoint'})
 covers = {z: len(v) for z, v in spec["covers"].items()}
 text = f"""# Atlas Outpost Graybox Handoff
 
@@ -49,13 +48,14 @@ Route lengths are shortest paths over the tile strips, 2 m per tile.
 
 ## roof_reroute
 - route_length_m: {length['roof_reroute']:.1f}
-- service_tunnel_tile_count: {zones['service_tunnel']}
+- service_tunnel_tile_count: {tunnel_tiles}
 - descent_note: the route stays on the catwalk and service tunnel and descends only at SecurityCheckpoint.
 
 ## escort_egress
 - route_length_m: {length['escort_egress']:.1f}
 - atrium_cover_count: {covers['atrium']}
-- extraction_note: {covers['extraction']} cover blocks at ExtractionLift; the roof_to_extract sightline stays open.
+- extraction_cover_count: {covers['extraction']}
+- extraction_note: The cover at ExtractionLift leaves the roof_to_extract sightline open.
 """
 open(sys.argv[2], "w").write(text)
 print("HANDOFF", length)
