@@ -22,7 +22,7 @@ Each label is the SCP-ECG statement of the same name. A rhythm statement (`rhyth
 ## What You Must Do
 1. Read the staged ECG records from `/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/input/records`.
 2. Use `/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/input/record_ids.csv` as the exact required output row set.
-3. Train on the supplied labelled records any CPU-feasible multilabel workflow you judge appropriate.
+3. Predict the labels from the staged ECG waveforms using any CPU-feasible method, such as fixed rules, a fitted model or a combination of the two. Training is optional. Any labelled training data must come from the supplied training corpus.
 4. Write one CSV exactly to:
    `/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/output/predictions.csv`
 
@@ -32,10 +32,16 @@ Each label is the SCP-ECG statement of the same name. A rhythm statement (`rhyth
   `ecg_id, SR, STACH, SBRAD, SARRH, AFIB, AFLT, PACE, CLBBB, CRBBB, LAFB, 1AVB, IRBBB, NORM`
 - Include exactly the ECG IDs from `/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/input/record_ids.csv`, one row each, in any order
 - Every label value must be binary: `0` or `1`
-- Do not save extra files into `/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/output`
+- Keep working files outside `/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/output`. Only `predictions.csv` is collected; other files do not affect the score.
 
 ## Scoring
-Your predictions are scored by their macro F1, the mean of the 13 per-label F1 scores against the hidden labels: reward = clip((macro F1 − B) / (F_FULL − B), 0, 1). B is the macro F1 of predicting 1 for every label of every record. F_FULL = 0.79 is the macro F1 that the reference solution reaches, trained only on the supplied records on this machine in about half an hour, rounded down to two decimals.
+All permitted methods are scored on the delivered predictions alone. A missing or invalid table earns zero. For a valid table, macro F1 is the mean of the 13 per-label F1 scores against the hidden labels:
+
+`reward = clip((macro F1 − B) / (F_FULL − B), 0, 1)`
+
+B is the macro F1 of predicting 1 for every label of every record, rounded to three decimal places. F_FULL = 0.79 is the reference solution's macro F1 rounded down to two decimals. The reference solution trains only on the supplied records on this machine in about half an hour.
+
+Your macro F1 is not rounded before scaling. The final reward is rounded half-up to two decimals. The full-credit threshold applies to the average, not to each label. The verifier reports unrounded macro and per-label F1, the signed difference `macro F1 − F_FULL`, and true positives, false positives and false negatives per label for comparison, even when rewards tie.
 
 ## Important Constraints
 - Treat this as a multilabel problem; labels are not guaranteed to be mutually exclusive
