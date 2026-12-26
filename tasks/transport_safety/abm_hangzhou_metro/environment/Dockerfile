@@ -30,7 +30,7 @@ RUN python -m pip install --no-cache-dir \
         test -x /opt/python/bin/$tool || exit 1; ln -s /opt/python/bin/$tool /usr/local/bin/$tool; done
 
 # The v1.1 task directory: input/ from the v1.1 data release (assets/) unchanged except
-# task_prompt.md, output_contract.json and simulation_contract.md's admission-close sentence, plus
+# task_prompt.md, output_contract.json and the admission and routing text in simulation_contract.md, plus
 # the congested scenario's network_config/operation_parameters_congested.json, the two software/
 # helpers rewritten to use the installed Python (overrides/), and an empty output/. v1.1's
 # reference.7z is left out. Owned by the agent; directories and the helpers 0755, files 0644;
@@ -46,7 +46,7 @@ RUN printf '%s\n' \
         "c3e4e6333d02edd4a98459efe49c16a454660ba707e98f8aa8002c699334b256  ${BASE}/input/network_config/station_sequence.csv" \
         "65247d4a86a8fdfec184260286c33e61986a9b411fec3d0b4c6771e9c63a21cc  ${BASE}/input/network_config/operation_parameters.json" \
         "c05a1a956c07b7f9a3b48bbd5022f9557aa01d80ecec8a93d7db710081877477  ${BASE}/input/network_config/operation_parameters_congested.json" \
-        "d0920de10352c6ce22f4a7942cb2cdd0c238b9373eb437b74d296ee6a72edd39  ${BASE}/input/simulation_contract.md" \
+        "1cb6cf14d1c38925a97b6c5bc9aca423ba17418e3878e04e45892c1a33caaac2  ${BASE}/input/simulation_contract.md" \
         "0f8f84a7803572ffcf18584c4a2fb481be8a0391f954391466f00ea8dcac4a57  ${BASE}/input/runtime_env/pyproject.toml" \
         "829c9820c17cd788aa593ab9a9f98ce0232ba2408c694ae41b5e4c7e590b5566  ${BASE}/input/runtime_env/uv.lock" \
         | sha256sum -c - \
