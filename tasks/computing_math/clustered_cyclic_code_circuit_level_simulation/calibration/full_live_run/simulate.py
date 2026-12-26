@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
+import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -107,23 +109,58 @@ def full_dem_matrices(model: stim.DetectorErrorModel):
     return check, logical, np.asarray(priors, np.float64)
 
 
+def sampler_circuit(folded):
+    return folded.flattened()
+
+
+def prepare(row):
+    folded = build(row)
+    circuit = sampler_circuit(folded)
+    check, logical, priors = full_dem_matrices(folded.detector_error_model(decompose_errors=False))
+    decoder = FastBpOsd(check, priors, ms_scaling_factor=0.625, max_iter=200, osd_order=5)
+    return circuit, decoder, logical
+
+
+def replay(request, rows):
+    circuit, decoder, logical = prepare(rows[request["row"]])
+    detectors, observables = [], []
+    for stream in request["streams"]:
+        sampler = circuit.compile_detector_sampler(seed=stream["seed"])
+        for size in stream["batches"]:
+            syndromes, actual = sampler.sample(size, separate_observables=True)
+            detectors.append(syndromes)
+            observables.append(actual)
+    syndromes = np.vstack(detectors)
+    digest = hashlib.sha256(np.packbits(syndromes, axis=1, bitorder="little").tobytes())
+    digest.update(np.packbits(np.vstack(observables), axis=1, bitorder="little").tobytes())
+    predictions = []
+    for shot in request["shots"]:
+        correction, _ = decoder.decode(syndromes[shot].astype(np.uint8))
+        predictions.append(np.asarray(logical @ correction) % 2)
+    return {"sample_sha256": digest.hexdigest(),
+            "predictions": np.packbits(predictions, axis=1, bitorder="little").tobytes().hex()}
+
+
 def run_row(args):
     index, row, seed, batch, max_batches, outdir = args
     started = time.monotonic()
-    circuit = build(row)
-    check, logical, priors = full_dem_matrices(circuit.detector_error_model(decompose_errors=False))
-    decoder = FastBpOsd(check, priors, ms_scaling_factor=0.625, max_iter=200, osd_order=5)
+    circuit, decoder, logical = prepare(row)
     sampler = circuit.compile_detector_sampler(seed=seed)
+    records = bytearray()
     batches = []  # per batch: [shots, failures]
     remaining = int(row["num_shots"])
     while remaining and len(batches) < max_batches:
         n = min(batch, remaining)
         dets, actual = sampler.sample(n, separate_observables=True)
         corrections = np.asarray([decoder.decode(s.astype(np.uint8))[0] for s in dets], np.uint8)
+        for correction in corrections:
+            records.extend(np.flatnonzero(correction).astype("<u2").tobytes())
+            records.extend(b"\xff\xff")
         predicted = np.asarray(logical @ corrections.T).T % 2
         batches.append([n, int(np.any(predicted != actual, axis=1).sum())])
         remaining -= n
-    receipt = {"row": index, "seed": seed, "batch": batch, "columns": len(priors), "batches": batches,
+    Path(outdir, f"row_{index:03}.bin").write_bytes(records)
+    receipt = {"row": index, "seed": seed, "batch": batch, "columns": logical.shape[1], "batches": batches,
                "shots": sum(b[0] for b in batches), "num_failures": sum(b[1] for b in batches),
                "seconds": time.monotonic() - started}
     Path(outdir, f"row_{index:03}.json").write_text(json.dumps(receipt))
@@ -137,18 +174,33 @@ def rates(failures, shots, rounds, k):
     return p, -math.expm1(math.log1p(-p) / rounds), -math.expm1(math.log1p(-p) / (rounds * k))
 
 
-def write_outputs(outdir: Path, rows, failures, seeds):
+def write_outputs(outdir: Path, rows, receipts, done):
+    failures = [record["num_failures"] for record in done]
     with open(outdir / "logical_error_rates_3codes.csv", "w", newline="") as handle:
         w = csv.writer(handle, lineterminator="\n")
         w.writerow(HEADER)
         for row, f in zip(rows, failures):
             p, l1, l2 = rates(f, int(row["num_shots"]), int(row["num_rounds"]), int(row["k"]))
-            w.writerow([row["code"], row["n"], row["k"], row["d"], row["p_physical"], row["num_rounds"],
+            noise = format(float(row["p_physical"]), ".17g")
+            w.writerow([row["code"], row["n"], row["k"], row["d"], noise, row["num_rounds"],
                         row["num_shots"], f, repr(p), repr(l1), repr(l2)])
-    (outdir / "simulation_manifest.json").write_text(json.dumps({"sampling_seeds": seeds}, indent=1))
+    records = []
+    (outdir / "corrections").mkdir(exist_ok=True)
+    for index, record in enumerate(done):
+        filename = f"row_{index:03}.bin"
+        shutil.copyfile(receipts / filename, outdir / "corrections" / filename)
+        stream = {"seed": record["seed"], "batches": [size for size, _ in record["batches"]]}
+        records.append({"streams": [stream], "fault_columns": record["columns"]})
+    manifest = {"sampling_seeds": [record["seed"] for record in done],
+                "stim_backend": stim.Circuit.__module__, "shot_records": records}
+    (outdir / "simulation_manifest.json").write_text(json.dumps(manifest, indent=1))
 
 
 def main():
+    if sys.argv[1:] == ["--replay"]:
+        rows = grid_rows()
+        json.dump([replay(request, rows) for request in json.load(sys.stdin)], sys.stdout)
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["circuits", "run", "table"])
     ap.add_argument("dirs", nargs="+")
@@ -162,13 +214,13 @@ def main():
         out = Path(a.dirs[0])
         out.mkdir(parents=True, exist_ok=True)
         for i, row in enumerate(rows):
-            (out / f"row_{i:03}.stim").write_text(str(build(row)))
+            (out / f"row_{i:03}.stim").write_text(str(sampler_circuit(build(row))))
         return
     receipts = Path(a.dirs[0])
     if a.mode == "table":
         done = [json.loads((receipts / f"row_{i:03}.json").read_text()) for i in range(len(rows))]
         assert all(r["shots"] == int(row["num_shots"]) for r, row in zip(done, rows))
-        write_outputs(Path(a.dirs[1]), rows, [r["num_failures"] for r in done], [r["seed"] for r in done])
+        write_outputs(Path(a.dirs[1]), rows, receipts, done)
         return
     receipts.mkdir(parents=True, exist_ok=True)
     # the slow rows first: larger codes, then the low-p (42-round) rows

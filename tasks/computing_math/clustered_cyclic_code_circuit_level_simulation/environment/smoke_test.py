@@ -30,6 +30,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import stim
+assert stim.Circuit.__module__ == "stim._stim_sse2", "Seed replay needs the same Stim SIMD width on both sides"
 from ldpc import BpOsdDecoder
 from quits import CircuitBuildOptions, ErrorModel
 from quits.qldpc_code import HgpCode

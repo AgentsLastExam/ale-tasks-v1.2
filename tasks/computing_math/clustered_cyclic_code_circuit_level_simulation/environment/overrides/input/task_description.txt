@@ -16,7 +16,9 @@ Reproduce the circuit-level memory-simulation logical failure-rate table for the
 Implement the code construction, circuit scheduling, simulation and decoding
 workflow from the notes under the conditions in `experiment.md`. You may use
 the supplied low-level BP+OSD decoder. Choose independent sampling seeds and
-record the circuits and implementation used to produce your results.
+record the circuits and implementation used to produce your results. Extract
+decoder variables from the original folded QUITS circuit, independently of
+the equivalent repeat syntax you use for the saved sampler circuit.
 
 Run every row in the simulation grid using exactly the listed 5,000 independent
 shots. For each row, report the logical failure count, total logical failure
@@ -28,5 +30,8 @@ The validated task-local runtime, the packages locked in `input/runtime_env/uv.l
 ## Output
 Write the final CSV here:
 - `/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output/logical_error_rates_3codes.csv`
-Also deliver `simulation_manifest.json`, `circuits/` and `source/` under
+Also deliver `simulation_manifest.json`, `circuits/`, `corrections/` and `source/` under
 `/media/user/data/agenthle/computing_math/clustered_cyclic_code_circuit_level_simulation/base/output`, following `output_requirements.txt`.
+Read its replay interface before running: retain each shot's sparse decoder
+correction and the sampler call sizes, and support bounded replay in
+`source/simulate.py`. Grid noise rates may use any binary64 round-trip spelling.
