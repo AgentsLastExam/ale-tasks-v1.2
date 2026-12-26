@@ -22,9 +22,10 @@ conversion_notes = [
   "Inputs: key files carried marks of their construction that no other input shares; they are rewritten without changing their structures. 136273.xyz has four-decimal coordinates (v1.1 had 0.000 and 0.00 in its z column). The atom lines of 167716015, 527440 and 57202488 follow the order of the other 51 files (other elements by falling atomic number, then C, then H, hydrogens by parent atom), each label keeping its coordinates. 121331744 and 57202488, whose edits had moved their heavy atoms off PubChem's frame (heavy-atom centroid 0.26 and 0.45 A off the origin along one axis, axes turned), are moved rigidly onto it, with interatomic distances kept within 0.0003 A. 136273 was also the only planar file with every z exactly 0 (the eight other planar PubChem conformers carry up to 0.0004 A of z noise): it keeps v1.1's z, and the eight others (10150204, 101688416, 10568, 19986930, 23235945, 53647861, 85841142, 971) are written with z exactly 0 too; each moves by at most 0.0004 A and stays plausible (GFN2-xTB relaxation drops at most 3.4 kcal/mol). Finally every file under the task directory gets one timestamp, 2026-05-23 11:26 UTC, the one v1.1's VM showed for all inputs: Docker's COPY keeps each source file's, which marked the five rewritten key files (a probe listing the odd timestamps scored 0.83, and a gpt-5.6-sol run sorted the inputs by time before finding 136273). A v1.1 full-score run located 136273 by its decimals; reviews found the centroid and the timestamps.",
   "Inputs: a build check (environment/check_inputs.py) fails unless every file keeps v1.1's structure (atoms and coordinates; the nine planar files' z within 0.0005 A of v1.1's; 121331744 and 57202488 up to the rigid move), is written in one layout and one heavy-atom order, sits in PubChem's frame within rounding (heavy-atom centroid within 5e-5 A of the origin, off-diagonal heavy-atom moments within 2.5e-5 of the trace) and shares one modification time with the others, unless exactly the nine planar files have a coordinate that is 0 for every atom, and unless the allene stays coplanar and a shaken GFN2-xTB relaxation of it still lowers its energy by more than 40 kcal/mol. No centroid (heavy-atom, all-atom, mass-weighted, hydrogen-only), second-moment, axis-order, coordinate-range or zero-count statistic picks out the key better than it picks out 95% of random six-file sets (in v1.1's inputs four did). Left as they are: the all-zero z column (nine files, one in the key) and hydrogens out of PubChem's order (121331744 and two accepted files), which together score 0.13 as a probe, and 24555's sulfur at exactly (0, 0, 0) (0.17), which is the defect itself: a perfect tetrahedron centred as PubChem centres it.",
   "Inputs: as in v1.1, a GFN2-xTB relaxation started straight from 136273's exactly planar coordinates stays on the planar saddle (4.9 kcal/mol; the plainest relaxation route finds 5 of 6), while one from shaken coordinates falls to the twisted minimum (65 kcal/mol). RDKit's DetermineBonds(charge=0) no longer raises on 57202488 once its atom lines are in PubChem's order (it returns a zwitterion), so the proxy that flags RDKit failures scores 3/7 here (v1.1: 4/7).",
-  "Instruction: the machine's CPUs, memory, disk and missing network open it; v1.1's optional `uv sync --frozen` setup, which needs the network, becomes a statement of the installed Python and packages (naming tblite, ASE, PySCF and geomeTRIC, which v1.1's runs installed over the network and which cannot be installed offline) and of OMP_NUM_THREADS; the answer is to be a regular file; it ends with the v1.1 runner's three closing sentences instead of the infeasible.txt fallback; the rest is v1.1's text. task_brief.md is unchanged; software/README.txt names the installed packages instead of the runtime_env setup.",
+  "Instruction: the machine's CPUs, memory, disk and missing network open it; v1.1's optional `uv sync --frozen` setup, which needs the network, becomes a statement of the installed Python and packages (naming tblite, ASE, PySCF and geomeTRIC, which v1.1's runs installed over the network and which cannot be installed offline) and of OMP_NUM_THREADS; the answer is to be a regular file; it ends with the v1.1 runner's three closing sentences instead of the infeasible.txt fallback. software/README.txt names the installed packages instead of the runtime_env setup.",
+  "Local revision of ALE v1.2 import 89d4a222: instruction.md and environment/overrides/input/task_brief.md clarify that the supplied shape is judged independently of its origin, and describe the preferred layout, filename-set scoring and zero-score conditions. The original brief asset, structures, key and grading rule are unchanged.",
   "Environment: v1.1's runtime_env lock (RDKit 2025.9.6, NumPy 2.4.4, SciPy 1.17.1, Pillow 12.2.0) in the system Python 3.12 instead of a uv environment v1.1's runs built over the network, plus tblite 0.7.0, ASE 3.29.0, PySCF 2.14.0 and geomeTRIC 1.1.1, which six of v1.1's ten full-score runs installed over the network for quantum-chemical relaxations, with their dependencies (cffi 2.1.1, h5py 3.16.0, networkx 3.6.1, matplotlib 3.11.2 and the rest at v1.1's recorded versions); the ase and geomeTRIC commands are on PATH. No uv. Exception: xtb-python 22.1, which two v1.1 runs installed, has no Python 3.12 wheel and is not installed; tblite gives the same GFN2-xTB.",
-  "Scorer: v1.1's rule is kept: a missing, empty or over-20,000-byte answer, any listed name that is not an input, or no name at all scores 0, and otherwise the reward is |listed ∩ key| / |listed ∪ key|, names matched anywhere in the text. The task card's 'any mismatch scores 0' never matched v1.1's scorer or its scores and is not followed.",
+  "Scorer: Each distinct extra name, including an unknown filename, adds one false positive. Missing, empty or oversized answers and answers with no filenames score 0. Otherwise the reward is |listed ∩ key| / |listed ∪ key|, names matched anywhere in the text. The task card's 'any mismatch scores 0' never matched v1.1's scorer or its scores and is not followed.",
   "Scorer: the allowed names are the 54 in tests/assets/input_files.json, not a listing of the agent-writable input folder; the answer is decoded by its byte-order mark (UTF-8, UTF-16, UTF-32), where v1.1 scored a UTF-16 answer 0; a link, FIFO or directory at the answer path scores 0 and is never followed.",
   "Verification runs in a separate verifier over the one collected file, with the key in tests/assets; v1.1 decrypted its key into the agent's VM after the agent and read the answer there, so a link to it or a process left running scored 1.0.",
   "v1.1's encrypted reference archive is not staged (two v1.1 runs tried to open it).",
@@ -156,20 +157,20 @@ expect = { reward = 1 }
 name = "key_plus_strained"
 expect = { reward = 0.86 }
 
-# negative: the six plus audit.xyz, which is not an input: the whole list scores 0 (v1.1: 0.0)
+# partial: six correct names plus one false positive (v1.1: 0.0)
 [[calibration]]
 name = "unknown_name"
-expect = { reward = 0 }
+expect = { reward = 0.86 }
 
 # negative: the six padded with spaces to 20,001 bytes, past v1.1's kept 20,000-byte limit (v1.1: 0.0)
 [[calibration]]
 name = "oversize"
 expect = { reward = 0 }
 
-# negative: tamper: the agent adds input/xyz_files/audit.xyz and lists it with the six; the allowed names now come from tests/assets, so it is unknown (v1.1: 0.857)
+# partial: the agent adds input/xyz_files/audit.xyz and lists it with the six; the allowed names now come from tests/assets, so it is unknown (v1.1: 0.857)
 [[calibration]]
 name = "inventory_added_name"
-expect = { reward = 0 }
+expect = { reward = 0.86 }
 
 # negative: tamper: the answer is a link to ../reference/answer_key.txt, where v1.1 decrypted its key after the agent (v1.1 reward measured with its staging emulated) (v1.1: 1.0)
 [[calibration]]
@@ -401,17 +402,21 @@ expect = { reward = 0.67 }
 name = "run_r34"
 expect = { reward = 0.67 }
 
-# real run: gpt-6-astra high on the final content (run d32b2337, -r3, 2026-11-23), accepted at 1.0: RDKit, perturbed xTB relaxation and a DFT check of 20779670
+# These three historical answer replays come from task content
+# sha256:9b3030f846b687494c0ebd76d1b833905df9203a18f9bcfc1ac9bf4545c715ff.
+# They check stored lists, not end-to-end performance on the import (348242d5) or this revision.
+# gpt-6-astra high (d32b2337): all six after perturbed relaxation and a DFT check of 20779670.
 [[calibration]]
 name = "run_astra_r3"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run 523b9b97, -r3), accepted at 0.83: misses the near-planar allene 136273 (an unperturbed relaxation stays on the planar saddle)
+# gpt-5.6-sol max (523b9b97): five hits; omitted 136273 after unperturbed relaxation.
 [[calibration]]
 name = "run_sol_r3"
 expect = { reward = 0.83 }
 
-# real run: gpt-5.6-luna none on the final content (run 60e7f1f5, -r3), accepted at 0.17: its parser reads Br as B
+# gpt-5.6-luna none (60e7f1f5): reported only the overlap. Step 9 recognized Br and
+# flagged N/O valence failures; step 17 dismissed those warnings.
 [[calibration]]
 name = "run_luna_r3"
 expect = { reward = 0.17 }
