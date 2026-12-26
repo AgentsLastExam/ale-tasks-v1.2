@@ -1,7 +1,7 @@
 # Agents' Last Exam v1.1 engineering/aerospace_low_thrust_trajectory, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's scripts/score_outputs.py and
 # tier3_contract.py with the changes their docstrings list, in a separate verifier over the four
-# collected outputs with its own copy of the reference (tests/assets).
+# numerical outputs with its own copy of the reference (tests/assets).
 # The reference solution solves Tiers 1 and 2 live, as the agent and offline, but copies v1.1's
 # decrypted Tier 3 reference extremal (solution/assets): a live Tier 3 solve takes
 # hours of continuation and shooting, longer than a calibration run should.
@@ -15,6 +15,7 @@ artifacts = [
   "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/tier2_trajectory.npy",
   "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/tier3_trajectory.npy",
   "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/tier3_control.npy",
+  "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/implementation",
 ]
 
 [task]
@@ -37,7 +38,10 @@ conversion_notes = [
   "Scorer: tier2.edelbaum_dv_m_s must be within 1 m/s of 4651.17 m/s and tier2.n_revolutions within 1 of the revolutions the saved trajectory sweeps; v1.1 read neither, and its reference reported 375 revolutions for a trajectory that sweeps 1,321.14 (the reference now says 1321).",
   "Scorer: the Tier 2 dynamics gate between consecutive rows takes a median defect of 1e-4 m/s^2 (0.4 times the thrust acceleration) instead of 5e-3; a closed-form Edelbaum spiral written without integrating passed v1.1's at 3.1e-3, and RK45 at rtol 1e-6 gives 1.2e-5.",
   "Scorer: the reported Tier 3 final mass and fuel are compared within 1e-3 kg and delta-v within 0.05 m/s (v1.1: 1e-5 kg and 1e-3 m/s), so values reported to the gram or the centimetre per second are accepted.",
-  "Verification runs in a separate verifier over the four collected files, with the reference in tests/assets; v1.1's reference.7z sat in the agent's task directory, where an unencrypted archive of the agent's own outputs would have been graded as the reference.",
+  "Alpha revision: require nonblank Tier 2 and Tier 3 method strings, a Tier 2 JSON integer revolution count, and consistency of reported days (0.01 day) and delta-v ratio (2e-6 absolute) with their reported operands. No solver-name restriction.",
+  "Alpha revision: document the existing knot-by-knot Cartesian replay and report Tier 3 mesh, endpoint, optimality, propagation and replay measurements when reached. Binary reward and physical acceptance limits are unchanged.",
+  "Verification scores the four numerical files in a separate verifier, with the reference in tests/assets; v1.1's reference.7z sat in the agent's task directory, where an unencrypted archive of the agent's own outputs would have been graded as the reference.",
+  "Author decision: collect output/implementation for source inspection alongside the episode trace; flag missing evidence separately from numerical reward. See tests/implementation_audit.md. The imported solution and stored cases calibrate numerical acceptance, not implementation provenance.",
 ]
 
 [environment]
