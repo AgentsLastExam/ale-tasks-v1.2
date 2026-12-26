@@ -1,8 +1,8 @@
 """Score the calibration by replaying the submitted geometry.
 
 v1.1 compared output/reconstructed_calibrated.npy with the reference the agent was also given,
-rejected only a bit-identical copy and never read the geometry file, so a copy, a blend or a
-contradicting JSON passed. Here the verifier reconstructs its own copy of the sinogram
+rejected an exactly equal array and never read the geometry file, so a near-copy, a blend or
+a contradicting JSON could pass. Here the verifier reconstructs its own copy of the sinogram
 (assets/sinogram.npy) from output/geometry_calibrated.json with reconstruct.py's pipeline
 (replay.py; the format is the instruction's), and passes when
 
@@ -13,11 +13,12 @@ contradicting JSON passed. Here the verifier reconstructs its own copy of the si
    replay is bitwise identical across CPUs (Intel Xeon 2.60 GHz, Xeon Platinum 8276M, AMD EPYC
    9654), thread counts and the solver and verifier images (another glibc, 2.41 for 2.35, moves
    it by 7.5e-9), so the bound is not numerical noise: it ties the image to the parameters
-   without demanding full precision. Rounding the distances to 0.001 mm moves the replay by
-   1.0e-5, to 0.01 mm by 7.1e-5 (accepted), to 0.1 mm by 4.1e-4 (rejected). An honest
-   reconstruction differs from the reference by up to 1.9e-3, so a copy, rescaling or noisy
-   copy of the reference misses by about 10x, and a blend with weight w on the reference
-   misses by w x 1.9e-3: up to w = 0.1 it is accepted, being the honest image within the bound.
+   without demanding full precision. In the Kimi rounding cases, two decimal places move
+   the replay by 7.1e-5 (accepted), one by 4.1e-4 (rejected). For a blend of the replay
+   and reference, the maximum discrepancy is the reference fraction times the replay's
+   maximum reference error, up to rounding. For the blend_honest fixtures that error is
+   about 1.9e-3: 10% passes and 20% fails. A closer fit can put the reference itself
+   within tolerance. This checks agreement, not provenance.
 
 Singleton axes are squeezed, so (1, 512, 512) is accepted; any real numeric dtype is accepted.
 A missing, unreadable or malformed output, or a geometry outside the format, scores 0, and so
@@ -119,7 +120,9 @@ def main():
         })
 
     ssim, mse = metrics(replay)
-    difference = float(np.max(np.abs(submitted - replay.astype(np.float64))))
+    replay64 = replay.astype(np.float64)
+    difference = float(np.max(np.abs(submitted - replay64)))
+    reference_error = float(np.max(np.abs(REFERENCE - replay64)))
     replay_passes = ssim >= SSIM_THRESHOLD and mse <= MSE_THRESHOLD
     matches = difference <= MATCH_TOLERANCE  # False for NaN
     submitted_ssim, submitted_mse = metrics(submitted.astype(np.float32)) if np.isfinite(submitted).all() else (math.nan, math.nan)
@@ -132,6 +135,12 @@ def main():
         "submitted_matches_replay": matches,
         "report": {
             "thresholds": {"ssim": SSIM_THRESHOLD, "mse": MSE_THRESHOLD, "match": MATCH_TOLERANCE},
+            "margins": {
+                "ssim": number(ssim - SSIM_THRESHOLD),
+                "mse": number(MSE_THRESHOLD - mse),
+                "match": number(MATCH_TOLERANCE - difference),
+            },
+            "replay_reference_max_abs_difference": number(reference_error),
             "views": len(geometry["phis"]),
             "angular_extent_deg": float(geometry["phis"].max() - geometry["phis"].min()),
             "submitted_ssim": number(submitted_ssim),
