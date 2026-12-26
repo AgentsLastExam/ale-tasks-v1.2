@@ -35,6 +35,7 @@ conversion_notes = [
   "Scorer: each code_estimate must be within 0.01 (income outcomes) or 2e-6 (the other four) of the nearer unrounded estimate; v1.1 accepted the paper's printed values copied into the code columns.",
   "Scorer: coefficient_matches.csv must agree with the paper values and decimals, round the JSON estimates correctly and match the recomputed is_match; v1.1 checked only its header, rows and is_match format.",
   "Scorer: the table may carry a UTF-8 byte-order mark and Unicode minus signs, and a row missing trailing fields scores 0 instead of crashing the verifier.",
+  "Local revision of 89d4a222: check the four public JSON schemas (verifier copies in tests/schemas), paper identifiers and display, repair entries, provenance, and same-outcome code values in the CSV and execution log. Accept equivalent implementations of the archived analysis. Check for implementation and sample descriptions and reconcile reported log results, not arbitrary diagnostic numbers. The log corroborates results; it does not certify execution. The prompt specifies export precision and tolerances. Non-finite reports fail normally; broken scoring references fail verification. No change to the binary reward or numerical targets.",
 ]
 
 [environment]

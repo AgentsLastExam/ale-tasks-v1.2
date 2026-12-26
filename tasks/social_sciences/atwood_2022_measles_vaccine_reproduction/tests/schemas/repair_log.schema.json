@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "repair_log.json",
+  "type": "object",
+  "required": ["task_id", "repairs"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "repairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "file", "description"],
+        "properties": {
+          "type": {"type": "string"},
+          "file": {"type": "string"},
+          "line_start": {"type": ["integer", "null"]},
+          "line_end": {"type": ["integer", "null"]},
+          "description": {"type": "string"}
+        }
+      }
+    }
+  }
+}

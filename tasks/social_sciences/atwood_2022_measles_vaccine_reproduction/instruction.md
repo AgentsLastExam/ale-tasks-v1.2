@@ -15,7 +15,12 @@ You are working on a Linux machine as an applied-economics replication analyst.
 
 ## Your Task
 Use the staged public materials to reproduce the coefficient report for Alicia
-Atwood (2022), Table 2, row "Vaccination effect".
+Atwood (2022), Table 2, row "Vaccination effect". Stata is unavailable: run a
+faithful translation on the archived raw data. Equivalent implementations
+are welcome; no particular solver is required. Report unrounded estimates,
+document the run and use the exact outcome keys in `input/task.json`.
+Full credit requires all six estimates and a consistent six-file report.
+See `input/TASK_PROMPT.md` for the CSV header, run record and numerical tolerances.
 
 Write all final files under `/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output`:
 - `execution_log.txt`
