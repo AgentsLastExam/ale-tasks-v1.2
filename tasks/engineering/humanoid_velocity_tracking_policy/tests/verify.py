@@ -326,8 +326,13 @@ def _score(result: dict) -> tuple[bool, dict]:
     rounded_lin, rounded_ang, rounded_fall = round(lin, 4), round(ang, 4), round(fall, 4)
     primary = round(rounded_lin + rounded_ang, 4)
     passed = rounded_fall <= PASS_FALL_RATE_MAX and primary <= PASS_SCORE_MAX
-    return passed, {"lin_vel_rmse_xy": rounded_lin, "ang_vel_mae_z": rounded_ang,
-                    "fall_rate": rounded_fall, "primary_score": primary}
+    metrics = {"lin_vel_rmse_xy": rounded_lin, "ang_vel_mae_z": rounded_ang,
+               "fall_rate": rounded_fall, "primary_score": primary,
+               "primary_score_unrounded": lin + ang, "partial": bool(result.get("stopped_early"))}
+    if not metrics["partial"]:
+        metrics["primary_score_margin"] = round(PASS_SCORE_MAX - primary, 4)
+        metrics["fall_rate_margin"] = round(PASS_FALL_RATE_MAX - rounded_fall, 4)
+    return passed, metrics
 
 
 def _sweep_record(result: dict) -> dict:
@@ -412,12 +417,12 @@ def main() -> None:
     problems = _check_sweep(second)
     if problems:
         raise VerifierError(f"sweep 2 result is incomplete: {problems}")
+    passed, metrics = _score(second)
+    record["metrics_sweep2"] = _finite(metrics)
     drift = _determinism(first, second)
     if drift:
         write({"reward": 0.0, "reason": f"repeat determinism failed: {drift}", **record})
         return
-    passed, metrics = _score(second)
-    record["metrics_sweep2"] = _finite(metrics)
     if not passed:
         write({"reward": 0.0, "reason": f"sweep 2 sim metrics fail (F <= {PASS_FALL_RATE_MAX} and "
                                         f"L + A <= {PASS_SCORE_MAX} needed)", **record})
