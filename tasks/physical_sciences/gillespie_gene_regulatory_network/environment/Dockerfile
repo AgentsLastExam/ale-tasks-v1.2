@@ -4,7 +4,7 @@ FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.3
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         file unzip zip p7zip-full xz-utils bzip2 jq bc ripgrep tree sqlite3 poppler-utils \
-        xdotool wmctrl xxd time \
+        xdotool wmctrl xxd time libseccomp2 \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /opt/python/bin/python3 /usr/local/bin/python \
     && ln -s /opt/python/bin/pip3 /usr/local/bin/pip \

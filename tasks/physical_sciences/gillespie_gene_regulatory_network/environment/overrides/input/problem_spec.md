@@ -14,7 +14,7 @@ A single species X with two reactions:
 
 This system has a known stationary distribution: Poisson(lambda/gamma = 100).
 
-Simulate 10^5 reaction events starting from X(0) = 0 with seed=42. Record the first 10,000 events of this run (the time of each event and the population right after it) in `tier1_trace.json`.
+Simulate 10^5 reaction events starting from X(0) = 0 with seed=42. Record all 100,000 events of this run (the time of each event and the population right after it) in `tier1_trace.json`. Compute the mean and population SD with the same weighting, over the full run or after discarding the first 10,000 events.
 
 ### Tier 2: Three-Gene Mutual Inhibition Toggle Switch
 
@@ -93,14 +93,14 @@ These asymmetric degradation rates produce distinct steady-state populations for
 }
 ```
 
-The KS test compares the empirical distribution of population states against Poisson(100), on the samples after a 10% burn-in (discard the first 10,000 events), then every 500th event (180 samples). A p-value > 1e-5 indicates consistency with the theoretical distribution.
+Compare the empirical distribution against Poisson(100) using the 180 post-event counts at events 10,001, 10,501, ..., 99,501 (one-based). Report the two-sided KS distance on the common integer support, including integers absent from the sample. Report the nominal upper-tail probability for that distance. The usual large-sample Kolmogorov approximation (with or without finite-size correction), the iid discrete tail, or a Monte Carlo estimate of that discrete tail is accepted. For Monte Carlo include integer `ks_trials` and `ks_exceedances` in `birth_death` (count distances at least as large; a plus-one correction is allowed). The cutoff remains 1e-5. This is a diagnostic, not an exact test of independent equilibrium samples: event sampling differs from time sampling, states can be dependent and even spacing fixes parity.
 
 ### Tier 1 Trace: `tier1_trace.json`
 
 ```json
 {
-  "time": [<10000 floats: the simulation time of events 1, 2, ..., 10000>],
-  "population": [<10000 ints: X right after each of those events>]
+  "time": [<100000 floats: the simulation time of events 1, 2, ..., 100000>],
+  "population": [<100000 ints: X right after each of those events>]
 }
 ```
 
@@ -125,6 +125,7 @@ Times are cumulative from t = 0 (they never decrease), and the first entry is th
   "trajectory_stats": [
     {
       "seed": 42,
+      "run": <exact run record>,
       "mean_A": <float>,
       "mean_B": <float>,
       "mean_C": <float>,
@@ -172,6 +173,7 @@ Times are cumulative from t = 0 (they never decrease), and the first entry is th
     "basin_fractions": [
       {
         "alpha": <float>,
+        "runs": [<five exact run records>],
         "fraction_A": <float>,
         "fraction_B": <float>,
         "fraction_C": <float>,
@@ -190,6 +192,8 @@ Times are cumulative from t = 0 (they never decrease), and the first entry is th
       {
         "alpha": <float>,
         "initial_state": [<int A>, <int B>, <int C>],
+        "exact_runs": [<five exact comparison records>],
+        "tauleap_runs": [<five tau comparison records>],
         "exact_mean_A": <float>,
         "exact_std_A": <float>,
         "tauleap_mean_A": <float>,
@@ -235,6 +239,39 @@ Times are cumulative from t = 0 (they never decrease), and the first entry is th
 
 `tier2_trace.json` has the scan trace's format with `"alpha": 50.0`. The first entry of either trace is the first event; the tau trace's first state is the comparison's `initial_state` at alpha 50, and each step's state is the previous state plus its firings.
 
+### Run records in Tier 2 and Tier 3
+
+Keep the following compact evidence from each trajectory in its own row. Do not infer these records from the aggregate results. Use full precision. Records in a list may be in any seed order.
+
+| Fields | Meaning |
+| --- | --- |
+| `seed`, `events` | Integer seed and actual total reaction firings. Exact runs have 1,000,000 events. |
+| `weighting`, `weight`, `sum`, `sumsq` | `"time"` or `"event"`, total weight, and two length-three arrays (A, B, C) of weighted count sums and weighted squared-count sums. For time weighting use the pre-step state and elapsed simulation time. For event weighting use the post-step state and number of firings, including for a leap. |
+| `tail` | Last 64 accepted steps in order, each with `state`, `tau` and `firings` as in `tier3_tau_trace.json`. For exact steps `tau` is the individual waiting time and exactly one channel fires. |
+| `ties`, `basin_counts`, `excluded` (exact only) | `"firstmax"` or `"exclude"`, three integer counts of classified post-event states, and the number of omitted ties (zero with `firstmax`). |
+| `initial_state`, `wall_seconds` (both comparison methods) | Actual starting triple and positive elapsed wall time of this trajectory, measured on the same basis for both methods, excluding pool startup and file writing. |
+| `leaps`, `ssa_steps`, `last_batch` (tau only) | Counts of accepted leaps and exact fallback steps; number of firings in the last leap, step or exact fallback batch. Stop at the first batch reaching 1,000,000 firings; include any overshoot. |
+
+Normalize each run by its own weight, then weight the five runs equally for scan and comparison means and pooled population SDs. Likewise average the per-run fractions after handling ties. Exact comparison runs must remain in their starting basin (at least 99.5% of classified events in it in each run; small fluctuations are allowed).
+
+Comparison moments are screened against the selected basin near equilibrium. If the starting transient materially affects those moments, include an optional `transient` object in each affected comparison record with `events`, `weight`, `sum`, `sumsq` for an initial segment of at most 100,000 firings, with the same weighting. Only the equilibrium screen uses the remaining segment. Always include the entire run in the reported moments, errors, basin counts and timings.
+
+### Reusable solver and independent checks
+
+Deliver `gillespie_solver.py` as a self-contained script. Guard the full-job entry point with `if __name__ == '__main__'`. Define `replay(request)` at module level: run one **complete** trajectory using the same code, seed, draw order and averaging conventions as the full job. Return a JSON-serializable dictionary, not file paths. No saved results or other local modules will be available.
+
+The request is a dictionary with `kind`, integer `seed` and boolean `trace`. Except for Tier 1, it also contains `alpha` and `initial_state` (three integers). For the scan, map `alpha` to your own full-precision grid point if needed. Return the following:
+
+| `kind` | Response |
+| --- | --- |
+| `t1` | `{"trace": {"time": [...], "population": [...]}}`, all 100,000 events. Support other non-negative seeds too. |
+| `t2`, `scan` | `{"run": <record>, "trace": {"time": [...], "state": [...]}}`. Include the 10,000-event prefix whenever requested, including for seeds or scan points without a submitted trace. |
+| `cmp_exact`, `cmp_tau` | `{"run": <record>}`. For `cmp_tau` with `trace=true`, also include `"trace": {"steps": [...]}` with the 1,000-step prefix. |
+
+When `trace=false`, omit the prefix; do not change the run. Replay records must match the submitted records, including any transient; `wall_seconds` is ignored on replay. Keep full precision. Replay is serial in a fresh, unprivileged Python/NumPy process with one CPU, no network, no child processes, no writable workspace and a 1 GiB address-space limit. Each call has at most 60 seconds, with 480 seconds total for the checks. This does not restrict parallelism in the full job.
+
+Verification checks the full Tier 1 path and an independent seed, samples completed Tier 2 and scan runs (including untraced points), and replays all paired comparison runs. Source credit needs a successful replay, including Tier 1 if a valid full Tier 1 path is supplied. The Tier 2 and scan measurements and comparison each need their own replays. Correct independently checkable outputs retain their credit even if the handoff fails. For comparison, both the reported ratio and the independently measured ratio of summed times must exceed one at each point. The verifier alternates the two methods, using the same machine and runtime, excluding imports, pool startup and prefix collection. Exact equality with reported wall times is not expected. Use comparable work in each method; do not insert delays or precompute trajectories during import.
+
 ## Banned Libraries
 
 The following libraries and tools are NOT permitted:
@@ -258,6 +295,8 @@ Use `numpy.random.default_rng(seed)` for all random number generation. This ensu
 - Tier 3: Tau-leaping relative error in the mean count of each of A, B and C < 5% compared to exact SSA at the same parameter point, and tau-leaping faster than exact SSA (speedup_factor > 1) at every comparison point
 
 ## Compute Budget
+
+The tier estimates are illustrative, not minimum runtimes.
 
 - Tier 1: < 1 minute
 - Tier 2: 10-30 minutes (10 trajectories x 10^6 events)
