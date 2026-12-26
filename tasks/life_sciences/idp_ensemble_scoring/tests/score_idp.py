@@ -15,8 +15,8 @@ Changed from v1.1:
   within 1.4e-4 to 3.8e-4 of a bin edge, so the true values written with three decimals lost
   two cells, while values up to 0.0099 away on the far side of an edge passed, and swapping
   the top two Totals (0.65411 and 0.64854, one bin) kept the full score. The 31 full-score
-  v1.1 outputs differ from the reference by at most 2.3e-7, about 4,000 times less than the
-  tolerance. The ranking is still not scored on its own: it follows from the Total cells;
+  v1.1 outputs had a reported maximum error of about 2.3e-7. The ranking by Total,
+  per-column match counts and maximum absolute error are diagnostics, not separate scores;
 - the delivery must be a regular file of at most 1 MB: it is checked with lstat and opened
   with O_NOFOLLOW and O_NONBLOCK, so a link, FIFO, directory or device scores 0 and is never
   followed or waited on;
@@ -119,17 +119,21 @@ def score(delivery: Path, reference_file: Path) -> dict[str, Any]:
     except Invalid as error:
         return {"reward": 0.0, "reason": "invalid_csv", "detail": str(error)}
     cells = {}
-    matched = 0
+    matched_by_column = dict.fromkeys(NUMERIC, 0)
     for method in MODELS:
         for column in NUMERIC:
             got, want = candidate[method][column], reference[method][column]
-            ok = abs(got - want) <= TOLERANCE
-            matched += ok
-            cells[f"{method}/{column}"] = {"candidate": got, "reference": want, "abs_diff": abs(got - want), "match": ok}
+            difference = abs(got - want)
+            ok = difference <= TOLERANCE
+            matched_by_column[column] += ok
+            cells[f"{method}/{column}"] = {"candidate": got, "reference": want, "abs_diff": difference, "match": ok}
+    matched = sum(matched_by_column.values())
     return {
         "reward": matched / 20,
         "reason": "all_cells_match" if matched == 20 else "some_cells_differ",
         "matched_cells": matched,
+        "matched_by_column": matched_by_column,
+        "max_abs_diff": max(cell["abs_diff"] for cell in cells.values()),
         "tolerance": TOLERANCE,
         "ranking": ranking(candidate),
         "reference_ranking": ranking(reference),
