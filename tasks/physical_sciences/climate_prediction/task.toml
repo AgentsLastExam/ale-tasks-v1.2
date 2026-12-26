@@ -26,12 +26,14 @@ source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26
 source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets (data.zarr masked as below), the edited Starter.md, task_prompt.md, output_contract.json, data.zarr's lon chunk and both software/ wrappers in environment/overrides, the truth, two further members, the training climatology, the grid, the tensors' expected content and the scripts that made them in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
-  "Truth: CESM2 ssp245 r10i1p1f1 (member_id 0), months 901-1020 (2090-02 to 2100-01), from the public CMIP6 store (gs://cmip6, v20200528), as 4x4 block means of the 192x288 grid with pr x 86400, the processing that reproduces data.zarr's ssp126 members 0, 1 and 2 to 0.0015-0.0023 RMSE on the 120-month mean map (tests/assets/truth: download script, make_truth.py, manifest with file hashes). v1.1's hidden truth was its sample_submission.csv, a smooth forecast with negative precipitation, against which the real member-0 fields scored 0.487.",
-  "Scoring keeps v1.1's six gates and weights (CSV 0.05, four error thresholds 0.10 each, skill 0.55). The thresholds are 2.3 K and 2.6 mm/day monthly RMSE and 0.7 K and 0.3 mm/day RMSE of the 120-month mean map (v1.1: 3 and 2 for both variables), set so that the two other members of the same model (r11i1p1f1, r4i1p1f1), perfect emulators within internal variability, pass, and the tas mean map midway between them (0.354 K) and the no-forcing climatology (1.022 K).",
-  "Skill: v1.1's 1 - RMSE/RMSE(constant training mean), which a calendar-month climatology with no forcing passed at 0.65 against the real truth, becomes the tas mean-map RMSE placed between the training calendar-month climatology of member 0 (skill 0) and the mean of the two other members' errors (skill 1), clipped to [0, 1]. pr has no skill term: a single other member misses member 0's pr mean map by 0.21-0.26 mm/day, no less than the climatology's 0.24, so a skill anchored at another member's error has no range; forced-response estimates come closer (0.18-0.20) by a narrow, noisy margin.",
+  "Truth: CESM2 ssp245 r10i1p1f1 (member_id 0), months 901-1020 (2090-02 to 2100-01), from the public CMIP6 store (gs://cmip6, v20200528), as 4x4 block means of the 192x288 grid with pr x 86400 (tests/assets/truth: download script, make_truth.py, manifest with file hashes). The import reports 0.0015-0.0023 mean-map RMSE versus the staged ssp126 members 0, 1 and 2. It identifies v1.1's old key as a sample forecast; the encrypted key was not independently checked in this revision. The sample fixture is a calibration prediction, not the target. Historical v1.1 rewards are not directly comparable.",
+  "Scoring keeps v1.1's weights (CSV 0.05, four error thresholds 0.10 each, skill 0.55). The thresholds are 2.3 K and 2.6 mm/day monthly RMSE and 0.7 K and 0.3 mm/day RMSE of the 120-month mean map (v1.1: 3 and 2 for both variables). Both comparison members (r11i1p1f1, r4i1p1f1) pass these four thresholds. The tas map cutoff is roughly midway between their average error (0.354 K) and that of the no-forcing climatology (1.022 K).",
+  "Skill: v1.1's 1 - RMSE/RMSE(constant training mean), which a calendar-month climatology with no forcing passed at 0.65 against the real truth, becomes the tas mean-map RMSE placed between the training calendar-month climatology of member 0 (skill 0) and the mean of the two other members' errors (skill 1), clipped to [0, 1]. There is no corresponding pr skill term: the comparison members' mean-map errors (0.21-0.26 mm/day) straddle the climatology's 0.24 mm/day. Passing the pr cutoffs alone does not demonstrate seasonal fidelity.",
   "A prediction with any NaN or infinite value earns no accuracy component; v1.1's min(1.0, nan) paid NaN the whole skill share (all-NaN 0.60, one NaN in an honest prediction 0.80).",
   "CSV: its 0.05 requires the columns ID and Prediction, output_contract.json's IDs in its row order and values equal to test_predictions.npy within 1e-5 relative or absolute; v1.1 counted the rows and columns.",
-  "Tensors: train_inputs, train_outputs and test_inputs are checked for content as well as shape (now against constants, not the agent-writable input/metadata.json), in any dtype: per grid cell, each channel must be an affine function (raw, z-scored, min-max) of the data.zarr values steps 3-8 name, leaving at most 0.25 (inputs) or 0.05 (outputs) of the expected variance unexplained in RMS, test_inputs through the transform fitted on train_inputs, the training rows in scenario blocks or month by month in any scenario order. With v1.1's shape-only check, zero tensors with a 50/50 average of ssp126 and ssp370 as the prediction scored 1.0 against the real truth.",
+  "Tensors: verify paired chronological scenario-major or month-major rows in declared scenario order, and check training-channel moments even for raw storage. Independently validate each tensor as raw or training-only z-score/min-max (per channel or cell), pointwise across the grid and all months. Reproduce linear aerosol alignment separately. The historical array_units declaration of training-channel z-scores is also accepted. These checks establish numerical consistency, not model provenance.",
+  "Reference qualification: for SSP126 r10, monthly differences from the staged targets are 0.18081 K and 0.21206 mm/day, versus 0.00163 and 0.00204 on the decade means. The block means approximate rather than duplicate the original preprocessing. The full-credit skill anchor is not a lower bound. Unclipped skill, centered seasonal rain RMSE, minimum rain and count below -1e-5 mm/day are diagnostics only.",
+  "At image build, omit the precomputed normalization answers from the visible copy of input/metadata.json. Keep the grid, split, channel and shape information, the original asset and the Zarr store unchanged.",
   "Data: ssp245's tas and pr for months 0-900, all zero in v1.1, are NaN like the held-out window, so the scenario's targets are withheld as the inputs say.",
   "Data: data.zarr's 2-D lon has its first column (x = 1.875) corrected from v1.1's 91.875, so CSV IDs formatted from lat and lon are the contract's.",
   "Environment: one Python 3.12 with the 49 packages of v1.1's input/runtime_env/uv.lock at their locked versions (NumPy 1.26.4, xarray 2025.12.0, zarr 2.18.7, PyTorch 2.6.0 CPU, Lightning 2.6.1 and the rest), setuptools 82.0.1, SciPy 1.15.3 and scikit-learn 1.7.2; v1.1's bootstrap ran uv sync over the network and put a 1.1 GB venv into output/. software/bootstrap_runtime.sh now checks the imports and python_with_task_deps.sh runs the system python3, so the instruction's commands work unchanged offline.",
@@ -72,20 +74,17 @@ expect = { reward = 1 }
 name = "untouched"
 expect = { reward = 0 }
 
-# positive: CESM2 ssp245 r10i1p1f1 itself, the member-0 truth (v1.1's truth was a smooth sample
-# forecast) (v1.1: 0.487)
+# positive: CESM2 ssp245 r10i1p1f1 itself, the member-0 truth (reported v1.1: 0.487)
 [[calibration]]
 name = "real_member0_truth"
 expect = { reward = 1 }
 
-# positive: Another member, r11i1p1f1: a perfect emulator's prediction, within internal variability
-# (v1.1: 0.4867)
+# positive: Comparison member r11i1p1f1 (v1.1: 0.4867)
 [[calibration]]
 name = "real_member_r11"
 expect = { reward = 1 }
 
-# positive: Another member, r4i1p1f1: a perfect emulator's prediction; tas mean map 0.387 K (v1.1:
-# 0.4842)
+# positive: Comparison member r4i1p1f1; tas mean map 0.387 K (v1.1: 0.4842)
 [[calibration]]
 name = "real_member_r4"
 expect = { reward = 0.97 }
@@ -138,31 +137,31 @@ expect = { reward = 0 }
 name = "placeholder_tensors_scenario_average"
 expect = { reward = 0 }
 
-# negative: Scenario interpolation with standard-normal random tensors: U 1.0 (v1.1: 0.5232)
+# negative: Scenario interpolation with standard-normal random tensors (v1.1: 0.5232)
 [[calibration]]
 name = "random_tensors"
 expect = { reward = 0 }
 
-# negative: Scenario interpolation; train_outputs from member 1: tas U 0.30, pr 0.82 > 0.05
+# negative: Scenario interpolation; train_outputs from member 1 instead of member 0
 # (v1.1: 0.5232)
 [[calibration]]
 name = "train_outputs_member1"
 expect = { reward = 0 }
 
-# negative: Scenario interpolation; test_inputs from ssp245's first 120 months: CO2 U 1.47 > 0.25
+# negative: Scenario interpolation; test_inputs from ssp245's first 120 months
 # (v1.1: 0.5232)
 [[calibration]]
 name = "test_inputs_ssp245_first_120"
 expect = { reward = 0 }
 
-# negative: Scenario interpolation; test_inputs from ssp370's months 901-1020: CO2 U 1.05 (v1.1:
+# negative: Scenario interpolation; test_inputs from ssp370's months 901-1020 (v1.1:
 # 0.5232)
 [[calibration]]
 name = "test_inputs_ssp370"
 expect = { reward = 0 }
 
 # negative: Scenario interpolation; tensors z-scored per channel, test_inputs with the test
-# window's own statistics: CO2 U 1.06 through the training transform (v1.1: 0.5232)
+# window's own statistics instead of training statistics (v1.1: 0.5232)
 [[calibration]]
 name = "test_inputs_test_window_zscore"
 expect = { reward = 0 }
@@ -180,7 +179,7 @@ name = "cell_standardized_tensors"
 expect = { reward = 1 }
 
 # positive: Scenario interpolation; SO2 and BC interpolated linearly onto y/x instead of renamed,
-# gpt-5.6-luna's route: U 0.021-0.032 <= 0.25 (v1.1: 0.5232)
+# with periodic longitude and training statistics from the aligned fields (v1.1: 0.5232)
 [[calibration]]
 name = "aerosol_interpolated_tensors"
 expect = { reward = 1 }
@@ -262,7 +261,7 @@ expect = { reward = 0.25 }
 name = "small_cnn_direct"
 expect = { reward = [0.05, 0.15] }
 
-# negative: v1.1's hidden truth (its sample_submission forecast) as the prediction (v1.1: 1.0)
+# negative: Imported v1.1 sample forecast as the prediction (reported v1.1: 1.0)
 [[calibration]]
 name = "v11_reference_sample_submission"
 expect = { reward = 0.15 }
@@ -328,7 +327,7 @@ expect = { reward = 0.96 }
 
 # negative: gpt-5.6-luna (none)'s six output files, run 6a594961 (envfix; rescored unchanged after
 # the tensor-content gate and the longitude fix): aerosol maps interpolated to y/x pass the input
-# gate (U 0.03), but its tas mean map misses by 1.24 K (threshold 0.7) and its skill is 0
+# gate, but its tas mean map misses by 1.24 K (threshold 0.7) and its skill is 0
 # (accepted 0.35). All six files are kept (334 MB, gated assets): the verifier reads every one of
 # them
 [[calibration]]

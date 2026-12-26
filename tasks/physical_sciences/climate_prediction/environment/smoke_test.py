@@ -6,6 +6,7 @@ usage: python smoke_test.py <task base directory>
 """
 
 import importlib.metadata as md
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,8 @@ for wrapper, args in (("bootstrap_runtime.sh", []), ("python_with_task_deps.sh",
     run = subprocess.run([str(base / "software" / wrapper), *args], capture_output=True, text=True, check=True)
     print(wrapper, "->", run.stdout.strip().splitlines()[-1])
 assert not any((base / "output").iterdir()), "the wrappers must not write into output/"
+summary = json.loads((base / "input/metadata.json").read_text())
+assert "normalization" not in summary and summary["target_member_id"] == 0
 
 ds = xr.open_zarr(base / "input/data.zarr", decode_times=xr.coders.CFDatetimeCoder(use_cftime=True))
 assert list(ds.ssp.values) == ["ssp126", "ssp245", "ssp370", "ssp585"]

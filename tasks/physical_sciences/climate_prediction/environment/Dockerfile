@@ -48,6 +48,9 @@ RUN python -m pip install --no-cache-dir \
 ARG BASE=/media/user/data/agenthle/physical_sciences/climate_prediction/base
 COPY --chown=user:user assets/base/input/ ${BASE}/input/
 COPY --chown=user:user overrides/ ${BASE}/
+RUN jq 'del(.normalization)' "${BASE}/input/metadata.json" > "${BASE}/summary.json" \
+    && cat "${BASE}/summary.json" > "${BASE}/input/metadata.json" \
+    && rm "${BASE}/summary.json"
 RUN install -d -o user -g user ${BASE}/output \
     && find ${BASE} -type d ! -perm 0755 -exec chmod 0755 {} + \
     && find ${BASE} -type f ! -perm 0644 -exec chmod 0644 {} + \

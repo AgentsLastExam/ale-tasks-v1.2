@@ -207,6 +207,8 @@ def main():
     elif kind == "aerosol_interpolated":
         tensors = (np.concatenate([inputs(ds, s, interpolate=True) for s in TRAIN_SSPS]), train_out,
                    inputs(ds, "ssp245", TEST, interpolate=True))
+        in_mean = tensors[0].mean(axis=(0, 2, 3), dtype=np.float64)
+        in_std = tensors[0].std(axis=(0, 2, 3), dtype=np.float64)
     elif kind == "blocks_reordered":
         order = ("ssp585", "ssp126", "ssp370")
         tensors = (by_scenario(inputs, order), by_scenario(outputs, order), test_in)
