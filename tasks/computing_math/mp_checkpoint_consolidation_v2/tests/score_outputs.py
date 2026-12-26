@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 from pathlib import Path
+from statistics import mean
 
 import torch
 from safetensors.torch import load_file
@@ -21,6 +23,17 @@ def _load_reference_model(reference_model_dir: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.build_model(config_path)
+
+
+def _absolute_errors(candidate: torch.Tensor, reference: torch.Tensor) -> tuple[float, float] | None:
+    diff = (candidate - reference).abs()
+    maximum = float(diff.max().item())
+    average = float(diff.mean().item())
+    if not (math.isfinite(maximum) and math.isfinite(average)):
+        if not torch.isfinite(reference).all():
+            raise ValueError("non-finite verifier reference")
+        return None
+    return maximum, average
 
 
 def score_submission(
@@ -71,15 +84,18 @@ def score_submission(
                 *expected_state[key].shape,
             ]
             continue
-        diff = (candidate_state[key] - expected_state[key]).abs()
-        max_tensor_abs_diff = max(max_tensor_abs_diff, float(diff.max().item()))
-        tensor_means.append(float(diff.mean().item()))
+        errors = _absolute_errors(candidate_state[key], expected_state[key])
+        if errors is None:
+            payload["passes_tensor_tolerance"] = False
+            payload["error"] = f"non-finite absolute error for parameter {key}"
+            return payload
+        maximum, average = errors
+        max_tensor_abs_diff = max(max_tensor_abs_diff, maximum)
+        tensor_means.append(average)
 
     payload["shape_mismatches"] = shape_mismatches
     payload["max_tensor_abs_diff"] = max_tensor_abs_diff
-    payload["mean_tensor_abs_diff"] = (
-        float(sum(tensor_means) / len(tensor_means)) if tensor_means else None
-    )
+    payload["mean_tensor_abs_diff"] = mean(tensor_means) if tensor_means else None
     payload["passes_tensor_tolerance"] = (
         not shape_mismatches
         and payload["matches_expected_keys"]
@@ -105,8 +121,12 @@ def score_submission(
     ref_logits = torch.load(reference_dir / "logits.pt", map_location="cpu", weights_only=True)
     with torch.no_grad():
         logits = model(input_ids)
-    max_abs_diff = float((logits - ref_logits).abs().max().item())
-    mean_abs_diff = float((logits - ref_logits).abs().mean().item())
+    errors = _absolute_errors(logits, ref_logits)
+    if errors is None:
+        payload["passes_logit_tolerance"] = False
+        payload["error"] = "non-finite absolute error for logits"
+        return payload
+    max_abs_diff, mean_abs_diff = errors
     payload["max_abs_diff"] = max_abs_diff
     payload["mean_abs_diff"] = mean_abs_diff
     payload["passes_logit_tolerance"] = max_abs_diff <= float(metadata["logit_tolerance"])
