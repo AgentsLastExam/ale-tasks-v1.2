@@ -183,7 +183,9 @@ def solve(iterations, seed):
     for (key, n), total in zip(keys, cumulative):
         weight = sum(total)
         average[key] = [t / weight for t in total] if weight > 0.0 else [1.0 / n] * n
-    return average
+    names = [key for key, size in keys]
+    return {"average_strategy": average, "regrets": dict(zip(names, regrets)),
+            "strategy_sum": dict(zip(names, cumulative))}
 
 
 def main():
@@ -194,9 +196,9 @@ def main():
     args = parser.parse_args()
     if args.iterations < 1 or not 0 <= args.seed < 2**32:
         parser.error("--iterations must be at least 1 and --seed in [0, 2**32)")
-    average = solve(args.iterations, args.seed)
+    result = solve(args.iterations, args.seed)
     with open(args.output, "w", encoding="utf-8") as handle:
-        json.dump({"average_strategy": average}, handle)
+        json.dump(result, handle)
         handle.write("\n")
 
 

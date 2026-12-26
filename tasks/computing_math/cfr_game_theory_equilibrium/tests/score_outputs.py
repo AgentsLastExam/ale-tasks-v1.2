@@ -1,8 +1,8 @@
 """Evaluator for computing_math/cfr_game_theory_equilibrium: v1.1's scripts/score_outputs.py, rebuilt.
 
 It only parses results.json (json.loads) and recomputes everything from the submitted strategies; it
-executes, imports or opens nothing else the agent wrote. verify.py adds Tier 3's replays of the
-submitted tier3_solver.py, which run in a jail (isolation.py), and checks their output with this
+executes, imports or opens nothing else the agent wrote. verify.py adds replays of both poker
+solvers, which run in a jail (isolation.py), and checks their output with this
 module's helpers. Scoring is v1.1's: 1.0 when all three tiers pass, 0.67 for tiers 1 and 2, 0.33 for
 tier 1 alone, and 0 when tier 1 fails. Changes from v1.1:
 
@@ -44,7 +44,7 @@ tier 1 alone, and 0 when tier 1 fails. Changes from v1.1:
   exploitability without saying why.
 - Tier 3: `game_params` must hold the six listed keys with the listed values; other keys (such as
   "n_players": 2) are ignored. v1.1 required the whole object to be equal.
-- Tier 3: `n_iterations` is at most 500,000, the budget the spec states (v1.1: any count >= 1).
+- `n_iterations` is at most 10,000 in Tier 2 and 500,000 in Tier 3 (v1.1: any count >= 1).
 """
 
 import codecs
@@ -95,6 +95,7 @@ TIER3_GAME_PARAMS = {
 }
 TIER2_EXPLOITABILITY_MAX = 0.01
 TIER3_EXPLOITABILITY_MAX = 0.05
+TIER2_MAX_ITERATIONS = 10_000
 TIER3_MAX_ITERATIONS = 500_000
 
 
@@ -372,6 +373,19 @@ def kuhn_ev(strategy):
     return total / 6.0
 
 
+def check_kuhn_strategy(avg):
+    if not isinstance(avg, dict) or not KUHN_INFO_SETS.issubset(avg):
+        return None, "tier2 average_strategy does not define all 12 information sets"
+    strategy = {}
+    for key, value in avg.items():
+        arr, problem = _prob_vector(value, 2)
+        if problem:
+            return None, f"invalid tier2 probabilities at {key[:80]!r}: {problem}"
+        if key in KUHN_INFO_SETS:
+            strategy[key] = arr
+    return strategy, None
+
+
 def _score_tier2(agent_tier):
     result = {"passed": False}
     if not isinstance(agent_tier, dict):
@@ -394,18 +408,10 @@ def _score_tier2(agent_tier):
         result["error"] = "invalid tier2 schema"
         return result
 
-    strategy = {}
-    for key, value in avg.items():
-        arr, problem = _prob_vector(value, 2)
-        if problem:
-            result["error"] = f"invalid tier2 probabilities at {key[:80]!r}: {problem}"
-            return result
-        strategy[key] = arr
-
-    missing = sorted(KUHN_INFO_SETS - set(strategy))
-    if missing:
-        result["error"] = "tier2 average_strategy does not define all 12 information sets"
-        result["missing_keys"] = missing
+    strategy, problem = check_kuhn_strategy(avg)
+    if problem:
+        result["error"] = problem
+        result["missing_keys"] = sorted(KUHN_INFO_SETS - set(avg))
         return result
 
     exploitability = float(kuhn_exploitability(strategy))
@@ -413,6 +419,7 @@ def _score_tier2(agent_tier):
     conditions = {
         "n_information_sets": n_info == 12,
         "n_iterations_reported": n_iterations >= 1,
+        "n_iterations_within_budget": n_iterations <= TIER2_MAX_ITERATIONS,
         "exploitability": exploitability < TIER2_EXPLOITABILITY_MAX,
         "reported_exploitability_matches": abs(reported_exploitability - exploitability)
         <= REPORTED_EXPLOITABILITY_TOL,

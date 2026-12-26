@@ -17,10 +17,10 @@ RUN apt-get update \
 # The agent's runtime, installed as environment/Dockerfile installs it: the Task's locked NumPy
 # 1.26.4 in the base's /opt/python 3.12. The scorer uses it (the version its best responses were
 # checked with against an independent implementation), and tests/verify.py replays the agent's
-# tier3_solver.py in it, so a deterministic solver reproduces its run bit for bit.
+# poker solvers in the same runtime.
 RUN python -m pip install --no-cache-dir numpy==1.26.4
 
-# The account tests/verify.py replays tier3_solver.py under (tests/isolation.py): no home, no login
+# The account tests/verify.py replays both solvers under (tests/isolation.py): no home, no login
 # shell, no group but its own.
 RUN useradd --system --user-group --no-create-home --home-dir /nonexistent \
         --shell /usr/sbin/nologin cfrreplay

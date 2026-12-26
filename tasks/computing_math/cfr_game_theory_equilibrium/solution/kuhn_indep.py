@@ -1,7 +1,9 @@
 """Independent Kuhn poker (own best response + vanilla CFR), from problem_spec.md. From the Task's audit
 (tools/kuhn_tier1_indep.py), without its SciPy tier-1 helpers and closed-form family."""
 
+import argparse
 import itertools
+import json
 
 import numpy as np
 
@@ -106,4 +108,18 @@ def vanilla_cfr(iters):
     for _ in range(iters):
         for c0, c1 in itertools.permutations(CARDS, 2):
             rec(c0, c1, "", 1.0, 1.0)
-    return {k: (ss[k] / ss[k].sum()).tolist() for k in KEYS}
+    return {
+        "average_strategy": {key: (row / row.sum()).tolist() if row.sum() else [0.5, 0.5]
+                             for key, row in ss.items()},
+        "strategy_sum": {key: row.tolist() for key, row in ss.items()},
+        "regrets": {key: row.tolist() for key, row in reg.items()},
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--iterations", required=True, type=int)
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    with open(args.output, "w", encoding="utf-8") as handle:
+        json.dump(vanilla_cfr(args.iterations), handle)
