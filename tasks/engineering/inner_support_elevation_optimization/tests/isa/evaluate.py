@@ -1,7 +1,7 @@
 """Evaluator steps that read the submission, run by verify.py as an unprivileged account under
 /opt/ale-kratos/bin/python (numpy, Pillow, Kratos). Each writes one JSON record.
 
-  evaluate.py check SUBMISSION OUT      deliverables present and readable, then the
+  evaluate.py check SUBMISSION OUT      answer schema and native inputs, then the
                                         deterministic admissibility preflight of the family
   evaluate.py score SUBMISSION REPLAY DELIVERY OUT
                                         v1.1's rubric against the evaluator's replay, with
@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE / "scripts"))
 sys.path.insert(0, str(HERE))
 
 import scoring  # noqa: E402
+from monitor_checks import monitor_report, disagreement
 
 MODEL = "model_family_support_position"
 
@@ -30,24 +31,15 @@ def zero(reason, **details):
 
 
 def check(submission):
-    """Everything that scores zero before any replay: v1.1 gives zero for a missing root
-    deliverable, an invalid answer.json, a case without a supported raw table and a family that
-    fails preflight, whatever the replay would find, so these need no replay."""
+    """Check the numerical answer and replayable model."""
     submission = Path(submission)
-    for name in scoring.ROOT_DELIVERABLES:
-        path = submission / name
-        if path.is_symlink() or not path.is_file():
-            return zero("Missing original deliverable: " + name)
+    path = submission / 'answer.json'
+    if path.is_symlink() or not path.is_file():
+        return zero('Missing answer.json')
     try:
         scoring.read_answer((submission / "answer.json").read_bytes())
     except (ValueError, TypeError, KeyError) as error:
         return zero("Invalid answer schema", error=f"{type(error).__name__}: {error}")
-    tables = {}
-    for case in scoring.CASES:
-        path, _ = scoring.find_raw_table(submission / MODEL, case)
-        if path is None:
-            return zero("Missing original deliverable: supported raw monitoring table for " + case)
-        tables[case] = str(path.relative_to(submission))
     family = submission / MODEL
     for name in scoring.FAMILY_FILES:
         path = family / name
@@ -77,7 +69,7 @@ def check(submission):
                 }
             ],
         )
-    return {"status": "replay", "raw_tables": tables, "review": review}
+    return {"status": "replay", "review": review}
 
 
 def score(submission, replay_path, delivery_path, out):
@@ -90,37 +82,57 @@ def score(submission, replay_path, delivery_path, out):
         )
         for case in scoring.CASES
     }
-    files = {name: (submission / name).read_bytes() for name in scoring.ROOT_DELIVERABLES}
+    files = {name: (submission / name).read_bytes() if (submission / name).is_file() else b''
+             for name in scoring.ROOT_DELIVERABLES}
     checks = {
         "native_results_agree": True,
-        "raw_monitors_agree": True,
-        "required_files_present": True,
+        'raw_evidence': {},
+        'raw_agreement': {},
+        'monitor_comparisons': {},
+        'saved_cases': {},
+        'raw_maxima_mm': {},
         "findings": [],
     }
     for case in scoring.CASES:
         item = delivered["cases"].get(case, {})
+        native_check = (monitor_report(item['observations'], observations[case])
+                        if item.get('native_result_read') else None)
         reason = (
             item.get("error", "Missing native result")
             if not item.get("native_result_read")
-            else scoring.monitors_disagreement(item["observations"], observations[case])
+            else disagreement(native_check)
         )
         if reason:
             checks["native_results_agree"] = False
             checks["findings"].append({"case": case, "native_error": reason})
+        handoff = item.get('handoff', {'baseline': 'unreadable', 'log': 'unreadable'})
+        if handoff:
+            checks['findings'].append({'case': case, 'handoff': handoff})
+        checks['saved_cases'][case] = {
+            'native': not reason, 'baseline': not ({'baseline', 'crown_geometry'} & handoff.keys()),
+            'log': 'log' not in handoff,
+            'peak_errors_mm': item.get('peak_errors_mm'),
+        }
         path, table = scoring.find_raw_table(submission / MODEL, case)
-        if table is None:
-            checks["required_files_present"] = False
-            reason = "Missing supported raw monitoring table"
-        else:
-            reason = scoring.monitors_disagreement(table, observations[case])
+        checks['raw_evidence'][case] = scoring.monitor_evidence(table, observations[case])
+        raw_check = monitor_report(table, observations[case])
+        checks['monitor_comparisons'][case] = {
+            'native': native_check, 'raw': raw_check,
+            'raw_path': str(path.relative_to(submission)) if path else None,
+        }
+        checks['raw_agreement'][case] = {
+            key: value['passed'] for key, value in raw_check['quantities'].items()
+        }
+        reason = disagreement(raw_check)
         if reason:
-            checks["raw_monitors_agree"] = False
             checks["findings"].append({"case": case, "raw_error": reason})
+        if table is not None:
+            checks['raw_maxima_mm'][case] = scoring.raw_maxima(table)
     magnitudes = {
         case: {name: row[name] for name in ("max_settlement_mm", "max_disp_mm")}
         for case, row in observations.items()
     }
-    presentation = scoring.assess_presentation(files, magnitudes)
+    presentation = scoring.assess_presentation(files, magnitudes, checks['raw_evidence'])
     presentation["judge_images"] = {
         name: f"judge/{file}"
         for name, file in scoring.judge_figures(

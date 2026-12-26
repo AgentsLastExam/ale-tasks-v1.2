@@ -153,7 +153,7 @@ delta_s = [case_data[p]["dbc"]["DBC9"] - case_data[0]["dbc"]["DBC9"] for p in po
 delta_s1 = [case_data[p]["dbc"]["DBC1"] - case_data[0]["dbc"]["DBC1"] for p in positions]
 delta_s5 = [case_data[p]["dbc"]["DBC5"] - case_data[0]["dbc"]["DBC5"] for p in positions]
 ax2.axhline(0.0, color="gray", ls=":", lw=1.0)
-ax2.plot(positions, delta_s, "s-", color="#d62728", lw=2.0, ms=6, label="Δ DBC9 (South Wall, Governing)")
+ax2.plot(positions, delta_s, "s-", color="#d62728", lw=2.0, ms=6, label="Δ DBC9 (South Wall)")
 ax2.plot(positions, delta_s1, "^--", color="#2ca02c", lw=1.6, ms=6, label="Δ DBC1 (NW Wing)")
 ax2.plot(positions, delta_s5, "o--", color="#ff7f0e", lw=1.6, ms=6, label="Δ DBC5 (NE Wall)")
 ax2.set_xticks(positions)

@@ -12,7 +12,7 @@ Changes from v1.1, each a defect the rebuild fixes:
   0.01 mm.
 - The images and the memo keep v1.1's checks and weights (0.10, 0.06), and each item also needs
   the LLM Judge's approval (presentation.py), applied by judged_score after the Judge has run.
-Every other weight, tolerance and check is v1.1's.
+Comparative errors and the saved-case handoff are also checked at the original rubric weights.
 """
 
 import csv
@@ -20,11 +20,14 @@ import io
 import json
 import math
 import re
+from itertools import combinations
 from pathlib import Path
 
 from presentation import MEMO_LIMIT_CHARS
+from monitor_checks import compare_monitors, monitors_disagreement
 
 CASES = tuple(f"pos_{position}m" for position in range(5))
+QUANTITIES = ('max_settlement_mm', 'max_disp_mm')
 RESPONSES = tuple(
     f"{case}_max_{quantity}_mm" for quantity in ("settlement", "disp") for case in CASES
 )
@@ -95,7 +98,7 @@ def read_answer(content):
 
 
 def read_csv(content, answer):
-    """Check table/report consistency without establishing physical correctness."""
+    """Return uniquely identified rows agreeing with the answer."""
     if isinstance(content, bytes):
         content = content.decode("utf-8")
     reader = csv.DictReader(io.StringIO(content))
@@ -106,22 +109,31 @@ def read_csv(content, answer):
         or not required.issubset(reader.fieldnames)
     ):
         raise ValueError("Missing or duplicate case-summary columns")
-    rows = list(reader)
-    if len(rows) != 5 or {row["case_label"] for row in rows} != set(CASES):
-        raise ValueError("Each case must occur exactly once")
-    for row in rows:
+    rows = {}
+    seen = set()
+    unknown = False
+    for row in reader:
         case = row["case_label"]
+        if case not in CASES:
+            unknown = True
+            continue
+        if case in seen:
+            rows.pop(case, None)
+            continue
+        seen.add(case)
         if None in row or any(row[name] is None for name in required):
-            raise ValueError("Missing or extra unnamed cells")
-        if float(row["support_position_m"]) != CASES.index(case):
-            raise ValueError("Invalid case position")
-        for quantity in ("settlement", "disp"):
-            value = float(row[f"max_{quantity}_mm"])
-            if (
-                not math.isfinite(value)
-                or abs(value - answer[f"{case}_max_{quantity}_mm"]) > CSV_TOLERANCE_MM
-            ):
-                raise ValueError("CSV response disagrees with answer.json")
+            continue
+        try:
+            if float(row['support_position_m']) != CASES.index(case):
+                continue
+            values = {key: float(row[key]) for key in QUANTITIES}
+        except ValueError:
+            continue
+        if all(abs(value - answer[f'{case}_{key}']) <= CSV_TOLERANCE_MM + 1e-10
+               for key, value in values.items()):
+            rows[case] = values
+    if unknown and len(rows) == len(CASES):
+        raise ValueError('Extraneous case in the five-case summary')
     return rows
 
 
@@ -140,7 +152,7 @@ def reference_answer(cases):
         minima[f"best_support_position_for_minimum_{quantity}_m"] = [
             position
             for position, value in enumerate(values)
-            if value - minimum <= TIE_TOLERANCE_MM
+            if value - minimum <= TIE_TOLERANCE_MM + 1e-10
         ]
     settlement = [result[f"{case}_max_settlement_mm"] for case in CASES]
     result[DERIVED[0]] = round((settlement[0] - settlement[2]) / settlement[0] * 100, 1)
@@ -149,12 +161,58 @@ def reference_answer(cases):
     return result, minima
 
 
+def answer_cases(answer):
+    return {case: {key: answer[f"{case}_{key}"] for key in ("max_settlement_mm", "max_disp_mm")}
+            for case in CASES}
+
+
+def raw_maxima(table):
+    values = {}
+    if table['stations']:
+        values['max_settlement_mm'] = 1000 * max(max(0, -float(row['u_m'][2])) for row in table['stations'])
+    if table['profiles']:
+        values['max_disp_mm'] = 1000 * max(math.hypot(*map(float, row['u_m'][:2])) for row in table['profiles'])
+    return values
+
+
+def comparison_errors(actual, replay, evidence=None):
+    errors = {}
+    for key in ("max_settlement_mm", "max_disp_mm"):
+        residual = {case: actual[case][key] - replay[case][key] for case in actual if key in actual[case]}
+
+        def difference(case, other):
+            change = replay[case][key] - replay[other][key]
+            return abs(residual[case] - residual[other]), max(TIE_TOLERANCE_MM, 0.05 * abs(change))
+
+        def agrees(group):
+            for pair in combinations(group, 2):
+                error, limit = difference(*pair)
+                if error > limit + 1e-10:
+                    return False
+            return True
+
+        eligible = [case for case in CASES if case in residual
+                    and (evidence is None or evidence[case][key])
+                    and abs(residual[case]) <= max(0.30, 0.05 * replay[case][key])]
+        anchors = max((group for size in range(len(eligible)+1)
+                       for group in combinations(eligible, size) if agrees(group)),
+                      key=lambda group: (len(group), -sum(abs(residual[case]) for case in group)))
+        for case in residual:
+            worst = max(((other, *difference(case, other)) for other in anchors or residual),
+                        key=lambda row: row[1] / row[2])
+            errors[f"{case}_{key}"] = {
+                "vs": worst[0], "error_mm": worst[1], "limit_mm": worst[2],
+                "level_error_mm": residual[case], "passed": case in anchors,
+            }
+    return errors
+
+
 def normalize_monitor_table(content, suffix):
     """A raw DBC/CX table in one of native_interface.md's formats; ValueError otherwise."""
     try:
         if suffix == ".json":
             data = parse_json(content)
-            result = {table: data[table] for table in ("stations", "profiles")}
+            result = {table: data.get(table, []) for table in ("stations", "profiles")}
             if not all(
                 isinstance(rows, list) and all(isinstance(row, dict) for row in rows)
                 for rows in result.values()
@@ -186,98 +244,69 @@ def normalize_monitor_table(content, suffix):
 
 
 def find_raw_table(model_root, case):
-    """v1.1's search: results/<case>/ then <case>/, monitoring.csv, .tsv, then JSON; the first
-    that parses is the case's raw table. Returns (path, table) or (None, None)."""
+    """Prefer a readable table with both row groups to a single-group partial delivery."""
     model_root = Path(model_root)
+    partial = (None, None)
     for directory in (model_root / "results" / case, model_root / case):
         for name in RAW_TABLES:
             path = directory / name
             if path.is_symlink() or not path.is_file():
                 continue
             try:
-                return path, normalize_monitor_table(path.read_bytes(), path.suffix)
-            except ValueError:
-                continue
-    return None, None
-
-
-def compare_monitors(reported, native):
-    """Allow different sampling densities while checking full physical profiles."""
-    import numpy as np
-
-    for table, prefix in (("stations", "DBC"), ("profiles", "CX")):
-        rows = reported.get(table)
-        if not isinstance(rows, list) or {row.get("monitor") for row in rows} != {
-            f"{prefix}{number}" for number in range(1, 11)
-        }:
-            raise ValueError(f"Missing or wrong physical {prefix} monitor")
-        for number in range(1, 11):
-            name = f"{prefix}{number}"
-            expected = [row for row in native[table] if row["monitor"] == name]
-            actual = [row for row in rows if row["monitor"] == name]
-            points = np.asarray([row["xyz_m"] for row in actual], dtype=float)
-            values = np.asarray([row["u_m"] for row in actual], dtype=float)
-            if (
-                points.shape != (len(actual), 3)
-                or values.shape != points.shape
-                or not np.isfinite(points).all()
-                or not np.isfinite(values).all()
-                or not np.allclose(points[:, :2], expected[0]["xyz_m"][:2], rtol=0, atol=1e-6)
-            ):
-                raise ValueError(f"Wrong reported location or nonfinite values at {name}")
-            expected_points = np.asarray([row["xyz_m"] for row in expected])
-            expected_values = np.asarray([row["u_m"] for row in expected])
-            if table == "stations":
-                if len(actual) != 1 or abs(points[0, 2] - expected_points[0, 2]) > 1e-6:
-                    raise ValueError(f"Wrong station height or duplicate at {name}")
-                targets = expected_values
-            else:
-                order = np.argsort(expected_points[:, 2], kind="stable")
-                levels = expected_points[order, 2]
-                ordered_values = expected_values[order]
-                if (
-                    abs(points[:, 2].min() - levels[0]) > 1e-6
-                    or abs(points[:, 2].max() - levels[-1]) > 1e-6
+                table = normalize_monitor_table(path.read_bytes(), path.suffix)
+                if all(
+                    isinstance(row['monitor'], str)
+                    and len(row['xyz_m']) == len(row['u_m']) == 3
+                    and all(math.isfinite(float(value)) for value in (*row['xyz_m'], *row['u_m']))
+                    for rows in table.values() for row in rows
                 ):
-                    raise ValueError(f"Incomplete wall top-to-toe coverage at {name}")
-                targets = []
-                for elevation in points[:, 2]:
-                    matches = expected_values[np.abs(expected_points[:, 2] - elevation) < 1e-8]
-                    if not len(matches):
-                        lower = np.flatnonzero(levels < elevation)[-1]
-                        upper = np.flatnonzero(levels > elevation)[0]
-                        fraction = (elevation - levels[lower]) / (levels[upper] - levels[lower])
-                        matches = np.array(
-                            [
-                                (1 - fraction) * ordered_values[lower]
-                                + fraction * ordered_values[upper]
-                            ]
-                        )
-                    targets.append(matches)
-                observed_maximum = np.linalg.norm(values[:, :2], axis=1).max() * 1000
-                native_maximum = np.linalg.norm(expected_values[:, :2], axis=1).max() * 1000
-                if abs(observed_maximum - native_maximum) > max(0.30, 0.05 * native_maximum):
-                    raise ValueError(f"Reported profile misses the native maximum at {name}")
-            if table == "stations":
-                targets = [targets]
-            for value, alternatives in zip(values, targets):
-                tolerance = np.maximum(0.30 / 1000, 0.05 * np.abs(alternatives))
-                if not np.any(np.all(np.abs(value - alternatives) <= tolerance, axis=1)):
-                    raise ValueError(f"Reported physical displacement disagrees at {name}")
-    return True
+                    if table['stations'] and table['profiles']:
+                        return path, table
+                    if any(table.values()) and partial[0] is None:
+                        partial = (path, table)
+            except (OSError, ValueError, TypeError, KeyError, OverflowError):
+                continue
+    return partial
 
 
-def monitors_disagreement(reported, native):
-    """None when the reported rows agree with the evaluator's; the reason otherwise. Malformed
-    rows disagree (v1.1 let TypeError and IndexError escape)."""
-    try:
-        compare_monitors(reported, native)
-    except Exception as error:
-        return f"{type(error).__name__}: {error}"
-    return None
+def monitor_evidence(table, native):
+    """Check which registered series were delivered; accuracy is scored separately."""
+    available = dict.fromkeys(QUANTITIES, False)
+    if table is None:
+        return available
+    for key, group in zip(QUANTITIES, ('stations', 'profiles')):
+        locations = {row['monitor']: row['xyz_m'] for row in native[group]}
+        heights = {name: set() for name in locations}
+        axes = 3 if group == 'stations' else 2
+        positive = False
+        for row in table[group]:
+            name = row['monitor']
+            point = list(map(float, row['xyz_m']))
+            if name not in locations or any(abs(point[axis] - locations[name][axis]) > 1e-6
+                                            for axis in range(axes)):
+                break
+            if group == 'stations' and heights[name]:
+                break
+            ux, uy, uz = map(float, row['u_m'])
+            positive |= uz < 0 if group == 'stations' else ux != 0 or uy != 0
+            heights[name].add(point[2])
+        else:
+            count = 1 if group == 'stations' else 2
+            available[key] = positive and all(len(levels) >= count for levels in heights.values())
+    return available
 
 
-def assess_presentation(files, cases):
+def missing_evidence(evidence):
+    dependencies = {f'{case}_{key}': [(case, key)] for case in CASES for key in QUANTITIES}
+    for name, positions in zip(DERIVED[:2], ((0, 2), (2, 4))):
+        dependencies[name] = [(CASES[pos], QUANTITIES[0]) for pos in positions]
+    for name, key in zip(DERIVED[2:], QUANTITIES):
+        dependencies[name] = [(case, key) for case in CASES]
+    return {name: [case for case, key in pairs if not evidence[case][key]]
+            for name, pairs in dependencies.items()}
+
+
+def assess_presentation(files, cases, evidence):
     """v1.1's PNG and structured-memo checks after native replay: the proxies each figure and
     memo item must pass before the Judge reviews it (presentation.py)."""
     from PIL import Image
@@ -313,14 +342,18 @@ def assess_presentation(files, cases):
             raise ValueError("Memo needs one support-decision JSON block")
         decision = parse_json(blocks[0])
         reference, minima = reference_answer(cases)
+        reported, reported_minima = reference_answer(answer_cases(read_answer(files['answer.json'])))
+        missing = missing_evidence(evidence)
         memo_checks["comparisons"] = all(
-            type(decision.get(key)) in (int, float)
+            not missing[key] and type(decision.get(key)) in (int, float)
             and math.isfinite(decision[key])
             and abs(decision[key] - reference[key]) <= max(0.3, 0.08 * abs(reference[key]))
+            and abs(decision[key] - reported[key]) <= 0.100000001
             for key in DERIVED[:2]
         )
         memo_checks["minima"] = all(
-            type(decision.get(key)) is int and decision[key] in minima[key] for key in DERIVED[2:]
+            not missing[key] and type(decision.get(key)) is int and decision[key] in minima[key]
+            and decision[key] in reported_minima[key] for key in DERIVED[2:]
         )
         memo_checks["recommendation"] = (
             type(decision.get("recommended_position_m")) is int
@@ -345,6 +378,7 @@ def assess_presentation(files, cases):
         "images": images,
         "memo": memo_checks,
         "memo_reviewable": memo_reviewable,
+        "rerun_text": decision.get("rerun_instructions") if memo_reviewable else None,
         "scope": "Proxies: decoded PNG size and contrast, the memo's support-decision block",
     }
 
@@ -397,19 +431,15 @@ def score_delivery(answer_bytes, summary_bytes, cases, engineering):
     except (ValueError, TypeError, KeyError):
         return {"score": 0.0, "reason": "Invalid answer schema", "numeric_subscore": 0.0}
     fields = {}
-    reported_derived, _ = reference_answer(
-        {
-            case: {
-                f"max_{quantity}_mm": answer[f"{case}_max_{quantity}_mm"]
-                for quantity in ("settlement", "disp")
-            }
-            for case in CASES
-        }
-    )
+    reported = answer_cases(answer)
+    reported_derived, reported_minima = reference_answer(reported)
+    evidence = engineering['raw_evidence']
+    missing = missing_evidence(evidence)
+    comparisons = comparison_errors(reported, cases, evidence)
     for name in RESPONSES + DERIVED:
         weight = 0.0359 if name == DERIVED[-1] else 0.0357
         if name in minima:
-            passed = answer[name] in minima[name]
+            passed = answer[name] in minima[name] and answer[name] in reported_minima[name]
         else:
             tolerance = max(
                 0.30, (0.08 if name.endswith("_percent") else 0.05) * abs(reference[name])
@@ -417,20 +447,38 @@ def score_delivery(answer_bytes, summary_bytes, cases, engineering):
             passed = abs(answer[name] - reference[name]) <= tolerance
             if name.endswith("_percent"):
                 passed = passed and abs(answer[name] - reported_derived[name]) <= 0.100000001
-        fields[name] = {"passed": bool(passed), "weight": weight}
+            else:
+                passed = passed and comparisons[name]['passed']
+        fields[name] = {"passed": bool(passed and not missing[name]), "weight": weight}
     try:
-        read_csv(summary_bytes, answer)
-        summary_passed = True
-    except (ValueError, TypeError, KeyError):
-        summary_passed = False
-    if not engineering.get("required_files_present"):
-        return {"score": 0.0, "reason": "Missing original deliverable", "numeric_subscore": 0.0}
+        csv_cases = read_csv(summary_bytes, answer)
+    except (ValueError, TypeError, KeyError, csv.Error):
+        csv_cases = {}
+    raw = engineering['raw_maxima_mm']
+    inconsistent = [
+        f'{case}_{key}' for case, row in raw.items() for key, value in row.items()
+        if abs(value - reported[case][key]) > CSV_TOLERANCE_MM + 1e-10
+        or (case in csv_cases and abs(value - csv_cases[case][key]) > CSV_TOLERANCE_MM + 1e-10)
+    ]
+    raw_agreement = engineering['raw_agreement']
+    raw_errors = comparison_errors(raw, cases, raw_agreement)
+    csv_errors = comparison_errors(csv_cases, cases, evidence)
+    summary_quantities = {
+        case: {key: bool(case in csv_cases and raw_agreement[case][key]
+                        and f'{case}_{key}' not in inconsistent
+                        and raw_errors.get(f'{case}_{key}', {}).get('passed')
+                        and csv_errors[f'{case}_{key}']['passed']) for key in QUANTITIES}
+        for case in CASES
+    }
+    summary_cases = {case: all(row.values()) for case, row in summary_quantities.items()}
+    saved = engineering['saved_cases']
+    completeness = sum(2 * row['native'] + row['baseline'] + row['log'] for row in saved.values()) / 20
     numeric = sum(row["weight"] for row in fields.values() if row["passed"])
     components = {
         "schema": 0.08,
-        "completeness": 0.12,
+        "completeness": 0.12 * completeness,
         "native_project": 0.06 if engineering.get("native_results_agree") else 0.0,
-        "summary": 0.08 if summary_passed and engineering.get("raw_monitors_agree") else 0.0,
+        "summary": 0.008 * sum(sum(row.values()) for row in summary_quantities.values()),
         "images": 0.10 * engineering["images_fraction"],
         "memo": 0.06 * engineering["memo_fraction"],
     }
@@ -438,7 +486,12 @@ def score_delivery(answer_bytes, summary_bytes, cases, engineering):
         "score": round(numeric + sum(components.values()), 4),
         "numeric_subscore": round(numeric, 4),
         "engineering_components": components,
-        "csv_consistent_with_answer": summary_passed,
+        "csv_consistent_with_answer": len(csv_cases) == len(CASES),
+        "comparison_checks": {"answer": comparisons, "raw": raw_errors, "csv": csv_errors,
+                              "summary_cases": summary_cases,
+                              "summary_quantities": summary_quantities,
+                              "missing_raw_evidence": {key: rows for key, rows in missing.items() if rows},
+                              "raw_extrema_mismatches": inconsistent, "reported_minima": reported_minima},
         "fields": fields,
         "reference": reference,
         "equal_native_minima": minima,

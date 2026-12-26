@@ -65,7 +65,9 @@ Put all work products under `/media/user/data/agenthle/engineering/inner_support
 - `answer.json`, with the fourteen fields in the original template;
 - `case_summary.csv`, containing all five cases;
 - `model_family_support_position/`, with editable native model inputs, meshes,
-  materials, stages, logs, native results and raw monitoring tables for all cases;
+  materials, stage logs (`receipt.json`), Stage 1 baselines, native results and
+  raw monitoring tables for all cases; include any custom rerun utilities your
+  memo relies on, as described in `native_interface.md`;
 - `pos_0m_output_view.png`, `pos_2m_output_view.png`, `pos_4m_output_view.png`;
 - `settlement_vs_support_position.png`, `lateral_disp_vs_support_position.png`;
 - `support_position_engineering_memo.md`, explaining the comparison, percentages,
@@ -75,6 +77,10 @@ Put all work products under `/media/user/data/agenthle/engineering/inner_support
 
 An LLM reviewer checks the figures and the memo for substance against the
 evaluator's replay, as `delivery_schema.md` describes.
+Retain enough precision to resolve differences between cases, even if small.
+Both percentages describe settlement. Missing raw readings affect the
+corresponding cases and claims that need them, not independent work. See the
+delivery schema for the comparison tolerances, tie rule and credit breakdown.
 
 The model and reported results must be independently reproducible within the
 published resource budget. Additional mesh/domain studies are optional.

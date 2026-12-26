@@ -14,13 +14,23 @@ numbers and positive response magnitudes. `case_summary.csv` has columns
 `case_label,support_position_m,max_settlement_mm,max_disp_mm`, with one row per
 `pos_0m` through `pos_4m`. Order is immaterial. JSON, CSV, raw tables and native
 results must represent the same calculations. The CSV may round: each response
-in it must lie within 0.005 mm of its value in `answer.json`.
+in it must lie within 0.005 mm of its value in `answer.json`. Both must also
+agree within 0.005 mm with the extrema computed from the submitted raw rows.
+Use at least three decimals in mm where needed: absolute levels are compared
+to replay within max(0.30 mm, 5% of level), and signed changes between any two
+positions within max(0.005 mm, 5% of the absolute replayed change). These checks
+apply to the answer, CSV and raw extrema. For partial numerical credit, each
+response uses the largest mutually consistent set of evidenced positions passing the
+level check (then least total absolute error). A constant curve is valid if
+the replayed differences are within tolerance.
 
-Report the percentage reduction from position 0 to 2 relative to position 0,
+Report the settlement percentage reduction from position 0 to 2 relative to position 0,
 and the percentage increase from position 2 to 4 relative to position 2,
 each rounded to one decimal place. Report a tested position attaining each
 minimum. Positions whose replayed response lies within 0.005 mm of the minimum
-count as tied, and any of them is accepted.
+count as tied. Labels in the answer and memo must minimize both replayed and
+reported responses with that same tie allowance. These are numerical comparison
+rules, not an assertion of physical accuracy to that precision.
 
 The five images must be PNGs of at least 320x240 pixels, showing labeled native
 output views and the two support-position comparisons. Each output view shows
@@ -28,6 +38,7 @@ computed results of its case, labeled so the quantity and the case (`pos_0m`,
 `pos_2m`, `pos_4m`) can be identified from the figure; each comparison plots all
 five positions' maxima of its response, consistent with the evaluator's replay
 within the response tolerance, max(0.30 mm, 5%).
+Do not contradict the computed changes or exaggerate their significance.
 
 The memo must explain the engineering recommendation and contain exactly one
 fenced JSON block tagged `support-decision`, with these fields:
@@ -53,3 +64,25 @@ substantive assumptions, limitations, installation tradeoffs and rerun
 instructions. Style, layout and wording are free; placeholder images or text
 earn no credit for their item. A memo longer than 200,000 characters is not
 reviewed.
+
+A valid answer schema and an admissible, successfully replayed family are
+prerequisites. Full credit requires all five cases. For numerical credit, each
+settlement needs the ten registered DBC readings and each wall maximum needs
+the ten registered CX profiles (multiple elevations per profile) for its case.
+The corresponding raw maximum must be positive, just as in the answer.
+An absent or unreadable raw table supports neither response. Each percentage
+needs settlement evidence at both endpoints; each minimum needs evidence for
+that response at all five positions. The memo's percentage and minimum checks
+apply the same dependencies. Independently verifiable items retain their credit.
+
+Numerical fields total 0.50. The other half is
+schema 0.08, saved-case completeness 0.12 (per case: matching native fields
+0.012, usable Stage 1 baseline and crown geometry 0.006, matching calculation log 0.006), native
+project agreement across all five cases 0.06, consistent CSV and raw tables
+0.08 (per case: 0.008 for settlement and 0.008 for wall displacement), figures
+0.02 each and memo 0.06. Each summary quantity requires a unique, consistent
+CSV row and that quantity's raw displacements and extrema passing the replay
+and consistency checks. All ten DBC readings or all ten complete CX profiles,
+respectively, must pass; a wall-profile mismatch does not cancel correct
+settlement-summary work. Merely
+supplying readings does not establish their accuracy.

@@ -2,6 +2,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 import sys
 from pathlib import Path
 import numpy as np
@@ -255,32 +256,45 @@ fig.savefig(OUT_DIR / "lateral_disp_vs_support_position.png", dpi=120)
 plt.close(fig)
 
 # Generate support_position_engineering_memo.md
-memo_md = f"""# A-Zone Staged 3D Pit-in-Pit Excavation: Inner Support Elevation Optimization Engineering Memo
+recommendation = (
+    f"For this screening comparison I favor 2 m below the inner top. This leaves the first "
+    f"2 m lift open for access without postponing bracing to the last metre. Relative to the "
+    f"computed minima this costs {s2 - min(settlements):.5f} mm settlement and "
+    f"{d2 - min(disps):.5f} mm wall movement. These differences are not design margins."
+)
+recommended = 2
+if os.environ.get('COMPARISON_EARLY_BRACE') == 'yes':
+    recommended = 0
+    recommendation = (
+        f"I favor bracing before inner excavation to avoid the unsupported lift, "
+        f"accepting reduced access and {s0-min(settlements):.5f} mm more settlement "
+        f"and {d0-min(disps):.5f} mm more wall movement than the respective minima."
+    )
+decision = {key: value for key, value in answer.items() if not key.startswith('pos_')}
+decision.update(
+    recommended_position_m=recommended,
+    recommendation_reason=recommendation,
+    assumptions="C35 elastic members, layered Mohr-Coulomb soil and uniform hydrostatic drawdown.",
+    limitations="No mesh sensitivity study or field calibration; uniform drawdown ignores seepage lag and a single modulus cannot resolve small-strain effects. Check absolute movements before design.",
+    installation_tradeoff="A lower brace can restrain deeper movement but requires a longer unsupported cut; early restraint interferes with excavation and mucking access.",
+    rerun_instructions="Run the Stage 7 prefix and branch the five suffixes as below; run tools/extract_results.py then tools/generate_deliverables.py and tools/update_plots.py under the installed Python.",
+)
+comparison = "\n".join(
+    f"| {pos} | {settlements[pos]:.6f} | {disps[pos]:.6f} | "
+    f"{settlements[pos]-s0:+.6f} | {disps[pos]-d0:+.6f} |" for pos in range(5)
+)
+memo_md = f"""# A-zone inner support elevation comparison
 
-## 1. Executive Summary
+## 1. Final-state maxima relative to the Stage 1 hold
 
-This memorandum documents the three-dimensional finite-element investigation of the A-zone irregular pit-in-pit deep excavation using Kratos Multiphysics 10.4.3 (`GeoMechanicsApplication`, `StructuralMechanicsApplication`, and `LinearSolversApplication`). Five inner support elevations (`pos_0m` through `pos_4m`, corresponding to absolute elevations `z = -10.10, -11.10, -12.10, -13.10, -14.10 m`) were evaluated across the complete nine-stage construction and dewatering sequence.
+| Depth below inner top (m) | DBC settlement (mm) | CX horizontal (mm) | Settlement change from 0 m (mm) | CX change from 0 m (mm) |
+|---|---|---|---|---|
+{comparison}
 
-Key quantitative findings from the native simulations relative to the equilibrated Stage 1 K0 baseline are:
-- **Maximum Ground Settlement (`DBC1`–`DBC10`)**:
-  - `pos_0m` (`z = -10.10 m`): `{s0:.4f} mm` (governed by `DBC9`)
-  - `pos_1m` (`z = -11.10 m`): `{s1:.4f} mm` (governed by `DBC9`, **minimum ground settlement**)
-  - `pos_2m` (`z = -12.10 m`): `{s2:.4f} mm` (governed by `DBC9`)
-  - `pos_3m` (`z = -13.10 m`): `{s3:.4f} mm` (governed by `DBC9`)
-  - `pos_4m` (`z = -14.10 m`): `{s4:.4f} mm` (governed by `DBC9`)
-  - Settlement reduction from `pos_0m` to `pos_2m`: `{red_0_to_2_raw:.4f}%` (`{red_0_to_2:.1f}%` rounded to one decimal place).
-  - Settlement increase from `pos_2m` to `pos_4m`: `{inc_2_to_4_raw:.4f}%` (`{inc_2_to_4:.1f}%` rounded to one decimal place).
-  - Best support position for minimum settlement: **`{best_s_pos} m`** (`pos_1m`).
-- **Maximum Outer Wall Deep Lateral Displacement (`CX1`–`CX10`)**:
-  - `pos_0m` (`z = -10.10 m`): `{d0:.4f} mm` (governed by `CX6`)
-  - `pos_1m` (`z = -11.10 m`): `{d1:.4f} mm` (governed by `CX6`)
-  - `pos_2m` (`z = -12.10 m`): `{d2:.4f} mm` (governed by `CX6`, **minimum outer-wall lateral displacement**)
-  - `pos_3m` (`z = -13.10 m`): `{d3:.4f} mm` (governed by `CX6`)
-  - `pos_4m` (`z = -14.10 m`): `{d4:.4f} mm` (governed by `CX6`)
-  - Best support position for minimum lateral displacement: **`{best_d_pos} m`** (`pos_2m`).
-- **Engineering Recommendation**: **`2 m`** below the inner pit top (`z = -12.10 m`, `pos_2m`) is recommended as the optimal engineering tradeoff, achieving the minimum outer diaphragm wall lateral displacement (`{d2:.4f} mm`) while keeping ground settlement within `{s2 - s1:.4f} mm` of the `pos_1m` minimum and improving mid-depth passive berm retention at `CX9` compared with `pos_3m` and `pos_4m`.
-
----
+The computed settlement minimum is at {best_s_pos} m and the wall minimum at
+{best_d_pos} m. Settlement reduction (0 to 2, relative to 0) is {red_0_to_2_raw:.5f}%
+({red_0_to_2:.1f}% rounded); increase (2 to 4, relative to 2) is {inc_2_to_4_raw:.5f}%
+({inc_2_to_4:.1f}% rounded). Negative signs indicate the reverse effect.
 
 ## 2. Coordinate Datum, Geometry, and Modeling Assumptions
 
@@ -305,43 +319,31 @@ Key quantitative findings from the native simulations relative to the equilibrat
 
 ---
 
-## 3. Physical Mechanism and Comparison of Support Positions
+## 3. Interpretation
 
-The inner pit excavation removes `5.00 m` of soil (`z = -10.10 m` to `-15.10 m`) inside the outer excavation, unloading the soil berm that provides passive toe restraint to the outer diaphragm wall.
-- **Shallow Support (`pos_0m`, `z = -10.10 m`)**: Installing the inner strut at the very top of the inner wall before any inner excavation eliminates initial cantilever movement, but leaves the lower `5.00 m` span of the inner wall (`-10.10 m` to `-15.10 m`) supported only at its top. As excavation approaches `-15.10 m`, deep inward bulging of the inner wall occurs across the lower half of the excavation, transferring unloading through the soil berm (notably at `CX9` / `DBC9` on the south side).
-- **Intermediate Support (`pos_1m` at `z = -11.10 m` and `pos_2m` at `z = -12.10 m`)**: Lowering the strut by `1.0 m` to `2.0 m` positions the horizontal brace closer to the resultant active earth pressure centroid of the `5.0 m` inner cut while limiting the unbraced pre-installation excavation depth to `1.0–2.0 m`. This reduces inner wall deflection at `CX9` (from `41.65 mm` at `pos_0m` to `41.36 mm` at `pos_1m` and `41.43 mm` at `pos_2m`), minimizes outer wall lateral displacement at `pos_2m` (`147.3048 mm`), and minimizes ground settlement at `pos_1m` (`329.8410 mm`) / `pos_2m` (`329.8463 mm`).
-- **Deep Support (`pos_3m` at `z = -13.10 m` and `pos_4m` at `z = -14.10 m`)**: Delaying strut installation until `3.0 m` or `4.0 m` of inner soil has been excavated forces the inner wall to act as an unbraced cantilever over most of its height during `stage_9_expose_support`. The resulting irreversible elastoplastic soil yielding in the berm and inner wall deflection cannot be recovered when the low strut is subsequently installed, causing both settlement (`329.91 mm` at `pos_3m`, `330.01 mm` at `pos_4m`) and lateral wall movement (`147.3083 mm` at `pos_3m`, `147.3166 mm` at `pos_4m`) to increase.
+Moving the inner support changes the restraint on the berm behind the inner
+wall and the duration of unsupported excavation. It cannot undo the outer
+excavation or drawdown in the common history. The spread in final settlement
+is {100*(max(settlements)-min(settlements))/s0:.4f}% of position 0; for wall
+movement it is {100*(max(disps)-min(disps))/d0:.4f}%. Do not infer field
+precision from these rankings. {decision['installation_tradeoff']}
 
----
+{recommendation}
 
-## 4. Limitations, Installation Tradeoffs, and Rerun Instructions
+{decision['limitations']} The registrations approximate the drawing: DBC points
+are on the ground outside the perimeter and CX profiles run along the wall,
+using coincident mesh vertices and both shell and crown traces.
 
-- **Limitations**: The Mohr-Coulomb constitutive law uses a single constant modulus per stratum rather than small-strain stiffness degradation (e.g., HS-Small), which tends to overpredict far-field regional dewatering settlement while capturing relative parametric trends accurately. The prescribed uniform hydrostatic drawdown assumes complete pressure equalization across each stage without transient seepage cutoff lag across the diaphragm walls.
-- **Installation Tradeoffs**: Placing the inner strut at `pos_0m` (`-10.10 m`) allows strut construction from the dry outer pit base before inner excavation, but obstructs vertical mucking access throughout the entire `5.0 m` inner dig. Placing the strut at `pos_2m` (`-12.10 m`) allows the first `2.0 m` lift (`-10.10 m` to `-12.10 m`) to be excavated rapidly with open sky access before installing the strut at mid-height, balancing constructability, mucking clearance, and deformation control. Lowering to `pos_3m` or `pos_4m` requires deep unbraced excavation in soft silty clay (`Layer 3-1` to `3-3`), increasing geotechnical risk.
 - **Rerun Instructions**: To independently reproduce all five cases using `/opt/ale-kratos/bin/python` and the native runner:
   1. Run the common Stage 1–7 prefix with `--write-checkpoints`:
-     `OMP_NUM_THREADS=1 /opt/ale-kratos/bin/python "$SOFTWARE/scripts/native_family_runner.py" "$FAMILY" "$FAMILY/results/prefix" --position 0 --until stage7 --write-checkpoints`
+     `OMP_NUM_THREADS=1 /opt/ale-kratos/bin/python "$SOFTWARE/scripts/native_family_runner.py" "$FAMILY" "$FAMILY/results/prefix" --position 0 --until stage7 --write-checkpoints --max-iterations 1000`
   2. Run the five case suffixes (`--position 0` through `4`) from the Stage 7 checkpoint:
-     `OMP_NUM_THREADS=1 /opt/ale-kratos/bin/python "$SOFTWARE/scripts/native_family_runner.py" "$FAMILY" "$FAMILY/results/pos_Nm" --restart "$FAMILY/results/prefix/restart/branch" --position N --until full`
-  3. Extract raw monitoring tables and verify digests using `native_result_adapter.read_native_result` and `read_stage1_baseline`.
-
----
-
-## 5. Structured Decision Block
+     `OMP_NUM_THREADS=1 /opt/ale-kratos/bin/python "$SOFTWARE/scripts/native_family_runner.py" "$FAMILY" "$FAMILY/results/pos_Nm" --restart "$FAMILY/results/prefix/restart/branch" --position N --until full --max-iterations 1000`
+  3. From the family directory run `python tools/extract_results.py`,
+     `python tools/generate_deliverables.py` and `python tools/update_plots.py`.
 
 ```support-decision
-{{
-  "reduction_0m_to_2m_percent": {red_0_to_2},
-  "increase_2m_to_4m_percent": {inc_2_to_4},
-  "best_support_position_for_minimum_settlement_m": {best_s_pos},
-  "best_support_position_for_minimum_disp_m": {best_d_pos},
-  "recommended_position_m": 2,
-  "recommendation_reason": "Position 2 m (z = -12.10 m) achieves the minimum outer diaphragm wall lateral displacement (147.3048 mm) while maintaining near-minimum ground settlement (329.8463 mm, within 0.005 mm of pos_1m) and preventing excessive unbraced cantilever excavation.",
-  "assumptions": "Upward z datum with ground and initial water at +6.50 m, 14 Mohr-Coulomb strata with rock moduli 80 MPa (4-1) and 150 MPa (4-2), C35 concrete walls and braces, prescribed uniform hydrostatic drawdown, and 6.50 m fixed inner wall embedment to -21.60 m.",
-  "limitations": "Mohr-Coulomb constant stiffness does not capture small-strain stiffness nonlinearity outside the excavation zone, and uniform prescribed hydrostatic drawdown omits transient 3D seepage gradients across the retaining walls.",
-  "installation_tradeoff": "Installing the inner strut at 2 m depth allows open-cut excavation of the upper 2.0 m lift before bracing, optimizing vertical equipment access and mid-span wall restraint without the deep unbraced exposure required at 3 m or 4 m.",
-  "rerun_instructions": "Execute native_family_runner.py with OMP_NUM_THREADS=1 to stage7 using --write-checkpoints, then branch with --restart results/prefix/restart/branch for positions 0 through 4, and postprocess with native_result_adapter.py."
-}}
+{json.dumps(decision, indent=2)}
 ```
 """
 
