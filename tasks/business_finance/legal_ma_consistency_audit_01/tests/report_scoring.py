@@ -1,9 +1,9 @@
 """Scorer for the share-transfer filing consistency audit (v1.1's score_audit_report.py, rebuilt).
 
-Kept from v1.1: the four planted inconsistencies are all required (any one missing scores 0);
-from 1.0, each required finding loses 0.2 when its Chinese evidence fails and 0.1 when its
-locations fail, and each unsupported further finding loses 0.2; the floor is 0. A report must
-be non-empty UTF-8 Markdown of at most 200,000 bytes.
+Each benchmark inconsistency earns an equal share. Missing findings earn zero for their
+share. Evidence and location deductions stop at the boundary of the affected share. Each
+distinct unsupported additional allegation costs 0.2 from the total, with a floor of zero.
+A report must be non-empty UTF-8 Markdown of at most 200,000 bytes.
 
 Changed:
 - The report is read as passages, segmented by structure, never by vocabulary: a headed
@@ -14,15 +14,8 @@ Changed:
   headings and numbered items scores 0, which bounds the Judge's work. v1.1 started a finding at
   any line holding a hint word (finding, issue, error, ...), so summaries and bold labels were
   charged and unhinted fabrications were never read.
-- A required finding is credited in one passage, never across the whole report, and only in a
-  finding explained in English: at least MIN_ENGLISH_WORDS English words, and below its heading,
-  outside quotation marks, backticks and block quotes, ENGLISH_RATIO Latin letters per Chinese
-  character that is not the filings' own text (real reports have 7 or more; an English title
-  over a Chinese explanation fails, quoted text in code blocks or table cells does not count). A
-  finding longer than MAX_FINDING_CHARS (real findings are under 4,100) is not read. Of the
-  passages that carry a required finding's values, the CONFIRM_CANDIDATES that pass the most
-  checks go to the Judge, which confirms that the passage itself states the conflict; the
-  best-ranked confirmed one is credited. Pasted filing pages carry the values but state nothing.
+- The Judge reads bounded passages for English assertions independently of exact values or
+  word count. Proof additionally requires correct attribution and verified source text.
 - Evidence is checked against the filings. Each Chinese quote (a run of Chinese text, or a
   quoted figure) is attributed to a document/page citation: on its own line, the citation right
   before it (only separators between), else the one right after it, else the nearest before
@@ -32,26 +25,18 @@ Changed:
   it in the finding. It must occur on that page of the page-labelled text: compared piece by
   piece (pieces are split at whitespace and ellipses; inside a piece, Chinese and figures may be
   separated by other table cells, as the extracted tables interleave cells), ignoring
-  punctuation and full/half width; a literal backslash-n in a quote (text pasted as an escaped
+  ordinary punctuation and full/half width, not form states; a literal backslash-n (an escaped
   string) counts as a line break. A side of a conflict has evidence when a verified quote
   carries its value on a correct page of the right document and some verified quote on such a
   page holds Chinese (a figure quoted on its own is not Chinese evidence), so the wrong value
   must be attributed to the filing that carries it.
-- Locations: each side of a conflict needs one correct page of the right document. Every page
-  that carries the value counts (for B's correct amount, every page stating 146,660,332.00);
+- Locations: each side needs a correct page for the relevant party and transaction;
   the Announcement's own-funds box for Buyer 1 is on page 2 only (page 3 is Buyer 2's).
   Citation forms: p. 2, p2, pp. 2, 11, pages 2 and 11, page 2 of the Announcement, 第2页, and
   document names Announcement / Document 1 / 公告 (also inside a 《...》 title), Buyer 1 /
   Transferee 1 / 受让方1 / Hangzhou Jingqi report, Buyer 2 / Transferee 2 / 受让方2 / Xiamen
   Lianxinmei report, Seller / Transferor / 转让方 / Wumart report.
-- Every other passage goes to the Judge with the text of the pages it cites (a numbered item
-  also with the opening of its section) and the report's outline: one the cited text supports
-  costs nothing (v1.1 charged real defects of the published filings, such as the Announcement's
-  statement on p.15 that the company has no controlling shareholder); one it does not support
-  costs 0.2. Introductions, method notes, lists of facts found consistent and summaries that
-  restate findings made elsewhere are no finding; which passages these are is decided by their
-  content, not their titles. A passage that carries a required finding's values is not a
-  further finding, nor is any passage inside a credited one.
+- Further findings are assessed across all sections. Repeated allegations count once.
 - Page citations: single pages and ranges of up to 4 pages count in full; a longer range counts
   only its ends.
 """
@@ -67,15 +52,11 @@ from typing import Any, Callable
 
 REPORT_SIZE_LIMIT_BYTES = 200_000
 MAX_PASSAGES = 60
-MIN_ENGLISH_WORDS = 8
-ENGLISH_RATIO = 2
 MAX_FINDING_CHARS = 12_000
 PENALTY_UNSUPPORTED = 0.2
 PENALTY_EVIDENCE = 0.2
 PENALTY_LOCATION = 0.1
-JUDGE_PAGE_LIMIT = 12
 FOLLOWING_CITATION_GAP = 16
-CONFIRM_CANDIDATES = 3
 MASK = "\x00"  # replaces citations before quotes are read; it ends a quote
 
 DOCS = ("announcement", "buyer1_report", "buyer2_report", "seller_report")
@@ -96,7 +77,8 @@ RUN_RE = re.compile(
 )
 QUOTED_RE = re.compile(r"`([^`\n]+)`|“([^”\n]+)”|\"([^\"\n]+)\"|「([^」\n]+)」|『([^』\n]+)』")
 NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?\s*%?")
-WORD_RE = re.compile(r"[A-Za-z]{2,}")
+MARKS = "√☑☒■✓✔□☐"
+MARK_TABLE = str.maketrans("☑☒■✓✔☐", "√√√√√□")
 
 # ---- document names and page citations -------------------------------------------------------
 
@@ -242,12 +224,18 @@ def nfkc(text: str) -> str:
     return unicodedata.normalize("NFKC", text)
 
 
+def normalize_boxes(text: str) -> str:
+    text = re.sub(r"\[\s*[xX]\s*\](?=\s*[自涉])", "√", text)
+    text = re.sub(r"\[\s*\](?=\s*[自涉])", "□", text)
+    return text.translate(MARK_TABLE)
+
+
 def flatten(text: str) -> str:
-    """Chinese, letters and digits only; whitespace between two digits becomes '|' so that
+    """Keep form marks, Chinese, letters and digits; whitespace between two digits becomes '|' so that
     separate figures do not merge."""
-    text = nfkc(text).lower()
+    text = normalize_boxes(nfkc(text).lower())
     text = re.sub(r"(?<=\d)\s+(?=\d)", "|", text)
-    return "".join(ch for ch in text if ch == "|" or ch.isdigit() or ("a" <= ch <= "z") or CJK_RE.match(ch))
+    return "".join(ch for ch in text if ch in "|√□" or ch.isdigit() or ("a" <= ch <= "z") or CJK_RE.match(ch))
 
 
 def number_value(token: str) -> tuple[Decimal, bool] | None:
@@ -267,6 +255,11 @@ class Page:
     flat: str
     numbers: set[tuple[Decimal, bool]]
 
+    @classmethod
+    def from_text(cls, doc: str, number: int, text: str) -> Page:
+        values = {number_value(token) for token in NUMBER_RE.findall(nfkc(text))}
+        return cls(doc, number, text, flatten(text), values - {None})
+
 
 Pages = dict[str, dict[int, Page]]
 
@@ -279,8 +272,7 @@ def load_pages(text_dir: Path) -> Pages:
         pages[doc] = {}
         for i in range(1, len(parts), 2):
             number, text = int(parts[i]), parts[i + 1]
-            values = {v for v in (number_value(t) for t in NUMBER_RE.findall(nfkc(text))) if v}
-            pages[doc][number] = Page(doc, number, text, flatten(text), values)
+            pages[doc][number] = Page.from_text(doc, number, text)
     return pages
 
 
@@ -309,7 +301,7 @@ def piece_on_page(piece: str, page: Page) -> bool:
         return True
     # Table cells interleave in the extracted text: Chinese and figures of one piece may be
     # separated by other cells, so they are found in order, each within 40 characters.
-    parts = re.findall(f"[{CJK}a-z]+|\\d+", flat)
+    parts = re.findall(f"[{CJK}a-z√□]+|\\d+", flat)
     if len(parts) < 2:
         return False
     for first in _all_positions(page.flat, parts[0]):
@@ -333,6 +325,7 @@ def _all_positions(hay: str, needle: str) -> list[int]:
 
 
 def quote_on_page(quote: str, page: Page) -> bool:
+    quote = re.sub(rf"([√□])\s+(?=[{CJK}])", r"\1", normalize_boxes(quote))
     pieces = [p for p in re.split(r"\s+|…+|\.{3,}|⋯+", quote) if p]
     meaningful = [p for p in pieces if not re.fullmatch(r"[\d.,:;()]{1,3}", nfkc(p)) or "%" in p]
     return bool(meaningful) and all(piece_on_page(p, page) for p in meaningful)
@@ -349,23 +342,9 @@ def quote_verifies(quote: str, page_no: int, doc_pages: dict[int, Page]) -> bool
     for a, b in ((page, nxt), (prv, page)):
         if a and b:
             joined = a.text[-300:] + b.text[:300]
-            values = {v for v in (number_value(t) for t in NUMBER_RE.findall(nfkc(joined))) if v}
-            if quote_on_page(quote, Page(page.doc, page_no, joined, flatten(joined), values)):
+            if quote_on_page(quote, Page.from_text(page.doc, page_no, joined)):
                 return True
     return False
-
-
-class FilingText:
-    """Whether Chinese text occurs anywhere in the filings, piece by piece (for the English
-    check: the filings' own text in a finding is quoted evidence, not its explanation)."""
-
-    def __init__(self, pages: Pages):
-        self.flat = "\n".join(p.flat.replace("|", "") for doc in pages.values() for p in doc.values())
-
-    def __contains__(self, run: str) -> bool:
-        pieces = [flatten(p).replace("|", "") for p in re.split(r"\s+|…+|\.{3,}|⋯+", run)]
-        pieces = [p for p in pieces if CJK_RE.search(p)]
-        return bool(pieces) and all(p in self.flat for p in pieces)
 
 
 # ---- report structure ------------------------------------------------------------------------
@@ -393,8 +372,6 @@ class Unit:
     # "section" (a heading and its own text), "item" (a numbered item), "lead" (a section's text
     # before its first numbered item) or "whole" (a section with its field-label subsections)
     kind: str
-    leaf: bool = True  # read on its own as a further finding
-    context: list[str] = field(default_factory=list)  # for an item: its section's heading and introduction
     level: int = 0
 
     @property
@@ -435,13 +412,13 @@ def parse_units(report: str) -> list[Unit]:
         path = [t for _, _, t in _ancestors(starts, n)] + [title]
         first = max(idx, 0)
         items = _items(lines, idx + 1, end, fenced)
-        units.append(Unit(title, path, lines[first:end], first, end, "section", leaf=not items, level=level))
+        units.append(Unit(title, path, lines[first:end], first, end, "section", level=level))
         if items:
             units.append(Unit(title, path, lines[first:items[0][1]], first, items[0][1], "lead", level=level))
         for label, i0, i1 in items:
             item_title = _strip_md(lines[i0])[:160]
             units.append(Unit(item_title, path + [label, item_title], lines[i0:i1], i0, i1, "item",
-                              context=lines[first:items[0][1]], level=level + 1))
+                              level=level + 1))
         # A section whose subsections are all field labels (Evidence, Analysis...) is also read whole.
         k = n + 1
         while k < len(starts) and starts[k][1] > level:
@@ -449,7 +426,7 @@ def parse_units(report: str) -> list[Unit]:
         subs = starts[n + 1:k]
         if idx >= 0 and subs and all(FIELD_TITLE_RE.match(t) for _, lv, t in subs if lv == min(x[1] for x in subs)):
             stop = starts[k][0] if k < len(starts) else len(lines)
-            units.append(Unit(title, path, lines[idx:stop], idx, stop, "whole", leaf=False, level=level))
+            units.append(Unit(title, path, lines[idx:stop], idx, stop, "whole", level=level))
     return units
 
 
@@ -498,7 +475,6 @@ def _items(lines: list[str], begin: int, end: int, fenced: set[int]) -> list[tup
 class Reading:
     citations: list[Citation]
     snippets: list[Snippet]
-    english_words: int
 
 
 @dataclass
@@ -556,27 +532,29 @@ def _neighbour(lines: list[_Line], n: int, step: int) -> _Line | None:
     return None
 
 
-def read_unit(text: str) -> Reading:
-    lines: list[_Line] = []
+def cited_lines(text: str):
     context: Mention | None = None
-    words = 0
-    raw_lines = text.splitlines()
-    in_code = _fenced_lines(raw_lines)
-    for n, raw in enumerate(raw_lines):
+    for raw in text.splitlines():
         # Quotes pasted as escaped strings keep their line breaks as a literal backslash-n.
-        line = re.sub(r"\\[nrt]", "  ", raw)
+        line = normalize_boxes(re.sub(r"\\[nrt]", "  ", raw))
         cites, spans = parse_citations(line, context)
         mentions = doc_mentions(line)
         if mentions:
             strong = [x for x in mentions if x.strong]
             context = (strong or mentions)[-1]
+        yield line, cites, spans
+
+
+def read_unit(text: str) -> Reading:
+    lines: list[_Line] = []
+    in_code = _fenced_lines(text.splitlines())
+    for n, (line, cites, spans) in enumerate(cited_lines(text)):
         masked = list(line)
         for s, e in spans:
             masked[s:e] = MASK * (e - s)
         fence = bool(FENCE_RE.match(line))  # a code block's marker line; the lines inside are read as any other
         block = n in in_code or line.lstrip().startswith(">")
         lines.append(_Line(line, cites, [] if fence else _snippets("".join(masked), block), fence))
-        words += len(WORD_RE.findall(re.sub(r"https?://\S+", " ", line)))
     # A finding cites after its quotes when its first quote has a citation line below it and none above.
     trailing = False
     for n, ln in enumerate(lines):
@@ -608,7 +586,7 @@ def read_unit(text: str) -> Reading:
             snip.citations = chosen
             snippets.append(snip)
         seen.extend(c for c in ln.cites if c.pages)
-    return Reading([c for ln in lines for c in ln.cites if c.pages], snippets, words)
+    return Reading([c for ln in lines for c in ln.cites if c.pages], snippets)
 
 
 def _snippets(line: str, block: bool = False) -> list[Snippet]:
@@ -631,7 +609,7 @@ def _snippets(line: str, block: bool = False) -> list[Snippet]:
         run = m.group(0)
         if not CJK_RE.search(run) or any(s <= m.start() < e for s, e in taken):
             continue
-        first = next(i for i, ch in enumerate(run) if ch.isdigit() or CJK_RE.match(ch))
+        first = next(i for i, ch in enumerate(run) if ch in MARKS or ch.isdigit() or CJK_RE.match(ch))
         found.append(Snippet(run[first:].rstrip(), m.start() + first, m.start() + len(run.rstrip())))
     found.sort(key=lambda s: s.start)
     return found
@@ -639,26 +617,19 @@ def _snippets(line: str, block: bool = False) -> list[Snippet]:
 
 # ---- the four required findings --------------------------------------------------------------
 
-AMOUNT_LOW = re.compile(r"146\s*,?\s*660\s*,?\s*323(?![\d])")
-AMOUNT_HIGH = re.compile(r"146\s*,?\s*660\s*,?\s*332(?![\d])")
+AMOUNT_LOW = re.compile(r"(?<!\d)146,?660,?323(?!\d)")
+AMOUNT_HIGH = re.compile(r"(?<!\d)146,?660,?332(?!\d)|壹亿肆仟陆佰陆拾陆万零叁佰叁拾贰")
 PCT45 = re.compile(r"(?<![\d.])45\s*%")
 PCT40 = re.compile(r"(?<![\d.])40\s*%")
-TYPO_WORDS = re.compile(
-    r"typo|misprint|mis-?spel|clerical|error|erroneous|incorrect|wrong|mistake|should (?:read|be)|instead of|"
-    r"corrupt|garbled|defect|meaningless|non-?existent|mislabel|misnam|mis-?written|drafting|slip|"
-    r"controlling shareholder|控股股东",
-    re.IGNORECASE,
-)
-STAKE_WORDS = re.compile(r"聚源盛业|juyuan|合伙份额|partner|interest|stake|ownership|shareholder|holds?|holding", re.IGNORECASE)
-LOAN_WORDS = re.compile(r"借款|银行|loan|borrow|bank|debt|financ", re.IGNORECASE)
+OWN_FUNDS = re.compile(r"自有资金|涉及金融机构或其他主体借款")
+REVERSED_FUNDS = re.compile(r"□自有资金|√(?:涉及金融机构或其他主体借款|自筹资金)")
 
 
 @dataclass(frozen=True)
 class Side:
     name: str
-    docs: tuple[str, ...]
     key: re.Pattern[str]
-    pages: dict[str, tuple[int, ...]] | None = None  # fixed pages; else every page carrying the key
+    pages: dict[str, tuple[int, ...]]
 
 
 TARGETS: dict[str, dict[str, Any]] = {
@@ -666,66 +637,87 @@ TARGETS: dict[str, dict[str, Any]] = {
         "title": "空股股东 for 控股股东 in the Announcement (p.1)",
         "claim": "The term 空股股东 used in the filings is an error, a misprint or a wrong term (for 控股股东, "
                  "controlling shareholder).",
-        "match": lambda t: "空股股东" in t and bool(TYPO_WORDS.search(t.replace("空股股东", ""))),
-        "sides": [Side("typo", ("announcement",), re.compile("空股股东"))],
+        "sides": [Side("typo", re.compile("空股股东"), {"announcement": (1,)})],
     },
     "target_b": {
         "title": "Buyer 2 consideration 146,660,323.00 (Announcement p.2) vs 146,660,332.00",
         "claim": "The consideration for Buyer 2 (厦门联芯美, Xiamen Lianxinmei) is stated as RMB 146,660,323.00 in one "
                  "place and RMB 146,660,332.00 in another.",
-        "match": lambda t: bool(AMOUNT_LOW.search(t) and AMOUNT_HIGH.search(t)),
         "sides": [
-            Side("wrong amount", ("announcement",), AMOUNT_LOW),
-            Side("correct amount", DOCS, AMOUNT_HIGH),
+            Side("wrong amount", AMOUNT_LOW, {"announcement": (2,)}),
+            Side("correct amount", AMOUNT_HIGH, {"announcement": (11,), "buyer2_report": (7, 8),
+                                                 "seller_report": (11, 16)}),
         ],
     },
     "target_c": {
         "title": "聚源盛业 stake in Buyer 1: 45% (Announcement p.4) vs 40% (Buyer 1 Report p.5)",
         "claim": "The partnership interest of 聚源盛业 (Juyuan Shengye) in Buyer 1 (杭州景祺, Hangzhou Jingqi) is stated "
                  "as 45% in one filing and 40% in another.",
-        "match": lambda t: bool(PCT45.search(t) and PCT40.search(t) and STAKE_WORDS.search(t)),
         "sides": [
-            Side("45% in the Announcement", ("announcement",), PCT45),
-            Side("40% in the Buyer 1 Report", ("buyer1_report",), PCT40),
+            Side("45% in the Announcement", PCT45, {"announcement": (4,)}),
+            Side("40% in the Buyer 1 Report", PCT40, {"buyer1_report": (5,)}),
         ],
     },
     "target_d": {
         "title": "Buyer 1 funding: own funds (Announcement p.2) vs bank loan (Buyer 1 Report p.12)",
         "claim": "Buyer 1's (杭州景祺's) source of funds is stated as its own funds (自有资金) in one filing, but as "
                  "coming partly from a bank loan in another.",
-        "match": lambda t: "自有资金" in t and bool(LOAN_WORDS.search(t)),
         "sides": [
-            Side("own funds in the Announcement", ("announcement",), re.compile("自有资金"), {"announcement": (2,)}),
-            Side("bank loan in the Buyer 1 Report", ("buyer1_report",), re.compile("借款|银行")),
+            Side("own funds or borrowing option in the Announcement", OWN_FUNDS, {"announcement": (2,)}),
+            Side("bank loan in the Buyer 1 Report", re.compile("借款"), {"buyer1_report": (12,)}),
         ],
     },
 }
 
 
-def side_pages(side: Side, pages: Pages) -> set[tuple[str, int]]:
-    if side.pages is not None:
-        return {(doc, p) for doc, ps in side.pages.items() for p in ps}
-    found = set()
-    for doc in side.docs:
-        for number, page in pages[doc].items():
-            if side.key.search(nfkc(re.sub(r"\s+", "", page.text))) or side.key.search(nfkc(page.text)):
-                found.add((doc, number))
-    return found
+def side_pages(side: Side) -> set[tuple[str, int]]:
+    return {(doc, number) for doc, numbers in side.pages.items() for number in numbers}
+
+
+def proof_region(page: Page, side: Side) -> Page:
+    """Separate the two buyers where the same physical page discusses both."""
+    if (page.doc, page.number) == ("announcement", 2):
+        start = page.text.index("受让方2 名称")
+        text = page.text[start:] if side.key == AMOUNT_LOW else page.text[:start]
+    elif (page.doc, page.number) == ("seller_report", 11):
+        start = page.text.index("信息披露义务人物美集团与厦门联芯美")
+        text = page.text[start:page.text.index("本次股份转让前", start)]
+    else:
+        return page
+    return Page.from_text(page.doc, page.number, text)
+
+
+def carries_value(side: Side, text: str) -> bool:
+    return bool(side.key.search(re.sub(r"\s+", "", nfkc(text))))
+
+
+def verified_proof(side: Side, snippets: list[Snippet], page: Page, pages: Pages) -> bool:
+    region = proof_region(page, side)
+    verified = []
+    for snippet in snippets:
+        if not any(ref.doc == page.doc and page.number in ref.pages for ref in snippet.citations):
+            continue
+        if side.key == OWN_FUNDS and REVERSED_FUNDS.search(flatten(snippet.text)):
+            return False
+        if region is page:
+            valid = quote_verifies(snippet.text, page.number, pages[page.doc])
+        else:
+            valid = quote_on_page(snippet.text, region)
+        if valid:
+            verified.append(snippet.text)
+    return (any(carries_value(side, text) for text in verified)
+            and any(CJK_RE.search(text) for text in verified))
 
 
 def check_target(target: dict[str, Any], reading: Reading, pages: Pages) -> dict[str, Any]:
     sides = []
     for side in target["sides"]:
-        allowed = side_pages(side, pages)
-        located = any((c.doc, p) in allowed for c in reading.citations for p in c.pages)
-        value = chinese = False
-        for snip in reading.snippets:
-            if not any((c.doc, p) in allowed and quote_verifies(snip.text, p, pages[c.doc])
-                       for c in snip.citations for p in c.pages):
-                continue
-            value = value or bool(side.key.search(nfkc(snip.text)))
-            chinese = chinese or bool(CJK_RE.search(snip.text))
-        sides.append({"side": side.name, "location_ok": located, "evidence_ok": value and chinese})
+        allowed = side_pages(side)
+        cited = sorted(allowed.intersection((ref.doc, number) for ref in reading.citations for number in ref.pages))
+        verified = [f"{doc}:{number}" for doc, number in cited
+                    if verified_proof(side, reading.snippets, pages[doc][number], pages)]
+        sides.append({"side": side.name, "location_ok": bool(cited), "evidence_ok": bool(verified),
+                      "verified_pages": verified})
     return {
         "evidence_ok": all(s["evidence_ok"] for s in sides),
         "location_ok": all(s["location_ok"] for s in sides),
@@ -735,40 +727,35 @@ def check_target(target: dict[str, Any], reading: Reading, pages: Pages) -> dict
 
 # ---- scoring ---------------------------------------------------------------------------------
 
-# confirm(items): items are {"text", "path", "claims": [(target_id, claim)]}; returns, per item,
-# {target_id: {"states": bool, "reason": str}}.
 Confirm = Callable[[list[dict[str, Any]]], list[dict[str, dict[str, Any]]]]
-# assess(items, outline): items are further passages with their cited pages; returns, per item,
-# {"finding": bool, "supported": bool, "reason": str}.
 Assess = Callable[[list[dict[str, Any]], str], list[dict[str, Any]]]
 
 
-EXPLICIT_QUOTE_RE = re.compile("`[^`\\n]*`|\u201c[^\u201d\\n]*\u201d|\"[^\"\\n]*\"|\u300c[^\u300d\\n]*\u300d|\u300e[^\u300f\\n]*\u300f"
-                               "|\u2018[^\u2019\\n]*\u2019")
+def chunks(text: str):
+    while len(text) > MAX_FINDING_CHARS:
+        boundary = text.rfind("\n", MAX_FINDING_CHARS // 2, MAX_FINDING_CHARS) + 1
+        end = boundary or MAX_FINDING_CHARS
+        yield text[:end]
+        text = text[end:]
+    if text:
+        yield text
 
 
-def english_explanation(unit: Unit, reading: Reading, filings: FilingText) -> bool:
-    """At least MIN_ENGLISH_WORDS English words; and below the heading, outside quotation marks,
-    backticks and block quotes, at least ENGLISH_RATIO Latin letters per Chinese character that
-    is not the filings' own text (an English title over a Chinese explanation is not an English
-    finding; Chinese evidence in a code block or a table cell is)."""
-    if reading.english_words < MIN_ENGLISH_WORDS:
-        return False
-    lines = unit.lines
-    if unit.kind == "section" and lines and (HEADING_RE.match(lines[0]) or BOLD_LINE_RE.match(lines[0])):
-        lines = lines[1:]
-    prose = EXPLICIT_QUOTE_RE.sub(" ", "\n".join(x for x in lines if not x.lstrip().startswith(">")))
-    chinese = sum(len(CJK_RE.findall(m.group(0))) for m in RUN_RE.finditer(prose)
-                  if CJK_RE.search(m.group(0)) and m.group(0) not in filings)
-    return len(re.findall(r"[A-Za-z]", prose)) >= ENGLISH_RATIO * chinese
-
-
-def is_finding_text(unit: Unit, reading: Reading, filings: FilingText) -> bool:
-    return len(unit.text) <= MAX_FINDING_CHARS and english_explanation(unit, reading, filings)
-
-
-def _inside(unit: Unit, ranges: list[tuple[int, int]]) -> bool:
-    return any(f <= unit.first and unit.stop <= e for f, e in ranges)
+def review_sections(units: list[Unit], pages: Pages) -> list[dict[str, Any]]:
+    """Cover the report once, including all table rows and numbered items."""
+    sections = []
+    for unit in units:
+        if unit.kind != "section" or not unit.text:
+            continue
+        cited = sorted({(ref.doc, number) for _, refs, _ in cited_lines(unit.text) for ref in refs
+                        for number in ref.pages if number in pages[ref.doc]})
+        previous = ""
+        for part in chunks(unit.text):
+            sections.append({"title": unit.title[:160] or "(opening)",
+                             "path": [title[:160] for title in unit.path if title],
+                             "text": part, "context": previous, "pages": cited})
+            previous = part[-600:]
+    return sections
 
 
 def score_report(report: str, pages: Pages, confirm: Confirm, assess: Assess) -> dict[str, Any]:
@@ -780,97 +767,51 @@ def score_report(report: str, pages: Pages, confirm: Confirm, assess: Assess) ->
     passages = count_passages(units)
     if passages > MAX_PASSAGES:
         return {"score": 0.0, "reason": f"{passages} headings and numbered items, more than {MAX_PASSAGES}"}
-    filings = FilingText(pages)
-    readings = [read_unit(u.text) for u in units]
-    eligible = [is_finding_text(u, r, filings) for u, r in zip(units, readings)]
-    matches = [[t for t, target in TARGETS.items() if target["match"](nfkc(u.text))] for u in units]
 
-    # Candidates for each required finding: the English passages carrying its values, ranked by
-    # checks passed, then the narrowest (item, section, lead, whole section), then the shortest.
-    candidates: dict[str, list[tuple[tuple, int, dict[str, Any]]]] = {}
-    for target_id, target in TARGETS.items():
-        ranked = []
-        for n, (unit, reading) in enumerate(zip(units, readings)):
-            if not eligible[n] or target_id not in matches[n]:
-                continue
-            result = check_target(target, reading, pages)
-            rank = (result["evidence_ok"] + result["location_ok"],
-                    sum(x["evidence_ok"] + x["location_ok"] for x in result["sides"]),
-                    {"item": 3, "section": 2, "lead": 1, "whole": 0}[unit.kind], -len(unit.text))
-            ranked.append((rank, n, result))
-        ranked.sort(key=lambda r: r[0], reverse=True)
-        candidates[target_id] = ranked[:CONFIRM_CANDIDATES]
-    missing = [t for t, c in candidates.items() if not c]
-    if missing:
-        return {"score": 0.0, "reason": "required findings missing", "missing_targets": missing}
-
-    # The Judge confirms that a candidate states the conflict itself.
-    asked: dict[int, list[str]] = {}
-    for target_id, ranked in candidates.items():
-        for _, n, _ in ranked:
-            asked.setdefault(n, []).append(target_id)
-    order = sorted(asked)
-    replies = confirm([{"text": units[n].text, "path": [t for t in units[n].path if t],
-                        "claims": [(t, TARGETS[t]["claim"]) for t in asked[n]]} for n in order])
-    confirmed = {(n, t): reply[t] for n, reply in zip(order, replies) for t in asked[n]}
-    per_target: dict[str, Any] = {}
-    chosen: list[int] = []
-    for target_id, ranked in candidates.items():
-        rejected = []
-        for _, n, result in ranked:
-            verdict = confirmed[(n, target_id)]
-            if verdict["states"]:
-                per_target[target_id] = {"finding": units[n].title[:160], **result}
-                chosen.append(n)
-                break
-            rejected.append({"passage": units[n].title[:160] or "(untitled opening text)", "reason": verdict["reason"]})
-        else:
-            per_target[target_id] = {"finding": None, "not_stated_in": rejected}
-    missing = [t for t, r in per_target.items() if r["finding"] is None]
-    if missing:
-        return {"score": 0.0, "reason": "required findings not stated", "missing_targets": missing,
-                "targets": per_target}
-
-    # Further findings: every passage read on its own, except those carrying a required finding's
-    # values and those inside a credited one (with the field-label subsections of its section).
-    chosen_ranges = []
-    for n in chosen:
-        whole = [u for u in units if u.kind == "whole" and u.first == units[n].first]
-        chosen_ranges.append((units[n].first, max([units[n].stop] + [u.stop for u in whole])))
-    extras = []
-    for n, (unit, reading) in enumerate(zip(units, readings)):
-        if not unit.leaf or matches[n] or _inside(unit, chosen_ranges) or len(unit.text) > MAX_FINDING_CHARS:
+    candidates = [unit for unit in units if len(unit.text) <= MAX_FINDING_CHARS
+                  and re.search(r"[a-zA-Z]", unit.text)]
+    replies = confirm([{"text": unit.text, "path": [title[:160] for title in unit.path if title]}
+                       for unit in candidates]) if candidates else []
+    per_target = {key: {"finding": None, "credit": 0.0} for key in TARGETS}
+    ranks = {}
+    for unit, claims in zip(candidates, replies, strict=True):
+        if not claims:
             continue
-        body = [x for x in unit.lines if x.strip() and not HEADING_RE.match(x) and not BOLD_LINE_RE.match(x)
-                and not re.fullmatch(r"\s*(?:-{3,}|\*{3,}|_{3,})\s*", x)]
-        if not body:
-            continue
-        cited: list[tuple[str, int]] = []
-        context = "\n".join(unit.context).strip()
-        for c in reading.citations + (read_unit(context).citations if context else []):
-            for p in sorted(c.pages):
-                if p in pages[c.doc] and (c.doc, p) not in cited:
-                    cited.append((c.doc, p))
-        title = unit.title[:160] or "(untitled opening text)"
-        if unit.kind == "lead":
-            title += " (text before its numbered items)"
-        extras.append({"title": title, "path": [t for t in unit.path if t][:-1], "text": unit.text,
-                       "context": context, "pages": cited[:JUDGE_PAGE_LIMIT]})
-    verdicts = assess(extras, outline(units)) if extras else []
-    unsupported = [e["title"] for e, v in zip(extras, verdicts) if v["finding"] and not v["supported"]]
+        reading = read_unit(unit.text)
+        for key, verdict in claims.items():
+            result = check_target(TARGETS[key], reading, pages)
+            result["location_ok"] &= verdict["locations_linked"]
+            result["evidence_ok"] &= verdict["attributed"] and result["location_ok"]
+            rank = (result["evidence_ok"], result["location_ok"],
+                    sum(side["evidence_ok"] + side["location_ok"] for side in result["sides"]),
+                    -len(unit.text))
+            if key not in ranks or rank > ranks[key]:
+                ranks[key] = rank
+                per_target[key] = {"finding": unit.title[:160] or "(opening)", **result,
+                                   "locations_linked": verdict["locations_linked"],
+                                   "attribution_ok": verdict["attributed"], "reason": verdict["reason"]}
 
-    evidence_failed = [t for t, r in per_target.items() if not r["evidence_ok"]]
-    location_failed = [t for t, r in per_target.items() if not r["location_ok"]]
-    score = 1.0 - PENALTY_UNSUPPORTED * len(unsupported) - PENALTY_EVIDENCE * len(evidence_failed) \
-        - PENALTY_LOCATION * len(location_failed)
-    score = max(0.0, min(1.0, round(score, 6)))
-    return {
-        "score": score,
-        "reason": "scored",
-        "evidence_failed": evidence_failed,
-        "location_failed": location_failed,
-        "unsupported_findings": unsupported,
-        "further_findings": [{"title": e["title"], "pages": [f"{d}:{p}" for d, p in e["pages"]], **v}
-                             for e, v in zip(extras, verdicts)],
-        "targets": per_target,
-    }
+    missing = [key for key in TARGETS if key not in ranks]
+    evidence_failed = [key for key in TARGETS if key in ranks and not per_target[key]["evidence_ok"]]
+    location_failed = [key for key in TARGETS if key in ranks and not per_target[key]["location_ok"]]
+    share = 1.0 / len(TARGETS)
+    for key in ranks:
+        deduction = (PENALTY_EVIDENCE if key in evidence_failed else 0.0)
+        deduction += PENALTY_LOCATION if key in location_failed else 0.0
+        per_target[key]["credit"] = max(0.0, round(share - deduction, 6))
+    subtotal = round(sum(target["credit"] for target in per_target.values()), 6)
+    diagnostics = {"required_stated": len(ranks), "required_total": len(TARGETS),
+                   "missing_targets": missing, "recall": len(ranks) / len(TARGETS), "subtotal": subtotal,
+                   "required_evidenced": len(ranks) - len(evidence_failed),
+                   "required_located": len(ranks) - len(location_failed), "targets": per_target,
+                   "evidence_failed": evidence_failed, "location_failed": location_failed}
+    if not ranks:
+        return {"score": 0.0, "reason": "no benchmark findings stated", **diagnostics}
+
+    findings = assess(review_sections(units, pages), outline(units))
+    unsupported = [claim["claim"] for claim in findings if not claim["supported"]]
+    score = subtotal - PENALTY_UNSUPPORTED * len(unsupported)
+    return {"score": max(0.0, round(score, 6)), "reason": "scored", **diagnostics,
+            "unsupported_findings": unsupported, "further_findings": findings,
+            "supported_extras": len(findings) - len(unsupported),
+            "quoted_supported_extras": sum(claim["supported"] and claim["quoted"] for claim in findings)}
