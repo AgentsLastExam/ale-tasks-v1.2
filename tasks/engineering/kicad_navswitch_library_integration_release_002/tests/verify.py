@@ -1,53 +1,4 @@
-"""Score the repaired KiCad navswitch project and its release package.
-
-The verifier runs in a separate sandbox of the solver's image, so its KiCad 10.0.8 is the agent's
-build and root-owned. It reads only the declared output tree and only regular files (lstat on every
-path component: a link anywhere on the path counts as missing), copies what it reads into a private
-directory, and runs KiCad there with its own project file and libraries (assets/gold, which equal
-the input's), so nothing the agent saves can change a rule, a severity, an exclusion or a library.
-ERC and DRC are run here; the agent's erc.json and drc.json only have to be KiCad's reports on the
-delivered files. The baselines are the gold project's ERC and DRC in this same build, computed on
-every run.
-
-Gates (any failure scores 0), v1.1's plus one:
-  - the deliverables v1.1 required: the project, schematic and board, erc.json, drc.json,
-    project.net, board.xml, board.d356, placements.csv, and non-empty gerbers/ and drill/;
-  - U4's schematic Footprint field is nav_local_footprints:PCA9554_PW_local (read from the netlist
-    kicad-cli exports from the delivered schematic);
-  - the board has U4 with that footprint;
-  - new: U4 sits where the surviving copper puts it: on B.Cu at (147.955, 104.775) mm within
-    0.01 mm and rotated 180 degrees within 0.01 degree (the input's track ends meet 15 of its pad
-    centres there on their own nets, pad 8 meets only the ground zone, and pad 1 only meets the
-    ADR0 track at 180); each of its 16 pads is on the net the gold board gives it and touches
-    copper of that net after the zones are refilled; DRC (refilled zones) reports no unconnected
-    items and no short, crossing or clearance violation naming U4.
-Components, v1.1's weights on the 0.15 base:
-  - 0.05 nav_local_footprints.pretty/PCA9554_PW_local.kicad_mod delivered;
-  - 0.10 every other symbol's Footprint field and value equal the gold schematic's;
-  - 0.10 the board's reference set equals the gold board's; every footprint but U4 keeps the input
-    board's side, position (0.01 mm) and rotation (0.01 degree); the Edge.Cuts drawings equal the
-    input's (0.01 mm); the board's net names equal the gold board's;
-  - 0.20 project.net (KiCad's s-expression or XML netlist) is the repaired design's: its pin-to-net
-    map equals the gold schematic's (repairing a footprint field changes no connection), U4's
-    footprint is nav_local_footprints:PCA9554_PW_local and every component's footprint equals the
-    delivered schematic's;
-  - 0.10 erc.json is KiCad's JSON ERC report on the delivered schematic (by its "source"; counts
-    are not compared) and the verifier's ERC finds no more findings of any (severity, type) than
-    in the gold project;
-  - 0.10 drc.json is KiCad's JSON DRC report on the delivered board, and the verifier's DRC with
-    --refill-zones and --schematic-parity finds no unconnected items, no more violations of any
-    (severity, type) than the gold board, and no parity finding other than a field mismatch
-    beyond the gold board's;
-  - 0.10 gerbers/ holds, by Gerber X2 FileFunction (or the .gbrjob), front and back copper,
-    solder mask and silkscreen and the board profile, and both the back copper and the back
-    solder mask have a pad at each of U4's 16 pad centres (page or drill/place origin, 0.01 mm);
-  - 0.05 drill/ holds Excellon files, merged or split into PTH and NPTH, drilling as many holes
-    as the board has;
-  - 0.05 placements.csv has U4 on the bottom at its board position (mm or inches, page or
-    drill/place origin, either axis sign); board.xml is IPC-2581 with U4 on the bottom copper and
-    its 16 pads there at their board positions; board.d356 is IPC-D-356 with bottom-side (A02)
-    test records at U4's 16 pad positions (page or drill/place origin, either Y direction).
-"""
+"""Measure the restored board with trusted rules, then check the portable release separately."""
 
 from __future__ import annotations
 
@@ -63,12 +14,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-from orbit_verify import write
-
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fabcheck  # noqa: E402
 from fabcheck import FabError  # noqa: E402
+import assembly
+import manufacturing
+import projectcheck
 
 OUTPUT = Path("/media/user/data/agenthle/engineering/kicad_navswitch_library_integration_release_002/base/output")
 GOLD = HERE / "assets" / "gold"
@@ -89,7 +41,6 @@ REQUIRED_FILES = ["erc.json", "drc.json", "project.net", "board.xml", "board.d35
 REQUIRED_DIRS = ["gerbers", "drill"]
 SUPPORT = ["fp-lib-table", "sym-lib-table", "nav_local_symbols.kicad_sym", "nav_local_footprints.pretty"]
 SHORT_TYPES = {"shorting_items", "tracks_crossing", "clearance", "hole_clearance", "copper_edge_clearance"}
-FIELD_PARITY = {"footprint_symbol_field_mismatch"}
 WEIGHTS = {
     "local_footprint_file": 0.05,
     "non_target_schematic_footprints_values": 0.10,
@@ -236,7 +187,7 @@ def kicad_facts(d: Path, env: dict) -> dict:
            d, env):
         try:
             facts["netlist"] = fabcheck.read_netlist(net.read_bytes())
-            facts["sch_footprints"] = sch_footprints(net.read_bytes())
+            facts["sch_footprints"] = facts['netlist']['footprints']
         except FabError:
             facts["netlist"] = None
     # The probe and DRC work on copies, so neither sees the other's refilled zones.
@@ -258,13 +209,6 @@ def kicad_facts(d: Path, env: dict) -> dict:
     return facts
 
 
-def sch_footprints(xml: bytes) -> dict:
-    import xml.etree.ElementTree as ET
-
-    root = ET.fromstring(xml)
-    return {c.get("ref"): (c.findtext("footprint") or "") for c in root.iter("comp")}
-
-
 def histogram(report: dict, kind: str) -> collections.Counter:
     items = []
     if kind == "erc":
@@ -275,16 +219,11 @@ def histogram(report: dict, kind: str) -> collections.Counter:
     return collections.Counter((str(i.get("severity")), str(i.get("type"))) for i in items if isinstance(i, dict))
 
 
-def beyond(found: collections.Counter, baseline: collections.Counter) -> dict:
-    return {f"{sev}/{typ}": n - baseline.get((sev, typ), 0) for (sev, typ), n in sorted(found.items())
-            if n > baseline.get((sev, typ), 0)}
-
-
 # ---- scoring ---------------------------------------------------------------------------------------
 
 def rot_diff(a: float, b: float) -> float:
     d = (a - b) % 360.0
-    return min(d, 360.0 - d)
+    return round(min(d, 360.0 - d), 9)
 
 
 def by_ref(probe: dict) -> dict:
@@ -299,9 +238,13 @@ def u4_gate(probe: dict, gold_probe: dict, drc: dict | None, details: dict) -> b
     if u4 is None:
         problems.append("U4 is not on the board")
     else:
+        details['u4_pose_error'] = {'x_mm': u4['x'] - U4_POSE[0], 'y_mm': u4['y'] - U4_POSE[1],
+                                    'degrees': rot_diff(u4['rot'], U4_POSE[2])}
+        if sum(fp['ref'] == TARGET for fp in probe['footprints']) != 1 or len(u4['pads']) != 16:
+            problems.append('expected one U4 with 16 pads')
         if not u4["flipped"] or u4["layer"] != "B.Cu":
             problems.append(f"U4 is on {u4['layer']}, not B.Cu")
-        if abs(u4["x"] - U4_POSE[0]) > POS_TOL or abs(u4["y"] - U4_POSE[1]) > POS_TOL:
+        if any(round(abs(details['u4_pose_error'][axis]), 9) > POS_TOL for axis in ('x_mm', 'y_mm')):
             problems.append(f"U4 at ({u4['x']:.4f}, {u4['y']:.4f}) mm, not ({U4_POSE[0]}, {U4_POSE[1]})")
         if rot_diff(u4["rot"], U4_POSE[2]) > ROT_TOL:
             problems.append(f"U4 rotated {u4['rot']:.3f} degrees, not 180")
@@ -331,20 +274,53 @@ def u4_gate(probe: dict, gold_probe: dict, drc: dict | None, details: dict) -> b
     return not problems
 
 
+def local_pads(part):
+    angle = math.radians(part['rot'])
+    cosine, sine = math.cos(angle), math.sin(angle)
+    for pad in part['pads']:
+        dx, dy = pad['x'] - part['x'], pad['y'] - part['y']
+        yield dict(pad, x=dx*cosine - dy*sine, y=dx*sine + dy*cosine, rot=pad['rot'] - part['rot'])
+
+
+def same_pads(first, second, relative=False):
+    remaining = list(local_pads(second) if relative else second['pads'])
+    for pad in local_pads(first) if relative else first['pads']:
+        for index, other in enumerate(remaining):
+            if (all(pad[key] == other[key] for key in ('number', 'net', 'shape', 'front', 'back', 'round_drill', 'plated'))
+                    and all(round(abs(pad[key] - other[key]), 9) <= POS_TOL
+                            for key in ('x', 'y', 'size_x', 'size_y', 'drill_x', 'drill_y'))
+                    and rot_diff(pad['rot'], other['rot']) <= ROT_TOL):
+                remaining.pop(index)
+                break
+        else:
+            return False
+    return not remaining
+
+
+def saved_fill_ok(probe, details):
+    for layer in ('F.Cu', 'B.Cu'):
+        saved = probe['saved_zones']['layers'][layer]['saved_fill_mm2']
+        fresh = sum(zone['filled_area_mm2'].get(layer, 0) for zone in probe['zones'] if zone['net'] == 'GND')
+        if not saved or not math.isclose(saved, fresh, rel_tol=manufacturing.FILL_TOL):
+            details['saved_fill_problem'] = f'{layer}: GND area saved {saved:.3f}, refilled {fresh:.3f} mm²'
+            return False
+    return True
+
+
 def pcb_preserved(probe: dict, gold_probe: dict, input_probe: dict, details: dict) -> bool:
     problems = []
-    refs, gold_refs = set(by_ref(probe)), set(by_ref(gold_probe))
-    if refs != gold_refs:
-        problems.append(f"references missing {sorted(gold_refs - refs)[:10]}, extra {sorted(refs - gold_refs)[:10]}")
-    mine = by_ref(probe)
-    for ref, fp in sorted(by_ref(input_probe).items()):
-        got = mine.get(ref)
-        if ref == TARGET or got is None:
-            continue
-        if (got["layer"] != fp["layer"] or abs(got["x"] - fp["x"]) > POS_TOL or abs(got["y"] - fp["y"]) > POS_TOL
-                or rot_diff(got["rot"], fp["rot"]) > ROT_TOL):
-            problems.append(f"{ref} moved: {got['layer']} ({got['x']:.3f}, {got['y']:.3f}) {got['rot']:.2f} "
-                            f"instead of {fp['layer']} ({fp['x']:.3f}, {fp['y']:.3f}) {fp['rot']:.2f}")
+    remaining = [fp for fp in probe['footprints'] if fp['ref'] != TARGET]
+    for fp in input_probe['footprints']:
+        for index, got in enumerate(remaining):
+            if (all(got[key] == fp[key] for key in ('ref', 'layer', 'fpid'))
+                    and abs(got['x'] - fp['x']) <= POS_TOL and abs(got['y'] - fp['y']) <= POS_TOL
+                    and rot_diff(got['rot'], fp['rot']) <= ROT_TOL and same_pads(got, fp)):
+                remaining.pop(index)
+                break
+        else:
+            problems.append(f"{fp['ref']}: footprint, pose or pad/drill geometry or nets changed")
+    if remaining:
+        problems.append(f"unmatched board footprints: {[fp['ref'] for fp in remaining][:10]}")
     if not same_edges(probe["edges"], input_probe["edges"]):
         problems.append("Edge.Cuts drawings differ from the input board's")
     if set(probe["nets"]) != set(gold_probe["nets"]):
@@ -384,153 +360,104 @@ def same_edges(a: list, b: list) -> bool:
     return True
 
 
-def gerbers_ok(files: list[Path], probe: dict, details: dict) -> bool:
-    functions = {}
-    texts = {}
-    job = {}
+def layer_files(files, reader):
+    job, texts = {}, {}
     for path in files:
-        data = read(path)
-        if data is None:
+        data = reader(path)
+        if not data:
             continue
-        if path.suffix.lower() == ".gbrjob":
+        if path.suffix.lower() == '.gbrjob':
             job.update(fabcheck.gbrjob_functions(data))
-            continue
-        text = fabcheck.text_of(data)
-        if "%FS" not in text:
-            continue
-        texts[path.name] = text
-        functions[path.name] = fabcheck.gerber_function(text)
+        else:
+            texts[path.name] = fabcheck.text_of(data)
     layers = {}
     for name, text in texts.items():
-        kind = fabcheck.classify_function(functions[name] or job.get(name))
+        kind = fabcheck.classify_function(fabcheck.gerber_function(text) or job.get(name))
         if kind:
-            layers.setdefault(kind, []).append(name)
-    required = ["copper_top", "copper_bottom", "mask_top", "mask_bottom", "silk_top", "silk_bottom", "outline"]
-    missing = [k for k in required if k not in layers]
-    details["gerber_layers"] = {k: v for k, v in sorted(layers.items())}
-    if missing:
-        details["gerber_problem"] = f"no Gerber for {missing}"
-        return False
-    for kind, what in (("copper_bottom", "pads"), ("mask_bottom", "mask openings")):
-        if not any(_u4_in_gerber(texts[name], probe, details) for name in layers[kind]):
-            details["gerber_problem"] = f"the {kind.replace('_', ' ')} Gerber lacks U4's 16 {what} at their board positions"
-            return False
-    return True
+            layers.setdefault(kind, {})[name] = text
+    return layers
 
 
-def _u4_in_gerber(text: str, probe: dict, details: dict) -> bool:
-    """True when a Gerber flashes (or draws a region) at each of U4's 16 pad centres, plotted from
-    the page or the drill/place origin."""
+def reference_plots(directory, env):
+    command = ['kicad-cli', 'pcb', 'export', 'gerbers', '--layers',
+               'F.Cu,B.Cu,F.Mask,B.Mask,F.SilkS,B.SilkS,Edge.Cuts', '--check-zones',
+               '--exclude-refdes', '--exclude-value', '-o', 'plots/', f'{B}.kicad_pcb']
+    if not run(command, directory, env):
+        return None
+    layers = layer_files((directory / 'plots').iterdir(), Path.read_bytes)
+    if set(manufacturing.LAYERS) - layers.keys():
+        return None
     try:
-        flashes = fabcheck.gerber_pads(text)
-    except FabError as error:
-        details.setdefault("gerber_read_errors", []).append(str(error))
-        return False
-    u4 = by_ref(probe)[TARGET]
-    for ox, oy in [(0.0, 0.0), tuple(probe["aux_origin"])]:
-        found = sum(1 for pad in u4["pads"]
-                    if any(abs(fx - (pad["x"] - ox)) <= POS_TOL and abs(fy + (pad["y"] - oy)) <= POS_TOL
-                           for fx, fy in flashes))
-        if found == len(u4["pads"]) == 16:
+        return {kind: manufacturing.plot(next(iter(layers[kind].values()))) for kind in manufacturing.LAYERS}
+    except (FabError, ValueError, OverflowError, IndexError):
+        return None
+
+
+def gerbers_ok(layers, expected, probe, details):
+    details['gerber_layers'] = {kind: list(files) for kind, files in layers.items()}
+    pads = by_ref(probe)[TARGET]['pads']
+    for origin in manufacturing.origins(probe):
+        try:
+            for kind in manufacturing.LAYERS:
+                if kind not in layers:
+                    raise FabError(f'missing {kind}')
+                for text in layers[kind].values():
+                    actual = manufacturing.plot(text, origin)
+                    manufacturing.compare_plot(actual, expected[kind], kind, pads)
+                if kind == 'outline':
+                    details['plot_origin_mm'] = origin
+            details.pop('gerber_problem', None)
             return True
+        except (FabError, ValueError, IndexError, OverflowError) as error:
+            if 'plot_origin_mm' in details or origin == (0, 0):
+                details['gerber_problem'] = str(error)
+            if 'plot_origin_mm' in details:
+                break
     return False
 
 
-def drill_ok(files: list[Path], probe: dict, details: dict) -> bool:
-    expected = len(probe["holes"]) + len(probe["vias"])
-    counts = []
+def drill_ok(files, probe, details):
+    hits = []
+    details['drill_files'] = {}
+    details['board_holes'] = len(probe['holes']) + len(probe['vias'])
     for path in files:
         data = read(path)
-        if data is None:
+        if not data or not (path.suffix.lower() == '.drl' or data.lstrip().startswith(b'M48')):
             continue
         try:
-            hits, plating = fabcheck.excellon_hits(fabcheck.text_of(data))
-        except FabError:
-            continue
-        counts.append((path.name, hits, plating))
-    details["drill_files"] = [[n, h, p] for n, h, p in counts]
-    details["board_holes"] = expected
-    if not counts:
-        details["drill_problem"] = "no Excellon file in drill/"
-        return False
-    totals = {h for _, h, _ in counts}
-    totals.add(sum(h for _, h, _ in counts))
-    totals.add(sum(h for _, h, p in counts if p in ("pth", "npth")))
-    if expected in totals:
-        return True
-    details["drill_problem"] = f"Excellon files drill {sorted(totals)} holes, the board has {expected}"
-    return False
-
-
-def placements_ok(data: dict, probe: dict, details: dict) -> bool:
-    u4 = by_ref(probe)[TARGET]
-    problems = []
-    try:
-        rows = [r for r in fabcheck.placement_rows(data["placements.csv"]) if r.get("ref") == TARGET]
-        if len(rows) != 1:
-            problems.append(f"placements.csv has {len(rows)} rows for U4")
-        else:
-            row = rows[0]
-            if row.get("side", "").lower() not in ("bottom", "bot", "b"):
-                problems.append(f"placements.csv puts U4 on {row.get('side')!r}")
-            try:
-                px, py = float(row["posx"]), float(row["posy"])
-            except ValueError:
-                problems.append("placements.csv U4 position is not numeric")
-            else:
-                hit = False
-                for scale in (1.0, 25.4):
-                    for ox, oy in [(0.0, 0.0), tuple(probe["aux_origin"])]:
-                        for sx in (1, -1):
-                            for sy in (1, -1):
-                                if (abs(px * scale - sx * (u4["x"] - ox)) <= POS_TOL
-                                        and abs(py * scale - sy * (u4["y"] - oy)) <= POS_TOL):
-                                    hit = True
-                if not hit:
-                    problems.append(f"placements.csv puts U4 at ({px}, {py}), not at its board position")
-    except FabError as error:
-        problems.append(str(error))
-    u4_pads = {p["number"]: (p["x"], p["y"]) for p in u4["pads"]}
-    try:
-        ipc = fabcheck.ipc2581_pads(data["board.xml"], TARGET)
-        if not ipc["side"]:
-            problems.append("board.xml does not put U4 on the bottom copper layer")
-        if not _pads_match(ipc["pads"], u4_pads, probe):
-            problems.append("board.xml does not place U4's 16 pads on the bottom copper at their board positions")
-    except FabError as error:
-        problems.append(f"board.xml: {error}")
-    try:
-        d356 = fabcheck.d356_pads(data["board.d356"], TARGET)
-        bottom = {pin: [(x, y) for access, x, y in recs if access == "02"] for pin, recs in d356.items()}
-        if not _pads_match(bottom, u4_pads, probe):
-            problems.append("board.d356 lacks bottom-side (A02) test records at U4's 16 pad positions")
-    except FabError as error:
-        problems.append(f"board.d356: {error}")
-    details["placement_problems"] = problems
-    return not problems
-
-
-def _pads_match(found: dict, pads: dict, probe: dict) -> bool:
-    """True when, for one origin (page or drill/place) and one Y direction, every one of U4's 16
-    pads has a reported position within 0.01 mm of its board position."""
-    if len(pads) != 16:
-        return False
-    for ox, oy in [(0.0, 0.0), tuple(probe["aux_origin"])]:
-        for sy in (1, -1):
-            if all(any(abs(fx - (x - ox)) <= POS_TOL and abs(fy - sy * (y - oy)) <= POS_TOL
-                       for fx, fy in found.get(pin, ())) for pin, (x, y) in pads.items()):
+            drilled = manufacturing.excellon(fabcheck.text_of(data))
+        except (FabError, KeyError, ValueError, OverflowError) as error:
+            details['drill_problem'] = f'{path.name}: {error}'
+            return False
+        details['drill_files'][path.name] = len(drilled)
+        hits.extend(drilled)
+    for origin in manufacturing.origins(probe):
+        if manufacturing.drill_matches(hits, manufacturing.board_drills(probe, origin)):
+            details['drill_origin_mm'] = origin
+            if details.get('plot_origin_mm', origin) == origin:
                 return True
+            details['drill_problem'] = 'holes and outline use different origins'
+            return False
+    details['drill_problem'] = 'hole locations, diameters, slots, plating or counts differ from board'
     return False
 
 
-def verify() -> dict:
+def delivered_paths():
+    project = find(PROJECT_FILES[0])
+    root = project.parent if project else OUTPUT
+    paths = {name: root / name for name in PROJECT_FILES}
+    paths.update({name: find(name) for name in REQUIRED_FILES})
+    return root, paths
+
+
+def _grade() -> dict:
     details: dict = {}
     checks: dict = {}
     result = {"reward": 0.0, "checks": checks, "details": details}
 
-    paths = {name: find(name) for name in PROJECT_FILES + REQUIRED_FILES}
+    root, paths = delivered_paths()
     data = {name: read(path) for name, path in paths.items()}
-    dirs = {name: find(name, want_dir=True) for name in REQUIRED_DIRS + ["nav_local_footprints.pretty"]}
+    dirs = {name: find(name, want_dir=True) for name in REQUIRED_DIRS}
     missing = [n for n in PROJECT_FILES[:3] + REQUIRED_FILES if not data[n]]
     dir_lists = {n: [p for p in dir_files(dirs[n]) if (read(p) or b"")] for n in REQUIRED_DIRS}
     missing += [n + "/" for n in REQUIRED_DIRS if not dir_lists[n]]
@@ -577,11 +504,18 @@ def verify() -> dict:
             details["hard_fail"] = "U4 is not restored, placed and connected"
             return result
 
-        checks["local_footprint_file"] = bool(dirs["nav_local_footprints.pretty"] and read(
-            dirs["nav_local_footprints.pretty"] / "PCA9554_PW_local.kicad_mod"))
         gold_fp, gold_values = gold["sch_footprints"], gold["netlist"]["components"]
+        try:
+            if sch_fp.get('SW2') != gold_fp['SW2'] or not same_pads(u4, gold_u4, relative=True):
+                raise FabError('incompatible switch assignment or U4 pad geometry')
+            projectcheck.local_project(data, B, GOLD, lambda name: read(root / name), gold_fp)
+            checks['local_footprint_file'] = True
+        except (FabError, LookupError, TypeError, ValueError, RecursionError) as error:
+            checks['local_footprint_file'] = False
+            details['library_problem'] = str(error)
         values = mine["netlist"]["components"]
-        changed = sorted(r for r in gold_fp if r != TARGET and sch_fp.get(r) != gold_fp[r])
+        changed = sorted(ref for ref in gold_fp.keys() | sch_fp.keys()
+                         if ref != TARGET and sch_fp.get(ref) != gold_fp.get(ref))
         revalued = sorted(r for r in gold_values if r != TARGET and values.get(r) != gold_values[r])
         details["changed_non_target_footprints"] = changed[:20]
         details["changed_non_target_values"] = revalued[:20]
@@ -591,55 +525,81 @@ def verify() -> dict:
         problems = []
         try:
             delivered_net = fabcheck.read_netlist(data["project.net"])
-            theirs, gold_nodes = delivered_net["nodes"], gold["netlist"]["nodes"]
-            if theirs != gold_nodes:
-                problems += sorted(f"{r}.{p}: {theirs.get((r, p))!r} where the gold has {gold_nodes.get((r, p))!r}"
-                                   for (r, p) in set(theirs) | set(gold_nodes)
-                                   if theirs.get((r, p)) != gold_nodes.get((r, p)))[:10]
-            if delivered_net["footprints"].get(TARGET) != U4_FOOTPRINT:
-                problems.append(f"U4's footprint is {delivered_net['footprints'].get(TARGET)!r}")
-            problems += sorted(f"{r}: footprint {f!r} where the schematic has {sch_fp.get(r)!r}"
-                               for r, f in delivered_net["footprints"].items() if f != sch_fp.get(r))[:10]
+            problems = projectcheck.netlist_problems(delivered_net, mine['netlist'], gold['netlist'])
         except FabError as error:
             problems.append(str(error))
         details["netlist_problems"] = problems
         checks["netlist_matches_repair"] = not problems
 
         reports = {}
+        baseline_settings = load_json(GOLD / PROJECT_FILES[0])
+        if not baseline_settings:
+            raise VerifierError('could not read trusted project settings')
         for kind, source in (("erc", f"{B}.kicad_sch"), ("drc", f"{B}.kicad_pcb")):
             try:
-                fabcheck.kicad_report(data[f"{kind}.json"], kind, source)
+                projectcheck.check_rule_settings(json.loads(data[PROJECT_FILES[0]]), baseline_settings, kind)
+                report = fabcheck.kicad_report(data[f"{kind}.json"], kind, source)
+                if mine[kind] is not None:
+                    projectcheck.reconcile_report(report, mine[kind], kind)
                 reports[kind] = True
-            except FabError as error:
+            except (FabError, LookupError, ValueError, TypeError, AttributeError, RecursionError) as error:
                 reports[kind] = False
                 details[f"{kind}_report_problem"] = str(error)
         if mine["erc"] is None:
             checks["erc_no_new_findings"] = False
             details["erc_problem"] = "ERC did not run on the delivered schematic"
         else:
-            extra = beyond(histogram(mine["erc"], "erc"), histogram(gold["erc"], "erc"))
+            extra = projectcheck.differences(projectcheck.findings(mine['erc'], 'erc'),
+                                             projectcheck.findings(gold['erc'], 'erc'))
             details["erc_beyond_baseline"] = extra
             checks["erc_no_new_findings"] = not extra and reports["erc"]
         drc = mine["drc"]
-        extra = beyond(histogram(drc, "violations"), histogram(gold["drc"], "violations"))
-        parity = collections.Counter(t for t in (i.get("type") for i in drc.get("schematic_parity", []) or [])
-                                     if t not in FIELD_PARITY)
-        gold_parity = collections.Counter(t for t in (i.get("type") for i in gold["drc"].get("schematic_parity", []))
-                                          if t not in FIELD_PARITY)
-        parity_extra = {t: n - gold_parity.get(t, 0) for t, n in parity.items() if n > gold_parity.get(t, 0)}
+        extra, parity_extra = [projectcheck.differences(projectcheck.findings(drc, section),
+                                                        projectcheck.findings(gold['drc'], section))
+                               for section in ('violations', 'schematic_parity')]
         details["drc_beyond_baseline"] = extra
         details["parity_beyond_baseline"] = parity_extra
-        checks["drc_clean_against_baseline"] = (not extra and not parity_extra and not drc.get("unconnected_items")
-                                                and reports["drc"])
+        mismatches = sorted(ref for ref, part in assembly.electrical(probe).items()
+                            if part['value'] != values.get(ref))
+        details['board_value_mismatches'] = mismatches[:20]
+        checks["drc_clean_against_baseline"] = (not extra and not parity_extra and not mismatches
+                                                and not drc.get("unconnected_items") and reports["drc"])
 
-        checks["gerbers"] = gerbers_ok(dir_lists["gerbers"], probe, details)
+        expected = reference_plots(work / 'delivered', env)
+        if expected is None:
+            if reference_plots(work / 'gold', env) is None:
+                raise VerifierError('could not produce readable plots of the verifier reference')
+            checks['gerbers'] = False
+            details['gerber_problem'] = 'could not produce readable plots of the submitted board'
+        else:
+            checks['gerbers'] = gerbers_ok(layer_files(dir_lists['gerbers'], read), expected, probe, details)
+            if not saved_fill_ok(probe, details):
+                checks['gerbers'] = False
         checks["drill"] = drill_ok(dir_lists["drill"], probe, details)
-        checks["placements_ipc"] = placements_ok(data, probe, details)
+        checks["placements_ipc"] = assembly.placements_ok(data, probe, details)
 
     score = BASE + sum(w for k, w in WEIGHTS.items() if checks.get(k))
     result["reward"] = round(min(max(score, 0.0), 1.0), 6)
     return result
 
 
+def json_details(value):
+    if isinstance(value, dict):
+        return {key: json_details(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_details(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def verify() -> dict:
+    result = _grade()
+    result['details'] = json_details(result['details'])
+    return result
+
+
 if __name__ == "__main__":
+    from orbit_verify import write
+
     write(verify())
