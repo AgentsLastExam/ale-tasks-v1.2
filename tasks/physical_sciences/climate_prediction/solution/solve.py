@@ -10,7 +10,7 @@ The reference prediction is scenario interpolation: for each test month, ssp245'
 between ssp126 and ssp370 at the same month, and the prediction is the same linear mix of the
 two scenarios' fields, averaged over the three members (fitting on all members is allowed;
 the saved targets are member 0's). The other methods are the calibration cases' predictors;
-every case runs a copy of this file, with the options its solve.sh passes.
+generated cases use case-local copies, with the options their solve.sh passes.
 
 usage: solve.py [--method NAME] [--predictions FILE] [--tensors KIND] [--metadata full|empty]
                 [--csv STYLE] [--nan-cell] [--standardized-predictions] [--transpose-grid]
@@ -207,6 +207,8 @@ def main():
     elif kind == "aerosol_interpolated":
         tensors = (np.concatenate([inputs(ds, s, interpolate=True) for s in TRAIN_SSPS]), train_out,
                    inputs(ds, "ssp245", TEST, interpolate=True))
+        in_mean = tensors[0].mean(axis=(0, 2, 3), dtype=np.float64)
+        in_std = tensors[0].std(axis=(0, 2, 3), dtype=np.float64)
     elif kind == "blocks_reordered":
         order = ("ssp585", "ssp126", "ssp370")
         tensors = (by_scenario(inputs, order), by_scenario(outputs, order), test_in)
@@ -237,8 +239,12 @@ def main():
         np.save(out / f"processed/{name}.npy", arr)
     saved = preds.astype(np.float32)
     np.save(out / "processed/test_predictions.npy", saved.transpose(0, 1, 3, 2) if args.transpose_grid else saved)
+    mode = {"standardized": "zscore", "test_window_stats": "zscore", "cell_standardized": "cell_zscore"}.get(kind, "raw")
     meta = {
-        "input_vars": list(INPUT_VARS), "output_vars": list(OUTPUT_VARS), "train_ssps": list(TRAIN_SSPS),
+        "input_vars": list(INPUT_VARS), "output_vars": list(OUTPUT_VARS),
+        "train_ssps": list(order if kind == "blocks_reordered" else TRAIN_SSPS),
+        "train_layout": "month_major" if kind == "months_outer" else "scenario_major",
+        "storage": dict.fromkeys(("train_inputs", "train_outputs", "test_inputs"), mode),
         "test_ssp": "ssp245", "target_member_id": 0, "test_months": 120,
         "method": Path(args.predictions).name if args.predictions else args.method,
         "tensors": args.tensors, "units": {"tas": "K", "pr": "mm/day"},
