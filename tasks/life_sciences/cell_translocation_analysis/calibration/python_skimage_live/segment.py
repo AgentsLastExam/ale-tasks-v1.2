@@ -69,8 +69,8 @@ for number, well in enumerate(wells, 1):
     lx, ly, _, _ = stats(cells, n, dna, gfp)
     pos = 0
     for k in range(n):
-        ratio = nm[k] / cm[k] if cm[k] > 0 else float("nan")
-        pos += ratio > 4.0
+        ratio = nm[k] / cm[k] if np.isfinite(cm[k]) and cm[k] != 0 else float("nan")
+        pos += np.isfinite(ratio) and ratio > 4.0
         rows["Nuclei.csv"].append([number, k + 1, nx[k], ny[k], nm[k], nc[k], ratio])
         rows["Cytoplasm.csv"].append([number, k + 1, cx[k], cy[k], cm[k], cc[k], ratio])
         rows["Cells.csv"].append([number, k + 1, lx[k], ly[k]])
