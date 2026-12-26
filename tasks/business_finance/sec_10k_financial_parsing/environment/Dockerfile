@@ -16,7 +16,7 @@ RUN apt-get update \
 
 # column (bsdextrautils), which v1.1's VM had and two of its configurations used to lay out tables.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bsdextrautils=2.37.2-4ubuntu3.6 \
+    && apt-get install -y --no-install-recommends bsdextrautils=2.37.2-4ubuntu3.6 bubblewrap \
     && rm -rf /var/lib/apt/lists/*
 
 # The task's runtime in the system Python: the 14 packages of v1.1's input/runtime_env/uv.lock

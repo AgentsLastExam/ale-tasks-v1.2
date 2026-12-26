@@ -19,6 +19,11 @@ Your job:
 4. Answer the analytical questions and save them to `/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/qa_answers.json`.
 5. Re-run the extraction workflow on the fixed validation subset in `input/validation/`
    and save those second-pass extraction JSONs to `/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/run2_extractions`, named `<stem>.json` as in step 2.
+6. Save that runnable workflow and its supporting code under `/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/workflow`. Include a `run.sh` entry point for independent verification of step 5.
+
+Replay interface: from the workflow directory, `bash run.sh /input/<stem>.pdf /input/entry.json` must read the PDF (`$1`) and its single manifest entry (`$2`, a JSON object). Write one extraction object to standard output, diagnostics to standard error, and exit successfully. For example, `run.sh` can call `exec python parse_one.py "$@"`. You may use any extraction method supported by the installed tools. Include rules or configuration as needed, not saved answers or cached filing contents.
+
+Each invocation starts offline as an unprivileged user. Only the workflow, one PDF, its metadata, `/input/schema/` and the system runtime (including Python and Poppler) are available. Use `/tmp` for scratch space. Bundle at most 16 MiB and 512 regular files/directories, without links. Allow 100 seconds per filing, 2 GiB of address space per process, 64 processes/threads, 64 MiB per scratch file and 1 MiB of JSON output. The same entry point must not return the same financials if the statements are absent; it may report missing data or exit with an error in that case (20 seconds).
 
 Exhibit 13: eight 10-Ks, Walmart's for fiscal years 2015–2017 (`WMT_10K_2015` to `WMT_10K_2017`) and Pfizer's for fiscal years 2015–2019 (`PFE_10K_2015` to `PFE_10K_2019`), incorporate their financial statements by reference to Exhibit 13 of the same filing (Walmart's annual report to shareholders, Pfizer's Financial Report). That exhibit, as filed with the 10-K, is supplied beside it as `<stem>_EX13.pdf`, for example `input/filings/PFE_10K_2015_EX13.pdf`. It is part of that filing, not a filing of its own: read those filings' financial values from it.
 
@@ -49,11 +54,11 @@ Format example only; replace every fictional value with your computed answer:
 
 Important requirements:
 - Follow the staged schema and normalization rules exactly. `normalization_rules.txt` defines which statement line each financial field takes.
-- Use raw USD integers for monetary fields and 2-decimal floats for EPS.
-- The validation rerun should reflect a second deterministic pass over the same
-  visible validation filings.
+- Report the printed amounts exactly, scaled to raw USD integers, and EPS to two decimals. Include every field, using explicit JSON `null` for an unreported line. Both dates must be valid `YYYY-MM-DD` dates.
+- Use the same field definitions for the analytical questions. Submit the rounded percentages as JSON numbers, not strings; each answer is assessed separately.
+- Run the workflow again on the validation PDFs; do not copy the first outputs. For each filing, both submitted records and the independently replayed record must agree as parsed JSON, conform to the schema and contain extracted amounts rather than only zeros or nulls. Formatting need not match. A missing or non-reproducible workflow affects second-pass credit only.
 - Besides each field on its own, each filing's balance sheet is checked as a whole: it counts only when `total_assets`, `total_liabilities` and `stockholders_equity` all match the filing.
-- A filing whose raw extraction text is missing or nearly empty earns no credit for its extraction JSON or its rerun.
+- Raw-text credit reflects how much of the correct filing is present in page order. Layout, whitespace and short provenance headers can vary; avoid unrelated documents or repeated pages. If less than 1% of the filing is identifiable from the text, its extraction JSON and rerun earn no credit. Page disorder and excess text reduce raw-text credit, not independent credit for the extracted data. The analytical answers are scored separately.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.

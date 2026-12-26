@@ -31,7 +31,8 @@ with pdfplumber.open(inp / "filings/PFE_10K_2015_EX13.pdf") as pdf:
 assert "Consolidated Statements of Income" in text and "48,851" in text, text[:500]
 assert "Apple Inc." in (pypdf.PdfReader(inp / "filings/AAPL_10K_2024.pdf").pages[0].extract_text() or "")
 assert pypdfium2.PdfDocument(str(inp / "validation/MSFT_10K_2024.pdf"))[0].get_textpage().get_text_range()
-for tool in ("pdftotext", "pdfinfo", "pdfplumber", "pdf2txt.py", "jsonschema", "time"):
+for tool in ("pdftotext", "pdfinfo", "pdfplumber", "pdf2txt.py", "jsonschema", "time",
+             "pdfseparate", "bwrap", "prlimit", "setpriv"):
     assert shutil.which(tool), tool
 out = subprocess.run(["pdftotext", "-l", "1", "-layout", str(inp / "filings/WMT_10K_2016_EX13.pdf"), "-"],
                      capture_output=True, text=True, check=True).stdout
