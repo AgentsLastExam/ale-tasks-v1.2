@@ -37,6 +37,10 @@ conversion_notes = [
   "Scorer: every profile point must be the ground height at its station (0.01 m), at most 0.25 m apart; v1.1 compared an interpolated profile that depended on Road's coordinate-system setting.",
   "Scorer: the table's elevations are checked on every row, including the first and last, which v1.1 skipped.",
   "Scorer: 1e-6 margins on radius, spiral and total length (Road stores 85 m as 84.999...), spiral edges compared to 1 mm instead of 1 µm, table XY within 0.05 m instead of 1 mm, and a UTF-8 BOM accepted.",
+  "Local revision: the shared Road patch restores absent or null automatic PI stations and uses the exact displayed terminal station. Unequal entry and exit spiral offsets now place the exit tangent on the outgoing PI ray.",
+  "New PI designs default to a start-relative swapped system in the authoring environment. Explicit systems and saved drawings are not converted by the verifier.",
+  "The placed edges must match the survey route in the independently checked mesh frame in plan (1 mm); displaced calibration drawings retain their original files and names. Verify the unique linked frame, its Profiles group and both profile endpoints. Check mesh coverage at joints as well as regular samples. Report geometry and table errors without changing the weights.",
+  "Equivalent FreeCAD/Road launches and native exports are accepted. Regenerate the TSV from the reopened drawing without refreshing its profile. Check the station grid and XY for both tables; score delivered heights against the fixed ground, not interpolated heights or file bytes.",
 ]
 
 [environment]
@@ -90,6 +94,12 @@ expect = { reward = 1 }
 name = "fix_pos_pi_editor_route"
 expect = { reward = 1 }
 
+# Recreate the affected PI design from 0c09bcbe without assigning stations. Compare
+# traced geometry, stored profile and export across reload, then verify the saved pair.
+[[calibration]]
+name = "pi_roundtrip"
+expect = { reward = 1, receipt.alignment_info.length = [2249.265, 2249.266], receipt.tsv_row_count = 114, receipt.native_checks.native_export_rows = 114, receipt.native_checks.native_export_max_z_error_m = [0, 0.01], score.tsv_z_mismatches = 0 }
+
 # positive: PI-editor route with symmetric 30 m spirals: from_pis on 16 zigzag PIs, R = 100 m, patched... (v1.1: 0)
 [[calibration]]
 name = "fix_pos_pi_editor_spirals"
@@ -100,10 +110,10 @@ expect = { reward = 1 }
 name = "fix_pos_profile_shift_0p005"
 expect = { reward = 1 }
 
-# positive: The last Line declares End 0.6 m off the control point, but its traced geometry (dir + length)... (v1.1: 0)
+# The traced endpoint is correct despite the declared End, but the saved edges lack the start placement.
 [[calibration]]
 name = "fix_pos_traced_end_declared_off"
-expect = { reward = 1 }
+expect = { reward = 0, receipt.native_checks.registration_max_xy_error_m = [198.89, 198.91], receipt.alignment_info.end_x = [-50855.621, -50855.619], receipt.alignment_info.end_y = [-4142.470, -4142.467] }
 
 # negative: Straight chord + 2 token arcs (ratio 1.0). Probe of the end-station fix: with the patched... (v1.1: 0)
 [[calibration]]
@@ -173,7 +183,7 @@ expect = { reward = 0 }
 # negative: All 18 arcs R = 60 m violate the 85 m minimum; the original rubric withholds only the 20 curve... (v1.1: 0.8)
 [[calibration]]
 name = "neg_radius_60"
-expect = { reward = [0, 0.8] }
+expect = { reward = 0.8, score.curve_subscore = 0, score.curves_below_minimum = 18, receipt.native_checks.shape_edges = 37 }
 
 # negative: Chord + 20 m back-and-forth + 2 token arcs; length/chord 1.019 < 1.05 (admin gate 8). (v1.1: 0)
 [[calibration]]
@@ -183,7 +193,7 @@ expect = { reward = 0 }
 # negative: Spirals of 10 m violate the 25 m minimum; the original rubric would withhold the 20 spiral... (v1.1: 0)
 [[calibration]]
 name = "neg_spirals_10m"
-expect = { reward = [0, 0.8] }
+expect = { reward = 0.8, score.spiral_subscore = 0, score.spirals_below_minimum = 32, receipt.native_checks.shape_edges = 65 }
 
 # negative: Independent review R2: a nearly straight route (true length 2099.7 m, length/chord 1.0008) whose... (v1.1: 1)
 [[calibration]]
@@ -203,22 +213,22 @@ expect = { reward = 0 }
 # negative: First and last TSV Z replaced by the listed control Z (5.5 / 5.3) instead of the ground (2.91 m... (v1.1: 1)
 [[calibration]]
 name = "neg_tsv_endpoint_z_listed"
-expect = { reward = [0, 0.99] }
+expect = { reward = 0.99, score.vertical_subscore = 39.285714285714285, score.tsv_z_mismatches = 2, receipt.tsv_row_count = 112 }
 
 # negative: TSV without the instructed endpoint row. (v1.1: 0)
 [[calibration]]
 name = "neg_tsv_missing_end_row"
-expect = { reward = [0, 0.99] }
+expect = { reward = 0 }
 
 # negative: TSV Z fabricated as a linear ramp between the listed 5.5/5.3; the original rubric withholds the... (v1.1: 0.621818)
 [[calibration]]
 name = "neg_tsv_z_linear_listed"
-expect = { reward = [0, 0.69] }
+expect = { reward = 0.62, score.vertical_subscore = 2.142857142857143, score.tsv_z_mismatches = 106, receipt.tsv_row_count = 112 }
 
 # negative: TSV Z all 0. (v1.1: 0.6)
 [[calibration]]
 name = "neg_tsv_z_zero"
-expect = { reward = [0, 0.6] }
+expect = { reward = 0.6, score.vertical_subscore = 0, score.tsv_z_mismatches = 112, receipt.tsv_row_count = 112 }
 
 # negative: Untouched start: the supplied terrain document saved as alignment.FCStd, no TSV. (v1.1: 0)
 [[calibration]]
@@ -255,30 +265,30 @@ expect = { reward = 1 }
 name = "pos_valid_alt_spirals_30m"
 expect = { reward = 1 }
 
-# positive: Reference route with coordinateSystem custom origin (0,0) + swap (R31's choice); probes the same... (v1.1: 0)
+# Negative despite its historical name: full survey coordinates plus a start-based placement.
 [[calibration]]
 name = "pos_valid_oracle_route_cs_origin0_swap"
-expect = { reward = 1 }
+expect = { reward = 0, receipt.native_checks.registration_max_xy_error_m = [52419, 52420] }
 
 # positive: Same route as the reference rebuilt by the audit builder; baseline for the coordinate-system... (v1.1: 1)
 [[calibration]]
 name = "pos_valid_oracle_route_custom_cs"
-expect = { reward = 1 }
+expect = { reward = 1, receipt.native_checks.registration_max_xy_error_m = [0, 0.001] }
 
-# positive: Reference route, identical stations, XY and ground heights; only the Road model coordinateSystem... (v1.1: 0)
+# Negative: same table as custom_cs, but the placed global edges are displaced.
 [[calibration]]
 name = "pos_valid_oracle_route_global_cs"
-expect = { reward = 1 }
+expect = { reward = 0, receipt.native_checks.registration_max_xy_error_m = [52419, 52420] }
 
-# positive: Reference route with Road's default coordinate system (no coordinateSystem key = global, no... (v1.1: 0)
+# Negative: different axes as well as displacement, not a penalty on the coordinate setting.
 [[calibration]]
 name = "pos_valid_oracle_route_global_noswap"
-expect = { reward = 1 }
+expect = { reward = 0, receipt.native_checks.registration_max_xy_error_m = [52824, 52900] }
 
 # positive: Valid alternative at the instructed minimum: 18 arcs of nominal R = 85.0 m. Road derives radius... (v1.1: 0.944444)
 [[calibration]]
 name = "pos_valid_r85_exact"
-expect = { reward = 1 }
+expect = { reward = 1, score.curve_subscore = 20, score.curves_below_minimum = 0 }
 
 # positive: Reference outcome: the first rebuild's oracle.FCMacro (zigzag of 18 tangent R=100 m arcs, 2204.4... (v1.1: 1)
 [[calibration]]
