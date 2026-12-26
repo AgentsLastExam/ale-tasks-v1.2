@@ -27,7 +27,8 @@ Structure (fails score 0.5 when DRC passes), measured with pcbnew:
     inside the outline;
   - in the saved board every GND zone on F.Cu and B.Cu is filled, with a non-zero fill on each
     layer, and each layer's GND zone outlines cover at least 80 % of the board area;
-  - after a refill, at least two through vias on GND, each inside the GND fill on F.Cu and on B.Cu.
+  - after a refill, at least two through vias on GND, each reaching GND fill on F.Cu and B.Cu
+    directly or through same-layer GND copper, without relying on another via.
 v1.1 required a text match for Edge.Cuts, any four "MountingHole" footprints spanning the pattern,
 any filled GND zone per layer, any two vias and 20 track segments; DRC ran on the bare board with
 KiCad's built-in rules and no refill or parity.
@@ -43,8 +44,6 @@ import stat
 import subprocess
 import tempfile
 from pathlib import Path
-
-from orbit_verify import write
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE / "assets"
@@ -252,11 +251,26 @@ def structure(probe: dict) -> dict:
                                            for k in ("F.Cu", "B.Cu"))
     checks["gnd_zones_cover_board"] = all(saved[k]["outline_cover"] >= MIN_COVER for k in ("F.Cu", "B.Cu"))
 
-    stitching = [v for v in probe["vias"] if v["net"] == "GND" and v["through"]
-                 and set(v["fill_front"]) & set(gnd) and set(v["fill_back"]) & set(gnd)]
+    contacts = [via["gnd_contacts"] for via in probe["vias"] if via["net"] == "GND" and via["through"]]
+    stitching = [contact for contact in contacts if "F.Cu" in contact and "B.Cu" in contact]
     facts["gnd_stitching_vias"] = len(stitching)
+    facts["gnd_stitches_using_routed_copper"] = sum("routed" in contact.values() for contact in stitching)
+    facts["gnd_through_vias_missing_fill_path"] = {
+        layer: sum(layer not in contact for contact in contacts) for layer in ("F.Cu", "B.Cu")
+    }
     checks["gnd_stitching_vias"] = len(stitching) >= MIN_GND_VIAS
     return {"checks": checks, "facts": facts, "passes": all(checks.values())}
+
+
+def score_board(drc: dict, probe: dict, sch_footprints: dict) -> dict:
+    result = {"drc": drc_facts(drc, probe, sch_footprints), "reward": 0.0}
+    if not result["drc"]["passes"]:
+        result["reason"] = "DRC errors, unconnected items, footprint or net parity findings, or clearance below 0.2 mm"
+        return result
+    result["structure"] = structure(probe)
+    result["reward"] = 1.0 if result["structure"]["passes"] else 0.5
+    result["reason"] = "DRC and structure pass" if result["reward"] == 1.0 else "DRC passes, structure fails"
+    return result
 
 
 def verify() -> dict:
@@ -295,15 +309,11 @@ def verify() -> dict:
         if not probe.get("ok"):
             result["reason"] = f"pcbnew could not load the board: {probe.get('error')}"
             return result
-        result["drc"] = drc_facts(drc, probe, sch_footprints)
-        if not result["drc"]["passes"]:
-            result["reason"] = "DRC errors, unconnected items, footprint or net parity findings, or clearance below 0.2 mm"
-            return result
-        result["structure"] = structure(probe)
-        result["reward"] = 1.0 if result["structure"]["passes"] else 0.5
-        result["reason"] = "DRC and structure pass" if result["reward"] == 1.0 else "DRC passes, structure fails"
+        result.update(score_board(drc, probe, sch_footprints))
     return result
 
 
 if __name__ == "__main__":
+    from orbit_verify import write
+
     write(verify())
