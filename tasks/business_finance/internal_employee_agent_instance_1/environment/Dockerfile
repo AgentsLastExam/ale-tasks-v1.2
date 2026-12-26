@@ -21,7 +21,7 @@ RUN python -m pip install --no-cache-dir \
 
 # The v1.1 task directory: the rules, the two knowledge bases, the sessions, the stubs and the
 # web-search grounding from the v1.1 data release (assets/), with this rebuild's stubs.py and
-# queries.json (overrides/): the stubs' sick-pay figure agrees with the grounding, the email
+# queries.json and transcript rules (overrides/): the stubs' sick-pay figure agrees with the grounding, the email
 # message ID is a call counter, the real-API hints are gone, and 10.2 gives a personal mobile
 # number. v1.1's empty software/README.txt and its reference archive are left out. The agent
 # owns the directory, directories 0755 and files 0644. The verifier's bash, jq and GNU grep
