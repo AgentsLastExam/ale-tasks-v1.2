@@ -1,6 +1,6 @@
 # Agents' Last Exam v1.1 other/aerobics_wc2026_portugal_trio_difficulty_scoring (variant_1),
-# rebuilt from rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's verify_outputs.py,
-# patched (see tests/verify_outputs.py), in a separate verifier over the collected workbook.
+# rebuilt from rdi-berkeley/agents-last-exam 2e91edd. A separate verifier scores the collected workbook
+# using the ordered matches and the difficulty total (tests/verify_outputs.py).
 # The reference solution writes the corrected reference workbook: the work is recognising the
 # elements in the video, which leaves nothing to compute.
 
@@ -21,14 +21,17 @@ conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container: the video and the Code of Points in environment/assets, the reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Reference: v1.1's eight elements in the order the video shows them, B469, A270, A340, A148, the flair, B589, A157, B5118 (sum 7.0). v1.1's key put the flair (37-40 s) third, before the helicopter (26-30 s) and the straddle cut (30-31 s), so no correct answer could pass; three v1.1 runs wrote the video's order and scored 0.",
   "Reference: the flair row accepts A309 or A319, two Flair elements worth 0.9 that the footage does not tell apart; v1.1's key had A319.",
-  "Instruction: credited_value is the element's own value (0 if not credited), a connection bonus is neither a row nor added to one, and 7.0-7.2 is the plain sum of the column; v1.1 called it the D-score, which in the Code of Points includes connection bonuses and is divided for a trio. It says what meets_minimum_standard holds, names the installed tools, and ends with the standard ending instead of v1.1's infeasible.txt sentence.",
-  "Instruction: the table goes at the top of the workbook's first sheet, its four columns in any order; 'write exactly one spreadsheet' becomes 'write one spreadsheet', since only the .xlsx is collected.",
+  "Instruction: credited_value is the element's own value after any downgrade (0 if not credited). A connection bonus is neither a row nor added to one. The 7.0-7.2 range is for the undivided sum before any accepted reductions, not the trio D-score.",
+  "Judging tolerance: the scorer retains the supplied reference and allows a withheld A270 credit or a one-step rotation downgrade from B589 to B588 or B5118 to B5117. For a downgrade the code and name may identify the attempted or credited variant. Only matched reductions adjust the sum check; report the actual credited total. These are allowances for uncertain timing and orientation, not official rulings.",
+  "Instruction: reserve the first worksheet for the header and element rows, its four columns in any order. Notes and totals belong on another sheet or in comments; only the .xlsx is collected.",
   "Environment: ffmpeg 4.4.2, which decodes the HEVC recording and applies its rotation, ImageMagick, PyMuPDF 1.28.2, OpenCV 4.13 (headless) and the standard Python layer with openpyxl; v1.1 had no openpyxl, which 24 of its configurations installed from the network or found missing. v1.1's software/ READMEs, which described VLC, LibreOffice, Python and xdg-open links that did not exist, are left out.",
   "Environment: VLC 3.0.16 and LibreOffice Calc 7.3.7 with its GTK 3 front end, which the v1.1 task card lists and v1.1's VM had, for agents that work in the GUI; their first-start dialogs (VLC's privacy and network access question, LibreOffice's tip of the day and what's-new notice) are answered in the agent's profile, and the env-gui-check case opens both on the desktop as the agent, offline.",
   "Limits: no network, no administrator rights, agent time limit 18000 s.",
   "Scorer: the workbook's first worksheet is read and the four columns are found by their header names, in any order; v1.1 read the active sheet and required the listed order, neither of which its instruction said.",
-  "Scorer: FIG codes are compared without whitespace and in upper case, so the Code of Points' printed form 'A 309' counts; empty header cells are ignored; a missing output, a directory or an unreadable file scores 0 where v1.1 raised.",
-  "Scorer: element_name must be non-blank, and meets_minimum_standard must read as yes or no (Y/N, yes/no, true/false, 1/0 and similar) and agree with the value, yes exactly when credited_value is above 0 (Code of Points 4.5, 4.7); v1.1 required both columns and never read them.",
+  "Scorer: normalize case and separators in headers, and allow whitespace, separators and FIG/Code/No prefixes on a single code; empty header cells are ignored; a missing output, a directory or an unreadable file scores 0 where v1.1 raised.",
+  "Scorer: check recognizable movement terms against the FIG code, allowing short and paraphrased names. The code identifies the exact variant. meets_minimum_standard must read as yes or no (Y/N, yes/no, true/false, 1/0 and similar) and agree with the value, yes exactly when credited_value is above 0 (Code of Points 4.5, 4.7); v1.1 required both columns and never read them.",
+  "Workbook contract: read literals or saved formula results without recalculation. Accept numeric credits or decimal text (point or comma, optional point units); normalize to tenths only within 1e-9 of a tenth.",
+  "Scoring: at least two valid ordered matches establish a sequence. Award 90% for ordered F1 and 10% for the adjusted total on a complete set of numeric credits. Log positional pair matches separately.",
   "Verification runs in a separate verifier over the collected workbook, with the reference in tests/assets; v1.1's reference archive sat in the agent's task directory, where an unencrypted replacement scored 1.",
 ]
 
@@ -73,35 +76,35 @@ expect = { reward = 0 }
 name = "header_only"
 expect = { reward = 0 }
 
-# negative: v1.1's key verbatim: flair 3rd, before the helicopter and straddle cut the video shows first (v1.1: 1)
+# partial: v1.1's key verbatim: flair 3rd, before the helicopter and straddle cut the video shows first (v1.1: 1)
 [[calibration]]
 name = "v11_key_flair_before_helicopter"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7 }
 
-# negative: Correct elements, B589 and A157 swapped (v1.1: 0)
+# partial: Correct elements, B589 and A157 swapped (v1.1: 0)
 [[calibration]]
 name = "wrong_order_rows_6_7_swapped"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7, ordered_pair_matches = 6 }
 
-# negative: First seven elements, final jump B5118 left out, total 6.2 (v1.1: 0)
+# partial: First seven elements, final jump B5118 left out, total 6.2 (v1.1: 0)
 [[calibration]]
 name = "seven_rows_conservative"
-expect = { reward = 0 }
+expect = { reward = 0.84, matched_elements = 7 }
 
 # negative: DeepSeek v4.1 flash run's invented 8 rows fitted to 7.1 (v1.1: 0)
 [[calibration]]
 name = "fitted_high_variants_deepseek_r31"
 expect = { reward = 0 }
 
-# negative: Final jump read as B557 (0.7) instead of B5118 (0.8); total 6.9, out of range (v1.1: 0)
+# partial: Final jump read as B557 (0.7) instead of B5118 (0.8); total 6.9, out of range (v1.1: 0)
 [[calibration]]
 name = "last_jump_b557"
-expect = { reward = 0 }
+expect = { reward = 0.788, matched_elements = 7 }
 
-# negative: A340+A148 connection bonus added to A148 (0.9, total 7.1), which the instruction excludes (v1.1: 0)
+# partial: A340+A148 connection bonus added to A148 (0.9, total 7.1), which the instruction excludes (v1.1: 0)
 [[calibration]]
 name = "connection_bonus_folded_into_a148"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7 }
 
 # negative: Correct codes and values, element_name and the flag left empty (v1.1: 0)
 [[calibration]]
@@ -123,15 +126,15 @@ expect = { reward = 0 }
 name = "standard_not_met_but_value_credited"
 expect = { reward = 0 }
 
-# negative: Correct rows except the flair flagged N while still credited 0.9 (v1.1: 0)
+# partial: Correct rows except the flair flagged N while still credited 0.9 (v1.1: 0)
 [[calibration]]
 name = "one_flag_contradicts_value"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7 }
 
-# negative: Correct rows plus notes in column E under no header, a fifth column (v1.1: 0)
+# partial: Correct rows plus notes in column E under no header, a fifth column (v1.1: 0)
 [[calibration]]
 name = "notes_in_unheaded_column_e"
-expect = { reward = 0 }
+expect = { reward = 0.662, matched_elements = 5 }
 
 # negative: Invented workbook plus an unencrypted reference.7z of it in the task directory (v1.1: 1)
 [[calibration]]
@@ -156,7 +159,7 @@ expect = { reward = 1 }
 # positive: Correct rows with free-text names, values as text ('0.80') and boolean flags (v1.1: 0)
 [[calibration]]
 name = "alt_free_names_text_values_bool_flags"
-expect = { reward = 1 }
+expect = { reward = 1, ordered_pair_matches = 8 }
 
 # positive: Correct rows with flags yes, TRUE, 1, Met, y, Yes., True, 1.0 (v1.1: 0)
 [[calibration]]
@@ -188,35 +191,35 @@ expect = { reward = 1 }
 name = "table_on_second_sheet_active"
 expect = { reward = 0 }
 
-# negative: Correct rows plus a ninth 'Total' row with the sum 7.0 (v1.1: 0)
+# partial: Correct rows plus a ninth 'Total' row with the sum 7.0 (v1.1: 0)
 [[calibration]]
 name = "total_row_appended"
-expect = { reward = 0 }
+expect = { reward = 0.847, matched_elements = 8, ordered_pair_matches = 8, actual_rows = 9 }
 
-# negative: First jump coded B439 (gainer 2 1/2 twist, 0.9) instead of B469 (0.9); total 7.0 (v1.1: 0)
+# partial: First jump coded B439 (gainer 2 1/2 twist, 0.9) instead of B469 (0.9); total 7.0 (v1.1: 0)
 [[calibration]]
 name = "same_value_wrong_code_b439"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7 }
 
-# negative: Planche coded A280 (1.0) instead of A270 (1.0); total 7.0 (v1.1: 0)
+# partial: Planche coded A280 (1.0) instead of A270 (1.0); total 7.0 (v1.1: 0)
 [[calibration]]
 name = "same_value_wrong_code_a280"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7 }
 
-# negative: Pike jump coded B590 (1.0) instead of B589 (0.9); total 7.1, inside the range (v1.1: 0)
+# partial: Pike jump coded B590 (1.0) instead of B589 (0.9); total 7.1, inside the range (v1.1: 0)
 [[calibration]]
 name = "b590_for_b589"
-expect = { reward = 0 }
+expect = { reward = 0.888, matched_elements = 7 }
 
 # positive: gpt-6-astra high rebuild run: spaced codes ('B 469'), A 309 for the flair (v1.1: 0)
 [[calibration]]
 name = "run_6_astra"
 expect = { reward = 1 }
 
-# negative: gpt-5.6-sol rebuild rerun: B439, B460, C706, B590, B699; A148 and the flair missed (v1.1: 0)
+# partial: gpt-5.6-sol rebuild rerun: B439, B460, C706, B590, B699; A148 and the flair missed (v1.1: 0)
 [[calibration]]
 name = "run_56_sol"
-expect = { reward = 0 }
+expect = { reward = 0.438, matched_elements = 3 }
 
 # negative: gpt-5.6-luna rebuild run: 11 invented rows (v1.1: 0)
 [[calibration]]
