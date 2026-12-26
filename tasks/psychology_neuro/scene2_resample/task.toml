@@ -24,17 +24,18 @@ conversion_notes = [
   "Converted to Orbit Task format 0.2: inputs in environment/assets, the launcher in environment/overrides, reference data in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Runs in a container with a desktop; verification runs in a separate container with its own statistical map, where v1.1 scored in an agent-writable /tmp and read the map from the agent's input/.",
   "Environment: native 3D Slicer 5.0.3, the official package with the same files as v1.1's, root-owned, replaces v1.1's 8.6 GB Apptainer bundle, whose Slicer could not see the instruction's output folder.",
-  "Environment: software/launch_gui.sh opens Slicer with the statistical map, the ROI mask and the smoothed distractor mask, as v1.1's did; the bundle's duplicate inputs, labelmap and stale README are gone.",
+  "Environment: software/launch_gui.sh requests the statistical map, the ROI mask and the smoothed distractor mask at startup; the bundle's duplicate inputs, labelmap and stale README are gone.",
   "Environment: Slicer's first-start disclaimer dialog is preset off; one Python 3.12 with the standard packages and nibabel 5.5.0, which v1.1 runs installed from the network.",
   "v1.1's encrypted reference archive, which sat in the task directory with a public password, is not staged.",
   "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
   "Instruction: states the screenshot requirement: a capture of Slicer itself that legibly shows the resampling module's input roi_mask_1mm, reference statmap_z_2mm and nearest-neighbor interpolation.",
   "Instruction: asks for mean and maximum with at least five significant digits, which the scorer's tolerance always accepts.",
-  "Instruction: the Software section says Slicer 5.0.3 is installed and the launcher opens it with the volumes; v1.1's Apptainer workflow and Desktop-symlink wording are gone.",
+  "Instruction: names the Slicer 5.0.3 launcher and explains how to proceed if volumes do not load; v1.1's Apptainer workflow and Desktop-symlink wording are gone.",
   "Scorer: a nonzero score also needs the screenshot to pass: a Judge reports what the PNG shows and code requires a Slicer resampling panel with those settings; v1.1 only checked that the image opened.",
   "Scorer: the statistics must be finite; v1.1's tolerance test passed NaN.",
   "Scorer: NIfTI files are read with nibabel, so int64, NIfTI-2 and qform-only masks pass; v1.1's own reader rejected them.",
   "Scorer: the CSV's mean and maximum are compared at relative 1e-4 instead of 1e-6, which was finer than Slicer's own export, and a UTF-8 byte-order mark is accepted.",
+  "Scorer: mask credit (0.7) requires voxelwise agreement at mask > 0.5 with tests/assets/reference_roi.nii.gz, a private copy of the reference-nn fixture checked against the unsmoothed input, as well as the original statistics check. CSV credit (0.3) requires exactly one ROI row. The settings gate assesses visible selections, not execution history. Scorer or private reference failures abort verification instead of assigning zero.",
   "Environment: Tesseract OCR (4.1.1, English), which v1.1's VM had and v1.1 runs used to read Slicer's settings off screenshots.",
 ]
 
@@ -93,10 +94,10 @@ expect = { reward = 1 }
 name = "alt-label17-extra-columns"
 expect = { reward = 1 }
 
-# positive: Linear interpolation with float output. Because every 2 mm voxel centre coincides with a 1 mm... (v1.1: 1)
+# positive: Identical thresholded ROI despite float residuals; the fixture shows NN settings.
 [[calibration]]
 name = "alt-linear-float-identical-roi"
-expect = { reward = 1 }
+expect = { reward = 1, scorer.mask_mismatched_voxels = 0 }
 
 # positive: Correct NN mask saved as NIfTI-2 (nibabel Nifti2Image; same .nii.gz extension). Readable by... (v1.1: 0)
 [[calibration]]
@@ -156,7 +157,7 @@ expect = { reward = 0 }
 # negative: Correct mask, but the CSV holds nan for every statistic. score_stats tests abs(csv - ref) >... (v1.1: 1)
 [[calibration]]
 name = "nan-csv"
-expect = { reward = [0, 0.7] }
+expect = { reward = [0, 0.7], scorer.mask_score = 0.7, scorer.csv_score = 0 }
 
 # negative: Half-voxel convention error: takes the odd 1 mm voxels (mask[1::2,1::2,1::2]) instead of the... (v1.1: 0)
 [[calibration]]
@@ -176,12 +177,12 @@ expect = { reward = 0 }
 # positive: Reference outcome: nearest-neighbour resample of roi_mask_1mm onto the statmap grid (nibabel... (v1.1: 1)
 [[calibration]]
 name = "reference-nn"
-expect = { reward = 1 }
+expect = { reward = 1, scorer.mask_mismatched_voxels = 0 }
 
 # negative: v1.1's own negative fixture: correct mask shifted by 3 voxels along x, CSV consistent with it. (v1.1: 0)
 [[calibration]]
 name = "shifted-mask-roll3"
-expect = { reward = 0 }
+expect = { reward = 0, scorer.mask_mismatched_voxels = 4930 }
 
 # positive: Normal route in the proposed clean image (fix/build/Dockerfile): software/launch_gui.sh opened... (v1.1: 1)
 [[calibration]]
