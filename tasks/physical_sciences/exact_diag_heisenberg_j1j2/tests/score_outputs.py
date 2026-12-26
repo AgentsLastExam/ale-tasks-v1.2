@@ -9,8 +9,7 @@ and S(q)) together earn 2/3, both required; Tier 3 (the dynamical structure fact
   on the submitted omega grid, and on every q with S_ref(q) > 0 the submitted S(q, omega) must agree
   within SPECTRUM_TOL = 5% of that channel's reference peak (the same 5% the instruction states for the sum rule). The
   model runs' spectra agree to about 1.3e-6 of the peak and the exact Lehmann sum to 1.1e-6, whatever the energy
-  origin, b layout, omega_max (within v1.1's 0.5) or reorthogonalization; this Task's reference solution, with
-  single-pass Gram-Schmidt, to 3.9e-3; a spectrum rescaled per q to close the window sum rule (up to
+  origin, b layout, omega_max (within v1.1's 0.5) or reorthogonalization; a spectrum rescaled per q to close the window sum rule (up to
   3.4%, as a v1.1 run did) stays inside; a single-mode or one-pole spectrum is 170% off. The
   symmetry-forbidden q = 0 channel must stay below FORBIDDEN_TOL = 1e-6. v1.1 checked only the window
   integral against the agent's own S(q) and the argmax, so a single-mode spectrum built from Tier 2
@@ -22,25 +21,22 @@ and S(q)) together earn 2/3, both required; Tier 3 (the dynamical structure fact
   trailing unused residual); v1.1 checked only their lengths, which stay as v1.1 had them (200
   diagonal entries on every active q). Coefficient values are never compared with the reference: two
   honest fully reorthogonalized chains part after 14-17 steps while their spectra agree to 1e-6. The
-  continued fraction uses b_n^2, so either sign of b_n is the same chain. A chain ends when a coupling
-  drops below CHAIN_END = 0.1 (every full chain the runs and cases deliver keeps |b_n| >= 0.438): in exact
-  arithmetic each channel's Krylov space has 35 to 120 dimensions, so the exact chain breaks down before
-  200 steps and is padded with zeros, while a full-basis chain continues on roundoff. A chain that ends
-  spans an invariant subspace, so its spectrum must then match the reference within EXACT_TOL = 1e-3 of
-  the peak (the exact chain: 1.1e-6); a shorter chain padded to 200 entries does not (30 steps: 3.7e-2).
+  continued fraction uses b_n^2, so either sign of b_n is the same chain. A small coupling (|b_n| < 0.1)
+  triggers a stricter reference check (1e-3 of peak) to distinguish accurate padded chains from
+  premature truncation. This heuristic does not establish breakdown, step count or orthogonality.
+  A symmetry-forbidden channel must have empty or zero coefficients.
+- Tier 3 also requires the actual orthonormal Krylov basis, checked against the source, H and
+  a coefficient convention that passed reproduction. The numerical response has its own diagnostic.
 - Reading: a deliverable is read only after lstat shows a regular file, and opened with
   O_NOFOLLOW | O_NONBLOCK, so a link, directory or FIFO fails that file without hanging. NPZ members
   are read one at a time with allow_pickle=False after their .npy header's dtype and shape are
-  checked (object arrays and members over MAX_MEMBER_BYTES are not read), and only the members a
+  checked (object arrays and oversized members are not read), and only the members a
   tier needs. The coefficients come, as in v1.1, from the flat a_<q>/b_<q> arrays when all 32 are
   present, else from the structured lanczos_coefficients, which is not even read when the flat
   arrays are there. v1.1 loaded every member, so one object-typed extra (a dict, or Grok's
   object-field record beside complete flat arrays) failed the whole file.
-- Gating, as in v1.1 (hard_gate): the submission scores 0 when one of the four deliverables is
-  missing or not a regular file, or results.json is unparseable or lacks one of its three sections or
-  their keys. Past that gate each NPZ file gates the tier that reads it, as in v1.1, and an error
-  raised by the agent's data fails that tier only: an unreadable dynamical_sf.npz (a zero-byte one, or
-  S_q_omega missing) keeps the 2/3 of Tiers 1 and 2.
+- Gating: results.json must be a readable JSON object. Each tier checks its own archive and summary;
+  missing and invalid Tier 3 data alike preserve the joint credit of Tiers 1 and 2.
 - q-points match the reference modulo 2*pi within Q_TOL = 1e-6 (v1.1: 8-decimal keys in [0, 2*pi),
   which rejected float32 coordinates and the [-pi, pi) convention); results.json is read as
   utf-8-sig (v1.1 rejected a BOM). Non-finite numbers fail the check that reads them.
@@ -57,6 +53,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from scipy.sparse import csr_matrix
 
 NUM_SITES = 16
 NUM_UP_SPINS = 8
@@ -92,10 +89,13 @@ Q_TOL = 1e-6
 SPECTRUM_TOL = 0.05
 FORBIDDEN_TOL = 1e-6
 COEFF_TOL = 0.05
-CHAIN_END = 0.1  # a coupling |b_n| below this ends the chain; full chains keep |b_n| >= 0.438
-EXACT_TOL = 1e-3  # a chain that ends spans an invariant subspace: its spectrum is exact (1.1e-6 of the peak)
+SMALL_COUPLING = 0.1
+SMALL_COUPLING_TOL = 1e-3
 MAX_FILE_BYTES = 256 * 2**20
-MAX_MEMBER_BYTES = 32 * 2**20  # the largest honest member, a complex ground-state vector, is 206 kB
+MAX_MEMBER_BYTES = 32 * 2**20
+MAX_DYNAMIC_BYTES = 640 * 2**20
+MAX_BASIS_BYTES = GROUND_STATE_DIM * EXPECTED_LANCZOS_STEPS * 16
+BASIS_TOL = 1e-5
 
 TIER1_KEYS = ("E0", "E1", "spin_gap", "E0_per_site", "hilbert_dim", "num_sites")
 TIER2_KEYS = ("S_q_pi_pi", "S_q_0_0", "correlation_sum_rule", "C_nearest_neighbor", "C_next_nearest_neighbor")
@@ -121,8 +121,9 @@ def read_deliverable(path: Path) -> bytes:
         raise Bad(f"cannot stat {path.name}: {exc}") from None
     if not stat.S_ISREG(info.st_mode):
         raise Bad(f"not a regular file: {path.name}")
-    if info.st_size > MAX_FILE_BYTES:
-        raise Bad(f"{path.name} is {info.st_size} bytes, over {MAX_FILE_BYTES}")
+    limit = MAX_DYNAMIC_BYTES if path.name == "dynamical_sf.npz" else MAX_FILE_BYTES
+    if info.st_size > limit:
+        raise Bad(f"{path.name} is {info.st_size} bytes, over {limit}")
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     except OSError as exc:
@@ -136,8 +137,8 @@ def read_deliverable(path: Path) -> bytes:
             if not block:
                 break
             total += len(block)
-            if total > MAX_FILE_BYTES:
-                raise Bad(f"{path.name} is over {MAX_FILE_BYTES} bytes")
+            if total > limit:
+                raise Bad(f"{path.name} is over {limit} bytes")
             chunks.append(block)
     except OSError as exc:
         raise Bad(f"cannot read {path.name}: {exc}") from None
@@ -168,15 +169,16 @@ class Npz:
         info = self.members.get(key)
         if info is None:
             raise Bad(f"{self.name} has no {key}")
-        if info.file_size > MAX_MEMBER_BYTES + 65536:
-            raise Bad(f"{self.name}:{key} is {info.file_size} bytes, over {MAX_MEMBER_BYTES}")
+        limit = MAX_BASIS_BYTES if key.startswith("basis_") else MAX_MEMBER_BYTES
+        if info.file_size > limit + 65536:
+            raise Bad(f"{self.name}:{key} is {info.file_size} bytes, over {limit}")
         try:
             with self.zip.open(info) as fp:
-                raw = fp.read(MAX_MEMBER_BYTES + 65537)
+                raw = fp.read(limit + 65537)
         except (zipfile.BadZipFile, OSError, EOFError, RuntimeError, NotImplementedError, ValueError, zlib.error) as exc:
             raise Bad(f"{self.name}:{key} cannot be read: {type(exc).__name__}: {str(exc)[:120]}") from None
-        if len(raw) > MAX_MEMBER_BYTES + 65536:
-            raise Bad(f"{self.name}:{key} is over {MAX_MEMBER_BYTES} bytes")
+        if len(raw) > limit + 65536:
+            raise Bad(f"{self.name}:{key} is over {limit} bytes")
         buf = io.BytesIO(raw)
         try:
             version = np.lib.format.read_magic(buf)
@@ -195,8 +197,8 @@ class Npz:
         count = 1
         for n in shape:
             count *= int(n)
-        if count * dtype.itemsize > MAX_MEMBER_BYTES:
-            raise Bad(f"{self.name}:{key} declares shape {tuple(shape)}, over {MAX_MEMBER_BYTES} bytes")
+        if count * dtype.itemsize > limit:
+            raise Bad(f"{self.name}:{key} declares shape {tuple(shape)}, over {limit} bytes")
         buf.seek(0)
         try:
             return np.lib.format.read_array(buf, allow_pickle=False)
@@ -309,9 +311,7 @@ def fail_if(condition, reason, **details):
 @lru_cache(maxsize=1)
 def _basis_states():
     states = [state for state in range(1 << NUM_SITES) if state.bit_count() == NUM_UP_SPINS]
-    basis = np.asarray(states, dtype=np.uint32)
-    state_to_index = {int(state): idx for idx, state in enumerate(states)}
-    return basis, state_to_index
+    return np.asarray(states, dtype=np.uint32)
 
 
 @lru_cache(maxsize=1)
@@ -330,23 +330,23 @@ def _bonds():
     return tuple(bonds)
 
 
-def apply_hamiltonian(vector):
-    basis, state_to_index = _basis_states()
-    bonds = _bonds()
-    out = np.zeros(vector.shape[0], dtype=np.complex128)
-    for basis_index, state in enumerate(basis):
-        amplitude = vector[basis_index]
-        diagonal = 0.0
-        state_int = int(state)
-        for i, j, coupling in bonds:
-            spin_i = 1 if (state_int >> i) & 1 else -1
-            spin_j = 1 if (state_int >> j) & 1 else -1
-            diagonal += coupling * (0.25 if spin_i == spin_j else -0.25)
-            if spin_i != spin_j:
-                flipped = state_int ^ ((1 << i) | (1 << j))
-                out[state_to_index[flipped]] += 0.5 * coupling * amplitude
-        out[basis_index] += diagonal * amplitude
-    return out
+@lru_cache(maxsize=1)
+def hamiltonian():
+    basis = _basis_states()
+    diagonal = np.zeros(len(basis))
+    rows, columns, values = [], [], []
+    for left, right, coupling in _bonds():
+        opposite = ((basis >> left) ^ (basis >> right)) & 1
+        diagonal += coupling * (0.25 - 0.5 * opposite)
+        indices = np.flatnonzero(opposite)
+        flipped = basis[indices] ^ ((1 << left) | (1 << right))
+        rows.append(indices)
+        columns.append(np.searchsorted(basis, flipped))
+        values.append(np.full(len(indices), coupling / 2))
+    matrix = csr_matrix((np.concatenate(values), (np.concatenate(rows), np.concatenate(columns))),
+                        shape=(len(basis), len(basis)))
+    matrix.setdiag(diagonal)
+    return matrix
 
 
 def cf_spectrum(a, c, iq, z):
@@ -438,7 +438,7 @@ def evaluate_tier1(output_dir, ref, results, results_error):
     fail_if(not np.all(np.isfinite(vector)), "ground_state_vector contains non-finite values")
     norm = float(np.linalg.norm(vector))
     fail_if(abs(norm - 1.0) > NORM_TOL, "ground_state_vector is not normalized", norm=norm)
-    residual = float(np.linalg.norm(apply_hamiltonian(vector) - e0 * vector))
+    residual = float(np.linalg.norm(hamiltonian() @ vector - e0 * vector))
     fail_if(not residual < RESIDUAL_TOL, "Tier 1 Hamiltonian residual too large", residual=residual, tolerance=RESIDUAL_TOL)
     reference_errors = {
         "E0_abs_error": abs(e0 - ref["E0"]),
@@ -459,7 +459,7 @@ def evaluate_tier1(output_dir, ref, results, results_error):
     }
     fail_if(max(result_errors.values()) > RESULTS_TOL, "results.json Tier 1 summary is inconsistent with ground_state.npz",
             tolerance=RESULTS_TOL, **result_errors)
-    return {"residual": residual, "norm": norm, **reference_errors, **result_errors}, e0
+    return {"residual": residual, "norm": norm, **reference_errors, **result_errors}, (e0, vector)
 
 
 def evaluate_tier2(output_dir, ref, results, results_error):
@@ -507,8 +507,7 @@ def coefficient_array(arr, what, flat):
         raise Bad(f"{what} is an unsized (0-d) array")
     if flat and a.ndim != 1:
         raise Bad(f"{what} is not one-dimensional (shape {a.shape})")
-    a = a.reshape(-1)
-    return (a.real if a.dtype.kind == "c" else a).astype(np.float64)
+    return a.reshape(-1)
 
 
 def extract_coefficients(dyn):
@@ -552,10 +551,12 @@ def evaluate_tier3(output_dir, ref, results, results_error, submitted_sf, e0):
     missing = sorted({"q_points", "omega_grid", "S_q_omega", "eta", "omega_max"} - set(dyn.members))
     fail_if(bool(missing), "dynamical_sf.npz missing required keys", missing=missing)
     coefficients, encoding = extract_coefficients(dyn)
-    omega_grid = real_array(dyn.get("omega_grid"), "omega_grid", (NUM_OMEGA_POINTS,))
+    stored_grid = dyn.get("omega_grid")
+    stored_max = dyn.get("omega_max")
+    omega_grid = real_array(stored_grid, "omega_grid", (NUM_OMEGA_POINTS,))
     sqw = real_array(dyn.get("S_q_omega"), "S_q_omega", (NUM_Q_POINTS, NUM_OMEGA_POINTS))
     eta = scalar(dyn.get("eta"), "eta")
-    omega_max = scalar(dyn.get("omega_max"), "omega_max")
+    omega_max = scalar(stored_max, "omega_max")
     fail_if(not np.all(np.isfinite(sqw)) or not np.all(np.isfinite(omega_grid)), "Tier 3 outputs contain non-finite values")
     order = match_q(ref["q_points"], dyn.get("q_points"), "Tier 3 q_points")
     rsqw = sqw[order]
@@ -567,8 +568,16 @@ def evaluate_tier3(output_dir, ref, results, results_error, submitted_sf, e0):
     fail_if(abs(omega_max - ref["omega_max"]) > OMEGA_MAX_TOL, "omega_max differs too much from hidden reference",
             omega_max=omega_max, reference_omega_max=ref["omega_max"])
     fail_if(abs(eta - ETA) > RESULTS_TOL, "eta differs from required value", eta=eta)
-    uniform_grid_error = float(np.max(np.abs(omega_grid - np.linspace(0.0, omega_max, NUM_OMEGA_POINTS))))
-    fail_if(uniform_grid_error > OMEGA_GRID_UNIFORM_TOL, "omega_grid is not uniformly spaced from 0 to omega_max",
+    expected_grid = np.linspace(0.0, omega_max, NUM_OMEGA_POINTS)
+    grid_error = np.abs(omega_grid - expected_grid)
+    grid_tolerance = np.full_like(expected_grid, OMEGA_GRID_UNIFORM_TOL)
+    if stored_grid.real.dtype.type is np.float32:
+        grid_tolerance += np.spacing(expected_grid.astype(np.float32))
+    if stored_max.real.dtype.type is np.float32:
+        endpoint_rounding = 0.5 * float(np.spacing(np.float32(omega_max)))
+        grid_tolerance += np.linspace(0.0, endpoint_rounding, NUM_OMEGA_POINTS)
+    uniform_grid_error = float(np.max(grid_error))
+    fail_if(np.any(grid_error > grid_tolerance), "omega_grid is not uniformly spaced from 0 to omega_max",
             uniform_grid_error=uniform_grid_error)
 
     integrated = np.trapezoid(rsqw, omega_grid, axis=1)
@@ -605,28 +614,28 @@ def evaluate_tier3(output_dir, ref, results, results_error, submitted_sf, e0):
             max_abs=forbidden_max, tolerance=FORBIDDEN_TOL)
 
     # v1.1's coefficient length contract
-    max_steps = max((len(a) for a, _ in rcoef.values()), default=0)
+    max_steps = max(len(rcoef[index][0]) for index in peaks)
     fail_if(max_steps != EXPECTED_LANCZOS_STEPS, "Tier 3 Lanczos coefficient length does not match the required step count",
             max_lanczos_steps=max_steps)
     violations = []
     for i in range(NUM_Q_POINTS):
         a, b = rcoef[i]
-        if abs(float(submitted_sf[i])) < FORBIDDEN_STRUCTURE_FACTOR:
-            # the spec: "a and b are empty (or all zeros)", so an all-zero forbidden channel passes at any length
-            if not np.any(np.asarray(a)) and not np.any(np.asarray(b)):
-                continue
-            ok_a, ok_b = {0, 200}, {0, 199, 200}
-        else:
-            ok_a, ok_b = {200}, {199, 200}
-        if len(a) not in ok_a or len(b) not in ok_b:
+        if ref["a"][i] is None:
+            fail_if(np.any(a) or np.any(b), "Tier 3 symmetry-forbidden coefficients must be empty or zero",
+                    submitted_q_index=int(order[i]))
+            continue
+        if len(a) != EXPECTED_LANCZOS_STEPS or len(b) not in (EXPECTED_LANCZOS_STEPS - 1, EXPECTED_LANCZOS_STEPS):
             violations.append({"q_index": i, "a_len": len(a), "b_len": len(b)})
     fail_if(bool(violations), "Tier 3 Lanczos coefficient lengths violate the visible contract", mismatches=violations)
 
-    # the coefficients reproduce the submitted spectrum; a chain that ends early must be exact
-    coeff_dev, cut_short, min_coupling = {}, [], math.inf
+    coeff_dev, small_coupling_failures, min_coupling = {}, {}, math.inf
+    small_coupling_channels = []
+    matching_chains = {}
     for i in peaks:
-        a, b = rcoef[i]
-        best, best_min, short = math.inf, math.inf, False
+        matching_chains[int(order[i])] = []
+        a, b = (values.real.astype(np.float64) for values in rcoef[i])
+        best, best_min = math.inf, math.inf
+        small_coupling_error = None
         for c in couplings(a, b):
             c = np.abs(np.asarray(c, dtype=float))
             smallest = float(np.min(c)) if c.size else math.inf
@@ -634,19 +643,26 @@ def evaluate_tier3(output_dir, ref, results, results_error, submitted_sf, e0):
                 s = cf_spectrum(a, c, float(submitted_sf[i]) / 3.0, omega_grid + shift + 1j * ETA)
                 if not np.all(np.isfinite(s)):
                     continue
-                if smallest < CHAIN_END and float(np.max(np.abs(s - ref_spectra[i]))) / peaks[i] > EXACT_TOL:
-                    short = True
-                    continue
+                if smallest < SMALL_COUPLING:
+                    ref_error = float(np.max(np.abs(s - ref_spectra[i]))) / peaks[i]
+                    if ref_error > SMALL_COUPLING_TOL:
+                        if small_coupling_error is None or ref_error < small_coupling_error:
+                            small_coupling_error = ref_error
+                        continue
                 dev = float(np.max(np.abs(s - rsqw[i]))) / peaks[i]
+                if dev <= COEFF_TOL:
+                    matching_chains[int(order[i])].append((a, c, e0 - shift, dev))
                 if dev < best:
                     best, best_min = dev, smallest
         coeff_dev[i] = best
         min_coupling = min(min_coupling, best_min)
-        if short and not math.isfinite(best):
-            cut_short.append(i)
-    fail_if(bool(cut_short),
-            "Tier 3 Lanczos chain ends early but its spectrum is not exact (a shorter chain padded to 200 steps)",
-            q_indices=cut_short, chain_end=CHAIN_END, tolerance=EXACT_TOL)
+        if best_min < SMALL_COUPLING:
+            small_coupling_channels.append(int(order[i]))
+        if small_coupling_error is not None and not math.isfinite(best):
+            small_coupling_failures[int(order[i])] = small_coupling_error
+    fail_if(bool(small_coupling_failures), "Tier 3 small-coupling chain fails the stricter reference spectrum check",
+            deviation_over_peak_by_submitted_q_index=small_coupling_failures,
+            coupling_threshold=SMALL_COUPLING, tolerance=SMALL_COUPLING_TOL)
     worst_c = max(coeff_dev, key=coeff_dev.get)
     fail_if(not coeff_dev[worst_c] <= COEFF_TOL, "Tier 3 Lanczos coefficients do not reproduce the submitted spectrum",
             worst_q=ref["q_points"][worst_c].tolist(), deviation_over_peak=coeff_dev[worst_c], tolerance=COEFF_TOL)
@@ -664,9 +680,107 @@ def evaluate_tier3(output_dir, ref, results, results_error, submitted_sf, e0):
     fail_if(not counts or max(tier3_errors.values()) > SUM_RULE_RESULTS_TOL,
             "results.json Tier 3 summary is inconsistent with dynamical_sf.npz",
             counts_match=counts, tolerance=SUM_RULE_RESULTS_TOL, **tier3_errors)
-    return {"coefficient_encoding": encoding, "sum_rule_max_error": sum_rule_max_error, "peak_position_error": peak_error,
+    details = {"coefficient_encoding": encoding, "sum_rule_max_error": sum_rule_max_error, "peak_position_error": peak_error,
+            "uniform_grid_error": uniform_grid_error, "small_coupling_submitted_q_indices": small_coupling_channels,
             "spectrum_max_deviation_over_peak": spectrum_dev[worst], "forbidden_channel_max": forbidden_max,
             "coefficients_max_deviation_over_peak": coeff_dev[worst_c], "min_coupling": min_coupling, **tier3_errors}
+    return details, (dyn, ref["q_points"][np.argsort(order)], matching_chains)
+
+
+def momentum_indices(point):
+    return np.rint(point * (2 / np.pi)).astype(int) % 4
+
+
+def momentum_orbit(point):
+    indices = momentum_indices(point)
+    return sorted(np.minimum(indices, 4 - indices))
+
+
+def source_vectors(point, ground):
+    """Real Fourier modes spanning the equivalent traveling/standing waves at ±q."""
+    sites = np.arange(NUM_SITES)
+    spins = ((_basis_states()[:, None] >> sites) & 1) - 0.5
+    horizontal, vertical = momentum_indices(point)
+    angles = (horizontal * (sites % 4) + vertical * (sites // 4)) % 4
+    phase = np.array([1, -1j, -1, 1j])[angles]
+    modes = []
+    for weights in (phase.real, phase.imag):
+        if np.any(weights):
+            mode = ground * (spins @ weights)
+            modes.append(mode / np.linalg.norm(mode))
+    return np.stack(modes)
+
+
+def measure_basis(vectors, sources, operator, steps):
+    """Measure the tridiagonal in the delivered basis, allowing row phases and signs."""
+    fail_if(vectors.ndim != 2 or vectors.shape[1] != operator.shape[0]
+            or not 1 <= len(vectors) <= steps, "invalid basis shape", shape=vectors.shape)
+    basis = numeric(vectors, "basis").astype(np.complex128 if np.iscomplexobj(vectors) else np.float64)
+    fail_if(not np.all(np.isfinite(basis)), "non-finite Krylov basis")
+    conjugate = basis.conj()
+    gram_error = float(np.max(np.abs(conjugate @ basis.T - np.eye(len(basis)))))
+    fail_if(not gram_error <= BASIS_TOL, "basis is not orthonormal", gram_error=gram_error)
+    source_error = float(np.linalg.norm(basis[0] - (sources.conj() @ basis[0]) @ sources))
+    fail_if(not source_error <= BASIS_TOL, "basis does not start at the spin-density source",
+            source_error=source_error)
+
+    action = (operator @ basis.T).T
+    diagonal = np.einsum("ij,ij->i", conjugate, action).real
+    adjacent = np.einsum("ij,ij->i", conjugate[1:], action[:-1])
+    action -= diagonal[:, None] * basis
+    action[:-1] -= adjacent[:, None] * basis[1:]
+    action[1:] -= adjacent.conj()[:, None] * basis[:-1]
+    last = conjugate @ action[-1] if len(basis) == steps else action[-1]
+    residuals = np.linalg.norm(action[:-1], axis=1)
+    recurrence_error = float(max(np.max(residuals, initial=0.0), np.linalg.norm(last)))
+    fail_if(not recurrence_error <= BASIS_TOL, "invalid three-term recurrence or premature breakdown",
+            recurrence_error=recurrence_error)
+    return diagonal, np.abs(adjacent), {"steps": len(basis), "source_error": source_error,
+            "gram_error": gram_error, "recurrence_error": recurrence_error}
+
+
+def match_chain(measured, candidates):
+    diagonal, adjacent, diagnostics = measured
+    count = len(diagonal)
+    for saved, off_diagonal, offset, response_error in candidates:
+        if (np.any(saved[count:]) or np.any(off_diagonal[count-1:])
+                or np.any(off_diagonal[:count-1] == 0)):
+            continue
+        diagonal_error = float(np.max(np.abs(diagonal - (saved[:count] + offset))))
+        adjacent_error = float(np.max(np.abs(adjacent - off_diagonal[:count-1]), initial=0.0))
+        if diagonal_error <= BASIS_TOL and adjacent_error <= BASIS_TOL:
+            return dict(diagnostics, diagonal_error=diagonal_error, coupling_error=adjacent_error,
+                        response_deviation_over_peak=response_error)
+    raise Bad("basis does not match the coefficients and padding of any reproducing chain")
+
+
+def evaluate_method(dyn, points, matching_chains, ground):
+    measurements, representatives = {}, {}
+    for index in matching_chains:
+        key = f"basis_{index}"
+        vectors = dyn.get(key)
+        if vectors.ndim == 0 and vectors.dtype.kind in "iu":
+            representative = int(vectors)
+            fail_if(representative not in matching_chains
+                    or momentum_orbit(points[index]) != momentum_orbit(points[representative]),
+                    f"{key} does not name a symmetry-equivalent active momentum")
+        else:
+            representative = index
+            try:
+                measurements[index] = measure_basis(vectors, source_vectors(points[index], ground),
+                                                    hamiltonian(), EXPECTED_LANCZOS_STEPS)
+            except Bad as exc:
+                raise Bad(f"{key}: {exc}") from None
+        representatives[index] = representative
+    checks = {}
+    for index, representative in representatives.items():
+        fail_if(representative not in measurements, f"basis_{index} must refer directly to a basis matrix")
+        try:
+            checks[index] = match_chain(measurements[representative], matching_chains[index])
+        except Bad as exc:
+            raise Bad(f"basis_{index}: {exc}") from None
+        checks[index]["representative"] = representative
+    return checks, None
 
 
 # ------------------------------------------------------------------ total
@@ -697,50 +811,31 @@ def run_tier(fn, *args):
         return False, f"the submitted data could not be evaluated: {type(exc).__name__}: {str(exc)[:200]}", {}, None
 
 
-DELIVERABLES = ("ground_state.npz", "correlations.npz", "dynamical_sf.npz", "results.json")
-
-
-def hard_gate(output_dir, results, results_error):
-    """v1.1's whole-submission zero: why the submission scores 0, else None. One of the four
-    deliverables missing (not a regular file), or results.json unparseable or without one of its
-    three sections or their keys."""
-    for name in DELIVERABLES:
-        try:
-            info = os.lstat(output_dir / name)
-        except OSError:
-            return f"{name} is missing"
-        if not stat.S_ISREG(info.st_mode):
-            return f"{name} is not a regular file"
-    if results is None:
-        return results_error
-    for name, keys in (("tier1", TIER1_KEYS), ("tier2", TIER2_KEYS), ("tier3", TIER3_KEYS)):
-        try:
-            section(results, results_error, name, keys)
-        except Bad as exc:
-            return str(exc)
-    return None
-
-
 def score(output_dir: Path, ref: dict) -> dict:
     results, results_error = load_results(output_dir / "results.json")
-    gate = hard_gate(output_dir, results, results_error)
-    if gate:
+    if results is None:
         return clean({
-            "reward": FAIL_SCORE, "hard_gate": True,
+            "reward": FAIL_SCORE, "hard_gate": True, "response_check": 0,
             "tier1_passed": False, "tier2_passed": False, "tier3_passed": False,
-            "tier1_reason": f"the submission scores 0: {gate}"[:2000], "tier2_reason": "not evaluated",
+            "tier1_reason": f"the submission scores 0: {results_error}"[:2000], "tier2_reason": "not evaluated",
             "tier3_reason": "not evaluated", "details": {},
         })
-    t1_ok, t1_reason, t1_details, e0 = run_tier(evaluate_tier1, output_dir, ref, results, results_error)
+    t1_ok, t1_reason, t1_details, eigenpair = run_tier(evaluate_tier1, output_dir, ref, results, results_error)
     t2_ok, t2_reason, t2_details, sf = run_tier(evaluate_tier2, output_dir, ref, results, results_error)
+    response_ok = False
     if t1_ok and t2_ok:
-        t3_ok, t3_reason, t3_details, _ = run_tier(
-            lambda *a: (evaluate_tier3(*a), None), output_dir, ref, results, results_error, sf, e0)
+        e0, ground = eigenpair
+        response_ok, t3_reason, t3_details, evidence = run_tier(
+            evaluate_tier3, output_dir, ref, results, results_error, sf, e0)
+        t3_ok = False
+        if response_ok:
+            t3_ok, t3_reason, checks, _ = run_tier(evaluate_method, *evidence, ground)
+            t3_details["basis_checks"] = checks
     else:
         t3_ok, t3_reason, t3_details = False, "not evaluated: Tier 1 and Tier 2 must both pass", {}
     reward = FULL_SCORE if (t1_ok and t2_ok and t3_ok) else PARTIAL_SCORE if (t1_ok and t2_ok) else FAIL_SCORE
     return clean({
-        "reward": reward, "hard_gate": False,
+        "reward": reward, "hard_gate": False, "response_check": int(response_ok),
         "tier1_passed": t1_ok, "tier2_passed": t2_ok, "tier3_passed": t3_ok,
         "tier1_reason": t1_reason[:2000], "tier2_reason": t2_reason[:2000], "tier3_reason": t3_reason[:2000],
         "details": {"tier1": t1_details, "tier2": t2_details, "tier3": t3_details},

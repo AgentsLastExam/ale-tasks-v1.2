@@ -17,6 +17,10 @@ Write the required files under `/media/user/data/agenthle/physical_sciences/exac
 - `dynamical_sf.npz`
 - `results.json`
 
+Tiers 1 and 2 must both pass, including their sections of `results.json`, to earn two thirds of the score. Tier 3 earns the remaining third only after both pass. Missing or invalid Tier 3 data do not erase lower-tier credit; `results.json` must still be a readable JSON object.
+
+Tier 3 requires the fully reorthogonalized Lanczos basis as well as the response and coefficients. Save the basis evidence in `dynamical_sf.npz` as described in the specification. Symmetry-equivalent channels may share a basis.
+
 ## Important Constraints
 - Follow the file schema and scientific checks in `/media/user/data/agenthle/physical_sciences/exact_diag_heisenberg_j1j2/base/input/problem_spec.md`.
 - Do not modify files under `/media/user/data/agenthle/physical_sciences/exact_diag_heisenberg_j1j2/base/input`.
