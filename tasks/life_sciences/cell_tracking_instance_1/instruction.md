@@ -14,16 +14,17 @@ You are performing cell tracking on two fluorescence microscopy time-lapse seque
 
 ## Your Task
 For each sequence `01` and `02`:
-1. Segment individual cells in every frame.
-2. Track cells across all 30 frames so the same cell keeps a consistent positive integer label.
+1. Segment individual whole cells in every frame, including visible cytoplasm, not just nuclei.
+2. Track cells across all 30 frames, keeping a consistent positive integer label throughout each uninterrupted track. Record divisions and re-entries in the lineage table.
 3. Save labeled tracking masks as `/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output/<sequence>_RES/mask000.tif` through `.../<sequence>_RES/mask029.tif`, that is `output/01_RES/` for sequence 01 and `output/02_RES/` for sequence 02.
 4. Save the sequence's lineage table as `/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output/<sequence>_RES/res_track.txt`.
 
 ## Output Format
 - Masks must be 2D labeled TIFF images with the same dimensions as the input frames.
 - Pixel value `0` is background; positive integer values are cell IDs. A mask may hold at most 2,000 labels.
-- `res_track.txt` must use Cell Tracking Challenge format with four whitespace-separated integer columns per row: `L B E P`.
-- `L` is the cell label, `B` is the first frame index, `E` is the last frame index, and `P` is the parent label or `0`. A first line holding no integer, such as an `L B E P` header, is ignored.
+- `res_track.txt` is a UTF-8 Cell Tracking Challenge table with four whitespace-separated integers per row: `L B E P`. Blank lines and an optional first header line containing no integer are ignored.
+- Give exactly one row for each positive mask label `L` and no extra labels. `L` must appear in every frame from `B` through `E` inclusive (indices 0–29), and nowhere else. `P` is `0` for a track without a known predecessor; otherwise it names a different track in the same sequence that ends before `B`.
+- At a division, end the mother's track and give both daughters new labels with `P` set to the mother. If a cell disappears and returns after a gap, use a new label with `P` set to its earlier label. A single returning track is not a division.
 
 ## Evaluation
 Each sequence's masks and table are compared with hidden manual annotations of that sequence:
@@ -32,9 +33,15 @@ Each sequence's masks and table are compared with hidden manual annotations of t
 - LNK: the Cell Tracking Challenge's linking measure from the same comparison, which counts only the missing, extra and wrong links between frames (a result that finds every cell but keeps no identity from frame to frame has LNK 0).
 - BC(1), sequence 02 only: the Cell Tracking Challenge's branching correctness (Ulman et al., 2017), the F1 score of your divisions against the annotated ones. A division counts when its mother track ends within 1 frame of the annotated mother's end and both daughter tracks match; divisions are read from `P`.
 
-A sequence passes at `SEG >= 0.5`, `TRA >= 0.9` and `LNK >= 0.6` for sequence 01, and at `SEG >= 0.6`, `TRA >= 0.8` and `LNK >= 0.6` for sequence 02. Its credit is 1 when it passes, otherwise `0.5 * min(SEG / g_SEG, 1) + 0.5 * min(TRA / g_TRA, 1) * min(LNK / g_LNK, 1)` with that sequence's thresholds `g_SEG`, `g_TRA` and `g_LNK`, at most 0.99. Sequence 02's credit then becomes `0.85 * credit + 0.15 * min(BC(1) / 0.4, 1)`, and sequence 02 passes only if, in addition, `BC(1) >= 0.4`.
+For graph accuracy, the verifier splits a gapped label into linked runs, ignores extra rows, and treats missing, malformed or duplicated rows and impossible parent links as having no parent. It uses the latest preceding run of a referenced mask label. These repairs do not make the submitted table consistent.
+
+Table consistency `Q` is the fraction of distinct positive labels in the masks or table with a single well-formed row, an exact gapless lifetime, and either `P = 0` or a parent with its own unique, correctly timed row ending before the child starts. Each malformed data line without a positive label also adds one to the denominator. A missing, empty or unreadable table has `Q = 0`. Table errors do not erase SEG or the worst-frame measurement. Missing or unusable masks give the sequence zero credit and zero SEG_worst.
+
+The thresholds `(g_SEG, g_TRA, g_LNK)` are `(0.5, 0.9, 0.6)` for 01 and `(0.6, 0.8, 0.6)` for 02. Base credit is 1 if all three thresholds are met and `Q = 1`; otherwise it is `0.5 * min(SEG / g_SEG, 1) + 0.5 * Q * min(TRA / g_TRA, 1) * min(LNK / g_LNK, 1)`, capped at 0.99. Sequence 01 passes at base credit 1. Sequence 02's credit becomes `0.85 * base_credit + 0.15 * min(BC(1) / 0.4, 1)`; it passes at base credit 1 and `BC(1) >= 0.4`.
 
 The score is `w * (credit_01 + credit_02) / 2`, at most 0.99 unless both sequences pass, where `w = clip((SEG_worst of sequence 02 - 0.45) / (0.58 - 0.45), 0, 1)`: credit counts in full only when every annotated frame of sequence 02 is segmented with `SEG >= 0.58`, and not at all when one of them is at 0.45 or below.
+
+Full credit denotes proficiency, not perfect reconstruction. The verifier also reports accuracy before the table adjustment, mean credit before weighting, margins relative to full-credit thresholds and counts of identical consecutive mask pairs. These diagnostics do not add requirements or restrict how predictions are made.
 
 A successful result should accurately segment the cells and keep their identities consistent over time. Do not modify files under `input/`; write final result files only under `/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output`.
 
