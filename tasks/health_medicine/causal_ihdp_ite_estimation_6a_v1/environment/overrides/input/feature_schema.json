@@ -70,14 +70,19 @@
   ],
   "artifacts_required": [
     "artifacts/model_selection.csv",
+    "artifacts/validation.csv",
     "artifacts/overlap_diagnostics.csv",
+    "artifacts/overlap_units.csv",
     "artifacts/subgroup_ite.csv",
     "artifacts/run_notes.txt"
   ],
   "notes": [
     "Hidden official test never enters the agent filesystem.",
     "dummy_test/test.csv demonstrates the test schema, row count, and (replication, unit_id) order without supplying target feature values.",
-    "ite_hat must equal mu1_hat - mu0_hat for every row.",
+    "ite_hat must equal mu1_hat - mu0_hat for every row within 1e-6 + 1e-5 * abs(mu1_hat - mu0_hat).",
+    "model_selection.csv identifies method_name, measured_method and evaluation. Report used_for_fit per validation.csv row and comparison_limit for proxy, fitted or mixed comparisons.",
+    "Custom subgroup names require artifacts/subgroup_members.csv; see task_readme.md for all analysis schemas and tolerances.",
+    "Optional pooled overlap rows may summarize bins across replications or all training units. Their field accuracy and warnings are separate from required-artifact validity and prediction credit.",
     "The GANITE paper is the task context; reproducing GANITE itself is not required."
   ],
   "environment": {
