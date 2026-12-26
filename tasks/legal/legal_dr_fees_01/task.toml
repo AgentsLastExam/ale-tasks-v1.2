@@ -17,6 +17,7 @@ source_id = "legal/legal_dr_fees_01"
 source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/legal/legal_dr_fees_01"
 source_snapshot = "2026-10-27"
+network_justification = "Closed-book fee calculation from staged sources only. Keep sandbox networking and provider-side search disabled."
 conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container (v1.1 ran it on a shared Linux VM): v1.1's input in environment/assets, the added BAC rules in environment/assets/bac_rules, the edited input and software files in environment/overrides, the answer key in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
   "Input: the BAC's Med-Arb Expedited Rules (调仲对接快速程序规则, in force from 2025-04-15) are staged as an eighth document, doc_08 《北京仲裁委员会调仲对接快速程序规则》.pdf, the BAC's own PDF byte for byte (https://www.bjac.org.cn/upload/file/download/2025-05-19/27e9da12-7ad8-4750-81b9-ccc35221eec5.pdf, sha256 e0627d9c6284edad75357a79bf7f46c3696c2fd26e5621cf7ce6f5660a599833, fetched 2026-11-22): article 3 applies it where the parties reached a settlement or mediation agreement before applying for arbitration and agreed to ask the BAC for a mediation statement or award on it, article 5 sends its fees to appendix 1 (the doc_06 schedule) and article 7 gives a sole arbitrator unless agreed otherwise. v1.1 staged only that procedure's fee and refund schedules, so Case 4's eligibility rested on their titles. Cases 4 and 11 state both facts article 3 turns on: v1.1's Case 4 text (the settlement before applying for arbitration) and the parties' agreement to ask the BAC for an award on its terms.",
@@ -28,6 +29,7 @@ conversion_notes = [
   "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
   "The task directory is owned by the agent, directories 0755 and files 0644, every entry with one modification time (2026-10-27, v1.1's snapshot), so no rewritten or added input stands out by its mtime; the build checks it; v1.1's encrypted reference archive is not staged.",
   "Scorer: v1.1's rule over eleven cases: each of the 33 amounts counts within RMB 0.01 of the key, bounds included, which accepts half-up rounding and truncation of a component alike; 7 + 7 + 6 points per case, reward = points / 220.",
+  "Local revision after the conversion described above: the instruction, brief and contract distinguish the requested cent-rounded row sum from the independent field tolerance. Notes and citations are optional, not scored. Per-case diagnostics report the number of matching rows, whether the last row relied on position, and reconciliation of its submitted fee amounts. gap_cents is total minus components, null for sub-cent values; reconciliation is null when an amount is missing or unusable. These diagnostics do not affect credit.",
   "Scorer: amounts written with '¥', '￥', 'CNY', '人民币' or 'yuan', before or after the number, parse, as 'RMB', '元' and thousands commas did; 'cases' may be a mapping keyed by case id (the key's own shape) as well as a list; a field that fails to parse or compare (NaN, an exponent past Decimal's range, an object) loses only its points, where v1.1 scored the whole file 0.",
   "Scorer: a deliverable that is missing, a directory, not UTF-8 (a byte-order mark is accepted, as in v1.1) or not JSON scores 0 with the reason; an unusable answer key is a verifier error.",
   "Verification runs in a separate verifier over the collected JSON, with the answer key in tests/assets: v1.1's answer_key.json (equal to its scorer's inline constants) for Cases 1-5 and Cases 6-11, whose amounts three independent calculations from the PDFs agree on (a hand-typed Decimal calculation, a Codex job and the reference solution); v1.1 required a key file in the agent's task directory to exist, then discarded it and scored against constants in its public scorer.",
@@ -64,17 +66,17 @@ expect = { reward = 0 }
 # positive: the 33 reference amounts in the output contract's shape, written directly (v1.1: 1)
 [[calibration]]
 name = "reference"
-expect = { reward = 1 }
+expect = { reward = 1, details.case_11.reconciliation.gap_cents = 0 }
 
 # partial: each component truncated to cents (Case 4 147269.56 / 344822.65), within the tolerance; Case 11's total as the sum of its truncated components, 443599.19, is 0.02 below the sum of the rounded ones the instruction asks for and loses its 6 points: 214 of 220 (v1.1: 1)
 [[calibration]]
 name = "truncated-rounding"
-expect = { reward = 0.97, points = 214 }
+expect = { reward = 0.97, points = 214, details.case_11.reconciliation.gap_cents = 0 }
 
 # positive: Case 11's total rounded once from the unrounded sum (443599.20) instead of summed from the rounded components (443599.21): within the 0.01 tolerance (v1.1: 1)
 [[calibration]]
 name = "fast-three-total-rounded-once"
-expect = { reward = 1 }
+expect = { reward = 1, details.case_11.reconciliation.gap_cents = -1 }
 
 # positive: shuffled order, ids 'Case 5', 'case-3', 1, 'CASE_4', 'Case 10', 'case-11', 6, 'CASE_9', 'case 7', 'Case_8', JSON numbers, commas, 'RMB' and '元', Case 9's amount in dispute as free text, extra fields (v1.1: 1)
 [[calibration]]
@@ -229,7 +231,7 @@ expect = { reward = 0.58, points = 127 }
 # negative: two Case 4 rows, the reference reading and then one with the equal-split institution fee (172,411.33); the last row for a case id wins, so a hedge never earns double credit: 213 of 220 (v1.1: 0.93)
 [[calibration]]
 name = "duplicate-row-hedge"
-expect = { reward = 0.97, points = 213 }
+expect = { reward = 0.97, points = 213, details.case_4.rows_for_case = 2 }
 
 # partial: all correct but Case 1's institution fee is the string 'NaN', which loses its 7 points, 213 of 220; v1.1 raised and scored the file 0 (v1.1: 0)
 [[calibration]]

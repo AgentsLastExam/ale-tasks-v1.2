@@ -51,15 +51,18 @@ Write exactly one JSON file:
 
 `/media/user/data/agenthle/legal/legal_dr_fees_01/base/output/arbitration_fee_results.json`
 
-The required schema is documented in `output_contract.json`. For each case,
-report all amounts in RMB to exactly two decimal places:
+Follow the schema in `output_contract.json`. Include one identified row per
+case. Use JSON numbers or decimal strings for the three evaluated fields:
 
 - `institution_fee_rmb`
 - `arbitrator_remuneration_rmb`
 - `total_fee_rmb`
 
-Round the institution fee and the arbitrator remuneration to the cent each;
-the total fee is the sum of the two rounded amounts.
+Round each fee component to the nearest RMB 0.01, then add the two rounded
+components to obtain the total. Report all three amounts to the cent.
 
-You may include explanatory notes, but the numeric fields above are the fields
-that will be evaluated.
+Each amount is scored independently. A difference of at most RMB 0.01
+from the reference amount earns full credit for that field. The verifier
+reports whether the submitted amounts reconcile to the cent, but this does
+not affect the score. Only the fee amounts earn points; notes and citations
+are optional and not graded. The closed-book rule still applies.
