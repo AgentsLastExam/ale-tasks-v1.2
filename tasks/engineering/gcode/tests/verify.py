@@ -15,8 +15,8 @@ stock in assets/. As in v1.1 (native_task.py, score_native.py):
    copy: rs274 interprets it, every physical motion is checked against the original target,
    stock, cutters, shanks and holders (0.001 mm), and CAMotics cuts the original stock (0.1 mm).
    Code that runs while FreeCAD restores the saved document can therefore change only the
-   program. Each step has half as much time again as the public preview or more (LIMITS), so a
-   project whose preview finishes in time finishes here too. The expert stock is not readable
+   program. Each step has half as much time again as the public preview or more (LIMITS)
+   to allow for runtime variation. The expert stock is not readable
    to the account, and root reads its results only from fixed paths as regular files the
    account owns, never through a link.
 2. A delivery the replay rejects scores 0 with its reason: no project or one FreeCAD cannot open
@@ -25,10 +25,10 @@ stock in assets/. As in v1.1 (native_task.py, score_native.py):
    through material, a program the interpreter rejects with CANON_ERROR, and a complete replay
    in which some check could not be proved safe. A replay that does not finish (time budget,
    worker failure, missing runtime) is an evaluation error, never a score.
-3. The replayed stock is compared with the expert stock in both directions (coverage and
+3. The replayed stock is compared with CAD-corrected expert stock in both directions (coverage and
    conformity, 10,000 samples per region, seed 1901): 0.3 mm agreement weighted 70% and 2.0 mm
    30%, separately in the public machining region and over the rest of the stock, and the lower
-   of the two is the reward (cam/native_geometry.py, unchanged from v1.1).
+   of the two is the raw reward (cam/native_geometry.py).
 """
 
 import hashlib
@@ -71,7 +71,7 @@ PINNED = {
 }
 # The evaluation's time limits in seconds, at least half again the public preview's
 # (native_pipeline.LIMITS: export 900, replay process 6300, rs274 120, safety 5400, stock
-# simulation 300), so a program whose preview finishes in time does not run out of time here.
+# simulation 300).
 LIMITS = {
     "export_seconds": 1800,
     "replay_seconds": 9600,
@@ -345,6 +345,7 @@ def compact(replay_record, units):
                         "elapsed_seconds", "failure")
         },
         "first_issue": (safety.get("first_issues") or [None])[0],
+        "cutting": replay_record.get("cutting"),
         "stock": {key: stock.get(key) for key in ("motion_count", "cut_motion_count",
                                                    "output_facets", "backend_sha256")},
         "timings": replay_record.get("timings"),
@@ -392,6 +393,9 @@ def verify():
         "reward": reward,
         "evaluation_status": "scored",
         "score_unrounded": grade["score"],
+        "limiting_regions": [name for name, row in grade["regions"].items() if row["score"] == grade["score"]],
+        "source_reference_sha256": grade["source_reference_sha256"],
+        "comparison_reference_sha256": grade["reference_sha256"],
         "regions": grade["regions"],
         "tolerances_mm": grade["tolerances_mm"],
         "weights": grade["weights"],

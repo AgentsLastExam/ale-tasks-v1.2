@@ -48,39 +48,53 @@ def _sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def cutting_parameters(motions, controllers):
-    """Feed per tooth of every cutting motion against MAX_FEED_PER_TOOTH_D; the first violation."""
-    tools, violation, count = {}, None, 0
-    for motion in motions:
-        if motion["rapid"]:
-            continue
-        count += 1
+class CuttingParameters:
+    """Require a swept clearance proof only on feeds that would be invalid under load."""
+
+    def __init__(self, controllers):
+        self.controllers = controllers
+        self.report = {"feed_motions": 0, "clear_exemptions": 0, "tools": {},
+                       "max_feed_per_tooth_d": MAX_FEED_PER_TOOTH_D, "violation": None}
+
+    def check(self, motion, clearance):
+        self.report["feed_motions"] += 1
         number = int(motion["tool"])
-        cutter = controllers[number].Tool
-        diameter = float(cutter.Diameter.Value)
-        flutes = int(getattr(cutter, "Flutes", 0) or 0) or 1
+        tools = self.report["tools"]
+        if str(number) not in tools:
+            cutter = self.controllers[number].Tool
+            tools[str(number)] = {
+                "diameter_mm": float(cutter.Diameter.Value), "flutes": int(cutter.Flutes) or 1,
+                "direction": {"Forward": 1, "Reverse": -1}[str(cutter.SpindleDirection)],
+                "max_feed_per_tooth_mm": 0.0,
+            }
+        row = tools[str(number)]
+        diameter, flutes = row["diameter_mm"], row["flutes"]
         rpm = float(motion["spindle_rpm"] or 0.0)
-        row = tools.setdefault(number, {"diameter_mm": diameter, "flutes": flutes, "max_feed_per_tooth_mm": 0.0})
+        problem = None
         if motion["spindle_direction"] == 0 or rpm <= 0:
-            violation = violation or f"Cutting motion {count} with tool {number} while the spindle is stopped"
-            continue
-        if motion["feed_mm_rev"] is not None:
-            per_tooth = float(motion["feed_mm_rev"]) / flutes
+            problem = "spindle is stopped"
+        elif motion["spindle_direction"] != row["direction"]:
+            problem = "spindle direction differs from the original tool"
         else:
-            per_tooth = float(motion["feed_mm_min"]) / (rpm * flutes)
-        if per_tooth > row["max_feed_per_tooth_mm"]:
-            row.update(max_feed_per_tooth_mm=per_tooth, at_feed=motion["feed_mm_min"] or motion["feed_mm_rev"], at_rpm=rpm)
-        if violation is None and per_tooth > MAX_FEED_PER_TOOTH_D * diameter:
-            violation = (
-                f"Cutting motion {count} with tool {number} feeds {per_tooth:.3f} mm a tooth"
-                f" ({motion['feed_mm_min'] or motion['feed_mm_rev']} at {rpm:g} rpm, {flutes} flute(s)),"
-                f" over {MAX_FEED_PER_TOOTH_D} x its {diameter:g} mm diameter"
-            )
-    return {"cutting_motions": count, "max_feed_per_tooth_d": MAX_FEED_PER_TOOTH_D,
-            "tools": {str(number): row for number, row in sorted(tools.items())}, "violation": violation}
+            per_rev = motion["feed_mm_rev"]
+            per_tooth = (per_rev if per_rev is not None else motion["feed_mm_min"] / rpm) / flutes
+            if per_tooth > MAX_FEED_PER_TOOTH_D * diameter:
+                problem = f"feed {per_tooth:g} mm/tooth exceeds {MAX_FEED_PER_TOOTH_D * diameter:g} mm/tooth"
+            elif per_tooth > row["max_feed_per_tooth_mm"]:
+                row.update(max_feed_per_tooth_mm=per_tooth, at_feed=motion["feed_mm_min"] or per_rev, at_rpm=rpm)
+        if problem:
+            status = clearance()["status"]
+            if status == "clear":
+                self.report["clear_exemptions"] += 1
+                return
+            from native_project import InvalidDelivery
+
+            reason = f"Feed {self.report['feed_motions']}, tool {number}: {problem}; cutter clearance {status}"
+            self.report["violation"] = reason
+            raise InvalidDelivery(reason)
 
 
-def export_native(project, library_root, work_dir):
+def export_native(project, library_root, work_dir, source_document):
     """Write work_dir/saved-project.ngc and work_dir/export.json from the saved project."""
     from native_project import InvalidDelivery, export_project
 
@@ -89,7 +103,7 @@ def export_native(project, library_root, work_dir):
     work_dir.mkdir(parents=True, exist_ok=False)
     report = {"status": "unavailable"}
     try:
-        report["project"] = export_project(project, library_root, work_dir / PROGRAM)
+        report["project"] = export_project(project, library_root, work_dir / PROGRAM, source_document)
         report["status"] = "exported"
     except InvalidDelivery as error:
         report.update(status="invalid_delivery", score=0.0, error=str(error))
@@ -151,12 +165,12 @@ def replay_native(
     import Part
 
     from machine_setup import prepare_program
-    from native_project import InvalidDelivery
+    from native_project import InvalidDelivery, check_reach
     from native_safety import SafetyReplay
     from native_stock import replay_stock
     from nc_motion import iter_motions
     from nc_replay import ReplayError, iter_events, replay
-    from tool_library import register_library
+    from tool_library import original_shapes, register_library
 
     began = time.monotonic()
     work_dir = Path(work_dir)
@@ -185,6 +199,8 @@ def replay_native(
                 if overhang != float(assembly.HolderOverhang.Value):
                     raise InvalidDelivery("Holder-free assembly overhang differs from its source")
             else:
+                check_reach(number, original_shapes(controllers[number]), overhang,
+                            float(assembly.Mount.Overhang.Value))
                 assembly.Mount.Overhang = overhang
         document.recompute()
         target = Part.makeCompound([obj.Shape for obj in job.Model.Group])
@@ -239,16 +255,13 @@ def replay_native(
             "tool_gauge_offsets_mm": calibration,
             "pocket_tools": {index: number for index, number in enumerate(sorted(mounting), 1)},
         }
-        report["cutting"] = cutting_parameters(
-            iter_motions(iter_events(canonical["events_file"]), chord_error_mm=0.001, **settings),
-            {number: controllers[number] for number in mounting},
-        )
-        if report["cutting"]["violation"]:
-            raise InvalidDelivery("Unusable cutting parameters: " + report["cutting"]["violation"])
+        parameters = CuttingParameters(controllers)
+        report["cutting"] = parameters.report
         safety = SafetyReplay(
             target,
             stock,
             controllers,
+            check_feed=parameters.check,
             work_dir=work_dir,
             linear_tolerance_mm=0.001,
             time_limit_s=safety_seconds,
@@ -264,6 +277,8 @@ def replay_native(
         )
         report["safety"] = safety.consume(motions)
         timings["safety_seconds"] = report["safety"]["elapsed_seconds"]
+        if parameters.report["violation"]:
+            raise InvalidDelivery("Unusable cutting parameters: " + parameters.report["violation"])
         if report["safety"]["status"] == "collision":
             report.update(status="invalid_delivery", score=0.0)
         elif report["safety"]["status"] == "clear":

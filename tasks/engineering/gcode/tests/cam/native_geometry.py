@@ -33,6 +33,31 @@ def binary_surface(path):
     return np.memmap(path, dtype=RECORD, mode="r", offset=84, shape=(count,))
 
 
+def comparison_stock(reference, region, destination):
+    """Clip at Machining197 face indices 92 and 136 (zero-based); cap the rectangular sections."""
+    bounds = np.asarray(region["stock_bounds_mm"]).reshape(2, 3)
+    mesh = trimesh.load_mesh(reference, process=False)
+    for side in (1, -1):
+        normal = np.array([side, -side, 0.0])
+        corner = np.where(normal > 0, bounds[1], bounds[0])
+        origin = corner - (3.4 / 2) * normal
+        section = trimesh.intersections.mesh_plane(mesh, normal, origin)
+        if not len(section):
+            raise ValueError("Missing CAD corner section in the reference")
+        center = (section.min(axis=(0, 1)) + section.max(axis=(0, 1))) / 2
+        cap = np.stack((section[:, 0], section[:, 1], np.tile(center, (len(section), 1))), axis=1)
+        reverse = np.cross(cap[:, 1] - cap[:, 0], cap[:, 2] - cap[:, 0]) @ normal < 0
+        cap[reverse] = cap[reverse, ::-1]
+        clipped = mesh.slice_plane(origin, -normal)
+        triangles = np.concatenate((clipped.triangles, cap))
+        mesh = trimesh.Trimesh(
+            vertices=triangles.reshape(-1, 3),
+            faces=np.arange(triangles.size // 3).reshape(-1, 3), process=False,
+        )
+    mesh.export(destination, file_type="stl")
+    return destination
+
+
 def prepare_region(public_meshes, stock_bounds, output):
     bounds = np.asarray(stock_bounds, dtype=float).reshape(2, 3)
     if not np.isfinite(bounds).all() or np.any(bounds[1] - bounds[0] <= 0.6):
@@ -181,6 +206,10 @@ def compare_surfaces(candidate, reference, region, *, count=10000):
             "candidate_samples": len(actual),
             "coverage": coverage,
             "conformity": conformity,
+            "mean_distance_mm": {
+                "coverage": round(float(np.maximum(forward, 0).mean()), 6) if len(forward) else None,
+                "conformity": round(float(np.maximum(reverse, 0).mean()), 6) if len(reverse) else None,
+            },
             "score": sum(weight * ratio for weight, ratio in zip(WEIGHTS, ratios)),
         }
     return {
@@ -218,10 +247,12 @@ def grade_replay(replay_report, reference, region, *, count=10000):
     candidate = Path(stock["output"])
     if file_hash(candidate) != stock["output_sha256"]:
         raise RuntimeError("Replayed stock changed after native simulation")
-    result = compare_surfaces(candidate, reference, region, count=count)
+    expected = comparison_stock(reference, region, candidate.parent / "comparison-stock.stl")
+    result = compare_surfaces(candidate, expected, region, count=count)
     result.update(
         score=result["geometry_score"],
         safety_checked=True,
+        source_reference_sha256=file_hash(reference),
         saved_project_sha256=replay_report["project"]["project_sha256"],
         executed_program_sha256=replay_report["canonical"]["input_sha256"],
     )
