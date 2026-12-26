@@ -1,6 +1,6 @@
 """Score results.json with score.py: the reworked v1.1 test suite, its must-pass sections 10
 and 11, and a per-section LLM Judge over the 54 turns. A Judge that fails or answers outside
-its schema, or a suite that does not run its 117 checks, stops verification with an error; it
+its schema, or a suite that does not run its 122 checks, stops verification with an error; it
 never scores 0.
 """
 
