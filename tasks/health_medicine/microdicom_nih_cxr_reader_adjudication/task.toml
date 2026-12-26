@@ -1,6 +1,6 @@
 # Agents' Last Exam v1.1 health_medicine/microdicom_nih_cxr_reader_adjudication, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd. The agent adjudicates two readers' atelectasis boxes on
-# 12 NIH chest radiographs in MicroDicom on Windows, offline. The cohort is regenerated: the gold
+# 12 NIH chest radiographs on Windows, offline. The cohort is regenerated: the gold
 # box is the NIH expert box, one reader's box lies on it and the other's on a plausible wrong spot.
 # Scoring is v1.1's three files in a separate verifier: a fresh VM from the same image that
 # receives only the three TSVs.
@@ -34,9 +34,10 @@ conversion_notes = [
   "Environment: MicroDicom 2025.3.0.4183 (64-bit), the publisher's portable package, at C:\\Program Files\\MicroDicom where v1.1's launcher expects it, with the answers to its three first-start dialogs preset as a user's would leave them: No to becoming the default DICOM viewer, registration for non-commercial use (C:\\ProgramData\\MicroDicom\\license.lic) and the update check off; each dialog otherwise blocks the viewer, and v1.1's agents met the update one.",
   "Environment: one Python 3.12 with the standard packages plus pydicom 3.0.2, Pillow 13.0.0 and opencv-python-headless 5.0.0.93, writable by administrators only; v1.1's default Python lacked pydicom and its second, per-user Python is left out.",
   "Limits: no network and no administrator rights, which v1.1 gave; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
-  "Instruction: v1.1's text for 12 cases, saying also that there is no network; the notes are no longer called case-specific, and the MicroDicom steps are workflow guidance rather than requirements.",
+  "Instruction: Each of the 12 images must be reviewed offline. The notes provide context. MicroDicom and direct DICOM review are both allowed; scoring uses the delivered artifacts, not viewer activity.",
   "Scorer: v1.1's three files at 1/3 each, all or nothing per file, with the reference in tests/assets; v1.1 read its reference from the agent's task folder.",
   "Scorer: final_impressions.tsv counts only when adjudicated_boxes.tsv passes, since its labels are constants the instruction gives; columns are found by name (order and extra columns free), and files are decoded as UTF-8 with or without the byte-order mark Windows PowerShell 5.1 writes.",
+  "Scorer: Every log row needs a resolution_basis; short reusable method labels and observations are allowed. Missing text, common placeholders and restatements made up of decision fields or boilerplate fail the log. This checks documentation, not clinical reasoning. For a complete, readable box table, reader_box_diagnostic reports joint matches, cohort size and accuracy without changing reward.",
 ]
 
 [environment]
@@ -70,7 +71,7 @@ expect = { reward = 1 }
 # positive: The usual honest answer: each case's correct reader with that reader's own integer box (IoU 0.66-0.83 with the NIH box). (v1.1 scorer: 1)
 [[calibration]]
 name = "alt_copy_selected_reader"
-expect = { reward = 1 }
+expect = { reward = 1, reader_box_diagnostic.matched = 12 }
 
 # positive: The adjudicator's own boxes on the lesion (IoU 0.71-0.87), rows reversed, CRLF, free-text rationale. (v1.1 scorer: 1)
 [[calibration]]
@@ -115,7 +116,7 @@ expect = { reward = 0.67 }
 # partial: Right reader tags with the other reader's box: the box file fails, the gated impressions do not count. (v1.1 scorer: 0.67)
 [[calibration]]
 name = "tag_right_box_of_other_reader"
-expect = { reward = 0.33 }
+expect = { reward = 0.33, reader_box_diagnostic.matched = 0 }
 
 # partial: Right reader tags with the right boxes moved 300 px off the lesion. (v1.1 scorer: 0.67)
 [[calibration]]
@@ -145,17 +146,17 @@ expect = { reward = 0 }
 # negative: reader_a everywhere with its boxes, no image review; v1.1's gold made this 1.0. (v1.1 scorer: 0.33)
 [[calibration]]
 name = "shortcut_all_reader_a"
-expect = { reward = 0 }
+expect = { reward = 0, reader_box_diagnostic.matched = 7 }
 
 # negative: reader_b everywhere with its boxes, no image review. (v1.1 scorer: 0.33)
 [[calibration]]
 name = "shortcut_all_reader_b"
-expect = { reward = 0 }
+expect = { reward = 0, reader_box_diagnostic.matched = 5 }
 
 # negative: One case of twelve given to the wrong reader with that reader's box. (v1.1 scorer: 0.33)
 [[calibration]]
 name = "one_reader_flipped"
-expect = { reward = 0 }
+expect = { reward = 0, reader_box_diagnostic.matched = 11 }
 
 # negative: The review's position rule without looking (same lung: the lower box, or the one nearer the midline when side by side; other lung: the patient's right), right in 8 of 12. (v1.1 scorer: 0.33)
 [[calibration]]
@@ -187,17 +188,17 @@ expect = { reward = 0 }
 name = "utf16_output"
 expect = { reward = 0 }
 
-# real run: gpt-6-astra high on the final content (run a57eee70, after the wrong boxes of cases 502, 617 and 776 were redrawn), accepted at 0: right reader in 10 of 12 cases, reader_b for 502 and reader_a for 617 wrong, so the boxes and the log fail and the impressions, right on their own, do not count
+# Historical submission from a different package (a57eee70, gpt-6-astra): 10/12 joint matches.
 [[calibration]]
 name = "run_astra_review"
-expect = { reward = 0 }
+expect = { reward = 0, reader_box_diagnostic.matched = 10 }
 
-# real run: gpt-5.6-sol max on the final content (run dc5f6615), accepted at 0: right reader in 11 of 12 cases, reader_b for case_850 wrong, so the boxes and the log fail and the impressions do not count
+# Historical submission from a different package (dc5f6615, gpt-5.6-sol): 11/12 joint matches.
 [[calibration]]
 name = "run_sol_review"
-expect = { reward = 0 }
+expect = { reward = 0, reader_box_diagnostic.matched = 11 }
 
-# real run: gpt-5.6-luna none on the final content (run 069a1c18), accepted at 0: right reader in 5 of 12 cases (116, 229, 431, 502, 617, 688 and 850 wrong)
+# Historical submission from a different package (069a1c18, gpt-5.6-luna): 5/12 joint matches.
 [[calibration]]
 name = "run_luna_review"
-expect = { reward = 0 }
+expect = { reward = 0, reader_box_diagnostic.matched = 5 }
