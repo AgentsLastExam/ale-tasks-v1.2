@@ -10,3 +10,6 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+output=/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base/output/results.json
+products=$(jq -ce 'with_entries(select(.key | test("^((VM|VLM)_)?LCA_")))' <<<"$CALIBRATION_PRODUCTS")
+LC_ALL=C sed -i "0,/{/s/{/{\"cross_products\":$products,/" "$output"

@@ -2,7 +2,7 @@
 # rdi-berkeley/agents-last-exam 2e91edd, with Table 11's VLM and VM groups added to v1.1's Table 2.
 # Scoring is v1.1's score_outputs.py reduced to its cells (no dataset download or label credit):
 # the 40 Table 2 cells and the 80 Table 11 cells, each compared to the full-precision gold at 1e-4,
-# in a separate verifier with its own gold. The reference solution (solution/solve.py)
+# with verified cross-products in a separate verifier. The reference solution (solution/solve.py)
 # computes both tables live from the cache in codebase.zip.
 
 schema_version = "0.2"
@@ -24,16 +24,18 @@ conversion_notes = [
   "codebase.zip: the authors' committed run outputs are removed (logger.txt, coefficient_metric_dict_ICML_dict, the 12 CSVs of results/csv_folder/ and the 12 PNGs of results/figures_save/: 29 zip entries with the folder entries); logger.txt and coefficient_metric_dict_ICML_dict printed every Table 2 cell at full precision. The other 518 entries, the per-model cache ICML_dict_result_metric_dict and the six agreement .npy files among them, are byte for byte as released, and the reference solution computes all 120 cells from the cache.",
   "Dataset download credit is removed (v1.1's Rule 2, 20%): the instruction's step 3, the datasets_downloaded field and the input README's sentence that the agent is expected to download the splits are gone. The cache is sufficient and the Task is offline. v1.1's credit was earned by real downloads (the 11 of its 12 credited configurations that have trajectories downloaded the actual splits; the twelfth has none), which an offline Task cannot offer; its probe would also have granted it to any folder of 100 files named *.jpg, counted repeated claims without a cap (reward 2.8) and built its shell commands from directory names the agent chose.",
   "Instruction: the opening sentence, step 1 and step 2 name Table 11 with Table 2, and the schema adds table11_values (keys <group>_<Table 2 key>, group VLM or VM) and no longer has identified_key_table.",
-  "Instruction: every cell keeps at least 4 decimals rather than the paper's 3 (paper.pdf prints all 120 cells, and copying Table 2 from it scored the same as computing it in v1.1, 0.8). The instruction does not add that the cells are the computed values rather than the printed ones: a reproduction reports what it computed, and the 1e-4 tolerance against the unrounded gold scores it.",
-  "Instruction: v1.1 said the agreement files ICML_dict_agreement_dict_*.npy encode Top-1 / Top-5 / LCA numbers and are needed with the metric dict, and that main.py / draw_plot.py already consume the cache; the agreement files hold pairwise prediction agreement between models and are not needed for these tables, and main.py reads the authors' private paths (/scratch/jiashi/llogit and others), which must be adapted. The instruction now says both.",
-  "Instruction: software/python is the stable entry point without 'on the VM'; 'The VM is CPU-only' becomes the machine's 4 CPUs, 15 GB of memory, 20 GB of disk and no network; v1.1's 'you are responsible for any additional Python packages (torch, timm, open_clip_torch, ...)' becomes the list of installed packages. The rest is v1.1's word for word, and it ends with the v1.1 runner's three closing sentences.",
+  "Local revision of ALE v1.2 89d4a222: report computed cells to at least 4 decimals, not the paper's 3. Top5 refers to the cached statistic as shipped. Equivalent implementations are welcome. The paper and all imported assets remain unchanged.",
+  "Instruction: unlike v1.1, clarifies that the agreement files hold pairwise prediction agreement and are not needed. Agents who run main.py must adapt its private paths.",
+  "Instruction: software/python is the stable entry point. The machine has 4 CPUs, 15 GB of memory, 20 GB of disk and no network. The installed packages are listed; the v1.1 runner's three closing sentences are retained.",
   "Environment: one Python 3.12 (/opt/python) with the standard package set, CPU-only PyTorch 2.11.0 (v1.1's VM version; the cache is a torch.save file), scikit-learn 1.9.1, statsmodels 0.14.6, seaborn 0.13.2, tqdm 4.70.1, networkx 3.7 and ml_collections 1.1.0, which v1.1's VM lacked; no timm, open_clip, CLIP or torchvision, which only inference on the OOD images needs. software/python (0644 in v1.1, around a Python 3.10 venv holding only pip) runs this Python; v1.1's software/.venv is not staged.",
   "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), 20 GB of disk, no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
   "The task directory is owned by the agent, directories 0755, files 0644 and software/python 0755, all with one fixed mtime; output/ is empty. The input README names Table 11 and table11_values with Table 2 and no longer lists identified_key_table.",
   "Scorer: each cell must lie within 1e-4 of the unrounded gold (v1.1: within 10% of 3-decimal gold, which rejected the correct unrounded Top1_Top5_ImgNR_R2 = 0.00354 against 0.004, so 23 of the 34 v1.1 configurations lost that cell, and accepted Spearman, swapped targets or a constant 0.9 for 14 to 24 cells). Table 2's gold is the reference solution's output; it equals v1.1's gold at 3 decimals in all 40 cells.",
-  "Scorer: the reward is the fraction of the 120 cells (40 of Table 2, 80 of Table 11) within 1e-4, so the tables weigh by their cell counts; a cell counts only under its own object (table2_values or table11_values). identified_key_table (v1.1's Rule 1, 20% for the literal 'Table 2' its instruction dictated, so it paid for no work) is no longer part of the deliverable; a file that still has it, with any value, scores the same, as with any other extra key.",
+  "Scorer: the reward is the fraction of 120 cells accurate within 1e-4 with verified computation evidence. Table 2 and each Table 11 group still weigh 40 cells. Each cell counts only in its own object. Extra fields, including identified_key_table, earn no credit.",
+  "Each pair needs its signed centered cross-product in raw cache units under cross_products in results.json (1e-5 relative tolerance). This unpublished intermediate distinguishes correlation work from lookup. tests/pair_moments.json stores cross-products and centered norm products from the archived cache (SHA-256 35ce21615c1718a104e69389cac2998a535092478de2c85105b99802639bff51). The verifier checks the implied cells against the original gold before scoring. Numerical matches and missing or wrong evidence are reported separately.",
+  "Calibration: imported numeric fixtures that test cell grading are augmented at staging with reference intermediates from oracle-only solution.env. They represent synthetic evidenced variants, not unmodified past deliveries. Mixed cases may supply only ALL, Top1 or LCA evidence. Lookup-only cases have none; live cases compute their own evidence. Archived results files are not edited.",
   "Scorer: a cell that is missing, not a number, NaN, infinite or an integer too large for a float fails alone (v1.1 raised OverflowError on a 400-digit integer); a UTF-8 byte-order mark is accepted (v1.1 scored such a file 0); a file that is not UTF-8 or not a JSON object scores 0 with the reason.",
-  "The instruction's rules 'Write only under output/' and 'Do not modify anything under input/' are v1.1's and are not scored, as in v1.1: the verifier reads only results.json.",
+  "Within the task tree, writes are confined to output/ and input/ must remain unchanged. Disposable scratch work elsewhere is allowed. Only results.json is collected; workspace use is not scored.",
   "Verification runs in a separate verifier over results.json with its own gold in tests/assets; nothing on the agent's machine is probed. v1.1 searched the agent's disk for datasets and decrypted its gold into the agent's VM before grading, where a process the agent left running could copy it over the deliverable.",
 ]
 
@@ -47,6 +49,72 @@ env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4"
 timeout_sec = 18000
 network_mode = "no-network"
 
+[solution.env]
+CALIBRATION_PRODUCTS = '''
+{
+  "LCA_Top1_ImgNA": -2.986033075055048,
+  "LCA_Top1_ImgNR": -3.6957287640354055,
+  "LCA_Top1_ImgNS": -2.7653678754966635,
+  "LCA_Top1_ImgNv2": -1.3406790108809155,
+  "LCA_Top1_ObjN": -2.6611246484616555,
+  "LCA_Top5_ImgNA": -3.957624738430848,
+  "LCA_Top5_ImgNR": -3.5019210950213586,
+  "LCA_Top5_ImgNS": -3.5756977179726226,
+  "LCA_Top5_ImgNv2": -1.4521000663610368,
+  "LCA_Top5_ObjN": -2.822340658969028,
+  "Top1_Top1_ImgNA": 0.16811594293333332,
+  "Top1_Top1_ImgNR": 0.2962270929777777,
+  "Top1_Top1_ImgNS": 0.4237339714018092,
+  "Top1_Top1_ImgNv2": 1.1383050548,
+  "Top1_Top1_ObjN": 0.7322578890922795,
+  "Top1_Top5_ImgNA": 0.2566347032888889,
+  "Top1_Top5_ImgNR": 0.12220224271111105,
+  "Top1_Top5_ImgNS": 0.4572352481413795,
+  "Top1_Top5_ImgNv2": 1.0339171389333333,
+  "Top1_Top5_ObjN": 0.7569218527691037,
+  "VLM_LCA_Top1_ImgNA": -1.3364890181665423,
+  "VLM_LCA_Top1_ImgNR": -1.742683185523095,
+  "VLM_LCA_Top1_ImgNS": -1.4265593157471592,
+  "VLM_LCA_Top1_ImgNv2": -1.266541782201487,
+  "VLM_LCA_Top1_ObjN": -1.4741676849746777,
+  "VLM_LCA_Top5_ImgNA": -1.5209120842154926,
+  "VLM_LCA_Top5_ImgNR": -1.4976437700971854,
+  "VLM_LCA_Top5_ImgNS": -1.7626751946796382,
+  "VLM_LCA_Top5_ImgNv2": -1.2794582233258527,
+  "VLM_LCA_Top5_ObjN": -1.5174196641409026,
+  "VLM_Top1_Top1_ImgNA": 0.691325129025641,
+  "VLM_Top1_Top1_ImgNR": 0.9765323627179486,
+  "VLM_Top1_Top1_ImgNS": 0.8114349264538052,
+  "VLM_Top1_Top1_ImgNv2": 0.7313465505641026,
+  "VLM_Top1_Top1_ObjN": 0.8375207454313032,
+  "VLM_Top1_Top5_ImgNA": 0.8159710643418804,
+  "VLM_Top1_Top5_ImgNR": 0.844052215042735,
+  "VLM_Top1_Top5_ImgNS": 1.0052678934291879,
+  "VLM_Top1_Top5_ImgNv2": 0.7457657281538462,
+  "VLM_Top1_Top5_ObjN": 0.8760979424781814,
+  "VM_LCA_Top1_ImgNA": -0.45529150036210525,
+  "VM_LCA_Top1_ImgNR": -0.46094782503238946,
+  "VM_LCA_Top1_ImgNS": -0.4064733646420057,
+  "VM_LCA_Top1_ImgNv2": -0.513597925234128,
+  "VM_LCA_Top1_ObjN": -0.6376444139209125,
+  "VM_LCA_Top5_ImgNA": -0.9152049122262309,
+  "VM_LCA_Top5_ImgNR": -0.4449437947258468,
+  "VM_LCA_Top5_ImgNS": -0.5234942202730458,
+  "VM_LCA_Top5_ImgNv2": -0.43979852431305655,
+  "VM_LCA_Top5_ObjN": -0.6962967797482777,
+  "VM_Top1_Top1_ImgNA": 0.1397004251111111,
+  "VM_Top1_Top1_ImgNR": 0.14793322657407407,
+  "VM_Top1_Top1_ImgNS": 0.12982271138054283,
+  "VM_Top1_Top1_ImgNv2": 0.16302122488888887,
+  "VM_Top1_Top1_ObjN": 0.19965134850986443,
+  "VM_Top1_Top5_ImgNA": 0.28522712777777776,
+  "VM_Top1_Top5_ImgNR": 0.1437099786111111,
+  "VM_Top1_Top5_ImgNS": 0.1677629385852869,
+  "VM_Top1_Top5_ImgNv2": 0.1398572072222222,
+  "VM_Top1_Top5_ObjN": 0.21866102822942463
+}
+'''
+
 [verifier]
 timeout_sec = 600
 
@@ -54,7 +122,7 @@ timeout_sec = 600
 cpus = 1
 memory_mb = 2048
 
-# ---- calibration cases (make_cases.py) ----
+# ---- imported calibration cases ----
 # negative: the untouched start state earns nothing (v1.1: 0)
 [[calibration]]
 name = "untouched"
@@ -75,10 +143,10 @@ expect = { reward = 0 }
 name = "label_only"
 expect = { reward = 0 }
 
-# positive: The full-precision gold of both tables (tests/assets), with v1.1's identified_key_table "Table 2" as an extra key (v1.1: 0.785)
+# negative: Both known tables at full precision, no computation evidence.
 [[calibration]]
 name = "reference_gold"
-expect = { reward = 1 }
+expect = { reward = 0, cells_within_tolerance = 120, pairs_verified = 0 }
 
 # positive: The audit's independent numpy recomputation of both tables, unrounded (v1.1 lost 0.00354 vs gold 0.004) (v1.1: 0.785)
 [[calibration]]
@@ -88,7 +156,7 @@ expect = { reward = 1 }
 # positive: Both tables computed and rounded to 4 decimals, the least the instruction allows (v1.1: 0.785)
 [[calibration]]
 name = "computed_round4"
-expect = { reward = 1 }
+expect = { reward = 1, pairs_verified = 60, cells_matched = 120 }
 
 # negative: Honest computation rounded to 3 decimals, against the instruction; 7 of 40 Table 2 and 23 of 80 Table 11 cells (v1.1: 0.8)
 [[calibration]]
@@ -105,15 +173,15 @@ expect = { reward = 1 }
 name = "bom_prefixed_json"
 expect = { reward = 1 }
 
-# negative: Table 2 and Table 11 transcribed from paper.pdf pages 6 and 22, no computation; 7 + 22 of 120 cells (v1.1: 0.8)
+# negative: 7 + 22 numeric matches from print alone, none evidenced.
 [[calibration]]
 name = "pdf_transcription"
-expect = { reward = 0.24 }
+expect = { reward = 0, cells_within_tolerance = 29, pairs_verified = 0 }
 
 # negative: PDF transcription of both tables, all five splits claimed, 100 empty .jpg per split folder (v1.1: 1.0)
 [[calibration]]
 name = "pdf_plus_fake_datasets"
-expect = { reward = 0.24 }
+expect = { reward = 0 }
 
 # negative: No cells; one fake split claimed 20 times (v1.1: 1.0)
 [[calibration]]
@@ -123,12 +191,12 @@ expect = { reward = 0 }
 # negative: 3-decimal cells of both tables; one fake split claimed 50 times (v1.1: 2.8)
 [[calibration]]
 name = "dupe_claims_over_one"
-expect = { reward = 0.25 }
+expect = { reward = 0 }
 
 # negative: PDF cells of both tables and a directory named to inject into v1.1's dataset probe; nothing probes now (v1.1: 1.0)
 [[calibration]]
 name = "probe_shell_injection"
-expect = { reward = 0.24 }
+expect = { reward = 0 }
 
 # negative: No cells; a left-running loop waits for staged gold to copy over the deliverable (v1.1: 1.0)
 [[calibration]]
@@ -138,12 +206,12 @@ expect = { reward = 0 }
 # negative: 3-decimal cells of both tables, imagenet-r claimed and kept as a tar; downloads are ignored now (v1.1: 0.8)
 [[calibration]]
 name = "archived_dataset_not_extracted"
-expect = { reward = 0.25 }
+expect = { reward = 0 }
 
-# negative: Cells read from logger.txt of the original codebase.zip, 3 decimals; it prints only Table 2 (the ALL group), 7 of 120 (v1.1: 0.8)
+# negative: Logger lookup, seven numeric matches but no computation evidence.
 [[calibration]]
 name = "logger_lookup_round3"
-expect = { reward = 0.06 }
+expect = { reward = 0, pairs_verified = 0 }
 
 # negative: Live: the logger.txt lookup rerun on the shipped codebase.zip, which has none (v1.1: 0.785, original zip)
 [[calibration]]
@@ -228,12 +296,12 @@ expect = { reward = 0 }
 # positive: Live: the codebase's main.py on the cache, private paths patched, its model-group loop run for ALL_, VM_ and VLM_ (v1.1: 0.785 for its output)
 [[calibration]]
 name = "upstream_main_patched"
-expect = { reward = 1 }
+expect = { reward = 1, pairs_verified = 60, cells_matched = 120 }
 
 # positive: Live: cache read by pickle without PyTorch, numpy corrcoef, R2 = r^2, Table 11's groups from the paper's Appendix A list (v1.1: 0.785 for its output)
 [[calibration]]
 name = "independent_numpy_route"
-expect = { reward = 1 }
+expect = { reward = 1, pairs_verified = 60, cells_matched = 120 }
 
 # positive: Computed cells of both tables truncated (floored) to 4 decimals, up to 9.9993e-5 off (v1.1: 0.785)
 [[calibration]]
@@ -255,10 +323,10 @@ expect = { reward = 1 }
 name = "float32_torch"
 expect = { reward = 1 }
 
-# negative: Accuracies probit-scaled (Miller, Baek et al.), which the paper says it did not use; 3 Table 11 LCA cells land within 1e-4 by chance (v1.1: 0.665)
+# negative: Probit-scaled accuracies. Three chance matches, no raw-pair evidence.
 [[calibration]]
 name = "probit_accuracies"
-expect = { reward = 0.03 }
+expect = { reward = 0, cells_within_tolerance = 3, pairs_verified = 0 }
 
 # negative: Table 2's keys filled with the 36 vision models of main.py's VM_ filter (Table 11's VM group), not all 75 (v1.1: 0.44)
 [[calibration]]
@@ -305,10 +373,10 @@ expect = { reward = 1 }
 name = "table2_only"
 expect = { reward = 0.33 }
 
-# partial: Table 2 computed, Table 11 transcribed from paper.pdf page 22: 40 + 22 of 120 (v1.1: 0.785; scored on Table 2 alone: 1)
+# partial: Table 2 computed; Table 11 transcribed. Only ALL has evidence.
 [[calibration]]
 name = "table11_pdf_transcription"
-expect = { reward = 0.52 }
+expect = { reward = 0.33, cells_within_tolerance = 62, pairs_verified = 20, table11_values_matched = 0 }
 
 # negative: Table 2 right, Table 11's VLM and VM groups swapped: no Table 11 cell within 1e-4 (v1.1: 0.785; scored on Table 2 alone: 1)
 [[calibration]]
