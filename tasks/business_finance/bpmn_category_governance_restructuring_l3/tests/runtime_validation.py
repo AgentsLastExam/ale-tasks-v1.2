@@ -103,24 +103,60 @@ KILL_SWITCHES = {
     "freeTrialEnabled": "free_trial",
     "newMerchantAdmissionEnabled": "new_merchant",
 }
-# The peer-review topics a task's name or ID can name (as a46 reads them).
-TOPIC_FRAGMENTS = {
-    "ad_ratio": ("ad_ratio", "adratio"),
-    "ab_test": ("ab_test", "abtest", "a_b_test"),
-    "free_trial": ("free_trial", "freetrial"),
-    "new_merchant": ("new_merchant", "newmerchant", "merchant_admission"),
-    "review_based_promotion": ("review_based_promotion", "promotion_standardized"),
-}
 LOGISTICS_TASK = "logistics_capacity_confirmation"
+variable_key = topology.variable_key
+PLAN = topology.PLAN_TASK
+CHAIR = topology.CHAIR_TASK
+SENIOR = topology.SENIOR_TASK
+EXECUTE = topology.EXECUTE_TASK
+TIMER = "engine_timer"
 
 
-def variable_key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", re.sub(r"^(?:in|out)_", "", name).lower())
+def rejection_scenarios(normal: dict, graph) -> list[dict]:
+    rejected = {"out_unified_decision": "rejected", "escalationTier": "minor",
+                "out_rationale": "Reject this plan and request a revised plan"}
+    approved = normal["task_outputs"][CHAIR]
+    expired = {"escalationTier": "critical"}
+    cases = []
+    trials = [("V04", [rejected, approved]), ("V05", [rejected] * 3), ("V06", [rejected, expired])]
+    accepts_expedited = any(
+        "unifieddecision" in topology.output_names(name, prop)
+        and (prop["type"] == "string" or "expedited" in prop["options"])
+        for name, prop in topology.writable_properties(graph, CHAIR).items()
+    )
+    if accepts_expedited:
+        request = {"out_unified_decision": "expedited", "escalationTier": "major",
+                   "out_rationale": "Request expedited review of this major issue"}
+        trials.append(("V07", [request, approved]))
+    for identity, decisions in trials:
+        case = copy.deepcopy(normal)
+        case.pop("expected_routing", None)
+        case.update(id=identity, category="chair_rejection", description="Rejected green plan")
+        case["task_outputs"][PLAN] = [case["task_outputs"][PLAN]] * len(decisions)
+        case["task_outputs"][CHAIR] = decisions
+        if identity == "V05":
+            case["expected_end_event"] = topology.TERMINAL_ESCALATION_END
+        if identity == "V06":
+            case["input_variables"]["timer_expedited"] = True
+            case["timer_visit"] = 2
+            case["task_outputs"][SENIOR] = {"out_expedited_decision": "approved",
+                                          "out_rationale": "Revised plan approved"}
+        if identity == "V07":
+            case["description"] = "Noncritical expedited request must stay with ordinary governance"
+        cases.append(case)
+    return cases
 
 
-def topic_blob(text: str) -> str:
-    text = re.sub(r"\ba\s*/\s*b\b", "ab", text.lower())
-    return re.sub(r"[\s\-]+", "_", text)
+def floor_scenarios(normal: dict) -> list[dict]:
+    cases = []
+    for field in ("platformRiskOk", "brandRiskOk"):
+        case = copy.deepcopy(normal)
+        case.pop("expected_routing", None)
+        case.update(id=f"floor_{field}", category="bounded_loop", description=f"Recover after failed {field}")
+        green = case["task_outputs"][PLAN]
+        case["task_outputs"][PLAN] = [{**green, field: False}, green]
+        cases.append(case)
+    return cases
 
 
 def validate_manifest(payload: dict) -> list[dict]:
@@ -347,16 +383,16 @@ class Bindings:
                 element = self.graph.get_element(identity)
                 self.properties[identity] = [
                     dict(prop.attrib)
-                    for prop in element.iter()
-                    if self.graph._local(prop.tag) == "formProperty" and prop.get("id")
+                    for prop in element.findall("bpmn:extensionElements/flowable:formProperty", topology.NS)
+                    if prop.get("id")
                 ]
         self.role_variables = set()
         for identity in self.properties:
             element = self.graph.get_element(identity)
             role = element.get(f"{{{topology.FLOWABLE_NS}}}assignee", "")
-            match = re.fullmatch(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", role)
-            if match:
-                self.role_variables.add(match.group(1))
+            name = self.graph.get_assignee(identity)
+            if role.strip().startswith(("${", "#{")) and topology.VAR_TOKEN_RE.fullmatch(name):
+                self.role_variables.add(name)
         self.decision_timer = self.graph.timer_boundary_attached_to(
             self.discovered.get("unified_decision_task") or ""
         )
@@ -364,12 +400,7 @@ class Bindings:
 
     def named_topics(self, identity: str) -> set[str]:
         """The peer-review topics a task's name or ID names."""
-        blob = topic_blob(identity + " " + self.graph.get_task_name(identity))
-        return {
-            topic
-            for topic, fragments in TOPIC_FRAGMENTS.items()
-            if any(fragment in blob for fragment in fragments)
-        }
+        return topology.review_topics(self.graph, identity, include_documentation=False)
 
     def _switch_work(self) -> dict[str, set[str]]:
         """Which kill switches gate each node: the nodes only one outgoing flow of a gateway
@@ -431,7 +462,7 @@ class Bindings:
 
     def initial_values(self, scenario: dict) -> dict:
         """Process-start variables: roles, the scenario's inputs, and read-only input defaults."""
-        values = {role: "admin" for role in self.role_variables}
+        values = {role: role for role in self.role_variables}
         supplied = copy.deepcopy(scenario.get("input_variables", {}))
         values.update(supplied)
         by_key = {variable_key(name): value for name, value in supplied.items()}
@@ -716,35 +747,113 @@ def summarize_results(results: list[dict], scenarios: list[dict]) -> dict:
     }
 
 
-def crisis_precedes_decisions(tasks: list[dict], activities: list[dict], discovered: dict) -> bool:
-    """Each unified decision follows a brand-risk reassessment completed in the sub-process run
-    before it. A crisis that never reaches a decision (it was not resolved) needs only the
-    sub-process run."""
-    risks = [
-        row
-        for row in tasks
-        if row["taskDefinitionKey"] == discovered.get("brand_risk_reassessment_task")
-        and row.get("endTime")
-        and not row.get("deleteReason")
-    ]
+def crisis_precedes_decisions(tasks: list[dict], activities: list[dict], discovered: dict,
+                             resolved: bool = True) -> bool:
+    """Both crisis operations must finish inside the cycle, even on a terminal exit."""
     cycles = [
         row for row in activities if row["activityId"] == discovered.get("compliance_subprocess")
     ]
-    decisions = [
-        row for row in tasks if row["taskDefinitionKey"] == discovered.get("unified_decision_task")
-    ]
-    if not cycles:
+    if len(cycles) != 1 or not cycles[0].get("endTime"):
         return False
-    for decision in decisions:
-        preceding = [cycle for cycle in cycles if cycle["startTime"] <= decision["startTime"]]
-        if not preceding:
+    cycle = cycles[0]
+    for operation in ("emergency_delist_task", "brand_risk_reassessment_task"):
+        if not any(row["taskDefinitionKey"] == operation and row.get("endTime")
+                   and not row.get("deleteReason") and cycle["startTime"] <= row["startTime"]
+                   <= row["endTime"] <= cycle["endTime"] for row in tasks):
             return False
-        cycle = max(preceding, key=lambda row: row["startTime"])
-        if not any(
-            cycle["startTime"] <= risk["startTime"] <= risk["endTime"] <= decision["startTime"]
-            for risk in risks
-        ):
+    for row in tasks:
+        if row["taskDefinitionKey"] == PLAN:
+            if row.get("endTime") and row["endTime"] <= cycle["startTime"]:
+                continue
+            if not resolved or row["startTime"] < cycle["endTime"]:
+                return False
+    return all(row["startTime"] >= cycle["endTime"] for row in tasks
+               if row["taskDefinitionKey"] in (CHAIR, SENIOR, EXECUTE))
+
+
+def decision_milestones(scenario, trace):
+    """Project away independent review, coordination and logistics branches."""
+    steps = [row.get("task_definition_key", row["action"]) for row in trace]
+    inputs = scenario.get("input_variables", {})
+    outputs = scenario["task_outputs"]
+    planned = outputs[PLAN]
+    active_crisis = inputs.get("complianceCrisisDetected") and not inputs.get("complianceHandled")
+    if active_crisis:
+        if not all(key in steps for key in ("compliance_signal_check", "emergency_delist_task",
+                                             "brand_risk_reassessment_task")):
             return False
+        signal = steps.index("compliance_signal_check")
+        resolved_at = max(steps.index(key) for key in ("emergency_delist_task", "brand_risk_reassessment_task"))
+        if signal > min(steps.index(key) for key in ("emergency_delist_task", "brand_risk_reassessment_task")):
+            return False
+        if PLAN in steps[signal:resolved_at] or any(key in steps[:resolved_at] for key in (CHAIR, SENIOR, TIMER, EXECUTE)):
+            return False
+        if not (outputs["emergency_delist_task"]["out_delisted"]
+                and outputs["brand_risk_reassessment_task"]["brandRiskReassessed"]):
+            return not any(key in steps[signal:] for key in (PLAN, CHAIR, SENIOR, TIMER, EXECUTE))
+        if PLAN not in steps[resolved_at:]:
+            return False
+        if not isinstance(planned, list):
+            steps = steps[resolved_at:]
+
+    actual = [step for step in steps if step in (PLAN, CHAIR, TIMER, SENIOR, EXECUTE)]
+    identity = scenario["id"]
+    if identity == "V03":
+        if actual[:3] != [PLAN, TIMER, SENIOR]:
+            return False
+        remaining = actual[3:]
+        return not remaining or (remaining[0] == PLAN and remaining.count(PLAN) == 2
+                                 and set(remaining) <= {PLAN, CHAIR})
+    if identity in ("V01", "V02"):
+        return actual == [PLAN, CHAIR, EXECUTE] * len(planned)
+    if identity == "V04":
+        return actual == [PLAN, CHAIR, PLAN, CHAIR, EXECUTE]
+    if identity == "V05":
+        return actual == [PLAN, CHAIR] * 3
+    if identity == "V06":
+        return actual == [PLAN, CHAIR, PLAN, TIMER, SENIOR, EXECUTE]
+    if identity == "V07":
+        return actual in ([PLAN, CHAIR, CHAIR, EXECUTE], [PLAN, CHAIR, PLAN, CHAIR, EXECUTE])
+    attempts = len(planned) if isinstance(planned, list) else 1
+    if scenario["expected_end_event"] == topology.TERMINAL_ESCALATION_END:
+        return (actual.count(PLAN) == attempts and actual[:1] == [PLAN]
+                and all(step in (PLAN, CHAIR) for step in actual))
+    decision = [TIMER, SENIOR] if inputs.get("timer_expedited") else [CHAIR]
+    return actual == [PLAN] * attempts + decision + [EXECUTE]
+
+
+def authorized_execution(tasks, trace, scenario):
+    history = {row["id"]: row for row in tasks}
+    approval = None
+    for step in trace:
+        task = step.get("task_definition_key")
+        if task == PLAN or step["action"] == TIMER:
+            approval = None
+        if task in (CHAIR, SENIOR):
+            field = "out_unified_decision" if task == CHAIR else "out_expedited_decision"
+            vote = scenario["task_outputs"].get(task, {})
+            if isinstance(vote, list):
+                vote = vote[step["visit"] - 1]
+            approval = history[step["task_id"]]["endTime"] if vote.get(field) == "approved" else None
+        if task == EXECUTE:
+            if not approval or history[step["task_id"]]["startTime"] < approval:
+                return False
+            approval = None
+    return not any(row.get("deleteReason") for row in tasks if row["taskDefinitionKey"] == EXECUTE)
+
+
+def peer_work(graph, trace, inputs):
+    peer = graph.peer_lane_tasks()
+    steps = [row.get("task_definition_key", row["action"]) for row in trace]
+    if inputs.get("peerOwnerAvailable") is False:
+        return not set(peer).intersection(steps)
+    covered = set()
+    disabled = {topic for switch, topic in KILL_SWITCHES.items() if inputs.get(switch) is False}
+    for task in steps:
+        if task in peer:
+            covered.update(topology.review_topics(graph, task))
+        if task in (CHAIR, TIMER, SENIOR):
+            return topology.PEER_TOPICS.keys() - disabled <= covered
     return True
 
 
@@ -810,18 +919,16 @@ def run_case(
                 break
             task = sorted(tasks, key=lambda row: (row.get("createTime", ""), row["id"]))[0]
             identity = task["taskDefinitionKey"]
+            if not task.get("assignee") or task["assignee"] != binding.graph.get_assignee(identity):
+                raise CandidateFailure(f"Unexpected or missing active assignee on {identity}")
             visits[identity] += 1
-            values = binding.task_values(identity, visits[identity], scenario)
             if (
                 identity == binding.discovered.get("unified_decision_task")
                 and inputs.get("timer_expedited")
+                and visits[identity] == scenario.get("timer_visit", 1)
                 and not timer_fired
             ):
-                metadata = {
-                    name: value
-                    for name, value in values.items()
-                    if variable_key(name) != "unifieddecision"
-                }
+                metadata = binding.bind_values(identity, {"escalationTier": "critical"})
                 try:
                     if metadata:
                         api.request(
@@ -838,9 +945,10 @@ def run_case(
                     if not _candidate_engine_error(api, error):
                         raise
                     raise CandidateFailure(f"Timer escalation failed: {error}") from error
-                result["trace"].append({"action": "engine_timer", **fired})
+                result["trace"].append({"action": TIMER, "task_id": task["id"], **fired})
                 timer_fired = True
                 continue
+            values = binding.task_values(identity, visits[identity], scenario)
             unbound = binding.unbound_routing_outputs(identity, values, set())
             if unbound:
                 unbound = binding.unbound_routing_outputs(
@@ -869,7 +977,8 @@ def run_case(
                 result["engine_failure"] = {"task": identity, "exception": str(exception)[:1000]}
                 raise CandidateFailure(f"Completing {identity} failed: {exception}") from error
             result["trace"].append(
-                {"action": "complete", "task_definition_key": identity, "visit": visits[identity]}
+                {"action": "complete", "task_definition_key": identity, "task_id": task["id"],
+                 "visit": visits[identity]}
             )
         else:
             raise CandidateFailure("Scenario exceeded the bounded task-completion count")
@@ -881,13 +990,13 @@ def run_case(
             for row in activities
             if row.get("activityType") == "endEvent" and row.get("endTime")
         }
-        completed = Counter(
-            row["taskDefinitionKey"]
-            for row in tasks
-            if row.get("endTime") and not row.get("deleteReason")
-        )
+        interrupted = {row["task_id"] for row in result["trace"] if row["action"] == TIMER}
+        recorded = {row["id"] for row in tasks if row.get("endTime") and not row.get("deleteReason")} - interrupted
+        completed = Counter(row["taskDefinitionKey"] for row in tasks if row["id"] in recorded)
         process_ends = {topology.MAIN_END, topology.TERMINAL_ESCALATION_END}
         expected_end = scenario["expected_end_event"]
+        trace = result["trace"]
+        traced = {step["task_id"] for step in trace if step["action"] == "complete"}
         assertions = {
             "expected_definition": history.get("processDefinitionId")
             == deployment["process_definition_id"],
@@ -906,6 +1015,9 @@ def run_case(
             or completed[LOGISTICS_TASK] > 0,
             "bounded_plan_visits": completed[binding.discovered.get("joint_plan_task")] <= 3,
             "actual_timer_fired": not inputs.get("timer_expedited") or timer_fired,
+            "decision_milestones": decision_milestones(scenario, trace),
+            "authorized_execution": traced == recorded and authorized_execution(tasks, trace, scenario),
+            "peer_review_route": peer_work(binding.graph, trace, inputs),
         }
         subprocess_runs = [
             row
@@ -923,9 +1035,14 @@ def run_case(
                 )
             else:
                 assertions["compliance_subprocess_once"] = len(subprocess_runs) == 1
+                operations = scenario["task_outputs"]
+                resolved = (operations["emergency_delist_task"]["out_delisted"]
+                            and operations["brand_risk_reassessment_task"]["brandRiskReassessed"])
                 assertions["risk_before_decision"] = crisis_precedes_decisions(
-                    tasks, activities, binding.discovered
+                    tasks, activities, binding.discovered, resolved
                 )
+        else:
+            assertions["no_untriggered_crisis"] = not subprocess_runs
         if inputs.get("peerOwnerAvailable") is False:
             peer_tasks = {
                 identity

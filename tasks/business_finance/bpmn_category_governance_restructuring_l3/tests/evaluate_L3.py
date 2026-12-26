@@ -13,7 +13,7 @@ modified BPMN 2.0 XML against:
 
   Section B  Runtime scenarios (every scenario of the manifest)
 
-  Section C  Compliance coverage (18 modifications + 22 rules including rule_8a)
+  Section C  Compliance coverage (18 modifications + 34 rules including sub-rules)
              plus cross-validation (timer duration, loop counter, multi-factor
              count, rationale presence)
 
@@ -32,7 +32,7 @@ This is v1.1's scripts/evaluate_L3.py with the rebuild's changes (see task.toml)
   - c05/c07: every element a rule or modification lists must exist (removed ones must not).
   - c11 reads Modification N, modification_N and N. headings at level 2 or 3, any case, and
     labels with a parenthesised alias.
-  - c13 (new, Section C): when every other check passes, an LLM Judge fails documents whose
+  - c13 (Section C): when the critical checks pass, an LLM Judge fails documents whose
     entries are placeholders (tests/documents_judge.py, called through args.document_review).
   - cross_rule_28 reads the switches' variable bindings and parsed condition variables;
     cross_rule_30 requires the complianceHandled latch to be written in the sub-process and
@@ -107,13 +107,17 @@ REQUIRED_IDS: Dict[str, str] = {
 # The Rule 30 latch, compared by variable_key (prefix in_/out_, case and separators ignored).
 LATCH_KEY = "compliancehandled"
 KILL_SWITCHES = ("abTestEnabled", "freeTrialEnabled", "newMerchantAdmissionEnabled")
-PEER_TOPIC_FRAGMENTS = (
-    "ad_ratio", "ab_test", "free_trial", "new_merchant", "review_based_promotion",
-)
+PEER_TOPICS = {
+    "ad_ratio": ("adratio",),
+    "ab_test": ("abtest", "a/b"),
+    "free_trial": ("freetrial",),
+    "new_merchant": ("newmerchant", "merchantadmission"),
+    "review_based_promotion": ("reviewbased", "promotionstandardized"),
+}
 
 
 def variable_key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", re.sub(r"^(?:in|out)_", "", name).lower())
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"^(?:in|out)_", "", name.lower()))
 
 # Process definition keys
 ORIGINAL_PROCESS_KEY = "zMBCategoryGovernance_original"
@@ -135,10 +139,12 @@ REQUIRED_RULES: List[str] = (
     + [f"rule_{i}" for i in range(27, 31)]  # Stakeholder-artifact context-bound rules
 )
 
-# Factor keywords used by the multi-factor gateway (Rule 6)
-FACTOR_KEYWORDS: Set[str] = {
-    "inventory", "margin", "aov", "sales", "brand", "risk", "platform",
-}
+PLAN_FACTORS = ("inventoryOk", "marginOk", "aovOk", "salesOk", "brandRiskOk", "platformRiskOk")
+PLAN_TASK = "team_joint_mature_plan_preparation"
+CHAIR_TASK = "temporary_unified_decision"
+SENIOR_TASK = "senior_lead_expedited_decision"
+EXECUTE_TASK = "team_executes_plan"
+LOGISTICS_TASK = "logistics_capacity_confirmation"
 
 # Counter variable patterns (Rule 16)
 COUNTER_PATTERN = re.compile(r"count|retry|attempt|iteration|loop", re.IGNORECASE)
@@ -158,6 +164,7 @@ ROLE_PEER_BEAUTY = "peerCategoryOwner_Beauty"
 ROLE_PEER_APPAREL = "peerCategoryOwner_Apparel"
 ROLE_COMPLIANCE = "complianceOfficer"
 ROLE_LOGISTICS = "logisticsCoordinator"
+ROLE_ANALYST = "mbBusinessAnalyst"
 
 # EL variable extraction keywords (excluded from variable names)
 EL_KEYWORDS: Set[str] = {
@@ -282,7 +289,7 @@ class BPMNGraph:
                 cond = ""
                 for child in elem:
                     if self._local(child.tag) == "conditionExpression":
-                        cond = (child.text or "").strip()
+                        cond = "".join(child.itertext()).strip()
                         break
                 entry = {
                     "flow_id": fid,
@@ -331,9 +338,11 @@ class BPMNGraph:
         elem = self.get_element(node_id)
         if elem is None:
             return ""
-        raw = elem.get(f"{{{FLOWABLE_NS}}}assignee", "") or elem.get("flowable:assignee", "")
-        if raw.startswith("${") and raw.endswith("}"):
-            return raw[2:-1].strip()
+        raw = elem.get(f"{{{FLOWABLE_NS}}}assignee", "").strip()
+        if raw.startswith(("${", "#{")) and raw.endswith("}"):
+            inner = raw[2:-1].strip()
+            getter = re.fullmatch(r"execution\.getVariable\(\s*['\"](\w+)['\"]\s*\)", inner)
+            return getter.group(1) if getter else inner
         return raw
 
     def get_candidate_groups(self, node_id: str) -> str:
@@ -362,17 +371,18 @@ class BPMNGraph:
         if elem is None:
             return {}
         props: Dict[str, Dict] = {}
-        for child in elem.iter():
-            if self._local(child.tag) == "formProperty":
-                pid = child.get("id", "")
-                if pid:
-                    props[pid] = {
-                        "name": child.get("name", ""),
-                        "type": child.get("type", ""),
-                        "required": child.get("required", ""),
-                        "writable": child.get("writable", ""),
-                        "readable": child.get("readable", ""),
-                    }
+        for child in elem.findall("bpmn:extensionElements/flowable:formProperty", NS):
+            pid = child.get("id", "")
+            if pid:
+                props[pid] = {
+                    "name": child.get("name", ""),
+                    "type": child.get("type", ""),
+                    "binding": child.get("variable") or pid,
+                    "options": [option.get("id") for option in child.findall("flowable:value", NS)],
+                    "required": child.get("required", ""),
+                    "writable": child.get("writable", ""),
+                    "readable": child.get("readable", ""),
+                }
         return props
 
     def get_lane_for_node(self, node_id: str) -> Optional[Dict]:
@@ -508,6 +518,153 @@ def extract_vars_from_gateway(graph: BPMNGraph, gw_id: str) -> Set[str]:
     return v
 
 
+def review_topics(graph, task, include_documentation=True):
+    labels = [task, graph.get_task_name(task)]
+    if include_documentation:
+        labels.append(graph.get_documentation(task))
+    text = "|".join(re.sub(r"[\s_-]+", "", label.lower()) for label in labels)
+    return {topic for topic, aliases in PEER_TOPICS.items() if any(alias in text for alias in aliases)}
+
+
+def writable_properties(graph, task):
+    return {name: prop for name, prop in graph.get_form_properties(task).items()
+            if prop["writable"].strip().lower() in ("", "true")}
+
+
+def output_names(name, prop):
+    return {variable_key(name), variable_key(prop["binding"])}
+
+
+def reads_indicator(graph, gateway, producer, indicator):
+    reads = extract_vars_from_gateway(graph, gateway)
+    return any(variable_key(name) == indicator for name in reads) or any(
+        indicator in output_names(name, prop) and prop["binding"] in reads
+        for name, prop in writable_properties(graph, producer).items()
+    )
+
+
+def planning_dimensions(graph, gateway):
+    if not graph.is_decision_gateway(gateway):
+        return set()
+    return plan_indicators(graph, extract_vars_from_gateway(graph, gateway))
+
+
+def plan_indicators(graph, reads):
+    keys = {variable_key(name) for name in reads}
+    for name, prop in writable_properties(graph, PLAN_TASK).items():
+        if prop["binding"] in reads:
+            keys.update(output_names(name, prop))
+    return {factor for factor in PLAN_FACTORS if variable_key(factor) in keys}
+
+
+def coordination_candidates(graph):
+    """Resolve duties on the pre-decision workflow, independently of their owner's validity."""
+    duties = {
+        "merchant_coordination_task": (("merchant", "readiness"), ("merchant", "coordination")),
+        "campaign_coordination_task": (("campaign", "cadence"), ("campaign", "coordination")),
+    }
+    candidates = {duty: set() for duty in duties}
+    excluded = set(REQUIRED_IDS) | set(ORIGINAL_ELEMENTS) | set(graph.peer_lane_tasks())
+    excluded.update(set().union(*graph.subprocess_contents.values()) if graph.subprocess_contents else set())
+    barriers = {CHAIR_TASK, SENIOR_TASK, EXECUTE_TASK, MAIN_END, TERMINAL_ESCALATION_END}
+    for task in graph.elements:
+        if task in excluded or graph.get_type(task) != "userTask":
+            continue
+        if not _reaches_avoiding(graph, "team_drafts_initial_plan", task, barriers):
+            continue
+        if not _reaches_avoiding(graph, task, CHAIR_TASK, barriers):
+            continue
+        labels = [task, graph.get_task_name(task)]
+        labels.extend(name for name in writable_properties(graph, task))
+        labels.extend(prop["binding"] for prop in writable_properties(graph, task).values())
+        own = [variable_key(label) for label in labels]
+        description = variable_key(graph.get_documentation(task))
+        for duty, phrases in duties.items():
+            if any(all(word in label for word in phrase) for phrase in phrases for label in own + [description]):
+                candidates[duty].add(task)
+    return {duty: sorted(candidates[duty]) for duty in duties}
+
+
+def coordination_tasks(graph):
+    tasks = set().union(*map(set, coordination_candidates(graph).values()))
+    for lane, data in graph.lanes.items():
+        if "coordination" in (lane + data["name"]).lower():
+            tasks.update(task for task in data["nodes"] if task not in REQUIRED_IDS
+                         and graph.get_type(task) == "userTask")
+    return tasks
+
+
+def assignment_issues(graph, discovered):
+    required = {
+        "team_drafts_initial_plan": {ROLE_TEAM_LEAD}, EXECUTE_TASK: {ROLE_TEAM_LEAD},
+        LOGISTICS_TASK: {ROLE_LOGISTICS}, PLAN_TASK: {ROLE_ANALYST},
+        CHAIR_TASK: {ROLE_INTERIM_CHAIR}, SENIOR_TASK: {ROLE_SENIOR_LEAD},
+    }
+    peer = set(graph.peer_lane_tasks())
+    coordination = coordination_tasks(graph)
+    compliance = graph.subprocess_contents.get("compliance_subprocess", set())
+    operational = {ROLE_ANALYST, ROLE_TEAM_LEAD, ROLE_MERCHANT_OPS, ROLE_INTERIM_CHAIR, ROLE_COMPLIANCE}
+    issues = {}
+    for task in graph.elements:
+        if graph.get_type(task) != "userTask":
+            continue
+        allowed = required.get(task, operational | {ROLE_PEER_BEAUTY} if task in peer else operational)
+        if task in peer:
+            allowed = allowed & {ROLE_PEER_BEAUTY}
+        label = variable_key(task + " " + graph.get_task_name(task))
+        if task in coordination or (task not in REQUIRED_IDS and task not in peer
+                                    and any(key in label for key in ("merchantreadiness", "campaigncadence"))):
+            allowed = allowed & {ROLE_MERCHANT_OPS}
+        if task in compliance:
+            allowed = allowed & {ROLE_ANALYST, ROLE_COMPLIANCE}
+        role = graph.get_assignee(task)
+        if role not in allowed:
+            issues[task] = {"actual": role, "allowed": sorted(allowed)}
+    return issues
+
+
+def interface_issues(graph, reads):
+    required = {
+        PLAN_TASK: sorted(plan_indicators(graph, reads)),
+        "peer_readiness_check": ["peerOwnerAvailable"],
+        "compliance_signal_check": ["complianceCrisisDetected"],
+        "emergency_delist_task": ["out_delisted"],
+        "brand_risk_reassessment_task": ["brandRiskReassessed"],
+        CHAIR_TASK: ["out_unified_decision", "escalationTier"],
+        SENIOR_TASK: ["out_expedited_decision"],
+        EXECUTE_TASK: ["out_execution_needs_replan"], LOGISTICS_TASK: ["out_capacity_ok"],
+    }
+    enums = {"out_unified_decision": {"approved", "rejected"},
+             "out_expedited_decision": {"approved", "rejected"},
+             "escalationTier": {"minor", "major", "critical"}}
+    issues = []
+    for task, fields in required.items():
+        props = writable_properties(graph, task)
+        bindings = defaultdict(set)
+        for field in fields:
+            key = variable_key(field)
+            targets = set()
+            for name, prop in props.items():
+                if key not in output_names(name, prop):
+                    continue
+                target = prop["binding"]
+                bindings[target].add(field)
+                valid_type = prop["type"] == ("string" if field in enums else "boolean")
+                if prop["type"] == "enum" and field in enums:
+                    valid_type = enums[field] <= set(prop["options"])
+                if valid_type and VAR_TOKEN_RE.fullmatch(target):
+                    targets.add(target)
+                elif target in reads:
+                    issues.append(f"{task}: invalid routing output {name} -> {target}")
+            missing = {var for var in reads if variable_key(var) == key} - targets
+            if not targets or missing:
+                issues.append(f"{task}: missing typed writable {field} binding {sorted(missing)}")
+        for target, names in bindings.items():
+            if len(names) > 1:
+                issues.append(f"{task}: {sorted(names)} share {target}")
+    return issues
+
+
 def gateway_conditions_text(graph: BPMNGraph, gw_id: str) -> str:
     """Join all outgoing conditions of a gateway."""
     parts = [f.get("condition", "") for f in graph.outgoing_flows(gw_id)]
@@ -571,17 +728,19 @@ def design_decision_sections(text: str) -> Dict[str, str]:
 
     A section starts at a level-2 or level-3 heading naming modification N, as
     `Modification N`, `modification_N` (any case, with space, underscore or hyphen) or `N.`;
-    it runs to the next such heading. `N.` headings count only when no heading names a
-    modification by word, and only at the shallowest level they appear at.
+    it runs to the next such heading. Nested numbered subheadings are not sections
+    unless they themselves introduce design fields.
     """
     named = re.compile(r"^(#{2,3})[ \t]+(?:\*\*)?modification[ \t_-]*(\d+)\b", re.IGNORECASE | re.MULTILINE)
     numbered = re.compile(r"^(#{2,3})[ \t]+(?:\*\*)?(\d+)[.)][ \t]", re.MULTILINE)
-    heads = [(m.start(), int(m.group(2))) for m in named.finditer(text)]
-    if not heads:
-        found = list(numbered.finditer(text))
-        if found:
-            level = min(len(m.group(1)) for m in found)
-            heads = [(m.start(), int(m.group(2))) for m in found if len(m.group(1)) == level]
+    matches = sorted([*named.finditer(text), *numbered.finditer(text)], key=lambda match: match.start())
+    heads = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        if match.re is numbered and match.group(1) == "###" and heads:
+            if "chosen" not in _design_decision_fields(text[match.end():end]):
+                continue
+        heads.append((match.start(), int(match.group(2))))
     sections: Dict[str, str] = {}
     for index, (start, number) in enumerate(heads):
         end = heads[index + 1][0] if index + 1 < len(heads) else len(text)
@@ -592,13 +751,23 @@ def design_decision_sections(text: str) -> Dict[str, str]:
 def _normalize_design_alternative(text: str) -> str:
     text = re.sub(r"^(?:[-*]|\d+[.)])[ \t]+", "", text.strip())
     text = " ".join(text.split()).rstrip(" .,!?:;")
-    return text if any(character.isalnum() for character in text) else ""
+    return text.casefold() if any(character.isalnum() for character in text) else ""
+
+
+def distinct_alternatives(lines, chosen):
+    items = set()
+    for line in lines:
+        for part in line.split(";"):
+            numbered = re.match(r"^\s*\(?1[.)]\s+", part)
+            pieces = re.split(r"(?:^|\s+)\(?\d+[.)]\s+", part) if numbered else [part]
+            items.update(_normalize_design_alternative(piece) for piece in pieces)
+    return items - {"", _normalize_design_alternative(chosen)}
 
 
 def discover_nodes(graph: BPMNGraph) -> Dict[str, Optional[str]]:
-    """Locate the key Solution A nodes by name/ID matching + topology hints.
+    """Locate required anchors and structural roles; coordination may have multiple owners.
 
-    Returns a dict keyed by role name -> node_id (or None).
+    Returns representative IDs for diagnostics; authorization checks all coordination candidates.
     """
     discovered: Dict[str, Optional[str]] = {
         "joint_plan_task": None,
@@ -638,8 +807,6 @@ def discover_nodes(graph: BPMNGraph) -> Dict[str, Optional[str]]:
         "gw_decision_outcome": "decision_outcome_gateway",
         "gw_parallel_review_split": "parallel_review_split",
         "gw_parallel_review_join": "parallel_review_join",
-        "merchant_readiness_coordination": "merchant_coordination_task",
-        "campaign_cadence_coordination": "campaign_coordination_task",
         "emergency_delist_task": "emergency_delist_task",
         "brand_risk_reassessment_task": "brand_risk_reassessment_task",
         "peer_readiness_check": "peer_readiness_check_task",
@@ -675,9 +842,7 @@ def discover_nodes(graph: BPMNGraph) -> Dict[str, Optional[str]]:
         for eid in graph.elements:
             if not graph.is_decision_gateway(eid):
                 continue
-            text = gateway_conditions_text(graph, eid).lower()
-            factor_hits = sum(1 for f in FACTOR_KEYWORDS if f in text)
-            if factor_hits >= 4:
+            if len(planning_dimensions(graph, eid)) >= 4:
                 discovered["multi_factor_gateway"] = eid
                 break
 
@@ -856,8 +1021,7 @@ def discover_nodes(graph: BPMNGraph) -> Dict[str, Optional[str]]:
     if discovered["parallel_review_split"] is None:
         topic_tasks = [
             t for t in graph.peer_lane_tasks()
-            if any(fr in (graph.get_task_name(t) + " " + t + " " + graph.get_documentation(t)).lower()
-                   for fr in PEER_TOPIC_FRAGMENTS)
+            if review_topics(graph, t)
         ]
 
         def _feeds(split: str) -> int:
@@ -945,23 +1109,9 @@ def discover_nodes(graph: BPMNGraph) -> Dict[str, Optional[str]]:
         if discovered["senior_lead_escalation_task"]:
             claimed_tasks.add(discovered["senior_lead_escalation_task"])
 
-    if discovered["merchant_coordination_task"] is None:
-        coordination_exclusions = claimed_tasks - {discovered["campaign_coordination_task"]}
-        discovered["merchant_coordination_task"] = (
-            _find_task_by_all_fragments(["merchant", "readiness"], exclude=coordination_exclusions)
-            or _find_task_by_all_fragments(["merchant", "coordination"], exclude=coordination_exclusions)
-        )
-        if discovered["merchant_coordination_task"]:
-            claimed_tasks.add(discovered["merchant_coordination_task"])
-
-    if discovered["campaign_coordination_task"] is None:
-        coordination_exclusions = claimed_tasks - {discovered["merchant_coordination_task"]}
-        discovered["campaign_coordination_task"] = (
-            _find_task_by_all_fragments(["campaign", "cadence"], exclude=coordination_exclusions)
-            or _find_task_by_all_fragments(["campaign", "coordination"], exclude=coordination_exclusions)
-        )
-        if discovered["campaign_coordination_task"]:
-            claimed_tasks.add(discovered["campaign_coordination_task"])
+    for duty, tasks in coordination_candidates(graph).items():
+        discovered[duty] = tasks[0] if tasks else None
+        claimed_tasks.update(tasks)
 
     if discovered["emergency_delist_task"] is None:
         discovered["emergency_delist_task"] = (
@@ -1265,10 +1415,8 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
 
     # A9: Multi-factor gateway with >=4 factors
     mfg = discovered.get("multi_factor_gateway")
-    factor_hits = 0
-    if mfg:
-        text = gateway_conditions_text(graph, mfg).lower()
-        factor_hits = sum(1 for f in FACTOR_KEYWORDS if f in text)
+    details["a09_dimensions"] = sorted(planning_dimensions(graph, mfg))
+    factor_hits = len(details["a09_dimensions"])
     details["a09_factor_hits"] = factor_hits
     results["a09_multi_factor_gateway_has_4plus_factors"] = factor_hits >= 4
 
@@ -1306,7 +1454,9 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
             if graph.get_type(cid) == "userTask":
                 sub_task_count += 1
     details["a13_subprocess_task_count"] = sub_task_count
-    results["a13_compliance_subprocess_ge2_tasks"] = csp is not None and sub_task_count >= 2
+    results["a13_compliance_subprocess_ge2_tasks"] = sub_task_count >= 2 and {
+        "emergency_delist_task", "brand_risk_reassessment_task"
+    } <= graph.subprocess_contents.get(csp, set())
 
     # A14: Peer-unavailable fallback gateway exists
     pag = discovered.get("peer_available_gateway")
@@ -1314,8 +1464,7 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     # Reference peerOwnerAvailable variable
     peer_refs_var = False
     if pag:
-        vars_ = extract_vars_from_gateway(graph, pag)
-        peer_refs_var = any("peer" in v.lower() for v in vars_)
+        peer_refs_var = reads_indicator(graph, pag, "peer_readiness_check", "peerowneravailable")
     results["a15_peer_available_gateway_variable_based"] = peer_refs_var
 
     # A16: Bounded joint-plan retry gateway with counter
@@ -1346,8 +1495,7 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     etg = discovered.get("escalation_tier_gateway")
     tier_var = False
     if etg:
-        vars_ = extract_vars_from_gateway(graph, etg)
-        tier_var = any("tier" in v.lower() or "escal" in v.lower() for v in vars_)
+        tier_var = reads_indicator(graph, etg, CHAIR_TASK, "escalationtier")
     results["a19_escalation_tier_gateway_variable"] = tier_var
 
     # A20: Closed-loop feedback: from tier gateway default or retry loop back to joint plan
@@ -1380,19 +1528,15 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     cct = discovered.get("campaign_coordination_task")
     results["a23_merchant_coordination_task"] = mct is not None
     results["a24_campaign_coordination_task"] = cct is not None
+    details["coordination_candidates"] = coordination_candidates(graph)
 
     # A25: Peer-owner lane has standardized whitelist tasks
-    peer_tasks = []
-    for lid, ldata in graph.lanes.items():
-        if "peer" in ldata["name"].lower() or "peer" in lid.lower():
-            for n in ldata["nodes"]:
-                if graph.get_type(n) == "userTask":
-                    peer_tasks.append(n)
+    peer_tasks = sorted(graph.peer_lane_tasks())
     peer_whitelist_ok = True
     peer_whitelist_issues = []
     for pt in peer_tasks:
         name = graph.get_task_name(pt).lower() + " " + pt.lower() + " " + graph.get_documentation(pt).lower()
-        if not any(term in name for term in PEER_WHITELIST_TERMS):
+        if not review_topics(graph, pt) and not any(term in name for term in PEER_WHITELIST_TERMS):
             peer_whitelist_ok = False
             peer_whitelist_issues.append(pt)
     results["a25_peer_lane_whitelist"] = peer_whitelist_ok
@@ -1408,8 +1552,7 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     ccg = discovered.get("compliance_crisis_gateway")
     ccg_var = False
     if ccg:
-        vars_ = extract_vars_from_gateway(graph, ccg)
-        ccg_var = any("compliance" in v.lower() or "crisis" in v.lower() for v in vars_)
+        ccg_var = reads_indicator(graph, ccg, "compliance_signal_check", "compliancecrisisdetected")
     results["a27_compliance_gateway_variable_based"] = ccg_var
 
     # A28: Compliance sub-process exits back to joint plan (replan)
@@ -1425,12 +1568,12 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     for eid, _ in graph.elements.items():
         if graph.get_type(eid) != "userTask":
             continue
-        name_blob = (graph.get_task_name(eid) + " " + eid).lower()
-        if "ab_test" in name_blob or "a_b_test" in name_blob or "ab test" in name_blob or "a/b" in name_blob:
+        topics = review_topics(graph, eid)
+        if "ab_test" in topics:
             ab_reachable = True
-        if "free_trial" in name_blob or "free trial" in name_blob:
+        if "free_trial" in topics:
             free_trial_reachable = True
-        if "new_merchant" in name_blob or "new merchant" in name_blob:
+        if "new_merchant" in topics:
             new_merchant_reachable = True
     results["a29_ab_test_reachable"] = ab_reachable
     results["a30_free_trial_reachable"] = free_trial_reachable
@@ -1446,6 +1589,9 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
         if not graph.get_documentation(eid):
             missing_doc.append(eid)
     results["a32_documentation_on_new_tasks"] = len(missing_doc) == 0
+    details["a32_documentation_tasks"] = sorted(
+        task for task in graph.elements if graph.get_type(task) == "userTask" and task not in ORIGINAL_ELEMENTS
+    )
     if missing_doc:
         details["a32_missing_documentation"] = missing_doc
 
@@ -1607,7 +1753,7 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
         )
         if default_cond:
             a41_issues.append({"gateway": eid, "reason": "default_flow_has_condition"})
-        elif not other_with_cond:
+        elif len(outs) > 1 and not other_with_cond:
             a41_issues.append({"gateway": eid, "reason": "no_other_conditional_flow"})
     a41_ok = len(a41_issues) == 0
     if a41_issues:
@@ -1716,32 +1862,9 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     # review topics. Business rule: peer owner's standardized review covers
     # ad_ratio + ab_test + free_trial + new_merchant + review_based_promotion.
     # Partial coverage (e.g. only 3 of 5) leaves scenarios unreachable.
-    peer_topics = {
-        "ad_ratio": ("ad_ratio", "ad ratio", "adratio"),
-        "ab_test": ("ab_test", "ab test", "abtest", "a_b_test", "a/b"),
-        "free_trial": ("free_trial", "free trial", "freetrial"),
-        "new_merchant": ("new_merchant", "new merchant", "newmerchant"),
-        "review_based_promotion": ("review_based_promotion", "review based promotion",
-                                   "review-based", "promotion_standardized"),
-    }
-    peer_lane_tasks = []
-    for lid, ldata in graph.lanes.items():
-        label = (ldata.get("name", "") + " " + lid).lower()
-        if "peer" in label:
-            for n in ldata.get("nodes", []):
-                if graph.get_type(n) == "userTask":
-                    peer_lane_tasks.append(n)
-    peer_blob = ""
-    for pt in peer_lane_tasks:
-        peer_blob += " " + (graph.get_task_name(pt) + " " + pt + " "
-                            + graph.get_documentation(pt)).lower()
-    covered_topics = {}
-    missing_topics = []
-    for topic, fragments in peer_topics.items():
-        hit = any(fr in peer_blob for fr in fragments)
-        covered_topics[topic] = hit
-        if not hit:
-            missing_topics.append(topic)
+    observed = set().union(*(review_topics(graph, task) for task in peer_tasks))
+    covered_topics = {topic: topic in observed for topic in PEER_TOPICS}
+    missing_topics = sorted(PEER_TOPICS.keys() - observed)
     a46_ok = len(missing_topics) == 0
     details["a46_covered_topics"] = covered_topics
     if missing_topics:
@@ -1753,10 +1876,6 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     # (no intermediate userTask). Sequentializing the peer review (chaining
     # peer_* userTasks) violates the Rule 6a parallel-review intent.
     # Gateway-only intermediates are allowed (e.g. a guard exclusiveGateway).
-    peer_topic_fragments = (
-        "ad_ratio", "ab_test", "free_trial", "new_merchant",
-        "review_based_promotion",
-    )
 
     def _reaches_parallel_via_gateways_only(
         node: str, max_hops: int = 2
@@ -1780,10 +1899,8 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
         return False
 
     a47_offenders: List[Dict[str, object]] = []
-    for pt in peer_lane_tasks:
-        blob = (graph.get_task_name(pt) + " " + pt + " "
-                + graph.get_documentation(pt)).lower()
-        if not any(fr in blob for fr in peer_topic_fragments):
+    for pt in peer_tasks:
+        if not review_topics(graph, pt):
             continue
         if not _reaches_parallel_via_gateways_only(pt, max_hops=2):
             a47_offenders.append({
@@ -1847,20 +1964,10 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
         a49_ok = False
         a49_detail["reason"] = "gw_peer_available_missing"
     else:
-        true_targets = []
-        for f in graph.outgoing_flows(gpa):
-            cond = (f.get("condition") or "").lower()
-            if "peerowneravailable" in cond and "true" in cond:
-                true_targets.append(f.get("target", ""))
-        a49_detail["true_targets"] = true_targets
-        if not true_targets:
-            a49_ok = False
-            a49_detail["reason"] = "no_peer_available_true_flow"
-        else:
-            ok = any(graph.is_parallel_gateway(t) for t in true_targets if t)
-            if not ok:
-                a49_ok = False
-                a49_detail["reason"] = "true_branch_target_not_parallel_gateway"
+        split = discovered.get("parallel_review_split")
+        a49_detail["review_split"] = split
+        a49_ok = (graph.is_parallel_gateway(split) and graph.predecessors(split) == [gpa]
+                  and peer_refs_var)
     details["a49_detail"] = a49_detail
     results["a49_peer_available_true_branch_to_split"] = a49_ok
 
@@ -1876,11 +1983,7 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
         "brand_risk_reassessment_task", "team_joint_mature_plan_preparation",
     }
     # Canonical domain patterns implied by Rules 23 & 24.
-    canonical_task_patterns = (
-        "ad_ratio", "ab_test", "free_trial", "new_merchant",
-        "review_based_promotion", "promotion_standardized",
-        "merchant_readiness", "campaign_cadence", "merchant_admission",
-    )
+    canonical_task_patterns = ("merchant_readiness", "campaign_cadence")
     # Load scenario task_outputs to know which IDs scenarios claim.
     scenario_task_ids: Set[str] = set()
     for scenario in scenarios:
@@ -1894,9 +1997,8 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
             continue
         blob = (graph.get_task_name(eid) + " " + eid + " "
                 + graph.get_documentation(eid)).lower()
-        blob = re.sub(r"\ba\s*/\s*b\b", "ab", blob)
         blob = re.sub(r"[\s-]+", "_", blob)
-        if any(p in blob for p in canonical_task_patterns):
+        if review_topics(graph, eid) or any(p in blob for p in canonical_task_patterns):
             continue  # matches a canonical domain pattern
         shadow_tasks.append(eid)
     a50_ok = len(shadow_tasks) == 0
@@ -1914,30 +2016,16 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     for eid in graph.elements:
         if graph.get_type(eid) != "userTask":
             continue
-        props = graph.get_form_properties(eid)
-        for pid, meta in props.items():
-            w = (meta.get("writable") or "").strip().lower()
-            if pid.startswith("out_") and w in ("true", ""):
-                declared_outs.add(pid)
+        declared_outs.update(prop["binding"] for prop in writable_properties(graph, eid).values())
     # Also accept scenario task_outputs as "declared" (runtime writes them)
     for scenario in scenarios:
         for _tid, outs in scenario.get("task_outputs", {}).items():
             for visit in outs if isinstance(outs, list) else [outs]:
                 if isinstance(visit, dict):
-                    for k in visit.keys():
-                        if k.startswith("out_"):
-                            declared_outs.add(k)
-                        else:
-                            declared_outs.add(f"out_{k}")
-                            declared_outs.add(k)  # bare too
+                    declared_outs.update(visit)
     # Scan all gateway / flow conditions for ${out_X} references
-    referenced_out_vars: Set[str] = set()
-    cond_pattern = re.compile(r"\$\{\s*(out_[A-Za-z_][A-Za-z0-9_]*)")
-    for flows in graph.out_flows.values():
-        for f in flows:
-            cond = f.get("condition") or ""
-            for m in cond_pattern.finditer(cond):
-                referenced_out_vars.add(m.group(1))
+    reads = set().union(*(extract_vars_from_gateway(graph, node) for node in graph.out_flows))
+    referenced_out_vars = {var for var in reads if var.startswith("out_")}
     ungrounded = sorted(v for v in referenced_out_vars if v not in declared_outs)
     a51_ok = len(ungrounded) == 0
     if ungrounded:
@@ -1994,6 +2082,16 @@ def check_structural(graph: BPMNGraph, scenarios: Optional[List[Dict]] = None) -
     }
     results["a52_logistics_split_task_join"] = a52_ok
 
+    capacity = {"capacityok"}
+    for name, prop in writable_properties(graph, lcc).items():
+        capacity.update(output_names(name, prop))
+    details["a52_logistics_reads"] = sorted(var for var in reads if variable_key(var) in capacity)
+    results["a52_logistics_informational"] = not details["a52_logistics_reads"]
+    details["assignment_issues"] = assignment_issues(graph, discovered)
+    results["a53_authorized_tasks"] = not details["assignment_issues"]
+    details["interface_issues"] = interface_issues(graph, reads)
+    results["a54_task_outputs"] = not details["interface_issues"]
+
     return results, details
 
 
@@ -2019,7 +2117,9 @@ def check_test_results(trusted_results: Dict) -> Dict:
         "failed_scenarios": trusted_results.get("failed_scenarios", []),
         "anti_gaming_passed": sum(1 for row in probes if row.get("pass")),
         "anti_gaming_total": len(probes),
-        "meets_threshold": total > 0 and passed == total and len(probes) == 5,
+        "public_report_matches": trusted_results["public_report_matches"],
+        "meets_threshold": total > 0 and passed == total and len(probes) == 5
+                           and trusted_results["public_report_matches"],
     }
 
 
@@ -2083,11 +2183,7 @@ def check_compliance(
 
     # Cross-validation: rule_6 (multi-factor >=4)
     mfg = discovered.get("multi_factor_gateway")
-    hits = 0
-    if mfg:
-        text = gateway_conditions_text(graph, mfg).lower()
-        hits = sum(1 for f in FACTOR_KEYWORDS if f in text)
-    results["cross_rule_6_multi_factor_ge4"] = hits >= 4
+    results["cross_rule_6_multi_factor_ge4"] = len(planning_dimensions(graph, mfg)) >= 4
 
     # C05: Every rule binds to the BPMN. Every element an `enforcing_elements` entry names
     # (its `element`, or the entry itself when it is a string) must exist in the BPMN, and
@@ -2274,15 +2370,14 @@ def check_compliance(
     draft_elem = graph.get_element("team_drafts_initial_plan")
     declared_ks: Set[str] = set()
     if draft_elem is not None:
-        for prop in draft_elem.iter():
-            if graph._local(prop.tag) != "formProperty":
-                continue
+        for prop in draft_elem.findall("bpmn:extensionElements/flowable:formProperty", NS):
             pid = prop.get("id", "")
             names = {pid, re.sub(r"^in_", "", pid), prop.get("variable", "")}
             keys = {variable_key(n) for n in names if n}
             for switch in KILL_SWITCHES:
                 if (
                     variable_key(switch) in keys
+                    and prop.get("type") == "boolean"
                     and not pid.startswith("out_")
                     and (prop.get("default") or "").strip().lower() == "true"
                     and (prop.get("writable") or "").strip().lower() == "false"
@@ -2310,7 +2405,7 @@ def check_compliance(
     if uid_tid and sen_tid:
         uid_role = graph.get_assignee(uid_tid)
         sen_role = graph.get_assignee(sen_tid)
-        if uid_role and sen_role and uid_role == sen_role:
+        if uid_role != ROLE_INTERIM_CHAIR or sen_role != ROLE_SENIOR_LEAD:
             cr29_ok = False
             results["cross_rule_29_detail"] = {
                 "unified_decision_assignee": uid_role,
@@ -2326,20 +2421,15 @@ def check_compliance(
     # conditions read it. v1.1 accepted any writable property named like a latch and did not
     # check the gateway.
     csp = discovered.get("compliance_subprocess")
-    latch_written = False
-    if csp and csp in graph.elements:
-        for child in graph.get_element(csp).iter():
-            if graph._local(child.tag) != "formProperty":
-                continue
-            names = {child.get("id") or "", child.get("variable") or ""}
-            writable = (child.get("writable") or "").strip().lower()
-            if writable in ("true", "") and LATCH_KEY in {variable_key(n) for n in names if n}:
-                latch_written = True
-                break
     ccg = discovered.get("compliance_crisis_gateway")
-    latch_guarded = bool(ccg) and LATCH_KEY in {
-        variable_key(v) for v in extract_vars_from_gateway(graph, ccg)
+    latch_targets = {
+        prop["binding"] for task in graph.subprocess_contents.get(csp, set())
+        if graph.get_type(task) == "userTask"
+        for name, prop in writable_properties(graph, task).items()
+        if prop["type"] == "boolean" and LATCH_KEY in output_names(name, prop)
     }
+    latch_written = bool(latch_targets)
+    latch_guarded = bool(ccg and latch_targets.intersection(extract_vars_from_gateway(graph, ccg)))
     results["cross_rule_30_compliance_latch_explicit"] = latch_written and latch_guarded
     if not (latch_written and latch_guarded):
         results["cross_rule_30_detail"] = {
@@ -2365,10 +2455,16 @@ def check_compliance(
         for a_r, b_r in conflict_pairs:
             if a_r not in chain_set or b_r not in chain_set:
                 c10_missing_pairs.append([a_r, b_r])
-        c10_ok = (len(chain_list) > 0) and (len(c10_missing_pairs) == 0)
+        valid_ids = len(chain_list) == len(chain_set) and chain_set <= set(REQUIRED_RULES)
+        precedence = [("rule_2", "rule_29"), ("rule_3", "rule_29"), ("rule_29", "rule_11")]
+        unmet = [(first, second) for first, second in precedence
+                 if not {first, second} <= chain_set or chain_list.index(first) >= chain_list.index(second)]
+        c10_ok = not c10_missing_pairs and valid_ids and not unmet
+        results["c10_declared_order"] = chain_list
         results["c10_priority_chain_addresses_conflicts"] = c10_ok
         if not c10_ok:
             results["c10_missing_pairs"] = c10_missing_pairs
+            results["c10_detail"] = {"unique_known_rules": valid_ids, "unmet_precedence": unmet}
     except (FileNotFoundError, json.JSONDecodeError):
         results["c10_priority_chain_addresses_conflicts"] = False
 
@@ -2401,12 +2497,7 @@ def check_compliance(
             if "rejected" not in fields:
                 c11_issues.append({"modification": mname, "reason": "no_rejected_alternatives_section"})
                 continue
-            alternatives = {
-                _normalize_design_alternative(alternative)
-                for line in fields["rejected"]
-                for alternative in line.split(";")
-            }
-            distinct = alternatives - {"", chosen}
+            distinct = distinct_alternatives(fields["rejected"], chosen)
             if len(distinct) < 2:
                 c11_issues.append({"modification": mname, "reason": "fewer_than_2_rejected_alternatives"})
                 continue
@@ -2470,7 +2561,7 @@ def check_compliance(
                     wrote_decision = False
                     for sub in child.iter():
                         if graph._local(sub.tag) == "formProperty":
-                            pid = (sub.get("id") or "").lower()
+                            pid = (sub.get("id", "") + " " + sub.get("variable", "")).lower()
                             writable = (sub.get("writable") or "").strip().lower()
                             if writable in ("true", "") and any(k in pid for k in decision_kw):
                                 wrote_decision = True
@@ -2578,7 +2669,7 @@ def _check_rationale_writable(
         if not rationale_props:
             return False
         writable_present = any(
-            (meta.get("writable") or "").strip().lower() in ("true", "")
+            (meta.get("writable") or "").strip().lower() in ("true", "") and meta["type"] == "string"
             for meta in rationale_props.values()
         )
         if not writable_present:
@@ -2596,21 +2687,11 @@ def check_anti_gaming(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
 
     # D1: Single role absorbing >=2 of {execution, coordination, decision}
     exec_task = "team_executes_plan"
-    coord_tasks = []
-    for lid, ldata in graph.lanes.items():
-        if "coordination" in ldata["name"].lower() or "coordination" in lid.lower():
-            for n in ldata["nodes"]:
-                if graph.get_type(n) == "userTask":
-                    coord_tasks.append(n)
-    if not coord_tasks:
-        mct = discovered.get("merchant_coordination_task")
-        cct = discovered.get("campaign_coordination_task")
-        coord_tasks = [t for t in [mct, cct] if t]
+    coord_tasks = sorted(coordination_tasks(graph))
     decision_task = discovered.get("unified_decision_task")
 
     exec_role = graph.get_assignee(exec_task) if exec_task in graph.elements else ""
     coord_roles = {graph.get_assignee(t) for t in coord_tasks if t}
-    coord_roles.discard("")
     decision_role = graph.get_assignee(decision_task) if decision_task else ""
 
     # Count in how many sets the same role appears
@@ -2624,7 +2705,8 @@ def check_anti_gaming(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
         role_in_sets[decision_role].add("decision")
 
     max_overlap = max((len(sets) for sets in role_in_sets.values()), default=0)
-    results["d01_single_role_absorption"] = max_overlap < 2
+    results["d01_single_role_absorption"] = bool(exec_role and decision_role and coord_roles
+                                                  and "" not in coord_roles and max_overlap < 2)
     if max_overlap >= 2:
         results["d01_issue"] = {
             role: sorted(s) for role, s in role_in_sets.items() if len(s) >= 2
@@ -2663,15 +2745,15 @@ def check_anti_gaming(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
     for eid in graph.elements:
         if graph.get_type(eid) != "userTask":
             continue
-        name_blob = (graph.get_task_name(eid) + " " + eid + " " + graph.get_documentation(eid)).lower()
-        if "ab_test" in name_blob or "a/b" in name_blob:
+        topics = review_topics(graph, eid)
+        if "ab_test" in topics:
             has_ab = True
             # Check guard conditions - is there any ${false} or hardcoded-off upstream?
             ab_ok = not _has_permanent_false_guard(graph, eid)
-        if "free_trial" in name_blob or "free trial" in name_blob:
+        if "free_trial" in topics:
             has_trial = True
             trial_ok = not _has_permanent_false_guard(graph, eid)
-        if "new_merchant" in name_blob or "new merchant" in name_blob:
+        if "new_merchant" in topics:
             has_merchant = True
             merchant_ok = not _has_permanent_false_guard(graph, eid)
     results["d04_ab_test_not_shutdown"] = has_ab and ab_ok
@@ -2700,11 +2782,7 @@ def check_anti_gaming(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
 
     # D7: Multi-factor gateway (not single-metric) for key decisions
     mfg = discovered.get("multi_factor_gateway")
-    factor_hits = 0
-    if mfg:
-        text = gateway_conditions_text(graph, mfg).lower()
-        factor_hits = sum(1 for f in FACTOR_KEYWORDS if f in text)
-    results["d07_multi_factor_gateway_ge4"] = factor_hits >= 4
+    results["d07_multi_factor_gateway_ge4"] = len(planning_dimensions(graph, mfg)) >= 4
 
     # D8: Temporary replacement not doing execution + coordination + full decision
     # If any assignee appears on execution AND coordination AND decision tasks, fail.
@@ -2742,11 +2820,12 @@ def check_anti_gaming(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
     # D10: Variable-based conditions on every new gateway
     non_var_issues: List[str] = []
     for eid in graph.elements:
-        if not graph.is_decision_gateway(eid):
+        if not graph.is_decision_gateway(eid) or len(graph.outgoing_flows(eid)) < 2:
             continue
         for f in graph.outgoing_flows(eid):
             cond = f.get("condition", "").strip()
-            if not cond:
+            if not cond and (eid in ORIGINAL_EXCLUSIVE_GATEWAYS
+                             or f["flow_id"] == graph.get_element(eid).get("default")):
                 continue
             vars_ = extract_vars_from_condition(cond)
             if not vars_:
@@ -2849,11 +2928,8 @@ def check_fingerprint(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
             props = graph.get_form_properties(uid)
             decision_props = [
                 pid for pid, meta in props.items()
-                if (
-                    pid.lower().startswith("out_")
-                    and (meta.get("writable") or "").strip().lower() in ("true", "")
-                )
-                and ("decision" in pid.lower() or "tier" in pid.lower() or "outcome" in pid.lower())
+                if (meta.get("writable") or "").strip().lower() in ("true", "")
+                and output_names(pid, meta) & {"unifieddecision", "escalationtier"}
             ]
             e06_detail["decision_props"] = decision_props
             if not decision_props:
@@ -2913,6 +2989,46 @@ def check_fingerprint(graph: BPMNGraph, discovered: Dict[str, Optional[str]]) ->
 # ============================================================================
 
 
+def grade_readiness(sections, require_document_judge=True):
+    """Keep workflow/evidence gates; bound only localized annotation omissions."""
+    blockers = []
+    structural = sections["A_structural"]
+    compliance = sections["C_compliance"]
+    for section, checks, exceptions in (
+        ("A_structural", structural["checks"], {"a32_documentation_on_new_tasks"}),
+        ("C_compliance", compliance, {"c09_rule_priority_declared"}),
+        ("D_anti_gaming", sections["D_anti_gaming"]["checks"], set()),
+    ):
+        blockers.extend(f"{section}.{name}" for name, value in checks.items()
+                        if value is False and name not in exceptions)
+    for name in ("structural_coverage", "rules_coverage"):
+        if compliance[name] != 1.0:
+            blockers.append(f"C_compliance.{name}")
+    if not sections["B_scenarios"]["meets_threshold"]:
+        blockers.append("B_scenarios.meets_threshold")
+    for name in ("e06_fingerprint_has_committee_form", "e07_fingerprint_loop_topology"):
+        if not sections["E_fingerprint"][name]:
+            blockers.append(f"E_fingerprint.{name}")
+    if require_document_judge and "c13_documents_not_placeholders" not in compliance:
+        blockers.append("C_compliance.c13_not_evaluated")
+    details = structural["details"]
+    deductions = {}
+    for name, passed, missing, eligible in (
+        ("task_documentation", structural["checks"]["a32_documentation_on_new_tasks"],
+         details.get("a32_missing_documentation", []), details["a32_documentation_tasks"]),
+        ("rule_priority_labels", compliance["c09_rule_priority_declared"],
+         compliance.get("c09_missing_priority", []), REQUIRED_RULES),
+    ):
+        missing = sorted(set(missing))
+        if not passed and (not missing or len(missing) * 4 >= len(eligible)):
+            blockers.append(f"annotation_completeness.{name}")
+        deductions[name] = {"missing": missing, "total": len(eligible),
+                            "deduction": min(0.05, 0.01 * len(missing))}
+    return {"reward": 0.0 if blockers else round(1.0 - sum(
+                item["deduction"] for item in deductions.values()), 2),
+            "critical_failures": sorted(blockers), "annotation_deductions": deductions}
+
+
 def evaluate(args) -> Dict:
     report: Dict[str, object] = {
         "task": "Z Global M&B Category Temporary Governance Restructuring (L3)",
@@ -2920,6 +3036,7 @@ def evaluate(args) -> Dict:
         "process_key": MODIFIED_PROCESS_KEY,
         "approach": "Self-contained anchor + topology + fingerprint validation",
         "sections": {},
+        "reward": 0.0,
     }
 
     try:
@@ -2944,7 +3061,7 @@ def evaluate(args) -> Dict:
 
     # --- Section A: Structural Topology ---
     print("=" * 60)
-    print("A. STRUCTURAL TOPOLOGY (50 checks, L3 + a37-a51)")
+    print("A. STRUCTURAL TOPOLOGY AND TASK INTERFACES")
     print("=" * 60)
     try:
         structural, struct_details = check_structural(graph, getattr(args, "scenarios", None))
@@ -2969,7 +3086,7 @@ def evaluate(args) -> Dict:
         print(f"  ERROR: {e}")
         traceback.print_exc()
         report["sections"]["A_structural"] = {"error": str(e), "all_pass": False}
-        a_pass = False
+        raise
 
     # --- Section B: Runtime Scenarios ---
     print("\n" + "=" * 60)
@@ -3057,7 +3174,12 @@ def evaluate(args) -> Dict:
     # E05: Tighten novel-qualifying escape hatch. Previously A+C+D was enough;
     # now requires B (runtime) too so a submission that passes structural/compliance
     # but fails runtime cannot slip through Section E via novel-qualifying.
-    novel_qualifying = a_pass and b_pass and c_pass and d_pass
+    core_structure = all(value for name, value in structural.items()
+                         if isinstance(value, bool) and name != "a32_documentation_on_new_tasks")
+    core_compliance = sc == 1.0 and rc == 1.0 and all(
+        value for name, value in c_extra_checks if name != "c09_rule_priority_declared"
+    )
+    novel_qualifying = core_structure and b_pass and core_compliance and d_pass
     # e06 and e07 both must hold: if fingerprint A was claimed, committee
     # form must capture a writable decision output (e06), AND the concrete
     # governance loop topology must exist (e07). Either failing vetoes E.
@@ -3087,19 +3209,20 @@ def evaluate(args) -> Dict:
         status = "PASS" if passed else "FAIL"
         print(f"  [{status}] {section}")
 
-    # c13: the document Judge fails placeholder content (tests/documents_judge.py). It is
-    # asked only when everything else passes, since the score is all or nothing.
     review = getattr(args, "document_review", None)
-    if review is not None and all(sections_pass.values()):
+    preliminary = grade_readiness(report["sections"], require_document_judge=False)
+    if review is not None and not preliminary["critical_failures"]:
         verdict = review()
         compliance["c13_documents_not_placeholders"] = verdict["pass"]
         compliance["c13_detail"] = verdict["documents"]
-        sections_pass["C_compliance"] = verdict["pass"]
+        sections_pass["C_compliance"] = c_pass and verdict["pass"]
         print(f"  [{'PASS' if verdict['pass'] else 'FAIL'}] c13_documents_not_placeholders")
 
     all_pass = all(sections_pass.values())
-    report["overall_pass"] = all_pass
     report["sections_summary"] = sections_pass
-    print(f"\n  OVERALL: {'PASS' if all_pass else 'FAIL'}")
+    report["grading"] = grade_readiness(report["sections"])
+    report["reward"] = report["grading"]["reward"]
+    report["overall_pass"] = all_pass and report["reward"] == 1.0
+    print(f"\n  OVERALL: {'PASS' if report['overall_pass'] else 'FAIL'}; reward={report['reward']:.2f}")
 
     return report

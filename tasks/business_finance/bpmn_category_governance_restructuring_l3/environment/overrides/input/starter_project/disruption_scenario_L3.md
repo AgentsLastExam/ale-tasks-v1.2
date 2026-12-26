@@ -49,7 +49,7 @@ Mid-cycle, a regulator flags a major M&B brand. The platform must:
 This triggers a **compliance sub-process** that must:
 - be reachable when `complianceCrisisDetected == true`,
 - contain at least two user tasks:
-  - `emergency_delist_task` (assigned to `complianceOfficer`)
+  - `emergency_delist_task` (assigned to `complianceOfficer` or `mbBusinessAnalyst`, subject to the assignment matrix)
   - `brand_risk_reassessment_task` (assigned to `complianceOfficer` or `mbBusinessAnalyst`),
 - once the crisis is resolved (delisting completed, reassessment concluded), re-enter the **joint-plan mature preparation** step so the revised plan is scored again through the unified decision; an unresolved crisis ends at `escalation_final_end` (see the regulator's letter).
 
@@ -66,7 +66,7 @@ The Z Global senior lead is overseeing multiple categories and can commit **at m
 - Firing routes to the **escalation path**, where the senior lead's expedited decision makes a bounded-scope call.
 - The firing path must only handle *top-tier* decisions (bounded escalation: at most 30% of decision paths route to the senior-lead-terminal branch, rule 11).
 
-Process variable: `escalationTier : string` with values `"critical" | "major" | "minor"`. The escalation flow is guarded by `${escalationTier == 'critical'}`.
+Process variable: `escalationTier : string` with values `"critical" | "major" | "minor"`. Only critical cases go to the senior lead. In the evaluated integration, the controller classifies a deadline breach as critical and updates the tier before the timer fires.
 
 ---
 
@@ -116,7 +116,7 @@ The modified process must satisfy all business rules (see `business_rules_L3.md`
 14. A/B test / free trial / new-merchant sub-flows preserved (policy-throttled not shutdown).
 15. `out_rationale` on every manual override.
 16. Terminal escalation end event `escalation_final_end`.
-17. Default flows on all new exclusive gateways.
+17. Default flows on new branching exclusive gateways, not single-output merges.
 18. Parallel review gateway (standardized and key-decision streams converge via parallel gateway).
 
 ## Typical Agent Mistakes (From the Case 2 Spec)

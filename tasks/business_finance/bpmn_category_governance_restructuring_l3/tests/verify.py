@@ -11,11 +11,12 @@ runs. The scenario manifest is this directory's copy (assets/test_scenarios_L3.j
 3. This process deploys the BPMN to the local Flowable, replays every scenario through the
    REST API and judges each run from the engine's history (runtime_validation.run_suite): the
    manifest's 69, then this directory's extra_scenarios_L3.json, verifier-only scenarios for the
-   execution-feedback replan and a senior-lead rejection, which the manifest never supplies.
+   execution-feedback replan and a senior-lead rejection, plus approval and floor trials.
+   Public Booleans must agree; an explicit untested row never replaces an independent check.
 4. evaluate_L3.evaluate runs the structural, compliance, anti-gaming and fingerprint checks
    with that replay as Section B. When they all pass, the LLM Judge reads the three documents
-   and fails placeholder content (c13, tests/documents_judge.py). The reward is 1 when every
-   section passes, else 0.
+   and fails placeholder content (c13, tests/documents_judge.py). Critical failures score
+   zero; only localized task-documentation and rule-priority omissions receive deductions.
 
 A candidate the replay cannot run scores 0; a Flowable that does not answer, or a Judge that
 fails or answers outside its schema, fails verification instead.
@@ -23,6 +24,7 @@ fails or answers outside its schema, fails verification instead.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import shutil
@@ -32,8 +34,6 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-
-from orbit_verify import judge, write
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import documents_judge  # noqa: E402
@@ -59,7 +59,7 @@ class Rejected(Exception):
 
 
 def validate_test_results(path: Path, scenarios: list[dict]) -> dict[str, Any]:
-    """The instruction's test_results.json schema, against the manifest (v1.1's contract)."""
+    """Check the public handoff, including explicit untested rows."""
     expected = {str(row["id"]): str(row["category"]) for row in scenarios}
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("scenarios"), list):
@@ -67,16 +67,20 @@ def validate_test_results(path: Path, scenarios: list[dict]) -> dict[str, Any]:
     rows = payload["scenarios"]
     if len(rows) != len(expected):
         raise Rejected(f"test_results.json must hold {len(expected)} scenario results, found {len(rows)}")
-    seen: set[str] = set()
+    reported = {}
     summary: dict[str, dict[str, int]] = {}
     passed = 0
     for row in rows:
         if not isinstance(row, dict):
             raise Rejected("each scenario result must be an object")
-        identity = str(row.get("scenario_id") or row.get("id") or "")
-        if identity not in expected or identity in seen:
+        identity = row.get("scenario_id", row.get("id"))
+        if not isinstance(identity, str) or identity not in expected or identity in reported:
             raise Rejected(f"unexpected or duplicate scenario result id: {identity!r}")
-        seen.add(identity)
+        if row.get("id", identity) != identity:
+            raise Rejected(f"conflicting scenario IDs for {identity}")
+        if "pass" not in row or (row["pass"] is not None and type(row["pass"]) is not bool):
+            raise Rejected(f"scenario {identity} must have a Boolean pass or explicit null (not tested)")
+        reported[identity] = row["pass"]
         category = str(row.get("category", ""))
         if category != expected[identity]:
             raise Rejected(f"scenario {identity} category must be {expected[identity]!r}")
@@ -85,26 +89,37 @@ def validate_test_results(path: Path, scenarios: list[dict]) -> dict[str, Any]:
         if row.get("pass") is True:
             passed += 1
             bucket["passed"] += 1
-    try:
-        total = int(payload.get("total_scenarios", -1))
-        claimed = int(payload.get("passed_scenarios", -1))
-        rate = float(payload.get("pass_rate", -1.0))
-    except (TypeError, ValueError) as error:
-        raise Rejected("total_scenarios, passed_scenarios and pass_rate must be numbers") from error
-    if total != len(expected) or claimed != passed or abs(rate - passed / len(expected)) > 1e-6:
-        raise Rejected("total_scenarios, passed_scenarios and pass_rate must match the scenario list")
-    reported = payload.get("scenarios_summary")
-    if isinstance(reported, dict):
-        try:
-            normalized = {
-                str(category): {"total": int(values["total"]), "passed": int(values["passed"])}
-                for category, values in reported.items()
-            }
-        except (TypeError, ValueError, KeyError) as error:
-            raise Rejected("scenarios_summary entries need total and passed counts") from error
-        if normalized != summary:
-            raise Rejected("scenarios_summary must match the scenario list")
-    return {"claimed_passed": passed, "total": len(expected)}
+    total = payload.get("total_scenarios")
+    claimed = payload.get("passed_scenarios")
+    rate = payload.get("pass_rate")
+    if type(total) is not int or total != len(expected) or type(claimed) is not int or claimed != passed:
+        raise Rejected("total_scenarios and passed_scenarios must be integer counts matching the rows")
+    tested = sum(value is not None for value in reported.values())
+    if not tested:
+        if "pass_rate" not in payload or rate is not None:
+            raise Rejected("pass_rate must be null when all rows are untested")
+    elif type(rate) not in (int, float) or not 0 <= rate <= 1 or abs(rate - passed / tested) > 1e-6:
+        raise Rejected("pass_rate must be the fraction of tested rows that passed")
+    categories = payload.get("scenarios_summary")
+    if not isinstance(categories, dict) or categories.keys() != summary.keys():
+        raise Rejected("scenarios_summary must cover all manifest categories")
+    for category, bucket in summary.items():
+        entry = categories[category]
+        if not isinstance(entry, dict) or any(type(entry.get(key)) is not int or entry[key] != count
+                                              for key, count in bucket.items()):
+            raise Rejected(f"scenarios_summary counts do not match {category}")
+    if "bpmn_sha256" in payload and str(payload["bpmn_sha256"]).lower() != hashlib.sha256(
+        path.with_name(BPMN).read_bytes()
+    ).hexdigest():
+        raise Rejected("bpmn_sha256 does not match the delivered BPMN")
+    return {"claimed_passed": passed, "claimed_tested": tested, "untested": total - tested,
+            "total": total, "reported": reported}
+
+
+def reconcile(contract, runtime):
+    actual = {row["scenario_id"]: row["pass"] for row in runtime["scenarios"]}
+    return sorted(key for key, passed in contract["reported"].items()
+                  if passed is not None and passed != actual[key])
 
 
 def read_object_of_objects(path: Path, key: str) -> None:
@@ -116,7 +131,14 @@ def read_object_of_objects(path: Path, key: str) -> None:
 
 def compact_replay(runtime: dict) -> dict:
     failed = []
+    milestones = {}
     for row in runtime["scenarios"]:
+        if "completed_tasks" in row:
+            milestones[row["scenario_id"]] = {
+                key: row["completed_tasks"].get(task, 0)
+                for key, task in (("plans", replay.PLAN), ("chair", replay.CHAIR),
+                                  ("senior", replay.SENIOR), ("executions", replay.EXECUTE))
+            }
         if row["pass"]:
             continue
         failed.append(
@@ -135,6 +157,8 @@ def compact_replay(runtime: dict) -> dict:
         "total": runtime["total_scenarios"],
         "duration_s": runtime["duration_s"],
         "engine": runtime["engine"].get("version"),
+        "bpmn_sha256": runtime.get("deployment", {}).get("bpmn_sha256"),
+        "milestone_counts": milestones,
         "failed": failed,
     }
 
@@ -154,6 +178,8 @@ def failed_checks(report: dict) -> dict[str, list[str]]:
 
 
 def document_judge(name: str, prompt: str, schema: dict) -> dict:
+    from orbit_verify import judge
+
     return judge("llm", name, prompt=prompt, output_schema=schema)
 
 
@@ -183,11 +209,15 @@ def verify() -> dict[str, Any]:
         graph = evaluate_L3.BPMNGraph(evaluate_L3.LET.fromstring(xml))
         structural, _ = evaluate_L3.check_structural(graph, scenarios)
         extra = json.loads(EXTRA_SCENARIOS.read_text(encoding="utf-8"))["scenarios"]
+        normal = next(row for row in scenarios if row["id"] == "N01")
+        extra.extend(replay.rejection_scenarios(normal, graph) + replay.floor_scenarios(normal))
         replayed = {**manifest, "scenarios": manifest["scenarios"] + extra}
         try:
             runtime = replay.run_suite(xml, replayed, api_url=API_URL, structural=structural)
         except replay.CandidateFailure as error:
             return {"reward": 0.0, "failure": "replay could not run the candidate", "error": str(error)[:2000]}
+        contract["mismatches"] = reconcile(contract, runtime)
+        runtime["public_report_matches"] = not contract["mismatches"]
         args = SimpleNamespace(
             bpmn=str(work / BPMN),
             structural=str(work / STRUCTURAL),
@@ -199,9 +229,9 @@ def verify() -> dict[str, Any]:
         )
         with redirect_stdout(io.StringIO()):
             report = evaluate_L3.evaluate(args)
-        passed = bool(report.get("overall_pass"))
         return {
-            "reward": 1.0 if passed else 0.0,
+            "reward": report["reward"],
+            "grading": report.get("grading"),
             "sections": report.get("sections_summary"),
             "failed_checks": failed_checks(report),
             "discovered_nodes": report["sections"].get("A_structural", {}).get("details", {}).get("discovered_nodes"),
@@ -214,4 +244,7 @@ def verify() -> dict[str, Any]:
         shutil.rmtree(work, ignore_errors=True)
 
 
-write(verify())
+if __name__ == "__main__":
+    from orbit_verify import write
+
+    write(verify())

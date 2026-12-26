@@ -1,6 +1,6 @@
 # Agents' Last Exam v1.1 business_finance/bpmn_category_governance_restructuring_l3, rebuilt from
-# rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's L3 evaluator (sections A-E, all or
-# nothing) with its Flowable replay, run in a separate verifier on this image's own Flowable
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring uses sections A-E with independent Flowable
+# replay, critical gates and bounded annotation deductions on this image's own Flowable
 # 6.5.0 over the five deliverables, plus an LLM Judge that fails placeholder documents (see
 # tests/verify.py).
 
@@ -24,8 +24,14 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/bpmn_category_governance_restructuring_l3"
 source_snapshot = "2026-10-27"
 conversion_notes = [
+  "Grading-audit repair: coordination roles use pre-decision topology and task-local duty evidence, excluding unrelated anchors and closeout. All eligible owners are checked, not the first text match. Required task IDs, typed enum values, authorization and runtime checks remain strict.",
+  "Contributor-approved bounded deductions: localized missing task documentation or rule-priority labels cost 0.01 each, capped at 0.05 per category. At least a quarter missing in either category still scores zero. All other gates and the document specificity cutoff are unchanged; the Judge still runs when only localized annotation gaps remain. Agent limit remains 18000 seconds. Existing calibration states and expectations retained; generic paired controls live in tests/test_semantic_resolution.py.",
+  "Local revision of 89d4a222: matrix and active role identity, typed bound producers, distinct planning dimensions, capacity isolation, default/merge rules, peer routing, document forms and senior conflict ordering. C13 remains a specificity screen (4,000 characters per entry, truncated IDs reported).",
+  "Local testing is recommended. The 69-row handoff allows explicit nulls for unchecked cases; checked rows and any BPMN digest must match. The oracle reports only its smoke check. All public and additional trials are independently required on verified deployment bytes, including V01-V06, a noncritical expedited request where the form accepts it, and two isolated risk-floor recoveries.",
+  "Controller supplies visit numbers and critical timeout tier only. Replay checks decision milestones and counts against trace/history. Final senior veto and bounded retry remain supported. Duty precedence applies to the senior conflict, not unrelated rule rankings; separate floor checks require bound producers too.",
+  "Prepared reference outputs and their controls route ordinary rejection through the bound and check tier on completed expedited requests. Stage scripts adapt copies, not stored assets. Historical submissions and existing calibration expectations remain unchanged.",
   "Converted to Orbit Task format 0.2: inputs and the Flowable software in environment/assets, changed inputs in environment/overrides, the scenario manifest in tests/assets, the repaired reference and calibration cases under calibration/.",
-  "Runs in a container instead of v1.1's Linux VM with Docker Compose (postgres:13, flowable-idm, flowable-task): Flowable 6.5.0's REST application runs as a native service with an in-memory database at the same URL and credentials, its heap capped at 1.5 GiB. The reference replays exactly as on v1.1's stack.",
+  "Runs in a container instead of v1.1's Linux VM with Docker Compose (postgres:13, flowable-idm, flowable-task): Flowable 6.5.0's REST application runs as a native service with an in-memory database at the same URL and credentials, its heap capped at 1.5 GiB.",
   "Environment: one Python 3.12 with the standard packages plus requests and lxml, which v1.1 runs installed; the compose file and software/README.txt, which only described the Docker stack, are left out.",
   "Limits: no network and no sudo; agent time limit 18000 s.",
   "Verification is separate, on this image's own Flowable, with the manifest from tests/assets; v1.1 replayed inside the agent's VM, stored the verdict there and read the manifest back from it, so a forged receipt or a rewritten manifest scored 1.",
@@ -48,10 +54,10 @@ conversion_notes = [
   "Scorer: a42 accepts a kill-switch skip path; a52 requires logistics to stay split -> task -> join (v1.1 passed a detached logistics task). a20 accepts a retry loop that reaches the joint-plan task through further gateways, the reachability Rule 12 states (v1.1 required a direct flow).",
   "Scorer: every element a rule's enforcing_elements or a modification's element list names must exist (removed ones must not); v1.1 needed one existing ID per entry.",
   "Scorer: a BPMN with service, script or send tasks, call activities, class or delegate-expression listeners, or EL beyond variable access scores 0, because the verifier's Flowable runs the model. Every attribute and element text is scanned, documentation included (Flowable evaluates a user task's documentation), with text around comments joined as Flowable reads it, and an expression ends at its closing brace outside string literals; an expression that never closes counts as code.",
-  "Scorer (c13, new): when every other check passes, an LLM Judge reads the 18 design-decision sections, 34 rule entries and 18 modification entries and fails a document when a quarter or more of its entries are placeholders (a choice or alternatives that name no design, a rule entry that does not say how its elements enforce the rule, a modification entry that does not identify its change). v1.1 checked only that fields and cited IDs exist, so content-free documents scored 1. The instruction and task prompt state the criterion; a Judge failure is a verifier error.",
+  "Scorer (c13): when the critical checks pass, an LLM Judge reads the 18 design-decision sections, 34 rule entries and 18 modification entries and fails a document when a quarter or more of its entries are placeholders. The instruction and task prompt state the criterion; a Judge failure is a verifier error.",
   "Instruction: says the no-code rule covers documentation and string literals, which timer the timer scenarios fire, and the document Judge's criterion; the task prompt's \"substantive content\" for design decisions now says what the Judge checks.",
   "Reference solution: Rule 28 switches made functional (v1.1's sat on parallel-split flows, which Flowable ignores), the latch guard and the unresolved-crisis exit added, and the documents' citations of absent gateways and flows corrected. Rule 12's decision -> execute -> replan loop and its senior-lead rejection added (v1.1's executed whatever the senior lead decided and never read execution feedback): team_executes_plan writes out_execution_needs_replan, which gw_execution_feedback sends back through gw_joint_plan_retry, and gw_senior_outcome executes only an approval, else replans the same way; the reference-based cases carry the same two gateways (tests/extra_scenarios_L3.json V02 and V03 replay them).",
-  "Replay: verify.py also replays tests/extra_scenarios_L3.json, verifier-only scenarios that the manifest never supplies (execution feedback that recovers, V01, and that exhausts the bound, V02; a senior-lead rejection, V03); the instruction says so. The manifest, and the test_results.json contract with it, stay v1.1's 69.",
+  "The private trials include tests/extra_scenarios_L3.json (feedback recovery, exhaustion and senior rejection). Only the 69 public IDs belong in test_results.json.",
 ]
 
 [environment]
@@ -293,12 +299,12 @@ expect = { reward = 0 }
 name = "run_deepseek_08dad69b"
 expect = { reward = 0 }
 
-# positive: Opus 5.5's run 1495e0c7: execution feedback goes through gw_joint_plan_retry and a senior-lead rejection replans; passes the verifier-only scenarios
+# positive: Opus 5.5's run 1495e0c7: execution feedback goes through gw_joint_plan_retry and a senior-lead rejection terminates without executing
 [[calibration]]
 name = "run_opus_1495e0c7"
 expect = { reward = 1 }
 
-# positive: MiniMax-M4's run 1009647e: every replan, execution feedback included, goes through the counter gateway, and both decision outcomes are read; passes the verifier-only scenarios
+# positive: MiniMax-M4's run 1009647e: every replan, execution feedback included, goes through the counter gateway, and a senior-lead rejection terminates without executing
 [[calibration]]
 name = "run_minimax_1009647e"
 expect = { reward = 1 }
