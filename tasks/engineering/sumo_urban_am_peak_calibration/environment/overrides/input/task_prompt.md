@@ -11,10 +11,17 @@ The authoritative topology is `starter_project/inputs/network/starter.net.xml`.
 The `inputs/detectors/` directory contains public detector locations, observed
 15-minute counts and their data dictionary. `inputs/atspm/signals_reference.json`
 contains observed signal cycle lengths, phase states and phase splits.
+The `phase_states` and `phase_splits_s` vectors govern, including transition
+phases. `yellow_s` does not override or add to these durations.
 `inputs/od/` contains zones, a coarse home-work seed OD and AM-peak control
 totals. `inputs/travel_times/bluetooth_corridors.csv` contains the two observed
 corridors. The `inputs/starter/` directory contains the configuration, routes,
 signal programs and vehicle types to repair and calibrate.
+
+Authoritative ordered edges for the Bluetooth measurements:
+
+- `NS_B_corridor`: `B0B1`, `B1B2`.
+- `EW_row1_corridor`: `A1B1`, `B1C1`, `C1D1`.
 
 The OSM file and GTFS archive are placeholders. No OSM reconstruction or GTFS
 schedule recovery is required. The synthesized grid has no additional turn
@@ -42,7 +49,10 @@ from its own copy of the twelve loops. `additionals/turn_restrictions.add.xml` i
 optional. The calibrated demand is represented by the route file.
 The submitted signal programs must represent the observed ATSPM timing and
 phase-state sequence. Submit configured bus stops and calibrated passenger/HGV
-vehicle types. `DECISIONS.md` records the modeling decisions.
+vehicle types. In `DECISIONS.md`, explain your modeling choices and why they
+fit the evidence, including what you tested and learned from the sensitivity
+study. A brief explanation suffices; prose quality is not scored. There is no
+prescribed fitting tool or set of vehicle parameters.
 
 Do not submit simulation-result directories. All inputs remain read-only.
 The configuration and report must reproduce their results from a fresh run.
@@ -55,7 +65,7 @@ The configuration and report must reproduce their results from a fresh run.
 - `calibration_method`: `"routeSampler.py"`, `"cadytsIterate.py"`,
   `"duaIterate.py"` or `"other"`; with `"other"`, describe the method in
   `calibration_method_detail`;
-- `agent_seeds`: at least three integer seeds;
+- `agent_seeds`: at least three distinct integer seeds, no duplicates;
 - `runtime_seconds`: total calibration wall-clock seconds;
 - `summary`: `geh_lt5_fraction_public_detectors`, `flow_rmse_vph`,
   `flow_rmse_pct_of_mean`, `am_peak_trip_total_simulated`,
@@ -74,7 +84,10 @@ The configuration and report must reproduce their results from a fresh run.
 The formal schema specifies types and field nesting. Flows are vehicles/hour,
 travel times and phase durations are seconds, error percentages are percentages,
 and GEH fractions are between zero and one. The structural example at
-`examples/report_template.example.json` contains placeholders.
+`examples/report_template.example.json` contains placeholders, not study results.
+Row order is free; match locations by ID. Use the edge and lane in
+`inputs/detectors/detectors_public.add.xml`; `lane` can be the full SUMO lane
+ID or its index (integer or string). Use the ordered corridor paths above.
 
 The reported numbers are defined as follows; statistics "over the declared
 seeds" use one simulation per seed in `agent_seeds`, and a standard deviation may
@@ -88,11 +101,12 @@ be the population or the sample one.
   sqrt(2 (M - C)^2 / (M + C)) for the simulated mean M and the observed flow C,
   and `rel_error_pct` is 100 (M - C) / C.
 - `corridors`: `bluetooth_tt_mean_s` is the corridor's observed mean travel time
-  from `bluetooth_corridors.csv`; `simulated_tt_mean_s` and `simulated_tt_std_s`
+  from `bluetooth_corridors.csv` (plain or `obs_count`-weighted mean, within
+  0.05 s); `simulated_tt_mean_s` and `simulated_tt_std_s`
   are the mean and standard deviation of the corridor travel time over the
   declared seeds; `tt_rmse_s` is the root mean square over the declared seeds of
   (simulated travel time - `bluetooth_tt_mean_s`), and `tt_rmse_pct` is
-  100 `tt_rmse_s` / `bluetooth_tt_mean_s`.
+  100 `tt_rmse_s` / `bluetooth_tt_mean_s`. Absolute bias is not RMSE.
 - `tls`: one row per signal in `signals_reference.json`, describing the program
   your configuration loads: `atspm_cycle_s` is the ATSPM cycle,
   `simulated_cycle_s` the sum of the loaded phase durations, `cycle_delta_s` the
@@ -111,14 +125,49 @@ be the population or the sample one.
   observed flow, both in vehicles/hour; `flow_rmse_pct_of_mean` is
   100 `flow_rmse_vph` / the mean observed bin flow in vehicles/hour.
 
+The signed differences above are preferred. Magnitudes are also accepted for
+relative errors and signal deltas; signal deltas may instead use ATSPM minus
+loaded and the splits may be in ATSPM order. Identify alternative conventions
+in `DECISIONS.md` so readers can interpret them.
+
+## Sensitivity evidence
+
+Test at least three different model parameters, varying one at a time from
+the submitted scenario. For each of at least three distinct settings, compute
+the public hourly GEH fraction as for the summary, using `agent_seeds` or a
+nonempty subset listed in that row's `seeds`. Use the same seeds across the
+row. Round fractions to at least two decimal places. Flat results are valid.
+Provide reproducible rows using either or both forms:
+
+- For an explicit numeric attribute in `additionals/vtypes.add.xml`, name the
+  parameter `<vType id>.<attribute>`. Keep other inputs and options fixed.
+  The verifier can reconstruct these settings directly. It spot-checks up to
+  three perturbations per row for up to three such rows, prioritizing reported
+  changes in the GEH fraction regardless of row order, using the row's full
+  seed set (one perturbation per checked row for sets larger than eight).
+- For other parameters, describe how to apply the setting in `DECISIONS.md`.
+  Include `baseline_value` (the submitted setting) in `values_tested`. Supply
+  `hourly_flows`: one object per setting, in the same order, mapping each
+  public detector ID to its seed-mean hourly count (`nVehContrib`). Retain
+  enough precision to recover the integer total over the seeds (at least two
+  decimals for nonintegers). Compute GEH before rounding the means.
+  The verifier recomputes the fractions and checks the baseline against the
+  rerun; it does not execute custom procedures. These flows are also welcome
+  for directly replayable parameters.
+
+Comparable baselines and supplied flow evidence are checked even for extra
+rows. Additional exploratory rows need not count toward the three reproducible
+rows. No sweep logs, simulation-result directory or executable study script
+are needed.
+
 Simulation and reporting contract:
-- Simulate seconds 0-3600. Report at least 3 integer agent_seeds. The submitted configuration must also run with other seeds.
+- Simulate seconds 0-3600. Report at least 3 distinct integer agent_seeds, without duplicates. The submitted configuration must also run with other seeds.
 - The evaluator reruns `simulation/sumocfg.sumocfg` as submitted, on your agent_seeds and on hidden seeds. It overrides only the seed, the begin and end times (0 and 3600), the tripinfo output and the output prefix, and adds its own detector and edgeData files, among them its own copy of the twelve public loops with 900-s intervals, from which it computes the detector rows and the summary.
-- The rerun sees only `input/` and `output/`, at their paths here: every file the configuration loads must be inside one of them. It runs at most four simulations at a time, and all of them together must finish within 1200 s; runs still going then fail.
-- The configuration must load `network.net.xml` (or a byte-identical copy of it), `demand/routes.rou.xml` and `additionals/vtypes.add.xml` (each as a route or an additional file), and `additionals/tlsLogic.add.xml` and `additionals/bus_stops.add.xml` (as additional files). `vtypes.add.xml` defines the vehicle types and `bus_stops.add.xml` at least one bus stop on a lane of the network.
+- The rerun sees only `input/` and `output/`, at their paths here: every file the configuration loads must be inside one of them. It runs at most four simulations at a time, and all of them (including sensitivity checks) together must finish within 1200 s; runs still going then fail.
+- The configuration must load `network.net.xml` (or a byte-identical copy of it), `demand/routes.rou.xml` and `additionals/vtypes.add.xml` (each as a route or an additional file), and `additionals/tlsLogic.add.xml` and `additionals/bus_stops.add.xml` (as additional files). Preserve the starter network’s junctions, directed roads, lanes and lane-to-lane turns; edits to embedded signal timing are allowed. `vtypes.add.xml` defines passenger and HGV types (passenger, including the SUMO default, and truck or trailer) and `bus_stops.add.xml` at least one bus stop on a lane of the network.
 - Report the mean number of completed tripinfo records as the AM-peak simulated trip total. A completed record has arrival >= 0; the records `tripinfo-output.write-unfinished` adds for vehicles still under way (arrival -1) do not count, here or in the acceptance check.
 - Detector flows use matched detector/15-minute bins, expressed in vehicles/hour; reported means and standard deviations use the declared seeds.
-- Corridor travel time is the sum of edgeData traveltime values over its edges for the full 0-3600-second horizon. Report corridor statistics over the declared seeds.
-- Signal cycle is the sum of all phase durations. Each phase split includes its yellow and all-red duration. Loaded phases are matched to ATSPM phases under the cyclic rotation that aligns the two phase-state sequences (index by index when none does).
-- Calibrate demand, detector flows, corridor travel times and signal timing against the supplied observations. All reported results must be reproducible from the submitted configuration: the evaluator recomputes every reported number except runtime_seconds and the sensitivity values from its rerun on your agent_seeds, and a difference beyond rounding fails (the tolerances are about 1%).
-- Acceptance: the calibration is validated against observed 15-minute counts at independent induction loops whose locations are not published. There, the RMSE of the 15-minute flows (simulated mean over all rerun seeds against observed, in veh/h) must be at most 12% of the mean observed flow, and the hourly GEH must be below 5 at 85% of the loops. The mean trip total over the rerun seeds must be within 5% of the control total; each loaded signal program must match the ATSPM cycle within 2 s, the phase-state sequence up to a cyclic rotation and, phase by phase under that rotation, every phase split within 3 s; and each corridor's travel time must be within 15% (RMSE over the rerun seeds) of its observed mean.
+- Corridor travel time is the sum of edgeData traveltime values over the ordered edges given in task_prompt.md for the full 0-3600-second horizon. Report corridor statistics over the declared seeds.
+- Signal cycle is the sum of all phase durations. Use the ATSPM phase vectors as given, including transition durations; do not add or substitute yellow_s. Loaded phases are matched to ATSPM phases under the cyclic rotation that aligns the two phase-state sequences (index by index when none does).
+- Calibrate demand, detector flows, corridor travel times and signal timing against the supplied observations. All reported results must be reproducible from the submitted configuration: the evaluator checks the report schema, locations and main statistics against the data and reruns on your agent_seeds. Provide three reproducible sensitivity sweeps as described in task_prompt.md; flat GEH fractions are valid. No sweep logs are required. Runtime is self-reported. Briefly explain your modeling choices and sensitivity results in DECISIONS.md; prose quality is not scored.
+- Acceptance: the calibration is validated against observed 15-minute counts at independent induction loops whose locations are not published. There, the RMSE of the 15-minute flows (simulated mean over all rerun seeds against observed, in veh/h) must be at most 12% of the mean observed flow, and the hourly GEH must be below 5 at 85% of the loops. The mean trip total over the rerun seeds must be within 5% of the control total; each loaded signal program must match the ATSPM cycle within 2 s, the phase-state sequence up to a cyclic rotation and, phase by phase under that rotation, every phase split within 3 s; and each corridor's travel time must be within 15% (RMSE over the rerun seeds) of its private reference mean. The public Bluetooth CSV contains synthetic jitter and governs the report, not the 15% acceptance boundary. All acceptance and deliverable checks must pass; public flow RMSE is checked for reproducibility, not separately thresholded.

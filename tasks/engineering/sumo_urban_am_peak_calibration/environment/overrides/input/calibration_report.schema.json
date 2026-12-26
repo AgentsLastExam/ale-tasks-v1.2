@@ -19,6 +19,7 @@
         "type": "integer"
       },
       "minItems": 3,
+      "uniqueItems": true,
       "type": "array"
     },
     "calibration_method": {
@@ -133,17 +134,35 @@
       "items": {
         "properties": {
           "metric": {
-            "type": "string"
+            "const": "geh_lt5_fraction_public_detectors"
           },
           "metric_values": {
             "items": {
+              "minimum": 0,
+              "maximum": 1,
               "type": "number"
             },
             "minItems": 3,
             "type": "array"
           },
           "parameter": {
+            "pattern": "\\S",
             "type": "string"
+          },
+          "seeds": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "baseline_value": {"type": "number"},
+          "hourly_flows": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": {"type": "number", "minimum": 0}
+            }
           },
           "values_tested": {
             "items": {
@@ -183,6 +202,8 @@
           "type": "number"
         },
         "geh_lt5_fraction_public_detectors": {
+          "minimum": 0,
+          "maximum": 1,
           "type": "number"
         }
       },
