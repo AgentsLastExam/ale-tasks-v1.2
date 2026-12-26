@@ -12,7 +12,7 @@ Run contract:
 python reconstruct_fire_case.py --input-dir <scenario_input_dir> --output-dir <output_dir>
 ```
 
-Your code must work for the visible scenario in `input/visible/` and for additional same-schema scenario directories. Changing the arguments, filenames, or output directory contract will fail. Do not hard-code case IDs or output values.
+Your code must work for the visible scenario in `input/visible/` and for additional same-schema scenario directories. Use the specified arguments, filenames and output directory. Do not hard-code case IDs or output values.
 
 ## Software
 
@@ -29,7 +29,7 @@ Each scenario input directory contains:
 - `room_geometry.json`: room dimensions, vents (wall openings), obstructions, fire origin, and mesh candidates.
 - `detector_datasheets.csv`: detector IDs, types, locations, RTI/activation parameters, and soot thresholds.
 - `field_sensor_traces.csv`: sparse field observations used to infer the HRR ramp and detector/tenability timing.
-- `partial_fds/compartment_template.fds`: incomplete FDS deck that must be filled, not ignored.
+- `partial_fds/compartment_template.fds`: the scenario skeleton to complete. Fill a copy or generate an equivalent deck from the scenario data. Work outside the read-only input tree.
 - `docs/FDS_RECONSTRUCTION_CONTRACT.md`: formulas, schemas, rounding rules, labels, and scoring tolerances.
 - `docs/file_manifest.md`: file map for the package.
 
@@ -37,7 +37,7 @@ The starter project already contains every visible input file listed above under
 
 ## Required Outputs
 
-Write these files in the output directory:
+Write all seven files in the output directory. After the CLI, file-safety and deck checks pass, a missing or empty companion file loses its own points and any dependent memo citation, not independent work:
 
 - `completed_case.fds`
 - `device_manifest.json`
@@ -53,4 +53,4 @@ The FDS deck must include `HEAD`, `TIME`, `MESH`, `REAC`, `SURF`, `RAMP`, `VENT`
 
 A successful solution produces an FDS-valid deck and numerically consistent reconstruction artifacts for every same-schema scenario input directory.
 
-See `docs/FDS_RECONSTRUCTION_CONTRACT.md` for the exact formulas, tolerances, schemas, and required memo headings.
+See `docs/FDS_RECONSTRUCTION_CONTRACT.md` for the formulas, tolerances, schemas and memo requirements, including the ramp rationale, limitations and labelled findings tied to the submitted tables.

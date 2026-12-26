@@ -56,9 +56,8 @@ RUN useradd --system --user-group --no-create-home --home-dir /nonexistent \
 
 # The v1.1 task directory: input/ and software/ from the v1.1 data release (assets/), the
 # rewritten TASK_PROMPT.md copies and the scenario contract (overrides/), and an empty output/.
-# Owned by the agent; directories and the software wrappers 0755, files 0644.
 ARG BASE=/media/user/data/agenthle/transport_safety/fds_single_compartment_detector_reconstruction/base
-COPY --chown=user:user assets/base/input/ ${BASE}/input/
+COPY assets/base/input/ ${BASE}/input/
 COPY --chown=user:user assets/base/software/ ${BASE}/software/
 COPY --chown=user:user overrides/ ${BASE}/
 RUN cd ${BASE} \
@@ -75,7 +74,8 @@ RUN cd ${BASE} \
         "7dbf0663990791d6ab535a6cc53a4bd138435ee8554e345d08f68071a94564bc  software/smokeview" \
         | sha256sum -c - \
     && install -d -o user -g user ${BASE}/output \
-    && chown user:user /media/user/data/agenthle /media/user/data/agenthle/transport_safety \
+    && chown -R root:root ${BASE}/input \
+    && chown root:root /media/user/data/agenthle /media/user/data/agenthle/transport_safety \
         /media/user/data/agenthle/transport_safety/fds_single_compartment_detector_reconstruction ${BASE} \
     && chmod 0755 /media/user /media/user/data /media/user/data/agenthle \
         /media/user/data/agenthle/transport_safety \

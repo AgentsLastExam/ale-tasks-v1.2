@@ -15,10 +15,8 @@ that match. What changed (all stated in the scenario contract):
   published sets, compared ignoring case and treating '-', '_' and blanks alike; accepted is
   true/false. A heat detector's soot_threshold_time_s is empty (or n/a, na, nan, none, null, -).
 - grid activation_time_delta_s is not scored (v1.1 used an undisclosed formula).
-- The memo needs the seven headings and, in the same paragraph as a cited ID, the value the
-  contract asks for: a mesh with its dstar_over_dx (within 0.05), a target with its
-  first_untenable_time_s (within 0.5 s); one detector ID anywhere. v1.1 required the first ID
-  of each kind, the exact strings of two numbers and one of four keywords.
+- Memo credit is for populated sections, ramp rationale, scope, and findings linked to
+  both the submitted and reference tables. See the scenario contract for citation formats.
 """
 
 from __future__ import annotations
@@ -28,6 +26,7 @@ import io
 import json
 import math
 import re
+from collections import Counter
 
 TIME_TOL, TEMP_TOL, HRR_TOL, VIS_TOL = 0.5, 0.5, 0.5, 0.05
 HRR_KEY_TOL = 0.01
@@ -211,46 +210,126 @@ def score_manifest(data: bytes, reference: bytes) -> tuple[float, list[str]]:
     return passed / checks, messages[:12]
 
 
-_MEMO_NUMBER = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d+)?")
+_MEMO_NUMBER = r"[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?"
+_RATIO = r"(?:dstar_over_dx|d(?:star|\*)\s*/\s*dx|d\* to cell[- ]size ratio)"
+_FIRST = r"(?:first[_ -]untenable(?:[_ -]time(?:_s)?)?|(?:first )?becomes? untenable)"
 
 
-def _has_id(text: str, ident: str) -> bool:
-    return re.search(rf"(?<![A-Za-z0-9_]){re.escape(ident)}(?![A-Za-z0-9_])", text) is not None
+def _sections(text: str) -> dict[str, str]:
+    parts = re.split(r"(?m)^ {0,3}(#{1,2} [^\n]+)$", text)
+    sections = {"": parts[0].strip()}
+    for header, body in zip(parts[1::2], parts[2::2]):
+        header = header.rstrip(" #\t")
+        sections[header] = (sections.get(header, "") + "\n" + body).strip()
+    counts = Counter(sections.values())
+    return {header: body for header, body in sections.items() if body and counts[body] == 1}
 
 
-def _cited_with(paragraphs: list[str], ident: str, value: float, tol: float) -> bool:
-    for paragraph in paragraphs:
-        if _has_id(paragraph, ident):
-            numbers = [float(m) for m in _MEMO_NUMBER.findall(paragraph)]
-            if any(abs(n - value) <= tol + EPS for n in numbers):
-                return True
-    return False
+def _memo_rows(data: bytes, key: str, metric: str | None) -> dict:
+    rows = read_table(data, ["case_id", key] + ([metric] if metric else []))
+    counts = Counter((row["case_id"], row[key]) for row in rows)
+    return {(row["case_id"], row[key]): row for row in rows if counts[row["case_id"], row[key]] == 1}
 
 
-def score_memo(data: bytes, detector_ids: list[str], grid_reference: bytes,
-               tenability_reference: bytes) -> tuple[float, list[str]]:
+def _assertions(text: str, identifiers: re.Pattern, key: str, metric: str):
+    """Read labelled values from their own table cell or the preceding ID's clause."""
+    field = re.compile(rf"\b{metric}\b\s*(?:\(s\)\s*)?(?:=|:|is|at|of)?\s*"
+                       rf"({_MEMO_NUMBER})s?(?!\w|\.\d)", re.I)
+    columns = None
+    for line in text.splitlines():
+        if "|" in line:
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            names = [label(cell) for cell in cells]
+            if key in names or key.removesuffix("_id") in names:
+                id_col = names.index(key if key in names else key.removesuffix("_id"))
+                metrics = [col for col, cell in enumerate(cells)
+                           if re.fullmatch(rf"{metric}\s*(?:\(s\))?", cell, re.I)]
+                columns = (id_col, metrics[0]) if len(metrics) == 1 else None
+            elif columns and len(cells) > max(columns) and identifiers.fullmatch(cells[columns[0]]):
+                value = re.fullmatch(rf"({_MEMO_NUMBER})\s*(?:s)?", cells[columns[1]], re.I)
+                yield cells[columns[0]], number(value[1]) if value else None
+            continue
+        columns = None
+        for sentence in re.split(r"[.!?]\s+", line):
+            mentions = list(identifiers.finditer(sentence))
+            for pos, mention in enumerate(mentions):
+                end = mentions[pos + 1].start() if pos + 1 < len(mentions) else len(sentence)
+                for match in field.finditer(sentence, mention.end(), end):
+                    yield mention[0], number(match[1])
+
+
+def _finding(text, submitted, reference, key, metric=None, pattern=None, csv_tol=None, memo_tol=None):
+    expected = _memo_rows(reference, key, metric)
+    try:
+        actual = _memo_rows(submitted, key, metric)
+    except (UnicodeDecodeError, ValueError, csv.Error):
+        return f"cannot read submitted {key} rows"
+    row_keys = {ident: (case, ident) for case, ident in expected}
+    identifiers = re.compile(r"(?<![\w-])(?:" + "|".join(map(re.escape, row_keys)) + r")(?![\w-])")
+    if not metric:
+        if any(row_keys[match[0]] in actual for match in identifiers.finditer(text)):
+            return None
+        return f"no {key} linked to a unique scenario row"
+    found = False
+    for ident, value in _assertions(text, identifiers, key, pattern):
+        pair = row_keys[ident]
+        gold = float(expected[pair][metric])
+        reported = number(actual.get(pair, {}).get(metric))
+        if (value is None or reported is None or abs(reported - gold) > csv_tol + EPS
+                or abs(value - gold) > memo_tol + EPS or abs(value - reported) > memo_tol + EPS):
+            return f"{ident} {metric} is not supported by both the submitted row and the reference"
+        found = True
+    return None if found else f"no {key} with a labelled {metric}"
+
+
+def _rationale(body: str) -> bool:
+    observations = r"\b(?:traces?|observ\w*|samples?|readings?|measure\w*|data|anchors?)\b"
+    rules = (
+        (r"ignit\w*|onset|start\w*", r"(?:last|final) zero"),
+        (r"grow\w*|ris\w*|ramp", r"first (?:peak|maximum)|quadratic|t[- ]?squared|t\s*(?:²|\^2|\*\*2)"),
+        (r"steady|plateau", r"(?:last|final) (?:peak|maximum)|hold\w* (?:the )?peak"),
+        (r"decay\w*|declin\w*|fall\w*", r"linear\w*|first (?:later |subsequent )?zero"),
+    )
+    return bool(re.search(observations, body, re.I)) and any(
+        re.search(phase, sentence, re.I) and re.search(rule, sentence, re.I)
+        for sentence in re.split(r"[.!?]\s+", body) for phase, rule in rules)
+
+
+def _limits(body: str) -> bool:
+    qualification = r"\b(?:not|no|cannot|without|rather than|only|assume[ds]?|exclud\w*|neglect\w*|omit\w*|limited)\b"
+    scope = (r"\b(?:cfd|simulat\w*|solve|model\w*|validat\w*|safety|design|screening|traces?|data|"
+             r"synthetic|observ\w*|response|transport|leakage|uncertainty)\b")
+    return any(re.search(qualification, sentence, re.I) and re.search(scope, sentence, re.I)
+               for sentence in re.split(r"[.!?]\s+", body))
+
+
+def score_memo(data: bytes, submitted: dict[str, bytes], reference: dict[str, bytes]) -> tuple[float, list[str]]:
     name = "engineering_memo.md"
+    if not data:
+        return 0.0, [f"{name}: missing or empty"]
     try:
         text = decode(data)
     except UnicodeDecodeError as exc:
         return 0.0, [f"{name}: not UTF-8 ({exc})"]
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    paragraphs = re.split(r"\n\s*\n", text)
-    messages = [f"{name}: missing heading {h!r}" for h in MEMO_HEADINGS if h not in text]
-    passed = len(MEMO_HEADINGS) - len(messages)
-    grid = read_table(grid_reference, ["mesh_id", "dstar_over_dx"])
-    targets = read_table(tenability_reference, ["target_id", "first_untenable_time_s"])
-    checks = [
-        ("a detector ID", any(_has_id(text, d) for d in detector_ids)),
-        ("a mesh ID with its dstar_over_dx in the same paragraph",
-         any(_cited_with(paragraphs, g["mesh_id"], float(g["dstar_over_dx"]), MEMO_RATIO_TOL) for g in grid)),
-        ("a target ID with its first_untenable_time_s in the same paragraph",
-         any(_cited_with(paragraphs, t["target_id"], float(t["first_untenable_time_s"]), MEMO_TIME_TOL)
-             for t in targets)),
-    ]
-    for what, ok in checks:
-        if ok:
-            passed += 1
+    sections = _sections(text)
+    messages = [f"{name}: missing, empty or repeated section {header!r}"
+                for header in MEMO_HEADINGS if header not in sections]
+    points = 1 - len(messages) / len(MEMO_HEADINGS)
+    for header, check in ((MEMO_HEADINGS[1], _rationale), (MEMO_HEADINGS[-1], _limits)):
+        if check(" ".join(sections.get(header, "").split())):
+            points += 1
         else:
-            messages.append(f"{name}: does not cite {what}")
-    return passed / (len(MEMO_HEADINGS) + len(checks)), messages
+            messages.append(f"{name}: missing explanation in {header}")
+    findings = "\n\n".join(sections.values()).replace("`", "").replace("**", "")
+    for table, weight, fields in (
+        ("detector_activation.csv", 1, ("detector_id",)),
+        ("grid_sensitivity.csv", 2, ("mesh_id", "dstar_over_dx", _RATIO, RATIO_TOL, MEMO_RATIO_TOL)),
+        ("tenability_summary.csv", 2, ("target_id", "first_untenable_time_s", _FIRST, TIME_TOL, MEMO_TIME_TOL)),
+    ):
+        problem = _finding(findings, submitted[table], reference[table], *fields)
+        if problem:
+            messages.append(f"{name}: {problem}")
+        else:
+            points += weight
+    return points / 8, messages

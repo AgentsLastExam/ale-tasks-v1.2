@@ -4,6 +4,9 @@
 set -euo pipefail
 base=$1
 cd "$2"
+test ! -w "$base"
+test -z "$(find "$base/input" -writable -print -quit)"
+test -w "$base/output"
 python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version; print("python", sys.version.split()[0])'
 for py in python python3; do
   [ "$("$py" -c 'import os, sys; print(os.path.realpath(sys.executable))')" = /opt/python/bin/python3.12 ]

@@ -1,4 +1,4 @@
-"""Read an FDS input file as FDS does and check it against the scenario.
+"""Read the scenario's FDS namelist fields; FDS itself checks input admissibility.
 
 FDS reads a record from a line whose first non-blank character is ``&``, followed by the
 namelist group name, up to the first ``/`` outside quotes; everything else is a comment. A
@@ -18,9 +18,8 @@ The instruction's "FDS Deck" rules fall in two parts (``check``):
   values). The deck's score is the share of them that pass.
 
 Tolerances, stated in the instruction: lengths 0.005 m, ramp times 0.01 s, ramp fractions
-1e-4, T_END 0.01 s, HRRPUA 0.5 %, the fire vent's area 5 %, PROP values 0.05. ``setup_input``
-gives the text FDS set-up is run on: the deck with its TIME record replaced by
-``&TIME T_END=0. /``.
+1e-4, T_END 0.01 s, HRRPUA 0.5 %, fire vent area 5 %, horizontal span difference
+0.02 m, PROP values 0.05. ``setup_input`` changes only the TIME record's end time.
 """
 
 from __future__ import annotations
@@ -36,6 +35,8 @@ RAMP_T_TOL, RAMP_F_TOL = 0.01, 1e-4
 T_END_TOL = 0.01
 HRRPUA_REL_TOL = 0.005
 FIRE_AREA_REL_TOL = 0.05
+FIRE_SPAN_TOL = 4 * LENGTH_TOL
+VECTOR_LENGTHS = {"IJK": 3, "XYZ": 3, "XB": 6}
 PROP_TOL = 0.05
 EPS = 1e-9  # a value exactly at a tolerance passes, whatever the binary rounding
 SMOKE, HEAT = "CHAMBER OBSCURATION", "LINK TEMPERATURE"
@@ -150,6 +151,24 @@ def _mask_strings(body: str) -> str:
     return "".join(out)
 
 
+def _assign_vector(params: dict[str, list], name: str, index: str, values: list) -> None:
+    size = VECTOR_LENGTHS[name]
+    section = re.fullmatch(r"\((\d+)(?::(\d+)(?::([+-]?\d+))?)?\)", re.sub(r"\s+", "", index))
+    if not section:
+        raise DeckError(f"unsupported {name} index {index[:40]}")
+    first, last, stride = section.groups()
+    start, stop, step = int(first), int(last or size), int(stride or 1)
+    if not (1 <= start <= size and 1 <= stop <= size and step):
+        raise DeckError(f"invalid {name} index {index[:40]}")
+    positions = range(start - 1, stop if step > 0 else stop - 2, step)
+    if len(values) > len(positions):
+        raise DeckError(f"too many values for {name}{index[:40]}")
+    vector = params.setdefault(name, [])
+    vector.extend([None] * (size - len(vector)))
+    for position, value in zip(positions, values):
+        vector[position] = value
+
+
 def _parse_params(body: str) -> dict[str, list]:
     """``NAME=values`` pairs of a record body."""
     masked = _mask_strings(body)
@@ -166,7 +185,11 @@ def _parse_params(body: str) -> dict[str, list]:
         end = starts[i + 1].start() if i + 1 < len(starts) else len(body)
         name = match.group(1).upper()
         values = _split_values(body[match.end():end])
-        if match.group(2):  # NAME(i:j)=...: an indexed part of an array
+        if name == "T_END" and match.group(2):
+            raise DeckError("T_END must be a scalar")
+        if match.group(2) and name in VECTOR_LENGTHS:
+            _assign_vector(params, name, match.group(2), values)
+        elif match.group(2):
             params.setdefault(name, []).extend(values)
         else:
             params[name] = values
@@ -198,9 +221,11 @@ def parse(text: str) -> list[Record]:
 
 
 def setup_input(text: str, records: list[Record]) -> str:
-    """The deck with its one TIME record replaced by T_END=0, so FDS stops after set-up."""
+    """Set only the checked T_END value to zero, leaving other options for FDS to check."""
     (time,) = [r for r in records if r.group == "TIME"]
-    return text[: time.start] + "&TIME T_END=0. /" + text[time.end:]
+    masked = _mask_strings(text[time.start:time.end - 1])
+    assignment = list(re.finditer(r"(?i)(?<!\w)T_END\s*=[\s,]*([^\s,]+)", masked))[-1]
+    return text[:time.start + assignment.start(1)] + "0." + text[time.start + assignment.end(1):]
 
 
 def _close(a: float | None, b: float, tol: float) -> bool:
@@ -330,7 +355,8 @@ def check(text: str, brief: dict, geometry: dict, detectors: list[dict], ramp: l
                    and abs(box[4] - oz) <= LENGTH_TOL + EPS and abs(box[5] - oz) <= LENGTH_TOL + EPS
                    and abs((box[0] + box[1]) / 2 - ox) <= 2 * LENGTH_TOL + EPS
                    and abs((box[2] + box[3]) / 2 - oy) <= 2 * LENGTH_TOL + EPS
-                   and abs((box[1] - box[0]) * (box[3] - box[2]) - area) <= FIRE_AREA_REL_TOL * area))
+                   and abs((box[1] - box[0]) - (box[3] - box[2])) <= FIRE_SPAN_TOL + EPS
+                   and abs((box[1] - box[0]) * (box[3] - box[2]) - area) <= FIRE_AREA_REL_TOL * area + EPS))
 
     props = {}
     for r in records:
