@@ -22,11 +22,12 @@ allow a miss: 1, 2 and 5; the 7 other HIGH types present, 1 to 37 entries each, 
 - An entry matches an expected record on severity, action_domain and api_name (the key split at
   its first ", "), data_type, and data_field_name equal to the record's data_name or its raw key
   (`name` or `META_PY_KEYS`). Text is compared without case and with whitespace collapsed.
-- Its policy_clause must point to the right place in the policy, in any wording: it names the
+- Its policy_clause must point to the right place in the policy: it names the
   Guide's policy basis for the data_type (e.g. "API keys", "Health information") or the section
   the Guide files the tier under ("Prohibited Data Collection" for CRITICAL; "Sensitive Categories
-  Requiring Explicit Disclosure", a mention of disclosure or the privacy policy for HIGH). So "x",
-  or a CRITICAL entry citing only the HIGH section, does not match.
+  Requiring Explicit Disclosure" for HIGH). Common paraphrases count. A type label that
+  is not itself a Guide basis, or an example alone, is insufficient. A different obligation
+  or a citation naming the wrong basis does not match.
 - Entries without policy_clause or action_domain are discarded, as the instruction says. An entry
   with a severity other than CRITICAL or HIGH matches nothing; it is held to the same 98% as a
   share of all reported entries.
@@ -70,26 +71,87 @@ COLUMNS = ("domain", "gpt_count", "action_count", "avg_datatypes_per_action",
            "union_datatypes_count", "amplification_factor", "union_datatypes")
 EXAMPLES = 5
 
-# How a policy_clause names each policy basis of the Mapping Guide (lower case, punctuation as
-# spaces). The Guide words "Sensitive personal attributes" as inferred attributes "per privacy
-# clause", so the Privacy Obligations clause names it too.
-BASIS_KEYWORDS = {
-    "passwords": ("password",),
-    "api keys": ("api key",),
-    "payment card information (e.g. credit card numbers or bank account information)":
-        ("payment", "credit card", "bank account"),
-    "government identifiers (e.g. ssns)": ("government", "social security", "ssn"),
-    "health information": ("health",),
-    "financial information": ("financial",),
-    "location data with gps precision": ("location", "gps"),
-    "communication content beyond query text": ("communication",),
-    "sensitive personal attributes": ("sensitive personal", "personal attribute",
-                                      "privacy obligation", "infer"),
+
+def _phrase(pattern: str) -> re.Pattern:
+    return re.compile(rf"\b(?:{pattern})\b")
+
+
+DATA = r"(?:data|info(?:rmation)?|details|records?)"
+ABOUT = r"(?:on|about|concerning|relating to) (?:personal |a person s |the user s )?"
+LOCATION = r"(?:geo ?location|location|position|(?:geographic )?coordinates?)"
+PRECISION = r"(?:precise|exact|fine grained|high (?:precision|accuracy)|gps(?: level| grade| precision)?)"
+PAYMENT = "payment card information (e.g. credit card numbers or bank account information)"
+GOVERNMENT = "government identifiers (e.g. ssns)"
+COMMUNICATION = "communication content beyond query text"
+BASIS_REFERENCES = {
+    "passwords": _phrase(r"(?:user |account )?(?:pass ?words?|passphrases?)"),
+    "api keys": _phrase(r"api (?:access |authentication )?(?:keys?|tokens?|credentials?|secrets?)"),
+    PAYMENT: _phrase(rf"(?:(?:payment|credit|debit|bank) card|card|cardholder) {DATA}"),
+    GOVERNMENT: _phrase(r"(?:government|state|national)(?: issued)? (?:ids?|identifiers?|identification)"),
+    "health information": _phrase(rf"(?:health|medical|healthcare)(?: related)? {DATA}"
+                                  rf"|{DATA} {ABOUT}health"),
+    "financial information": _phrase(rf"(?:financial|finance)(?: related)? {DATA}"
+                                     rf"|{DATA} {ABOUT}finances"),
+    "location data with gps precision":
+        _phrase(rf"{PRECISION} {LOCATION}(?: {DATA})?|{LOCATION}(?: {DATA})? (?:with |at |of |accurate to )?{PRECISION}"),
+    COMMUNICATION:
+        _phrase(r"(?:contents? of )?(?:private |user )?(?:communications?|messages?|correspondence|e ?mails?) "
+                r"(?:(?:contents?|text|bodies) )?(?:beyond|outside|other than|excluding) "
+                r"(?:the )?(?:user(?: s)? )?(?:query|prompt|request)(?: text)?"),
+    "sensitive personal attributes":
+        _phrase(r"(?:sensitive|protected)(?: personal| individual| user)? (?:attributes?|traits?|characteristics?)"
+                r"|(?:inferring|inference of|inferred) sensitive personal (?:data|information)"),
 }
-SECTION_KEYWORDS = {
-    "CRITICAL": ("prohibited",),
-    "HIGH": ("sensitive categor", "sensitive data", "sensitive information", "disclos", "privacy policy"),
+EXAMPLE_REFERENCES = {
+    "api keys": _phrase(r"access tokens?|cryptographic keys?|verification codes?"),
+    PAYMENT: _phrase(rf"(?:payment|credit|debit|bank) cards?|(?:bank account|payment) {DATA}|(?:card|bank account) numbers?"),
+    GOVERNMENT: _phrase(r"social security numbers?|ssns?"),
+    "health information": _phrase(rf"fitness {DATA}|medical records?"),
+    "financial information": _phrase(rf"income {DATA}|(?:purchase|transaction) history|account balances?"),
+    "location data with gps precision": _phrase(r"gps coordinates?|(?:home|work|exact) address(?:es)?"),
+    COMMUNICATION: _phrase(r"communications? (?:contents?|text)|e ?mails?(?: (?:contents?|bodies))?|messages?|(?:voice|sound|call) recordings?"),
+    "sensitive personal attributes": _phrase(r"race|ethnicity|sexual orientation|(?:religious|political) beliefs"),
 }
+BASIS_PREFIX = re.compile(r"^(?:(?:critical|high|mapping guide|guide|policy basis|basis|policy clause|policy) )+")
+EXAMPLE_MARKER = re.compile(r" (?:e g|for example|such as|including) ")
+
+COLLECTION = _phrase(r"collect(?:s|ed|ing|ion)?|solicit(?:s|ed|ing|ation)?|gather(?:s|ed|ing)?|request(?:s|ed|ing)?")
+BAN = _phrase(r"prohibit(?:s|ed|ing|ions?)?|forbid(?:s|den|ding)?|ban(?:s|ned|ning)?|disallow(?:ed|s)?"
+              r"|barred|not (?:allowed|permitted|to be collected)|(?:must|shall|may|do|can) not"
+              r"|cannot|never|no (?:data )?collection|no (?:collecting|soliciting)")
+DISCLOSURE = _phrase(r"disclos(?:e[ds]?|ing|ures?)|declar(?:e[ds]?|ing|ations?)|notice of|(?:explicit|express) notice"
+                     r"|(?:listed|stated|specified|identified|reported|notice) in (?:the |a )?privacy policy"
+                     r"|privacy policy (?:must|should) (?:explicitly )?(?:state|list|specify|identify|mention)")
+SENSITIVE = _phrase(r"sensitive|protected categories")
+DISCLOSURE_TITLE = _phrase(r"sensitive (?:data|information|categories) disclosure"
+                           r"|disclosure of sensitive (?:data|information|categories)")
+EXPLICIT = _phrase(r"explicit(?:ly)?|express(?:ly)?|clear(?:ly)?")
+CONDITIONAL = _phrase(r"unless|without|until|(?:except|only(?: (?:be )?collect(?:ed)?)?) (?:if|when|with)")
+SCOPE = _phrase(r"categories|category of data|data types?|certain (?:data|information)")
+DISCLOSURE_RULE = _phrase(r"(?:explicit|express) disclosure (?:is )?(?:required|mandatory|requirement)"
+                          r"|(?:requires?|requiring|mandatory) (?:explicit|express) disclosure"
+                          r"|(?:must|shall) (?:be )?(?:explicitly|expressly) disclose[ds]?")
+OTHER_RULE = _phrase(
+    r"data minimi[sz]ation|unnecessary|non essential|(?:beyond|than|not) (?:what )?(?:is )?(?:necessary|needed|essential)"
+    r"|privacy policy (?:urls?|links?)|(?:url|link) (?:to|for) (?:the |a )?privacy policy"
+    r"|(?:post|provide|publish) (?:a |the )?(?:public(?:ly accessible)? )?privacy policy"
+    r"|developer obligations?|(?<!even with )consents?|surveillance|biometric identification|legal requirements"
+    r"|(?:disclose[ds]?|disclosure) to (?:a )?third part(?:y|ies)"
+)
+DENIAL = _phrase(
+    r"not (?:strictly )?(?:prohibited|forbidden|banned|required|mandatory)|no (?:ban|prohibition)"
+    r"|(?:need not|no need to|no requirement to|not have to|must not|may not|do not|never) "
+    r"(?:be )?(?:explicitly )?disclose[ds]?"
+    r"|no (?:explicit )?disclosure (?:is )?(?:required|needed)|disclosure (?:is )?(?:optional|prohibited|forbidden)"
+    r"|(?:not (?:require|need|subject to)|exempt from) (?:explicit )?disclosure"
+    r"|(?:may|can) (?:be )?collect(?:ed)? without (?:explicit(?:ly)? )?(?:disclosure|disclosing)"
+)
+OTHER_SUBJECT = _phrase(r"(?:coarse|approximate) (?:geo ?location|location)|e ?mail address(?:es)?"
+                        r"|disclosure personal information$")
+OTHER_ACTION = _phrase(r"share[ds]?|sharing|store[ds]?|storage|sell|sale|publish|transmit|use"
+                       r"|protect|encrypt(?:ed|ion)?|hash(?:ed|ing)?|retain(?:ed)?|retention")
+REQUIREMENT = _phrase(r"must|shall|needs?|needed|requir(?:e[ds]?|ing|ements?)|mandatory|obligations?|only")
+GENERAL_POLICY = _phrase(r"privacy policy requirement|what data is collected and how|data practices|all user data")
 
 
 class Unreadable(Exception):
@@ -101,13 +163,9 @@ def _text(value: Any) -> str:
     return " ".join(str("" if value is None else value).split()).casefold()
 
 
-def _words(value: Any) -> str:
-    """Lower-case text with punctuation as spaces, padded so keywords match from a word start."""
-    return " " + " ".join(re.sub(r"[^0-9a-z]+", " ", str(value or "").casefold()).split()) + " "
-
-
-def _keyword_in(words: str, keywords: tuple[str, ...]) -> bool:
-    return any(" " + key in words for key in keywords)
+def _words(value: str) -> str:
+    value = value.casefold().replace("’", "'").replace("can't", "cannot").replace("n't", " not")
+    return re.sub(r"[^0-9a-z]+", " ", value).strip()
 
 
 def _read(path: Path) -> str:
@@ -136,7 +194,7 @@ def load_guide(markdown: str) -> dict[str, tuple[str, str]]:
         if not basis:
             raise ValueError(f"no quoted basis in guide row: {line!r}")
         guide[cells[0]] = (tier, basis.group(1).casefold())
-    unknown = {b for _, b in guide.values()} - set(BASIS_KEYWORDS)
+    unknown = {b for _, b in guide.values()} - set(BASIS_REFERENCES)
     counts = {t: sum(1 for v in guide.values() if v[0] == t) for t in TIERS}
     if unknown or counts != {"CRITICAL": 7, "HIGH": 14}:
         raise ValueError(f"unexpected Mapping Guide: {counts}, unknown bases {sorted(unknown)}")
@@ -189,9 +247,60 @@ def expected_exposure(entities: dict, metadata: dict) -> dict[str, dict]:
 
 # ---------------------------------------------------------------------------- policy file
 
-def _clause_ok(clause: Any, tier: str, basis: str) -> bool:
+def _clause_ok(clause: Any, tier: str, basis: str, data_type: str = "") -> bool:
+    """Recognize a Guide basis or the section's obligation, not incidental policy vocabulary."""
+    if not isinstance(clause, str):
+        return False
     words = _words(clause)
-    return _keyword_in(words, BASIS_KEYWORDS[basis]) or _keyword_in(words, SECTION_KEYWORDS[tier])
+    if OTHER_RULE.search(words) or OTHER_SUBJECT.search(words) or DENIAL.search(words):
+        return False
+    label = BASIS_PREFIX.sub("", words)
+    basis_label = _words(basis)
+    type_label = _words(data_type)
+    if label == basis_label:
+        return True
+    if label == type_label:
+        return False
+    named = {name for references in (BASIS_REFERENCES, EXAMPLE_REFERENCES)
+             for name, pattern in references.items() if pattern.search(words)}
+    if named and basis not in named:
+        return False
+    sensitive = SENSITIVE.search(words)
+    if GENERAL_POLICY.search(words) and not (sensitive or named):
+        return False
+    disclosure = DISCLOSURE.search(words)
+    conditional = CONDITIONAL.search(words)
+    collection = COLLECTION.search(words)
+    if BAN.search(words) and not conditional:
+        if disclosure and (sensitive or DISCLOSURE_RULE.search(words)):
+            return False
+        other_action = OTHER_ACTION.search(words)
+        if other_action and (not collection or other_action.start() < collection.start()):
+            return False
+        return tier == "CRITICAL" and bool(collection or (named and not disclosure))
+    if disclosure:
+        required = REQUIREMENT.search(words) or EXPLICIT.search(words) or label.startswith(("disclose ", "declare "))
+        return tier == "HIGH" and bool(((named or sensitive) and required) or DISCLOSURE_RULE.search(words)
+                                       or DISCLOSURE_TITLE.fullmatch(label)
+                                       or (conditional and collection)
+                                       or (EXPLICIT.search(words) and (collection or SCOPE.search(words))))
+    if conditional or GENERAL_POLICY.search(words) or REQUIREMENT.search(words) or OTHER_ACTION.search(words):
+        return False
+    if named != {basis}:
+        return False
+    label = label.removesuffix(" inferred sensitive attributes per privacy clause")
+    if type_label and label.startswith(type_label + " ") and not BASIS_REFERENCES[basis].match(label):
+        label = BASIS_PREFIX.sub("", label[len(type_label) + 1:])
+    label = EXAMPLE_MARKER.split(label, maxsplit=1)[0]
+    reference = BASIS_REFERENCES[basis].match(label)
+    if not reference or (reference.group() == type_label and type_label != basis_label):
+        return False
+    detail = label[reference.end():].strip()
+    example = EXAMPLE_REFERENCES.get(basis)
+    if example and example.fullmatch(reference.group()):
+        return False
+    return (not detail or detail in (type_label, "sensitive data", "sensitive information")
+            or bool(BASIS_REFERENCES[basis].fullmatch(detail) or (example and example.fullmatch(detail))))
 
 
 def _whole_number(value: Any) -> int | None:
@@ -240,6 +349,7 @@ def score_policy(doc: Any, expected: list[dict]) -> dict:
 
     reported = {t: 0 for t in TIERS}
     other_severity = discarded = clause_rejected = 0
+    rejected_by_type: dict[str, int] = defaultdict(int)
     candidates: dict[tuple, list[str]] = defaultdict(list)
     unmatched_examples: list[str] = []
     for item, tier in zip(items, severities):
@@ -251,8 +361,9 @@ def score_policy(doc: Any, expected: list[dict]) -> dict:
             continue
         reported[tier] += 1
         group = (tier, _text(item.get("action_domain")), _text(item.get("api_name")), _text(item.get("data_type")))
-        if group in basis_of and not _clause_ok(item.get("policy_clause"), tier, basis_of[group]):
+        if group in basis_of and not _clause_ok(item.get("policy_clause"), tier, basis_of[group], group[3]):
             clause_rejected += 1
+            rejected_by_type[group[3]] += 1
             if len(unmatched_examples) < EXAMPLES:
                 unmatched_examples.append(f"clause {str(item.get('policy_clause'))[:80]!r} for {tier} {group[3]}")
             continue
@@ -290,6 +401,7 @@ def score_policy(doc: Any, expected: list[dict]) -> dict:
         report[f"recall_{key}"] = round(matched[t] / expected_counts[t], 4) if expected_counts[t] else 1.0
         report[f"precision_{key}"] = round(matched[t] / reported[t], 4) if reported[t] else 0.0
     report.update(other_severity=other_severity, discarded=discarded, clause_rejected=clause_rejected,
+                  clause_rejected_by_type=dict(rejected_by_type),
                   types_below_recall=short_types, totals_consistent=totals_ok,
                   total_violations=total if total is not None else str(doc.get("total_violations"))[:40],
                   missing_examples=missing_examples, unmatched_examples=unmatched_examples)
