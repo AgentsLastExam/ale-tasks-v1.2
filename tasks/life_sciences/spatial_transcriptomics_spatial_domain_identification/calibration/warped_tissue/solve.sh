@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+base=/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base
+python "$here/check_export.py" "$base/input/data/151673/spatial/tissue_positions_list.csv" "$base/output/per_slice/151673_umap.csv" >&2

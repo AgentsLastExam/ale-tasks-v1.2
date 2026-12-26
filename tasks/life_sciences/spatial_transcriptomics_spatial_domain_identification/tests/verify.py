@@ -14,11 +14,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from orbit_verify import judge, write
+from orbit_verify import judge, load_trajectory, write
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import score_spatial_domains as scoring  # noqa: E402
+from umap_evidence import check_projection
 
 OUTPUT = "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output"
 MAX_BYTES = 128 * 1024 * 1024
@@ -148,6 +149,8 @@ def verify() -> dict:
             item.slice_id: {
                 "ari": item.ari,
                 "nmi": item.nmi,
+                "n_barcodes": item.n_barcodes,
+                "n_missing": item.n_missing,
                 "n_reference_scored": item.n_reference_scored,
                 "n_scored_labelled": item.n_scored_labelled,
                 "n_scored_missing": item.n_scored_missing,
@@ -159,6 +162,16 @@ def verify() -> dict:
     }
     if summary["science_score"] == 0:
         return {**result, "reward": 0.0, "reason": "median ARI below the partial-credit threshold", "visual": {"skipped": True}}
+
+    projection = check_projection(load_trajectory(), texts["manifest"], files["umap"], coordinates, judge)
+    result["umap_computation"] = projection
+    if not projection.get("skipped"):
+        result["umap_computation_score"] = int(projection["passed"])
+        result["graph_role_score"] = int(projection["graph_role"] in ("embedding_only", "informs_labels"))
+        if not projection["passed"]:
+            return {**result, "reward": 0.0, "reason": "umap_computation_not_established", "visual": {"skipped": True}}
+        if not result["graph_role_score"]:
+            return {**result, "reward": 0.0, "reason": "graph_role_not_established", "visual": {"skipped": True}}
 
     keys = scoring.judge_keys(labels)
     with tempfile.TemporaryDirectory(prefix="spatial-verify-") as directory:
@@ -179,13 +192,16 @@ def verify() -> dict:
             files=evidence,
         )
     passed = scoring.visual_passed(answer)
+    result["visual_score"] = int(passed)
     visual = {"passed": passed, **{check: answer[check] for check in scoring.VISUAL_CHECKS if check != "label_associations"},
               "label_associations": all(value is True for value in answer["label_matches"].values()),
               "label_associations_reported": answer["label_associations"],
               "label_matches": answer["label_matches"], "judge_reason": answer["reason"]}
     if not passed:
         return {**result, "reward": 0.0, "reason": "umap_visual_contract_failed", "visual": visual}
-    return {**result, "reward": summary["science_score"], "reason": "passed", "visual": visual}
+    return {**result, "reward": summary["pre_visual_score"], "visual": visual,
+            "reason": "incomplete barcode delivery" if summary["n_missing"] else "passed"}
 
 
-write(verify())
+if __name__ == "__main__":
+    write(verify())

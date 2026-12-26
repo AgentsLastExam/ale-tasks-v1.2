@@ -1,4 +1,4 @@
-You are given 12 human DLPFC 10x Visium slices and must identify spatial domains (cortical layers) on every slice.
+Identify spatial domains on all 12 human DLPFC 10x Visium slices using only the supplied data. The target is each slice's held-out manual partition into cortical layers and white matter, not a specific clustering method.
 
 Visible inputs:
 - `input/data/<slice_id>/matrix.mtx`
@@ -17,11 +17,23 @@ Required output bundle under `output/`:
 - `manifest.json` — must contain `"has_graph": true`, `"has_embedding": true`, `"has_clustering": true`, an integer `"seed"`, and a nonempty string `"method"`
 - `per_slice/<slice_id>_labels.csv` for all 12 slices with exact header `barcode,predicted_label`
 - `umap_overlay_151673.png`
+- `per_slice/151673_umap.csv` with exact header `barcode,UMAP1,UMAP2`
 
 Hard requirements:
 - `n_clusters_pred` for each slice must exactly equal `input/data/slice_config.csv`
 - every barcode in a slice's `barcodes.tsv` gets one label in that slice's `per_slice/<slice_id>_labels.csv`
-- keep `data/` read-only and write only under `output/`
+- keep `input/` read-only and write only under `output/`
+
+Assessment:
+- Each slice must have exactly its target number of distinct labels, also reported in `summary.csv`. Label names are arbitrary and slice-local.
+- In `manifest.json`, describe how you obtained the labels and what the graph was used for in `method`. A neighborhood graph used only for an embedding (including the one built internally by UMAP) satisfies `has_graph` if you state that role. It does not imply spatial clustering. If a graph informed the labels, describe how. The recorded code and its execution must support the stated graph use; flags alone do not suffice. No particular clustering method is required.
+- Accuracy is the adjusted Rand index (ARI) against the manual partition on each slice, invariant to renaming labels. Spots with no manual annotation (NA) are excluded from accuracy, not from delivery. Normalized mutual information (NMI) is diagnostic only.
+- Let M be the median of the 12 ARIs (average of the middle two). The science score is 0 for M < 0.25. From 0.25 to 0.3335 it rises linearly from 0.5 to 1, reaching 1 when M + 0.0001 >= 0.3335. If any slice has ARI < 0.10, the science score is capped at 0.5.
+- Label every supplied barcode exactly once, including spots filtered during analysis. Missing more than 1% of annotated spots on any slice gives 0. For smaller losses, each missing annotated spot counts as a different singleton in accuracy. Any omission caps the score at the lesser of 0.99 and the lowest fraction of **all** supplied barcodes labeled on any slice. Unknown or duplicate barcodes are invalid.
+- A valid bundle, supported graph disclosure, a computed UMAP and a matching plot are mandatory for any credit. Otherwise the reward is 0; if these checks pass, it is the capped science score rounded to two decimals. Label identities in the plot must match the CSV, not just match up to permutation.
+
+UMAP computation evidence:
+Make the 151673 computation and export traceable in your recorded tool actions. Show the actual code and its execution, including the input representation or neighbor graph, UMAP operation and parameters, and how its result is joined to barcodes and written to the final CSV. For example, running a script written through the tools suffices; if using an existing script, display the relevant code as well. No additional file or particular UMAP implementation is required. A manifest claim or plot alone is not evidence. Rounding and consistent display transformations are fine. Neither a different projection nor warped tissue positions are UMAP. A near-affine copy of tissue positions (fit R² >= 0.999 on both axes) fails the coordinate check.
 
 Visual contract (spatial-umap-v2):
 - Submit `per_slice/151673_umap.csv` with exact header `barcode,UMAP1,UMAP2`.
