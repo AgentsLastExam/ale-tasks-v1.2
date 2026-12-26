@@ -6,7 +6,8 @@ provided locally in `input/runtime_env/motions-1.zip` and
 `input/runtime_env/policies.zip`; do not log in to W&B and do not fetch private
 W&B artifacts.
 
-Each case requires a complete recorded playback, its anchor tracking error
+Each case requires its own complete, ordered recording of the assigned checkpoint,
+even when checkpoints share a scene and reference motion, plus its anchor tracking error
 measurements (defined in the task instruction), a classification and an
 observation description. The classification definitions are:
 
@@ -24,7 +25,17 @@ observation description. The classification definitions are:
 
 Descriptions must be grounded in the recorded robot/reference behavior.
 Only describe terrain contacts or obstacle completion when the relevant
-geometry is visible. A playback reset does not count as a physical recovery.
+geometry is visible. The default lowstairs view omits the terrain; compare the
+robot with the reference. A playback reset does not count as a physical recovery.
+State the decisive behavior in `evidence.observation`; optional `evidence.notes`
+can clarify timing or scale but cannot replace the observation.
+
+Evaluate the bundled playback, not the policy's original training setup. The
+legacy loader for cases 01–03 does not restore separate observation-normalization
+state. In case 02 the motion's body ordering puts the nominal reference anchor
+near foot height at the start. Keep the loader, motion order and metric as given.
+Interpret the measurements alongside the recording rather than inferring a fall,
+recovery or training history from anchor error alone.
 
 Run `uv sync --python 3.11 --extra cpu --no-dev --locked` from the extracted
 mjlab project before using the listed commands. The included lockfile pins the
