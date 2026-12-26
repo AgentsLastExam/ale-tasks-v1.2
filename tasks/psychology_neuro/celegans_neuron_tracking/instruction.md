@@ -25,7 +25,7 @@ The machine has no network. Python 3.12 with h5py, NumPy, SciPy, scikit-image, O
 - Do not rename datasets or change array shapes.
 - Do not modify files under `/media/user/data/agenthle/psychology_neuro/celegans_neuron_tracking/137/input`.
 
-How the result is scored is in section 6 of the solve guide.
+Section 6 of the solve guide explains how agreement with the published annotation is scored. Identity is checked within each frame and averaged over points, not frames. An annotated point you omit counts as a miss even if you leave the whole frame empty.
 
 Complete the task fully autonomously; no user will intervene.
 When finished, terminate all child processes you started.

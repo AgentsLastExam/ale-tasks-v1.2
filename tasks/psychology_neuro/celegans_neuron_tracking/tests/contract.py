@@ -34,47 +34,60 @@ def _structure(handle):
 
 
 def check(src_path, pred_path) -> list[str]:
+    # Snapshot the private input first. HDF5 can fail during a lazy dataset read
+    # even when opening the file succeeded. Such failures must propagate.
+    with h5py.File(src_path, "r") as src:
+        groups, datasets = _structure(src)
+        attrs = {path: _attrs(src[path]) for path in ["/", *groups, *datasets]}
+        shape = src["points"].shape
+        data = {path: src[path][...] for path in datasets if path != "points"}
+    try:
+        with h5py.File(pred_path, "r") as pred:
+            return _compare(pred, groups, datasets, attrs, shape, data)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        return [f"unreadable: {exc}"]
+
+
+def _compare(pred, src_groups, src_datasets, attrs, shape, data):
     errors = []
-    with h5py.File(src_path, "r") as src, h5py.File(pred_path, "r") as pred:
-        src_groups, src_datasets = _structure(src)
-        pred_groups, pred_datasets = _structure(pred)
-        # Checked before any value is read: reading follows the redirection.
-        redirected = [f"dataset_not_stored_in_file:{name}" for name in pred_datasets
-                      if pred[name].is_virtual or pred[name].external]
-        if redirected:
-            return redirected
-        pred_datasets = [name for name in pred_datasets
-                         if name in src_datasets or not POINTS_DATASETS.fullmatch(name)]
-        src_root, pred_root = _attrs(src), _attrs(pred)
-        for key in POINTS_ROOT_ATTRS - src_root.keys():
-            pred_root.pop(key, None)
-        if src_groups != pred_groups:
-            errors.append("group_structure_mismatch")
-        if src_datasets != pred_datasets:
-            errors.append("dataset_structure_mismatch")
-        if src_root != pred_root:
-            errors.append("root_attrs_mismatch")
-        if "points" not in pred:
-            return errors + ["missing_points_dataset"]
-        points = pred["points"]
-        if tuple(points.shape) != tuple(src["points"].shape):
-            return errors + ["points_shape_mismatch"]
-        if points.dtype.kind != "f":
-            errors.append("points_not_floating")
-        elif not np.isnan(points[:, 0, :]).all():
-            errors.append("sentinel_not_all_nan")
-        if _attrs(src["points"]) != _attrs(points):
-            errors.append("points_attrs_mismatch")
-        for path in src_groups:
-            if path in pred and _attrs(src[path]) != _attrs(pred[path]):
-                errors.append(f"group_attrs_mismatch:{path}")
-        for path in src_datasets:
-            if path == "points" or path not in pred:
-                continue
-            a, b = src[path], pred[path]
-            if a.shape != b.shape or a.dtype != b.dtype or _attrs(a) != _attrs(b) \
-                    or not np.array_equal(a[...], b[...]):
-                errors.append(f"dataset_mismatch:{path}")
-            if len(errors) >= 12:
-                break
+    pred_groups, pred_datasets = _structure(pred)
+    # Checked before any value is read: reading follows the redirection.
+    redirected = [f"dataset_not_stored_in_file:{name}" for name in pred_datasets
+                  if pred[name].is_virtual or pred[name].external]
+    if redirected:
+        return redirected
+    pred_datasets = [name for name in pred_datasets
+                     if name in src_datasets or not POINTS_DATASETS.fullmatch(name)]
+    src_root, pred_root = attrs["/"], _attrs(pred)
+    for key in POINTS_ROOT_ATTRS - src_root.keys():
+        pred_root.pop(key, None)
+    if src_groups != pred_groups:
+        errors.append("group_structure_mismatch")
+    if src_datasets != pred_datasets:
+        errors.append("dataset_structure_mismatch")
+    if src_root != pred_root:
+        errors.append("root_attrs_mismatch")
+    if "points" not in pred:
+        return errors + ["missing_points_dataset"]
+    points = pred["points"]
+    if not isinstance(points, h5py.Dataset) or points.shape != shape:
+        return errors + ["points_shape_mismatch"]
+    if points.dtype.kind != "f":
+        errors.append("points_not_floating")
+    elif not np.isnan(points[:, 0, :]).all():
+        errors.append("sentinel_not_all_nan")
+    if attrs["points"] != _attrs(points):
+        errors.append("points_attrs_mismatch")
+    for path in src_groups:
+        if path in pred and attrs[path] != _attrs(pred[path]):
+            errors.append(f"group_attrs_mismatch:{path}")
+    for path in src_datasets:
+        if path == "points" or path not in pred:
+            continue
+        a, b = data[path], pred[path]
+        if not isinstance(b, h5py.Dataset) or a.shape != b.shape or a.dtype != b.dtype \
+                or attrs[path] != _attrs(b) or not np.array_equal(a, b[...]):
+            errors.append(f"dataset_mismatch:{path}")
+        if len(errors) >= 12:
+            break
     return errors
