@@ -1,9 +1,9 @@
 """Count the Tower's floor slabs between the module tops and the Tower roof (numpy only).
 
 The OBJ is in millimetres, +Z up, ground floor at z=0 (verify.py's gates hold before this runs).
-Only the Tower rises above TOWER_MIN_MM (the Hall roof is at about 12.5 m and the modules reach
-about 16.3 m; the Tower's roof is at 36-37 m), so the Tower's outline, its stair annex included,
-is the 2-D convex hull of the face vertices above that height. A slab level is a height between
+The Tower's outline, its stair annex included, comes from persistent upper-storey sections
+in tower_geometry.py, not every high vertex (which could belong to a ramp or chimney).
+A slab level is a height between
 BAND_MM where nearly horizontal faces inside that outline, taken within WINDOW_MM of the height,
 together cover at least COVER of the outline; heights less than MERGE_MM apart are one level (a
 slab's top and underside). The reference renders show four slab levels in that band
@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import numpy as np
 
-TOWER_MIN_MM = 25_000.0
+from tower_geometry import tower_outline
+
 BAND_MM = (17_000.0, 34_000.0)
 MIN_LEVELS = 2
 COVER = 0.2
@@ -28,30 +29,9 @@ WINDOW_MM = 150.0
 MERGE_MM = 1_000.0
 
 
-def _hull(points: np.ndarray) -> np.ndarray:
-    """Counter-clockwise convex hull (monotone chain) of 2-D points."""
-    pts = np.unique(np.round(points, 3), axis=0)
-    if len(pts) < 3:
-        return pts
-
-    def turn(o, a, b):
-        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-
-    chains = []
-    for ordered in (pts, pts[::-1]):
-        chain: list = []
-        for p in ordered:
-            while len(chain) >= 2 and turn(chain[-2], chain[-1], p) <= 0:
-                chain.pop()
-            chain.append(p)
-        chains.append(chain[:-1])
-    return np.array(chains[0] + chains[1])
-
-
 def tower_levels(vertices: np.ndarray, faces: np.ndarray) -> dict:
     """The slab levels inside the Tower's outline; `passed` when there are at least MIN_LEVELS."""
-    used = vertices[np.unique(faces)]
-    hull = _hull(used[used[:, 2] >= TOWER_MIN_MM][:, :2])
+    hull = tower_outline(vertices[faces])
     result = {"tower_outline_m2": 0.0, "slab_levels_mm": [], "slab_covers": [],
               "min_levels": MIN_LEVELS, "passed": False}
     if len(hull) < 3:
