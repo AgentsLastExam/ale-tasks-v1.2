@@ -31,7 +31,8 @@ copy before giving it to `mbcheck`, and kills that account's processes when it s
 The dashboard. A non-archived row of REPORT_DASHBOARD named "Business Analytics Overview"
 (surrounding and repeated whitespace and case ignored). Each such dashboard is scored and the
 best counts. Item 1: one of its dashcards is a heading or text card (a virtual card) whose
-text contains the title, Markdown and punctuation ignored.
+text contains the title, Markdown and punctuation ignored. All items need usable,
+non-overlapping positions on the original dashboard, checked separately on each tab.
 
 The charts. A chart is satisfied by any dashcard of that dashboard whose saved question
 - is not archived, and it and every question it builds on query the Business Analytics
@@ -53,11 +54,11 @@ The charts. A chart is satisfied by any dashcard of that dashboard whose saved q
      funnel.dimension when it names a result column, else the result's one dimension column);
      the settings panel writes both, while funnel.rows without funnel.order_dimension leave
      the funnel in query order;
-  5. one row per device with its count of completed orders;
+  5. one row per device with weights proportional to completed orders;
   6. one row per orders.channel value with its count of completed orders, the counts in
      descending order down the rows.
-  Values are matched by value, never by query structure: some column gives the label and
-  another the number, in any order and among other columns; labels compare without case,
+  Compare the selected dimension and measure(s), or visible table columns, using question
+  settings with dashboard overrides. Labels compare without case,
   punctuation, spacing or a leading "1." numbering; months may read 2024-01, 2024-01-01,
   2024-01-01T00:00:00Z, Jan 2024, January 2024 or month number 1-12; money matches within
   0.01, counts exactly; a chart with extra or missing rows does not match.
@@ -96,11 +97,12 @@ title; and the dashboard's questions that count for no chart.
 
 A collected database that is missing, Recover cannot read or this module cannot parse, and a
 question Metabase rejects or fails to run, score 0 for what they affect. A verifier Metabase
-that does not start is a verifier error.
+that does not start or becomes unavailable is a verifier error.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import os
@@ -147,6 +149,7 @@ DISPLAYS = {
 }
 MBQL_ONLY = {1, 2}
 MONEY = 0.01 + 1e-6
+SHARE = 0.0001
 # Draws of the perturbed copy before giving up (a verifier error); about one draw in 12 is kept.
 DRAWS = 1000
 MAX_APP_DB = 4 << 30
@@ -213,6 +216,7 @@ def _acceptable(series: dict, shipped: dict) -> bool:
     return (all(a > b for a, b in zip(funnel, funnel[1:])) and len(set(top)) == 11 and len(names) == 10
             and all(series[k] != shipped[k] for k in series)
             and [len(series[k]) for k in (1, 2, 5, 6)] == [len(shipped[k]) for k in (1, 2, 5, 6)]
+            and not _same_shares(shipped[5], series[5], 2 * SHARE)
             and not all(a >= b for a, b in zip(counts, counts[1:])))
 
 
@@ -275,44 +279,193 @@ def _number(value) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _keyed(rows: list, expected: dict, labeler, tolerance: float) -> list | None:
-    """The rows' labels, in row order, when some label column and some value column give the
-    expected mapping exactly; else None."""
-    want = {labeler(k): v for k, v in expected.items()}
-    width = min((len(r) for r in rows), default=0)
-    if len(rows) != len(want):
-        return None
-    for li in range(width):
-        labels = [labeler(r[li]) for r in rows]
-        if None in labels or len(set(labels)) != len(labels) or set(labels) != set(want):
-            continue
-        for vi in range(width):
-            if vi == li:
-                continue
-            values = [_number(r[vi]) for r in rows]
-            if None not in values and all(abs(v - want[l]) <= tolerance for l, v in zip(labels, values)):
-                return labels
-    return None
+def _same_shares(actual: dict, expected: dict, tolerance: float = SHARE) -> bool:
+    if actual.keys() != expected.keys() or any(weight <= 0 for weight in actual.values()):
+        return False
+    total, reference = sum(actual.values()), sum(expected.values())
+    return total > 0 and reference > 0 and all(
+        abs(actual[key] / total - expected[key] / reference) <= tolerance for key in expected)
+
+
+def _table_amount(cell):
+    if isinstance(cell, str):
+        match = re.fullmatch(r"(?:\$|USD\s+)?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?:\s+USD)?",
+                             cell.strip(), re.IGNORECASE)
+        if not match:
+            return None
+        cell = match[1] + (match[2] or "")
+    return _number(cell)
 
 
 def _squash(text: str) -> str:
     return " ".join(re.sub(r"[^0-9a-z]+", " ", text.casefold()).split())
 
 
-def _top10(rows: list, expected: list) -> bool:
+def _top10(rows: list, expected: list, table: bool) -> bool:
     if len(rows) != 10:
         return False
     for row, (first, last, value) in zip(rows, expected):
-        texts = {" ".join(c.split()).casefold() for c in row if isinstance(c, str)}
+        names = row if table else row[:1]
+        texts = {" ".join(cell.split()).casefold() for cell in names if isinstance(cell, str)}
         full = " ".join(f"{first} {last}".split()).casefold()
         named = full in texts or (first.strip().casefold() in texts and last.strip().casefold() in texts)
-        valued = any(_number(c) is not None and abs(_number(c) - value) <= MONEY for c in row)
-        if not (named and valued):
+        if not named:
             return False
-    return True
+    parse = _table_amount if table else _number
+    measures = range(len(rows[0])) if table else [1]
+    return any(all((amount := parse(row[index])) is not None and abs(amount - customer[2]) <= MONEY
+                   for row, customer in zip(rows, expected)) for index in measures)
 
 
 _NUMERIC = {"type/Integer", "type/BigInteger", "type/Float", "type/Decimal", "type/Number"}
+
+
+def _column_index(selector, columns):
+    if isinstance(selector, dict):
+        ref = selector.get("fieldRef", selector.get("field_ref"))
+        if ref is not None:
+            for index, column in enumerate(columns):
+                if ref == column.get("field_ref"):
+                    return index
+        selector = selector.get("name")
+    if isinstance(selector, str):
+        for index, column in enumerate(columns):
+            if selector == column.get("name"):
+                return index
+    return None
+
+
+def _visible_columns(settings, columns):
+    stored = settings.get("table.columns")
+    if not isinstance(stored, list) or not stored:
+        return list(range(len(columns)))
+    return [index for entry in stored if isinstance(entry, dict) and entry.get("enabled", True)
+            and (index := _column_index(entry, columns)) is not None]
+
+
+def _axes(display, settings, columns, rows):
+    """Resolve field roles before comparing values, never by searching for a correct answer."""
+    if display in ("line", "bar", "row"):
+        dimensions, metrics, _ = _graph_axes(settings, columns, rows)
+        return (dimensions[0] if dimensions else None), metrics
+    numeric = [index for index, col in enumerate(columns)
+               if col.get("base_type") in _NUMERIC or (not col.get("base_type") and
+                   all(type(row[index]) in (int, float) for row in rows))]
+    dimensions = [index for index, col in enumerate(columns) if col.get("source") == "breakout"]
+    if not dimensions:
+        dimensions = [index for index in range(len(columns)) if index not in numeric] or [0]
+    if display in ("pie", "funnel"):
+        axis = _funnel_dimension(settings, columns) if display == "funnel" else settings.get("pie.dimension")
+        measures = settings.get(f"{display}.metric")
+    else:
+        axis = settings.get("graph.dimensions")
+        measures = settings.get("graph.metrics")
+    if isinstance(axis, list):
+        axis = axis[0] if axis else None
+    dimension = dimensions[0] if axis is None else _column_index(axis, columns)
+    if dimension is None:
+        return None, []
+    if measures is None:
+        metrics = [index for index in numeric if index != dimension and columns[index].get("source") != "breakout"]
+        if display in ("pie", "funnel", "row"):
+            metrics = metrics[:1]
+    else:
+        selectors = measures if isinstance(measures, list) else [measures]
+        metrics = [_column_index(name, columns) for name in selectors]
+    disabled = [entry.get("key") for entry in settings.get("graph.series_order") or []
+                if isinstance(entry, dict) and entry.get("enabled") is False]
+    return dimension, [index for index in metrics if index in numeric and index != dimension
+                       and columns[index].get("name") not in disabled]
+
+
+def _graph_axes(settings, columns, rows):
+    """Metabase 0.54.3 graph.js validation and cartesian-chart.ts defaults.
+
+    Invalid bindings trigger defaults for both roles, not field-reference decoding.
+    Valid names remain authoritative even when they select the wrong business measure.
+    """
+    numeric = [index for index, column in enumerate(columns)
+               if (column.get("effective_type") or column.get("base_type")) in _NUMERIC
+               or (not column.get("effective_type") and not column.get("base_type")
+                   and all(type(row[index]) in (int, float) for row in rows))]
+    dimensions = [index for index, column in enumerate(columns) if column.get("source") != "aggregation"]
+    excluded = {"type/PK", "type/FK", "type/Name", "type/Address", "type/City", "type/State",
+                "type/Country", "type/ZipCode", "type/Date", "type/DateTime", "type/Time"}
+    metrics = [index for index in numeric if columns[index].get("source") != "breakout"
+               and columns[index].get("semantic_type") not in excluded
+               and str(columns[index].get("name", "")).lower() != "id"
+               and not str(columns[index].get("name", "")).lower().endswith(("_id", "-id"))]
+    default_dimensions = [index for index in dimensions if index not in metrics]
+    default_metrics = metrics[:]
+    if not ((len(default_dimensions) <= 2 and len(metrics) == 1) or len(default_dimensions) == 1):
+        default_dimensions, default_metrics = [], []
+    if len(default_dimensions) == 2:
+        first, second = default_dimensions
+        temporal = lambda index: str(columns[index].get("effective_type") or
+                                     columns[index].get("base_type", "")).startswith("type/Date")
+        cardinality = lambda index: len({json.dumps(row[index], sort_keys=True) for row in rows})
+        if (temporal(second) and not temporal(first)) or cardinality(first) < cardinality(second):
+            default_dimensions.reverse()
+        if cardinality(default_dimensions[1]) > 100:
+            default_dimensions.pop()
+
+    def resolve(value):
+        if not isinstance(value, list):
+            return None
+        return [_column_index(name, columns) if isinstance(name, str) else None for name in value if name is not None]
+
+    def valid(value, allowed):
+        values = [value] if isinstance(value, str) else value
+        return isinstance(values, list) and all(name is None or _column_index(property_key(name), columns) in allowed
+                                                for name in values)
+
+    def property_key(value):
+        """columnsAreValid uses JS object keys; rendering still requires name strings."""
+        if isinstance(value, list):
+            return ",".join("" if part is None else property_key(part) for part in value)
+        if isinstance(value, dict):
+            return "[object Object]"
+        return str(value).lower() if type(value) is bool else str(value)
+
+    stored_dimensions, stored_metrics = settings.get("graph.dimensions"), settings.get("graph.metrics")
+    selected_dimensions, selected_metrics = resolve(stored_dimensions), resolve(stored_metrics)
+    valid_pair = valid(stored_dimensions, dimensions) and valid(stored_metrics, metrics)
+    if not valid_pair:
+        if default_dimensions:
+            previous = selected_dimensions or []
+            added = [index for index in default_dimensions if index not in previous]
+            ordered = []
+            for index in previous:
+                if index in default_dimensions:
+                    ordered.append(index)
+                elif added:
+                    ordered.append(added.pop(0))
+            selected_dimensions = ordered + added
+        elif not selected_dimensions:
+            selected_dimensions = [None]
+        selected_metrics = default_metrics or selected_metrics or []
+    else:
+        if selected_dimensions is None or selected_metrics is None:
+            return [], [], "unrenderable stored bindings"
+        selected_dimensions = selected_dimensions if stored_dimensions else default_dimensions
+        selected_metrics = selected_metrics if stored_metrics else default_metrics
+    if any(index not in metrics for index in selected_metrics):
+        selected_metrics = []
+    if len(selected_dimensions) > 1:
+        selected_metrics = selected_metrics[:1]
+    return selected_dimensions, selected_metrics, "stored names" if valid_pair else "frontend defaults"
+
+
+def _binding_details(display, settings, columns, rows):
+    if display not in ("line", "bar", "row"):
+        return {}
+    if (not all(isinstance(column, dict) for column in columns) or
+            any(not isinstance(row, list) or len(row) != len(columns) for row in rows)):
+        return {"binding_resolution": "unreadable result shape"}
+    dimensions, metrics, resolution = _graph_axes(settings, columns, rows)
+    return {"binding_resolution": resolution,
+            "dimensions": [columns[index].get("name") if index is not None else None for index in dimensions],
+            "metrics": [columns[index].get("name") for index in metrics]}
 
 
 def _funnel_dimension(settings: dict, columns: list) -> str | None:
@@ -349,20 +502,58 @@ def _funnel_order(settings: dict, columns: list) -> tuple[list | None, str]:
 
 def chart_result(chart: int, rows: list, display: str, settings: dict, expected: dict,
                  columns: list | None = None) -> tuple[bool, str]:
-    """Whether a question's result rows give chart `chart`'s series, and why not."""
-    rows = [r for r in rows if isinstance(r, list)]
+    """Check the series in the saved view of the live query."""
+    if not rows or display not in DISPLAYS[chart]:
+        return False, "empty result or wrong display"
+    columns = columns or [{} for _ in rows[0]]
+    if any(not isinstance(row, list) or len(row) != len(columns) for row in rows):
+        return False, "result shape"
     series = expected[chart]
-    if chart == 1:
-        return (_keyed(rows, series, _month, MONEY) is not None, "monthly revenue")
-    if chart == 2:
-        return (_keyed(rows, series, _label, MONEY) is not None, "category revenue")
+    if display == "table":
+        visible = _visible_columns(settings, columns)
+        projected = [[row[index] for index in visible] for row in rows]
+        return _top10(projected, series[:10], True), "visible customer names, amounts or ranking"
+    dimension, metrics = _axes(display, settings, columns, rows)
+    if dimension is None or not metrics:
+        return False, "no matching dimension and visible numeric measure"
+    if settings.get("stackable.stack_type") == "normalized" and display in ("bar", "line"):
+        return False, "normalized axis instead of amounts or counts"
     if chart == 3:
-        return (_top10(rows, series[:10]), "top 10 customers")
-    if chart == 5:
-        return (_keyed(rows, series, _label, 1e-9) is not None, "device counts")
-    labels = _keyed(rows, series, _label, 1e-9)
-    if labels is None:
-        return (False, "funnel counts" if chart == 4 else "channel counts")
+        return (any(_top10([[row[dimension], row[index]] for row in rows], series[:10], False)
+                    for index in metrics), "plotted customers, amounts or ranking")
+    labeler = _month if chart == 1 else _label
+    want = {labeler(key): value for key, value in series.items()}
+    labels = [labeler(row[dimension]) for row in rows]
+    if len(labels) != len(want) or set(labels) != set(want):
+        return False, "displayed dimension or groups"
+    if display == "pie":
+        for slice_row in settings.get("pie.rows") or []:
+            if isinstance(slice_row, dict) and _label(slice_row.get("key")) in want and (
+                    slice_row.get("enabled") is False or slice_row.get("hidden") is True):
+                return False, "hidden pie slice"
+    for index in metrics:
+        actual = {label: _number(row[index]) for label, row in zip(labels, rows)}
+        if None in actual.values():
+            continue
+        if chart == 5:
+            matches = _same_shares(actual, want)
+        else:
+            tolerance = MONEY if chart in (1, 2) else 1e-9
+            matches = all(abs(actual[key] - want[key]) <= tolerance for key in want)
+        if matches:
+            break
+    else:
+        return False, "displayed device shares" if chart == 5 else "plotted measure"
+    if chart == 1:
+        scale = settings.get("graph.x_axis.scale")
+        temporal = str(columns[dimension].get("base_type")).startswith("type/Date")
+        if temporal and scale in (None, "timeseries"):
+            return True, "time axis"
+        if scale in (None, "linear") and all(type(row[dimension]) in (int, float) for row in rows):
+            return True, "numeric month axis"
+        return labels == sorted(want), "month order"
+    if chart in (2, 5):
+        return True, "displayed groups and values"
     if chart == 4:
         order, why = labels, ""
         if display == "funnel":
@@ -370,8 +561,7 @@ def chart_result(chart: int, rows: list, display: str, settings: dict, expected:
             if stored is not None:
                 order = [k for k in stored if k in set(labels)]
         return (order == [_label(s) for s in STAGES], "funnel stage order" + (f"; {why}" if why else ""))
-    counts = {_label(k): v for k, v in series.items()}
-    values = [counts[l] for l in labels]
+    values = [want[label] for label in labels]
     return (all(a >= b for a, b in zip(values, values[1:])), "channel sort order")
 
 
@@ -399,14 +589,54 @@ def _heading_problem(dashcard: dict) -> str | None:
     if not isinstance(settings, dict):
         return "a card without settings"
     virtual = settings.get("virtual_card")
-    text = settings.get("text")
     if not isinstance(virtual, dict):
         return "text card without virtual_card, which Metabase does not show as a text or heading card"
     if virtual.get("display") not in ("heading", "text"):
         return f"a {str(virtual.get('display'))[:40]} card, not a text or heading card"
+    inherited = virtual.get("visualization_settings")
+    effective = {**(inherited if isinstance(inherited, dict) else {}), **settings}
+    text = effective.get("text")
     if not (isinstance(text, str) and TITLE in _squash(text)):
-        return "a text or heading card without the title"
+        return "a text or heading card without the title in effective text (dashcard text overrides virtual-card text)"
     return None
+
+
+def _settings(card, dashcard):
+    settings = {}
+    for record in (card, dashcard):
+        saved = _json(record.get("VISUALIZATION_SETTINGS"))
+        if isinstance(saved, dict):
+            settings.update(saved)
+    return settings
+
+
+def _possible_charts(display, query):
+    return [chart for chart, allowed in DISPLAYS.items() if display in allowed
+            and (chart not in MBQL_ONLY or query.get("type") == "query")]
+
+
+def _layout_problems(dashcards):
+    """Check saved grid rectangles, not the temporary layout used for querying."""
+    problems, tabs = {}, {}
+    for card in dashcards:
+        identity = card["ID"]
+        fields = {key.upper().replace("_", ""): value for key, value in card.items()}
+        col = fields.get("COL", fields.get("CARDCOL", fields.get("DASHBOARDCARDCOL")))
+        row = fields.get("ROW", fields.get("CARDROW", fields.get("DASHBOARDCARDROW")))
+        width, height = fields.get("SIZEX"), fields.get("SIZEY")
+        if (not all(type(value) is int for value in (col, row, width, height)) or row < 0 or col < 0
+                or width <= 0 or height <= 0 or col + width > 24):
+            problems[identity] = "invalid or out-of-grid card position or size"
+            continue
+        if width < 4 or (card.get("CARD_ID") is not None and height < 3):
+            problems[identity] = f"card too small ({width} by {height})"
+        neighbors = tabs.setdefault(card.get("DASHBOARD_TAB_ID"), [])
+        for other, left, top, right, bottom in neighbors:
+            if col < right and col + width > left and row < bottom and row + height > top:
+                problems.setdefault(identity, f"overlaps dashcard {other}")
+                problems.setdefault(other, f"overlaps dashcard {identity}")
+        neighbors.append((identity, col, row, col + width, row + height))
+    return problems
 
 
 def _references(query) -> dict[str, set[int]]:
@@ -637,7 +867,10 @@ class Metabase:
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
                 raise VerifierError(f"verifier Metabase exited: {self._log_tail()}")
-            status, body = self.call("GET", "/api/health", timeout=5)
+            try:
+                status, body = self.call("GET", "/api/health", timeout=5)
+            except VerifierError:
+                status, body = None, None
             if status == 200 and isinstance(body, dict) and body.get("status") == "ok":
                 break
             time.sleep(2)
@@ -673,12 +906,15 @@ class Metabase:
                 status = response.status
         except urllib.error.HTTPError as exc:
             raw, status = exc.read(), exc.code
-        except OSError as exc:  # refused, reset or timed out: the caller sees no status
-            return None, f"{type(exc).__name__}: {exc}"
+        except (OSError, http.client.HTTPException) as exc:
+            raise VerifierError(f"verifier Metabase transport failure: {method} {path}") from exc
+        _check_service(status)
         text = raw.decode("utf-8", errors="replace")
         try:
             return status, json.loads(text) if text else None
-        except ValueError:
+        except ValueError as exc:
+            if status in (200, 202):
+                raise VerifierError(f"invalid Metabase response: {method} {path}") from exc
             return status, text
 
     def stop(self) -> None:
@@ -808,13 +1044,14 @@ def _run_dashboard(mb: Metabase, dashboard: dict, dashcards: list[dict], card_ma
     shown, defaults = None, {}
     if status == 200 and isinstance(created, dict) and isinstance(created.get("id"), int):
         dash_id = created["id"]
-        for params, cards in ((parameters, layout),
-                              ([], [dict(c, parameter_mappings=[]) for c in layout])):
-            status, _ = mb.call("PUT", f"/api/dashboard/{dash_id}", {"parameters": params, "dashcards": cards})
-            if status == 200:
-                status, shown = mb.call("GET", f"/api/dashboard/{dash_id}")
-                defaults = {p["id"]: p for p in params if p.get("default") is not None}
-                break
+        status, _ = mb.call("PUT", f"/api/dashboard/{dash_id}", {"parameters": parameters, "dashcards": layout})
+        if status == 200:
+            status, shown = mb.call("GET", f"/api/dashboard/{dash_id}")
+            if status != 200 or not isinstance(shown, dict) or not isinstance(shown.get("dashcards"), list):
+                raise VerifierError("could not read back verifier dashboard")
+            defaults = {p["id"]: p for p in parameters if p.get("default") is not None}
+    else:
+        raise VerifierError("could not create verifier dashboard")
     if isinstance(shown, dict) and isinstance(shown.get("dashcards"), list):
         for new in shown["dashcards"]:
             original = by_row.get(new.get("row")) if isinstance(new, dict) else None
@@ -827,22 +1064,37 @@ def _run_dashboard(mb: Metabase, dashboard: dict, dashcards: list[dict], card_ma
             status, body = mb.call("POST", f"/api/dashboard/{shown['id']}/dashcard/{new['id']}/card/{new['card_id']}/query",
                                    {"parameters": values})
             results[original["ID"]] = _rows(status, body)
-    for dc in runnable:  # a dashboard Metabase would not recreate: run the questions alone
+    for dc in runnable:
         if dc["ID"] not in results:
+            if _json(dc.get("PARAMETER_MAPPINGS")):
+                results[dc["ID"]] = (None, "cannot reproduce dashboard filter mappings", [])
+                continue
             status, body = mb.call("POST", f"/api/card/{card_map[dc['CARD_ID']]}/query", {})
             results[dc["ID"]] = _rows(status, body)
     return results
 
 
+def _check_service(status):
+    if status is None or status >= 500 or status in (401, 429):
+        raise VerifierError(f"verifier Metabase unavailable: HTTP {status}")
+
+
 def _rows(status, body) -> tuple:
     """(rows, error, result columns) of a question run."""
-    if status not in (200, 202) or not isinstance(body, dict):
+    _check_service(status)
+    if status not in (200, 202):
         return None, f"query failed: {status} {str(body)[:200]}", []
+    if not isinstance(body, dict):
+        raise VerifierError("invalid Metabase query response")
     data = body.get("data")
-    if body.get("status") not in (None, "completed") or not isinstance(data, dict) or not isinstance(data.get("rows"), list):
+    if body.get("status") not in (None, "completed") or body.get("error"):
+        if body.get("error_type") in ("db-connection", "connection", "internal"):
+            raise VerifierError("verifier Metabase backend failure")
         return None, f"query failed: {str(body.get('error'))[:200]}", []
-    columns = [c for c in data.get("cols") or [] if isinstance(c, dict)]
-    return data["rows"], "", columns
+    if (not isinstance(data, dict) or not isinstance(data.get("rows"), list)
+            or not isinstance(data.get("cols"), list) or not all(isinstance(col, dict) for col in data["cols"])):
+        raise VerifierError("Metabase query response lacks result rows or column metadata")
+    return data["rows"], "", data["cols"]
 
 
 # ---------------------------------------------------------------- score
@@ -865,6 +1117,7 @@ def score(app_db: Path, shipped_sqlite: Path, work: Path) -> dict:
         # Why a question on the dashboard is not counted for a chart, or for any chart.
         excluded: dict[int, list[str]] = {}
         uncounted = []
+        problems = _layout_problems(dashcards)
         for dc in dashcards:
             if dc.get("CARD_ID") is None:
                 continue
@@ -875,21 +1128,20 @@ def score(app_db: Path, shipped_sqlite: Path, work: Path) -> dict:
                 uncounted.append(f"question {_id(dc.get('CARD_ID'))}: {why}")
                 continue
             display = card.get("DISPLAY") if isinstance(card.get("DISPLAY"), str) else ""
-            charts = [k for k, shown in DISPLAYS.items() if display in shown
-                      and (k not in MBQL_ONLY or query.get("type") == "query")]
+            charts = _possible_charts(display, query)
             for k in MBQL_ONLY:
                 if display in DISPLAYS[k] and query.get("type") != "query":
                     excluded.setdefault(k, []).append(
-                        f"question {_id(card['ID'])}: native query; chart {k} needs the visual query builder")
+                        f"question {_id(card['ID'])}: chart {k} needs a builder-editable non-native question")
             if not any(display in shown for shown in DISPLAYS.values()):
                 uncounted.append(f"question {_id(card['ID'])}: display {display[:40]!r} is not allowed for any chart")
             if charts:
-                settings = _json(card.get("VISUALIZATION_SETTINGS"))
-                settings = dict(settings) if isinstance(settings, dict) else {}
-                overrides = _json(dc.get("VISUALIZATION_SETTINGS"))
-                settings.update(overrides if isinstance(overrides, dict) else {})
-                candidates[dc["ID"]] = (dc, card, charts, settings)
-        plans.append((dashboard, dashcards, candidates, excluded, uncounted))
+                if dc["ID"] in problems:
+                    for chart in charts:
+                        excluded.setdefault(chart, []).append(f"dashcard {dc['ID']}: {problems[dc['ID']]}")
+                    continue
+                candidates[dc["ID"]] = (dc, card, charts, _settings(card, dc))
+        plans.append((dashboard, dashcards, candidates, excluded, uncounted, problems))
     details: dict = {"dashboards": []}
     mb = None
     expected = None
@@ -907,15 +1159,23 @@ def score(app_db: Path, shipped_sqlite: Path, work: Path) -> dict:
             mb.start()
             details["field_metadata"] = _apply_field_metadata(mb, tables)
         best = None
-        for dashboard, dashcards, candidates, excluded, uncounted in plans:
-            heading = any(_heading(dc) for dc in dashcards)
+        for dashboard, dashcards, candidates, excluded, uncounted, problems in plans:
+            heading = any(_heading(dc) and dc["ID"] not in problems for dc in dashcards)
             charts = {k: None for k in DISPLAYS}
             notes = {k: list(v) for k, v in excluded.items()}
+            views = []
             if candidates:
                 card_map, failed = _recreate(mb, tables, {card["ID"] for _, card, _, _ in candidates.values()})
                 results = _run_dashboard(mb, dashboard, [dc for dc, _, _, _ in candidates.values()], card_map)
                 for dc_id, (dc, card, possible, settings) in candidates.items():
                     rows, error, columns = results.get(dc_id, (None, failed.get(card["ID"], "not recreated"), []))
+                    if rows and columns:
+                        view = {"dashcard": _id(dc_id), "question": _id(card["ID"])}
+                        try:
+                            view.update(_binding_details(str(card.get("DISPLAY")), settings, columns, rows))
+                        except (AttributeError, TypeError, ValueError, IndexError):
+                            view["binding_resolution"] = "unreadable binding metadata"
+                        views.append(view)
                     for k in possible:
                         if rows is None:
                             notes.setdefault(k, []).append(f"question {_id(card['ID'])}: {error}")
@@ -934,10 +1194,12 @@ def score(app_db: Path, shipped_sqlite: Path, work: Path) -> dict:
             items = int(heading) + sum(v is not None for v in charts.values())
             entry = {"id": _id(dashboard.get("ID")), "heading": heading,
                      "charts": {str(k): v for k, v in charts.items()},
-                     "notes": {str(k): v[:6] for k, v in notes.items() if charts[k] is None}, "items": items}
+                     "notes": {str(k): v[:6] for k, v in notes.items() if charts[k] is None}, "items": items,
+                     "views": views}
             if not heading:
-                problems = sorted({p for p in map(_heading_problem, dashcards) if p and not p.startswith("a question")})
-                entry["heading_notes"] = problems[:6] or ["no text or heading card"]
+                reasons = sorted({_heading_problem(dc) or problems[dc["ID"]] for dc in dashcards
+                                  if dc.get("CARD_ID") is None})
+                entry["heading_notes"] = reasons[:6] or ["no text or heading card"]
             if uncounted:
                 entry["not_counted"] = uncounted[:12]
             details["dashboards"].append(entry)

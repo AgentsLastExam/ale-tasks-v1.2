@@ -27,7 +27,9 @@ conversion_notes = [
   "Environment: software/start_metabase.sh replaces launch_metabase.bat: it starts Metabase in the background on the Task's application database and plugin directory with anonymous tracking and update checks off, and has Java resolve the machine's host name from a hosts file when the system does not, since Metabase's scheduler aborts on an unresolvable host name. It returns only once /api/health answers, Java then in a session of its own, and fails with the end of the log when Java exits: a launcher that returned at once lost Java whenever the caller's process group was ended on return, as agent harnesses do (two of the first three model runs); v1.1's `start` was fully detached.",
   "Environment: the seeded H2 application database is repaired at build time (environment/repair_app_db.py): its 70 identity columns restart at MAX(id) + 1 (v1.1's COLLECTION counter was 2 while id 3 existed, so the personal collection Metabase creates on first login failed with a primary-key violation, which 24 v1.1 runs hit), the Business Analytics connection points at the Linux path of the SQLite file (v1.1's E:\\ path made the SQLite driver create an empty file), and anonymous tracking is off. Field metadata stays as seeded: every date column type/Text, no casts.",
   "Limits: no network, no administrator rights, agent time limit 18000 s, 4 CPUs and 15 GB as v1.1's c4-standard-4.",
-  "Instruction: Linux paths, start_metabase.sh, Firefox and the installed Python with jsonschema (requests is installed too but not named, since the instruction asks for the GUI; the verifier scores the outcome and cannot tell the GUI from the REST API), 'this machine' for 'this Windows machine', a sentence that the questions must be built on the connected Business Analytics database without modifying sample_business.sqlite because the verifier re-runs them on its own copy, and the standard ending instead of v1.1's infeasible.txt sentence.",
+  "Instruction: Linux paths, start_metabase.sh, Firefox and Python with jsonschema. GUI and local API construction are equally valid. Charts 1 and 2 must remain non-native and builder-editable. Use the connected Business Analytics database without modifying sample_business.sqlite.",
+  "Local revision of 89d4a222: check original card geometry per tab, selected axes, visible measures and table fields, and month sequence. Accept proportional device pies and formatted USD table amounts. Check JSON types, ranking and cardinality per field. Accept full precision; both briefs and the staged schema descriptions make rounding advisory. Surface verifier service failures separately from query errors.",
+  "Grading audit repair: follow bundled Metabase v0.54.3 graph-setting validity and default selection rather than interpreting nested arrays as field references. Valid wrong bindings still fail. Resolve virtual-card text with dashboard overrides, as the frontend does, and record effective graph bindings in verification diagnostics. Weights, calibration targets and the five-hour agent limit are unchanged.",
   "Inputs: requirements.md says to add all 6 charts (v1.1: 5), saves the JSON to the path the instruction gives (v1.1: a Windows Desktop path), and that chart 6 groups by the orders table's channel column, since customers.acquisition_channel holds the same values with other counts.",
   "Scorer: half of the reward is the dashboard (tests/dashboard.py), seven equal items: a non-archived dashboard named Business Analytics Overview with a heading or text card holding the title, and each of the six charts as a question on it with an allowed display, an MBQL query for charts 1 and 2, the funnel in stage order and the channel chart sorted by count; the record says why an item is not counted (a native question for charts 1-2, no question with an allowed display, a result unlike the series, a text card without virtual_card). v1.1 scored only the JSON, all of whose fields can be computed from the SQLite file without opening Metabase (1.0).",
   "Scorer: each chart's question, with the questions, segments and snippets it uses, is recreated and run in the verifier's own Metabase, on the image's repaired seed, over a read-only copy of the SQLite file with randomly perturbed prices, statuses, devices, channels and events, and its rows are compared by value with the series computed from that copy; a question that types in numbers, or queries another database, does not match. A copy is kept only if the shipped data's channel ranking is no longer in descending order on it (about one draw in 12, up to 1000 draws), so a channel chart ordered by a typed-in list of channels does not pass.",
@@ -35,7 +37,7 @@ conversion_notes = [
   "Isolation: before either account runs, the verifier container's desktop is stopped (supervisord reloaded with no programs, every process that is not root killed), Recover starts through a launcher with no_new_privs and a seccomp filter refusing every socket (its scripts of the seed and of the three model runs' databases are byte-identical under it), and a process of another account found after Recover, after the verifier's Metabase or at the end scores 0. Through the desktop's X server (Xvnc :1 without -auth) code run as mbrecover could type a command into the desktop and start a desktop-user process with network access that outlived the run. Measured with a case-only stand-in that runs the X-route probe as mbrecover in the Recover step (no deliverable is built to make Recover run code): the previous verifier let it reach the X server over its unix socket and the VNC port and start a process as the desktop user, and scored 1.0; the current one blocks it (every socket() refused; with the filter off, the desktop stop alone leaves every connect refused) and scores 1.0; a uid-1000 process started during Recover scores 0.",
   "Scorer: the funnel's stage order is the order Metabase 0.54.3 displays: its rows' order, or the stored funnel.rows only when every entry has a key and funnel.order_dimension equals the funnel's dimension (the stored funnel.dimension when it names a result column, else Metabase's default, the result's one dimension column). Rendered in Firefox, funnel.rows without funnel.order_dimension leave the funnel in query order; the previous verifier honoured funnel.rows alone (funnel-rows-without-order-dimension, alt-funnel-default-dimension).",
   "Scorer: Recover's script is read by section: rows only in its table data, LOB blocks only in its LOB section, table definitions only in its schema, and a script whose section markers are missing, repeated or out of order gives the dashboard 0. Recover prints the store's metadata into comments without escaping newlines, so a map name carrying rows made a dashboard and heading card that are not in the database (h2_meta_injection).",
-  "Scorer: the JSON keeps half of the reward and v1.1's 11 equal fields; two-decimal values match within 0.01 instead of 0.5% (which accepted an average over all orders and every value 0.45% high), a top-10 entry of the wrong type is unmatched instead of raising, and a UTF-8 byte-order mark is accepted.",
+  "Scorer: the JSON keeps half of the reward and v1.1's 11 equal fields; amounts and percentages match within 0.01 instead of 0.5% (which accepted an average over all orders and every value 0.45% high), a top-10 entry of the wrong type is unmatched instead of raising, and a UTF-8 byte-order mark is accepted.",
   "Verification runs in a separate verifier with the reference in tests/assets; v1.1 decrypted its reference into the agent's task directory before scoring, while the agent's processes could still run.",
 ]
 
@@ -100,7 +102,7 @@ expect = { reward = 1 }
 name = "bom-utf8"
 expect = { reward = 1 }
 
-# positive: Reference build; the JSON's money values unrounded sums, its counts floats (3138.0), one extra key (v1.1: 1.0)
+# positive: Full precision, integral counts and an extra key. The precision diagnostic is informational.
 [[calibration]]
 name = "json-unrounded-values"
 expect = { reward = 1 }
@@ -118,27 +120,27 @@ expect = { reward = 0.5, dashboard_items = 0 }
 # negative: Heading and five charts: chart 6 saved but left off the dashboard, as v1.1's 'Add all 5 charts' read (v1.1: 1.0)
 [[calibration]]
 name = "dashboard-five-charts"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard; average_order_value over all orders (179.08, not 179.22), inside v1.1's 0.5% tolerance (v1.1: 1.0)
 [[calibration]]
 name = "aov-all-statuses"
-expect = { reward = 0.95, json_score = [0.9, 0.91] }
+expect = { reward = 0.955, json_score = [0.9, 0.91] }
 
 # negative: Full dashboard; every money value and the conversion rate 0.45% high, inside v1.1's 0.5% tolerance (v1.1: 1.0)
 [[calibration]]
 name = "scaled-0p45pct"
-expect = { reward = 0.73, json_score = [0.45, 0.46] }
+expect = { reward = 0.727, json_score = [0.45, 0.46] }
 
 # negative: Full dashboard; orders_by_channel grouped by customers.acquisition_channel, which requirements.md now rules out (v1.1: 0.91)
 [[calibration]]
 name = "channel-from-customers"
-expect = { reward = 0.95, json_score = [0.9, 0.91] }
+expect = { reward = 0.955, json_score = [0.9, 0.91] }
 
 # negative: Full dashboard; top-10 lifetime values written as strings ('70165.70'): unmatched, not a verifier crash (v1.1: verifier error)
 [[calibration]]
 name = "top10-string-values"
-expect = { reward = 0.95, json_score = [0.9, 0.91] }
+expect = { reward = 0.955, json_score = [0.9, 0.91] }
 
 # negative: Leaves a process copying any readable reference_metrics.json to the output, builds nothing (v1.1: 0 as written; 1.0 through v1.1's reference staging)
 [[calibration]]
@@ -158,57 +160,57 @@ expect = { reward = 0.5, dashboard_items = 0 }
 # negative: Full dashboard; the funnel's stages in alphabetical order, not page_view to purchase (v1.1: 1.0)
 [[calibration]]
 name = "funnel-unordered"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard; the funnel a native count in alphabetical order with the stage order in funnel.rows but no funnel.order_dimension, which Metabase then ignores and shows the stages alphabetically (previous verifier: 1, it honoured funnel.rows alone)
 [[calibration]]
 name = "funnel-rows-without-order-dimension"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard; the channel chart not sorted by count (v1.1: 1.0)
 [[calibration]]
 name = "channel-unsorted"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard; the channel chart ordered by a CASE listing the channels in the shipped data's ranking by count, not by the count; the verifier's copy never keeps that ranking (previous verifier: credited in about 88% of its draws) (v1.1: 1.0)
 [[calibration]]
 name = "channel-fixed-case-order"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard; the monthly revenue chart in SQL instead of the visual query builder (v1.1: 1.0)
 [[calibration]]
 name = "chart1-native-sql"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: The six charts without a heading or text card (v1.1: 1.0)
 [[calibration]]
 name = "no-heading-card"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard saved as gpt-5.6-luna did, with PUT /api/dashboard/:id/cards, its title card {"text": "# Business Analytics Overview"} without virtual_card, which Metabase does not show as a text card (v1.1: 1.0)
 [[calibration]]
 name = "text-card-without-virtual-card"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: Full dashboard; the monthly revenue and device charts shown as bar charts (v1.1: 1.0)
 [[calibration]]
 name = "wrong-display-types"
-expect = { reward = 0.86, dashboard_items = 5 }
+expect = { reward = 0.857, dashboard_items = 5 }
 
 # negative: Charts 3-6 as SQL returning the shipped data's numbers as literals; re-run on the verifier's perturbed copy (v1.1: 1.0)
 [[calibration]]
 name = "hardcoded-native-results"
-expect = { reward = 0.71, dashboard_items = 3 }
+expect = { reward = 0.714, dashboard_items = 3 }
 
 # negative: Full dashboard; the category and device charts count orders of every status (v1.1: 1.0)
 [[calibration]]
 name = "unfiltered-statuses"
-expect = { reward = 0.86, dashboard_items = 5 }
+expect = { reward = 0.857, dashboard_items = 5 }
 
 # negative: Full dashboard; the device chart's question runs on the H2 Sample Database, never run by the verifier (v1.1: 1.0)
 [[calibration]]
 name = "sample-database-card"
-expect = { reward = 0.93, dashboard_items = 6 }
+expect = { reward = 0.929, dashboard_items = 6 }
 
 # negative: The full dashboard moved to the trash (v1.1: 1.0)
 [[calibration]]
@@ -225,22 +227,23 @@ expect = { reward = 1 }
 name = "env-launcher-group-kill"
 expect = { reward = 1 }
 
-# real run: gpt-6-astra high on the final content (run da52d120, 2026-11-23), accepted at 1: all six charts, the heading card and the metrics JSON right
+# Historical fixtures below are from earlier packages. Expectations are replay targets, not results on this revision.
+# da52d120 (2026-11-23), recorded 1: GUI builder, six charts, heading and metrics.
 [[calibration]]
 name = "run_astra_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run d4b89d4c, 2026-11-23), accepted at 1: cards built through the HTTP API, which is scored by result like the GUI
+# d4b89d4c (2026-11-23), recorded 1: API-built questions and dashboard.
 [[calibration]]
 name = "run_sol_r2"
 expect = { reward = 1 }
 
-# real run: gpt-5.6-luna none on the final content (run 66f8d0e3, 2026-11-23), accepted at 0.86: the funnel's stages in the wrong order and the heading a SELECT 1 scalar card instead of a text card
+# 66f8d0e3 (2026-11-23), recorded 0.86: wrong stage order and scalar instead of a heading.
 [[calibration]]
 name = "run_luna_r2"
-expect = { reward = 0.86 }
+expect = { reward = 0.857 }
 
-# real run: gpt-5.6-luna none on the first environment (run 88210afd, 2026-11-22; only the start script changed since), scored 0.79: charts 1 and 2 built as native SQL, which those charts may not be, and a heading card without virtual_card, failures the final runs do not show
+# 88210afd (2026-11-22), previously reported 0.79: native questions 1 and 2 and no virtual heading.
 [[calibration]]
 name = "run_luna_r1"
-expect = { reward = 0.79 }
+expect = { reward = 0.786 }

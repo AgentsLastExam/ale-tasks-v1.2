@@ -59,4 +59,5 @@ write({
     "json_score": metrics["score"],
     "dashboard": board["details"],
     "json": metrics["details"],
+    "json_unrounded_fields": metrics.get("unrounded_fields"),
 })

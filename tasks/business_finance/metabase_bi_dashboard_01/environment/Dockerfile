@@ -95,6 +95,7 @@ COPY --chown=user:user overrides/ ${BASE}/
 COPY --chown=user:user --chmod=0755 start_metabase.sh ${BASE}/software/start_metabase.sh
 COPY repair_app_db.py /tmp/repair_app_db.py
 RUN cd ${BASE}/software \
+    && sed -i 's/[Rr]ounded to 2 decimal places/& (optional; full precision accepted)/g' "${BASE}/input/output_schema.json" \
     && printf '%s\n' \
         '10f87e342b8d4acaa1f6d97ccd494831989114f5ce035ffabc2f5ff9794a72fd  metabase.jar' \
         '559508ef241ac310ffc2d59a337a0723b885aa2567971a89e585709f0b8f2de8  sample_business.sqlite' \
