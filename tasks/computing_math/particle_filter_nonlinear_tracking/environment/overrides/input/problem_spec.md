@@ -9,7 +9,7 @@ range-bearing tracker with nonlinear measurements, and a coordinated-turn bearin
 Student-t process noise and backward simulation smoothing.
 
 Each tier's observations were simulated once from the model below; the true states are not given.
-Your estimates are scored against those hidden true states (see Scoring). Time indices are 0-based:
+Tier 1 is checked against the exact filter; Tiers 2 and 3 use hidden states (see Scoring). Time indices are 0-based:
 index `t` of an array is time step `t`, for `t = 0, ..., T-1`.
 
 ## Data
@@ -27,6 +27,10 @@ and bias, without wrapping, so a stored bearing can lie slightly outside [-pi, p
 cross from near +pi to near -pi between steps.
 
 You may use any random seed, or none, for your own filters and smoothers.
+
+In every tier, record filter moments and ESS from the normalized posterior particle weights
+after the measurement update and **before** any resampling. ESS determines whether to resample
+for the next step. Resampling after the final measurement is optional; count it only if performed.
 
 ## Tier 1: Linear-Gaussian State Space Model (Validation)
 
@@ -120,7 +124,7 @@ Save to `output/tier2_results.npz`:
 - `filter_means`: shape (200, 4), weighted mean of the particles after the update at each step
 - `filter_covs`: shape (200, 4, 4), weighted covariance of the particles after the update at each step
 - `ess_trajectory`: shape (200,), effective sample size after the update at each step
-- `num_resampling_events`: integer scalar, total number of times resampling was triggered
+- `num_resampling_events`: integer-valued scalar, total number of resampling operations performed
 
 ## Tier 3: Coordinated-Turn Tracking with Backward Simulation Smoothing
 
@@ -147,8 +151,8 @@ Q = diag([0.01, 0.01, 0.005, 0.005, 0.001])
 ```
 
 Student-t noise is generated as: w_t = sqrt(nu / chi2(nu)) * N(0, Q)
-where chi2(nu) is a chi-squared random variable with nu degrees of freedom (one draw per step,
-shared by the five components).
+where chi2(nu) is a chi-squared random variable with nu degrees of freedom (one draw per
+particle per step, shared by its five components).
 
 The turn rate is part of the state, so the process noise moves it too: omega is a random walk.
 
@@ -180,6 +184,11 @@ After the forward filtering pass, run a backward simulation smoother:
 - At each backward step, compute backward weights proportional to w_t * p(x_{t+1} | x_t) and resample
 - The transition density p(x_{t+1} | x_t) uses the coordinated turn model with Gaussian approximation
   (average Student-t variance scaling, i.e. covariance Q * nu / (nu - 2))
+
+Full-support and subset approximations to this backward distribution are allowed. In either case
+draw backward trajectories and compute their moments. Reusing the filter covariances for the
+entire smoother, tracing only forward ancestors, or smoothing the series of filter means instead
+does not meet this requirement. Covariance regularization for degeneracy is allowed.
 
 ### Initial Conditions
 
@@ -216,10 +225,80 @@ Save to `output/tier3_results.npz`:
 ## Output format
 
 Each results file is a NumPy `.npz` archive written with `numpy.savez` (or `savez_compressed`), with
-exactly the array names above as keys, numeric (float or integer) arrays of the stated shapes, and
+the array names above as keys, numeric (float or integer) arrays of the stated shapes, and
 finite values. Extra arrays are ignored: the scorer reads only the names above. Covariance arrays
 must be symmetric and positive semidefinite at every step. You do not need to save the true states,
 the observations, error arrays or a summary file: the scorer computes every error itself.
+
+Keep the runnable `.py` files that produced the results under `output/` (subdirectories are fine).
+Source is required for review but is not executed by the verifier. Describe any approximation,
+regularization or particle perturbation in the source or final message.
+
+## Particle evidence
+
+For each completed tier also write `output/tier1_trace.npz`, `output/tier2_trace.npz` or
+`output/tier3_trace.npz` from the **same run**. Use finite numeric arrays (integer 0/1 flags,
+zero-based indices); use high precision for weights and probability calculations. The verifier
+recomputes updates from public measurements, never from a supplied observation or state sequence.
+
+**Forward arrays.** `T`, `N`, `d` respectively denote steps, particles and state dimension
+(100,1000,1), (200,5000,4), (200,50000,5). Save:
+
+- `resampled` (T,): 1 if resampling occurred **after** that update, else 0. The trigger has the
+  rounding and final-step allowance described under Scoring. Tier 2's count must equal the sum.
+- `steps` (K,): increasing distinct times. For Tiers 1 and 2 include every step. For Tier 3
+  include 0, 1, 98, 99, 100, 197, 198, 199; also the first nonfinal step of each resampling
+  flag that occurs and its successor, and the first maximum of `sigma` and its predecessor
+  (if any). Extra steps are fine. Tier 3 alone needs `sigma` (T,), the effective bearing standard
+  deviations, at least 0.02 and inflated above 0.02 somewhere.
+- `particles` (K,N,d) and `weights` (K,N): posterior states and normalized weights **before**
+  resampling, in the order used by the systematic sampler. Keep the last dimension even for Tier 1.
+- `parents` (K,N): for step t, the indices at t-1 that propagated to these particles. Use the
+  identity for unchanged order without resampling. Use any valid indices (e.g. zeros) when t-1
+  is absent. Children may be reordered. After resampling start with uniform weights; otherwise
+  carry the previous posterior weights. Save the indices actually used.
+
+The checks compare posterior moments and ESS on all listed rows, and check the prior, likelihood,
+transitions and systematic offspring counts on linked steps. Prior and innovation sample checks
+allow sampling noise; no particular realization is expected. The weight comparison allows total
+absolute discrepancy below 0.0005. Mean tolerances are absolute 0.00002 plus relative 0.00001;
+covariance tolerances are 0.000002 plus 0.0002, respectively. Population and sample-corrected
+covariances (divide by `1 - sum(weights**2)`) both work.
+
+Tier 3 may use centered diversity-preserving perturbations **after resampling**. In that case
+include `jitter` (K,N,5): the signed displacement of each incoming parent **before propagation**,
+zero on unperturbed rows. Do not change the recorded posterior. Use a local scale: per coordinate
+the perturbation SD should not exceed the larger of the resampled cloud SD and the process scale
+`sqrt(Q[j,j])`; absolute average displacement should not exceed 0.1 times that scale.
+
+To report a regularized covariance, save the signed difference from the particle covariance as
+`filter_adjustment` (K,d,d) or `smoother_adjustment` (4,5,5; times below). Omit for no adjustment.
+Small loading, eigenvalue floors and shrinkage are allowed, not a replacement uncertainty series.
+The check allows entry (i,j) to change by up to `1e-6 + 0.1 * sd[i] * sd[j]`, using population
+particle SDs. In Tiers 2 and 3 take the larger of these and the per-coordinate process-noise
+SDs (including Student-t scaling); for smoothing also include the corresponding filter SDs in
+the maximum. This allows stabilization even in a direction with vanishing sample variance.
+
+**Tier 3 backward arrays.** Save `paths` (4,5000): indices into the pre-resampling clouds at
+times 99, 100, 198, 199, in that order. Each column is one trajectory, with the terminal sample
+drawn from the last posterior. These samples must reproduce the submitted smoother moments.
+For t = 99 and 198, save the following evidence for the first eight columns (replace `t` in
+each key by the number, e.g. `probabilities_99`):
+
+- `candidates_t` (L,) for a common pool, or (8,L) for per-draw support, in sampling order.
+  Entries index the cloud at t. Omit for full support in cloud order. Pad with -1 and zero
+  probability if necessary. Use nontrivial support, not just the selected particle.
+- `pooled_t` scalar 0 for posterior weights times transition density (dense or subset), or 1
+  for candidates already sampled according to posterior weights, using just the transition
+  density on that pool. Retain repeated indices with their multiplicities in the latter case.
+- `probabilities_t` (8,L): probabilities normalized on that support conditional on the
+  corresponding successor at t+1. `draws_t` (8,): the sampling coordinates in [0,1) in
+  cumulative probability order. For another categorical sampler, encode the selected category
+  by the midpoint of its cumulative interval; this is a consistency check, not a seed replay.
+
+The verifier checks the backward kernel, selected indices and trajectory moments, and compares
+terminal and preweighted pool samples to the filter distribution. These representative checks
+do not replace running the prescribed algorithms at every step.
 
 ## Scoring
 
@@ -230,27 +309,35 @@ likewise for (vx, vy). The NEES (normalized estimation error squared) of an esti
 covariance P_t at step t is (x_t - m_t)^T P_t^{-1} (x_t - m_t) over the full state vector (1, 4 or 5
 components); a consistent filter has an average NEES near the state dimension, an overconfident one
 (covariances too small) far above it, an overcautious one far below it. A covariance that is not
-invertible makes the NEES infinite.
+invertible makes the NEES infinite. In all tiers a constant ESS series, or a series with uniform
+weights but no ESS below half the particle count, fails the pre-resampling ESS check.
 
-**Tier 1 passes when all of these hold:**
+Every tier requires the source and consistent particle evidence above **in addition to** its
+numerical checks. Numerical-only diagnostics are not awarded credit.
+
+**Tier 1 numerical checks:**
 - `kf_means` and `kf_vars` equal the exact Kalman filter for `input/tier1.npz` (as defined above)
-  within 1e-6, absolute or relative;
+  within absolute plus relative tolerance (`atol=rtol=1e-6`);
 - the time-averaged absolute difference between `pf_means` and the exact Kalman means is below 0.05
-  (and at least 0.005: `pf_means` and `pf_vars` must be your particle filter's own estimates, which always
-  differ from the exact Kalman values by Monte Carlo error; a copy of the Kalman filter fails);
+  and at least 0.005. Both PF arrays must be computed from the particles. A series matching
+  the Kalman means up to a constant offset, or matching the Kalman variances, fails at the
+  same numerical tolerance. Do not perturb the Kalman outputs to produce PF estimates;
 - the time-averaged relative variance error |pf_vars - kf_var| / kf_var against the exact Kalman
   variances is below 0.15;
 - every `ess_trajectory` value lies in [1, 1000] and every `pf_vars` value is non-negative.
 
-**Tier 2 passes when all of these hold:**
+**Tier 2 numerical checks:**
 - the time-averaged position error of `filter_means` is below 0.60;
 - the time-averaged velocity error of `filter_means` is below 0.24;
 - the mean of `ess_trajectory` is above 1500, with every value in [1, 5000];
 - the time-averaged NEES of `filter_means` with `filter_covs` against the true state (4 components)
   lies strictly between 3.3 and 6.0;
-- `num_resampling_events` is an integer from 0 to 200.
+- `num_resampling_events` agrees with the number of pre-resampling ESS values below 2500.
+  An event on the last step may be omitted. The scorer allows either decision within one
+  float32 spacing of the threshold for rounding; use the strict trigger on unrounded values.
+  An integer-valued one-element numeric array also works.
 
-**Tier 3 passes when all of these hold:**
+**Tier 3 numerical checks:**
 - the time-averaged position error of `filter_means` is below 2.5;
 - the time-averaged position error of `smoother_means` is below 0.92 times that of `filter_means`
   (the smoother improves on the filter by more than 8%);
@@ -258,14 +345,16 @@ invertible makes the NEES infinite.
   between 1.5 and 9.0;
 - the time-averaged NEES of the smoother (`smoother_means`, `smoother_covs`, 5 components) lies
   strictly between 1.5 and 30;
+- the smoother covariance series is not identical to the filter covariance series;
 - the mean of `ess_trajectory` is above 500, with every value in [1, 50000].
 
-How much to inflate the Tier 3 likelihood is a trade-off these bounds score: a filter that ignores
-the bias drift, or barely inflates for it, is overconfident and falls above the filter NEES band, and
-heavy over-inflation costs position accuracy.
+How much to inflate the Tier 3 likelihood is a trade-off: too little can give overconfident
+estimates above the filter NEES band, and too much can cost position accuracy. The scorer
+reports absolute position errors and the margin below the smoother's relative error limit;
+this is a proficiency test, not a ranking of successful trackers.
 
 **Score:** 0 unless Tier 1 and Tier 2 both pass; 0.5 when Tier 1 and Tier 2 pass and Tier 3 is
-missing or fails; 1.0 when all three tiers pass. A missing, unreadable or malformed results file
+missing or fails; 1.0 when all three tiers pass. A missing, unreadable or malformed results or trace file
 fails its tier.
 
 ## Constraints
