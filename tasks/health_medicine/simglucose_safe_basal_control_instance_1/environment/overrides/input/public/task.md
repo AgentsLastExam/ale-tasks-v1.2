@@ -1,6 +1,7 @@
 # Task
 
-Implement `controller.py` with `build_controller()` returning a controller that safely regulates glucose in SimGlucose.
+Implement `controller.py` to safely regulate glucose in SimGlucose. Expose either
+`build_controller()` or `SubmissionController` as described in `submission_format.md`.
 
 This task is meant to represent **preclinical in silico controller prototyping and validation** for closed-loop diabetes-control R&D.
 

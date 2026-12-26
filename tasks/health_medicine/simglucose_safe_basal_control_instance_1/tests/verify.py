@@ -2,7 +2,7 @@
 
 The verifier hosts the simulator itself, with SimGlucose's full patient table (assets/
 vpatient_params.csv, the one SimGlucose 0.2.11 ships, held-out patients #009 and #010
-included; the image's copy has them removed) and v1.1's hidden manifest
+included; the image's copy has them removed) and the reseeded hidden manifest
 (assets/hidden_episode_specs.json). benchmark_core.py, isolated_runner.py, public/ and
 scoring_config.yaml are copies of the ones the agent sees in input/; nothing is read from the
 solver's input/.
@@ -125,6 +125,7 @@ def main() -> None:
         "reward": bc.reward(summary, scoring_cfg),
         **{key: value for key, value in summary.items() if key != "task_name"},
         "eligible_for_ranking": eligible,
+        "failed_gates": bc.failed_gates(summary, scoring_cfg),
         "gates": scoring_cfg["eligibility_gates"],
         "failures": failures,
         "max_step_seconds": max(row.max_step_seconds for row in results),

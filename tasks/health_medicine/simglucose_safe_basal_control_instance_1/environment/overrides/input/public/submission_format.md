@@ -5,7 +5,9 @@ A valid **submission directory** must contain:
 - `controller.py`
 - `metadata.json`
 
-By convention, local runs may use a directory named `submission/`, but the evaluator accepts **any directory path** that contains those two files.
+For public evaluation, `--submission-dir` accepts an absolute path or a path relative to
+the directory where you invoke the evaluator. From `base/input/public/`, for example,
+use `--submission-dir ../../output/submission` to check the required final location.
 
 ## controller.py requirement
 

@@ -80,7 +80,7 @@ class IsolatedController:
         workdir_root: str | Path | None = None,
         show_output: bool = False,
     ) -> None:
-        self.controller_path = Path(controller_path)
+        self.controller_path = Path(controller_path).absolute()
         self.child_root = Path(child_root)
         self.cwd = Path(cwd)
         self.startup_timeout_s = startup_timeout_s
@@ -339,7 +339,7 @@ def _lock_down() -> None:
 
 
 def _build_controller(controller_path: Path):
-    """v1.1's loader: execute controller.py as a module and build its controller."""
+    """Import controller.py in the episode process and build its controller."""
     import importlib.util
 
     module_name = f"submission_controller_{abs(hash(controller_path.resolve()))}"
@@ -347,7 +347,12 @@ def _build_controller(controller_path: Path):
     if spec is None or spec.loader is None:
         raise ImportError(f"Could not import submission module from {controller_path}")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
     if hasattr(module, "build_controller"):
         controller = module.build_controller()
     elif hasattr(module, "SubmissionController"):

@@ -23,6 +23,7 @@ if str(PACKAGE_ROOT) not in sys.path:
 from benchmark_core import (
     aggregate_results,
     eligibility,
+    failed_gates,
     load_episode_specs,
     results_to_jsonable,
     reward,
@@ -36,7 +37,7 @@ def main() -> None:
         "--submission-dir",
         type=Path,
         required=True,
-        help="Path to a submission directory containing controller.py and metadata.json.",
+        help="Submission directory, absolute or relative to your current working directory.",
     )
     parser.add_argument(
         "--episodes",
@@ -70,6 +71,7 @@ def main() -> None:
     )
     summary = aggregate_results(results)
     summary["eligible_for_ranking"] = eligibility(summary, scoring_cfg)
+    summary["failed_gates"] = failed_gates(summary, scoring_cfg)
     summary["reward"] = reward(summary, scoring_cfg)
 
     payload = {
