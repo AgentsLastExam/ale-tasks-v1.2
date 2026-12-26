@@ -1,5 +1,5 @@
 """Score a prostate IMRT bundle: binary, every check must pass (see CHECKS below); verify.py adds
-the Judge's look at the three figures once every check here has passed.
+the Judge's review of the written QA and figures once every check here has passed.
 
 Runs under the environment's own Python 3.10 (/opt/rtplan-matrad, pydicom 3.0.1, NumPy 2.2.6,
 SciPy 1.15.3, scikit-image 0.25.2, Pillow 12.2.0) in the separate verifier, started by verify.py
@@ -18,11 +18,11 @@ Checks (all required; v1.1 summed 98 points and passed at 70):
   the margin recipe to the input CTV with Dice >= PTV_DICE_MIN and passes the shape tests in
   ptv_shape_notes; the External (alias External/BODY, type EXTERNAL) covers >= 95% of the original
   BODY; every other input structure is carried over unchanged (its rasterised mask differs from
-  the input's in at most 0.5% of its voxels).
+  the input's in at most 0.5% of its voxels). At least 95% of External lies in the CT recipe.
 - qa_files: three PNGs >= 800x800 and not blank; beam_summary.csv with 7 rows whose gantry
   angle, meter set and segment count match RTPLAN's beams; report.md with a beam, a DVH and a
-  constraint-compliance section (headings naming them, or v1.1's content matcher);
-  decisions.md <= 500 words; plan_metrics.json a non-empty JSON object.
+  constraint-compliance section; decisions.md <= 500 words; plan_metrics.json with data.
+  verify.py also checks substantive written QA against the verified plan and metrics.
 - replay: replay_state.mat (MATLAB v5/v7) holds the contract's variables, and
   reshape(dij_physicalDose * w_replay, dij_dimensions) * nFractions equals RTDOSE within
   REPLAY_MAX_ABS at every voxel of the comparison region: voxels more than 3 voxels (9 mm) inside
@@ -36,7 +36,7 @@ Checks (all required; v1.1 summed 98 points and passed at 70):
   matRad writes, or covering the interval that ends at it) are taken as the best combination,
   the same for all beams.
 - segments: at most MAX_SEGMENTS_PER_BEAM segments (control-point intervals that deliver
-  meterset) per beam: 7-level Engel sequencing, optionally followed by DAO, which keeps the count.
+  meterset) per beam. This tests compactness, not the sequencing method or level count.
 - dose_authenticity: recompute.m recomputes the dose with matRad c014dc82 (SVDPB, the shipped
   machine, the 3 mm CT grid, dij sampling off) from the verifier's CT import, the RTPLAN
   isocenter and the replay's gantry angles, ray positions and w_replay, in the voxels of the
@@ -44,7 +44,7 @@ Checks (all required; v1.1 summed 98 points and passed at 70):
   the CT as vacuum); RTDOSE must agree with it (DOSE_* tolerances) in the comparison region.
   The verifier never uses the agent's dij for this.
 - constraints: the 10 applicable institutional limits and NORMS (the body maximum at most 107% of
-  the prescription, which the instruction leaves to the planner) hold on the verifier's DVH of its
+  the prescription, a separate acceptance requirement) hold on the verifier's DVH of its
   own recomputed dose (the submitted contours rasterised by voxel centre, even-odd), each within
   0.5 %-point / 0.5 Gy. On honest plans RTDOSE and the recomputation give the same metrics to
   about 0.1; evaluating the recomputation stops edits of RTDOSE inside the dose tolerances.
@@ -97,9 +97,6 @@ PTV_DICE_MIN = 0.92
 PTV_MAX_OUTSIDE = 0.02  # valid rasterisations 0; in-plane margin copied to +/- 2 slices 0.0105
 PTV_MAX_POSTERIOR_EXCESS = 0.6
 PTV_MAX_ANTERIOR_MISSING = 0.1
-# Segments per beam: 7-level Engel on the reference and alternative plans, the astra and sol runs
-# and the noext plan: at most 14 (11-14 per plan); Engel on the reference fluence at 10, 14 and 20
-# levels: at most 15, 17 and 19; one segment per bixel: 265-327.
 MAX_SEGMENTS_PER_BEAM = 25
 REPLAY_MAX_ABS = 0.01  # Gy; honest replays 0.000 (32-bit RTDOSE) to 0.0006 (16-bit)
 EXTERNAL_COVERAGE_MIN = 0.95  # recipe External 0.9995; v1.1's clipped External_partial 0.858
@@ -133,14 +130,12 @@ CONSTRAINTS = {
     "PenileBulb_mean": ("PenileBulb", "mean", None, "<=", 52.5, "Gy"),
 }
 UNASSESSED = {"Bowel_Dmax": ("Bowel", "Dmax", None, "<=", 50.0, "Gy")}  # no Bowel in this phantom
-# Standard limits a planner applies unprompted: enforced like CONSTRAINTS but not stated in the
-# instruction, so neither the CSV nor the report has to list them. The global hotspot limit: the
-# maximum dose anywhere in the body at most 107% of the prescription.
 NORMS = {"External_Dmax": ("External", "Dmax", None, "<=", round(78.0 * 1.07, 2), "Gy")}
 
 # One alias table for RTSTRUCT ROI names and CSV structure names (the instruction's list).
 ROI_ALIASES = {
     "PTV_7800": ("PTV_7800", "PTV", "PTV_68", "PTV_Prostate_7800"),
+    "CTV": ("CTV", "PTV_placeholder", "CTV_Prostate", "CTV_Prostate+SV", "CTV_Prostate_SV"),
     "Rectum": ("Rectum",),
     "Bladder": ("Bladder",),
     "FemHead_L": ("FemHead_L", "Lt femoral head", "Left femoral head"),
@@ -174,6 +169,28 @@ def check(ok: bool, notes=(), **values) -> dict:
     return {"ok": bool(ok), "notes": list(notes), **values}
 
 
+def index_rois(rois, notes):
+    indexed = {}
+    for roi in rois:
+        key = canonical_roi(roi['name']) or norm(roi['name'])
+        target_type = {'PTV_7800': 'PTV', 'CTV': 'CTV'}.get(key)
+        if target_type and roi['type'] != target_type:
+            notes.append(f"{roi['name']}: expected RTROIInterpretedType {target_type}")
+        if key in indexed:
+            other = indexed[key]
+            if other['type'] != roi['type'] or not np.array_equal(other['mask'], roi['mask']):
+                notes.append(f"conflicting ROIs for {key}: #{other['number']} and #{roi['number']}")
+        else:
+            indexed[key] = roi
+    return indexed
+
+
+def body_extent(mask, original, recipe):
+    coverage = np.count_nonzero(mask & original) / original.sum()
+    precision = np.count_nonzero(mask & recipe) / max(1, mask.sum())
+    return coverage, precision
+
+
 # ------------------------------------------------------------------------------------- CT grid
 class Grid:
     """The planning CT's voxel grid, arrays indexed (z, y, x); DICOM patient coordinates in mm."""
@@ -203,6 +220,8 @@ def read_rtstruct(ds) -> list[dict]:
     """ROIs as dicts {number, name, type, contours: [(N, 3) arrays]} (raises on a malformed file)."""
     rois = {}
     for ss in ds.StructureSetROISequence:
+        if int(ss.ROINumber) in rois:
+            raise Reject(f"duplicate ROINumber {ss.ROINumber}")
         rois[int(ss.ROINumber)] = {"number": int(ss.ROINumber), "name": str(ss.ROIName), "type": "", "contours": []}
     for obs in getattr(ds, "RTROIObservationsSequence", []):
         num = int(obs.ReferencedROINumber)
@@ -442,7 +461,7 @@ def check_csv(path: Path, computed: dict) -> dict:
     if sorted(header) != sorted(columns):
         return check(False, [f"dvh_metrics.csv header {header}: expected the five template columns once each"])
     idx = {c: header.index(c) for c in columns}
-    declared, seen, ignored = {}, set(), 0
+    declared, statuses, seen, ignored = {}, {}, set(), 0
     for r in rows[1:]:
         if len(r) != len(header):
             ignored += 1
@@ -477,118 +496,29 @@ def check_csv(path: Path, computed: dict) -> dict:
         if cell["units"].casefold() != CONSTRAINTS[key][5].casefold():
             return check(False, [f"{key}: units {cell['units']!r}, expected {CONSTRAINTS[key][5]}"])
         declared[key] = value
+        status = cell["constraint_pass"].casefold()
+        if status in ("true", "1", "yes", "y", "pass", "passed", "met", "ok"):
+            statuses[key] = True
+        elif status in ("false", "0", "no", "n", "fail", "failed", "unmet", "not met"):
+            statuses[key] = False
+        else:
+            return check(False, [f"{key}: unknown constraint_pass {status!r}"])
     missing = sorted(set(CONSTRAINTS) - set(declared))
     if missing:
         return check(False, [f"missing required metrics: {missing}"])
     bad = []
     for key, value in declared.items():
+        op, limit = CONSTRAINTS[key][3:5]
+        if statuses[key] != passes(value, op, limit, 0):
+            bad.append(f"{key}: constraint_pass contradicts CSV value {value} and nominal limit {op} {limit}")
         if computed.get(key) is None or abs(value - computed[key]) > CSV_TOL:
             bad.append(f"{key}: CSV {value:.3f} vs verifier {computed.get(key)}")
     if ignored:
         notes.append(f"{ignored} supplemental row(s) ignored")
-    return check(not bad, bad + notes, declared=declared)
+    return check(not bad, bad + notes, declared=declared, statuses=statuses)
 
 
 # ------------------------------------------------------------------------------------- report
-def report_section_coverage(text: str) -> set[str]:
-    """v1.1's matcher: report topics from headings or quantitative summary sections."""
-    sections: list[tuple[str, int, list[str]]] = [("", 0, [])]
-    fence = ""
-    for line in text.splitlines():
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
-        if fence:
-            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*", line):
-                fence = ""
-            continue
-        if marker:
-            fence = marker[1]
-            continue
-        heading = re.match(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$", line)
-        if heading:
-            sections.append((heading[2].casefold(), len(heading[1]), []))
-        else:
-            sections[-1][2].append(line)
-    covered: set[str] = set()
-    body = " ".join(line for _, _, lines in sections for line in lines).casefold()
-    angle_body = re.sub(r"(?<=\d)\s*(?:°|degrees?\b|deg\b)", "", body)
-    if (
-        re.search(r"\b(?:7|seven)(?:-beam\b|\s+(?:coplanar\s+)?(?:\d+(?:\.\d+)?\s*mv\s+)?(?:imrt\s+)?(?:beams|fields)\b)", body)
-        and re.search(r"\b6(?:\.0+)?\s*mv\b", body)
-        and re.search(
-            r"\b(?:gantry(?:\s+angles?)?(?:\s*\((?:deg(?:rees?)?|°)\))?\s*:?|(?:beams|fields)\s+at)\s*"
-            r"\d+(?:\.\d+)?(?:\s*[,/]\s*\d+(?:\.\d+)?){6}\b(?!\s*[,/]\s*\d)",
-            angle_body,
-        )
-    ):
-        covered.add("beam summary")
-    outcomes: set[str] = set()
-    dvh_level: int | None = None
-    number_pattern = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?"
-    for heading, level, lines in sections:
-        heading = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", heading)
-        heading = re.sub(r"\s*\([^)]*\)\s*$", "", heading)
-        heading_topics = {part.strip() for part in re.split(r"[/&]", heading)}
-        if any(re.fullmatch(r"(?:(?:final|independent|quantitative)\s+)*(?:dvh|dose[- ]volume histograms?)"
-                            r"(?:\s+(?:summary|results))?", topic) for topic in heading_topics):
-            heading_topics.add("dvh")
-        covered.update(heading_topics & {"beam summary", "dvh", "constraint compliance"})
-        # Any heading that names the topic counts: "Beams", "Beam geometry", "DVH metrics",
-        # "Dose-volume analysis", "Constraints", "DVH and constraint compliance".
-        if re.search(r"\bbeams?\b", heading):
-            covered.add("beam summary")
-        if re.search(r"\bdvhs?\b|dose[- ]volume", heading):
-            covered.add("dvh")
-        if re.search(r"\bconstraints?\b", heading):
-            covered.add("constraint compliance")
-        if dvh_level is not None and level <= dvh_level:
-            dvh_level = None
-        if "dvh" in heading_topics:
-            dvh_level = level
-        if dvh_level is None:
-            continue
-        columns: list[str] = []
-        for line in lines:
-            if not line.strip().startswith("|"):
-                columns = []
-                continue
-            cells = [cell.strip().strip("*").casefold() for cell in line.strip().strip("|").split("|")]
-            if {"structure", "metric", "value"} <= set(cells) and {"pass", "status", "result"} & set(cells):
-                columns = cells
-                continue
-            if not columns or len(cells) != len(columns):
-                continue
-            row = dict(zip(columns, cells))
-            value = re.fullmatch("(" + number_pattern + r")\s*(%|gy)?", row["value"])
-            if value is None or not math.isfinite(float(value[1])):
-                continue
-            if row.get("pass", row.get("status", row.get("result"))) not in {"true", "false", "pass", "fail"}:
-                continue
-            structures = [row["structure"]]
-            if re.fullmatch(r"fem(?:oral)?[ _-]*heads?[ _-]*\(?\s*(?:l|left)\s*(?:[/&+]|and)\s*(?:r|right)\s*\)?", row["structure"]):
-                structures = ["FemHead_L", "FemHead_R"]
-            for structure in structures:
-                try:
-                    key = csv_metric_key(structure, row["metric"])
-                except (ValueError, Reject):
-                    continue
-                if key not in CONSTRAINTS:
-                    continue
-                units = CONSTRAINTS[key][5].casefold()
-                if (value[2] or row.get("units")) != units:
-                    continue
-                if "units" in row and row["units"] != units:
-                    continue
-                if "limit" in row:
-                    limit = re.fullmatch(r"(<=|>=|≤|≥)\s*(" + number_pattern + r")\s*(%|gy)", row["limit"])
-                    if limit is None or (limit[1].replace("≤", "<=").replace("≥", ">=") != CONSTRAINTS[key][3]
-                                         or float(limit[2]) != CONSTRAINTS[key][4] or limit[3] != units):
-                        continue
-                outcomes.add(key)
-    if set(CONSTRAINTS) <= outcomes:
-        covered.add("constraint compliance")
-    return covered
-
-
 def reencode_for_judge(path: Path, destination: Path) -> str | None:
     """The figure as an RGB PNG at most 2048 px on its longer side (transparency on white), for
     the Judge; the reason when it cannot be decoded."""
@@ -653,7 +583,7 @@ def check_beam_summary(path: Path, plan: dict | None) -> list[str]:
     rows = [[c.strip() for c in r] for r in rows if any(c.strip() for c in r)]
     if len(rows) - 1 != 7:
         return [f"beam_summary.csv has {len(rows) - 1} data rows, expected 7"]
-    header = [h.casefold() for h in rows[0]]
+    header = [h.casefold().replace("_", " ") for h in rows[0]]
     col = {}
     for key, pattern in (("gantry", r"gantry"), ("mu", r"meter|monitor|\bmu\b"), ("segments", r"segment")):
         found = [i for i, h in enumerate(header) if re.search(pattern, h)]
@@ -661,7 +591,7 @@ def check_beam_summary(path: Path, plan: dict | None) -> list[str]:
             return [f"beam_summary.csv needs one {key} column (header {rows[0]})"]
         col[key] = found[0]
     if plan is None:
-        return ["beam_summary.csv cannot be compared: RTPLAN unreadable"]
+        return ["not computed: beam_summary.csv cannot be compared with an unreadable RTPLAN"]
     counts = segment_counts(plan)
     notes, used = [], set()
     for b in plan["beams"]:
@@ -697,84 +627,165 @@ def check_qa(out: Path, plan: dict | None) -> dict:
         if problem:
             notes.append(problem)
     notes += check_beam_summary(out / "beam_summary.csv", plan)
-    text = (out / "report.md").read_bytes().decode("utf-8", "replace")
-    missing = [s for s in ("beam summary", "dvh", "constraint compliance") if s not in report_section_coverage(text)]
-    if missing:
-        notes.append(f"report.md lacks the template sections {missing}")
-    words = len((out / "decisions.md").read_bytes().decode("utf-8", "replace").split())
+    return check_written_qa(out, notes)
+
+
+def populated(value):
+    if isinstance(value, (list, dict)):
+        return any(populated(item) for item in (value.values() if isinstance(value, dict) else value))
+    return value is not None and bool(str(value).strip())
+
+
+def check_written_qa(out, notes):
+    text = (out / 'report.md').read_text(encoding='utf-8-sig', errors='replace')
+    if not re.search(r'\d', text) and not any(line.strip() and not line.lstrip().startswith('#') for line in text.splitlines()):
+        notes.append('report.md has no findings')
+    decisions = (out / 'decisions.md').read_text(encoding='utf-8-sig', errors='replace')
+    words = len(decisions.split())
     if words == 0 or words > 500:
         notes.append(f"decisions.md has {words} words (1-500 required)")
+    if 'document the three structural defects' in decisions.casefold() and not re.search(r'\d', decisions):
+        notes.append('decisions.md contains unfinished template instructions')
     try:
         pm = json.loads((out / "plan_metrics.json").read_bytes().decode("utf-8-sig"))
-        if not isinstance(pm, dict) or not pm:
-            notes.append("plan_metrics.json is not a non-empty JSON object")
+        if not isinstance(pm, dict) or not populated(pm):
+            notes.append("plan_metrics.json needs a populated object, not an empty template")
+        json.dumps(pm, allow_nan=False)
     except Exception as exc:
         notes.append(f"plan_metrics.json is not JSON: {exc}")
     return check(not notes, notes)
 
 
+def view_reference(grid, center, destination):
+    column, row, depth = np.rint((np.array(center) - [grid.x0, grid.y0, grid.z[0]]) / GRID_MM).astype(int)
+    views = (grid.hu[depth], grid.hu[:, :, column], grid.hu[:, row, :])
+    panel = np.vstack(views)
+    image = Image.fromarray((np.clip((panel + 200) / 600, 0, 1) * 255).astype('uint8'))
+    image.resize((3 * image.width, 3 * image.height)).save(destination)
+
+
+def qa_evidence(out, checks):
+    return {
+        'verified': {
+            'beams': checks['beams'], 'segments_by_angle': checks['segments']['segments_per_beam'],
+            'verified_csv_values': checks['dvh_csv']['declared'], 'nominal_pass': checks['dvh_csv']['statuses'],
+            'limits': {key: spec[3:] for key, spec in {**CONSTRAINTS, **NORMS}.items()},
+            'recomputed': checks['constraints']['values'], 'rtdose': checks['constraints']['values_from_rtdose'],
+        },
+        'submission': {name: (out / name).read_text(encoding='utf-8-sig', errors='replace')
+                       for name in ('report.md', 'decisions.md', 'plan_metrics.json')},
+    }
+
+
 # ------------------------------------------------------------------------------------- RTPLAN
+def fixed_geometry(beam):
+    first = beam.ControlPointSequence[0]
+    fields = ("NominalBeamEnergy", "GantryAngle", "BeamLimitingDeviceAngle", "PatientSupportAngle", "IsocenterPosition")
+    for field in fields:
+        if getattr(first, field, None) is None:
+            raise Reject(f"beam {beam.BeamNumber}, first control point: missing {field}")
+    gantry = float(first.GantryAngle) % 360
+    iso = np.asarray(first.IsocenterPosition, float)
+    if str(getattr(beam, "RadiationType", "PHOTON")).upper() != "PHOTON":
+        raise Reject(f"beam {beam.BeamNumber}: expected PHOTON")
+    for index, point in enumerate(beam.ControlPointSequence):
+        where = f"beam {beam.BeamNumber}, control point {index}"
+        for field, expected in (("GantryAngle", gantry), ("PatientSupportAngle", 0), ("BeamLimitingDeviceAngle", 0)):
+            angle = float(getattr(point, field, expected))
+            if not abs((angle - expected + 180) % 360 - 180) <= 0.01:
+                raise Reject(f"{where}: {field} must stay at {expected} degrees")
+        for field in ("GantryRotationDirection", "PatientSupportRotationDirection", "BeamLimitingDeviceRotationDirection"):
+            if getattr(point, field, "NONE") not in (None, "", "NONE"):
+                raise Reject(f"{where}: {field} specifies rotation for a fixed field")
+        if not abs(float(getattr(point, "NominalBeamEnergy", first.NominalBeamEnergy)) - 6) <= 0.01:
+            raise Reject(f"{where}: NominalBeamEnergy must be 6 MV")
+        position = np.asarray(getattr(point, "IsocenterPosition", iso), float)
+        if position.shape != (3,) or not np.all(np.abs(position - iso) <= 0.01):
+            raise Reject(f"{where}: invalid or changing IsocenterPosition")
+    return gantry if gantry < 359.5 else gantry - 360, iso
+
+
 def read_plan(ds) -> dict:
     """Beams with gantry angle, energy, isocenter, meterset and MLC segments (raises if malformed)."""
+    if len(ds.FractionGroupSequence) != 1:
+        raise Reject("expected one fraction group for the replayed course")
+    group = ds.FractionGroupSequence[0]
+    if getattr(group, "NumberOfFractionsPlanned", None) != NFX:
+        raise Reject(f"NumberOfFractionsPlanned must match the prescription and replay ({NFX})")
     mu = {}
-    for rb in ds.FractionGroupSequence[0].ReferencedBeamSequence:
+    for rb in group.ReferencedBeamSequence:
+        if int(rb.ReferencedBeamNumber) in mu:
+            raise Reject(f"duplicate beam reference {rb.ReferencedBeamNumber}")
         mu[int(rb.ReferencedBeamNumber)] = float(rb.BeamMeterset) if getattr(rb, "BeamMeterset", None) not in (None, "") else None
+    if sorted(mu) != sorted(int(beam.BeamNumber) for beam in ds.BeamSequence) or getattr(group, "NumberOfBeams", len(mu)) != len(mu):
+        raise Reject("fraction group must reference each delivered beam once")
     beams = []
     for b in ds.BeamSequence:
         cps = b.ControlPointSequence
         if not cps:
             raise Reject(f"beam {b.BeamNumber}: no control points")
         cp0 = cps[0]
+        gantry, iso = fixed_geometry(b)
+        if (getattr(b, 'NumberOfControlPoints', len(cps)) != len(cps)
+                or any(getattr(point, 'ControlPointIndex', index) != index for index, point in enumerate(cps))):
+            raise Reject(f"beam {b.BeamNumber}: inconsistent control point count or indices")
         devices = {}
         for d in getattr(b, "BeamLimitingDeviceSequence", []) or []:
             t = str(d.RTBeamLimitingDeviceType).upper()
             if t in ("MLCX", "MLCY"):
+                if devices:
+                    raise Reject(f"beam {b.BeamNumber}: multiple MLC devices")
                 devices[t] = np.asarray([float(v) for v in d.LeafPositionBoundaries], float)
         pos, states = {}, []
         for cp in cps:
             for p in getattr(cp, "BeamLimitingDevicePositionSequence", []) or []:
                 pos[str(p.RTBeamLimitingDeviceType).upper()] = np.asarray([float(v) for v in p.LeafJawPositions], float)
             states.append((float(cp.CumulativeMetersetWeight), dict(pos)))
-        final = float(getattr(b, "FinalCumulativeMetersetWeight", None) or states[-1][0] or 1.0)
-        iso = getattr(cp0, "IsocenterPosition", None)
+        final = float(getattr(b, "FinalCumulativeMetersetWeight", states[-1][0]))
+        cumulative = np.array([weight for weight, _ in states])
+        if (not np.isfinite(cumulative).all() or cumulative[0] != 0 or np.any(np.diff(cumulative) < 0)
+                or final <= 0 or not math.isclose(cumulative[-1], final, rel_tol=1e-5)):
+            raise Reject(f"beam {b.BeamNumber}: cumulative meterset must increase from zero to the final weight")
         beams.append({
             "number": int(b.BeamNumber),
-            "gantry": float(cp0.GantryAngle),
+            "gantry": gantry,
             "energy": float(cp0.NominalBeamEnergy),
-            "iso": None if iso is None else np.asarray([float(v) for v in iso], float),
+            "iso": iso,
             "meterset": mu.get(int(b.BeamNumber)),
             "final": final,
             "devices": devices,
             "states": states,
         })
-    return {"beams": beams}
+    return {"beams": beams, "nfx": int(group.NumberOfFractionsPlanned)}
 
 
 def _overlap(a0, a1, b0, b1):
     return np.clip(np.minimum(a1, b1) - np.maximum(a0, b0), 0, None)
 
 
-def _open_fraction(s: dict, kind: str, bounds: np.ndarray, X, Z, sx: int, sz: int, number: int) -> np.ndarray:
-    """Open area fraction of each 5 mm bixel for one control point's leaves (and jaws)."""
-    n = len(bounds) - 1
-    travel, across = (sx * X, sz * Z) if kind == "MLCX" else (sz * Z, sx * X)
-    h = BIXEL_MM / 2
-    leaves = s.get(kind)
-    if leaves is None or len(leaves) != 2 * n:
-        raise Reject(f"beam {number}: {kind} leaf positions missing or not {2 * n} values")
-    area = np.zeros(len(X))
-    for k in range(n):
-        area += _overlap(across - h, across + h, bounds[k], bounds[k + 1]) * \
-            _overlap(travel - h, travel + h, leaves[k], leaves[n + k])
-    frac = area / (BIXEL_MM * BIXEL_MM)
-    for jaw, coord in (("ASYMX", sx * X), ("X", sx * X), ("ASYMY", sz * Z), ("Y", sz * Z)):
-        if jaw in s and len(s[jaw]) == 2:
-            frac = frac * _overlap(coord - h, coord + h, s[jaw][0], s[jaw][1]) / BIXEL_MM
-    return frac
+def rectangles(beam, state):
+    kind, bounds = next(iter(beam["devices"].items()))
+    leaves = state.get(kind)
+    if (len(bounds) < 2 or not np.isfinite(bounds).all() or np.any(np.diff(bounds) <= 0)
+            or leaves is None or len(leaves) != 2 * (len(bounds) - 1) or not np.isfinite(leaves).all()):
+        raise Reject(f"beam {beam['number']}: invalid {kind} boundaries or leaf positions")
+    rows = np.stack([bounds[:-1], bounds[1:]])
+    travel = leaves.reshape(2, -1)
+    if np.any(travel[0] > travel[1]):
+        raise Reject(f"beam {beam['number']}: crossed opposing {kind} leaves")
+    windows = np.stack([travel, rows] if kind == 'MLCX' else [rows, travel])
+    for axis, label in enumerate(('X', 'Y')):
+        for jaw in (label, 'ASYM' + label):
+            if jaw in state:
+                limits = state[jaw]
+                if len(limits) != 2 or not np.isfinite(limits).all() or limits[1] < limits[0]:
+                    raise Reject(f"beam {beam['number']}: invalid {jaw} jaws")
+                windows[axis] = np.clip(windows[axis], *limits)
+    return windows[:, :, (windows[:, 1] > windows[:, 0]).all(axis=0)]
 
 
 # How the leaves between two control points are read (DICOM PS3.3 C.8.8.14.5 leaves it open):
-# "pairs": the average of both ends, which for step-and-shoot pairs (equal leaves) is exact;
+# "pairs": equal openings at both ends of a delivering interval;
 # "start": each control point's leaves hold until the next one, as matRad c014dc82 writes
 # (matRad_exportDicomRTPlan.m: one control point per shape at the weight before it, plus a final
 # one) and reads back (matRad_importFieldShapes.m); "end": each control point's leaves cover the
@@ -782,24 +793,57 @@ def _open_fraction(s: dict, kind: str, bounds: np.ndarray, X, Z, sx: int, sz: in
 READINGS = ("pairs", "start", "end")
 
 
-def beam_fluence(beam: dict, X: np.ndarray, Z: np.ndarray, sx: int, sz: int, reading: str = "pairs") -> np.ndarray:
-    """Fluence (meterset units) at the bixels centred at matRad BEV (X, Z), with the leaves'
-    travel axis at sx*X and the leaf-boundary axis at sz*Z (MLCX; MLCY swaps the two)."""
-    kind = "MLCX" if "MLCX" in beam["devices"] else "MLCY"
-    bounds = beam["devices"][kind]
-    f = np.zeros(len(X))
-    total = beam["meterset"]
-    states = beam["states"]
-    for (c0, s0), (c1, s1) in zip(states[:-1], states[1:]):
-        dmu = (c1 - c0) / beam["final"] * total
-        if dmu <= 0:
-            continue
-        frac = lambda s: _open_fraction(s, kind, bounds, X, Z, sx, sz, beam["number"])  # noqa: E731
-        if reading == "pairs":
-            f += 0.5 * dmu * (frac(s0) + frac(s1))
+def beam_maps(beam, centers):
+    openings = [rectangles(beam, state) for _, state in beam['states']]
+    extent = np.concatenate([centers.T, np.concatenate(openings, axis=2).reshape(2, -1)], axis=1)
+    origin = centers[0] - BIXEL_MM * np.ceil((centers[0] - extent.min(axis=1)) / BIXEL_MM)
+    size = 1 + np.ceil((extent.max(axis=1) - origin) / BIXEL_MM)
+    if np.any(size > 512):
+        raise Reject(f"beam {beam['number']}: aperture extent incompatible with phantom")
+    indices = (centers - origin) / BIXEL_MM
+    cells = np.rint(indices).astype(int)
+    if np.max(abs(indices - cells)) > 1e-5 or len(np.unique(cells, axis=0)) != len(cells):
+        raise Reject(f"beam {beam['number']}: rays must occupy distinct cells of a 5 mm grid")
+    axes = [start + BIXEL_MM * np.arange(length)[:, None] for start, length in zip(origin, size)]
+    start_map, end_map = np.zeros((2, *size.astype(int)))
+    intervals = np.diff([weight for weight, _ in beam['states']]) * (beam['meterset'] / beam['final'])
+    paired = True
+    for index, aperture in enumerate(openings):
+        spans = [_overlap(axis - BIXEL_MM / 2, axis + BIXEL_MM / 2, *limits) / BIXEL_MM
+                 for axis, limits in zip(axes, aperture)]
+        fraction = spans[0] @ spans[1].T
+        if index < len(intervals):
+            start_map += intervals[index] * fraction
+        if index and intervals[index - 1] > 0:
+            end_map += intervals[index - 1] * fraction
+            paired &= np.array_equal(openings[index - 1], aperture)
+    maps = {'start': start_map, 'end': end_map}
+    if paired:
+        maps['pairs'] = start_map
+    return tuple(cells.T), maps
+
+
+def common_scale(samples):
+    """Bisect the convex worst relative error using the active beam's individual optimum."""
+    terms = []
+    for target, delivered, outside in samples:
+        norm = float(np.linalg.norm(target))
+        power = float(delivered @ delivered + outside ** 2)
+        if norm == 0 or power == 0:
+            return None
+        optimum = float(target @ delivered) / power
+        residual = math.hypot(np.linalg.norm(target - optimum * delivered), optimum * outside) / norm
+        terms.append((optimum, residual, math.sqrt(power) / norm, outside / norm))
+    optima, residuals, slopes, leakage = np.asarray(terms).T
+    lower, upper = optima.min(), optima.max()
+    for _ in range(60):
+        scale = (lower + upper) / 2
+        errors = np.hypot(residuals, slopes * (scale - optima))
+        if scale < optima[np.argmax(errors)]:
+            lower = scale
         else:
-            f += dmu * frac(s0 if reading == "start" else s1)
-    return f
+            upper = scale
+    return scale, errors, leakage * scale
 
 
 def segment_counts(plan: dict) -> dict:
@@ -810,6 +854,8 @@ def segment_counts(plan: dict) -> dict:
 
 def check_plan_fluence(plan: dict, rep: dict) -> dict:
     beams = plan["beams"]
+    if plan['nfx'] != rep['nfx']:
+        return check(False, ['fraction count differs between RTPLAN and replay'])
     if any(b["meterset"] is None or not math.isfinite(b["meterset"]) or b["meterset"] <= 0 for b in beams):
         return check(False, ["every beam needs a positive BeamMeterset"])
     if any(not b["devices"] for b in beams):
@@ -823,29 +869,40 @@ def check_plan_fluence(plan: dict, rep: dict) -> dict:
             return check(False, [f"no single RTPLAN beam at the replay's gantry angle {a}"])
         order.append(match[0])
     best = None
-    for reading in READINGS:
-        for sx, sz in itertools.product((1, -1), (1, -1)):
-            try:
-                F = np.concatenate([beam_fluence(b, rays[offsets[i]:offsets[i + 1], 0], rays[offsets[i]:offsets[i + 1], 2],
-                                                 sx, sz, reading) for i, b in enumerate(order)])
-            except Reject as exc:
-                return check(False, [str(exc)])
-            denom = float(F @ F)
-            c = float(w @ F) / denom if denom > 0 else 0.0
-            err = float(np.linalg.norm(w - c * F) / np.linalg.norm(w))
-            if best is None or err < best[0]:
-                best = (err, reading, sx, sz, c)
-    err, reading, sx, sz, c = best
-    ok = err <= PLAN_FLUENCE_MAX_REL_ERR and c > 0
-    return check(ok, [] if ok else [f"MLC segments x meterset do not reproduce w_replay: relative error {err:.4f}"],
-                 rel_error=round(err, 6), reading=reading, scale_w_per_meterset=c, leaf_axes_sign=[sx, sz])
+    for signs in itertools.product((1, -1), repeat=2):
+        samples = {reading: [] for reading in READINGS}
+        for index, beam in enumerate(order):
+            block = slice(offsets[index], offsets[index + 1])
+            cells, maps = beam_maps(beam, rays[block][:, [0, 2]] * signs)
+            for reading, delivered in maps.items():
+                outside = delivered.copy()
+                outside[cells] = 0
+                samples[reading].append((w[block], delivered[cells], float(np.linalg.norm(outside))))
+        for reading in READINGS:
+            if len(samples[reading]) != len(order):
+                continue
+            fit = common_scale(samples[reading])
+            if fit is None:
+                continue
+            scale, errors, leakage = fit
+            worst = float(max(errors))
+            if best is None or worst < best[0]:
+                best = (worst, reading, signs, scale, errors, leakage)
+    if best is None:
+        return check(False, ['each beam needs nonzero replay and delivered fluence'])
+    worst, reading, signs, scale, errors, leakage = best
+    ok = worst <= PLAN_FLUENCE_MAX_REL_ERR + 1e-12 and scale > 0
+    return check(ok, [] if ok else [f"worst beam relative L2 error {worst:.6f} including off-ray fluence"],
+                 rel_error=worst, reading=reading, scale_w_per_meterset=scale, leaf_axes_sign=signs,
+                 per_beam=[dict(gantry=float(angle), rel_error=float(err), off_ray_rel_error=float(off))
+                           for angle, err, off in zip(ga, errors, leakage)])
 
 
 def check_segments(plan: dict) -> dict:
     counts = segment_counts(plan)
     over = {a: n for a, n in counts.items() if n > MAX_SEGMENTS_PER_BEAM}
     return check(not over, [f"more than {MAX_SEGMENTS_PER_BEAM} segments in beam(s) at gantry {over}"] if over else [],
-                 segments_per_beam=counts)
+                 segments_per_beam=counts, limit_per_beam=MAX_SEGMENTS_PER_BEAM)
 
 
 # ------------------------------------------------------------------------------------- replay
@@ -959,12 +1016,17 @@ def recompute_dose(work: Path, grid: Grid, rep: dict, iso: np.ndarray, body: np.
            "/opt/matrad-c014dc82", "--eval",
            f"addpath('{here}'); recompute('{work}', '{(assets / 'input/machine/benchmark_6MV.mat').resolve()}')"]
     t0 = time.time()
+    product = work / "recompute_out.mat"
+    product.unlink(missing_ok=True)
     proc = subprocess.run(cmd, cwd=str(work), env=env, capture_output=True, text=True, timeout=timeout)
     log = (proc.stdout or "")[-3000:] + (proc.stderr or "")[-3000:]
     (work / "recompute.log").write_text(log)
-    if proc.returncode != 0 or not (work / "recompute_out.mat").is_file():
-        raise Reject(f"matRad recompute of the submitted beams failed (exit {proc.returncode}): {log[-1500:]}")
-    dose = np.asarray(sio.loadmat(str(work / "recompute_out.mat"))["dose"], dtype=np.float64)
+    if proc.returncode != 0 or not product.is_file():
+        raise RuntimeError(f"matRad produced no reliable dose (exit {proc.returncode}): {log[-1500:]}")
+    dose = sio.loadmat(str(product))["dose"]
+    if dose.shape != cube.shape or dose.dtype.kind != "f" or not np.isfinite(dose).all():
+        raise RuntimeError("Invalid matRad recomputation output")
+    dose = dose.astype(np.float64, copy=False)
     return np.transpose(dose, (2, 0, 1)), {"seconds": round(time.time() - t0, 1)}
 
 
@@ -1039,15 +1101,14 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
             for a, e in zip(sorted(x["gantry"] for x in b), ANGLES):
                 if abs(a - e) > 0.5:
                     notes.append(f"gantry angle {a} vs expected {e}")
-            for x in b:
-                if abs(x["energy"] - 6.0) > 0.01:
-                    notes.append(f"beam {x['number']} energy {x['energy']} MV, expected 6")
         isos = [x["iso"] for x in b]
         if any(i is None or i.shape != (3,) or not np.isfinite(i).all() for i in isos):
             notes.append("a beam has no IsocenterPosition")
         elif max(float(np.abs(i - isos[0]).max()) for i in isos) > 0.01:
             notes.append("beams have different isocenters")
-        checks["beams"] = check(not notes, notes, isocenter=None if notes else [round(float(v), 3) for v in isos[0]])
+        checks["beams"] = check(not notes, notes, fractions=plan['nfx'],
+                                meterset_by_angle={beam['gantry']: beam['meterset'] for beam in b},
+                                isocenter=None if notes else isos[0].tolist())
     except Reject as exc:
         checks["beams"] = check(False, [str(exc)])
     except Exception as exc:
@@ -1077,22 +1138,22 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
         checks["structures"] = check(False, [f"RTSTRUCT unreadable: {type(exc).__name__}: {exc}"])
     if sub_rois is not None:
         notes, info = [], {}
-        by_key = {}
         for r in sub_rois:
-            key = canonical_roi(r["name"])
             m, off = rasterize(r["contours"], grid)
             r["mask"], r["off_plane"] = m, off
-            if key and key not in by_key and m.any():
-                by_key[key] = r
-        rect = by_key.get("Rectum")
-        if rect is None or rect["type"] != "ORGAN":
-            notes.append(f"Rectum RTROIInterpretedType is {None if rect is None else rect['type']!r}, expected ORGAN")
+        by_key = index_rois(sub_rois, notes)
         ctv = rasterize(in_rois["PTV_placeholder"]["contours"], grid)[0]
         ptv_ref = recipe_ptv(ctv, grid)
         ptv = by_key.get("PTV_7800")
-        if ptv is None:
+        if ptv is None or not ptv['mask'].any():
             notes.append("no PTV (PTV_7800 or an alias) with contours")
         else:
+            center = np.argwhere(ptv['mask']).mean(axis=0)[::-1] * GRID_MM + [grid.x0, grid.y0, grid.z[0]]
+            geometry = checks['beams']
+            geometry['ptv_centroid'] = center.tolist()
+            if geometry['ok'] and np.max(np.abs(center - geometry['isocenter'])) > GRID_MM:
+                geometry['ok'] = False
+                geometry['notes'].append('IsocenterPosition more than one CT voxel from the PTV centroid')
             d = dice(ptv["mask"], ptv_ref)
             info["ptv"] = {"name": ptv["name"], "dice_vs_recipe": round(d, 4), "voxels": int(ptv["mask"].sum()),
                            "recipe_voxels": int(ptv_ref.sum())}
@@ -1103,24 +1164,29 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
         if ext is None:
             notes.append("no External (External or BODY) with contours")
         else:
-            cov = float((ext["mask"] & body_original).sum() / body_original.sum())
-            info["external"] = {"name": ext["name"], "type": ext["type"], "body_coverage": round(cov, 4)}
+            cov, precision = body_extent(ext['mask'], body_original, external)
+            info["external"] = {"name": ext["name"], "type": ext["type"], "body_coverage": round(cov, 4),
+                                "inside_recipe": round(precision, 4)}
             if ext["type"] != "EXTERNAL":
                 notes.append(f"External {ext['name']!r} has type {ext['type']!r}, expected EXTERNAL")
             if cov < EXTERNAL_COVERAGE_MIN:
                 notes.append(f"External covers {100 * cov:.1f}% of the body (< 95%)")
+            if precision < EXTERNAL_COVERAGE_MIN:
+                notes.append(f"only {100 * precision:.1f}% of External is inside the CT body recipe (< 95%)")
         for name in CARRIED_OVER:
             ref = rasterize(in_rois[name]["contours"], grid)[0]
-            key = canonical_roi(name)
-            cand = [r for r in sub_rois if norm(r["name"]) == norm(name) or (key and canonical_roi(r["name"]) == key)]
-            if not cand:
+            roi = by_key.get(canonical_roi(name) or norm(name))
+            if roi is None:
                 notes.append(f"input structure {name!r} is missing")
                 continue
-            diffs = [int((r["mask"] ^ ref).sum()) for r in cand]
-            if min(diffs) > UNCHANGED_MAX_DIFF * ref.sum():
-                notes.append(f"input structure {name!r} was changed ({min(diffs)} of {int(ref.sum())} voxels differ)")
+            expected_type = 'ORGAN' if name == 'Rectum' else in_rois[name]['type']
+            if roi['type'] != expected_type:
+                notes.append(f"{name}: expected RTROIInterpretedType {expected_type}")
+            diff = int((roi['mask'] ^ ref).sum())
+            if diff > UNCHANGED_MAX_DIFF * ref.sum():
+                notes.append(f"input structure {name!r} was changed ({diff} of {int(ref.sum())} voxels differ)")
         for key in ("Rectum", "Bladder", "FemHead_L", "FemHead_R", "PenileBulb", "PTV_7800", "External"):
-            if key in by_key:
+            if key in by_key and by_key[key]['mask'].any():
                 masks[key] = by_key[key]["mask"]
         dose_voxels = np.zeros(grid.shape, bool)
         for r in sub_rois:
@@ -1141,7 +1207,7 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
         checks["replay"] = check(False, [f"replay_state.mat unreadable: {type(exc).__name__}: {exc}"])
     if rep is not None:
         if dose is None:
-            checks["replay"] = check(False, ["no usable RTDOSE to compare the replayed dose with"])
+            checks["replay"] = check(False, ["not computed: no usable RTDOSE to compare the replayed dose with"])
         else:
             try:
                 replayed = replayed_dose(out / "replay_state.mat", rep, grid)
@@ -1163,7 +1229,7 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
             checks["rtplan_fluence"] = check(False, [str(exc)])
         except (ValueError, TypeError, KeyError, IndexError) as exc:
             checks["rtplan_fluence"] = check(False, [f"RTPLAN segments unreadable: {type(exc).__name__}: {exc}"])
-    checks["segments"] = check(False, ["not computed: RTPLAN unreadable"]) if plan is None else check_segments(plan)
+    checks["segments"] = check(False, ["not computed: no usable RTPLAN"]) if plan is None else check_segments(plan)
 
     # dose_authenticity: the verifier's own recomputation of the plan's dose
     recomputed = None
@@ -1188,7 +1254,7 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
     # constraints and the CSV, on the verifier's DVH of its own recomputed dose (the submitted
     # contours rasterised on the CT grid); RTDOSE's values are recorded alongside
     if recomputed is not None and masks:
-        notes, computed, from_rtdose = [], {}, {}
+        notes, computed, from_rtdose, margins = [], {}, {}, {}
         for key, (roi, kind, th, op, limit, unit) in {**CONSTRAINTS, **NORMS}.items():
             if roi not in masks:
                 notes.append(f"{key}: no {roi} structure")
@@ -1196,10 +1262,12 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
                 continue
             v = metric(kind, masks[roi], recomputed, th)
             computed[key] = round(v, 4)
+            margins[key] = round((v - limit if op == '>=' else limit - v) + CONSTRAINT_TOL, 6)
             from_rtdose[key] = round(metric(kind, masks[roi], dose, th), 4)
             if not passes(v, op, limit, CONSTRAINT_TOL):
                 notes.append(f"{key} = {v:.2f} {unit} (limit {op} {limit} {unit}, tolerance {CONSTRAINT_TOL})")
-        checks["constraints"] = check(not notes, notes, values=computed, values_from_rtdose=from_rtdose)
+        checks["constraints"] = check(not notes, notes, values=computed, values_from_rtdose=from_rtdose,
+                                      margin_to_acceptance=margins)
         checks["dvh_csv"] = check_csv(out / "dvh_metrics.csv", computed)
     else:
         why = "not computed: needs the verifier's recomputation of the plan and the submitted structures"
@@ -1210,6 +1278,19 @@ def score(out: Path, assets: Path, work: Path, recompute_timeout: int) -> dict:
 
 CHECKS = ("files", "dicom", "beams", "rtdose_grid", "structures", "qa_files", "replay", "rtplan_fluence", "segments",
           "dose_authenticity", "constraints", "dvh_csv")
+
+
+def prepare_figures(output, judge_dir):
+    files, problems = {}, []
+    for name in ('axial', 'sagittal', 'coronal'):
+        destination = judge_dir / f'{name}.png'
+        problem = reencode_for_judge(output / 'figures' / f'{name}.png', destination)
+        if problem:
+            problems.append(problem)
+        files[name] = str(destination)
+    if not problems and len({Path(name).read_bytes() for name in files.values()}) != 3:
+        problems.append('duplicate isodose figures: three distinct views required')
+    return files, problems
 
 
 def main() -> int:
@@ -1224,17 +1305,15 @@ def main() -> int:
     if res["reward"] == 1.0:  # the figures for verify.py's Judge, which runs only after every check passed
         judge_dir = a.work / "judge"
         judge_dir.mkdir(exist_ok=True)
-        files, problems = {}, []
-        for name in ("axial", "sagittal", "coronal"):
-            problem = reencode_for_judge(a.output / "figures" / f"{name}.png", judge_dir / f"{name}.png")
-            if problem:
-                problems.append(problem)
-            files[name] = str(judge_dir / f"{name}.png")
+        files, problems = prepare_figures(a.output, judge_dir)
         if problems:
             res["checks"]["qa_files"] = check(False, problems)
             res["reward"], res["failed"] = 0.0, ["qa_files"]
         else:
+            files['reference'] = str(judge_dir / 'reference.png')
+            view_reference(Grid(a.assets / 'input/dicom/CT'), res['checks']['beams']['isocenter'], files['reference'])
             res["judge_files"] = files
+            res['qa_evidence'] = qa_evidence(a.output, res['checks'])
     a.result.write_text(json.dumps(res, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
     return 0
 
