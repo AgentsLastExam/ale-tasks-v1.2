@@ -4,11 +4,11 @@ v1.1's rule (scripts/score_molecular_structure_plausibility.py at 2e91edd), kept
 - a missing or zero-byte answer, or one larger than 20,000 bytes, scores 0;
 - every match of ``[A-Za-z0-9_.-]+\\.xyz`` anywhere in the text counts as a listed file, so
   bullets, extra columns, paths, CRLF line ends, duplicates and order do not matter;
-- any listed name that is not one of the 54 input files scores 0, and so does a text that lists
-  none;
-- otherwise the reward is |listed ∩ key| / |listed ∪ key| against the six-name key.
+- a text that lists no names scores 0;
+- the reward is |listed ∩ key| / |listed ∪ key| against the six-name key.
 
 Changed from v1.1:
+- unknown names count as false positives in the union like other incorrect names;
 - the allowed names are the 54 of assets/input_files.json, not a listing of the agent-writable
   input folder at scoring time;
 - the text is decoded by its byte-order mark (UTF-8, UTF-16 or UTF-32, either byte order), and as
@@ -83,8 +83,6 @@ def score(answer: Path, key_file: Path, inputs_file: Path) -> dict[str, Any]:
     text, encoding = decode(data)
     names = parse_filename_set(text)
     unknown = sorted(names - allowed)
-    if unknown:
-        return {"reward": 0.0, "reason": "unknown_filenames", "encoding": encoding, "unknown": unknown[:20]}
     if not names:
         return {"reward": 0.0, "reason": "no_filenames", "encoding": encoding}
     intersection, union = len(names & key), len(names | key)
@@ -97,4 +95,5 @@ def score(answer: Path, key_file: Path, inputs_file: Path) -> dict[str, Any]:
         "listed": len(names),
         "missing": sorted(key - names),
         "extra": sorted(names - key),
+        "unknown": unknown[:20],
     }
