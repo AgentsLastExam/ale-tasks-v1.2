@@ -8,9 +8,9 @@ Visible task files:
 
 Your task:
 1. Read `task_spec.md`, the taxonomy instructions, and all three cached document text files.
-2. Classify AGORA IDs 768, 1293, and 2047 across legislative status, technical scope, and AI lifecycle stage.
-3. For the legislative status and every TRUE label, provide a verbatim evidence quote from the corresponding cached document text that supports the label.
-4. Produce a cross-document matrix and a 150-300 word gap analysis.
+2. Record each source's title and URL from the index. Classify AGORA IDs 768, 1293, and 2047 across legislative status, technical scope, and AI lifecycle stage, giving a decision for every category.
+3. For the legislative status and every TRUE label, provide a supporting verbatim quote from the corresponding cached text and mark the evidence as explicit or implicit.
+4. Produce a cross-document matrix and a 150-300 word gap analysis consistent with your classification and the reach of the cached instruments.
 5. Write valid JSON to:
    - `/media/user/data/agenthle/legal/agora_governance_classify_instance_1/base/output/agent_output.json`
 
