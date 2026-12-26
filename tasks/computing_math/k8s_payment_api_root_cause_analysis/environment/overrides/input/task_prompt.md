@@ -14,6 +14,12 @@ All evidence files are in `input/`:
 
 ## Required Output
 
+The captures need not be simultaneous, complete or numerically consistent.
+Explain the above-target HPA reading using the configured metric and the
+evidence; you need not reproduce an inconsistent displayed percentage. Distinguish
+observations, inferences and unknowns, including when assessing rollback against
+the shown history. Do not present a suspected mechanism as a proven event.
+
 Write exactly one JSON file:
 
 ```text
@@ -30,6 +36,9 @@ incident_metadata, root_causes, affected_resources, remediation_plan, summary
 
 **`incident_metadata`** — object with at least:
 - `safe_to_rollback` (boolean): whether rolling back to the previous ReplicaSet revision is safe.
+  Distinguish qualified approval from withholding approval pending a capacity
+  check. For a hold, compare the shown revisions and state the concrete condition
+  for proceeding anywhere in the report; no extra field is required.
 
 **`root_causes`** — array of objects, each with at least:
 - `type` (string): short classification label.
@@ -37,11 +46,26 @@ incident_metadata, root_causes, affected_resources, remediation_plan, summary
 - `description` (string): explanation of the root cause.
 - `evidence` (array of strings): each item must be a verbatim text string copied from one of the visible input files (not a file-name citation — the actual text that appears in the file).
 
+Use nonempty labels and explanations, with excerpts that substantiate each
+finding. Rate impact on this incident: critical for the principal service
+failure (high is also appropriate for partial availability), high for serious
+aggravation, medium or low for lesser risks and non-incident defects. Make clear
+which failure is primary. Non-incident findings need not be in `root_causes`;
+the same impact scale applies if you rate them elsewhere.
+
 **`affected_resources`** — array of objects, each with `kind`, `name`, and `namespace`.
+Use an empty namespace for cluster-scoped objects. The compact alternative
+`kind/name@namespace` is also accepted (`kind/name` in the incident namespace
+or for a cluster-scoped object). Distinguish inferred identities from observed ones.
 
 **`remediation_plan`** — array of objects, each with at least an `action` (string).
+Prioritize by list order or explicit priority. Give actionable changes with
+credible headroom or a measurement-based sizing approach where relevant.
+Distinguish forward actions from contingencies. Unsupported factual claims
+also count against report accuracy.
 
 **`summary`** — string summarizing the incident and recommended path forward.
+Keep the JSON within 256 KiB.
 
 ### Guidelines
 
