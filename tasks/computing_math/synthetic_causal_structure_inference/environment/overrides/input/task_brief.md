@@ -19,4 +19,6 @@ Matplotlib, causal-learn and lingam. The wrapper below runs it:
 - Final file: `/media/user/data/agenthle/computing_math/synthetic_causal_structure_inference/base/output/submission.json`
 
 The final JSON must contain one prediction object for every dataset listed in `manifest.json`.
+Use the benchmark prompt's conventions for the population mean total treatment effect, strategy and roles.
+Predict an observed DAG with one direction per edge and use `[]` for no latent confounding.
 Do not modify files under `input/`.
