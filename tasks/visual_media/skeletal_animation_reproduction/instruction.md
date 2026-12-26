@@ -18,27 +18,41 @@ You may add extra bones, but all 19 listed above must be present with these exac
 
 Notes:
 - Focus on body motion; the face and lip sync are not judged.
-- Rig the `Singing.obj` mesh itself: keep it one mesh object with its 1113 vertices in their order,
-  deformed by the armature through vertex groups (skin weights). Moving, rotating or scaling objects
-  and adding objects are up to you.
+- Rig the `Singing.obj` mesh itself: keep it one mesh object with its 1113 vertices in their order
+  and the same face connectivity (triangulating the n-gon is fine). Rebinding in another pose,
+  transforming objects, helper bones and corrective shapes are fine. The armature must drive
+  articulated changes across the mesh through vertex groups (skin weights), not just rigid travel.
 - Your `.blend` must contain the actual rig and animation that produce the submitted preview. Render
   `preview.mp4` from `final.blend` through the scene camera saved in it, showing the character over a
   plain, uniform background as in the reference video (no floor or backdrop), in a colour clearly
   distinct from every colour on the character: the evaluator takes everything that differs from the
-  background colour as the character. The camera stays still, as in the reference video (the
-  silhouette part fits one framing for the whole clip). Resolution, frame rate and length are free.
+  background colour as the character. Other objects may be in the scene, but show the character
+  mesh alone: accessories, outlines or compositing that alter its silhouette can fail the check.
+  Keep the camera still as in the reference. Camera motion is assessed through the resulting
+  framing over the clip, not a separate automatic zero. Resolution, frame rate and length are free.
 - The evaluator opens `final.blend` on its own with Blender 5.0.1 and factory settings: Python scripts
   and Python drivers stored in the file are not run, and nothing outside the file is loaded, so keep
   the rig and animation in the file itself. The armature's active action (or its NLA strips), within
   the scene's frame range, is taken as the whole clip; it and the preview are both compared with the
   reference at the same fractions of their length.
-- Evaluation: 35% the character's silhouette in `preview.mp4` against a hidden clean copy of the
-  reference video; 20% the evaluator's own render of `final.blend` from the reference video's camera;
+- Delivery check: do not reuse the reference video. Your preview must match an isolated replay
+  through the saved camera. At 46 evenly spaced times the evaluator compares filled character
+  silhouettes with a small edge tolerance, after fitting one scale and shift for the whole clip.
+  Mean intersection over union (IoU) must be at least 0.93.
+- Evaluation: 35% the silhouette replayed from your saved camera against a reference-motion render
+  fitted to the video view, allowing one scale and shift; 20% replay from the common reference camera;
   30% the positions of the 19 bones' joints, the directions of the limbs between them and the joints'
   activity over time against the reference animation, after removing one overall placement, facing
-  and scale of your scene; 15% a visual review. Each measured part scores 0 for holding the input
+  and scale of your scene; 15% a visual review of body motion, same-camera agreement and pose
+  quality. The review uses one crop around the full performance to trim distant background;
+  the delivery check uses uncropped frames. Each measured part scores 0 for holding the input
   pose and 1 for the reference motion. The score is 0 if the preview is not a render of `final.blend`
-  through its scene camera, or if the mesh is not deformed by the armature.
+  through its scene camera, or if the mesh is not deformed by the armature. The evaluator checks
+  for vertex travel of at least 2% of body height and compares the motion with skinning switched
+  off and with skinning alone. At some sampled pose, at least 2% of vertices must show nonrigid
+  change attributable to skinning (median change in distances to other vertices of at least 0.5%
+  of body height relative to the first pose, ignoring common scale). Named joints need not all
+  carry weights.
 
 Software: Blender 5.0.1 is on PATH as `blender`. Python 3.12 (`python`) has numpy, scipy, OpenCV,
 Pillow, imageio with imageio-ffmpeg, PyTorch and torchvision (CPU), networkx, matplotlib and

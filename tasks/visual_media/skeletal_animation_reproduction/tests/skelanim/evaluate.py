@@ -8,26 +8,23 @@ scripts, preferences, add-ons, Python drivers or scripts stored in the file) as 
 account nobody, in a scratch directory holding only a copy of the file, the input OBJ's vertex
 positions and, for renders, camera placements; it writes raw joint positions, vertex positions
 and renders (replay.py), which this process scores. The reference animation (Singing.fbx) goes
-through the same replay.py, so the reference solution scores exactly 1 on the replay and
-skeleton parts. align.py maps each file's world into the reference world.
+through the same replay.py to define the full-credit target. align.py maps each file's world
+into the reference world.
 
 Gates (reward 0): either file missing; the preview does not decode or shows no character
 (v1.1: mean foreground under 0.5% of the frame); final.blend does not load, has no mesh with the
-input's 1113 vertices deformed by an armature, lacks one of the 19 bones (v1.1's aliases
-accepted) or has no action; the time base spans less than one frame; the character carries no
+input's indexed surface deformed by an armature, lacks one of the 19 exact bone names
+or has no action; the time base spans less than one frame; the character carries no
 deforming vertex-group weight, or no vertex moves more than MIN_MOTION of the character's height
-over the clip; the scene has no camera, or the preview is not a render of final.blend: its
+over the clip; no distributed articulated change attributable to skinning; the scene has no
+camera; the preview copies a known reference stream or fails the consistency check: its
 character masks, after one scale and shift for the whole clip, agree with the verifier's renders
 of final.blend through its own scene camera at the 46 sample times with mean silhouette IoU
 under PREVIEW_MATCH_MIN (the verifier's renders made solid like the preview's masks, frames.py).
-Renders of a file through its own camera agree at 0.98 to 1.00 (EEVEE on grey-blue or light grey,
-Workbench, padded or 24 fps, burn-in text, a portrait preview of a landscape scene, an animated
-camera; a real rebuilt run 0.982), the clean video against the reference file's fitted camera at
-0.968; the input video copied over a real v1.1 draft's file agrees at 0.891, so a preview that is
-not the file's own render cannot stand in for it.
+Consistency is not proof of origin. Measure motion from the scene, not the delivered pixels.
 
 Parts, each normalised so that holding the input pose scores 0 and the reference scores 1:
-- video (35%): the preview's character masks against the clean reference video's at the 46
+- video (35%): the saved-camera replay against the fitted-camera reference renders at the 46
   sample times (k/45), after one scale and shift for the whole clip (frames.py);
 - replay (20%): the verifier's renders of final.blend through the reference camera, carried into
   final.blend's world by the alignment, against the same renders of the reference animation at
@@ -56,6 +53,7 @@ import numpy as np
 
 from . import align as A
 from . import frames as F
+from . import mesh
 from . import review
 from . import skeleton as S
 
@@ -114,11 +112,11 @@ class Replayer:
             shutil.copy(HERE / name, work / name)
         shutil.copy(self.root / "anchor.npy", work / "anchor.npy")
         threads = str(cpu_count())
-        command = [BLENDER, "-b"]
+        command = [BLENDER, "-b", "--factory-startup", "--disable-autoexec"]
         if not trusted:
             shutil.copyfile(self.blend, work / "final.blend")
             command.append(str(work / "final.blend"))
-        command += ["--factory-startup", "--disable-autoexec", "-noaudio", "-t", threads,
+        command += ["-noaudio", "-t", threads,
                     "--python", str(work / "replay.py"), "--", "--mode", mode, "--out", str(out),
                     "--anchor", str(work / "anchor.npy")]
         if trusted:
@@ -150,10 +148,11 @@ class Replayer:
 
 
 def load_dump(out: Path, n_vertices: int) -> dict:
-    with np.load(out / "dump.npz") as data:
+    with np.load(out / "dump.npz", allow_pickle=False) as data:
         dump = {k: np.array(data[k], dtype=np.float64) for k in data.files}
     shapes = {"joints": (N_REF, 19, 3), "sample_vertices": (N_SAMPLES, n_vertices, 3),
-              "anchor_posed": (n_vertices, 3), "anchor_rest": (n_vertices, 3)}
+              "anchor_posed": (n_vertices, 3), "anchor_rest": (n_vertices, 3),
+              "unbound_vertices": (N_SAMPLES, n_vertices, 3), "skin_vertices": (N_SAMPLES, n_vertices, 3)}
     for key, shape in shapes.items():
         if dump[key].shape != shape:
             raise RuntimeError(f"replay dump {key} has shape {dump[key].shape}, expected {shape}")
@@ -189,7 +188,11 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
         result["failure"] = f"missing deliverable: {', '.join(missing)}"
         return result
 
+    clean_digest = F.stream_digest(assets / "reference_clean.mp4")
     try:
+        if F.stream_digest(preview) in (F.INPUT_STREAM_SHA256, clean_digest):
+            result["failure"] = "preview.mp4 copies a reference video stream"
+            return result
         preview_frames = F.read_frames(preview, POSITIONS)
     except F.VideoError as error:
         result["failure"] = f"preview.mp4 does not decode: {error}"
@@ -216,8 +219,13 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
         result["failure"] = f"final.blend gate: {cand.get('gate')}"
         return result
     gt_dump, dump = load_dump(gt_out, len(obj)), load_dump(cand_out, len(obj))
-    if not all(np.isfinite(dump[k]).all() for k in ("joints", "sample_vertices", "anchor_posed")):
+    if not all(np.isfinite(values).all() for values in dump.values()):
         result["failure"] = "final.blend's animation gives non-finite joint or vertex positions"
+        return result
+
+    faces = mesh.obj_faces(assets / "Singing.obj")
+    if not mesh.same_surface(cand["faces"], faces):
+        result["failure"] = "character_mesh_topology: indexed faces do not match the supplied character"
         return result
 
     # Alignment.
@@ -235,7 +243,6 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
     fit["reference_fit"] = gt_fit
     result["alignment"] = fit
 
-    # Deformation: weights on deforming bones, and vertices that move.
     weights = cand.get("weights") or {}
     if not cand.get("armature_modifier_uses_vertex_groups") or not weights.get("vertices_with_deform_weight"):
         result["failure"] = "the character carries no deforming vertex-group weight"
@@ -247,16 +254,23 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
     if not np.isfinite(motion) or motion < MIN_MOTION:
         result["failure"] = "the character does not move"
         return result
+    skin = mesh.skin_motion(verts, A.apply(to_ref, dump["unbound_vertices"]),
+                            A.apply(to_ref, dump["skin_vertices"]), height)
+    result["skin_motion"] = skin
+    if not skin["articulated"]:
+        result["failure"] = "no distributed nonrigid motion attributable to armature skinning"
+        return result
 
     # The preview is a render of final.blend through its scene camera.
     if not cand.get("scene_camera"):
         result["failure"] = "final.blend has no scene camera"
         return result
-    _, scene_masks = masks_of(cand_out, [f"scene_{i:02d}" for i in range(N_SAMPLES)])
-    match = F.compare(preview_masks, [F.solid(m) for m in scene_masks])
+    scene_images, scene_masks = masks_of(cand_out, [f"scene_{i:02d}" for i in range(N_SAMPLES)])
+    scene_silhouettes = [F.solid(mask) for mask in scene_masks]
+    match = F.compare(preview_masks, scene_silhouettes)
     result["preview_vs_scene_camera"] = match
     if match["mean_iou"] < PREVIEW_MATCH_MIN:
-        result["failure"] = (f"preview.mp4 is not a render of final.blend: mean silhouette IoU "
+        result["failure"] = (f"preview.mp4 does not match final.blend: mean silhouette IoU "
                              f"{match['mean_iou']:.3f} against its scene camera, under {PREVIEW_MATCH_MIN}")
         return result
 
@@ -267,7 +281,10 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
     if cand_r.get("status") != "ok":
         raise RuntimeError(f"candidate render pass ended with {cand_r.get('status')}: {cand_r.get('gate')}")
     gt_r, gt_r_out = replayer.run("render", trusted=True, cameras=camera_set(
-        gt_to_ref, spec, items + [("static", P_ANCHOR)], {"static": static_facing @ gt_to_ref}))
+        gt_to_ref, spec, items + [("static", P_ANCHOR), ("held", P_ANCHOR)],
+        {"static": static_facing @ gt_to_ref}))
+    if gt_r.get("status") != "ok":
+        raise RuntimeError(f"reference render pass ended with {gt_r.get('status')}: {gt_r.get('gate')}")
     cand_images, cand_masks = masks_of(cand_r_out, names)
     gt_images, gt_masks = masks_of(gt_r_out, names)
     _, (static_mask,) = masks_of(gt_r_out, ["static"])
@@ -278,13 +295,13 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
                               "baseline_mean_iou": replay_base["mean_iou"], "ious": replay["ious"],
                               "baseline_ious": replay_base["ious"]}
 
-    # Video: the preview against the clean reference video.
-    ref_frames = F.read_frames(assets / "reference_clean.mp4", POSITIONS + [P_ANCHOR])
-    ref_masks = [F.character_mask(f) for f in ref_frames]
-    video = F.compare(preview_masks, ref_masks[:N_SAMPLES])
-    video_base = F.compare([ref_masks[N_SAMPLES]] * N_SAMPLES, ref_masks[:N_SAMPLES])
+    _, (held_mask,) = masks_of(gt_r_out, ["held"])
+    target_silhouettes = [F.solid(mask) for mask in gt_masks]
+    video = F.compare(scene_silhouettes, target_silhouettes)
+    video_base = F.compare([F.solid(held_mask)] * N_SAMPLES, target_silhouettes)
     video_score = image_part(video["ious"], video_base["ious"])
-    result["video"] = {"score": video_score, "mean_iou": video["mean_iou"], "baseline_mean_iou": video_base["mean_iou"],
+    result["video"] = {"source": "saved_camera_replay", "score": video_score,
+                       "mean_iou": video["mean_iou"], "baseline_mean_iou": video_base["mean_iou"],
                        "transform": video["transform"], "ious": video["ious"], "baseline_ious": video_base["ious"]}
 
     # Skeleton.
@@ -294,11 +311,14 @@ def evaluate(blend: Path | None, preview: Path | None, assets: Path, work: Path,
     # Judge.
     sheets = work / "sheets"
     sheets.mkdir()
+    ref_frames = F.read_frames(assets / "reference_clean.mp4", POSITIONS)
+    ref_masks = [F.character_mask(f) for f in ref_frames]
     width = gt_masks[0].shape[1]
     files = [
         review.grid([ref_frames[i] for i in SHEET], "Hidden clean reference video sampled frames", sheets / "reference.png"),
-        review.grid([preview_frames[i] for i in SHEET], "Agent submitted preview.mp4 sampled frames", sheets / "preview.png"),
-        review.grid([cand_images[i] for i in SHEET], "Evaluator replay renders from final.blend", sheets / "replay.png"),
+        review.grid(review.preview_tiles(preview_frames, preview_masks, SHEET),
+                    "Submitted preview (one crop for the clip)", sheets / "preview.png"),
+        review.grid([scene_images[i] for i in SHEET], "Saved-camera replay of final.blend", sheets / "replay.png"),
         review.pose_sheet([(f"pose_{n:02d}", ref_frames[i][:, :width], gt_images[i], cand_images[i],
                             gt_masks[i] | cand_masks[i] | ref_masks[i][:, :width]) for n, i in enumerate(POSES)],
                           sheets / "poses.png"),
