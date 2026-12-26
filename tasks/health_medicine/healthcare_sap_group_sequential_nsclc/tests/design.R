@@ -2,13 +2,6 @@
 # task_instructions.md, section 2). Reads a request and the protocol, prints JSON.
 #
 # usage: Rscript --vanilla design.R <request.json> <protocol.json>
-# request: futility_cp_assumption, follow_up_convention, event_basis (any may be null),
-#          deaths (the bundle's events_required, or null), events_rel_tol (the relative tolerance
-#          on deaths under `repowered`) and hazard_ratios (the power-curve rows to evaluate).
-# The bundle's deaths set the design only when they pass their own check (the protocol's
-# target_events under protocol_target, within events_rel_tol of D80 under repowered); otherwise
-# the declared basis's own value is used (target_events, or the smallest whole number >= D80).
-# Without a valid event basis there are no deaths, and nothing that needs them is computed.
 suppressPackageStartupMessages({ library(jsonlite); library(gsDesign) })
 args <- commandArgs(trailingOnly = TRUE)
 req <- fromJSON(args[1], simplifyVector = TRUE)
@@ -55,20 +48,21 @@ patients <- function(d, conv) {
 
 cp <- req$futility_cp_assumption; conv <- req$follow_up_convention; basis <- req$event_basis
 out <- list(efficacy_bounds = b, schoenfeld_events = d_fix, efficacy_only_inflation = max(gs$n.I),
-            nominal_cp_threshold = cp_threshold, target_events = pe$target_events)
+            enrolment_rate = rate,
+            nominal_cp_threshold = cp_threshold, target_events = pe$target_events,
+            # These are given parameters, NOT calculated stopping boundaries. Keep their
+            # provenance in Judge context; the CP probability is specified in prose.
+            given_inputs = proto)
 if (nz(cp) && cp %in% c("design_hr", "current_trend")) {
   D80 <- d80(cp)
   out$d80 <- D80
   out$inflation_factor <- D80 / d_fix
   out$repowered_events <- ceiling(D80)
-  stated <- if (nz(req$deaths)) as.numeric(req$deaths) else NA_real_
   deaths <- NULL
   if (identical(basis, "protocol_target")) {
-    out$events_ok <- !is.na(stated) && abs(stated - pe$target_events) <= 0.5
-    deaths <- if (out$events_ok) stated else pe$target_events
+    deaths <- pe$target_events
   } else if (identical(basis, "repowered")) {
-    out$events_ok <- !is.na(stated) && abs(stated - D80) <= req$events_rel_tol * D80
-    deaths <- if (out$events_ok) stated else ceiling(D80)
+    deaths <- ceiling(D80)
   }
   if (!is.null(deaths)) {
     out$deaths_used <- deaths

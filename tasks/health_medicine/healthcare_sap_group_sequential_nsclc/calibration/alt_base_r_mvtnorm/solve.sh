@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+output=/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output
+printf '\n%s\n' 'Rounding accrual to the nearest month is a planning approximation. This enrolment falls short of the target in expected deaths by study end; the reported power is for the event target, not a guarantee under the rounded plan.' >> "$output/SAP.md"

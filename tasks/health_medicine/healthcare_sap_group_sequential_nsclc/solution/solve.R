@@ -187,7 +187,7 @@ sprintf("At look 1 the trial stops for futility when the conditional power of cr
 sprintf("Consequences of the binding rule: it stops %s of trials at look 1 when the true HR is 1 and %s when the true HR is %s. Trials stopped for futility cannot succeed later, so power at HR %s falls from %s (efficacy boundaries alone) to %s. Because the efficacy boundaries are not relaxed for the futility rule, the overall one-sided type I error is %s, below the nominal %s; the design is conservative.",
         pct(stop_h0), pct(stop_h1), hr, hr, f4(power_D_no_futility), f4(power_D), sprintf("%.4f", type1), alpha), "",
 "## 6. Multiplicity", "",
-sprintf("- Gate: %s are tested only if OS is significant at its group-sequential boundary, which preserves the familywise error rate at %s.", paste(sec$names, collapse = ", "), fw),
+sprintf("- Gate: %s are tested only if OS is significant at its group-sequential boundary. Hochberg control assumes valid p-values and independence or suitable dependence satisfying the Simes inequality.", paste(sec$names, collapse = ", ")),
 sprintf("- Hochberg step-up procedure for the %d secondary endpoints at familywise alpha %s: order the p-values p(1) <= p(2) <= p(3); critical values by rank are %s. Starting from the largest, if p(3) <= %s all three are rejected; otherwise if p(2) <= %s, the two smallest; otherwise p(1) <= %s rejects only the smallest.",
         m, fw, paste(sprintf("rank %d: %s", seq_len(m), signif(fw / (m - seq_len(m) + 1), 4)), collapse = ", "),
         fw, signif(fw / 2, 4), signif(fw / 3, 4)),
@@ -200,7 +200,8 @@ sprintf("Power of the design (%d deaths, efficacy boundaries above, binding look
 "- `boundaries.csv` and `boundary_plot.png`: the three looks with efficacy and futility boundaries.",
 "- `multiple_testing.json`: the gate, Hochberg critical values by rank and the subgroup alpha.",
 "- `power_curve.csv` and `power_curve.png`: power by hazard ratio.",
-sprintf("- `analysis.R`: regenerates every file from `input/protocol.json` (R %s, gsDesign %s, ggplot2 %s).",
+sprintf("- From the task folder run `SAP_EVENT_BASIS=%s SAP_FOLLOW_UP=%s SAP_CP=%s Rscript output/analysis.R` to regenerate the four data files, both plots and this SAP from `input/protocol.json` (R %s, gsDesign %s, ggplot2 %s).",
+        EVENT_BASIS, FOLLOW_UP, CP_ASSUME,
         paste(R.version$major, R.version$minor, sep = "."), packageVersion("gsDesign"), packageVersion("ggplot2")))
 writeLines(sap, file.path(out, "SAP.md"))
 cat(sprintf("basis=%s fu=%s cp=%s D=%d f1=%.4f power=%.4f IF=%.4f d80=%.2f N=%d adj=%s\n",
