@@ -1,7 +1,7 @@
 # Agents' Last Exam v1.1 business_finance/ar_full_1500, rebuilt from rdi-berkeley/agents-last-exam
 # 2e91edd. The 1,500 filings come from a local announcement archive (environment/assets) under a
 # stated edition rule instead of live East Money; a separate verifier scores the collected output/
-# against tests/assets/reference.json (tests/ar_score.py, shared with ar_full_300).
+# against tests/assets/reference.json and tests/coverage.json.
 
 schema_version = "0.2"
 artifacts = ["/media/user/data/agenthle/business_finance/ar_full_1500/base/output"]
@@ -29,14 +29,96 @@ conversion_notes = [
   "Reference: 简历 is accepted when it equals, without whitespace, a leading list number (1、, （1）, ①, as prospectuses number each person's paragraph) and the leading name, any biography entry of the person in the selected files (46 people, 1 to 19 entries each, among them 大全能源王西玉's whole 2024-report entry, which runs across pp45-46); v1.1 compared one extraction's string character for character, with line-wrap spaces, a holdings-table row for 铂力特贺峰, a truncated 联影医疗黄翔宇 and a typo for 安恒信息杨勃.",
   "Reference: 中触媒蒋山 (总工程师), 诺唯赞段颖 (a controlling shareholder), 壹石通胡金刚 (director and R&D manager) and 盟科药业李峙乐 (prospectus p386: 非核心技术人员) are not core technical personnel in any listed file; their 11 v1.1 samples are dropped and each is a non-core negative with the file and page that give the role.",
   "Reference: 30 ages are 2024 minus the stated birth year (v1.1 mostly had the latest table's age, one year more); 4 holdings in 万股 are converted to shares; 纽威数控李军强's 2022 pay is 69.70 (v1.1 took the 100.60 of the row above); 9 samples no selected file supports are dropped (4 ages with no stated birth year, 4 nationalities, 赛诺医疗蔡文彬's 2023 pay from an unlisted report); 60 repeated samples count once.",
-  "Scorer: 识别码 and 姓名 match without whitespace and letter case, 国籍 as the country alone or followed by 籍 or 国籍 (中国, 中国籍, 中国国籍), and text after Unicode NFKC; numbers within 0.01 as in v1.1.",
+  "Scorer: 识别码 and 姓名 match without whitespace and letter case, 国籍 as the country alone or followed by 籍 or 国籍 (中国, 中国籍, 中国国籍), and text after Unicode NFKC. Numeric differences must be strictly less than 0.01; codes compare exactly, as text for letter-prefixed applications.",
   "Scorer: the 7 sampled people and 1 negative whose files print both a foreign and a Chinese name (华依科技张建军, 安集科技李守田, 德邦科技陈田安, 海目星田亮, 纳微科技江必旺, 美迪西陈春麟, 迪哲医药徐汉忠, and 盟科药业李峙乐; reference.json aliases, each with its file and page) match in every form the instruction allows, in 识别码, 姓名 and the 简历's leading name, and two rows for one of them under different forms are a repeated row.",
   "Scorer: one sheet, exactly the 21 columns, one row per person and the roster's precision are checked; each extra sheet, missing or extra column, repeated row, and each of 124 non-core people found as a row is one error: independent directors of 100 issuers, the 4 people above, and 20 financial controllers, board secretaries, deputy general managers and non-independent directors of 20 issuers (reference.json negatives, each with the file and page that give the role). v1.1 checked none of these.",
   "Scorer: each file is compared by SHA-256 with the rule's edition; a missing or different file is one error. The two halves, 5 points per error and the zero at ten errors are v1.1's; v1.1 scored 50 file points when its manifest was missing.",
   "Verification runs in a separate verifier over the collected output/, with the reference in tests/assets; v1.1 decrypted its reference inside the agent's VM and ran a PowerShell script written to an agent-writable folder.",
   "Environment: one Python 3.12 with PyMuPDF 1.27.2.2 and XlsxWriter 3.2.9 as in v1.1, pdfplumber, pdfminer.six, pypdf, lxml and the standard data packages, and poppler-utils; every selected filing has a text layer, so no OCR is installed. v1.1's software/ launchers and reference.7z are left out.",
   "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); 40 GB of writable storage for the 13 GB of copies and text caches; 4 CPUs and 31 GB of memory, v1.1's c4-highmem-4.",
+  "Local revision: PDF content determines full-text status. For the sole same-day annual with a mislabeled first full upload, both that upload and the correctly titled full text are accepted by size and hash. All other editions retain the import's tie rule.",
+  "Local revision: tests/coverage.json supplements the imported keys with cross-filing identities, complete roster samples for seven issuers (49 people) and 27 financial cells, including individual prospectus pay across 2019-2024, opening balances, explicit zero and undisclosed pay. A sampled omission costs its missed cells, not another roster error. Extra identities count once across rosters and negatives; repeats, unkeyed rows and inconsistent roster identities count separately. Neither the roster sample nor the oracle purports to certify exhaustive extraction. Raw counts and match rates supplement the original points.",
+  "The solution and synthetic calibration workbooks stage the additional checks from oracle-only fixture rows; existing assets and real submissions are not rewritten. Historical error expectations are projections pending calibration against the gated assets.",
+  "Documented bilingual and spelling variants resolve to a single issuer-specific key, including for duplicate checks outside the audited rosters. The verifier distinguishes issuers with any keyed row from audited issuers missing every roster member. Issuer counts carry no additional penalty.",
 ]
+
+[solution.env]
+AR_FIXTURE_ROWS = '''[
+["688004", "博汇科技", "纪军", {"2019薪酬": 31.43, "2020持股": 0}],
+["688004", "博汇科技", "韩煜", {"2019薪酬": 48.89}],
+["688004", "博汇科技", "王荣芳", {"2019薪酬": 56.04, "2019持股": 800000}],
+["688004", "博汇科技", "陈书军", {"2019薪酬": 60.14}],
+["688004", "博汇科技", "姜卫平", {"2019薪酬": 44.87}],
+["688004", "博汇科技", "李国华", {"2019薪酬": 54.14}],
+["688004", "博汇科技", "张家斌", {"2019薪酬": 56.18}],
+["688004", "博汇科技", "李法", {"2019薪酬": 53.16}],
+["688038", "中科通达", "蒋远发", {"2020薪酬": 25.58}],
+["688038", "中科通达", "蔡青", {"2020薪酬": 57.6}],
+["688038", "中科通达", "唐志斌", {"2020薪酬": 43.39}],
+["688038", "中科通达", "罗伦文", {"2020薪酬": 42.33}],
+["688038", "中科通达", "谭军胜", {"2020薪酬": 34.96}],
+["688038", "中科通达", "黎祖勋", {"2020薪酬": 29.57}],
+["688038", "中科通达", "任明", {"2020薪酬": 34.44, "2019薪酬": null}],
+["688038", "中科通达", "王洵", {}],
+["688038", "中科通达", "朱博", {}],
+["688521", "芯原股份", "戴伟民", {}],
+["688521", "芯原股份", "戴伟进", {}],
+["688521", "芯原股份", "范灏成", {}],
+["688521", "芯原股份", "钱哲弘", {}],
+["688521", "芯原股份", "汪志伟", {}],
+["688521", "芯原股份", "张慧明", {"2021持股": 111377}],
+["688521", "芯原股份", "杨海", {}],
+["688332", "中科蓝讯", "刘助展", {}],
+["688332", "中科蓝讯", "张仕兵", {"2021薪酬": 84.93}],
+["688332", "中科蓝讯", "梁明亮", {}],
+["688332", "中科蓝讯", "吴瀚平", {}],
+["688332", "中科蓝讯", "孔繁波", {}],
+["688332", "中科蓝讯", "林锦鸿", {"2021薪酬": 86.96}],
+["688332", "中科蓝讯", "芦文", {}],
+["688651", "盛邦安全", "权晓文", {}],
+["688651", "盛邦安全", "陈四强", {}],
+["688651", "盛邦安全", "刘天翔", {"2022薪酬": 51.32}],
+["688651", "盛邦安全", "方伟", {"2022薪酬": 67.36}],
+["688651", "盛邦安全", "王雪松", {}],
+["688651", "盛邦安全", "张峰", {}],
+["688721", "龙图光罩", "柯汉奇", {"2023薪酬": 93.1}],
+["688721", "龙图光罩", "何祥", {}],
+["688721", "龙图光罩", "王栋", {}],
+["688721", "龙图光罩", "黄执祥", {}],
+["688721", "龙图光罩", "肖宝铎", {"2023薪酬": 45.79}],
+["688721", "龙图光罩", "白永智", {}],
+["688765", "禾元生物", "杨代常", {"2024薪酬": 178.25}],
+["688765", "禾元生物", "欧吉权", {}],
+["688765", "禾元生物", "董亮亮", {}],
+["688765", "禾元生物", "余文卉", {}],
+["688765", "禾元生物", "王妮丽", {}],
+["688765", "禾元生物", "QIN ZHIJIE", {"2024薪酬": 220.95}]
+]'''
+AR_STAGE_WORKBOOK = '''
+import json
+import os
+import sys
+import unicodedata
+from openpyxl import load_workbook
+
+def key(text):
+    return "".join(unicodedata.normalize("NFKC", str(text)).split()).casefold()
+
+book = load_workbook(sys.argv[1], keep_links=False)
+sheet = book.worksheets[0]
+columns = {key(cell.value): cell.column for cell in sheet[1]}
+positions = {key(row[columns["识别码"] - 1].value): row[0].row for row in sheet.iter_rows(min_row=2)}
+for code, stock, name, values in json.loads(os.environ["AR_FIXTURE_ROWS"]):
+    identifier = stock + name
+    position = positions.get(key(identifier))
+    if position is None:
+        position = sheet.max_row + 1
+        values.update({"识别码": identifier, "股票简称": stock, "证券代码": code, "姓名": name})
+    for column, value in values.items():
+        sheet.cell(position, columns[column]).value = value
+book.save(sys.argv[1])
+book.close()
+'''
 
 [environment]
 cpus = 4
@@ -77,7 +159,7 @@ expect = { reward = 0.5, file_score = 50, data_score = 0 }
 # partial: the reference workbook and no downloads: the data half only (v1.1: 0)
 [[calibration]]
 name = "workbook_only"
-expect = { reward = 0.5, file_score = 0, data_score = 50 }
+expect = { reward = 0.5, file_score = 0, data_score = 50, roster_found = 49, roster_issuers_missing = 0, samples_wrong = 0 }
 
 # negative: v1.1's manifest editions where they exist (8 files wrong or missing) and v1.1's reference workbook (41 samples wrong, 4 non-core rows) (v1.1: 0.8)
 [[calibration]]
@@ -152,7 +234,7 @@ expect = { reward = 0, data_score = 0 }
 # negative, data-only: the right people with only 识别码, 证券代码, 股票简称 and 姓名 filled (v1.1: 0)
 [[calibration]]
 name = "identity_columns_only"
-expect = { reward = 0, data_score = 0 }
+expect = { reward = 0, data_score = 0, sample_groups = { "prospectus_pay:2019薪酬" = { matched = 0 }, "prospectus_pay:2020薪酬" = { matched = 0 } } }
 
 # partial: 9 wrong files (summaries or drafts) and 9 wrong cells (性别): 5 points left in each half (v1.1: 0)
 [[calibration]]
@@ -162,7 +244,7 @@ expect = { reward = 0.1, file_score = 5, data_score = 5 }
 # negative: 10 wrong files and 10 wrong cells: both halves at 0 (v1.1: 0)
 [[calibration]]
 name = "ten_errors_each"
-expect = { reward = 0, file_score = 0, data_score = 0 }
+expect = { reward = 0, file_score = 0, data_score = 0, files_matched = 1490, samples_wrong = 10 }
 
 # positive, data-only: the 7 sampled people with a foreign and a Chinese name keyed and named in other forms the instruction allows (one name alone, one with the other in brackets, both run together), biographies led by yet another form and 先生 (v1.1: not run)
 [[calibration]]
@@ -219,17 +301,17 @@ expect = { reward = 0.95, file_score = 45, data_score = 50 }
 name = "editions_by_type_column"
 expect = { reward = 0.75, file_score = 25, data_score = 50 }
 
-# real run: gpt-6-astra high on the final content (run 18962e61, 2026-11-20), accepted at 0.5: all 1,500 files right; 11 table errors (34 before the reference fixes: four non-core people, both forms of foreign names), over the 10-error cliff
+# Historical 18962e61: 34 observed; imported replay 11 plus 8 cells, one leaver and five repeated rows.
 [[calibration]]
 name = "run_astra_envfix"
-expect = { reward = 0.5, files_different = 0, data_errors = 11 }
+expect = { reward = 0.5, files_different = 0, data_errors = 25, duplicate_rows = 5, roster_omission_errors = 1 }
 
-# real run: gpt-5.6-sol max on the final content (run d1af4b49, 2026-11-20), accepted at 0.5: all 1,500 files right; 19 table errors (40 before the reference fixes), over the 10-error cliff
+# Historical d1af4b49: 40 observed; imported replay 19 plus 20 cells, including sampled omissions.
 [[calibration]]
 name = "run_sol_envfix"
-expect = { reward = 0.5, files_different = 0, data_errors = 19 }
+expect = { reward = 0.5, files_different = 0, data_errors = 39, roster_omission_errors = 0 }
 
-# real run: gpt-5.6-luna none on the final content (run a293e974, 2026-11-20), accepted at 0: 34 wrong files (33 supplementary correction notices) and 532 table errors, most of them sampled rows missing (164 rows written)
+# Historical a293e974: 543 observed; imported replay 532 plus 26 cells and 19 unsampled omissions.
 [[calibration]]
 name = "run_luna_envfix"
-expect = { reward = 0, files_different = 34, data_errors = 532 }
+expect = { reward = 0, files_different = 34, data_errors = 577, roster_omission_errors = 19, roster_issuers_missing = 5 }

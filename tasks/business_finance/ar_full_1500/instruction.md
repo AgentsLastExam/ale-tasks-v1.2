@@ -18,6 +18,7 @@ Input Files:
    - `pdf/`: the PDFs.
 
 Which file each file_list entry is (the archive as of 2025-07-31):
+- The PDF contents determine whether an announcement is a full text, not its title or category. There is one exception to the same-day tie rule below: if the first full annual report on the latest eligible date is mislabeled as a summary and the next full report is correctly titled, either of those two full uploads is acceptable. An actual summary never qualifies. Otherwise the index order governs, even for two very similar full texts.
 - `..._YYYY年年报.pdf`: the complete Chinese text of the issuer's annual report for fiscal year YYYY, not a summary (摘要), an English or abridged (简版) edition, or a correction or supplement notice. Of the editions published on or before 2025-07-31 (the original and any re-issued 修订版, 更正版, 更新版, 更正后 and so on), take the one with the latest 公告日期 (if several share that date, the one listed first in index.csv, which lists the later upload first); editions published after 2025-07-31 do not count.
 - `..._招股说明书.pdf`: the final IPO prospectus (首次公开发行股票并在科创板上市招股说明书, or 九号公司's 公开发行存托凭证并在科创板上市招股说明书), not a review draft (申报稿, 上会稿, 注册稿), a draft for another board, or a notice. If the issuer published several editions of it on or before 2025-07-31 (an original and a 更正版, for example), take the one with the latest 公告日期, and of several published that day the one listed first in index.csv, as for annual reports. If the issuer published no final prospectus on or before 2025-07-31, take the latest of its review drafts and preliminary prospectuses (招股意向书) published by then, by the same rule.
 
@@ -38,7 +39,7 @@ Output Files:
 
 Roster:
 - One row for every person whom the issuer's prospectus or any of its listed annual reports designates as core technical personnel (核心技术人员), including people who joined or left during 2019–2024, and nobody else: directors, supervisors and executives who are not core technical personnel are not included.
-- Take every value from the files selected above.
+- Include designations in notes and change histories, including people who left before the prospectus date. Reconcile identities across filings, even if the two names of a person appear in different years. Take every value from the files selected above.
 
 Data Rules:
 - `识别码` (Identifier) format:
@@ -65,15 +66,17 @@ Data Rules:
 - `YYYY薪酬`: the person's total pre-tax remuneration from the company for fiscal year YYYY (报告期内从公司获得的税前报酬总额), in 万元, from the YYYY annual report; for a year before the issuer's first listed annual report, the prospectus's figure for that year.
 - `YYYY持股`: the 年末持股数 (shares held at the end of YYYY) that the YYYY annual report's table of holdings and pay of directors, supervisors, senior management and core technical personnel (董事、监事、高级管理人员和核心技术人员持股变动及报酬情况) prints for the person, as printed (some issuers include indirect holdings in that column), in shares (股); where the YYYY report does not list the person, the YYYY+1 report's 年初持股数.
 - Convert units where a table uses others (元 → 万元, 万股 → 股).
-- Try to fill each required field from evidence as completely as possible.
-- Use NaN only when the value cannot be reliably found.
+- Try to fill each required field from evidence as completely as possible. Where there is no listed annual report at all, use the prospectus for individual pay. The opening-balance fallback also applies when there is no listed report for YYYY.
+- Record a disclosed zero as 0. Use NaN (or leave the cell empty) only when the value cannot be reliably found. An aggregate alone does not give an individual's pay.
 - For numeric output values, keep at least 3 decimal places (0.001 precision) when applicable.
 
 Scoring:
 - Two halves of 50 points each. Every error costs 5 points, so ten errors in a half leave that half at 0.
 - Files: each file_list entry that is missing from `downloads/` or is not byte for byte the file the rule above selects is one error.
-- Workbook: values are checked on hidden samples of cells. Each sampled cell that does not match is one error, and so is each sheet beyond the first, each missing or extra column, each row for a person an earlier row already gives (the same `识别码`, or another accepted form of the same person's name), and each row for a person who is not core technical personnel.
-- Text is compared after Unicode NFKC normalization and with all whitespace removed, so line breaks and spaces inside a value do not matter; `识别码` and `姓名` also ignore letter case and accept every form of a two-name person's name listed above, and `国籍` also accepts the country followed by 籍 or 国籍 (中国籍, 中国国籍). Numbers must lie within 0.01 of the reference; `证券代码` compares as a number.
+- Workbook: the complete roster and all fields are required. Verification samples both cells and rosters; it does not check every person or field. Each mismatched sampled cell is one error, including a missing row or column even for an undisclosed target. Samples include annual-report pay, individual prospectus pay across 2019–2024, closing and opening balances, and disclosed zero versus undisclosed values.
+- For seven undisclosed issuers, membership is checked against the roster across their listed filings. Each missing person costs one error unless already charged for missing sampled cells, in which case only those cell errors apply. A keyed person with an inconsistent issuer or name in these rosters costs one identity error for discrepancies not already checked as sampled cells. Each extra person in the checked rosters or known non-core person elsewhere costs one error, not two if both checks apply.
+- Each sheet beyond the first, each missing or extra column, each populated row missing its identifier and each repeated person (including another documented name form) costs one error. The first row for a person is used. File, cell and roster measurements are reported separately. Issuer coverage is diagnostic: omitting a checked issuer costs the missing-person and cell errors above, not a separate issuer penalty.
+- Text is compared after Unicode NFKC normalization and with all whitespace removed, so line breaks and spaces inside a value do not matter; `识别码` and `姓名` also ignore letter case and accept every form of a two-name person's name listed above, and `国籍` also accepts the country followed by 籍 or 国籍 (中国籍, 中国国籍). Numeric differences must be strictly less than 0.01; numeric `证券代码` values compare exactly as numbers, and application codes containing letters compare as text.
 - `简历` must equal a whole entry after that normalization and after removing a leading list number (such as 1、, （1） or ①) and then a leading name (in any of those forms, with 先生 or 女士 and the punctuation mark after it). Page headers, footers and page numbers that fall inside an entry are not part of it.
 
 Complete the task fully autonomously; no user will intervene.
