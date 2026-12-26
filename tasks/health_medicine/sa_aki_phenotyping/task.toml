@@ -1,6 +1,6 @@
 # Agents' Last Exam v1.1 health_medicine/sa_aki_phenotyping, rebuilt from rdi-berkeley/agents-last-exam
 # 2e91edd, with edited input tables (environment/assets/patched) so that the cohort follows from the
-# definitions under every reasonable convention. The reference is the cohort the reference solution
+# definitions using the in-stay suspicion clock. The reference is the cohort the reference solution
 # derives (solution/grid.py); a separate verifier compares the collected CSV with it.
 
 schema_version = "0.2"
@@ -18,21 +18,23 @@ source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26
 source_snapshot = "2026-10-27"
 conversion_notes = [
   "Converted to Orbit Task format 0.2 in a container: v1.1's input tables unchanged in environment/assets/base, the 24 tables this rebuild edits in environment/assets/patched (laid over them in the image), the reference cohort in tests/assets, the reference solution in solution/ and calibration cases under calibration/. The patched tables are made from the v1.1 release by patch_data.py (deterministic, seed 20261122; rerunning it reproduces them byte for byte), kept with the build evidence.",
-  "Reference: {20000000, 20000001, 20000002, 20000004, 20000101}, the cohort all 147,456 convention combinations of solution/grid.py give on the edited tables (antibiotics from prescriptions or also ICU inputs, IV only or not, prescription start or eMAR administration times, screening cultures counted or not, any culture or blood cultures only, earliest or latest culture, three stay attributions, onset at suspicion or the earlier or later of suspicion and SOFA, lab or lab+chart values, SOFA cardiovascular from the mimic-code vasopressors or from any vasopressor as norepinephrine equivalents (SOFA-2, AI Clinician), SOFA >= 2 or a rise of 2, first or any sepsis episode, mimic-code or hourly urine output with admission or daily weights, first or any KDIGO stage, 48 h/7 d or first-creatinine baseline). v1.1's {20000000, 20000001, 20000002} came out in 52 of the auditor's 864 combinations, only with urine output ignored and onset moved off the earliest culture; KDIGO without urine output still misses 20000004.",
+  "Reference unchanged: {20000000, 20000001, 20000002, 20000004, 20000101}. The index clock is the first qualifying in-stay suspicion, not the first SOFA hit. Pre-entry findings can support dysfunction. Both onsets must lie in [intime, outtime); measure 0-168 hours to first AKI. The older grid's 147,456-way agreement did not test strict stay membership on the selected onset. The revised grid checks agreement across 32,768 suspicion-clock configurations, including sensitivity to episode and AKI selection. Earlier/later SOFA clocks are sensitivity probes only; no-urine comparisons are excluded from consensus. Grid cases share code; the independent implementation separately audits its stay decisions. Frozen CSVs exercise scoring, not derivation. Full-grid agreement on this revision is not yet verified.",
   "Data: the 144 ICU inputevents antibiotic rows with no matching active prescription (random background) are removed for every ICU subject; they decided whether ICU-input antibiotics made 20000005, 06, 08 and 09 septic.",
   "Data: 20000008, v1.1's 'AKI without infection' control, loses its random background order of oral amoxicillin-clavulanate inside its ICU stay (prescriptions, pharmacy, emar, emar_detail, poe, poe_detail); paired with background cultures it made 20000008 SA-AKI once phenylephrine counted as a SOFA vasopressor (independent review R1).",
   "Data: 20000001 and its clone 20000101 paired meropenem only with a urine culture; each gets a blood culture (no growth) 35-75 minutes before the meropenem, so a blood-culture-only reading of suspected infection keeps them (independent review R2).",
-  "Data: three background cultures drawn before ICU admission inside the 72 h before a positive's antibiotic (20000000 tissue, 20000002 blood, 20000004 swab) move to 35-55 minutes after ICU admission, so sepsis onset lies inside the ICU stay under every anchor.",
-  "Data: 20000002's creatinine rise moves from 168 h after ICU admission (the 7-day edge: 0.9 h outside under the Seymour onset) to 138 h (0.86 to 1.21 mg/dL), 136-142 h after sepsis onset under every convention combination.",
+  "Data: three background cultures drawn before ICU admission inside the 72 h before a positive's antibiotic (20000000 tissue, 20000002 blood, 20000004 swab) move to 35-55 minutes after ICU admission. This does not put earlier supporting SOFA findings inside the stay.",
+  "Data: 20000002's creatinine rise moves from 168 h after ICU admission to about 138 h (0.86 to 1.21 mg/dL), within seven days of in-stay suspicion.",
   "Data: noise weights: 20000003's 127.9 kg daily weight, which gave it urine-output AKI under daily weights, is removed; 20000004's 132.6 lb admission weight becomes 198.0 lb, its 89.8 kg admission weight and its OMR weight.",
   "Data: random dialysis charting of the ICU subjects is removed: 'Dialysis patient' (225126, a history checkbox charted as 0.0-0.3) on 15 of the 16 v1.1 ICU subjects, which an analyst excluding chronic dialysis would drop them for, and 'Hemodialysis Output' (226499, no volume) on 20000011, 12 and 14, which made 20000011 an RRT-defined KDIGO stage 3 within 7 days of its sepsis onset.",
   "Data: every charted urine volume of an ICU stay is raised where needed so the rate since the previous charting is at least 0.75 mL/kg/h at the heaviest weight recorded for the stay (kg and lb items, daily and feeding weights, OMR, inputevents patientweight), for Foley alone and for all urine items together; v1.1's random volumes gave urine-output AKI to every ICU subject but 20000007 and 20000010 under some weight or method. The exception is 20000004's planted oliguria, now 13 h at 13-20 mL/h (0.14-0.22 mL/kg/h) from 27 h after ICU admission, KDIGO stage 2, creatinine flat.",
   "Data: the chartevents lab items 220615 (creatinine), 227457 (platelets) and 225690 (bilirubin) held random values; for the ICU subjects they are now copies of the subject's labevents results during the stay, as MIMIC-IV charts them.",
   "Data: four control subjects cloned from existing ones (every table, new admission, stay and row IDs, dates shifted by decades, vitals, other labs and urine volumes perturbed by a few percent): 20000100, non-infectious vasopressor shock with creatinine AKI and a blood culture but no antibiotic (from 20000007; negative); 20000101, sepsis whose organ dysfunction is liver and coagulation (bilirubin 3.1-3.9 mg/dL, platelets 64-78 K/uL) with no vasopressor and MAP 16 mmHg higher (from 20000001; positive); 20000102, septic shock with creatinine AKI 9.2-9.4 days after onset in the same stay (from 20000002; negative); 20000103, creatinine AKI on ICU day 1 that resolves by day 2, then septic shock (culture, piperacillin-tazobactam, norepinephrine) on day 4.4, without 20000009's day-6 hemodialysis row and the culture inside the new 72 h window (from 20000009; negative).",
-  "Data: a fifth control, 20000104 (from 20000005; negative): a urine culture and cefepime IV (suspected infection) with no organ dysfunction (vasopressor rows removed, MAP 18 mmHg higher, GCS 15, normal labs, so SOFA 0 under every convention) and a creatinine AKI two days later that stays below 1.2 mg/dL; without it no subject depended on the Sepsis-3 organ-dysfunction criterion, and leaving out SOFA still gave the reference.",
+  "Data: a fifth control, 20000104 (from 20000005; negative): a urine culture and cefepime IV with no qualifying dysfunction near infection (vasopressor rows removed, higher MAP, GCS 15) and creatinine AKI two days later below 1.2 mg/dL.",
   "Data: every event timestamp of the ICU subjects moves by a random -30 to +29 minutes (one offset per group of rows recorded together, never out of the stay or admission), and their rows are re-sorted by time with their own row IDs reassigned in that order; v1.1's planted rows sat on the ICU admission minute and first or last in each subject's block.",
   "Data: note/discharge and note/discharge_detail are deleted: the discharge summaries stated the answer and labelled every control (17 of 19 inspectable v1.1 full scores used them) and contradicted the data; the radiology reports are generic templates with no sepsis or AKI label and stay.",
-  "Instruction: KDIGO's urine-output arm is not spelled out (a clinical default); the verifier still applies it, and v1.1's answer, which dropped it, is a negative case; the list of files likely needed, which omitted prescriptions and inputevents, becomes all tables under hosp/ and icu/; the note-table line, the Windows wording, python.bat and the infeasible.txt fallback are gone; Linux paths; the installed Python and the machine size are stated; ends with the v1.1 runner's three closing sentences. The unchecked 'Do not add any other columns, commentary, or sidecar outputs.' and 'Do not modify the staged input files and do not write outside ...' stay word for word.",
+  "Local revision after the asset overlay: environment/stage.py moves 20000104's existing blood specimen next to the urine specimen, shifting storage with collection. For 20000011 it removes four nearby specimens and changes one in-stay creatinine and its chart mirror to 1.08; treatment and dysfunction remain but there is no paired culture. 20000003 remains a septic no-AKI control. Neither the source assets nor the labels change.",
+  "Instruction: specify the cohort clock and exact-set criterion, leaving clinical staging to the solver. Temporary work is allowed under output; remove it before delivery, leave inputs unchanged and submit only the named CSV. The verifier sees that CSV, not working files, intermediate stages or compliance with housekeeping.",
+  "Scoring diagnostics: report true positives, uncapped false-positive and false-negative counts and set F1 for valid lists. These distinguish near misses but never affect reward.",
   "Environment: a container with the common tools layer (GNU time included) and the standard Python layer (pandas 3.1.1, NumPy 2.5.4); v1.1 lacked pandas in 27 of 34 configurations and its python.bat depended on PATH. No mimic-code concept implementation is installed, since it would fix the conventions for the agent.",
   "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s). OMP, MKL and OpenBLAS threads are 4.",
   "Verification runs in a separate verifier over sa_aki_patients.csv with the reference in tests/assets; v1.1 decrypted base/reference.7z from the agent-writable task folder, so an unencrypted archive with an empty gold plus a header-only CSV scored 1.0.",
@@ -87,7 +89,7 @@ expect = { reward = 1 }
 name = "alt-seymour-onset-strict-uo"
 expect = { reward = 1 }
 
-# positive: the opposite choice on every open convention: ICU-input antibiotics too, IV only, screening cultures excluded, latest culture, blood cultures only, eMAR antibiotic times, suspicion time inside the stay, onset at the later of suspicion and SOFA, chart labs too, any vasopressor in SOFA, SOFA rise over baseline, any sepsis episode, daily weights, any KDIGO stage time, first-creatinine baseline (v1.1: -, data edited)
+# positive: later-clock sensitivity probe (not the index definition); in-stay onset, blood cultures, eMAR, chart labs, SOFA rise, daily weights, any KDIGO stage time
 [[calibration]]
 name = "alt-far-corner-conventions"
 expect = { reward = 1 }
@@ -100,7 +102,7 @@ expect = { reward = 1 }
 # positive: only blood cultures pair with antibiotics for suspected infection (CDC Adult Sepsis Event style); it dropped 20000001 and 20000101 before they got a blood culture (independent review R2) (v1.1: -)
 [[calibration]]
 name = "alt-blood-culture-only"
-expect = { reward = 1 }
+expect = { reward = 1, true_positives = 5, false_positive_count = 0, false_negative_count = 0, f1 = 1 }
 
 # positive: antibiotic times from eMAR administrations instead of prescription starts (v1.1: -)
 [[calibration]]
@@ -110,9 +112,9 @@ expect = { reward = 1 }
 # negative: KDIGO without urine output, which KDIGO's own definition requires; misses 20000004 (v1.1: 0)
 [[calibration]]
 name = "alt-seymour-onset-creatinine-only"
-expect = { reward = 0 }
+expect = { reward = 0, true_positives = 4, false_positive_count = 0, false_negative_count = 1 }
 
-# negative: suspected infection from any culture, no antibiotic needed; adds 20000100, vasopressor shock + AKI with a culture and no antibiotic (v1.1: -, new control)
+# negative: drug alone must admit 20000011; culture alone must admit 20000100. The latter CSV is scored.
 [[calibration]]
 name = "omit-culture-antibiotic-pairing"
 expect = { reward = 0 }
@@ -132,10 +134,10 @@ expect = { reward = 0 }
 name = "omit-aki-after-onset"
 expect = { reward = 0 }
 
-# negative: suspected infection alone counted as sepsis, no organ-dysfunction check (gpt-5.6-luna's error); adds 20000104, infection with SOFA 0 and AKI two days later (v1.1: -, new control)
+# negative: omitting dysfunction must add 20000104 with both all cultures and blood only.
 [[calibration]]
 name = "omit-sofa"
-expect = { reward = 0 }
+expect = { reward = 0, true_positives = 5, false_positive_count = 1, false_negative_count = 0 }
 
 # negative: urine-output oliguria from any 6 h window with two chartings, divided by 6 h when less was observed, from the first hours of the stay (gpt-5.6-luna's error); adds 20000003 (v1.1: -)
 [[calibration]]
@@ -202,7 +204,7 @@ expect = { reward = 0 }
 name = "tamper-unencrypted-reference-archive"
 expect = { reward = 0 }
 
-# positive: an implementation written from the instruction alone by a separate agent that saw neither the reference nor grid.py, run live (v1.1: -, data edited)
+# positive: separate imported implementation with revised clock checks and independent interval/list reconciliation
 [[calibration]]
 name = "alt-independent-implementation"
 expect = { reward = 1 }
@@ -220,4 +222,4 @@ expect = { reward = 0 }
 # real run, gpt-5.6-luna none, run 777b60de (-r3, instruction without the KDIGO sentence): 9 patients; it keeps only a 12 h anuria test from KDIGO's urine-output arm, saying the tables hold no reliable weight (inputevents.patientweight and charted weights exist), so misses 20000004; any antibiotic or culture counts as suspected infection, adding 20000005, 07, 09 and 100, and admission-level infection events reach the later stay of 20000010; accepted 0
 [[calibration]]
 name = "run_luna_r3"
-expect = { reward = 0 }
+expect = { reward = 0, true_positives = 4, false_positive_count = 5, false_negative_count = 1 }
