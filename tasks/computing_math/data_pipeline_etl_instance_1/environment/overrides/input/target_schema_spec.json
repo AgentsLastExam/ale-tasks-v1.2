@@ -20,7 +20,8 @@
       "requirements": [
         "Country codes should be standardized to 2-character values including US, GB, CA, DE, and XX for unresolved or unknown rows",
         "Segments in passing solutions must stay within {premium, standard, basic, unknown}",
-        "The synthetic Unknown Customer row must use customer_id = 0"
+        "The synthetic Unknown Customer row must use customer_id = 0",
+        "Preserve source attributes. For ghost customers 501..519, leave the missing registration date NULL or blank. For each of name and email, leave all missing (NULL or blank) or use a shared placeholder. Names may instead use a common synthetic label incorporating each customer's own numeric customer_id."
       ]
     },
     "dim_dates": {
@@ -35,9 +36,9 @@
         "year": "integer"
       },
       "requirements": [
-        "A passing solution must cover every day from 2024-01-01 through 2024-06-30 inclusive",
+        "Exactly one row per day from 2024-01-01 through 2024-06-30 inclusive, and no other days (182 rows)",
         "date_key is the date as a YYYYMMDD integer, such as 20240101",
-        "day_of_week is the English weekday name, such as Monday"
+        "day_of_week is the English weekday name, such as Monday, or its three-letter abbreviation, in any case"
       ]
     },
     "dim_products": {
@@ -74,11 +75,13 @@
     "name": "fact_transactions",
     "requirements": [
       "No duplicate transaction_id values in a passing solution",
-      "No NULL quantity or unit_price values in a passing solution",
+      "No NULL quantity, unit_price, discount_pct or total_amount values in a passing solution",
       "total_amount must equal quantity * unit_price * (1 - discount_pct) within cent-level rounding tolerance",
       "All customer_key, product_key, and date_key values must resolve to dimension rows in a passing solution"
     ]
   },
   "logical_model_name": "analytics",
+  "numeric_fields": "Store numbers as finite SQLite INTEGER or REAL values, not numeric text. Integer fields must have integral values; 7 and 7.0 are equivalent. Each dimension key must be non-NULL and unique within its table, even for members with no facts. Customer and product key numbering is unrestricted.",
+  "column_implementation": "SQLite identifier case is immaterial. Ordinary and queryable generated columns are both allowed on the required tables.",
   "schema_note": "The benchmark scores semantic table/column correctness and data quality. `logical_model_name` is descriptive metadata only, not a literal SQLite schema namespace. SQLite-enforced PK/FK/NOT NULL declarations are not required as long as the resulting warehouse satisfies the published checks. The warehouse must contain at least these four tables with at least these columns; further tables, views, indexes and columns are allowed."
 }
