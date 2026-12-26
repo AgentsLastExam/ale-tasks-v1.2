@@ -71,7 +71,8 @@ def tier1():
 
 
 def tier2():
-    strategy = K.vanilla_cfr(10000)
+    shutil.copyfile(Path(__file__).resolve().parent / "kuhn_indep.py", OUTPUT_DIR / "tier2_solver.py")
+    strategy = K.vanilla_cfr(10000)["average_strategy"]
     return {"n_iterations": 10000, "final_exploitability": float(K.expl(strategy)),
             "average_strategy": strategy, "game_value_estimate": float(K.ev(strategy)),
             "n_information_sets": len(strategy)}

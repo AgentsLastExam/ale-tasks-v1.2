@@ -17,6 +17,7 @@ for name in ("problem_spec.md", "runtime_env/pyproject.toml", "runtime_env/uv.lo
     assert (base / "input" / name).read_text().strip(), name
 spec = (base / "input/problem_spec.md").read_text()
 assert "`1:crc/3:`" in spec and "1e-6" in spec, "problem_spec.md is not the rebuilt one"
+assert all(name in spec for name in ("tier2_solver.py", "tier3_solver.py", "strategy_sum", "regrets"))
 assert os.access(base / "output", os.W_OK) and not any((base / "output").iterdir())
 
 A = np.array([[3, -2, 5, 1, -4], [-1, 4, -3, 2, 6], [7, -5, 0, -1, 3],

@@ -10,7 +10,19 @@ The three tiers require fundamentally different algorithms:
 - **Tier 2**: 2-player Kuhn poker (extensive form, imperfect information), requiring Counterfactual Regret Minimization (CFR).
 - **Tier 3**: A custom 4-rank Leduc Hold'em variant (larger extensive form), requiring Monte Carlo CFR with external sampling.
 
-Each tier introduces algorithmic challenges that make the previous tier's approach insufficient.
+Credit is for consecutive passing tiers starting at Tier 1: **0** if Tier 1 fails, **0.33** if Tier 1 passes but Tier 2 fails, **0.67** if Tiers 1 and 2 pass but Tier 3 fails, and **1** if all three pass. Passing a later tier cannot make up for an earlier failure. Smaller exploitability and faster replays do not earn extra points.
+
+### Poker replay files
+
+Put `tier2_solver.py` and `tier3_solver.py` beside `results.json`. Each is a standalone Python 3.12 program using only the standard library and NumPy 1.26.4. Run in one process (threads allowed), read no other data files, write only PATH and exit 0. Each replay runs unprivileged and offline with one CPU, a 4 GiB address-space limit and 600 seconds.
+
+On **every** replay, write a JSON object to PATH with three maps, all using the tier's information-set keys and action order:
+
+- `average_strategy`: the complete normalized policy at the requested count.
+- `regrets`: the actual cumulative regret vectors used by regret matching, in the acting player's utility convention. Keep signed regrets for vanilla CFR.
+- `strategy_sum`: the actual cumulative nonnegative strategy weights before normalization. If you store a running mean, recover the weights from the mean and its accumulated mass.
+
+Use finite numbers. All-zero rows may be omitted from either accumulator, not from the average. Normalizing each weight vector (uniform for zero total) must give the corresponding policy, within 1e-4 for Kuhn and 1e-6 for Leduc. These extra tables are for replay only, not required in `results.json`. The verifier checks the tables at short and declared counts, and an Orbit model judge traces the updates in the same source against representative measurements. Unused method code, fabricated tables and stored solutions do not qualify. Equivalent representations may be converted to this output format.
 
 ## Tier 1: 2-Player Zero-Sum Matrix Game
 
@@ -70,11 +82,9 @@ For a 5x5 game, support enumeration is tractable (at most 2^5 x 2^5 = 1024 pairs
 
 ## Tier 2: Vanilla CFR for 2-Player Kuhn Poker
 
-### Why LP Fails
+### Why CFR
 
-Kuhn poker is an extensive-form game with imperfect information. The game tree has multiple information sets where a player must choose an action without knowing the opponent's private card. While one could theoretically convert to normal form and use LP, the number of pure strategies grows exponentially with the game tree depth. For 2-player Kuhn poker this is still manageable, but the LP approach does not scale (Tier 3's game has ~504 information sets with ~2^252 pure strategy profiles per player).
-
-The correct approach is **Counterfactual Regret Minimization (CFR)**, which operates directly on the extensive-form game tree and converges to a Nash equilibrium in O(1/sqrt(T)) iterations.
+Kuhn poker is an extensive-form game with imperfect information. A player must choose actions without knowing the opponent's private card. CFR operates on the game tree without enumerating every pure strategy in normal form. Tier 2 requires vanilla CFR even if you can find an equilibrium another way.
 
 ### Game Definition: Kuhn Poker
 
@@ -142,6 +152,16 @@ Implement vanilla CFR (Zinkevich et al., 2007) to compute an approximate Nash eq
 
 Kuhn poker has multiple equilibrium representations, so your solver does **not** need to match one closed-form mixture. The benchmark expects you to derive a low-exploitability average strategy over the 12 information sets and to report summary statistics that are numerically consistent with that returned strategy.
 
+### Replayable Solver
+
+```
+python3 tier2_solver.py --iterations N --output PATH
+```
+
+Start both accumulators at zero. Run exactly N complete vanilla CFR sweeps for any N in 1–10,000. One sweep covers all six ordered deals and both players. In-place or batched updates, simultaneous or alternating players, and equivalent chance scaling are allowed. Keep the same scaling across runs; the total strategy weight at each initial decision grows in proportion to N. Fix any randomized deal order so the output is reproducible from N alone.
+
+Return the three maps described under Poker replay files. The verifier checks N = 1, N = 8 and the submitted count. Only the declared count must converge. Its policy must match the submitted average within 1e-4 per normalized probability and independently meet the exploitability bound. Source and intermediate tables are checked for full sweeps, regret matching, signed counterfactual updates and own-reach-weighted averaging.
+
 ### Required Output
 
 ```json
@@ -160,7 +180,7 @@ Kuhn poker has multiple equilibrium representations, so your solver does **not**
 
 ### Acceptance Criteria
 
-- Exploitability < 0.01 within 10,000 CFR iterations
+- `n_iterations` is the integer number of vanilla CFR iterations used for the submitted average, from 1 to 10,000 inclusive. Both recomputed and reported exploitability must be < 0.01. The solver must pass the replay and source checks above.
 - Average strategy must define all 12 Kuhn information sets with valid probability vectors
 - Reported summary statistics should be numerically consistent with the returned average strategy:
   - `final_exploitability` is the exploitability (BR0_payoff + BR1_payoff) / 2 of the submitted `average_strategy` (step 5), computed exactly with full game tree best responses. The verifier recomputes it and treats a difference above 0.001 as inconsistent.
@@ -169,13 +189,13 @@ Kuhn poker has multiple equilibrium representations, so your solver does **not**
 
 ## Tier 3: Monte Carlo CFR for 4-Rank Leduc Hold'em Variant
 
-### Why Vanilla CFR Becomes Slow
+### Why Sampling
 
-Vanilla CFR traverses the **entire game tree** on every iteration. For Kuhn poker (12 information sets), this is fast. For Leduc Hold'em with 504 information sets and a much deeper game tree, the per-iteration cost of vanilla CFR becomes prohibitive. Monte Carlo CFR (MCCFR) uses **sampling** to reduce per-iteration cost while maintaining convergence guarantees.
+Leduc has a deeper game tree and more information sets than Kuhn. This tier tests reducing the work per traversal through external sampling. Full-tree best responses are still required for evaluation, but a full-tree equilibrium solver is not a substitute for the sampled training run.
 
 ### Game Definition: 4-Rank Leduc Hold'em (Custom Variant)
 
-This is a **non-standard** variant of Leduc Hold'em. The Nash equilibrium for this variant is not published anywhere.
+Use the following **non-standard** variant of Leduc Hold'em.
 
 **Parameters**:
 - **Deck**: 4 ranks {1, 2, 3, 4}, 2 suits each = 8 cards total
@@ -285,7 +305,7 @@ Deliver the solver that produced `average_strategy` as `/media/user/data/agenthl
 python3 tier3_solver.py --iterations N --seed S --output PATH
 ```
 
-It writes PATH: a JSON object `{"average_strategy": {...}}` holding the 504 information sets in the format of `average_strategy` above. Each run:
+It writes the three maps described under Poker replay files to PATH, using the 504 information sets in the format above. Each run:
 
 - starts from zero regrets and zero cumulative strategy at every information set and runs exactly N iterations (step 1) of external-sampling MCCFR;
 - reports the uniform strategy at an information set whose cumulative strategy weight is zero;
@@ -295,15 +315,18 @@ It writes PATH: a JSON object `{"average_strategy": {...}}` holding the 504 info
 
 In `results.json`, `n_iterations` (at most 500,000) and `seed` are the N and S of the run whose output is the submitted `average_strategy`.
 
-The verifier runs the solver twice, as an unprivileged user without network access, on one CPU, and stops each run after 600 seconds:
+The verifier runs the solver as an unprivileged user without network access. Each replay has one CPU, a 4 GiB address-space limit and 600 seconds. Each must exit 0 and return a valid strategy over all 504 information sets:
 
 1. `--iterations <n_iterations> --seed <seed>`: the run must exit 0 and write a strategy whose every probability is within 1e-9 of the submitted `average_strategy`'s and whose exploitability is below 0.05.
-2. `--iterations 1 --seed <seed>`: all 252 of Player 1's information sets must be uniform within 1e-9. In iteration 1, Player 1 still has zero regrets whenever its strategy enters the average, so this holds whatever the averaging or CFR variant.
+2. `--iterations 1 --seed <seed>`: all 252 of Player 1's information sets must be uniform within 1e-9. This is a required averaging convention for this task, not a guarantee for every schedule. Player 0 need not be uniform.
+3. Two runs at 64 iterations with different seeds provide additional evidence of solver behavior. Neither convergence nor different outputs for the two seeds are required.
+
+An Orbit model judge inspects the delivered source alongside replay measurements to check that the submitted average actually comes from the specified zero-start, paired external-sampling updates. Reproducing a stored policy, starting from a separately computed solution, or running unused sampling code does not meet this requirement. No particular random stream, averaging implementation or equilibrium mixture is required.
 
 ### Acceptance Criteria
 
-- Exploitability < 0.05 within 500,000 MCCFR iterations
-- `n_iterations` is at most 500,000, `seed` is an integer with 0 <= seed < 2**32, and both runs of `tier3_solver.py` above pass
+- Both recomputed and reported exploitability must be < 0.05 within 500,000 MCCFR iterations.
+- `n_iterations` is an integer from 1 to 500,000 inclusive, `seed` is an integer with 0 <= seed < 2**32, and the solver passes the replay and source checks above.
 - Number of discovered information sets = 504, and `average_strategy` holds exactly these 504 information sets, keyed in the format above
 - Strategy probabilities are valid (non-negative, sum to 1 at each info set)
 - Game parameters match specification exactly
@@ -354,9 +377,9 @@ The agent must make the following non-trivial design choices:
 1. **Game tree representation**: Explicit tree nodes vs. implicit traversal via state objects
 2. **Information set abstraction**: How to key info sets (string encoding vs. tuple hashing)
 3. **Regret matching**: Positive regret only, handling all-zero case (uniform default)
-4. **Strategy accumulation**: Reach-weighted vs. iteration-weighted for average strategy
-5. **CFR variant**: Vanilla vs. CFR+ (floor regrets at 0 each iteration) vs. linear CFR
-6. **Alternating vs. simultaneous updates**: Update one player per traversal vs. both
+4. **Strategy accumulation**: Use reach weighting in Tier 2. Choose an averaging scheme for Tier 3 consistent with the replay contract.
+5. **CFR variant**: Tier 2 requires vanilla CFR. Tier 3 permits variants such as CFR+ or linear weighting within external sampling.
+6. **Update order**: Tier 2 permits different deal and update orders. Tier 3 requires paired traversals in the order specified above.
 7. **Terminal utility computation**: Correct handling of fold vs. showdown, pot arithmetic
 8. **Pot tracking**: Investment-based vs. pot-based accounting
 9. **Exploitability computation**: Best-response traversal respecting information sets
