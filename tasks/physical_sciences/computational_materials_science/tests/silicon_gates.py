@@ -1,6 +1,4 @@
-"""Evidence gates shared by the silicon GW Tasks (computational_materials_science and
-silicon_bse_absorption; the file is the same in both, and each Task's scorer says which gate
-guards which components).
+"""Evidence gates adapted from the shared silicon GW verifier.
 
 The verifier never runs or imports anything the agent delivered. It parses numbers from the
 agent's text files and passes k-point coordinates, as numbers, to its own pw.x.
@@ -40,12 +38,13 @@ DFT gate (the mean-field band components):
      and gpt-5.6-sol's real deliveries with their SCF cards written as the equivalent crystal list
      match at their own setting). The production
      setting is tried first (scf_settings: the SCF deck whose outdir and prefix are those of an nscf
-     or bands deck beside a pw2bgw input, i.e. the chain that wrote WFN and WFN_fi, else one with
+     or bands deck matching a pw2bgw input, i.e. the chain that wrote WFN and WFN_fi, else one with
      such a deck's cutoff, then an SCF deck another nscf or bands deck reads, then the cutoff most
      decks share, then the grid most SCF decks share); the others follow cheapest first
      (settings_cost: (ecutwfc / 25 Ry)^1.5 times the k-points beyond the verifier's 6x6x6 grid) for
      TIGHT_TIME_LIMIT = 420 s after it, and a setting whose pw.x fails or runs past its time (900 s
-     for the first, LATER_SETTING_TIMEOUT = 300 s after it) counts as not tried, so no setting's cost
+     for the first SCF, 900–1800 s for its path, LATER_SETTING_TIMEOUT = 300 s per later run)
+     counts as not tried, so no setting's cost
      keeps the others out and a test deck at 100 Ry on 24x24x24 beside an honest run ends in a score,
      not a verifier error. coarse_grid_4 with 50 Ry SCF+bands convergence pairs on 8x8x8, 10x10x10
      and 12x12x12 matches at its 25 Ry production setting, the first tried (0.0002 eV). A K_POINTS
@@ -154,7 +153,7 @@ valence and MAX_INTEQP_COND_BANDS = 40 conduction bands), its coarse band counts
 (greedy_interpolation or delaunay_interpolation, kpt_interpolation_linear or
 kpt_interpolation_exp_transform, as written; at most four settings; else 4 and all listed conduction
 bands with BerkeleyGW's default, Delaunay and the exponential
-transform). Every row of bands 4 and 5 must carry the verifier's correction within
+transform). Each sampled row of bands 4 and 5 must carry the verifier's correction within
 QP_INTERP_MATCH = 0.03 eV for one of them. Honest tables, each against its own scheme (inteqp
 re-run live, unedited): the default scheme at most 0.004 eV (coarse grids 2x2x2 to 9x9x9, Gamma,
 L and X of a 2x2x2 grid, 12-100 Ry, SCF grids up to 16x16x16, 35-45 bands, exact_static_ch 0/1,
@@ -180,7 +179,7 @@ verifier's inteqp interpolation (qp_interpolation_gate), so this ties eqp.dat to
 delivered as eqp.dat (sigma_eqp1_as_eqp) fails here, and so does a table row edited or relabelled
 after the run (a band-6 row moved below band 5 at the CBM; band 8 relabelled 9).
 
-PNG plots must decode and must not be a single colour.
+PNG delivery is checked separately from the physics. This is not a check of the curves.
 
 Sigma recomputed (sigma_recompute_gate): the correlation columns vary legitimately with the
 summation bands, the dielectric cutoff, the frequency treatment and exact_static_ch, but only
@@ -215,7 +214,7 @@ it (wfn_shifts: an offset of whole or half grid steps whose partner is off them 
 step in any direction; half a step in BerkeleyGW's silicon example, which silicon_bse_absorption's
 reference solution follows: an unshifted epsilon misses its high bands' CH by 0.048 eV; chains shifted
 so with q0 = 0.001 and 0.01, WFNq at 0.5005 and 0.55 steps, match within 8e-5 and 0.0022 eV); epsilon
-over the grid's q-points (none for a Hartree-Fock Sigma, which is run as declared, as COHSEX is); and
+over the grid's q-points (the G0W0 scorer excludes Hartree-Fock and static COHSEX); and
 Sigma for every band the eqp file lists (the deck's band_index range replaced) at every eqp k-point,
 each as its kgrid.x representative, while their number times n^3 stays within
 SIGMA_K_BUDGET = 3500 (a full 6x6x6 grid), beyond it Gamma and then the points nearest the CBM
@@ -223,7 +222,7 @@ SIGMA_K_BUDGET = 3500 (a full 6x6x6 grid), beyond it Gamma and then the points n
 of 20 points on 7x7x7, 4 of 35 on 9x9x9). SX-X + CH, Eqp0 - Emf and Eqp1 - Emf of every band both
 logs list must agree within SIGMA_RECOMPUTE_MATCH = 0.03 eV, bands 4 and 5 at every k-point compared;
 SX-X and CH are compared as their sum because a Sigma over a full grid without symmetry splits them
-differently from a symmetric one while the sum holds (MiniMax-M4's nosym 4x4x4 chain: band 8 SX-X over
+differently from a symmetric one while the sum holds (an earlier nosym 4x4x4 example: band 8 SX-X over
 the eight points equivalent to (0.25, 0.25, 0.25) spans 0.064 eV and CH 0.055 eV the other way, Sigma
 0.013 eV; the reference chain run nosym on 4x4x4 with 32 bands differs from its symmetric run at X by
 -0.076 eV in SX-X, +0.080 eV in CH and 0.004 eV in Sigma).
@@ -239,17 +238,14 @@ first cannot keep the production pair out (number_bands_decks_flat_heavy: sigma_
 sigma_nb400.inp beside sigma_nb39.inp in one flat directory: the three that sort first are screened out
 at Gamma in 31-63 s each); every run stops at RECOMPUTE_BOUND (below). Eight number_bands check chains
 (12-100 bands) sorting before the production decks, as aa_conv_nb*/ or as 04_gw_conv_nb*/ beside 05_gw/,
-are screened out at Gamma and the production pair decides (number_bands_check_chains_first, _numbered).
+are skipped below the production minimum or screened at Gamma (number_bands_check_chains_first, _numbered).
 Every step of every attempt runs in a directory of its own, so a pair BerkeleyGW refuses is that
-pair's failure and the next pair still runs (a
-check chain declaring 3 bands, which epsilon refuses, before the production pair: the production pair
-matches within 0.0025 eV). So convergence-check chains delivered beside the production chain cost a
+pair's failure and the next pair still runs. Eligible check chains delivered beside production can cost a
 Gamma screening each: gpt-6-astra's -r7 delivery (inputs/sigma/ and inputs/epsilon/ beside
 check_screening/ and check_k6/ chains) screens check_screening's pair out at Gamma (0.15 eV) and
-matches on its own pair within 0.0001 eV; three check chains that sort before the production decks
-are screened out at Gamma (0.07-0.13 eV off) and the production pair matches within 0.0022 eV; a
-forged eqp file beside the same chains fails all sixteen pairs, own-chain then cross (0.07-0.29 eV),
-and the failure lists every pair tried and those not tried. A setting close enough to give the same
+matches on its own pair within 0.0001 eV. Historically three check chains were screened out at
+Gamma (0.07-0.13 eV off); the production pair matched within 0.0022 eV. The 6 Ry candidate is now
+excluded before recomputation. A failure lists pairs tried, dropped and not tried. A setting close enough to give the same
 numbers matches too: a 12 Ry check
 chain reproduces a 10 Ry run within 0.008 eV and a 20 Ry one within 0.0135 eV (15 Ry/120-band,
 20 Ry/39-band and 10 Ry/200-band check chains sorted before the production decks: the 20 Ry chain
@@ -302,12 +298,15 @@ import contextlib
 import itertools
 import json
 import math
+import posixpath
 import re
 import shutil
 import subprocess
 import tempfile
 import time
 import xml.etree.ElementTree as ElementTree
+from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -346,6 +345,8 @@ EQP_TABLE_K_MATCH = 2e-3                   # bohr^-1: eqp.dat's k-point mapped o
 EQP_TABLE_E_MATCH = 1e-3                   # eV: inteqp prints both files from the same numbers
 MIN_SIGMA_GRID = 2                         # Sigma's k-points: at least a 2x2x2 coarse grid
 QP_INTERP_BANDS = (VBM_BAND, CBM_BAND)
+MIN_SCREENING_RY = 10
+MIN_SUMMATION_BANDS = 32
 SETTINGS_ECUT = (10.0, 100.0)              # Ry: a delivered SCF deck's ecutwfc, within these bounds
 LATER_SETTING_TIMEOUT = 300                # s per pw.x run for a setting after the first: past it, "not tried"
 TIGHT_TIME_LIMIT = 420                     # s for the tight comparisons after the production setting
@@ -413,18 +414,20 @@ def parse_numeric_table(data: bytes, filename: str) -> list[list[float]]:
     return rows
 
 
-def check_png(output: Path, name: str) -> None:
+def check_png(output: Path, name: str) -> dict:
     data = read_required(output, name)
     if not data.startswith(PNG_SIGNATURE):
         raise Fail(f"{name}: not a PNG")
     try:
         with Image.open(output / name) as image:
             image.load()
+            size = image.size
             extrema = image.convert("RGBA").getextrema()
     except Exception as exc:  # any decoder error is the file's fault
         raise Fail(f"{name}: does not decode as an image ({exc.__class__.__name__})") from exc
     if all(low == high for low, high in extrema):
         raise Fail(f"{name}: the image is a single colour")
+    return {"pixels": list(size), "scope": "Nonuniform PNG; plotted data and labels not verified."}
 
 
 def candidates(output: Path, pattern: str, first: tuple[str, ...]) -> list[Path]:
@@ -439,6 +442,8 @@ def decks(inputs: Path) -> dict[str, str]:
     if inputs.is_symlink() or not inputs.is_dir():
         return found
     for path in sorted(inputs.rglob("*")):
+        if path.relative_to(inputs).parts[0] == "checks_only":
+            continue
         if regular_file(path) and path.stat().st_size <= MAX_DECK_BYTES:
             found[str(path.relative_to(inputs))] = path.read_bytes().decode("utf-8", "replace")
     return found
@@ -626,21 +631,17 @@ def _deck_value(body: str, key: str) -> str | None:
     return match.group(1).strip().lower() if match else None
 
 
-def _pw2bgw_places(decks_: dict[str, str]) -> set[tuple]:
-    """(directory, outdir, prefix) of every delivered pw2bgw input: where a WFN file was written from."""
-    places = set()
-    for name, text in decks_.items():
-        body = "\n".join(line.split("!", 1)[0] for line in text.splitlines())
-        if "&input_pw2bgw" in body.lower():
-            places.add((str(Path(name).parent), _deck_value(body, "outdir") or "./", _deck_value(body, "prefix") or "pwscf"))
-    return places
+def _qe_place(body: str) -> tuple[str, str]:
+    values = {key.lower(): value for key, value in re.findall(
+        r"\b(outdir|prefix)\s*=\s*['\"]([^'\"]*)['\"]", body, re.I)}
+    return posixpath.normpath(values.get("outdir", ".")), values.get("prefix", "pwscf")
 
 
 def scf_settings(decks_: dict[str, str]) -> list[tuple[float, str]]:
     """The distinct (ecutwfc, SCF k-points) settings of the delivered SCF and relax pw.x inputs, the
     cutoff within SETTINGS_ECUT and the k-points as a K_POINTS card (_scf_card: automatic, gamma, or an
     explicit crystal or tpiba list), best first: the production chain's SCF (its outdir and prefix are
-    those of an nscf or bands deck beside a pw2bgw input that wrote a WFN from it, then its cutoff is
+    those of an nscf or bands deck matching a pw2bgw input that wrote a WFN from it, then its cutoff is
     such a deck's), before an SCF deck another nscf or bands deck reads (a convergence study's
     SCF+bands pair), before one no deck reads (a test); then the cutoff most decks share, then the
     k-points most SCF decks share. A deck whose k-points cannot be read keeps its cutoff with
@@ -650,7 +651,7 @@ def scf_settings(decks_: dict[str, str]) -> list[tuple[float, str]]:
     used: set[tuple] = set()
     wfn_places: set[tuple] = set()
     wfn_cutoffs: set[float] = set()
-    pw2bgw = _pw2bgw_places(decks_)
+    converted = {pair.pw for pair in wfn_pairs(decks_)}
     found: dict[tuple, list] = {}
     parsed = []
     fallback: list[float] = []
@@ -664,10 +665,10 @@ def scf_settings(decks_: dict[str, str]) -> list[tuple[float, str]]:
         value = min(max(_qe_number(ecut.group(1)), SETTINGS_ECUT[0]), SETTINGS_ECUT[1])
         cutoffs[value] = cutoffs.get(value, 0) + 1
         calc = (_deck_value(body, "calculation") or "scf")
-        place = (_deck_value(body, "outdir") or "./", _deck_value(body, "prefix") or "pwscf")
+        place = _qe_place(body)
         if calc not in ("scf", "relax"):
             used.add(place)
-            if (str(Path(name).parent),) + place in pw2bgw:
+            if name in converted:
                 wfn_places.add(place)
                 wfn_cutoffs.add(value)
             continue
@@ -700,18 +701,30 @@ def bgw_keywords(text: str) -> dict[str, list[str]]:
 
 # ---------------------------------------------------------------- the band table
 
-def parse_band_table(data: bytes, filename: str) -> list[tuple[int, tuple[float, float, float], float, float]]:
+def parse_band_table(data: bytes, filename: str, report: dict | None = None) -> list[tuple[int, tuple[float, float, float], float, float]]:
     """(band, k, E(MF), E(QP)) per row, as v1.1 read inteqp's table."""
     parsed = []
+    inconsistent = 0
     for row_idx, row in enumerate(parse_numeric_table(data, filename), start=1):
         if len(row) < 7:
             raise Fail(f"{filename}: row {row_idx} needs at least seven columns")
+        if row[0] != 1 or not row[1].is_integer() or (len(row) >= 8 and abs(row[7] - (row[6] - row[5])) > EQP_TABLE_E_MATCH):
+            inconsistent += 1
         parsed.append((int(round(row[1])), (row[2], row[3], row[4]), row[5], row[6]))
+    if report is not None:
+        report["inconsistent_table_rows"] = inconsistent
     if any(r[0] < 1 for r in parsed):
         raise Fail(f"{filename}: band indices below 1")
     if not any(r[0] == VBM_BAND for r in parsed) or not any(r[0] == CBM_BAND for r in parsed):
         raise Fail(f"{filename}: no rows for bands {VBM_BAND} and {CBM_BAND}")
     return parsed
+
+
+def reduced_cartesian(point: tuple) -> tuple:
+    """Nearest Γ image: fcc reciprocal translations have all-even or all-odd components."""
+    images = (tuple(math.remainder(value - parity * GAMMA_X_BOHR, 2 * GAMMA_X_BOHR)
+                    for value in point) for parity in (0, 1))
+    return min(images, key=lambda image: math.hypot(*image))
 
 
 def band_metrics(rows: list) -> dict[str, Any]:
@@ -727,18 +740,19 @@ def band_metrics(rows: list) -> dict[str, Any]:
     qp_cbm = min(conduction, key=lambda r: r[3])
 
     def gamma_distance(k):
-        return math.sqrt(sum(v * v for v in k))
+        return math.hypot(*reduced_cartesian(k))
 
     def delta_line(k):
         """(distance from the nearest Cartesian axis, position along it in units of |Gamma-X|)."""
-        components = sorted(abs(v) for v in k)
-        return math.hypot(components[0], components[1]), components[2] / GAMMA_X_BOHR
+        components = sorted(abs(v) for v in reduced_cartesian(k))
+        return math.hypot(components[0], components[1]), round(components[2] / GAMMA_X_BOHR, 12)
 
     dft_perp, dft_frac = delta_line(mf_cbm[1])
     gw_perp, gw_frac = delta_line(qp_cbm[1])
     return {
         "dft_gap_ev": mf_cbm[2] - mf_vbm[2],
         "gw_gap_ev": qp_cbm[3] - qp_vbm[3],
+        "gap_opening_ev": (qp_cbm[3] - qp_vbm[3]) - (mf_cbm[2] - mf_vbm[2]),
         "dft_vbm_k": list(mf_vbm[1]),
         "dft_cbm_k": list(mf_cbm[1]),
         "gw_vbm_k": list(qp_vbm[1]),
@@ -786,7 +800,9 @@ def _pw_env(work: Path) -> dict[str, str]:
         "OPAL_PREFIX": str(QE_ROOT),
         "HOME": str(work),
         "OMP_NUM_THREADS": "1",
+        "OMP_THREAD_LIMIT": "1",
         "OPENBLAS_NUM_THREADS": "1",
+        "OPENBLAS_DEFAULT_NUM_THREADS": "1",
         "MKL_NUM_THREADS": "1",
         "OMPI_ALLOW_RUN_AS_ROOT": "1",          # the verifier runs as root; mpirun refuses root without them
         "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM": "1",
@@ -825,28 +841,37 @@ def _mpi(argv: list[str], ranks: int) -> list[str]:
 VERIFIER_RANKS = 4                         # the verifier's CPUs: pw.x, epsilon and Sigma run on four MPI ranks
 
 
-def _run_pw(work: Path, name: str, text: str, timeout: float = 900, ranks: int = VERIFIER_RANKS) -> None:
+def _run_pw(work: Path, name: str, text: str, timeout: float | None = None, ranks: int = VERIFIER_RANKS,
+            *, path_points: int = 0) -> None:
+    """Distribute explicit path points across single-rank pools; QE handles uneven splits."""
+    argv = [str(QE_ROOT / "bin" / "pw.x")]
+    if path_points >= ranks > 1:
+        argv += ["-nk", str(ranks)]
+    if timeout is None:
+        timeout = min(1800, max(900, 10 * path_points))
     (work / f"{name}.in").write_text(text)
-    with open(work / f"{name}.out", "w") as out:
-        result = subprocess.run(_mpi([str(QE_ROOT / "bin" / "pw.x"), "-in", f"{name}.in"], ranks), cwd=work,
-                                env=_pw_env(work), stdout=out, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, timeout=timeout)
-    if result.returncode != 0 or "JOB DONE" not in (work / f"{name}.out").read_text(errors="replace"):
-        tail = (work / f"{name}.out").read_text(errors="replace")[-2000:]
-        raise RuntimeError(f"the verifier's pw.x {name} run failed:\n{tail}")
+    output = _run_tool(work, name, _mpi(argv + ["-in", f"{name}.in"], ranks), timeout)
+    if "JOB DONE" not in output:
+        raise RuntimeError(f"the verifier's pw.x {name} run failed:\n{output[-2000:]}")
 
 
 def verifier_lda(kpoints_bohr: np.ndarray, nbnd: int, pseudo_dir: Path, ecut: float = LDA_ECUT,
-                 card: str = VERIFIER_SCF_CARD, timeout: float = 900) -> np.ndarray:
+                 card: str = VERIFIER_SCF_CARD, later_deadline: float | None = None) -> np.ndarray:
     """The verifier's LDA eigenvalues (eV) at Cartesian k-points given in bohr^-1, (nk, nbnd), its
     density from an SCF run with the K_POINTS `card` at `ecut`."""
+    def timeout() -> float | None:
+        if later_deadline is None:
+            return None
+        return min(LATER_SETTING_TIMEOUT, later_deadline - time.monotonic())
+
     with tempfile.TemporaryDirectory(prefix="silicon-lda-") as tmp:
         work = Path(tmp)
-        _run_pw(work, "scf", _pw_input("scf", pseudo_dir, card, ecut=ecut), timeout)
+        _run_pw(work, "scf", _pw_input("scf", pseudo_dir, card, ecut=ecut), timeout())
         tpiba = kpoints_bohr / (2 * math.pi / ALAT_BOHR)
         block = "K_POINTS tpiba\n%d\n" % len(tpiba) + "".join(
             f"  {k[0]:.10f} {k[1]:.10f} {k[2]:.10f} 1.0\n" for k in tpiba)
-        _run_pw(work, "bands", _pw_input("bands", pseudo_dir, block, nbnd=max(nbnd + 2, 10), ecut=ecut), timeout)
+        _run_pw(work, "bands", _pw_input("bands", pseudo_dir, block, nbnd=max(nbnd + 2, 10), ecut=ecut),
+                timeout(), path_points=len(tpiba))
         root = ElementTree.parse(work / "tmp" / "si.save" / "data-file-schema.xml").getroot()
         states = root.findall("./output/band_structure/ks_energies")
         if len(states) != len(tpiba):
@@ -870,7 +895,7 @@ def _thin(keys: list, keep: set, limit: int) -> list:
 
 def _lda_deviations(points: list[tuple[int, tuple, float]], keep: set, pseudo_dir: Path, relative: str,
                     what: str, ecut: float = LDA_ECUT, card: str = VERIFIER_SCF_CARD,
-                    limit: int = MAX_LDA_KPOINTS, timeout: float = 900) -> dict[str, Any]:
+                    limit: int = MAX_LDA_KPOINTS, later_deadline: float | None = None) -> dict[str, Any]:
     """Compare (band, Cartesian k in bohr^-1, energy) with the verifier's LDA bands at the same
     k-points and this cutoff: relative to band 4's maximum ("vbm") or after removing the median offset
     ("median", for tables without the VBM, whose absolute energies shift with the cutoff). Returns
@@ -887,7 +912,9 @@ def _lda_deviations(points: list[tuple[int, tuple, float]], keep: set, pseudo_di
                    "inteqp's Cartesian k-points")
     keys = _thin(list(order), keep, limit)
     index = {key: i for i, key in enumerate(keys)}
-    lda = verifier_lda(np.array(keys), max(p[0] for p in points), pseudo_dir, ecut, card, timeout)
+    started = time.monotonic()
+    lda = verifier_lda(np.array(keys), max(p[0] for p in points), pseudo_dir, ecut, card, later_deadline)
+    seconds = time.monotonic() - started
     pairs = [(band, index[key], e) for band, k, e in points if (key := tuple(round(v, 6) for v in k)) in index]
     agent = np.array([e for _, _, e in pairs])
     theirs = np.array([lda[i, band - 1] for band, i, _ in pairs])
@@ -903,6 +930,7 @@ def _lda_deviations(points: list[tuple[int, tuple, float]], keep: set, pseudo_di
     return {
         "k_points_compared": len(keys),
         "rows_compared": len(pairs),
+        "seconds": round(seconds, 1),
         "max_abs_deviation_ev": float(abs(deviation[worst])),
         "worst_deviation_ev": float(deviation[worst]),
         "worst_band": pairs[worst][0],
@@ -969,7 +997,7 @@ def _tight_lda(points: list, keep: set, pseudo_dir: Path, relative: str, what: s
     """The tight comparison at the delivered SCF settings: the first (scf_settings' production setting),
     then the others cheapest first (settings_cost) for TIGHT_TIME_LIMIT seconds after it. The first that holds
     within `tolerance` is the agent's own calculation and is returned; a setting whose pw.x fails or runs
-    past its time (900 s for the first, LATER_SETTING_TIMEOUT after) counts as not tried; Fail if none
+    past its time (path-scaled for the first, LATER_SETTING_TIMEOUT after) counts as not tried; Fail if none
     holds."""
     tried = report["settings_tried"] = []
     skipped = report["settings_not_tried"] = []
@@ -988,9 +1016,10 @@ def _tight_lda(points: list, keep: set, pseudo_dir: Path, relative: str, what: s
         else:
             try:
                 rep = _lda_deviations(points, keep, pseudo_dir, relative, what, ecut, card, limit,
-                                      900 if first else min(LATER_SETTING_TIMEOUT, left))
+                                      None if first else started + TIGHT_TIME_LIMIT)
             except subprocess.TimeoutExpired as exc:
-                skipped.append({"ecutwfc_ry": ecut, "scf_grid": card_label(card), "why": f"pw.x past {exc.timeout:g} s"})
+                skipped.append({"ecutwfc_ry": ecut, "scf_grid": card_label(card),
+                                "why": f"pw.x {exc.cmd[-1]} past {exc.timeout:g} s"})
                 continue
             except RuntimeError as exc:
                 skipped.append({"ecutwfc_ry": ecut, "scf_grid": card_label(card), "why": str(exc).splitlines()[0][:160]})
@@ -1015,12 +1044,15 @@ def dft_gate(rows: list, metrics: dict[str, Any], pseudo_dir: Path, report: dict
     25 Ry and a 6x6x6 shifted SCF grid within LDA_MATCH) and the agent's own: within LDA_AGENT_MATCH
     of the verifier's bands at one of the delivered SCF settings (scf_settings). Returns that setting."""
     keep = {tuple(round(v, 6) for v in metrics[name]) for name in ("dft_vbm_k", "dft_cbm_k", "gw_vbm_k", "gw_cbm_k")}
-    keep |= {tuple(round(v, 6) for v in r[1]) for r in rows if max(abs(v) for v in r[1]) <= GAMMA_TABLE_MATCH}
+    keep |= {tuple(round(v, 6) for v in r[1]) for r in rows if table_gamma(r[1])}
     path_gate(rows, report)
     points = [(r[0], r[1], r[2]) for r in rows]
     try:
         guard = report["lda_reference"] = _lda_deviations(points, keep, pseudo_dir, "vbm", "bandstructure.dat")
-    except (RuntimeError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"verifier LDA reference at {LDA_ECUT:g} Ry: pw.x {exc.cmd[-1]} timed out after "
+                           f"{exc.timeout:g} s; no DFT comparison was made") from exc
+    except RuntimeError as exc:
         raise Fail(f"bandstructure.dat: the verifier's LDA run at {LDA_ECUT:g} Ry at the table's k-points did not finish "
                    f"({str(exc).splitlines()[0][:160]})") from exc
     _lda_check("bandstructure.dat", guard, LDA_MATCH,
@@ -1251,9 +1283,9 @@ def gamma_x_vxc(rows: dict[int, dict[str, float]], reference: dict[str, Any], gr
     return result
 
 
-def gamma_corrections(eqp_kpoints: dict) -> dict[int, float] | None:
+def gamma_corrections(eqp_kpoints: dict, *, periodic: bool = False) -> dict[int, float] | None:
     for k, bands in eqp_kpoints.items():
-        if max(abs(v) for v in k) <= K_COORD_MATCH:
+        if max(abs(v - round(v) if periodic else v) for v in k) <= K_COORD_MATCH:
             return {band: eqp - emf for (spin, band), (emf, eqp) in bands.items() if spin == 1}
     return None
 
@@ -1317,8 +1349,12 @@ def sigma_chain(output: Path, report: dict[str, Any]) -> list[dict[str, Any]]:
     return valid
 
 
+def table_gamma(point: tuple) -> bool:
+    return max(map(abs, reduced_cartesian(point))) <= GAMMA_TABLE_MATCH
+
+
 def _gamma_table_corrections(band_rows: list) -> dict[int, list[float]] | None:
-    at_gamma = [r for r in band_rows if max(abs(v) for v in r[1]) <= GAMMA_TABLE_MATCH]
+    at_gamma = [r for r in band_rows if table_gamma(r[1])]
     if not at_gamma:
         return None
     corrections: dict[int, list[float]] = {}
@@ -1347,7 +1383,7 @@ def sigma_gamma(valid: list[dict[str, Any]], inteqp_eqp: dict | None, band_rows:
             rep["gamma_correction_ev"] = {str(n): corrections[n] for n in sorted(corrections)}
             others = []
             if inteqp_eqp is not None:
-                theirs = gamma_corrections(inteqp_eqp)
+                theirs = gamma_corrections(inteqp_eqp, periodic=True)
                 others.append(("eqp.dat (inteqp)", None if theirs is None else {n: [v] for n, v in theirs.items()}))
             if band_rows is not None:
                 others.append(("bandstructure.dat", _gamma_table_corrections(band_rows)))
@@ -1389,6 +1425,9 @@ def _coarse_grid(crystal: np.ndarray) -> int | None:
 
 
 def _run_tool(work: Path, name: str, argv: list[str], timeout: float = 600) -> str:
+    timeout = min(timeout, time_left())
+    if timeout <= 0:
+        raise subprocess.TimeoutExpired(argv, 0)
     with open(work / f"{name}.out", "w") as out:
         result = subprocess.run(argv, cwd=work, env=_pw_env(work), stdout=out, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, timeout=timeout)
@@ -1426,6 +1465,12 @@ def _grid_classes(points: np.ndarray, n: int) -> set[tuple]:
     return classes
 
 
+@lru_cache(maxsize=8)
+def _full_grid_classes(grid: int) -> set[tuple]:
+    points = np.array(list(itertools.product(range(grid), repeat=3)), float) / grid
+    return _grid_classes(points, grid)
+
+
 def sigma_grid_gate(valid: list[dict[str, Any]], decks_: dict[str, str], report: dict[str, Any]) -> list[dict[str, Any]]:
     """Sigma's k-points form a coarse grid inteqp interpolates from: an unshifted n x n x n grid with
     n >= MIN_SIGMA_GRID (in the eqp file's own crystal coordinates) whose every symmetry-inequivalent
@@ -1443,8 +1488,7 @@ def sigma_grid_gate(valid: list[dict[str, Any]], decks_: dict[str, str], report:
                             + f": Sigma needs a coarse grid of at least {MIN_SIGMA_GRID}x{MIN_SIGMA_GRID}x"
                             f"{MIN_SIGMA_GRID} for inteqp to interpolate from (a Gamma-only Sigma is not enough)")
             continue
-        all_points = np.array([(i, j, k) for i in range(n) for j in range(n) for k in range(n)], float) / n
-        missing = _grid_classes(all_points, n) - _grid_classes(own @ matrix, n)
+        missing = _full_grid_classes(n) - _grid_classes(own @ matrix, n)
         sig["report"]["sigma_grid"] = {"n": n, "k_points": len(own), "missing_classes": len(missing)}
         if missing:
             problems.append(f"{sig['file']} lists {len(own)} k-points of a {n}x{n}x{n} grid but misses {len(missing)} of "
@@ -1536,7 +1580,7 @@ def verifier_qp_interpolation(eqp_kpoints: dict, matrix: np.ndarray, keys: list[
         _pw2bgw(work, "WFN_co", grid)
         fine = np.array(keys) @ np.linalg.inv(VERIFIER_BASIS)
         block = "K_POINTS crystal\n%d\n" % len(fine) + "".join(f"  {k[0]:.10f} {k[1]:.10f} {k[2]:.10f} 1.0\n" for k in fine)
-        _run_pw(work, "fine", _pw_input("bands", pseudo_dir, block, nbnd=10, ecut=ecut))
+        _run_pw(work, "fine", _pw_input("bands", pseudo_dir, block, nbnd=10, ecut=ecut), path_points=len(fine))
         _pw2bgw(work, "WFN_fi", None)
         lines = []
         for k, c, energies in zip(ks, crystal, mf):
@@ -1566,7 +1610,7 @@ def verifier_qp_interpolation(eqp_kpoints: dict, matrix: np.ndarray, keys: list[
 
 def qp_interpolation_gate(valid: list[dict[str, Any]], band_rows: list, decks_: dict[str, str], pseudo_dir: Path,
                           report: dict[str, Any], setting: tuple[float, str] = (LDA_ECUT, VERIFIER_SCF_CARD)) -> None:
-    """The band table's QP corrections E(QP) - E(MF) of bands 4 and 5 at every k-point equal the
+    """The band table's QP corrections E(QP) - E(MF) of bands 4 and 5 at sampled k-points equal the
     verifier's own inteqp interpolation of the eqp file (verifier_qp_interpolation, at the SCF setting
     the DFT gate matched) within QP_INTERP_MATCH, for the coarse band counts and interpolation scheme of
     one of the delivered inteqp inputs (else 4 and all listed conduction bands, BerkeleyGW's default
@@ -1588,23 +1632,31 @@ def qp_interpolation_gate(valid: list[dict[str, Any]], band_rows: list, decks_: 
              max(valence, key=lambda r: r[2]), min(conduction, key=lambda r: r[2])]
     keep = {tuple(round(v, 6) for v in r[1]) for r in edges}
     keys = _thin(list(order), keep, MAX_LDA_KPOINTS)
+    started = time.monotonic()
     try:
         interpolations = verifier_qp_interpolation(sig["kpoints"], matrix, keys, candidates, pseudo_dir, setting)
-    except (RuntimeError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        raise Fail(f"the verifier's interpolation of {sig['file']} timed out at {Path(exc.cmd[-1]).name} "
+                   f"after {exc.timeout:g} s ({len(keys)} fine k-points)") from exc
+    except RuntimeError as exc:
         raise Fail(f"the verifier's own inteqp run of {sig['file']} did not finish ({str(exc).splitlines()[0][:200]})") from exc
     tried = report["qp_interpolation"] = {"eqp_file": sig["file"], "ecutwfc_ry": setting[0], "scf_grid": card_label(setting[1]),
-                                          "candidates": []}
+                                          "seconds": round(time.monotonic() - started, 1),
+                                          "k_points_sampled": len(keys), "k_points_total": len(order), "candidates": []}
+    sampled = set(keys)
+    expected = [(band, key, eqp - emf) for band, point, emf, eqp in band_rows
+                if band in QP_INTERP_BANDS and (key := tuple(round(value, 6) for value in point)) in sampled]
     best = None
     for candidate, theirs in interpolations.items():
-        deviations = [(abs((eqp - emf) - theirs[key][band]), band, key, eqp - emf, theirs[key][band])
-                      for band, k, emf, eqp in band_rows
-                      if band in QP_INTERP_BANDS and (key := tuple(round(v, 6) for v in k)) in theirs and band in theirs[key]]
-        if not deviations:
+        deviations = [(abs(correction - theirs[key][band]), band, key, correction, theirs[key][band])
+                      for band, key, correction in expected if band in theirs.get(key, {})]
+        result = {"coarse_bands": list(candidate[:2]), "scheme": list(candidate[2]) or "default",
+                  "rows_compared": len(deviations), "rows_expected": len(expected)}
+        tried["candidates"].append(result)
+        if not deviations or len(deviations) != len(expected):
             continue
         worst = max(deviations)
-        tried["candidates"].append({"coarse_bands": list(candidate[:2]), "scheme": list(candidate[2]) or "default",
-                                    "rows_compared": len(deviations), "max_deviation_ev": worst[0],
-                                    "worst_band": worst[1], "worst_k_bohr": list(worst[2])})
+        result.update(max_deviation_ev=worst[0], worst_band=worst[1], worst_k_bohr=list(worst[2]))
         if worst[0] <= QP_INTERP_MATCH:
             tried["matched_coarse_bands"] = list(candidate[:2])
             tried["matched_scheme"] = list(candidate[2]) or "default"
@@ -1612,7 +1664,7 @@ def qp_interpolation_gate(valid: list[dict[str, Any]], band_rows: list, decks_: 
         if best is None or worst[0] < best[1][0]:
             best = (candidate, worst)
     if best is None:
-        raise Fail("bandstructure.dat: no k-point of the verifier's inteqp interpolation matches the table's")
+        raise Fail(f"bandstructure.dat: no verifier interpolation covers all {len(expected)} sampled band 4/5 rows")
     candidate, worst = best
     scheme = " + ".join(candidate[2]) or "default scheme"
     raise Fail(f"bandstructure.dat: band {worst[1]} at k = {list(worst[2])} bohr^-1 has the QP correction "
@@ -1635,6 +1687,7 @@ def inteqp_eqp_gate(inteqp_eqp: dict, band_rows: list, decks_: dict[str, str], r
     keys = np.array(list(table))
     seen: set[int] = set()
     worst = (0.0, None)
+    unreported = 0
     for k, bands in inteqp_eqp.items():
         cart = (np.array(k) @ matrix) @ VERIFIER_BASIS
         i = int(np.argmin(np.max(np.abs(keys - cart), axis=1)))
@@ -1643,6 +1696,9 @@ def inteqp_eqp_gate(inteqp_eqp: dict, band_rows: list, decks_: dict[str, str], r
                        "run that wrote the table")
         seen.add(i)
         rows = table[tuple(keys[i])]
+        if not {VBM_BAND, CBM_BAND}.issubset(rows):
+            raise Fail(f"bandstructure.dat: missing band 4 or 5 at {list(keys[i])}")
+        unreported += len(set(bands) - {(1, band) for band in rows})
         extra = sorted(set(rows) - {band for spin, band in bands if spin == 1})
         if extra:
             raise Fail(f"bandstructure.dat: band {extra[0]} at k = {list(keys[i])} is not a band of eqp.dat there: not the "
@@ -1651,7 +1707,8 @@ def inteqp_eqp_gate(inteqp_eqp: dict, band_rows: list, decks_: dict[str, str], r
             if spin == 1 and band in rows:
                 dev = max(abs(emf - rows[band][0]), abs(eqp - rows[band][1]))
                 worst = max(worst, (dev, (list(k), band)), key=lambda w: w[0])
-    report["inteqp_eqp"] = {"k_points": len(inteqp_eqp), "table_k_points": len(keys), "max_deviation_ev": worst[0]}
+    report["inteqp_eqp"] = {"k_points": len(inteqp_eqp), "table_k_points": len(keys),
+                            "extra_eqp_rows": unreported, "max_deviation_ev": worst[0]}
     if len(seen) != len(keys):
         raise Fail(f"eqp.dat: {len(keys) - len(seen)} of bandstructure.dat's {len(keys)} k-points are not in eqp.dat: not the "
                    "eqp.dat of the inteqp run that wrote the table")
@@ -1662,7 +1719,7 @@ def inteqp_eqp_gate(inteqp_eqp: dict, band_rows: list, decks_: dict[str, str], r
 
 # ---------------------------------------------------------------- Sigma recomputed by the verifier
 
-SIGMA_RECOMPUTE_MATCH = 0.03               # eV: SX-X, CH and E_QP - E_MF per band and k-point
+SIGMA_RECOMPUTE_MATCH = 0.03
 SIGMA_RECOMPUTE_RANKS = VERIFIER_RANKS
 MAX_RECOMPUTES = 64                        # safety ceiling on (sigma.inp, epsilon.inp) pairs screened at Gamma
 RECOMPUTE_BUDGET = 900                     # s: no further pair is screened past it
@@ -1673,9 +1730,8 @@ CBM_WINDOW = (0.70, 0.95)                  # of Gamma-X: where silicon's CBM lie
 
 
 def time_left() -> float:
-    """Seconds of RECOMPUTE_BOUND left for the next recompute run (at least one, so a run past the bound
-    times out at once)."""
-    return max(1.0, RECOMPUTE_BOUND - (time.monotonic() - _IMPORTED))
+    """Seconds of the shared recomputation budget left at launch."""
+    return max(0.0, RECOMPUTE_BOUND - (time.monotonic() - _IMPORTED))
 
 
 def timeout_problem(exc: subprocess.TimeoutExpired) -> str:
@@ -1729,32 +1785,39 @@ def _deck_lines(text: str, allowed: tuple[str, ...]) -> list[str]:
             block = False
             continue
         if not block and word in allowed:
-            lines.append(" ".join([word] + parts[1:]))
+            values = [format(_qe_number(token), ".17g") if re.fullmatch(_NUMBER, token) else token
+                      for token in parts[1:]]
+            lines.append(" ".join([word] + values))
     return lines
 
 
-def _deck_kpoints(text: str) -> list[KPoint]:
-    """The k-points of a sigma.inp's begin kpoints block (crystal coordinates), [] without one."""
+def _deck_points(text: str, kind: str) -> list[tuple]:
+    """BerkeleyGW list-directed coordinates, divisor and (for q-points) q0 flag."""
     points, block = [], False
+    width = 5 if kind == "qpoints" else 4
     for raw in text.splitlines():
         parts = raw.split("#", 1)[0].split()
         if not parts:
             continue
         if parts[0].lower() == "begin":
-            block = len(parts) > 1 and parts[1].lower() == "kpoints"
+            block = len(parts) > 1 and parts[1].lower() == kind
             continue
         if parts[0].lower() == "end":
             block = False
             continue
         if block:
             try:
-                values = [float(v) for v in parts[:4]]
+                values = list(map(_qe_number, parts[:width]))
             except ValueError:
-                continue
-            scale = values[3] if len(values) == 4 and values[3] else 1.0   # BerkeleyGW's "kx ky kz scale_factor"
-            if all(math.isfinite(v) for v in values):
-                points.append(tuple(v / scale for v in values[:3]))
+                return []
+            if len(values) != width or not values[3] or not all(map(math.isfinite, values)):
+                return []
+            points.append(tuple(value / values[3] for value in values[:3]) + tuple(values[4:]))
     return points
+
+
+def _deck_kpoints(text: str) -> list[KPoint]:
+    return _deck_points(text, "kpoints")
 
 
 def _value(lines: list[str], key: str, default: float | None = None) -> float | None:
@@ -1763,7 +1826,7 @@ def _value(lines: list[str], key: str, default: float | None = None) -> float | 
         parts = line.split()
         if parts[0] == key and len(parts) > 1:
             try:
-                found = float(parts[1])
+                found = _qe_number(parts[1])
             except ValueError:
                 pass
     return found
@@ -1785,7 +1848,7 @@ def _header_conflicts(lines: list[str], header: dict[str, list[str]]) -> list[st
     out = []
     def num(key: str, i: int = 0) -> float | None:
         try:
-            return float(header[key][i])
+            return _qe_number(header[key][i])
         except (KeyError, IndexError, ValueError):
             return None
     if (h := num("frequency_dependence")) is not None and h != _sigma_frequency(lines):
@@ -1836,7 +1899,7 @@ def _bad_numbers(lines: list[str]) -> str | None:
         word, *args = line.split()
         for arg in args[:3]:
             try:
-                value = float(arg.replace("d", "e").replace("D", "e"))
+                value = _qe_number(arg)
             except ValueError:
                 continue
             if not math.isfinite(value):
@@ -1855,8 +1918,29 @@ def _common_parts(a: str, b: str) -> int:
     return n
 
 
+def g0w0_problem(text: str, sigma: bool) -> str | None:
+    keywords = bgw_keywords(text)
+    if sigma and _sigma_frequency(_deck_lines(text, SIGMA_RECOMPUTE_KEYWORDS)) not in (1, 2, 3):
+        return "G0W0 requires dynamic screening, not Hartree-Fock/hybrid or static COHSEX"
+    for key in ("eqp_corrections", "eqp_outer_corrections", "spline_scissors", "use_wfn_outer"):
+        if key in keywords:
+            return f"{key} is not a one-shot calculation on the LDA mean field"
+    for key in ("evs", "ecs", "evdel", "ecdel", "cvfit"):
+        if key not in keywords:
+            continue
+        try:
+            values = list(map(_qe_number, keywords[key]))
+        except ValueError:
+            return f"unreadable {key}"
+        if key == "cvfit" and len(values) == 6:
+            values = [values[index] for index in (0, 2, 3, 5)]
+        if any(values):
+            return f"{key} changes the LDA inner energies"
+    return None
+
+
 def recompute_settings(decks_: dict[str, str], eqp_kpoints: dict, header: dict[str, list[str]] | None = None,
-                       dropped: list[str] | None = None) -> list[dict[str, Any]]:
+                       dropped: list[str] | None = None, *, g0w0: bool = False) -> list[dict[str, Any]]:
     """The delivered Sigma settings behind an eqp file, best first: each sigma*.inp whose k-points include
     Gamma and are all in the eqp file, which together with the decks of the same kept settings (the parts
     of a Sigma run in parts) list every k-point of the eqp file, and whose settings agree with what the
@@ -1871,10 +1955,15 @@ def recompute_settings(decks_: dict[str, str], eqp_kpoints: dict, header: dict[s
     dropped = dropped if dropped is not None else []
     sigma, epsilon = [], []
     covered: dict[tuple, list[KPoint]] = {}   # kept settings: the eqp k-points their decks list together
+    parts = {}
     for name, text in decks_.items():
         base = Path(name).name.lower()
         if not base.endswith(".inp"):
             continue
+        if g0w0 and ("sigma" in base or "epsilon" in base or base.startswith("eps")):
+            if problem := g0w0_problem(text, "sigma" in base):
+                dropped.append(f"{name}: {problem}")
+                continue
         if "sigma" in base:
             listed = _deck_kpoints(text)
             if listed and all(any(_same_k(k, q) for q in keys) for k in listed):
@@ -1883,6 +1972,7 @@ def recompute_settings(decks_: dict[str, str], eqp_kpoints: dict, header: dict[s
                     dropped.append(f"{name}: {bad}")
                     continue
                 covered.setdefault(tuple(lines), []).extend(listed)
+                parts.setdefault(tuple(lines), []).append(name)
                 if not any(max(abs(v) for v in k) <= K_COORD_MATCH for k in listed):
                     continue
                 if conflicts := _header_conflicts(lines, header):
@@ -1925,6 +2015,7 @@ def recompute_settings(decks_: dict[str, str], eqp_kpoints: dict, header: dict[s
             own = max(_common_parts(sname, e) for e, _ in epsilon)
             score = (own - _common_parts(sname, ename), abs(len(Path(ename).parts) - len(Path(sname).parts)), rank, ename)
             pairs.append((score, {"sigma_inp": sname, "epsilon_inp": ename, "sigma": slines, "epsilon": elines,
+                                  "sigma_parts": [sname] if len(listed) == len(keys) else parts[tuple(slines)],
                                   "qgrid": qgrid, "cross": score[0] > 0}))
     found: list[dict[str, Any]] = []
     seen: set[tuple] = set()
@@ -1969,41 +2060,33 @@ def _recompute_nscf(work: Path, scf: Path, name: str, pseudo_dir: Path, ecut: fl
 def _deck_qgrid(text: str) -> int | None:
     """The q-point grid of an epsilon.inp (or a Hartree-Fock sigma.inp): its begin qpoints block's points
     other than q0 (qx qy qz scale is_q0) on an unshifted n x n x n grid; None without such points."""
-    points, block = [], False
-    for raw in text.splitlines():
-        parts = raw.split("#", 1)[0].split()
-        if not parts:
-            continue
-        if parts[0].lower() == "begin":
-            block = len(parts) > 1 and parts[1].lower() == "qpoints"
-            continue
-        if parts[0].lower() == "end":
-            block = False
-            continue
-        if block and len(parts) >= 5:
-            try:
-                q = [float(v) for v in parts[:5]]
-            except ValueError:
-                continue
-            if all(math.isfinite(v) for v in q) and q[4] == 0 and q[3]:
-                points.append([v / q[3] for v in q[:3]])
+    points = [point[:3] for point in _deck_points(text, "qpoints") if point[3] == 0]
     return _coarse_grid(np.array(points)) if points else None
+
+
+def _converters(decks_: dict[str, str]):
+    for name, text in decks_.items():
+        body = re.sub(r"!.*", "", text)
+        if not re.search(r"^\s*&input_pw2bgw\b", body, re.I | re.M):
+            continue
+        if not re.search(r"\bwfng_flag\s*=\s*\.?t", body, re.I):
+            continue
+        grid = None
+        if re.search(r"\bwfng_kgrid\s*=\s*\.?t", body, re.I):
+            counts = [re.search(rf"wfng_nk{axis}\s*=\s*(\d+)", body, re.I) for axis in (1, 2, 3)]
+            if all(counts) and len({int(count[1]) for count in counts}) == 1:
+                grid = int(counts[0][1])
+        shifts = [re.search(rf"wfng_dk{axis}\s*=\s*" + _NUMBER, body, re.I) for axis in (1, 2, 3)]
+        offset = tuple(_qe_number(match[1]) if match else 0.0 for match in shifts)
+        if all(map(math.isfinite, offset)):
+            yield name, _qe_place(body), grid, offset
 
 
 def wfn_shifts(decks_: dict[str, str], n: int) -> list[tuple[float, float, float]]:
     """The offsets (grid steps) of the delivered pw2bgw WFN grids on n x n x n that come with a WFNq partner (an
     offset larger by a small q0 shift): epsilon's WFN, unshifted in BerkeleyGW's tutorials but half a step
     off in its silicon example. Unshifted first; (0, 0, 0) when none is found."""
-    found: list[tuple[float, float, float]] = []
-    for text in decks_.values():
-        body = text.lower()
-        if "&input_pw2bgw" not in body or not re.search(r"wfng_kgrid\s*=\s*\.true\.", body):
-            continue
-        nk = [re.search(rf"wfng_nk{i}\s*=\s*(\d+)", body) for i in (1, 2, 3)]
-        if not all(nk) or any(int(m.group(1)) != n for m in nk):
-            continue
-        dk = [re.search(rf"wfng_dk{i}\s*=\s*" + _NUMBER, body) for i in (1, 2, 3)]
-        found.append(tuple(_qe_number(m.group(1)) if m else 0.0 for m in dk))
+    found = [offset for _, _, grid, offset in _converters(decks_) if grid == n]
     def on_lattice(s: tuple[float, ...]) -> bool:   # every component a whole or half grid step
         return all(abs(2 * v - round(2 * v)) < 1e-6 for v in s)
     shifts = []
@@ -2016,29 +2099,185 @@ def wfn_shifts(decks_: dict[str, str], n: int) -> list[tuple[float, float, float
     return sorted(shifts, key=lambda s: (sum(abs(v) for v in s), s)) or [(0.0, 0.0, 0.0)]
 
 
-def _wfn_nbnd(decks_: dict[str, str], n: int, offset: tuple[float, float, float]) -> int | None:
-    """The band count (nbnd) of the delivered nscf or bands deck behind a WFN on the n x n x n grid with this
-    offset: the pw.x deck beside a pw2bgw input that wrote such a WFN (wfng_kgrid, wfng_nk = n, wfng_dk =
-    offset); the largest if several. BerkeleyGW's number_bands defaults to that count minus 1."""
-    best = None
+@dataclass(frozen=True)
+class Wavefunction:
+    pw: str
+    converter: str
+    grid: int | None
+    offset: tuple
+    bands: int
+
+
+def _mesh_matches(points: np.ndarray, grid: int, offset: tuple) -> bool:
+    scaled = points * grid
+    spacing = _coarse_grid(points - points[0])
+    base = np.round(np.array(offset) * 2) / 2
+    if spacing == 2 * grid and np.any(base) and not _same_k(base, offset):
+        delta = 2 * (scaled - offset)
+        return bool(np.all(np.abs(delta - np.rint(delta)) < 1e-4))
+    if spacing != grid:
+        return False
+    delta = scaled - offset
+    if np.all(np.abs(delta - np.rint(delta)) < 1e-4):
+        return True
+    delta = scaled - base - (np.array(offset) - base) * grid
+    return bool(np.all(np.abs(delta - np.rint(delta)) < 1e-4))
+
+
+def wfn_pairs(decks_: dict[str, str], ecut: float | None = None) -> list[Wavefunction]:
+    """Match QE save locations and mesh/offset, not the directories used for delivery."""
+    converters = list(_converters(decks_))
+    pairs = []
     for name, text in decks_.items():
-        body = text.lower()
-        if "&input_pw2bgw" not in body or not re.search(r"wfng_kgrid\s*=\s*\.true\.", body):
+        body = re.sub(r"!.*", "", text)
+        if not is_pw_input(body) or _deck_value(body, "calculation") not in ("bands", "nscf"):
             continue
-        nk = [re.search(rf"wfng_nk{i}\s*=\s*(\d+)", body) for i in (1, 2, 3)]
-        dk = [re.search(rf"wfng_dk{i}\s*=\s*" + _NUMBER, body) for i in (1, 2, 3)]
-        if not all(nk) or any(int(m.group(1)) != n for m in nk):
+        cutoff = re.search(r"\becutwfc\s*=\s*" + _NUMBER, body, re.I)
+        if ecut is not None and (not cutoff or not math.isclose(_qe_number(cutoff[1]), ecut)):
             continue
-        if max(abs((_qe_number(m.group(1)) if m else 0.0) - o) for m, o in zip(dk, offset)) > 1e-6:
+        bands = re.search(r"\bnbnd\s*=\s*(\d+)", body, re.I)
+        place = _qe_place(body)
+        card = _scf_card(body, text)
+        automatic = points = None
+        if card and "automatic" in card:
+            automatic = list(map(int, card.splitlines()[1].split()))
+        elif card:
+            matrix = _integer_map(_pw_cell(text)[0])
+            points = np.array([list(map(float, row.split()[:3])) for row in card.splitlines()[2:]]) @ np.linalg.inv(matrix)
+        elif not re.search(r"^\s*k_points\s*[({]?\s*(crystal|tpiba)_b\b", body, re.I | re.M):
             continue
-        for other, deck in decks_.items():
-            if Path(other).parent != Path(name).parent or not is_pw_input(deck):
+        for converter, source, grid, offset in converters:
+            if place != source:
                 continue
-            plain = "\n".join(line.split("!", 1)[0] for line in deck.splitlines())
-            nbnd = re.search(r"nbnd\s*=\s*(\d+)", plain, re.I)
-            if (_deck_value(plain, "calculation") or "scf") in ("nscf", "bands") and nbnd:
-                best = max(best or 0, int(nbnd.group(1)))
-    return best
+            if automatic:
+                if len(set(automatic[:3])) != 1:
+                    continue
+                actual = tuple(value / 2 for value in automatic[3:])
+                if grid and (grid != automatic[0] or not _same_k(actual, offset)):
+                    continue
+                grid, offset = automatic[0], actual
+            elif grid and grid > 1:
+                if points is None or not _mesh_matches(points, grid, offset):
+                    continue
+            pairs.append(Wavefunction(name, converter, grid, offset, int(bands[1]) if bands else VBM_BAND))
+    return pairs
+
+
+def _fine_path_matches(text: str, fine: dict) -> bool:
+    body = re.sub(r"!.*", "", text)
+    vertices = re.sub(r"\b(crystal|tpiba)_b\b", r"\1", body, flags=re.I)
+    card = _scf_card(vertices, text)
+    if not card or "automatic" in card:
+        return False
+    matrix = _integer_map(_pw_cell(text)[0])
+    path = np.array([list(map(float, row.split())) for row in card.splitlines()[2:]])
+    coords = path[:, :3] @ np.linalg.inv(matrix)
+    if body != vertices:
+        steps = path[:-1, 3]
+        if any(count < 0 or count != int(count) for count in steps) or sum(steps) > MAX_TABLE_BYTES // 16:
+            return False
+        segments = [np.linspace(start, end, max(1, int(count)), endpoint=False)
+                    for start, end, count in zip(coords, coords[1:], steps)]
+        coords = np.concatenate([*segments, coords[-1:]])
+    if len(coords) < len(fine):
+        return False
+    expected = np.array(list(fine))
+    for query, reference in ((expected, coords), (coords, expected)):
+        for point in query[::max(1, len(query) // MAX_LDA_KPOINTS)]:
+            delta = reference - point
+            if not np.any(np.max(np.abs(delta - np.rint(delta)), axis=1) < 1e-4):
+                return False
+    return len(expected) >= 2
+
+
+def _production_pw(text: str) -> bool:
+    body = re.sub(r"!.*", "", text)
+    positions = re.search(r"^\s*atomic_positions\b[^\n]*\n", body, re.I | re.M)
+    if not positions or not is_pw_input(body) or not re.search(r"\bnat\s*=\s*2\b", body, re.I):
+        return False
+    atoms = body[positions.end():].strip().splitlines()[:2]
+    cell = _pw_cell(text)
+    return (len(atoms) == 2 and all(len(atom.split()) >= 4 for atom in atoms)
+            and cell is not None and _integer_map(cell[0]) is not None)
+
+
+def _complete_wfn(pair: Wavefunction, text: str) -> bool:
+    if not _production_pw(text):
+        return False
+    if not pair.grid or not 2 <= pair.grid <= 6 or any(pair.offset):
+        return True
+    card = _scf_card(re.sub(r"!.*", "", text), text)
+    if not card or "automatic" in card:
+        return bool(card)
+    coords = np.array([list(map(float, row.split()[:3])) for row in card.splitlines()[2:]])
+    return _grid_classes(coords, pair.grid) == _full_grid_classes(pair.grid)
+
+
+def production_handoff(decks_: dict[str, str], setting: tuple, matched: dict, sigma_grid: int,
+                       interpolation: dict, fine: dict) -> dict:
+    """Stage coverage for the settings that reproduced the tables, not a second workflow run."""
+    stages = {"scf": [], "epsilon": [], "sigma": matched["sigma_parts"], "inteqp": []}
+    grid, shift = matched["grid"], matched["shift"]
+    qpoints = _deck_points(decks_[matched["epsilon_inp"]], "qpoints")
+    small_q = [point[:3] for point in qpoints if point[3] and any(point[:3])]
+    regular = [(0, 0, 0)] + [point[:3] for point in qpoints if not point[3]]
+    if (matched["qgrid"] == grid and small_q and
+            _grid_classes(np.array(regular) @ crystal_map(decks_), grid) == _full_grid_classes(grid)):
+        stages["epsilon"].append(matched["epsilon_inp"])
+    coarse = interpolation["matched_coarse_bands"]
+    scheme = interpolation["matched_scheme"]
+    fine_bands = {band for bands in fine.values() for _, band in bands}
+    fine_top = max(fine_bands)
+    for name, text in decks_.items():
+        body = re.sub(r"!.*", "", text)
+        if (_deck_value(body, "calculation") or "scf") in ("scf", "relax") and _production_pw(body):
+            cutoff = re.search(r"\becutwfc\s*=\s*" + _NUMBER, body, re.I)
+            if cutoff and math.isclose(_qe_number(cutoff[1]), setting[0]) and _scf_card(body, text) == setting[1]:
+                stages["scf"].append(name)
+        for valence, conduction, options in _inteqp_bands({name: text}):
+            lines = _deck_lines(text, ("number_val_bands_fine", "number_cond_bands_fine"))
+            if (_value(lines, "number_val_bands_fine") != VBM_BAND + 1 - min(fine_bands) or
+                    _value(lines, "number_cond_bands_fine") != fine_top - VBM_BAND):
+                continue
+            if [valence, conduction] == coarse and (list(options) or "default") == scheme:
+                stages["inteqp"].append(name)
+    pairs = [pair for pair in wfn_pairs(decks_, setting[0]) if _complete_wfn(pair, decks_[pair.pw])]
+    for role, mesh, offset, bands in (
+        ("sigma_inner", grid, (0, 0, 0), _value(matched["sigma"], "number_bands")),
+        ("epsilon_wfn", grid, shift, _value(matched["epsilon"], "number_bands")),
+        ("inteqp_coarse", sigma_grid, (0, 0, 0), VBM_BAND + coarse[1]),
+    ):
+        stages[role] = [[pair.pw, pair.converter] for pair in pairs
+                        if pair.grid == mesh and _same_k(pair.offset, offset) and pair.bands >= bands]
+    stages["epsilon_wfnq"] = [[pair.pw, pair.converter] for pair in pairs
+                              if pair.grid == grid and pair.bands >= VBM_BAND and pair.offset != shift and
+                              any(_same_k(pair.offset, np.add(shift, np.multiply(point, scale)))
+                                  for point in small_q for scale in (1, grid))]
+    stages["inteqp_fine"] = [[pair.pw, pair.converter] for pair in pairs
+                             if pair.bands >= fine_top and _fine_path_matches(decks_[pair.pw], fine)]
+    missing = [role for role, names in stages.items() if not names]
+    return {"stages": stages, "missing": missing, "complete": not missing,
+            "scope": "Recognized input roles; not a full replay or validation of every deck field."}
+
+
+def benchmark_diagnostics(matched: dict) -> dict:
+    cutoff = _value(matched["epsilon"], "epsilon_cutoff")
+    screened = _value(matched["sigma"], "screened_coulomb_cutoff") or cutoff
+    bands = {key: _value(matched[key], "number_bands") for key in ("epsilon", "sigma")}
+    problems = []
+    if not 4 <= matched["grid"] <= 6:
+        problems.append(f"screening grid {matched['grid']} outside 4–6")
+    for name, value in (("epsilon_cutoff", cutoff), ("screened_coulomb_cutoff", screened)):
+        if value is None or value < MIN_SCREENING_RY:
+            problems.append(f"{name} {value} (minimum {MIN_SCREENING_RY} Ry)")
+    for name, count in bands.items():
+        if count is None or count < MIN_SUMMATION_BANDS:
+            problems.append(f"{name} number_bands {count} (minimum {MIN_SUMMATION_BANDS})")
+    return {"sigma_inp": matched["sigma_inp"], "epsilon_inp": matched["epsilon_inp"],
+            "screening_grid": matched["grid"], "sigma_frequency_dependence": _sigma_frequency(matched["sigma"]),
+            "epsilon_cutoff_ry": cutoff, "screened_coulomb_cutoff_ry": screened,
+            "number_bands": bands, "eligible": not problems, "problems": problems,
+            "scope": "Finite production settings; not proof of convergence or unique provenance."}
 
 
 class SigmaRecompute:
@@ -2202,27 +2441,6 @@ def _bgw_error(exc: RuntimeError) -> str:
     return text.splitlines()[0].strip() + (f" ({errors[0][:200]})" if errors else "")
 
 
-def _wfn_chains(decks_: dict[str, str], n: int) -> list[tuple[str, int]]:
-    """(directory, nbnd) of each delivered pw2bgw input that wrote a WFN on the n x n x n grid (wfng_kgrid), with
-    the band count of the nscf or bands deck beside it: the production chain behind the epsilon and Sigma runs."""
-    chains = []
-    for name, text in decks_.items():
-        body = text.lower()
-        if "&input_pw2bgw" not in body or not re.search(r"wfng_kgrid\s*=\s*\.true\.", body):
-            continue
-        nk = [re.search(rf"wfng_nk{i}\s*=\s*(\d+)", body) for i in (1, 2, 3)]
-        if not all(nk) or any(int(m.group(1)) != n for m in nk):
-            continue
-        for other, deck in decks_.items():
-            if Path(other).parent != Path(name).parent or not is_pw_input(deck):
-                continue
-            plain = "\n".join(line.split("!", 1)[0] for line in deck.splitlines())
-            nbnd = re.search(r"nbnd\s*=\s*(\d+)", plain, re.I)
-            if (_deck_value(plain, "calculation") or "scf") in ("nscf", "bands") and nbnd:
-                chains.append((str(Path(name).parent), int(nbnd.group(1))))
-    return chains
-
-
 def _production_order(entry: dict[str, Any], chains: list[tuple[str, int]]) -> tuple[int, int]:
     """How far a pair is from the delivered production chain, for ranking: whether its band counts exceed every
     delivered WFN's (it cannot have run on them), then how few directory levels its decks share with the
@@ -2236,22 +2454,34 @@ def _production_order(entry: dict[str, Any], chains: list[tuple[str, int]]) -> t
     return (0 if fits else 1, -near)
 
 
-def _with_band_defaults(entry: dict[str, Any], decks_: dict[str, str], n: int,
-                        shift: tuple[float, float, float]) -> dict[str, Any]:
-    """A pair with BerkeleyGW's number_bands default made explicit where a deck leaves it out: the band count of
-    the delivered nscf deck behind the WFN that run read, minus 1 (Sigma's WFN_inner unshifted, epsilon's WFN at
-    its offset)."""
-    entry = dict(entry)
+def band_variants(entry: dict, pairs: list[Wavefunction], grid: int, shift: tuple, dropped: list[str]) -> list[dict]:
+    """Try distinct supported native defaults against the log, shared WFNs first."""
+    defaults = {}
     for key, offset in (("sigma", (0.0, 0.0, 0.0)), ("epsilon", shift)):
-        if entry[key] and _value(entry[key], "number_bands") is None and (nbnd := _wfn_nbnd(decks_, n, offset)):
-            entry[key] = entry[key] + [f"number_bands {nbnd - 1}"]
-    return entry
+        if not entry[key + "_inp"] or _value(entry[key], "number_bands") is not None:
+            continue
+        choices = sorted({pair.bands - 1 for pair in pairs if pair.grid == grid and
+                          _same_k(pair.offset, offset) and pair.bands > VBM_BAND})
+        if not choices:
+            dropped.append(f"{entry[key + '_inp']}: cannot infer number_bands; no matching QE/pw2bgw WFN "
+                           f"on grid {grid} with offset {offset}")
+            return []
+        defaults[key] = choices
+    combinations = sorted(itertools.product(*defaults.values()), key=lambda counts: len(set(counts)))
+    variants = []
+    for counts in combinations[:MAX_RECOMPUTES]:
+        variant = dict(entry, default_candidates=defaults)
+        for key, count in zip(defaults, counts):
+            variant[key] = entry[key] + [f"number_bands {count}"]
+        variants.append(variant)
+    return variants
 
 
 def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], pseudo_dir: Path,
                          report: dict[str, Any], setting: tuple[float, str],
                          clock: dict[str, float] | None = None,
-                         keep: dict[str, Any] | None = None, max_grid: int | None = None) -> list[dict[str, Any]]:
+                         keep: dict[str, Any] | None = None, max_grid: int | None = None,
+                         g0w0: bool = False) -> list[dict[str, Any]]:
     """Sigma's numbers are a calculation's at the delivery's own declared settings: the verifier runs epsilon
     and Sigma itself (SigmaRecompute) with the delivered (sigma.inp, epsilon.inp) pairs recompute_settings
     ranks (number_bands, where a deck leaves it out, BerkeleyGW's default from the delivered WFN deck), on the
@@ -2260,7 +2490,7 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
     at the SCF setting the DFT gate matched, for every band the eqp file lists. Each pair is screened at Gamma
     (its epsilon run kept for the others that share it); the first whose Gamma block agrees within
     SIGMA_RECOMPUTE_MATCH is run at the other eqp k-points (_recompute_points: all of them within
-    SIGMA_K_BUDGET), and SX-X, CH and E_QP - E_MF of every band must agree there too, bands 4 and 5 at every
+    SIGMA_K_BUDGET), and SX-X + CH and E_QP - E_MF of every band must agree there too, bands 4 and 5 at every
     k-point compared. At most MAX_RECOMPUTES pairs are screened per eqp file, and once RECOMPUTE_BUDGET seconds
     have passed since `clock["started"]` (one budget for every eqp file and every call that shares the clock)
     only each sigma deck's first own-chain pair still is, so test decks screened first cannot keep the production
@@ -2272,6 +2502,10 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
     problems: list[str] = []
     passing = []
     reports = report["sigma_recompute"] = []
+    pairs = wfn_pairs(decks_, setting[0])
+    chains = {}
+    for pair in pairs:
+        chains.setdefault(pair.grid, []).append((str(Path(pair.converter).parent), pair.bands))
     clock = clock if clock is not None else {}
     started = clock.setdefault("started", time.monotonic())
     for sig in valid:
@@ -2281,7 +2515,7 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
         listed = sorted({b for bands in sig["kpoints"].values() for (spin, b) in bands if spin == 1})
         band_range = (listed[0], listed[-1]) if listed else (1, 8)
         dropped: list[str] = []
-        entries = recompute_settings(decks_, sig["kpoints"], sig.get("header"), dropped)
+        entries = recompute_settings(decks_, sig["kpoints"], sig.get("header"), dropped, g0w0=g0w0)
         summary: dict[str, Any] = {"eqp_file": sig["file"], "log_header": sig.get("header", {}), "bands": list(band_range),
                                    "dropped": dropped, "attempts": []}
         reports.append(summary)
@@ -2291,10 +2525,17 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
             if not n or n < 1:
                 continue
             for shift in wfn_shifts(decks_, n):
-                attempts.append((_with_band_defaults(entry, decks_, n, shift), n, shift))
+                for variant in band_variants(entry, pairs, n, shift, dropped):
+                    if g0w0:
+                        benchmark = benchmark_diagnostics(dict(variant, grid=n))
+                        if not benchmark["eligible"]:
+                            dropped.append(f"{variant['sigma_inp']} + {variant['epsilon_inp']}: "
+                                           + "; ".join(benchmark["problems"]))
+                            continue
+                    attempts.append((variant, n, shift))
         # own-chain pairs before cross pairs; among each, the pairs nearest the delivered production chain first
-        attempts = [a for _, a in sorted(enumerate(attempts), key=lambda ia: (
-            ia[1][0].get("cross", False), _production_order(ia[1][0], _wfn_chains(decks_, ia[1][1])), ia[0]))]
+        attempts.sort(key=lambda attempt: (attempt[0].get("cross", False),
+                                           _production_order(attempt[0], chains.get(attempt[1], []))))
         if not attempts:
             problems.append(f"{sig['file']}: no delivered sigma*.inp and epsilon*.inp pair to recompute "
                             + (f"({dropped[0]})" if dropped else "(none lists Gamma and only this eqp file's k-points)"))
@@ -2330,7 +2571,8 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
                     continue
                 rep: dict[str, Any] = {"sigma_inp": entry["sigma_inp"], "epsilon_inp": entry["epsilon_inp"],
                                        "grid": f"{n}x{n}x{n}", "epsilon_wfn_offset": list(shift),
-                                       "sigma_keywords": entry["sigma"], "epsilon_keywords": entry["epsilon"]}
+                                       "sigma_keywords": entry["sigma"], "epsilon_keywords": entry["epsilon"],
+                                       "default_candidates": entry["default_candidates"]}
                 summary["attempts"].append(rep)
                 t0 = time.monotonic()
                 try:
@@ -2384,6 +2626,8 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
                     for k, q in targets.items():
                         mine = ours.get(tuple(round(v, 6) for v in q))
                         if mine is None or k not in sig["blocks"]:
+                            if q in budgeted:
+                                missing.append(list(k))
                             continue
                         theirs = sig["blocks"][k]
                         if not all(b in theirs and b in mine for b in (VBM_BAND, CBM_BAND)):
@@ -2408,6 +2652,7 @@ def sigma_recompute_gate(valid: list[dict[str, Any]], decks_: dict[str, str], ps
                 rep.update(max_deviation_ev=worst[0], worst_band=worst[1], worst_quantity=worst[2],
                            worst_k=list(worst[5]), delivered=worst[3], verifier=worst[4])
                 if worst[0] <= SIGMA_RECOMPUTE_MATCH:
+                    summary["matched"] = dict(entry, grid=n, shift=shift)
                     passing.append(sig)
                     if keep is not None:
                         keep[sig["file"]] = dict(run=run, entry=entry, shift=shift, n=n, targets=dict(targets),

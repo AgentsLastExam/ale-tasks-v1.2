@@ -185,6 +185,18 @@ first = rows[rows[:, 1] == bands[0]]
 k = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(first[:, 2:5], axis=0), axis=1))])
 vbm_mf = rows[rows[:, 1] == 4, 5].max()
 vbm_qp = rows[rows[:, 1] == 4, 6].max()
+valence = rows[rows[:, 1] == 4]
+conduction = rows[rows[:, 1] == 5]
+summary = ["Finite benchmark estimates on the delivered path; Cartesian coordinates in bohr^-1."]
+gaps = []
+for method, column in (("LDA", 5), ("G0W0", 6)):
+    maximum = valence[valence[:, column].argmax()]
+    minimum = conduction[conduction[:, column].argmin()]
+    gaps.append(minimum[column] - maximum[column])
+    summary.append(f"{method}: {gaps[-1]:.6f} eV; VBM {maximum[2:5]}, CBM {minimum[2:5]}")
+summary.append(f"Gap opening: {gaps[1] - gaps[0]:.6f} eV.")
+summary.append("A single production run does not establish convergence in basis, screening or sampling.")
+(out / "inputs" / "results.txt").write_text("\n".join(summary) + "\n")
 fig, ax = plt.subplots(figsize=(6, 5))
 for b in bands:
     sel = rows[rows[:, 1] == b]
@@ -195,7 +207,7 @@ ax.set_xticks(ticks); ax.set_xticklabels(["L", r"$\Gamma$", "X", "W", "K", r"$\G
 for t in ticks:
     ax.axvline(t, color="gray", lw=0.5)
 ax.axhline(0, color="gray", lw=0.5, ls=":")
-ax.set_xlim(k[0], k[-1]); ax.set_ylabel("E - VBM (eV)"); ax.legend()
+ax.set_xlim(k[0], k[-1]); ax.set_ylabel("E - method's VBM (eV)"); ax.legend()
 ax.set_title("Bulk Si: LDA and G0W0 band structure")
 fig.tight_layout(); fig.savefig(out / "bandstructure_inteqp.png", dpi=150); plt.close(fig)
 PY
