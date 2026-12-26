@@ -35,9 +35,14 @@ Software:
   `/usr/share/doc/starfish-0.3.4/`.
 
 Analysis requirements:
-- Use the full 16-component MHD4 codewords with 1-bit error correction.
-- The provided scale factors are intensity divisors for their round/channel tiles.
-- Use starfish for image analysis and Cellpose for DAPI nuclear segmentation.
+- Derive transcript calls from the supplied fluorescence images and nuclear
+  boundaries from the supplied DAPI image. Starfish and Cellpose are optional;
+  equivalent image-derived results earn the same credit regardless of library.
+- Use the provided scale factors as intensity divisors for their round/channel
+  tiles and the full 16-component MHD4 codewords with 1-bit error correction.
+- Analyze the entire field, including all four edges. Apply the same detection
+  and selection rules to real genes and Blank controls; report every retained
+  call using its codebook target name. Do not thin the inventory or remove controls.
 - Assign each decoded transcript to the nucleus whose mask contains its nearest
   integer pixel. Round x and y independently, with exact half-pixel ties going
   to the even integer (for example, 2.5 becomes 2 and 3.5 becomes 4). Use zero-based
@@ -52,8 +57,12 @@ Outputs must go into `/media/user/data/agenthle/life_sciences/merfish_image_deco
 - `decoded_transcripts.csv` with columns `gene, x, y, is_exact, total_magnitude`, one row
   per decoded transcript. `is_exact` is true when the spot matched its codeword with no bit
   error and false when it needed the 1-bit correction (written True/False or 1/0);
-  `total_magnitude` is the spot's intensity magnitude.
+  `total_magnitude` is a finite, nonnegative measure of the spot's fluorescence
+  from the scaled intensities before normalizing the spot trace to unit length.
+  Summed or mean spot intensities and a common change of units are acceptable;
+  the values must preserve meaningful differences in brightness.
 - `segmentation.tiff` - 2048x2048 `uint16` labeled mask (background=0).
+  Labels need not be consecutive; include each positive label exactly once in the matrix.
 - `cell_by_gene.csv` - leading `cell_id` column (the legacy field name for a
   nucleus label) followed by the 130 real genes in codebook order; integer counts.
 - `quality_metrics.json` - scalar keys whose numbers agree with the delivered files:
@@ -69,8 +78,9 @@ The historical `cell` names in these files and metrics refer to nuclei and
 nuclear transcript counts, not inferred whole-cell boundaries.
 
 All coordinates (`x`, `y`) in `decoded_transcripts.csv` must be zero-based pixel
-coordinates within the 2048x2048 FOV so they line up with the segmentation
-mask.
+coordinates within the 2048x2048 FOV (`0 <= x, y < 2048` before rounding).
+Unknown targets and out-of-frame coordinates invalidate file consistency and
+are excluded from measured summaries. An in-frame call that rounds outside is valid.
 Reference-based decoding comparisons (per-gene correlation, real-transcript
 count and spatial concordance) use only the inclusive interior region
 `39 <= x <= 2007` and `39 <= y <= 2007`, in the original zero-based pixel coordinates.
@@ -80,8 +90,15 @@ outputs, nuclear assignments, the count matrix, blank rate and reported
 quality metrics; do not crop the mask or translate coordinates.
 Total-count plausibility compares decoded real-gene transcripts with the
 reference real-gene total in that same region, excluding Blank controls from both counts.
-Per-gene correlation, blank rate and spatial concordance earn credit only when your decoded
-real-gene transcripts in that region number at least a tenth of the reference's.
+Decoding credit requires at least a tenth of the reference real-gene count in
+that region. Above this floor, credit grows with one-to-one matched coverage
+across the interior and depends on precision, not just relative abundance.
+Perimeter coverage is assessed separately for omissions, not spot accuracy.
+Blank-rate credit requires a measurable control yield (at least 0.1% of calls);
+report the observed rate even if it falls below this floor. Error flags and
+brightness are assessed on matched calls separately from matrix and summary
+consistency. Nuclear assignment credit also considers excessive labeling
+beyond DAPI nuclear boundaries.
 `total_decoded_transcripts` still reports all decoded rows, including blanks.
 
 Complete the task fully autonomously; no user will intervene.

@@ -9,6 +9,7 @@ reference is a verifier error: it raises and no reward is written.
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from orbit_verify import write
 from score_merfish import read_segmentation, real_gene_list, score
@@ -18,9 +19,13 @@ FILES = ["decoded_transcripts.csv", "segmentation.tiff", "cell_by_gene.csv", "qu
 
 codebook = json.loads(Path("assets/codebook.json").read_text(encoding="utf-8"))
 real_genes = real_gene_list(codebook)
+blank_genes = [entry['target'] for entry in codebook['mappings'] if entry['target'].startswith('Blank-')]
 reference = pd.read_csv("assets/benchmark_results.csv")
 reference_mask = read_segmentation(Path("assets/reference_nuclei_mask.tiff").read_bytes())
-if len(real_genes) != 130 or len(reference) != 43738 or int(reference_mask.max()) != 28:
+if (len(real_genes) != 130 or len(blank_genes) != 10 or len(reference) != 43738
+        or int(reference_mask.max()) != 28
+        or not np.isfinite(reference[['area', 'total_magnitude']]).all().all()
+        or not (reference['area'] > 0).all()):
     raise RuntimeError("unusable reference data in assets/")
 
 missing = [name for name in FILES if not (OUTPUT / name).is_file()]
@@ -35,6 +40,7 @@ else:
         quality_metrics_json_bytes=payload["quality_metrics.json"],
         reference=reference,
         real_genes=real_genes,
+        blank_genes=blank_genes,
         reference_mask=reference_mask,
     )
     if result.hard_failed:
