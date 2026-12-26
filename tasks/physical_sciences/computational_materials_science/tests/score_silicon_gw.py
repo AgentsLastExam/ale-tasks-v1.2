@@ -1,4 +1,4 @@
-"""Score the silicon GW deliverables: v1.1's continuous score behind evidence gates.
+"""Score the silicon GW benchmark: verified physics and a reproducible handoff.
 
 v1.1 (tasks/physical_sciences/_shared/materials_science/_common.py, `_score_silicon_gw`) scored
 only numbers in bandstructure.dat and eqp.dat: DFT gap 0.25, GW gap 0.35, band-edge positions
@@ -6,11 +6,10 @@ only numbers in bandstructure.dat and eqp.dat: DFT gap 0.25, GW gap 0.35, band-e
 rows with textbook gaps, a real LDA run with a literature scissor in place of epsilon and
 sigma, and an honest run shifted into the window all scored 1.0. The instruction now asks for
 inteqp's own tables, unchanged, and the Sigma files behind them; the gates are in
-silicon_gates.py (shared with silicon_bse_absorption), each tolerance stated there.
+silicon_gates.py, each tolerance stated there.
 
-Every part needs bandstructure.dat (inteqp's table, at least seven numeric columns, band in
-column 2), eqp.dat (BerkeleyGW's eqp format) and bandstructure_inteqp.png (decodes, not a
-single colour); v1.1 zeroed the whole score when any of them was missing or unreadable.
+Every part needs bandstructure.dat and eqp.dat. A missing, unreadable or uniform PNG costs
+at most 0.01 of earned GW credit; no figure can establish the physics.
 
 - The DFT components (DFT gap 0.25 and the mean-field band edges 0.10) count when the DFT gate
   passes: the table is a path through Gamma and X and its mean-field bands are the LDA bands of
@@ -18,16 +17,16 @@ single colour); v1.1 zeroed the whole score when any of them was missing or unre
   within 0.03 eV of the verifier's at one of the agent's own SCF settings, so they cannot be moved together
   with the QP energies).
 - The GW components (GW gap 0.35, the quasiparticle band edges 0.10, gap opening 0.10 and eqp
-  plausibility 0.10) count when the DFT gate and the Sigma gate pass: Sigma's eqp file and sigma_hp log are a real Sigma run
+  plausibility 0.05) count when the DFT gate and the Sigma gate pass: Sigma's eqp file and sigma_hp log agree
   (identities, bare exchange X and Vxc at Gamma, X for one of the coarse grids 4x4x4 to 6x6x6
-  the instruction allows), inteqp's tables carry its correction at Gamma, Sigma's k-points are a
+  the instruction allows), inteqp's tables carry Sigma's correction at Gamma, Sigma's k-points are a
   coarse grid inteqp can interpolate from (silicon_gates.sigma_grid_gate: an unshifted grid of at
   least 2x2x2 with every symmetry-inequivalent point listed; a Gamma-only Sigma keeps only the DFT
-  part, with that reason), and bandstructure.dat's corrections at every k-point are the
+  part, with that reason), and bandstructure.dat's band 4/5 corrections at sampled k-points are the
   verifier's own inteqp interpolation of the eqp file (silicon_gates.qp_interpolation_gate:
   off-Gamma edits that move the GW gap by -0.15 and -0.20 eV with genuine Sigma files keep only
   the DFT part); and the verifier's own epsilon and Sigma, run with the delivered epsilon.inp and
-  sigma.inp settings, reproduce SX-X, CH and the QP corrections at every eqp k-point within
+  sigma.inp settings for dynamic G0W0, reproduce SX-X + CH and the QP corrections at every eqp k-point within
   0.03 eV (silicon_gates.sigma_recompute_gate: correlation made up or edited after a real run
   keeps only the DFT part), on a coarse grid no denser than the instruction's 6x6x6 (max_grid: a
   7x7x7 run, whose X at Gamma passes as 6x6x6, keeps only the DFT part); output/silicon/inputs/ holds a Sigma input and a pw.x input; eqp.dat is the
@@ -39,7 +38,9 @@ single colour); v1.1 zeroed the whole score when any of them was missing or unre
   Every recompute run stops at silicon_gates.RECOMPUTE_BOUND, the 150 minutes the instruction states
   for the verifier's epsilon and Sigma runs on 4 CPUs; a run cut off there fails the Sigma gate.
 
-Score after the gates, v1.1's components and weights with two changes:
+For GW credit the reproducing pair must meet the finite 10 Ry / 32 band lower bounds in both
+stages. The remaining 0.05 of v1.1's plausibility weight is for a complete production handoff.
+The numerical accuracy windows are unchanged from the imported task:
 - GW gap full credit 1.00-1.40 eV (v1.1: 1.00-1.30, shoulder 0.25 kept). BerkeleyGW's
   documented static remainder (exact_static_ch 1) gives 1.28-1.34 eV for honest runs at these
   settings (1.327 eV at 25 Ry, 1.314 at 35 Ry; v1.1 runs 1.279-1.338) against 1.16-1.21 without
@@ -73,6 +74,7 @@ from silicon_gates import (
     RECOMPUTE_BUDGET,
     Fail,
     band_metrics,
+    benchmark_diagnostics,
     check_png,
     decks as read_decks,
     dft_gate,
@@ -82,6 +84,7 @@ from silicon_gates import (
     load_gamma_reference,
     parse_band_table,
     parse_eqp,
+    production_handoff,
     qp_interpolation_gate,
     read_required,
     scf_settings,
@@ -94,9 +97,11 @@ from silicon_gates import (
 
 BAND_FILE, EQP_FILE, PNG_FILE = "bandstructure.dat", "eqp.dat", "bandstructure_inteqp.png"
 WEIGHTS = {"dft_gap": 0.25, "dft_band_edges": 0.10,
-           "gw_gap": 0.35, "gw_band_edges": 0.10, "gap_opening": 0.10, "eqp_plausibility": 0.10}
+           "gw_gap": 0.35, "gw_band_edges": 0.10, "gap_opening": 0.10, "eqp_plausibility": 0.05,
+           "production_handoff": 0.05}
 DFT_PARTS = ("dft_gap", "dft_band_edges")
-GW_PARTS = ("gw_gap", "gw_band_edges", "gap_opening", "eqp_plausibility")
+GW_PARTS = ("gw_gap", "gw_band_edges", "gap_opening", "eqp_plausibility", "production_handoff")
+PLOT_DEDUCTION = 0.01
 GW_GAP_WINDOW = (1.00, 1.40)
 # The instruction's "approximately 5x5x5 (4x4x4 to 6x6x6)": X at Gamma must be a Sigma run's on one
 # of these coarse grids (a 3x3x3 run differs from 4x4x4 by 0.15-0.33 eV in bands 2-4).
@@ -113,17 +118,22 @@ def eqp_plausibility(eqp_kpoints: dict) -> float:
 
 def score(output: Path, verifier_assets: Path) -> tuple[float, dict[str, Any]]:
     """Reward and report for the deliverables in `output` (output/silicon)."""
-    report: dict[str, Any] = {"failures": [], "dft_gate": {}, "sigma_gate": {}}
+    report: dict[str, Any] = {"failures": [], "dft_gate": {}, "sigma_gate": {},
+                              "benchmark": None, "production_handoff": None}
     values = dict.fromkeys(WEIGHTS, 0.0)
     try:
-        rows = parse_band_table(read_required(output, BAND_FILE), BAND_FILE)
+        rows = parse_band_table(read_required(output, BAND_FILE), BAND_FILE, report)
+        metrics = report["metrics"] = band_metrics(rows)
         inteqp_eqp = parse_eqp(read_required(output, EQP_FILE), EQP_FILE)
-        check_png(output, PNG_FILE)
     except Fail as exc:
         report["failures"].append(f"deliverables: {exc}")
         return _finish(values, report, dft=False, gw=False)
 
-    metrics = report["metrics"] = band_metrics(rows)
+    try:
+        report["plot"] = dict(check_png(output, PNG_FILE), valid_format=True)
+    except Fail as exc:
+        report["plot"] = {"valid_format": False, "problem": str(exc)}
+
     dft = gw = False
     try:
         setting = dft_gate(rows, metrics, verifier_assets, report["dft_gate"], scf_settings(read_decks(output / "inputs")))
@@ -149,7 +159,15 @@ def score(output: Path, verifier_assets: Path) -> tuple[float, dict[str, Any]]:
                     gridded = sigma_grid_gate(passing, decks, sub)
                     qp_interpolation_gate(gridded, rows, decks, verifier_assets, sub, setting)
                     sigma_recompute_gate(gridded, decks, verifier_assets, sub, setting, clock,
-                                         max_grid=max(COARSE_GRIDS))
+                                         max_grid=max(COARSE_GRIDS), g0w0=True)
+                    matched = sub["sigma_recompute"][0]["matched"]
+                    report["benchmark"] = benchmark_diagnostics(matched)
+                    handoff = report["production_handoff"] = production_handoff(
+                        decks, setting, matched, sig["report"]["sigma_grid"]["n"], sub["qp_interpolation"], inteqp_eqp)
+                    handoff["consistent_fine_tables"] = not (
+                        report["sigma_gate"]["inteqp_eqp"]["extra_eqp_rows"] or report["inconsistent_table_rows"])
+                    handoff["complete"] = handoff["complete"] and handoff["consistent_fine_tables"]
+                    values["production_handoff"] = float(handoff["complete"])
                     report["sigma_gate"]["eqp_file"] = sig["file"]
                     gw = True
                     break
@@ -166,7 +184,7 @@ def score(output: Path, verifier_assets: Path) -> tuple[float, dict[str, Any]]:
     values["dft_band_edges"] = topology_score(metrics, ("dft",))
     values["gw_band_edges"] = topology_score(metrics, ("gw",))
     values["gw_gap"] = interval_score(metrics["gw_gap_ev"], *GW_GAP_WINDOW, 0.25)
-    values["gap_opening"] = interval_score(metrics["gw_gap_ev"] - metrics["dft_gap_ev"], 0.35, 1.00, 0.35)
+    values["gap_opening"] = interval_score(metrics["gap_opening_ev"], 0.35, 1.00, 0.35)
     values["eqp_plausibility"] = eqp_plausibility(inteqp_eqp)
     return _finish(values, report, dft=dft, gw=gw)
 
@@ -178,5 +196,10 @@ def _finish(values: dict[str, float], report: dict[str, Any], *, dft: bool, gw: 
         name: {"value": round(max(0.0, min(1.0, values[name])), 6), "weight": WEIGHTS[name], "counted": counted[name]}
         for name in WEIGHTS
     }
-    reward = sum(WEIGHTS[name] * max(0.0, min(1.0, values[name])) for name in WEIGHTS if counted[name])
-    return round(max(0.0, min(1.0, reward)), 6), report
+    earned = {name: WEIGHTS[name] * max(0.0, min(1.0, values[name])) if counted[name] else 0.0 for name in WEIGHTS}
+    report["physics_score_before_orbit_rounding"] = round(sum(earned.values()) - earned["production_handoff"], 6)
+    deduction = 0.0 if report.get("plot", {}).get("valid_format") else min(
+        PLOT_DEDUCTION, sum(earned[name] for name in GW_PARTS))
+    report["plot_format_deduction"] = round(deduction, 6)
+    report["score_before_orbit_rounding"] = round(sum(earned.values()) - deduction, 6)
+    return report["score_before_orbit_rounding"], report

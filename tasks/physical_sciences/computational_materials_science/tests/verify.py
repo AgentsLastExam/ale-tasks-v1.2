@@ -1,5 +1,4 @@
-"""Score the collected silicon GW deliverables with score_silicon_gw.py (evidence gates, then
-v1.1's score).
+"""Score the collected silicon GW deliverables with score_silicon_gw.py.
 
 This separate verifier runs in a new Sandbox of the Task's image, which provides the QE pw.x it
 runs for its own LDA bands, and sees only the declared artifacts and assets/verifier: the
