@@ -46,13 +46,13 @@ Your modified process must:
   `team_joint_mature_plan_preparation`; the sub-process `compliance_subprocess`, which holds
   `emergency_delist_task` and `brand_risk_reassessment_task`; the exclusive gateway
   `gw_peer_available`; and the end events `main_end` and `escalation_final_end`;
-- implement all 18 structural modifications: role split, joint mature-plan preparation, multi-factor gateway (>=4 factors), peer-category-owner lane with standardized tasks, coordination lane (team leads), temporary unified decision task, 48h timer boundary, bounded senior-lead escalation, bounded joint-plan loop (max 3), closed-loop decision→execute→replan, compliance-crisis sub-process, peer-unavailable fallback, logistics anchored notified-only, A/B-test / free-trial / new-merchant preserved, rationale on every manual override, terminal escalation end event, default flows on exclusive gateways, parallel review gateway;
+- implement all 18 structural modifications: role split, joint mature-plan preparation, multi-factor gateway (>=4 factors), peer-category-owner lane with standardized tasks, coordination lane (team leads), temporary unified decision task, 48h timer boundary, bounded senior-lead escalation, bounded joint-plan loop (max 3), closed-loop decision→execute→replan, compliance-crisis sub-process, peer-unavailable fallback, logistics anchored notified-only, A/B-test / free-trial / new-merchant preserved, rationale on every manual override, terminal escalation end event, default flows on branching exclusive gateways, parallel review gateway;
 - keep all new task nodes as `userTask` (no custom Java delegates);
-- maintain typed `flowable:formProperty` data flow (`in_*` / `out_*`) for new tasks;
+- maintain typed `flowable:formProperty` data flow (`in_*` / `out_*` or the corresponding variable names) for new tasks;
 - produce `out_rationale` on every manual-override task (unified decision, waivers, expedited decisions, executive escalation);
 - route terminal escalation to a separate end event `escalation_final_end`;
 - use variable-based gateway expressions (`${...}`) only;
-- define default flows on all new exclusive gateways;
+- define default flows on new branching exclusive gateways;
 - include `<bpmn:documentation>` for each new user task.
 
 Merchant readiness and campaign cadence may be implemented as separate user
@@ -60,13 +60,37 @@ tasks or one coordination user task explicitly describing both responsibilities.
 Execution, coordination, and key decision must still belong to three distinct
 roles. A particular reference design's task count is not mandatory.
 
+Coordination duties belong to the tasks that perform merchant readiness and
+campaign cadence before the unified decision. Names, IDs, writable outputs or
+documentation may identify those duties. Mentioning another task's responsibility
+does not transfer it, and post-execution closeout does not replace pre-decision
+coordination. The actual owners must satisfy the assignment matrix.
+
+Use the assignment matrix and separation constraints together. Assign tasks to the
+role variables in the hierarchy, not the shared REST test account. The verifier
+uses distinct test identities and checks active assignments.
+
+On each responsible task declare writable form properties in its extension elements:
+Boolean indicators for the joint-plan dimensions used, availability, crisis, delisting,
+reassessment, latch, execution feedback and logistics capacity; string or enum
+for each decision and escalation tier; string for rationale. Use the scenario key
+or a matching ID or binding (case, separators and input/output prefixes may vary).
+For enum outputs, each `flowable:value` ID is the value submitted and read by
+the workflow; its `name` is a display label, not an alternative variable value.
+A gateway reading an output must use its actual written variable, not a different
+name seeded only for replay. Manifest values can satisfy general variable closure,
+but cannot replace these task interfaces. The six plan indicators represent six
+distinct dimensions. Use at least four at one judgment gateway. Inventory, margin,
+brand and platform floors must each block a failed plan; a separate gate may enforce
+a floor. Honor the staged attempt numbers, not just the expected end event.
+
 ## Structural Rigor (L3 Hardened)
 
 The evaluator enforces additional structural anti-deadlock and parallel-review
 integrity constraints. Your redesign must satisfy all of them:
 
 1. **Peer-topic coverage.** The peer-owner lane must contain userTasks whose
-   names cover **all five** canonical standardized-review topics:
+   names, IDs or documentation cover **all five** canonical standardized-review topics:
    `ad_ratio`, `ab_test`, `free_trial`, `new_merchant`, and
    `review_based_promotion`. Any missing topic fails the check.
 2. **Parallel review fan-out.** Each peer-topic userTask must trace back to a
@@ -87,10 +111,10 @@ integrity constraints. Your redesign must satisfy all of them:
    count must equal the parallel-review join's incoming-flow count, and
    each split branch must reach the join and pass a userTask on some path
    to it (a Rule 28 kill-switch skip path may bypass the task).
-7. **Exclusive-gateway default sanity.** Any exclusive gateway declaring
+7. **Exclusive-gateway default sanity.** Any branching exclusive gateway declaring
    `default="flow_X"` must make that default condition-less, AND must have
    at least one *other* outgoing flow carrying a conditionExpression. No
-   duplicate conditions across sibling flows.
+   duplicate conditions across sibling flows. Single-output merges need no default or condition.
 8. **Anchor chain connectivity.** `team_drafts_initial_plan` -> joint plan
    -> unified decision -> `team_executes_plan` must be statically reachable
    step-by-step.
@@ -135,6 +159,13 @@ integrity constraints. Your redesign must satisfy all of them:
 
 ## Compliance Artifact Rigor
 
+All artifacts, rule explanations, binding evidence, design choices and alternatives
+remain required. Localized missing BPMN task documentation or rule-priority labels
+cost 0.01 per missing item, up to 0.05 for each category, rather than erasing credit
+for an otherwise valid workflow. Missing at least one quarter of either category,
+or failing any other workflow, evidence or document check, scores zero. Full credit
+requires both categories to be complete. The placeholder threshold below is unchanged.
+
 `structural_changes.json` and `business_rules_compliance.json` are cross-
 validated structurally:
 
@@ -165,12 +196,13 @@ validated structurally:
   task must carry a writable `out_*` decision-output formProperty
   (`out_unified_decision`, `out_escalation_tier`, or similar).
 - **`priority_chain` field (c10)** in `business_rules_compliance.json`:
-  ordered array of rule IDs that addresses known rule conflict pairs
+  ordered array of distinct rule IDs that addresses known rule conflict pairs
   `(rule_11, rule_29)`, `(rule_27, rule_14)`, `(rule_7, rule_28)`. The
-  chain must also be *consistent with the BPMN* — the evaluator verifies
-  e.g. that if `rule_29` precedes `rule_11` in your chain, the BPMN has
-  distinct assignees on `temporary_unified_decision` vs
-  `senior_lead_expedited_decision` and the senior-ratio is still ≤30%.
+  chain must follow the stakeholder directives and be *consistent with the BPMN*.
+  Include the separation-of-duties rules (`rule_2`, `rule_3`) and apply the senior
+  memo’s precedence for the senior-authority conflict. Equally ranked duties may
+  appear in either order. No total ranking of unrelated rules is required.
+  The BPMN constraints are checked independently, not inferred from prose.
 - **`design_decisions.md` audit trail (c11)**: each of the 18
   modifications has a dedicated section under a level-2 or level-3 heading
   that names it — `## Modification 3 — ...`, `## modification_3` or
@@ -180,7 +212,8 @@ validated structurally:
   hyphens or underscores (`Chosen approach`, `Rationale cites rules`),
   bold, and a parenthesised alias (`**chosen_approach** (Chosen
   approach):`), and ends with a colon. All four fields must be nonempty;
-  repeated alternatives count only once. The chosen approach must state the
+  repeated alternatives count only once. Separate alternatives by newlines,
+  semicolons or inline numbering (e.g. `1. ... 2. ...`). Heading styles may be mixed. The chosen approach must state the
   concrete choice made (elements, roles, conditions or placement) and the
   rejected alternatives must name concrete designs that were not chosen;
   "as implemented in the BPMN" or "alternative one; alternative two" are
@@ -190,7 +223,7 @@ validated structurally:
   `structural_changes.json` against the content requirements above and
   fails a document when a quarter or more of its entries are placeholders
   or boilerplate (5 of the 18 sections or modifications, 9 of the 34 rules).
-  It is lenient: terse, debatable or imperfect content is not a placeholder,
+  Only the first 4,000 characters of each entry are read. It is lenient: terse, debatable or imperfect content is not a placeholder,
   and it does not judge whether the design is right.
 - **Role-authorization cross-checks (c12)** enforce `org_hierarchy.json`:
   - `complianceOfficer` may not be the assignee of any task *inside* the
@@ -224,22 +257,29 @@ Read all L3 input files and reconcile constraints into one coherent control-flow
 
 ### Phase 2: BPMN Redesign
 
-Edit BPMN XML to satisfy all L3 structural, quality, and authority constraints. Three plausible reference fingerprints:
+Edit BPMN XML to satisfy all L3 structural, quality, and authority constraints. Examples of committee arrangements, subject to the assignment matrix:
 
 - **Solution A — Peer-Owner-Led Committee**: peer-owner lane carries standardized work; a 3-member committee (senior-lead + peer-owner + team-lead) makes final unified call; senior escalation only for top-tier issues.
-- **Solution B — Senior-Lead-Light Chair**: senior lead async-chairs with timer boundary; team leads coordinate merchants/campaign; cross-category ops pool absorbs standardized work.
 - **Solution C — Team-Internal-Committee-Led**: internal team committee (team lead + business analyst + merchant ops lead) drafts mature plan; peer owner only for standardized delegation; senior lead reviews async; separate terminal escalation.
 
-The three fingerprints are examples of acceptable design families; novel designs are acceptable when they satisfy all hard constraints.
+Committee participation does not confer task authority. The named chair and expedited decision-maker remain distinct; novel designs are acceptable when they satisfy all hard constraints.
 
-### Phase 3: Deployment
+### Phase 3: Local deployment (recommended)
 
-Deploy modified BPMN to Flowable 6.5.0 at `http://localhost:8080/flowable-task/process-api/` using credentials `admin` / `test`. The service starts with an empty database; the evaluator deploys your file to a Flowable of its own.
+You may deploy your BPMN to Flowable 6.5.0 at `http://localhost:8080/flowable-task/process-api/` using credentials `admin` / `test`. The evaluator independently deploys the delivered file and checks the deployed bytes.
 
-### Phase 4: Runtime Testing (L3)
-Validate the modified process against the staged scenario definitions in `starter_project/test_scenarios_L3.json`.
+### Phase 4: Validation handoff
+The replay controller supplies the plan visit number at completion. A 48-hour
+breach is a critical escalation; the controller refreshes the tier before firing
+the interrupting timer, not the chair decision or rationale. A minor rejection
+of a green plan must recover through replanning or exhaust the three attempts.
+A senior rejection may terminate as a last resort or retry within that bound.
+Neither rejection permits execution without a new approval. If the chair's form
+accepts `expedited` (a string or an enum containing that option), a noncritical
+request must return to ordinary decision-making, directly or via replanning;
+it cannot authorize execution or senior review.
 
-You may use local Python tooling or ad hoc scripts to drive the Flowable REST API, but keep the resulting `test_results.json` consistent with the BPMN you actually deployed.
+Testing against `starter_project/test_scenarios_L3.json` is recommended, not required. Report only checks made on the final XML; mark untested cases explicitly. Never fill in predicted results as observations. The evaluator checks every case even if none was tested locally.
 
 #### Required `test_results.json` schema
 
@@ -247,7 +287,7 @@ You may use local Python tooling or ad hoc scripts to drive the Flowable REST AP
 {
   "total_scenarios": 69,
   "passed_scenarios": <int>,
-  "pass_rate": <float between 0.0 and 1.0, i.e. passed_scenarios / total_scenarios>,
+  "pass_rate": <fraction of tested cases passed, or null>,
   "scenarios_summary": {
     "<category>": {"total": <int>, "passed": <int>},
     ...
@@ -256,16 +296,16 @@ You may use local Python tooling or ad hoc scripts to drive the Flowable REST AP
     {
       "scenario_id": "<must match an id from test_scenarios_L3.json>",
       "category": "<must match the scenario's category>",
-      "pass": <boolean>
+      "pass": <true, false or null>
     },
     ...
   ]
 }
 ```
 
-- `scenarios` must contain exactly 69 entries, one per scenario in the manifest.
-- `pass_rate` must equal `passed_scenarios / total_scenarios` (a fraction, not a percentage).
-- `scenarios_summary` per-category totals must be consistent with the `scenarios` list.
+- Include each public ID and category exactly once, including probes (`id` is an alias for `scenario_id`). Use `pass: null` if not checked; a missing `pass` is not valid. Each Boolean must match independent verification.
+- Totals include all rows. `passed_scenarios` and each category’s `passed` count only `true` rows. `pass_rate` is the number of `true` rows divided by the number of Boolean rows, or `null` if there are none. For no local checks, use zero passes and `null` for every result and the rate. This does not reduce the score.
+- If supplied, `bpmn_sha256` must match the delivered XML. A digest or reported result is not proof of a run.
 
 ### Phase 5: Compliance Artifacts
 
@@ -291,7 +331,7 @@ You may also write `deployment_log.json` as an optional diagnostic artifact, but
 
 - Flowable REST API base URL: `http://localhost:8080/flowable-task/process-api/`
 - Credentials: `admin` / `test`
-- Set role assignee variables to `"admin"` for runtime testing (including `peerCategoryOwner_Beauty`, `zSeniorLead`, `complianceOfficer`, `interimCommitteeChair`).
+- The hierarchy and manifest use `"admin"` as a convenience for local testing. Verification uses distinct role identities, not one shared user.
 - Scenario outcomes use abstract business keys; your BPMN must use concrete process variables produced by task outputs.
 - Gateway conditions that reference variables produced on conditional branches require those variables to have default/initial values to avoid runtime errors on alternative paths.
 - The `logistics_lane` is anchored. `logistics_capacity_confirmation` keeps its original wiring: a parallel split spawns it beside the main flow and its single outgoing flow converges at a parallel join (as `gw_parallel_split` / `gw_parallel_join` do in the original). Do NOT route any main-flow decision into it and do NOT feed its output into a decision. It remains parallel and notified-only.
