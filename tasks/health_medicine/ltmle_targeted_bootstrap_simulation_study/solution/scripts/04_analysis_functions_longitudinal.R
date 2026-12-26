@@ -74,15 +74,15 @@ write_study_report <- function(raw, summary, diagnostics, path) {
   interp <- c(interp,sprintf('Scenario %s (n = %d):',sc,info$n[i]),
    sprintf('  Bias: %s, that is %s to %s empirical SDs. A mean over %d replications has a Monte Carlo SE of about Emp SE / sqrt(R), %s to %s here.',
     listing(f4(b)),sprintf('%.2f',min(b/es)),sprintf('%.2f',max(b/es)),R,f4(min(es)/sqrt(R)),f4(max(es)/sqrt(R))),
-   sprintf('  Variance calibration: SE ratios %s. A ratio below 1 means the reported SE understates the between-replication variability (anti-conservative intervals), above 1 that it overstates it (conservative).',listing(sprintf('%.3f',ratio))),
+   sprintf('  Variance calibration: SE ratios %s. Below 1 the mean SE understates the between-replication SD; above 1 it overstates it. This comparison alone does not establish interval coverage.',listing(sprintf('%.3f',ratio))),
    sprintf('  Coverage: %s, against nominal 0.95. With R = %d the coverage Monte Carlo SE evaluated at nominal 95%% coverage is %s, so these coverages lie %s such SEs from 0.95; at the observed coverages the Monte Carlo SE is %s to %s.',
     listing(f3(cov)),R,f4(nominal),paste(sprintf('%.1f',(cov-.95)/nominal),collapse=', '),f4(min(sqrt(cov*(1-cov)/R))),f4(max(sqrt(cov*(1-cov)/R)))),
-   sprintf('  Interval width: %s. Widths follow the estimated SEs; a narrower interval is only an improvement when its coverage holds.',listing(f4(w))),
+   sprintf('  Interval width: %s. Wald widths follow the estimated SEs; quantile widths use the empirical tails. A narrower interval is only an improvement when its coverage holds.',listing(f4(w))),
    '')
  }
  if (nrow(info)>=2) {
   lo <- info$scenario[1]; hi <- info$scenario[nrow(info)]
-  interp <- c(interp,sprintf('Across sample sizes (n = %d to %d): the full-data bias goes from %s to %s while its empirical SE goes from %s to %s. A bias that does not shrink with n while the SE does is what misspecified working models produce: the targeted estimators are consistent when the outcome or the treatment model is correct, and with both misspecified the bias becomes a growing share of the error as n increases, so intervals centred on biased points cover less.',
+  interp <- c(interp,sprintf('Across sample sizes (n = %d to %d): the full-data bias goes from %s to %s while its empirical SE goes from %s to %s. With both working models misspecified, bias can persist as SEs shrink and impair coverage. These simulations alone do not identify the cause of bias or its large-sample limit.',
    info$n[1],info$n[nrow(info)],f4(get(lo,methods[2],'bias')),f4(get(hi,methods[2],'bias')),f4(get(lo,methods[2],'empirical_se')),f4(get(hi,methods[2],'empirical_se'))),'')
  }
  interp <- c(interp,'Monte Carlo precision:',
@@ -91,10 +91,10 @@ write_study_report <- function(raw, summary, diagnostics, path) {
  page(interp,'Interpretation')
 
  if (is.null(diagnostics) || !nrow(diagnostics)) dl <- 'The diagnostics file of this run is missing; rerun 05 to regenerate it.' else {
-  per <- aggregate(cbind(boundary,zero_weight,warning_count)~scenario,data=diagnostics,FUN=sum)
+  per <- aggregate(cbind(boundary,zero_weight,full_boundary,full_zero,warning_count)~scenario,data=diagnostics,FUN=sum)
   dl <- c(sprintf('Replications run: %d. None was dropped and no bootstrap draw was discarded or replaced; a non-finite fit aborts the run.',nrow(diagnostics)),
    sprintf('Targeting boundary steps (epsilon at the endpoint -80 or 80): %d, in %d replications. Zero-weight steps (epsilon = 0): %d. Both are counted over both arms, every time step, the full-data fit and all B bootstrap re-targetings.',sum(diagnostics$boundary),sum(diagnostics$boundary>0),sum(diagnostics$zero_weight)))
-  for (k in seq_len(nrow(per))) dl <- c(dl,sprintf('  %s: %d boundary steps, %d zero-weight steps, %d warnings.',per$scenario[k],per$boundary[k],per$zero_weight[k],per$warning_count[k]))
+  for (k in seq_len(nrow(per))) dl <- c(dl,sprintf('  %s: full data %d endpoint and %d zero-total-weight steps; bootstrap %d endpoint and %d zero-total-weight steps; %d warnings.',per$scenario[k],per$full_boundary[k],per$full_zero[k],per$boundary[k]-per$full_boundary[k],per$zero_weight[k]-per$full_zero[k],per$warning_count[k]))
   dl <- c(dl,sprintf('Largest absolute full-data mean weighted residual after targeting: %.3g (the contract requires below 1e-6).',max(diagnostics$max_full_residual)),
    sprintf('Numerical and model warnings captured: %d.',sum(diagnostics$warning_count)))
   wv <- as.character(diagnostics$warnings); wv <- wv[!is.na(wv) & nzchar(wv)]

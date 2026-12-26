@@ -4,7 +4,7 @@ The PDF is opened only by poppler running as the unprivileged rerun account (iso
 pdfinfo for the page count, pdftotext -layout for the text, pdftoppm for page images. The
 Judge gets the text in its prompt, every page as a PNG (so figures count), the study design,
 the verified public summary (recomputed from the verified raw_results.csv) and the coverage
-Monte Carlo facts v1.1's check gave it, and answers three questions:
+Monte Carlo facts and a plan-specific diagnostic reference, and answers five questions:
 
 - mc_precision: v1.1's criterion (report_check.py at 2e91edd), unchanged in substance: a
   substantive, scientifically consistent discussion of coverage Monte Carlo precision whose
@@ -12,15 +12,14 @@ Monte Carlo facts v1.1's check gave it, and answers three questions:
   contradictory claim. The instruction now states this rule.
 - topics: the report discusses what the contract lists (bias, variance calibration, coverage,
   interval width, model misspecification, Monte Carlo precision, numerical diagnostics) and
-  records the boundary / zero-weight counts and numerical warnings. Presence only: counts are
-  implementation-defined, so their values are not checked, and depth and style are not graded.
+  records the boundary / zero-weight counts and numerical warnings.
 - results: the report's results table (or list or labelled figure) covers all four methods in
   both scenarios, and its values agree with the verified summary at the precision printed. The
-  narrative is not graded here: v1.1's MC-precision rule is the only rule about prose.
+  other two points check material contradictions and the diagnostic record across the PDF.
 
 Each review is one Judge call; a point passes when most of three reviews pass it. The first two
 decide when they agree on every point, as the third could not change any majority. The report
-passes when all three points pass. A report that cannot be read (not a PDF, encrypted, more
+passes when all points pass. A report that cannot be read (not a PDF, encrypted, more
 than MAX_PAGES pages or MAX_TEXT characters, page images past the evidence limit) scores 0
 with the reason; an unhandled Judge failure is a verifier error.
 """
@@ -43,7 +42,13 @@ MAX_TEXT = 200_000
 IMAGE_BUDGET = 24 * 1024 * 1024  # all page images of one review; ALE allows 32 MiB per call
 IMAGE_FILE_LIMIT = 16 * 1024 * 1024  # one page image; ALE allows 20 MiB per file
 RESOLUTIONS = (100, 72, 50)
-POINTS = ("mc_precision", "topics", "results")
+POINTS = ("mc_precision", "topics", "results", "consistency", "diagnostics")
+
+LOWER_STEPS_BY_REPLICATION = {
+    6: 40, 7: 91, 16: 2, 18: 2, 21: 11, 22: 3, 23: 5, 25: 1, 28: 3, 30: 1,
+    39: 7, 43: 1, 44: 7, 47: 1, 55: 10, 60: 1, 63: 2, 64: 4, 65: 6, 68: 14,
+    74: 3, 75: 2, 90: 3, 96: 10,
+}
 
 PROMPT = """You review the PDF report of a longitudinal TMLE simulation study. The numerical
 pipeline that produced it has been verified separately: the study design and the verified
@@ -55,7 +60,7 @@ garbled).
 The study compares four methods (Standard LMTP Contrast (EIF), Full-Data Targeting Contrast
 (EIF), Targeted Bootstrap (Wald), Targeted Bootstrap (Quantile)) for E[Y(always treat)] -
 E[Y(never treat)] in two scenarios, with main-effects SL.glm working models fitted to a
-nonlinear data-generating process (deliberate misspecification). Answer three questions
+nonlinear data-generating process (deliberate misspecification). Answer five questions
 independently; each one is about the whole report.
 
 1. mc_precision. Assess only the scientific correctness of the report's coverage Monte Carlo
@@ -73,18 +78,19 @@ maximum is not. Ordinary rounding and percent/proportion notation are acceptable
 meaning, including negation, clearly rejected examples and explicit corrections. An
 unresolved contradictory claim about coverage Monte Carlo precision anywhere in the report
 fails even if correct formulas appear elsewhere. Missing discussion of Monte Carlo precision
-fails.
+fails. Check the inference as well as arithmetic: distinguish not establishing precise
+nominal coverage, or uncertainty for near-nominal cells, from declaring that even large
+observed departures cannot be resolved. Assess the cells and scope actually claimed;
+accept valid nominal-null and observed-coverage calculations. Do not require a test.
 
 2. topics. The report must discuss each of these: (a) bias; (b) variance calibration, that is
 estimated standard errors against the empirical (between-replication) SD, or their ratio;
 (c) coverage; (d) interval width; (e) model misspecification (the main-effects working models
 against the nonlinear data-generating process); (f) Monte Carlo precision; (g) numerical
 diagnostics, recording the number of targeting boundary (endpoint) solutions, the number of
-zero-weight steps, and the numerical warnings. For (g) a count of zero, or a statement that
-no such event or no warning occurred, is a record; the counts depend on what an implementation
-counts, so never check their values. Each topic needs at least one statement about this
-study's results or setup, not merely the word. Do not grade depth, correctness, style or
-layout. List the topics that are missing.
+zero-total-weight steps, and numerical warnings. Check presence here and accuracy below.
+Each topic needs at least one statement about this study's results or setup, not merely the
+word. Do not grade depth, style or layout. List the topics that are missing.
 
 3. results. The report must present the results of all four methods in both scenarios in a
 results table (or a list or labelled figure that gives the values per method and scenario).
@@ -92,13 +98,40 @@ The values that presentation gives for bias, empirical SE, estimated SE, SE rati
 and CI width must agree with the verified summary below at the precision printed (ordinary
 rounding, percent notation and a consistently stated sign convention are fine). Fail when such
 a value is wrong, when a method or scenario is missing, or when methods or scenarios are
-swapped. For values read off a figure, fail only a clear contradiction. Judge only that
-presentation of the results: do not grade the narrative (its interpretations, comparisons,
-rankings or ranges, or numbers it repeats in prose), and do not judge diagnostic counts, MCSEs
-or design settings here.
+swapped. For values read off a figure, fail only a clear contradiction.
+
+4. consistency. Compare the scientific claims throughout the report (including the conclusion,
+abstract, captions and prose) to the design and results below. Fail only a clear, unresolved
+material contradiction, such as reversing which setting shows greater bias relative to its
+Monte Carlo SE, changing the estimand, or attributing a source of misspecification to the
+wrong DGP equation. Distinguish absolute bias, bias relative to empirical SD and bias relative
+to Monte Carlo noise. The bias MCSE below treats the plan truth as fixed. Do not require
+these ratios, a causal explanation, a ranking, a significance test, particular words or
+depth. Accept defensible qualitative interpretations and explicit corrections. Do not count
+coverage precision or diagnostic errors here. To fail, quote the specific material claim in
+evidence and give the conflicting verified numbers or design fact and why it matters in reason.
+
+5. diagnostics. Extract the reported endpoint_steps and zero_total_steps over both scenarios,
+both arms and full-data plus bootstrap targeting. Use ONLY report evidence: sum disjoint
+counts if needed; accept clear pooled totals or disaggregation, and explicit absence as zero.
+Use -1 for missing, ambiguous or only partial totals; never fill gaps from the reference.
+A step is one arm/time update; do not double count shared draws across methods, equate
+affected draws or replications with steps, or equate zero individual weights with a step
+having zero total weight. Record whether numerical fit warnings are acknowledged. Counts
+of repeated messages, distinct warnings, fits and affected replications can legitimately
+differ; do not demand a particular warning count or verbatim warning. Do not confuse no
+failed fits or no targeting warnings with absence of nuisance warnings. Compare the report
+to the diagnostic reference below, including any breakdowns, frequencies and denominators
+it actually gives. Fail a material discrepancy, a missing record, or a claim of no events
+or no warnings inconsistent with this study. Do not require extra breakdowns or individual
+draws. Cite report evidence and explain any discrepancy with units and reference facts.
+
+Do not penalize an explicitly documented difference in warning handling that still
+records the underlying numerical condition. In that case set fit_warnings_recorded true.
 
 Return JSON with exactly these fields: mc_precision {passed, reason, evidence}, topics
-{passed, missing, reason}, results {passed, reason, evidence}; reason is a nonempty
+{passed, missing, reason}, results and consistency each {passed, reason, evidence}, diagnostics
+{passed, reason, evidence, endpoint_steps, zero_total_steps, fit_warnings_recorded}; reason is a nonempty
 explanation, evidence a quoted relevant passage or a description of what is missing, missing
 the list of missing topics (empty when none).
 
@@ -109,9 +142,21 @@ Report text, page by page:
 {text}
 """
 
+ASSESSMENT = {
+    "passed": {"type": "boolean"},
+    "reason": {"type": "string", "minLength": 1},
+    "evidence": {"type": "string", "minLength": 1},
+}
+DIAGNOSTICS = ASSESSMENT | {
+    "endpoint_steps": {"type": "integer", "minimum": -1},
+    "zero_total_steps": {"type": "integer", "minimum": -1},
+    "fit_warnings_recorded": {"type": "boolean"},
+}
 SCHEMA = {
     "type": "object",
     "properties": {
+        "consistency": {"type": "object", "properties": ASSESSMENT, "required": list(ASSESSMENT)},
+        "diagnostics": {"type": "object", "properties": DIAGNOSTICS, "required": list(DIAGNOSTICS)},
         "mc_precision": {
             "type": "object",
             "properties": {"passed": {"type": "boolean"}, "reason": {"type": "string", "minLength": 1},
@@ -135,26 +180,69 @@ SCHEMA = {
 }
 
 
+def diagnostic_reference(plan: list[dict]) -> dict:
+    """Pinned public plan; counts from 7c6944c3 step 59 and PDF, checked against e476ce35 step 122."""
+    breakdown = []
+    for row in plan:
+        steps = 2 * row["replications"] * row["tau"]
+        lower = LOWER_STEPS_BY_REPLICATION if row["n"] == 200 else {}
+        breakdown.append({
+            "n": row["n"], "full_steps": steps, "full_endpoint_steps": 0,
+            "bootstrap_draws": row["replications"] * row["bootstrap_B"],
+            "bootstrap_steps": steps * row["bootstrap_B"],
+            "bootstrap_lower_steps": sum(lower.values()), "bootstrap_upper_steps": 0,
+            "bootstrap_affected_replications": len(lower), "bootstrap_affected_draws": 95 if lower else 0,
+            "control_endpoint_steps": 9 if lower else 0, "target_endpoint_steps": 221 if lower else 0,
+            "full_zero_total_steps": 0, "bootstrap_zero_total_steps": 0,
+        })
+    return {
+        "both_arms": breakdown,
+        "endpoint_steps": sum(row["bootstrap_lower_steps"] for row in breakdown),
+        "zero_total_steps": 0, "fit_warnings_recorded": True,
+        "warning_type": "GLM fitted probabilities numerically 0 or 1 at n=200; not a failed draw.",
+    }
+
+
+def reconcile_diagnostics(record: dict, reference: dict) -> None:
+    record["reviewer_passed"] = record["passed"]
+    for field in ("endpoint_steps", "zero_total_steps", "fit_warnings_recorded"):
+        if record[field] != reference[field]:
+            record["passed"] = False
+            record["reason"] += f" Extracted {field}={record[field]}; expected {reference[field]}."
+
+
 def facts(plan: list[dict], summary: list[dict[str, str]]) -> dict:
-    """The design, the verified summary and v1.1's coverage Monte Carlo facts."""
+    """Scientific context and per-cell precision for the verified public plan."""
     by_scenario = {row["scenario"]: row for row in plan}
     precision = []
     for row in summary:
         replications = by_scenario[row["scenario"]]["replications"]
         coverage = float(row["coverage"])
+        bias_mcse = float(row["empirical_se"]) / math.sqrt(replications)
         precision.append({
             "scenario": row["scenario"], "method": row["method"], "replications": replications,
+            "n": by_scenario[row["scenario"]]["n"], "bias_mcse": round(bias_mcse, 6),
+            "bias_over_mcse": round(float(row["bias"]) / bias_mcse, 3) if bias_mcse else None,
             "coverage": coverage, "covering_replications": round(coverage * replications),
             "coverage_mcse": round(math.sqrt(coverage * (1 - coverage) / replications), 6),
             "maximum_mcse": round(0.5 / math.sqrt(replications), 6),
         })
     return {
+        "scientific_design": (
+            "The estimand is the fixed always-minus-never policy contrast under the DGP, "
+            "independent of nuisance working models. Treatment logits contain linear baseline "
+            "terms, L1*L2 and, after time 1, previous A; no quadratic baseline term. W1^2 "
+            "appears in the initial covariate and final outcome equations. The outcome logit "
+            "also includes nonlinear and interaction terms including A*W1^2. Bootstrap methods "
+            "share the full-data point and use the same paired re-targeted draws without refitting."
+        ),
+        "diagnostic_reference": diagnostic_reference(plan),
         "design": [{key: row[key] for key in ("scenario", "n", "tau", "treatment_effect", "positivity_violation",
                                                "replications", "bootstrap_B", "folds", "learners_outcome",
-                                               "learners_trt")} | {"tau_true": -0.15297} for row in plan],
+                                               "learners_trt", "tau_true")} for row in plan],
         "verified_summary": [{key: (value if key in ("method", "scenario") else float(value))
                               for key, value in row.items()} for row in summary],
-        "coverage_monte_carlo_precision": precision,
+        "monte_carlo_precision": precision,
     }
 
 
@@ -221,13 +309,15 @@ def review(pdf: bytes, plan: list[dict], summary: list[dict[str, str]], account,
     if failure:
         shutil.rmtree(work, ignore_errors=True)
         return {"passed": False, "reason": failure, "numbers": {}, "record": {}}
-    prompt = (PROMPT.replace("{facts}", json.dumps(facts(plan, summary), indent=1))
+    verified = facts(plan, summary)
+    prompt = (PROMPT.replace("{facts}", json.dumps(verified, indent=1))
               .replace("{text}", "\n".join(json.dumps(f"Page {index}:\n{page}", ensure_ascii=False)
                                            for index, page in enumerate(texts, start=1))))
     verdicts = []
     while len(verdicts) < 3:
         verdict = judge("llm", f"report review {len(verdicts) + 1}", prompt=prompt, output_schema=SCHEMA,
                         files=images)
+        reconcile_diagnostics(verdict["diagnostics"], verified["diagnostic_reference"])
         verdicts.append(verdict)
         if len(verdicts) == 2 and all(verdicts[0][point]["passed"] == verdicts[1][point]["passed"]
                                       for point in POINTS):
@@ -241,12 +331,13 @@ def review(pdf: bytes, plan: list[dict], summary: list[dict[str, str]], account,
             for point in failed)
         reason = f"the report review failed {', '.join(failed)} ({reasons})"
     else:
-        reason = "every check passed; the report review passed mc_precision, topics and results"
+        reason = "every check passed; the report review passed " + ", ".join(POINTS)
     shutil.rmtree(work, ignore_errors=True)
     return {
         "passed": not failed,
         "reason": reason,
         "numbers": {"judge_calls": len(verdicts), "report_pages": len(texts),
                     **{f"judge_{point}_passes": passes[point] for point in POINTS}},
-        "record": {"verdicts": verdicts, "passes": passes, "pages": len(texts), "images": len(images)},
+        "record": {"verdicts": verdicts, "passes": passes, "pages": len(texts), "images": len(images),
+                   "diagnostic_reference": verified["diagnostic_reference"]},
     }
