@@ -74,6 +74,5 @@ RUN chmod -R u=rwX,go=rX ${BASE} \
 
 # Smoke test as the agent with a scratch HOME: every tool prints its version, firtool reproduces
 # optimized.sv and the unoptimized emission, and Yosys proves one equal wire.
-COPY smoke_test.sh /tmp/smoke_test.sh
-RUN su user -s /bin/bash -c "HOME=/tmp/smoke-home bash /tmp/smoke_test.sh ${BASE}" \
-    && rm -rf /tmp/smoke_test.sh /tmp/smoke-home
+RUN --mount=type=bind,source=smoke_test.sh,target=/tmp/smoke_test.sh \
+    su user -s /bin/bash -c "bash /tmp/smoke_test.sh ${BASE}"

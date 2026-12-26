@@ -7,7 +7,10 @@ set -eu  # no pipefail: each check is a grep at the end of its pipe
 BASE=$1
 W=$BASE/input/workdir
 S=$BASE/software
-cd "$(mktemp -d)"
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+export HOME="$scratch" TMPDIR="$scratch"
+cd "$scratch"
 
 "$S/firtool" --version | grep -qx 'CIRCT firtool-1.138.0'
 for t in firtool circt-opt circt-translate circt-verilog circt-synth circt-test circt-reduce \
