@@ -12,8 +12,11 @@ base = sys.argv[1]
 bw = pyBigWig.open(f"{base}/input/wgEncodeBroadHistoneK562H3k27acStdSig.bigWig")
 xs, ys = [], []
 for a, b, v in bw.intervals("chr17", 7571650, 7590910):
+    if xs and xs[-1] < a:
+        xs += [xs[-1], a]; ys += [0, 0]
     xs += [max(a, 7571650), min(b, 7590910)]; ys += [v, v]
 plt.rcParams["svg.fonttype"] = "none"
+plt.rcParams["path.simplify"] = False
 fig, (lane, track) = plt.subplots(2, 1, figsize=(14, 4.5), sharex=True, gridspec_kw={"height_ratios": [1, 3]})
 lane.set_yticks([]); lane.set_ylabel("K562 SVs (VCF)")
 lane.text(0.01, 0.5, "no structural-variant records in this window", transform=lane.transAxes, va="center")
