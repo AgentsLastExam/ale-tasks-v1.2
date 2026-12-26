@@ -1,0 +1,35 @@
+Record the files inspected, rules applied and BIA reconciliation in UTF-8.
+The following compact notation is sufficient. Replace placeholders with your
+own choices and values. Use separate lines (or semicolons) for the figures.
+
+Sources: <names of the events, categories, mapping, policy and parameters files>
+EL: <how the event description was matched to the category definitions>
+BL: <policy rule numbers in priority order, separated by ->>
+GI rows: <signed sum of Income_Statement row numbers>
+2021: <signed gross income in CNY>
+2022: <signed gross income in CNY>
+2023: <signed gross income in CNY>
+positive_gi_sum_cny: <sum of the positive contributions>
+number_of_years: <denominator>
+average_annual_gi_cny: <sum divided by denominator>
+alpha_coefficient: <factor or percentage>
+or_regulatory_capital_cny: <average multiplied by alpha>
+
+Filenames may omit extensions. Listing files or columns alone does not
+explain an assignment rule. For EL you may use a column mapping such as
+Event_Description_CN -> Definition. For BL you may instead describe the
+priority of activity, department and the fallback code in one paragraph.
+
+GI rows identifies the statement lines included or subtracted, using their
+printed signs. Syntax: R<n> + R<m> - R<p> (use actual row numbers, as many
+terms as needed). This documents the reconciliation, not how you must work.
+Instead of that line you may show the eligible net components or the adjusted
+subtotal as signed CNY amounts for each year, e.g. FYyyyy: <terms> = <signed GI>.
+Use line-item names or a common legend so the calculation can be followed.
+
+Labelled calculations are also accepted, e.g. Positive GI sum = <amount>,
+Average = <sum> / <years> = <amount>, Capital = <alpha> x <average> = <amount>.
+Use yuan, not scaled units, and a minus sign for losses. The annual amounts
+must be signed even if JSON shows zero for a loss year. No specific software,
+per-event rationale or length is required. If adding prose, keep the numerical
+reconciliation identifiable using the labels above.
