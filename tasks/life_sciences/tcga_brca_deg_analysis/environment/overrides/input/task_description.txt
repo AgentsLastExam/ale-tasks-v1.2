@@ -40,32 +40,36 @@ What You Must Do
 3. Match expression matrix sample IDs (columns) with clinical annotation
    sample IDs ("sampleID" column) to obtain the intersection.
 
-4. Data QC: filter out low-expression genes (genes where >80% of samples
-   have expression value == 0).
+4. Data QC: filter out genes where >80% of matched comparison samples
+   have expression value == 0.
 
-5. For each remaining gene, perform a Welch's t-test (unequal variance)
-   comparing Tumor vs Normal expression values.
+5. Use two-sided Welch tests (unequal variance) comparing Tumor vs Normal.
+   Genes identical across all comparison samples have no defined test.
+   Count them after filtering even if omitted from the full results;
+   see output_requirements.txt for reporting conventions.
 
 6. Calculate log2 fold change for each gene as:
        log2FC = mean(tumor) - mean(normal)
    (The expression data is already on a log2 scale.)
 
-7. Apply Benjamini-Hochberg multiple testing correction to obtain
-   adjusted p-values (padj).
+7. Apply Benjamini-Hochberg correction across the defined tests, optionally
+   including reported neutral entries, to obtain adjusted p-values (padj).
 
 8. Filter significant DEGs using: |log2FC| > 1 AND padj < 0.05
 
-9. Generate a volcano plot showing -log10(padj) vs log2FC, highlighting
-   significant genes.
+9. Generate a volcano plot showing -log10(padj) or adjusted p on a
+   reversed log scale vs log2FC. Identify the adjusted quantity and
+   highlight significant genes.
 
-10. Generate a PCA plot of all matched samples, colored by group
-    (Tumor vs Normal).
+10. Show all matched comparison samples in a PCA plot colored by group.
+    Other matched sample types may be shown separately, never pooled.
 
 11. Benchmark your significant DEGs against truth_breast_degs.csv:
     - For each truth set gene, check if it appears in your significant
       DEGs AND whether the direction (up/down) matches.
     - Compute precision, recall, and F1 score, separately for up-regulated
-      and down-regulated genes, plus overall metrics.
+      and down-regulated genes, plus overall metrics. Identify one consistent
+      denominator and aggregation in the manifest (output_requirements.txt).
 
 12. Save all outputs to the output/ directory at the task root.
 

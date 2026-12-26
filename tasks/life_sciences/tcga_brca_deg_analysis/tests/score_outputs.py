@@ -1,67 +1,11 @@
-"""Scorer for the TCGA-BRCA differential expression deliverables: binary, every gate must pass.
+"""Binary verifier of seven TCGA-BRCA deliverables.
 
-Reference data, all from this verifier's assets/ (never the agent's input/):
-  input/expression_matrix.tsv.gz, input/clinical_matrix.tsv: copies of the staged inputs. The
-      matched groups (1,097 Primary Tumor, 114 Solid Tissue Normal), the 20,318 genes that pass
-      the >80%-zeros filter, and the 68 of those that are constant in every matched sample are
-      derived from them here.
-  gold/deg_results_all.csv, gold/deg_results_significant.csv: v1.1's reference tables (Welch t
-      and BH with scipy 1.15.3), equal to an independent re-derivation on every filtered gene
-      that is not constant (log2FC to 1e-13, t and p to 1e-11); 4,231 significant genes.
-  truth_breast_degs.csv: the 50-gene benchmark panel (25 up, 25 down).
-
-Gates, their tolerances and why:
-  files      the seven deliverables are regular files of at most 200 MB. A missing file, a link,
-             a FIFO or another special file fails (ALE's artifact copy also skips links).
-  plots      v1.1's PNG check, unchanged: signature, chunk CRCs, IHDR at least 400x300, at least
-             1,000 bytes of IDAT, IEND last, file over 10 KB. Then, once every other gate has
-             passed, the run's LLM Judge looks at both images (plot_judge.py: three calls, a plot
-             fails when two find it clearly not the requested chart; style is free).
-  all table  UTF-8 CSV (a byte-order mark is fine) with the seven columns, under v1.1's aliases;
-             genes match case-insensitively, a repeated gene counts once (its first row).
-             - coverage: at least 99% of the 20,318 filtered genes have a row (leaving out the 68
-               constant genes keeps 99.67%).
-             - Over the 20,250 filtered genes that are not constant, at least 99% each have
-               log2FC within 0.01 of gold; |t| within 0.01 + 1e-3*|t| of gold's |t| (either sign
-               convention); and p within 0.01 in log10 of gold, or at most 1e-15 (0 included) where
-               gold's p is below 1e-15, as 2*(1 - cdf) gives. Each value may also lie within half a
-               unit of its own last written digit of gold (so '%.3g' and '%.6f' pass); a p written
-               as a bare integer ("0", "1") counts as exact. A constant gene's test is
-               undefined (gold holds floating-point residue for it, which varies by scipy version),
-               so its row may be missing, empty, p = 1 or residue, and its values are never compared.
-             - padj is the Benjamini-Hochberg adjustment of the table's own p-values: for at least
-               99% of the non-constant genes with a finite p, padj lies within 2% of BH over one of
-               the families an agent may have used: the table's finite p-values; those of its
-               filtered genes; those of its non-constant filtered genes (residue left out of the
-               family); or the table's finite p-values plus its constant genes that have no p there,
-               each anywhere in [0, 1] (residue dropped or blanked after BH). The bounds are widened
-               by the printed precision: BH of the p-values moved down and up by half a unit in their
-               last written digit (each adjusted value is monotone in every p) and half a unit of
-               padj's own last digit, so fixed-decimal tables such as '%.6f' pass; bare integers
-               ("0", "1") are taken as exact and widen nothing. padj is never
-               compared with gold: gold's family holds scipy 1.15.3's residue for 57 constant genes,
-               and its top genes' padj differ by up to 61% from BH without it.
-  sig table  the same seven columns. Its genes equal the agent's own all-table genes with
-             |log2FC| > 1 and padj < 0.05, ignoring genes within rounding of a threshold
-             (| |log2FC| - 1 | <= 0.005 or |padj - 0.05| <= 0.0005 in either table) and allowing
-             differences on 0.5% of that set; and its Jaccard index with gold's 4,231 genes is at
-             least 0.99.
-  benchmark  rows precision, recall, f1 and columns up, down, overall, recomputed from the agent's
-             significant genes (direction = sign of their log2FC) and the panel. Recall must match
-             (correct / 25 per direction, correct / 50 overall). Precision may be over the panel
-             genes found (correct / found) or over all the list's calls in that direction
-             (correct / calls), overall as a pooled or a mean value, and F1 must agree with the
-             precision used. Every value within 0.005, so two-decimal rounding passes.
-  summary    both matched counts derived from the inputs (1097 and 114) appear as numbers in
-             sample_summary.txt; thousands separators are allowed (1,097). No line heuristic.
-  manifest   a JSON object: tumor_samples == 1097 and normal_samples == 114 (an integer, an
-             integral float or a numeric string); total_genes_tested equals the all table's row
-             count, its count of finite p-values, the filtered gene count or the count of those
-             not constant; significant_degs is a number; tool_name is set; dataset names TCGA and
-             BRCA; comparison names the tumo(u)r and normal groups; fc_threshold and padj_threshold
-             are present. v1.1's hidden ranges are gone.
-An agent file that cannot be read or parsed fails its gate (score 0); an unusable reference or a
-failed Judge call raises (a verifier error, never a score).
+Private inputs establish the gene universe and constant mask. Gold supplies
+means, effects and defined tests, never undefined tests or BH targets.
+Require complete, consistent rows, 99% statistical agreement, reference
+and threshold agreement of the list, coherent panel metrics and reconciled
+QC. Check PNG structure, then request three chart judgments only if all
+other gates pass. Bad references and Judge failures are verifier errors.
 """
 
 from __future__ import annotations
@@ -99,14 +43,11 @@ MAX_FILE_BYTES = 200 * 1024 * 1024
 MIN_IMAGE_BYTES = 10_000
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-MIN_COVERAGE = 0.99         # share of the filtered genes with a row
+MIN_COVERAGE = 0.99
 MIN_MATCH = 0.99            # share of the non-constant genes matching gold / BH
 FC_TOL = 0.01               # log2FC, absolute
 T_ABS, T_REL = 0.01, 1e-3   # t: |dt| <= T_ABS + T_REL * |t_gold|
-P_LOG10_TOL = 0.01          # p: |dlog10 p| <= 0.01 (2.3%)
-P_FLOOR = 1e-300
-P_TINY = 1e-15              # reference p below this: any p <= 1e-15 (0 included) matches
-BH_REL_TOL = 0.02           # padj vs BH of the table's own p
+NUMERIC_EPS = 1e-8
 FC_BAND, PADJ_BAND = 0.005, 0.0005   # rounding band around |log2FC| = 1 and padj = 0.05
 SIG_SLACK = 0.005           # share of the significant set allowed to differ outside the band
 MIN_JACCARD = 0.99
@@ -136,9 +77,11 @@ class ScoreReport:
 class Reference:
     n_tumor: int
     n_normal: int
+    n_genes: int
     filtered: set[str]
     constant: set[str]
     regular: list[str]
+    means: dict[str, dict[str, float]]
     gold_fc: dict[str, float]
     gold_t: dict[str, float]
     gold_p: dict[str, float]
@@ -169,14 +112,20 @@ def load_reference(assets: Path) -> Reference:
 
     gold = pd.read_csv(assets / "gold" / "deg_results_all.csv", keep_default_na=False)
     gold_genes = [str(g).strip().upper() for g in gold["gene"]]
-    num = {c: pd.to_numeric(gold[c].replace("", np.nan)).to_numpy(float)
-           for c in ["log2FC", "t_statistic", "pvalue", "padj"]}
+    num = {column: pd.to_numeric(gold[column].replace("", np.nan)).to_numpy(float)
+           for column in RESULT_COLUMNS[1:-1]}
+    means = {column: dict(zip(gold_genes, num[column])) for column in RESULT_COLUMNS[1:3]}
     gold_fc = dict(zip(gold_genes, num["log2FC"]))
     gold_t = dict(zip(gold_genes, num["t_statistic"]))
     gold_p = dict(zip(gold_genes, num["pvalue"]))
     gold_sig_table = pd.read_csv(assets / "gold" / "deg_results_significant.csv", keep_default_na=False)
     gold_sig = {str(g).strip().upper() for g in gold_sig_table["gene"]}
-    by_threshold = {g for g, fc, q in zip(gold_genes, num["log2FC"], num["padj"]) if abs(fc) > 1 and q < 0.05}
+    defined_p = np.array([gold_p[gene] for gene in regular])
+    for neutral in (0, len(constant)):
+        adjusted = bh(np.concatenate((defined_p, np.ones(neutral))))
+        called = {gene for gene, padj in zip(regular, adjusted) if abs(gold_fc[gene]) > 1 and padj < 0.05}
+        if called != gold_sig:
+            raise RuntimeError("reference significant list disagrees with clean BH")
 
     truth_table = pd.read_csv(assets / "truth_breast_degs.csv", keep_default_na=False)
     truth = {d: {str(g).strip().upper() for g, e in zip(truth_table["gene"], truth_table["expected_direction"])
@@ -184,16 +133,17 @@ def load_reference(assets: Path) -> Reference:
 
     checks = {
         "groups": (len(tumor), len(normal)) == (1097, 114),
-        "filtered": len(filtered) == 20318 and set(gold_genes) == filtered,
+        "filtered": len(filtered) == len(gold_genes) == 20318 and set(gold_genes) == filtered,
         "constant": len(constant) == 68,
         "gold regular finite": all(math.isfinite(gold_t[g]) and math.isfinite(gold_p[g]) for g in regular),
-        "gold significant": gold_sig == by_threshold and len(gold_sig) == 4231,
+        "gold means and effect": all(np.isfinite(num[column]).all() for column in RESULT_COLUMNS[1:4]),
+        "gold significant": len(gold_sig) == 4231,
         "panel": len(truth["up"]) == 25 and len(truth["down"]) == 25,
     }
     bad = [name for name, ok in checks.items() if not ok]
     if bad:
         raise RuntimeError(f"unusable reference: {bad}")
-    return Reference(len(tumor), len(normal), filtered, constant, regular, gold_fc, gold_t, gold_p,
+    return Reference(len(tumor), len(normal), len(genes), filtered, constant, regular, means, gold_fc, gold_t, gold_p,
                      gold_sig, truth)
 
 
@@ -266,53 +216,66 @@ def _float(value: Any) -> float | None:
 DECIMAL = re.compile(r"[+-]?\d*(?:\.(\d*))?(?:[eE]([+-]?\d{1,4}))?")
 
 
-def half_unit(value: Any, integers_exact: bool = False) -> float:
-    """Half a unit in the last printed digit of a number as written (0.000003 -> 5e-7, 1.23e-05 ->
-    5e-8, 123 -> 0.5): how far the written value may lie from the value it was rounded from. With
-    integers_exact (p and padj), a bare integer ("0", "1") has no precision of its own and is exact."""
-    text = str(value).strip()
+def rounding_radius(value: float) -> float:
+    """Half the last place at three significant digits, even if zeros were suppressed."""
+    return 0.5 * 10.0 ** (math.floor(math.log10(abs(value))) - 2) if value else 0.0
+
+
+def half_unit(text: str, value: float) -> float:
     match = DECIMAL.fullmatch(text)
-    if not match or (integers_exact and not re.search(r"[.eE]", text)):
+    if not match:
         return 0.0
-    exponent = int(match.group(2) or 0) - len(match.group(1) or "")
-    return 0.5 * 10.0 ** max(min(exponent, 300), -330)
+    place = int(match.group(2) or 0) - len((match.group(1) or "").rstrip("0"))
+    return min(rounding_radius(value), 0.5 * 10.0 ** min(place, 308))
+
+
+def agrees(value: float | None, target: float, radius: float, absolute: float = 0.0) -> bool:
+    if value is None:
+        return False
+    return abs(value - target) <= min(radius, rounding_radius(target)) + NUMERIC_EPS * abs(target) + absolute
 
 
 @dataclass
 class Table:
-    rows: int
-    fc: dict[str, float | None]
-    t: dict[str, float | None]
-    p: dict[str, float | None]
-    padj: dict[str, float | None]
-    fc_unit: dict[str, float] = field(default_factory=dict)
-    t_unit: dict[str, float] = field(default_factory=dict)
-    p_unit: dict[str, float] = field(default_factory=dict)
-    padj_unit: dict[str, float] = field(default_factory=dict)
+    values: dict[str, dict[str, float | None]]
+    units: dict[str, dict[str, float]]
+
+    @property
+    def fc(self):
+        return self.values["log2FC"]
+
+    @property
+    def padj(self):
+        return self.values["padj"]
+
+    @property
+    def rows(self):
+        return len(self.fc)
 
 
 def parse_table(payload: bytes, filename: str) -> Table:
-    text = _decode(payload, filename)
-    reader = csv.DictReader(io.StringIO(text, newline=""))
-    fields = list(reader.fieldnames or [])
-    cols = _column_map(fields)
-    missing = [c for c in RESULT_COLUMNS if c not in cols]
+    reader = csv.DictReader(io.StringIO(_decode(payload, filename), newline=""))
+    cols = _column_map(reader.fieldnames or [])
+    missing = [column for column in RESULT_COLUMNS if column not in cols]
     if missing:
         raise ValueError(f"{filename} missing columns: {', '.join(missing)}")
-    table = Table(0, {}, {}, {}, {})
+    table = Table({column: {} for column in RESULT_COLUMNS[1:]}, {column: {} for column in RESULT_COLUMNS[1:]})
     for row in reader:
-        table.rows += 1
-        gene = str(row.get(cols["gene"]) or "").strip().upper()
+        gene = (row.get(cols["gene"]) or "").strip().upper()
         if not gene or gene in table.fc:
-            continue
-        table.fc[gene] = _float(row.get(cols["log2FC"]))
-        table.t[gene] = _float(row.get(cols["t_statistic"]))
-        table.p[gene] = _float(row.get(cols["pvalue"]))
-        table.padj[gene] = _float(row.get(cols["padj"]))
-        table.fc_unit[gene] = half_unit(row.get(cols["log2FC"]))
-        table.t_unit[gene] = half_unit(row.get(cols["t_statistic"]))
-        table.p_unit[gene] = half_unit(row.get(cols["pvalue"]), integers_exact=True)
-        table.padj_unit[gene] = half_unit(row.get(cols["padj"]), integers_exact=True)
+            raise ValueError(f"{filename} missing or duplicate gene at line {reader.line_num}")
+        for column in table.values:
+            text = row.get(cols[column])
+            if text is None:
+                raise ValueError(f"{filename} truncated row at line {reader.line_num}")
+            text = text.strip()
+            value = _float(text)
+            if value is None and text.lower() not in {"", "na", "n/a", "nan", "none", "null"}:
+                raise ValueError(f"{filename} invalid {column} at line {reader.line_num}")
+            if column in ("pvalue", "padj") and value is not None and not 0 <= value <= 1:
+                raise ValueError(f"{filename} {column} outside [0, 1] at line {reader.line_num}")
+            table.values[column][gene] = value
+            table.units[column][gene] = half_unit(text, value) if value is not None else 0.0
     return table
 
 
@@ -385,83 +348,126 @@ def bh(p: np.ndarray) -> np.ndarray:
     return out
 
 
-def _log10(p: float) -> float:
-    return math.log10(max(p, P_FLOOR))
+def require_match(report: ScoreReport, name: str, count: int, total: int) -> None:
+    share = count / total if total else 0.0
+    report.metrics[name] = round(share, 6)
+    if share < MIN_MATCH:
+        report.fail(f"{name}: {count}/{total} genes match, expected >= {MIN_MATCH:.0%}")
+
+
+def check_bh(table: Table, ref: Reference, report: ScoreReport) -> None:
+    """Use one clean family for both reference accuracy and internal BH consistency."""
+    genes = ref.regular
+    submitted = table.values["pvalue"]
+    raw = np.array([ref.gold_p[gene] for gene in genes])
+    own = np.array([submitted.get(gene) for gene in genes], dtype=float)
+    unit = np.array([table.units["pvalue"].get(gene, 0) for gene in genes])
+    own = np.nan_to_num(own, nan=1.0)
+    neutral = sum(submitted.get(gene) == 1 and table.padj.get(gene) == 1 for gene in ref.constant)
+    candidates = []
+    for extra in sorted({0, neutral}):
+        def adjusted(probabilities):
+            return bh(np.concatenate((probabilities, np.ones(extra))))[:len(genes)]
+
+        target = adjusted(raw)
+        low = adjusted(np.maximum(own - unit, 0.0))
+        high = adjusted(np.minimum(own + unit, 1.0))
+        consistent = accurate = both = 0
+        for gene, expected, lower, upper in zip(genes, target, low, high):
+            value = table.padj.get(gene)
+            if value is None or submitted.get(gene) is None:
+                continue
+            radius = table.units["padj"][gene]
+            slack = radius + NUMERIC_EPS * value
+            internal = lower - slack <= value <= upper + slack
+            correct = agrees(value, expected, radius)
+            consistent += int(internal)
+            accurate += int(correct)
+            both += int(internal and correct)
+        candidates.append((both, accurate, consistent, extra))
+    both, accurate, consistent, extra = max(candidates)
+    report.metrics["padj_bh_family"] = f"defined tests plus {extra} neutral entries"
+    report.metrics["padj_bh_of_own_p"] = round(consistent / len(genes), 6)
+    report.metrics["padj_reference_match"] = round(accurate / len(genes), 6)
+    require_match(report, "padj_match", both, len(genes))
 
 
 def check_statistics(table: Table, ref: Reference, report: ScoreReport) -> None:
     present = ref.filtered & table.fc.keys()
-    coverage = len(present) / len(ref.filtered)
-    report.metrics["filtered_genes_present"] = round(coverage, 5)
-    if coverage < MIN_COVERAGE:
-        report.fail(f"deg_results_all.csv covers {len(present)} of the {len(ref.filtered)} filtered genes "
-                    f"({coverage:.2%}), expected >= {MIN_COVERAGE:.0%}")
+    omitted = len(ref.constant - present)
+    coverage = (len(present) + omitted) / len(ref.filtered)
+    missing = len(set(ref.regular) - present)
+    extra = len(table.fc.keys() - ref.filtered)
+    report.metrics.update(filtered_genes_present=round(len(present) / len(ref.filtered), 5),
+                          filtered_genes_accounted=round(coverage, 5), missing_defined=missing,
+                          extra_genes=extra, omitted_constants=omitted)
+    if missing or extra or coverage < MIN_COVERAGE:
+        report.fail(f"Full table: {missing} missing defined genes, {extra} unexpected genes, {coverage:.2%} accounted for")
 
-    fc_ok = t_ok = p_ok = 0
+    valid_means = {}
+    for column, targets in ref.means.items():
+        valid_means[column] = {gene for gene in present if agrees(
+            table.values[column][gene], targets[gene], table.units[column][gene], 1e-10)}
+        require_match(report, column + "_match", len(valid_means[column]), len(present))
+
+    consistent = invalid_constants = incomplete = 0
+    for gene in present:
+        tumor, normal, effect, statistic, prob, padj = (table.values[key][gene] for key in RESULT_COLUMNS[1:])
+        if tumor is None or normal is None or effect is None:
+            incomplete += 1
+            continue
+        rounding = sum(table.units[key][gene] for key in RESULT_COLUMNS[1:4])
+        consistent += int(abs(tumor - normal - effect) <= rounding + NUMERIC_EPS)
+        if gene in ref.constant:
+            neutral = statistic in (None, 0) and (prob, padj) in ((None, None), (1, 1))
+            if not neutral or abs(effect) > 1e-10 or not all(gene in valid for valid in valid_means.values()):
+                invalid_constants += 1
+        elif statistic is None or prob is None or padj is None:
+            incomplete += 1
+    report.metrics.update(invalid_constants=invalid_constants, incomplete_rows=incomplete)
+    if invalid_constants or incomplete:
+        report.fail(f"Full table: {invalid_constants} invalid constant rows and {incomplete} incomplete rows")
+    require_match(report, "effect_consistency", consistent, len(present))
+
+    effects = forward = reverse = probabilities = zeros = 0
     for gene in ref.regular:
-        fc = table.fc.get(gene)
-        if fc is not None and abs(fc - ref.gold_fc[gene]) <= max(FC_TOL, table.fc_unit[gene]):
-            fc_ok += 1
-        t, gold_t = table.t.get(gene), ref.gold_t[gene]
-        if t is not None and abs(abs(t) - abs(gold_t)) <= max(T_ABS + T_REL * abs(gold_t), table.t_unit[gene]):
-            t_ok += 1
-        p, gold_p = table.p.get(gene), ref.gold_p[gene]
-        if p is not None and 0.0 <= p <= 1.0 and (
-                abs(_log10(p) - _log10(gold_p)) <= P_LOG10_TOL
-                or (gold_p < P_TINY and p <= P_TINY)
-                or abs(p - gold_p) <= table.p_unit[gene]):
-            p_ok += 1
-    n = len(ref.regular)
-    report.metrics["log2fc_match"] = round(fc_ok / n, 5)
-    report.metrics["t_match"] = round(t_ok / n, 5)
-    report.metrics["p_match"] = round(p_ok / n, 5)
-    for label, ok in [(f"log2FC within {FC_TOL} of", fc_ok), ("Welch |t| matches", t_ok),
-                      ("the p-value matches", p_ok)]:
-        if ok / n < MIN_MATCH:
-            report.fail(f"{label} the reference for {ok}/{n} non-constant genes, expected >= {MIN_MATCH:.0%}")
+        effect = table.fc.get(gene)
+        if effect is not None and abs(effect - ref.gold_fc[gene]) <= max(FC_TOL, table.units["log2FC"][gene]):
+            effects += 1
+        statistic, target = table.values["t_statistic"].get(gene), ref.gold_t[gene]
+        if statistic is not None:
+            tolerance = max(T_ABS + T_REL * abs(target), table.units["t_statistic"][gene])
+            forward += int(abs(statistic - target) <= tolerance)
+            reverse += int(abs(statistic + target) <= tolerance)
+        prob = table.values["pvalue"].get(gene)
+        zeros += int(prob == 0 and ref.gold_p[gene] > 0)
+        probabilities += int(agrees(prob, ref.gold_p[gene], table.units["pvalue"].get(gene, 0)))
+    report.metrics.update(t_orientation="tumor first" if forward >= reverse else "normal first",
+                          zeroed_pvalues=zeros)
+    for name, count in (("log2fc_match", effects), ("t_match", max(forward, reverse)), ("p_match", probabilities)):
+        require_match(report, name, count, len(ref.regular))
+    check_bh(table, ref, report)
 
-    finite = {g: p for g, p in table.p.items() if p is not None}
-    regular = set(ref.regular)
-    # (genes whose p-values form the family, how many more family members have an unknown p)
-    unknown = sum(1 for g in ref.constant if g not in finite)
-    families = {
-        "all finite p": (list(finite), 0),
-        "filtered genes": ([g for g in finite if g in ref.filtered], 0),
-        "non-constant filtered genes": ([g for g in finite if g in regular], 0),
-        "with the constant genes it leaves without a p": (list(finite), unknown),
-    }
-    targets = [g for g in ref.regular if g in finite]
-    best_name, best = "", 0.0
-    for name, (genes, extra) in families.items():
-        # Each adjusted value is a non-decreasing function of every p-value in the family, so the
-        # p-values as printed, each moved down or up by half a unit in its last digit, bound what
-        # BH of the unrounded p-values gives; a family member the table leaves without a p (a
-        # constant gene dropped or blanked after BH) is bounded by 0 and 1.
-        p = np.array([finite[g] for g in genes], dtype=float)
-        unit = np.array([table.p_unit[g] for g in genes], dtype=float)
-        low = bh(np.concatenate([np.maximum(p - unit, 0.0), np.zeros(extra)]))[: len(genes)]
-        high = bh(np.concatenate([p + unit, np.ones(extra)]))[: len(genes)]
-        bounds = dict(zip(genes, zip(low, high)))
-        ok = 0
-        for gene in targets:
-            padj, (lo, hi) = table.padj.get(gene), bounds.get(gene, (None, None))
-            if padj is None or lo is None:
-                continue
-            slack = table.padj_unit[gene] + 1e-300
-            if lo * (1 - BH_REL_TOL) - slack <= padj <= hi * (1 + BH_REL_TOL) + slack:
-                ok += 1
-        share = ok / len(targets) if targets else 0.0
-        if share > best:
-            best_name, best = name, share
-    report.metrics["padj_bh_of_own_p"] = round(best, 5)
-    report.metrics["padj_bh_family"] = best_name
-    if best < MIN_MATCH:
-        report.fail(f"padj equals the Benjamini-Hochberg adjustment of the table's own p-values for "
-                    f"{best:.2%} of the non-constant genes, expected >= {MIN_MATCH:.0%}")
+
+def matching_row(gene: str, sig: Table, table: Table) -> bool:
+    for column in RESULT_COLUMNS[1:]:
+        left, right = sig.values[column][gene], table.values[column].get(gene)
+        if left is None or right is None:
+            return False
+        slack = NUMERIC_EPS * max(abs(left), abs(right))
+        rounding = sig.units[column][gene] + table.units[column][gene]
+        if abs(left - right) > rounding + slack:
+            return False
+    return True
 
 
 def check_significant(sig: Table, table: Table, ref: Reference, report: ScoreReport) -> None:
     listed = set(sig.fc)
+    invalid = sum(gene not in ref.filtered or gene in ref.constant or not matching_row(gene, sig, table)
+                  for gene in listed)
+    report.metrics["significant_invalid_rows"] = invalid
+    if invalid:
+        report.fail(f"{invalid} significant rows lack a complete, matching defined full-table row")
     own = {g for g, fc in table.fc.items()
            if fc is not None and table.padj[g] is not None and abs(fc) > 1 and table.padj[g] < 0.05}
 
@@ -488,51 +494,32 @@ def _f1(p: float, r: float) -> float:
     return 2 * p * r / (p + r) if p + r else 0.0
 
 
-def expected_benchmark(sig: Table, table: Table, ref: Reference) -> dict[str, dict[str, Any]]:
-    """Recall and the accepted (precision, F1) pairs per column, from the agent's significant list."""
-    direction: dict[str, str] = {}
-    for gene in sig.fc:
-        fc = sig.fc[gene] if sig.fc[gene] is not None else table.fc.get(gene)
-        if fc is not None and fc != 0:
-            direction[gene] = "up" if fc > 0 else "down"
-    expected: dict[str, dict[str, Any]] = {}
-    per: dict[str, dict[str, float]] = {}
-    total_correct = total_found = 0
-    for d in ("up", "down"):
-        panel = ref.truth[d]
-        found = [g for g in panel if g in sig.fc]
-        correct = [g for g in found if direction.get(g) == d]
-        calls = [g for g, v in direction.items() if v == d]
-        panel_calls = [g for g in calls if g in ref.truth["up"] | ref.truth["down"]]
-        recall = len(correct) / len(panel)
-        precisions = {
-            "found": len(correct) / len(found) if found else 0.0,
-            "panel calls": len(correct) / len(panel_calls) if panel_calls else 0.0,
-            "all calls": len(correct) / len(calls) if calls else 0.0,
-        }
-        per[d] = {"recall": recall, **{k: v for k, v in precisions.items()}}
-        expected[d] = {"recall": [recall], "pairs": [(p, _f1(p, recall)) for p in precisions.values()]}
-        total_correct += len(correct)
-        total_found += len(found)
-    n_panel = len(ref.truth["up"]) + len(ref.truth["down"])
-    recall = total_correct / n_panel
-    recall_mean = (per["up"]["recall"] + per["down"]["recall"]) / 2
-    n_calls = len(direction)
-    n_panel_calls = sum(1 for g in direction if g in ref.truth["up"] | ref.truth["down"])
-    pooled = {
-        "found": total_correct / total_found if total_found else 0.0,
-        "panel calls": total_correct / n_panel_calls if n_panel_calls else 0.0,
-        "all calls": total_correct / n_calls if n_calls else 0.0,
-    }
-    pairs = []
-    for name, p in pooled.items():
-        p_mean = (per["up"][name] + per["down"][name]) / 2
-        f1_mean = (_f1(per["up"][name], per["up"]["recall"]) + _f1(per["down"][name], per["down"]["recall"])) / 2
-        for pp in (p, p_mean):
-            for rr in (recall, recall_mean):
-                pairs.append((pp, _f1(pp, rr)))
-            pairs.append((pp, f1_mean))
-    expected["overall"] = {"recall": [recall, recall_mean], "pairs": pairs}
+def directions(sig: Table) -> dict[str, set[str]]:
+    return {"up": {gene for gene, effect in sig.fc.items() if effect is not None and effect > 0},
+            "down": {gene for gene, effect in sig.fc.items() if effect is not None and effect < 0}}
+
+
+def expected_benchmark(sig: Table, ref: Reference, universe: str, aggregation: str):
+    predictions = directions(sig)
+    panel = ref.truth["up"] | ref.truth["down"]
+    counts = {}
+    for group, calls in predictions.items():
+        truth = ref.truth[group]
+        denominator = {"panel_found": len(truth & sig.fc.keys()), "panel_calls": len(calls & panel),
+                       "all_calls": len(calls)}[universe]
+        counts[group] = (len(calls & truth), denominator, len(truth))
+    counts["overall"] = tuple(map(sum, zip(counts["up"], counts["down"])))
+    expected = {}
+    for group, (correct, predicted, known) in counts.items():
+        precision = correct / predicted if predicted else 0.0
+        recall = correct / known
+        expected[group] = {"precision": precision, "recall": recall, "f1": _f1(precision, recall)}
+    if aggregation != "pooled":
+        overall = {metric: (expected["up"][metric] + expected["down"][metric]) / 2
+                   for metric in expected["up"]}
+        if aggregation == "macro_pr":
+            overall["f1"] = _f1(overall["precision"], overall["recall"])
+        expected["overall"] = overall
     return expected
 
 
@@ -546,7 +533,9 @@ def parse_benchmark(payload: bytes) -> dict[str, dict[str, float]]:
     parsed: dict[str, dict[str, float]] = {}
     for row in reader:
         metric = str(row.get(fields["metric"]) or "").strip().lower()
-        if metric in {"precision", "recall", "f1"} and metric not in parsed:
+        if metric in parsed:
+            raise ValueError(f"benchmark_summary.csv duplicate {metric} row")
+        if metric in {"precision", "recall", "f1"}:
             values = {}
             for column in ["up", "down", "overall"]:
                 value = _float(row.get(fields[column]))
@@ -560,27 +549,101 @@ def parse_benchmark(payload: bytes) -> dict[str, dict[str, float]]:
     return parsed
 
 
-def check_benchmark(submitted: dict[str, dict[str, float]], expected: dict[str, dict[str, Any]],
-                    report: ScoreReport) -> None:
-    report.metrics["benchmark_submitted"] = submitted
-    report.metrics["benchmark_expected_recall"] = {c: round(e["recall"][0], 5) for c, e in expected.items()}
-    for column, exp in expected.items():
-        recall = submitted["recall"][column]
-        precision = submitted["precision"][column]
-        f1 = submitted["f1"][column]
-        if not any(abs(recall - r) <= BENCH_TOL for r in exp["recall"]):
-            report.fail(f"benchmark recall/{column} = {recall}, the significant list gives {exp['recall'][0]:.4f}")
-        elif not any(abs(precision - p) <= BENCH_TOL and abs(f1 - f) <= BENCH_TOL for p, f in exp["pairs"]):
-            options = sorted({(round(p, 4), round(f, 4)) for p, f in exp["pairs"]})
-            report.fail(f"benchmark precision/{column} = {precision} and f1/{column} = {f1} match no accepted "
-                        f"definition (precision, F1): {options}")
+def check_benchmark(submitted, sig: Table, ref: Reference, manifest: dict, report: ScoreReport) -> None:
+    universe = str(manifest.get("benchmark_denominator", "")).strip().lower()
+    aggregation = str(manifest.get("benchmark_aggregation", "")).strip().lower()
+    if universe not in ("panel_found", "panel_calls", "all_calls") or aggregation not in ("pooled", "macro", "macro_pr"):
+        report.fail("Missing or invalid benchmark_denominator or benchmark_aggregation in manifest")
+        return
+    expected = expected_benchmark(sig, ref, universe, aggregation)
+    report.metrics.update(benchmark_submitted=submitted, benchmark_expected=expected,
+                          benchmark_denominator=universe, benchmark_aggregation=aggregation)
+    for column, metrics in expected.items():
+        for metric, target in metrics.items():
+            value = submitted[metric][column]
+            if not 0 <= value <= 1 or abs(value - target) > BENCH_TOL:
+                report.fail(f"benchmark {metric}/{column} = {value}, expected {target:.5f} ({universe}, {aggregation})")
 
 
-NUMBER = re.compile(r"\d{1,3}(?:[,  '_]\d{3})+(?!\d)|\d+")
+COUNT_LINE = re.compile(r"^(.+?)(?:\s*[:=]\s*|\s+)([+-]?\d[\d, '\u00a0\u202f_]*)(?:\s*\(.*\))?\s*$")
 
 
-def numbers_in(text: str) -> set[int]:
-    return {int(re.sub(r"\D", "", token)) for token in NUMBER.findall(text)}
+def summary_field(label: str) -> str | None:
+    words = set(re.findall(r"[a-z]+", label.lower()))
+    gene = bool(words & {"gene", "genes"})
+    filtering = bool(words & {"filter", "filtering", "qc", "filtered"})
+    if words & {"panel", "truth", "benchmark", "unmatched", "pca"}:
+        return None
+    if words & {"up", "upregulated"}:
+        return "up"
+    if words & {"down", "downregulated"}:
+        return "down"
+    if words & {"significant", "degs"} and not words & {"not", "non"}:
+        return "significant"
+    main = set(re.findall(r"[a-z]+", re.sub(r"\([^)]*\)", "", label.lower())))
+    if gene and ("nonconstant" in words or {"non", "constant"} <= words
+                 or {"excluding", "constants"} <= words):
+        return None if main & {"before", "pre", "raw", "removed"} else "defined"
+    if main & {"constant", "constants", "untestable"} and not main & {"including", "plus", "non"}:
+        if main & {"omitted", "dropped"}:
+            return "omitted_constants"
+        if main & {"before", "pre", "raw", "within", "reported", "neutral"}:
+            return None
+        if main & {"after", "retained"} or main <= {"constant", "constants", "untestable", "genes", "total"}:
+            return "constant"
+    if {"without", "defined", "test"} <= main and gene:
+        return "constant"
+    if main & {"test", "tests", "tested"} and "defined" in main and not main & {"not", "without"}:
+        return "defined"
+    if gene and "tested" in main and not main & {"not", "untested"}:
+        return "tested"
+    if gene and main & {"removed", "discarded"} and filtering and not main & {"before", "after", "constant"}:
+        return "removed"
+    if gene or (filtering and not words & {"samples", "sample"}):
+        for context in (main, words):
+            if context & {"before", "pre", "initial", "raw", "input", "original", "unfiltered", "prefilter"}:
+                return "before"
+            if context & {"after", "post", "retained", "remaining", "kept", "postfilter"}:
+                return "after"
+        if "filtered" in words and not words & {"out", "removed", "excluded"}:
+            return "after"
+    if gene or words & {"excluded", "before", "deg"} or ("clinical" in words and "matched" not in words):
+        return None
+    if not words & {"sample", "samples", "matched"} and not words <= {
+            "tumor", "tumour", "normal", "primary", "solid", "tissue", "count", "n"}:
+        return None
+    tumor = bool(words & {"tumor", "tumour"})
+    normal = "normal" in words
+    if tumor != normal:
+        return "tumor" if tumor else "normal"
+    return None
+
+
+def check_summary(summary: str, ref: Reference, sig: Table | None, report: ScoreReport,
+                  table: Table | None = None, manifest: dict | None = None) -> None:
+    required = {"tumor": ref.n_tumor, "normal": ref.n_normal, "before": ref.n_genes, "after": len(ref.filtered)}
+    expected = dict(required, defined=len(ref.regular), constant=len(ref.constant),
+                    removed=ref.n_genes - len(ref.filtered))
+    if table is not None:
+        expected["omitted_constants"] = len(ref.constant - table.fc.keys())
+    if isinstance(manifest, dict):
+        expected["tested"] = as_int(manifest.get("total_genes_tested"))
+    if sig is not None:
+        expected.update(significant=sig.rows, **{key: len(genes) for key, genes in directions(sig).items()})
+    found = {name: set() for name in expected}
+    group_labels = {"tumor": set(), "normal": set()}
+    for line in summary.splitlines():
+        match = COUNT_LINE.fullmatch(line.strip())
+        if match:
+            name = summary_field(match[1])
+            if name in found:
+                bare_group = name in group_labels and not re.search(r"matched|samples?", match[1], re.I)
+                counts = group_labels[name] if bare_group else found[name]
+                counts.add(as_int(match[2]))
+    for name, count in expected.items():
+        stated = found[name] or group_labels.get(name, set())
+        if (name in required or stated) and stated != {count}:
+            report.fail(f"sample_summary.txt: missing or conflicting {name} count (expected {count})")
 
 
 def as_int(value: Any) -> int | None:
@@ -597,36 +660,41 @@ def as_int(value: Any) -> int | None:
     return None
 
 
-def is_number(value: Any) -> bool:
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, (int, float)):
-        return isinstance(value, int) or math.isfinite(value)
-    return isinstance(value, str) and _float(value.replace(",", "")) is not None
+def populated(value: Any) -> bool:
+    return isinstance(value, str) and value.strip().lower() not in {"", "null", "none", "nan", "na", "n/a", "unknown"}
 
 
-def check_manifest(manifest: Any, table: Table | None, ref: Reference, report: ScoreReport) -> None:
-    if not isinstance(manifest, dict):
-        report.fail("run_manifest.json is not a JSON object")
-        return
-    accepted_tested = {len(ref.filtered), len(ref.regular)}
+def cohort(value: Any) -> bool:
+    label = _norm_col(value)
+    return ("tcga" in label or "cancergenomeatlas" in label) and (
+        "brca" in label or ("breast" in label and ("carcinoma" in label or "cancer" in label)))
+
+
+def check_manifest(manifest: dict, table: Table | None, sig: Table | None, ref: Reference, report: ScoreReport) -> None:
+    tested = {len(ref.regular)}
     if table is not None:
-        accepted_tested |= {table.rows, sum(1 for p in table.p.values() if p is not None)}
+        tested.add(len(ref.filtered & table.fc.keys()))
     checks = {
-        "tool_name": lambda v: v is not None and bool(str(v).strip()),
-        "dataset": lambda v: "tcga" in str(v).lower() and "brca" in str(v).lower(),
-        "comparison": lambda v: re.search(r"tumou?r", str(v).lower()) is not None and "normal" in str(v).lower(),
-        "total_genes_tested": lambda v: as_int(v) in accepted_tested,
-        "significant_degs": is_number,
-        "tumor_samples": lambda v: as_int(v) == ref.n_tumor,
-        "normal_samples": lambda v: as_int(v) == ref.n_normal,
-        "fc_threshold": lambda v: v is not None,
-        "padj_threshold": lambda v: v is not None,
+        "tool_name": populated,
+        "tool_version": lambda value: populated(value) or _float(value) is not None,
+        "truth_set_source": populated,
+        "run_status": lambda value: populated(value) and value.strip().lower() not in {"failed", "incomplete", "error"},
+        "dataset": lambda value: populated(value) and cohort(value),
+        "comparison": lambda value: populated(value) and bool(re.search(r"tumou?r", value.lower())) and "normal" in value.lower(),
+        "total_genes_tested": lambda value: as_int(value) in tested,
+        "tumor_samples": lambda value: as_int(value) == ref.n_tumor,
+        "normal_samples": lambda value: as_int(value) == ref.n_normal,
+        "fc_threshold": lambda value: _float(value) == 1,
+        "padj_threshold": lambda value: _float(value) == 0.05,
     }
+    if sig is not None:
+        groups = directions(sig)
+        checks.update(significant_degs=lambda value: as_int(value) == sig.rows,
+                      significant_up=lambda value: as_int(value) == len(groups["up"]),
+                      significant_down=lambda value: as_int(value) == len(groups["down"]))
     for name, check in checks.items():
         if name not in manifest or not check(manifest[name]):
-            shown = repr(manifest.get(name))[:80]
-            report.fail(f"run_manifest.json field {name!r} is missing or invalid: {shown}")
+            report.fail(f"run_manifest.json field {name!r} is missing or invalid")
 
 
 # ---------------------------------------------------------------- entry
@@ -672,29 +740,31 @@ def score_submission(output_dir: Path, ref: Reference, judge=None) -> ScoreRepor
         check_statistics(table, ref, report)
     if table is not None and sig is not None:
         check_significant(sig, table, ref, report)
+
+    manifest = None
+    try:
+        manifest = json.loads(_decode(payloads["run_manifest.json"], "run_manifest.json"))
+    except (ValueError, RecursionError) as exc:
+        report.fail(f"run_manifest.json parse failed: {str(exc)[:200]}")
+    else:
+        if isinstance(manifest, dict):
+            check_manifest(manifest, table, sig, ref, report)
+        else:
+            report.fail("run_manifest.json is not a JSON object")
+    if sig is not None and isinstance(manifest, dict):
         try:
             submitted = parse_benchmark(payloads["benchmark_summary.csv"])
         except (ValueError, csv.Error) as exc:
             report.fail(f"benchmark_summary.csv parse failed: {exc}")
         else:
-            check_benchmark(submitted, expected_benchmark(sig, table, ref), report)
+            check_benchmark(submitted, sig, ref, manifest, report)
 
     try:
         summary = _decode(payloads["sample_summary.txt"], "sample_summary.txt")
     except ValueError as exc:
         report.fail(str(exc))
     else:
-        found = numbers_in(summary)
-        for label, count in [("tumor", ref.n_tumor), ("normal", ref.n_normal)]:
-            if count not in found:
-                report.fail(f"sample_summary.txt does not state the matched {label} count {count}")
-
-    try:
-        manifest = json.loads(_decode(payloads["run_manifest.json"], "run_manifest.json"))
-    except (ValueError, RecursionError) as exc:
-        report.fail(f"run_manifest.json parse failed: {str(exc)[:200]}")
-    else:
-        check_manifest(manifest, table, ref, report)
+        check_summary(summary, ref, sig, report, table, manifest)
 
     if report.failures:
         report.metrics["plot_judge"] = "not asked: another gate failed"

@@ -129,6 +129,8 @@ manifest.update({
     "fc_threshold": 1.0,
     "padj_threshold": 0.05,
     "truth_set_source": "Dolfini et al. 2019, DOI: 10.1038/s41598-019-49297-5",
+    "benchmark_denominator": "panel_found",
+    "benchmark_aggregation": "pooled",
     "run_status": "completed",
 })
 (OUT / "run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
