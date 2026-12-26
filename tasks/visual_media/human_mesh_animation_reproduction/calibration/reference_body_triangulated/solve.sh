@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Calibration case reference_body_triangulated: the body-only export with the exporter's Triangulated Mesh option
+# Calibration case reference_body_triangulated: complete character, triangulated export
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 BASE=/media/user/data/agenthle/visual_media/human_mesh_animation_reproduction/base
@@ -28,4 +28,4 @@ print('EXPORTED_OK')
 }
 
 cp "$here/assets/reference_30fps.blend" "$SUB/final.blend"
-export_frames "$SUB/final.blend" "export_triangulated_mesh=True" Human
+export_frames "$SUB/final.blend" "export_triangulated_mesh=True"

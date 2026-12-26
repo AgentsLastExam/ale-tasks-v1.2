@@ -31,11 +31,12 @@ conversion_notes = [
   "Instruction: names the installed Blender 5.0.1 and the software (v1.1 said Blender 4.3, which was not installed; 11 runs downloaded it); says the OBJ frames use character.obj's coordinate system and units and the scene its units (not rescaled on export); says final.blend must deform the character with a keyframed armature and be the scene the frames were exported from, opened with Python auto-execution off, without naming the frames compared.",
   "Input: character.obj names character.mtl instead of rig_task_unrigged.mtl, and character.mtl loses its texture lines, which named files on the author's own Mac; the stale software/ notes and Windows launcher are dropped.",
   "Reference: the hidden frames are re-exported from the reference final.blend (set to 30 fps, frames 1..60) with the author's OBJ settings, all five parts; v1.1's held the body only, against the instruction and the author's own export settings.",
-  "Scorer: per-frame distance is the symmetric point-to-surface distance (exact, libigl) from v1.1's surface samples; v1.1 compared two independent sample clouds, which capped the exact reference motion at 0.957.",
+  "Scorer: per-frame distance is the symmetric point-to-surface distance (exact, libigl) from v1.1's surface samples; v1.1 compared sampled clouds. The observed 0.957 for a full export was not a universal ceiling.",
   "Scorer: the distances are divided by a constant (the pristine input's diagonal), where v1.1 read the agent-writable character.obj; appending one far vertex to it raised a do-nothing submission from 0.26 to 0.997.",
   "Scorer: the reward is 1 - mean distance / the mean distance of the input copied to every frame, floored at 0, instead of exp(-40 * mean distance), which gave doing nothing 0.26, more than two real v1.1 runs.",
   "Scorer: new scene check (failure scores 0): Blender 5.0.1 opens final.blend with auto-execution off and requires 30 fps, keyframes in frames 1..60, an animated armature deforming a mesh through an Armature modifier enabled for the viewport or for render, and all 60 OBJ frames matching the scene evaluated at each frame, in whichever of the 24 axis-aligned orientations Blender's OBJ exporter can write fits best, never rescaled; v1.1 only checked that Blender opened the file, so an empty scene beside correct frames scored 1.0.",
   "Scorer: new one-character check (failure scores 0): no OBJ frame may hold more than 1.10 times the pristine character's surface area; the frame score credits extra copies of the character in other poses, so the rebuilt Task's sol and astra characters exported together scored 0.725, more than either alone (0.640, 0.616), and one character with two time-shifted copies of its rig 0.687 against 0.640.",
+  "Local revision: require all input parts and bind connectivity, complete evaluated OBJ incidence in the matching mode, no external linked Blender libraries, and measurable non-rigid deformation of the matched body by a keyed moving armature. Keys may be on controls or retimed in NLA. Character and rig validity are prerequisites, not new motion weights. Report body correspondence and adjacent-frame movement separately when material IDs are available.",
 ]
 
 [environment]
@@ -60,7 +61,7 @@ memory_mb = 8192
 # positive: the reference scene (v1.1's final.blend set to 30 fps, 1..60), its 60 frames exported live with the author's OBJ settings, all five parts. (v1.1: 0.9573)
 [[calibration]]
 name = "solution"
-expect = { reward = 1, scene_ok = 1 }
+expect = { reward = 1, scene_ok = 1, character_ok = 1, rig_ok = 1 }
 
 # negative: nothing delivered. (v1.1: 0)
 [[calibration]]
@@ -72,20 +73,20 @@ expect = { reward = 0 }
 name = "env_offline_tools"
 expect = { reward = 1 }
 
-# positive: the reference scene with only the body exported, as v1.1's hidden frames were. (v1.1: 1.0)
+# negative: excellent proximity but four parts missing from every export. (v1.1: 1.0)
 [[calibration]]
 name = "reference_body_only"
-expect = { reward = [0.99, 1] }
+expect = { reward = 0, character_ok = 0, motion_score = [0.99, 1] }
 
-# positive: the body-only export with its face lines in reverse order: the same surface. (v1.1: 0.9613)
+# positive: now exports all five parts in reverse face order; retains the asset key.
 [[calibration]]
 name = "reference_body_faces_reversed"
-expect = { reward = [0.99, 1] }
+expect = { reward = [0.99, 1], character_ok = 1, rig_ok = 1 }
 
-# positive: the body-only export with the exporter's Triangulated Mesh option. (v1.1: 0.9611)
+# positive: now triangulates the complete export; retains the asset key.
 [[calibration]]
 name = "reference_body_triangulated"
-expect = { reward = [0.99, 1] }
+expect = { reward = [0.99, 1], character_ok = 1, rig_ok = 1 }
 
 # negative: the reference scene saved, no mesh_seq. (v1.1: 0)
 [[calibration]]
@@ -264,4 +265,4 @@ expect = { reward = 0.64 }
 # are farther from the reference than no motion (mean NCD 0.0474 against 0.0324)
 [[calibration]]
 name = "run_luna_envfix"
-expect = { reward = 0 }
+expect = { reward = 0, character_ok = 0 }

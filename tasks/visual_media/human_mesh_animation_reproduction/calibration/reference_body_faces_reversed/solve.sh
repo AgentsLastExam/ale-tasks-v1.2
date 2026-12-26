@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Calibration case reference_body_faces_reversed: the body-only export with the order of its face lines reversed: the same surface
+# Calibration case reference_body_faces_reversed: complete character, reversed face order
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 BASE=/media/user/data/agenthle/visual_media/human_mesh_animation_reproduction/base
@@ -28,7 +28,7 @@ print('EXPORTED_OK')
 }
 
 cp "$here/assets/reference_30fps.blend" "$SUB/final.blend"
-export_frames "$SUB/final.blend" "" Human
+export_frames "$SUB/final.blend"
 python - "$SUB/mesh_seq" <<'PY'
 import sys
 from pathlib import Path

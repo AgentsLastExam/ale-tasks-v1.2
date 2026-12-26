@@ -23,7 +23,7 @@ partial_duplicate_lower_legs). The rebuilt Task's luna run tears its mesh to 2.7
 Scene check (new; failure scores 0). Blender 5.0.1 opens final.blend with auto-execution off, as
 an unprivileged user (scene_probe.py), and steps through frames 1..60. It passes when
 - the scene runs at 30 fps (render fps / fps_base);
-- some object carries keyframes in frames 1..60;
+- the file has no external linked libraries and the rig or its controls have keys in shot time;
 - an armature's pose or placement changes within frames 1..60, and a mesh is deformed by it
   through an Armature modifier, enabled for the viewport or for render (case
   armature_modifier_render_off);
@@ -66,7 +66,8 @@ Frame score (replaces v1.1's exp(-40 * mean sampled Chamfer / live input diagona
 The hidden frames are the reference scene's 60 frames, all five parts, exported with the
 reference author's OBJ settings (assets/reference_frames.npz, fan-triangulated as read).
 
-reward = motion_score when every gate, the one-character check and the scene check pass, else 0.
+The character check additionally matches bind connectivity, complete evaluated exports and
+the animated modifier's measured effect on the matched body. All gates must pass.
 """
 
 from __future__ import annotations
@@ -82,7 +83,7 @@ from pathlib import Path
 
 import numpy as np
 
-from orbit_verify import write
+import character
 import meshscore as ms
 
 HERE = Path(__file__).resolve().parent
@@ -192,11 +193,15 @@ class ProbeFrames:
         data = np.load(self.out / f"frame_{frame:04d}_{mode}.npz")
         source = int(data["F_frame"]) if "F_frame" in data.files else frame
         key = (source, mode)
-        if key not in self.topology:
+        if mode not in self.topology or self.topology[mode][0] != key:
             held = data if source == frame else np.load(self.out / f"frame_{source:04d}_{mode}.npz")
-            self.topology = {key: (held["F"].astype(np.int64), held["owner"])}
-        F, owner = self.topology[key]
+            self.topology[mode] = (key, held['F'].astype(np.int64), held['owner'], held['rings'], held['objects'])
+        _, F, owner, _, _ = self.topology[mode]
         return data["V"], F, owner
+
+    def mesh(self, frame, mode):
+        positions, _, _ = self(frame, mode)
+        return positions, *self.topology[mode][3:]
 
 
 def blender_works() -> None:
@@ -242,7 +247,68 @@ def frame_ranges(frames: list[int]) -> str:
     return ", ".join(parts)
 
 
-def scene_check(blend: Path, frames) -> dict:
+def character_check(scene, evaluated, frames, rotation, pristine, reference):
+    vertices, quads, limits = pristine
+    labels = character.components(len(vertices), quads)
+    body = labels == np.argmax(np.bincount(labels))
+    geometry = scene['geometry']
+    results = {}
+    for mode, info in scene['modes'].items():
+        result = results[mode] = {'complete': False, 'effective_rig': False}
+        anchor = 30
+        points, faces = frames[anchor - 1]
+        selected = character.select_objects(geometry, evaluated.mesh(anchor, mode),
+                                            points[np.unique(faces)] @ rotation, TOL_M)
+        base = character.extract(evaluated.mesh(1, mode + '_base'), selected)
+        mapping = character.bind_map(pristine, base[0], base[1], [rotation, *axis_rotations()])
+        if mapping is None:
+            result['reason'] = 'exported meshes do not retain the complete input bind topology'
+            continue
+        levels = {idx: info['subdivisions'].get(geometry[idx]['name'], 0) for idx in selected}
+        bound = [idx for idx in selected if geometry[idx]['name'] in info['bound']]
+        poses, samples = [], []
+        previous = None
+        for frame, (points, faces) in enumerate(frames, start=1):
+            posed = character.extract(evaluated.mesh(frame, mode), selected)
+            positions, rings, owners = posed
+            if previous is None or not all(np.array_equal(old, new) for old, new in zip(previous, posed[1:])):
+                lookup = character.evaluated_ids(base, mapping, posed, levels, body)
+                if lookup is None:
+                    result['reason'] = f'frame {frame}: evaluated character lost bind topology'
+                    break
+                ids, on_body = lookup
+                previous = posed[1:]
+            if not character.export_matches(posed, ids, limits, points @ rotation, faces, TOL_M):
+                result['reason'] = f'frame {frame}: OBJ connectivity or vertex coverage differs from the character'
+                break
+            if np.all(ids[on_body] >= 0):
+                _, indices = np.unique(ids[on_body], return_index=True)
+                poses.append(positions[on_body][indices] @ rotation.T)
+            if frame in info['samples'] and on_body.any():
+                disabled = character.extract(evaluated.mesh(frame, mode + '_off'), selected)
+                off, off_rings, off_owners = disabled
+                if not np.array_equal(owners, off_owners):
+                    continue
+                if not np.array_equal(rings, off_rings):
+                    other = character.evaluated_ids(base, mapping, disabled, levels, body)
+                    if other is None or not np.array_equal(other[1], on_body):
+                        continue
+                unbound = np.where(np.isin(owners, bound)[:, None], off, positions)
+                if not samples or len(samples[0][0]) == on_body.sum():
+                    samples.append((positions[on_body], unbound[on_body]))
+        else:
+            effect = character.deformation(samples)
+            result.update(complete=True, effective_rig=bool(effect['ok']), deformation=effect)
+            if len(poses) == len(frames) and reference is not None:
+                target = np.array([pose[body] for pose, _ in reference])
+                result['motion_diagnostics'] = character.motion_diagnostics(np.array(poses), target)
+            if effect['ok']:
+                return dict(complete=True, effective_rig=True, mode=mode, modes=results)
+            result['reason'] = 'insufficient non-rigid body motion or animated Armature modifier effect'
+    return dict(complete=any(info['complete'] for info in results.values()), effective_rig=False, modes=results)
+
+
+def scene_check(blend: Path, frames, pristine, reference) -> dict:
     blender_works()
     work = Path(tempfile.mkdtemp(prefix="scene-probe-"))
     try:
@@ -250,7 +316,11 @@ def scene_check(blend: Path, frames) -> dict:
         if scene is None:
             return {"ok": False, "failures": ["Blender 5.0.1 could not read final.blend"],
                     "log": log}
-        return compare_scene(scene, ProbeFrames(work / "out"), frames)
+        evaluated = ProbeFrames(work / 'out')
+        check = compare_scene(scene, evaluated, frames)
+        rotation = np.asarray(check['axes']['matrix'])
+        check['character'] = character_check(scene, evaluated, frames, rotation, pristine, reference)
+        return check
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -260,15 +330,18 @@ def compare_scene(scene: dict, evaluated: ProbeFrames, frames) -> dict:
     fps = scene["fps"] / scene["fps_base"]
     if abs(fps - 30.0) > 1e-6:
         failures.append(f"scene frame rate is {fps:g} fps, not 30")
+    if scene['linked_libraries']:
+        failures.append('final.blend links external Blender libraries')
     if not scene["keyframes_in_1_60"]:
-        failures.append("no keyframes in frames 1-60")
+        failures.append("no rig or control keys in scene frames 1-60")
     moving = [a["name"] for a in scene["armatures"] if a["pose_change"] > 1e-4]
     if not moving:
         failures.append("no armature moves within frames 1-60")
     geometry = scene["geometry"]
-    if not scene["armature_deformed"]:
-        failures.append("no mesh is deformed by an animated armature (Armature modifier)")
-    driven = np.array([g["driven"] for g in geometry] + [False], dtype=bool)
+    if not scene['armature_bound']:
+        failures.append('no enabled Armature modifier targets a keyed moving armature')
+    driven = {mode: np.array([bool(set([obj['name'], *obj['instanced_by']]).intersection(info['driven']))
+                              for obj in geometry], bool) for mode, info in scene['modes'].items()}
 
     def samples(frame: int) -> np.ndarray:
         V_obj, F_obj = frames[frame - 1]
@@ -303,7 +376,7 @@ def compare_scene(scene: dict, evaluated: ProbeFrames, frames) -> dict:
         tried, passed = {}, False
         for mode in ("viewport", "render"):
             V, F, owner = evaluated(frame, mode)
-            rig_face = driven[owner] if len(F) else np.zeros(0, dtype=bool)
+            rig_face = driven[mode][owner]
             off_scene, off_rig = tried[mode] = off_fractions(points, V, F, rig_face)
             passed = off_rig is not None and off_scene <= MAX_OFF_SCENE and off_rig <= MAX_OFF_RIG
             if passed:
@@ -331,7 +404,7 @@ def compare_scene(scene: dict, evaluated: ProbeFrames, frames) -> dict:
             f"scene and {MAX_OFF_RIG:.0%} off the armature-driven geometry at "
             f"{TOL_M * 1000:g} mm)")
     summary = {k: scene[k] for k in ("blender", "fps", "fps_base", "frame_start", "frame_end",
-                                     "keyframe_count", "armatures", "armature_deformed")}
+                                     'linked_libraries', 'keyframe_count', 'armatures', 'armature_bound')}
     summary["keyframes_in_1_60"] = scene["keyframes_in_1_60"][:20]
     summary["geometry"] = [{k: g[k] for k in ("name", "type", "driven")} for g in geometry][:50]
     return {"ok": not failures, "failures": failures, "axes": axes, "consistency": consistency,
@@ -360,7 +433,9 @@ def verify() -> dict:
         frames.append((V, F))
 
     reference = load_reference()
-    static = ms.read_obj(ASSETS / "character.obj")
+    rings, seams = [], {}
+    static = ms.read_obj(ASSETS / 'character.obj', rings=rings, seams=seams)
+    pristine = static[0], np.asarray(rings), np.array([len(seams[idx]) for idx in range(len(static[0]))])
     static_mean, _ = mean_ncd(reference, [static] * 60)
     try:
         submitted_mean, per_frame = mean_ncd(reference, frames)
@@ -389,11 +464,19 @@ def verify() -> dict:
             f"{largest + 1} is {ratios[largest]:.3f} times the input character's area "
             f"(at most {MAX_AREA_RATIO:g})")
 
-    check = scene_check(blend, frames)
+    indexed_reference = reference if np.array_equal(reference[0][1], static[1]) else None
+    check = scene_check(blend, frames, pristine, indexed_reference)
     result["scene_ok"] = 1.0 if check["ok"] else 0.0
     result["scene_check"] = check
-    result["reward"] = motion if check["ok"] and area_ok else 0.0
+    integrity = check.get('character', {})
+    result['character_ok'] = float(integrity.get('complete', False))
+    result['rig_ok'] = float(integrity.get('effective_rig', False))
+    if check['ok'] and area_ok and result['character_ok'] and result['rig_ok']:
+        result['reward'] = motion
     return result
 
 
-write(verify())
+if __name__ == '__main__':
+    from orbit_verify import write
+
+    write(verify())

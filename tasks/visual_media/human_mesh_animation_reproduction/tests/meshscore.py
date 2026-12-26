@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import math
 
-import igl
 import numpy as np
 
 FRAMES = range(1, 61)
@@ -26,7 +25,7 @@ class MeshError(ValueError):
     """The delivered mesh cannot be scored (no readable vertices or no surface)."""
 
 
-def read_obj(path) -> tuple[np.ndarray, np.ndarray]:
+def read_obj(path, *, rings=None, seams=None) -> tuple[np.ndarray, np.ndarray]:
     vertices: list[tuple[float, float, float]] = []
     triangles: list[tuple[int, int, int]] = []
     with open(path, "rb") as handle:
@@ -65,6 +64,11 @@ def read_obj(path) -> tuple[np.ndarray, np.ndarray]:
                 face = []
                 break
             face.append(index)
+        if face and rings is not None:
+            rings.append(face)
+        if face and seams is not None:
+            for index, token in zip(face, tokens):
+                seams.setdefault(index, set()).add(token.partition('/')[2])
         for k in range(1, len(face) - 1):
             triangles.append((face[0], face[k], face[k + 1]))
     if not vertices:
@@ -102,6 +106,8 @@ def sample_surface(V: np.ndarray, F: np.ndarray, count: int,
 def closest_face(points: np.ndarray, V: np.ndarray,
                  F: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Exact distance from each point to the triangle mesh (V, F), and the nearest triangle."""
+    import igl
+
     if len(F) == 0:
         raise MeshError("no faces")
     squared, face, _ = igl.point_mesh_squared_distance(
@@ -126,8 +132,7 @@ def frame_distance(ref: tuple[np.ndarray, np.ndarray], cand: tuple[np.ndarray, n
                    frame: int) -> float:
     """Symmetric point-to-surface Chamfer of one frame, divided by DIAG.
 
-    v1.1 compared two independent sample clouds, which left identical surfaces about 0.0009 of the
-    diagonal apart; here each side's samples are measured against the other side's surface.
+    Unlike cloud-to-cloud scoring, each side is measured against the other side's surface.
     """
     rng = np.random.default_rng(SEED_BASE + frame)
     ref_samples = sample_surface(*ref, SAMPLES, rng)
