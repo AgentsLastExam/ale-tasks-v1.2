@@ -1,7 +1,7 @@
 # Reviewer environment check, run as the agent user with the agent's network policy: does the
 # image's Chrome finish a blob download of a .smi file offline (Ketcher's Save goes through
 # the same browser download)? The reference SMILES is written only when the final file lands,
-# so the reward is 1 exactly when the download completes; the notes record what was seen.
+# so a completed download earns SMILES-only credit; the notes record what was seen.
 $ErrorActionPreference = 'Continue'
 $out = 'E:\agenthle\physical_sciences\ketcher_smiles_reproduction\7yy\output\submission.smi'
 $smiles = 'C1(Cl)C(NC2N(CC3C(F)=CC(F)=C(F)C=3)C(=O)N(CC3N=CN(C)N=3)C(=O)N=2)=CC2=CN(C)N=C2C=1'

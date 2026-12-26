@@ -1,6 +1,6 @@
 # Environment check, run as the agent user: the preinstalled Ketcher service must serve the editor
 # page and its main script with the right type. Only then is the reference SMILES written, so the
-# reward is 1 exactly when the service works; otherwise the file records what failed (reward 0).
+# probe earns SMILES-only credit when the service works; otherwise the file records the failure.
 $out = 'E:\agenthle\physical_sciences\ketcher_smiles_reproduction\7yy\output\submission.smi'
 $smiles = 'C1(Cl)C(NC2N(CC3C(F)=CC(F)=C(F)C=3)C(=O)N(CC3N=CN(C)N=3)C(=O)N=2)=CC2=CN(C)N=C2C=1'
 $notes = @("# environment check $(Get-Date -Format o)")
