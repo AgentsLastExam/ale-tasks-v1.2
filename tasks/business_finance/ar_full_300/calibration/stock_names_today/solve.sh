@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Calibration case: put this case's final state in place from assets/case.json: each download is a
-# copy of an archive file (or a stub, or a symbolic link), and the workbook is assets/<workbook>.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 python3 - "$here/assets" <<'PY'
@@ -21,5 +19,5 @@ for name, src in case["files"].items():
     else:
         shutil.copyfile(base / "input" / "announcements" / src, dst)
 if case.get("workbook"):
-    shutil.copyfile(assets / case["workbook"], out / "final_dataset.xlsx")
+    shutil.copyfile(assets / "populated.xlsx", out / "final_dataset.xlsx")
 PY
