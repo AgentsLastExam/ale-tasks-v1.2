@@ -23,6 +23,7 @@ RUN python -m pip install --no-cache-dir \
 # /usr/local/bin does not already have is linked there.
 RUN python -m pip install --no-cache-dir \
         python-pptx==1.0.2 pillow==12.2.0 lxml==6.0.2 XlsxWriter==3.2.9 PyMuPDF==1.27.2.2 \
+        opencv-python-headless==5.0.0.93 \
     && python -m pip check \
     && for f in /opt/python/bin/*; do n=$(basename "$f"); [ -e "/usr/local/bin/$n" ] || ln -s "$f" "/usr/local/bin/$n"; done \
     && chown -R root:root /usr/local
