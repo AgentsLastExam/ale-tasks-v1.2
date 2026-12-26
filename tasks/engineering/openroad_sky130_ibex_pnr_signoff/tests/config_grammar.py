@@ -112,6 +112,25 @@ def logical_lines(text: str) -> list[tuple[int, str]]:
     return out
 
 
+def assignments(text: str, *, strict: bool):
+    for number, line in logical_lines(text.removeprefix("\ufeff")):
+        bare = line.partition("#")[0].strip()
+        if not bare:
+            continue
+        match = ASSIGNMENT.fullmatch(bare)
+        if not match:
+            if not strict:
+                continue
+            raise ConfigRejected(
+                f"line {number}: not `export NAME = value` (=, := or ?=): {bare[:120]!r}"
+            )
+        name, op, raw_value = match.groups()
+        value = normalize(raw_value)
+        if name in PLATFORM_FILE_VALUES and _braces_to_parens(value) == PLATFORM_FILE_VALUES[name]:
+            value = PLATFORM_FILE_VALUES[name]
+        yield Assignment(number, name, op, value)
+
+
 def parse(data: bytes, allowlist: frozenset[str]) -> ParsedConfig:
     if len(data) > MAX_CONFIG_BYTES:
         raise ConfigRejected(f"config.mk is {len(data)} bytes, over the {MAX_CONFIG_BYTES}-byte limit")
@@ -119,21 +138,9 @@ def parse(data: bytes, allowlist: frozenset[str]) -> ParsedConfig:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ConfigRejected(f"config.mk is not UTF-8 text: {exc}") from None
-    if text.startswith("﻿"):
-        text = text[1:]
     parsed = ParsedConfig()
-    for number, line in logical_lines(text):
-        hash_at = line.find("#")
-        bare = (line if hash_at < 0 else line[:hash_at]).strip()
-        if not bare:
-            continue
-        match = ASSIGNMENT.fullmatch(bare)
-        if not match:
-            raise ConfigRejected(
-                f"line {number}: not `export NAME = value` (=, := or ?=): {bare[:120]!r}"
-            )
-        name, op, raw_value = match.group(1), match.group(2), match.group(3)
-        value = normalize(raw_value)
+    for item in assignments(text, strict=True):
+        number, name, value = item.line, item.name, item.value
         if name in FROZEN:
             if normalize(_braces_to_parens(value)) != normalize(FROZEN[name]):
                 raise ConfigRejected(
@@ -145,15 +152,13 @@ def parse(data: bytes, allowlist: frozenset[str]) -> ParsedConfig:
             raise ConfigRejected(
                 f"line {number}: {name} is not an allowed tuning variable (allowed_variables.txt)"
             )
-        if name in PLATFORM_FILE_VALUES and value and _braces_to_parens(value) == PLATFORM_FILE_VALUES[name]:
-            value = PLATFORM_FILE_VALUES[name]
-        elif value and not all(LITERAL_WORD.fullmatch(word) for word in value.split(" ")):
+        if value and value != PLATFORM_FILE_VALUES.get(name) and not all(LITERAL_WORD.fullmatch(word) for word in value.split(" ")):
             allowed = " (or empty, or " + PLATFORM_FILE_VALUES[name] + ")" if name in PLATFORM_FILE_VALUES else ""
             raise ConfigRejected(
                 f"line {number}: {name} value {value[:120]!r} is not a literal of letters, digits"
                 f" and _ . , + - *{allowed}"
             )
-        parsed.assignments.append(Assignment(number, name, op, value))
+        parsed.assignments.append(item)
     return parsed
 
 

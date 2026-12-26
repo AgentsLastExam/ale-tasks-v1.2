@@ -1,4 +1,5 @@
 """Write JOURNAL.md for the reference solution's one completed pass, quoting its own reports."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -17,8 +18,7 @@ def read(path):
 
 
 finish = read(reports / "6_finish.rpt")
-wns = re.search(r"wns max\s+(-?[\d.]+)", finish)
-tns = re.search(r"tns max\s+(-?[\d.]+)", finish)
+timing = json.loads(read(logs / "6_report.json"))
 power = re.search(r"^\s*Total\s+\S+\s+\S+\s+\S+\s+(\S+)\s+[\d.]+%", finish, re.M)
 die = re.search(r"DIEAREA\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s*\(\s*(-?\d+)\s+(-?\d+)\s*\)", read(results / "6_final.def")[:2_000_000])
 units = re.search(r"UNITS\s+DISTANCE\s+MICRONS\s+(\d+)", read(results / "6_final.def")[:2_000_000])
@@ -36,7 +36,7 @@ core with routing capped at met4 congests global routing, and the fa_1/ha_1 hard
 inflates switching power.
 
 ## Pass 1 — reference tuning
-- **Observation**: starter `config.mk`: CORE_UTILIZATION 70, CORE_ASPECT_RATIO 2.5, MAX_ROUTING_LAYER met4, ADDER_MAP_FILE forcing `cells_adders_hd.v`, ABC buffers kept, CTS clusters of 40 sinks / 200 um.
+- **Observation**: starter `config.mk`: CORE_UTILIZATION 70, CORE_ASPECT_RATIO 2.5, MAX_ROUTING_LAYER met4, ADDER_MAP_FILE forcing `cells_adders_hd.v`, ABC buffers kept, CTS clusters of 40 sinks / 200 um. After tuning, `6_report.json` reports {timing['finish__timing__drv__setup_violation_count']} setup and {timing['finish__timing__drv__hold_violation_count']} hold violations.
 - **Hypothesis**: routing congestion from utilization, aspect ratio and the met4 ceiling; glitch power in the ripple-carry hard adders; clock skew from large clusters.
 - **Change**:
   - CORE_UTILIZATION: 70 → 45
@@ -51,5 +51,6 @@ inflates switching power.
   - OPENROAD_HIERARCHICAL: unset → 1
   - SETUP_SLACK_MARGIN: 0 → 0.2
   - HOLD_SLACK_MARGIN: 0 → 0.05
-- **Result**: `6_finish.rpt` wns max {wns.group(1) if wns else '?'}, tns max {tns.group(1) if tns else '?'}, total power {power.group(1) if power else '?'} W; die {area or '?'} um^2; `6_drc_count.rpt` {drc or '?'}; LVS {lvs}.
+- **Result**: `6_report.json`: setup_wns_ns={timing['finish__timing__setup__ws']}, setup_tns_ns={timing['finish__timing__setup__tns']}, hold_wns_ns={timing['finish__timing__hold__ws']}, hold_tns_ns={timing['finish__timing__hold__tns']}. `6_finish.rpt` total power {power.group(1) if power else '?'} W; die {area or '?'} um^2; `6_drc_count.rpt` {drc or '?'}; LVS {lvs}.
+- **Comparison**: Compared with the starter's narrow routing budget, the wider core and additional metal layer provided room to finish routing. I selected this layout; the measurements above are for the combined tuning, not isolated effects of individual changes.
 """)
