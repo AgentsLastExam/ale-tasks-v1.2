@@ -22,7 +22,8 @@ What you must do:
 
 Rules:
 - Do not modify files under `input/`.
-- Keep the final deliverables at the output-directory root, as regular files (links are not collected).
+- Submit all three files as regular files (no links). The size limits are 256 MiB for the database and 8 MiB per JSON file. Commit all changes to `warehouse.db` itself; separate journal files are not collected.
+- The warehouse earns up to five sixths of the score independently of the reports. The remaining sixth requires both valid JSON reports, checked against the inputs and your warehouse.
 - Write valid SQLite / JSON outputs only.
 
 Complete the task fully autonomously; no user will intervene.
