@@ -1,4 +1,4 @@
-"""v1.1's FluSight evaluator (reference/evaluator_only/evaluate_submission.py), rule for rule.
+"""FluSight evaluator based on v1.1's reference/evaluator_only/evaluate_submission.py.
 
 The structural rules are v1.1's and every one is a gate: the exact eight-column header, 212
 rows, reference_date 2024-12-14, horizon 1-4, target_end_date = reference_date + 7 * horizon,
@@ -10,6 +10,7 @@ metric is v1.1's: the mean single-interval 95% WIS over the 208 non-US rows,
 the four US rows are required but not scored.
 
 Changes from v1.1:
+- Reject extra cells beyond the eight named columns instead of silently ignoring them.
 - The submission is decoded as utf-8-sig, so a UTF-8 byte-order mark (pandas
   encoding="utf-8-sig", spreadsheet exports) is accepted; v1.1 read the first header as
   "\\ufeffreference_date" and rejected the whole file.
@@ -114,7 +115,9 @@ def _validated(data: bytes, truth: dict) -> dict:
         raise SubmissionError(f"Submission must contain exactly {len(truth)} rows, got {len(rows)}.")
 
     seen = {}
-    for row in rows:
+    for row_number, row in enumerate(rows, start=1):
+        if None in row:
+            raise SubmissionError(f"Data row {row_number} has more than {len(EXPECTED_FIELDS)} fields.")
         if row["reference_date"] != REFERENCE_DATE:
             raise SubmissionError(f"All rows must have reference_date={REFERENCE_DATE}.")
 
@@ -175,6 +178,7 @@ def evaluate_bytes(data: bytes, truth: dict) -> dict:
     wis_sum_all = Fraction(0)
     covered = covered_all = 0
     abs_sum = abs_sum_all = 0
+    below = above = width_sum = 0
     scored = 0
     for key in sorted(truth):
         location, _ = key
@@ -192,6 +196,9 @@ def evaluate_bytes(data: bytes, truth: dict) -> dict:
             wis_sum += wis
             covered += hit
             abs_sum += abs_error
+            below += y < l
+            above += y > u
+            width_sum += u - l
 
     n_all = len(truth)
     return {
@@ -203,6 +210,10 @@ def evaluate_bytes(data: bytes, truth: dict) -> dict:
         "secondary_metric_coverage_95_excluding_us": covered / scored,
         "tertiary_metric_mae_excluding_us": _number(Fraction(abs_sum, scored)),
         "diagnostics": {
+            "observations_below_95_excluding_us": below,
+            "observations_above_95_excluding_us": above,
+            "mean_interval_width_95_excluding_us": _number(Fraction(width_sum, scored)),
+            "mean_wis_95_us_only": _number((wis_sum_all - wis_sum) / (n_all - scored)),
             "mean_wis_95_all_locations": _number(wis_sum_all / n_all),
             "coverage_95_all_locations": covered_all / n_all,
             "mae_all_locations": _number(Fraction(abs_sum_all, n_all)),

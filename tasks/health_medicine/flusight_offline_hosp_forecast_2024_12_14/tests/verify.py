@@ -46,4 +46,5 @@ else:
     else:
         score = 1 - result.pop("mean_wis") / Fraction(baseline_wis)
         reward = float(min(Fraction(1), max(Fraction(0), score)))
+        result["diagnostics"]["unrounded_reward"] = reward
         write({"reward": reward, "baseline_wis": baseline_wis, **result})
