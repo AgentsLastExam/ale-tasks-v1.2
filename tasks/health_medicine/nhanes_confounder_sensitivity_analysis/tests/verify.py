@@ -54,7 +54,7 @@ for name in DELIVERABLES:
         problems.append(problem)
 
 if problems:
-    write({"reward": 0.0, "reason": "; ".join(problems)})
+    write({"reward": 0.0, "score_before_rounding": 0.0, "exact_match": False, "reason": "; ".join(problems)})
 else:
     result = score_output_bundle(
         candidate_subset_csv=texts["hpyl_nsaid_subset.csv"],
@@ -62,4 +62,5 @@ else:
         reference_subset_csv=reference_subset,
         reference_summary_csv=reference_summary,
     )
-    write({"reward": float(result.score), "reason": result.reason, "gates": result.details})
+    write({"reward": result.score, "score_before_rounding": result.score, "exact_match": result.passed,
+           "reason": result.reason, "gates": result.details})
