@@ -59,6 +59,8 @@ RUN git clone --quiet https://github.com/AIM-Harvard/pyradiomics /tmp/pyradiomic
 ARG BASE=/media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1/base
 COPY --chown=user:user assets/base/input/ ${BASE}/input/
 COPY --chown=user:user overrides/ ${BASE}/
+COPY radiomic_model.py /opt/radiomic_model.py
+RUN chmod 644 /opt/radiomic_model.py
 RUN install -d -o user -g user ${BASE}/output \
     && chown user:user /media/user/data/agenthle /media/user/data/agenthle/health_medicine \
         /media/user/data/agenthle/health_medicine/nsclc_radiomics_cox_signature_v1 ${BASE}
