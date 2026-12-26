@@ -30,10 +30,11 @@ lib.write_qa(out, metrics, meterset, [len(np.atleast_1d(s["w"])) for s in shapes
     "a 3D expansion on the 3 mm CT grid, written as one CLOSED_PLANAR contour per region and slice.\n"
     "- External_partial lacked its superior slices; External re-derived from the CT: HU > -350, largest 3D component, "
     "1-voxel closing, one contour per slice, type EXTERNAL.\n"
-    "- Objectives (after 3 trials): PTV squared deviation 2500 @ 77.5 Gy, underdose 10000 @ 76.5 Gy, overdose 30000 @ 78.2 Gy; "
+    "- Previously tuned objectives: PTV squared deviation 2500 @ 77.5 Gy, underdose 10000 @ 76.5 Gy, overdose 30000 @ 78.2 Gy; "
     "rectum overdose 300 @ 45 / 600 @ 64 Gy; bladder 150 @ 45 / 350 @ 64 Gy; femoral heads 200 @ 38 Gy; penile bulb mean 25 @ 25 Gy; "
     "External 150 @ 45 / 150000 @ 74 Gy. The External hot-spot penalty was raised from 8000 to 150000 to keep Dmax under 83 Gy "
-    "after sequencing.\n"
+    "after sequencing in prior tuning. This reproduction uses those settings in one pass; "
+    f"the resulting peak is {dose_zyx.max():.2f} Gy; see the DVH outcomes in report.md.\n"
     "- BeamMeterset = per-fraction sum of the beam's Engel segment weights (matRad weight units; no MU calibration is supplied).\n"))
 print(json.dumps(metrics))
 print("meterset", meterset)

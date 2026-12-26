@@ -1,5 +1,5 @@
 """Score the collected output/ with score.py under the environment's own Python 3.10, then, once
-every check has passed, have the run's LLM Judge look at the three isodose figures (plot_judge.py).
+every check has passed, have the run's LLM Judge check views and written QA (plot_judge.py).
 
 This separate verifier runs on the Task's environment image, so it has the same GNU Octave
 6.4.0, matRad c014dc82 and IPOPT mex the agent planned with; score.py (run with -I, so no user
@@ -51,10 +51,20 @@ with tempfile.TemporaryDirectory(prefix="prostate-verify-") as work:
     reward = min(1.0, max(0.0, float(result["reward"])))
     record = {"reward": reward, "failed": result["failed"], "checks": result["checks"]}
     if reward == 1.0:
-        passed, votes = plot_judge.check(result["judge_files"], figure_judge)
-        record["checks"]["figures_judge"] = {"ok": all(passed.values()), "passed": passed, "votes": votes}
-        if not all(passed.values()):
+        judged = plot_judge.check(result['judge_files'], result['qa_evidence'], figure_judge)
+        record['checks'].update(judged)
+        record['failed'] = [key for key, verdict in judged.items() if not verdict['ok']]
+        if record['failed']:
             record["reward"] = 0.0
-            record["failed"] = ["figures_judge"]
+    blocked = []
+    for key in record['failed']:
+        notes = record['checks'].get(key, {}).get('notes', [])
+        if key not in record['checks'] or (notes and all(note.startswith('not computed:') for note in notes)):
+            blocked.append(key)
+    record['diagnostics'] = {
+        'passed': [key for key, verdict in record['checks'].items() if verdict['ok']],
+        'failed_on_evidence': [key for key in record['failed'] if key not in blocked],
+        'not_evaluated': blocked + ([] if reward else ['figures_judge', 'written_qa_judge']),
+    }
 
 write(finite(record))
