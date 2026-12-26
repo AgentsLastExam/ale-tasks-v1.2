@@ -18,12 +18,30 @@ Classify each of the 60 loss events into one Basel loss event category code
 Assign business lines with the definitions in the mapping workbook, applied by the
 allocation rules. Then calculate operational-risk regulatory capital under the Basel Basic
 Indicator Approach, deriving each year's gross income from the income statements with the
-definition in the parameters workbook.
+definition in the parameters workbook. Use this exercise's full three-year
+denominator, counting only positive income in the numerator.
+
+For overlapping categories, use the reported loss mechanism. When weighing
+system failure against processing error, distinguish an interrupted or
+degraded service from an incorrect transaction or record. In the latter
+case, classify the processing error, not the technology involved. Prefer an
+explicit lapse in a bank check to an inferred third-party fraud; distinguish
+that from a reported deceptive act by an outside party.
 
 Write all final files under `/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/output`:
 - `classified_events.csv`
 - `capital_calculation.json`
-- `execution_log.txt`
+- `execution_log.txt` — identify the inputs, explain both classification rules,
+  and reconcile the statement to signed annual income and capital. See
+  `input/output_schemas/execution_log.schema.txt` for the compact log format
+  and equivalent worked calculations.
+
+Acceptance is pass/fail: all 60 IDs exactly once, both valid codes and the
+original loss on every row, at least 54 correct categories and separately
+54 correct business lines, correct BIA fields and a consistent audit trail.
+Each event has one target per column. The accuracy allowance covers
+disagreements, including borderline readings, not missing labels. Numerical
+tolerances and the loss-year reporting option are in `input/TASK_PROMPT.md`.
 
 Follow the file contracts in `/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/input/TASK_PROMPT.md` and the schemas under
 `/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/input/output_schemas`. Do not modify files under `/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/input`.

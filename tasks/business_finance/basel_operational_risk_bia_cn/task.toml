@@ -1,7 +1,7 @@
 # Agents' Last Exam v1.1 business_finance/basel_operational_risk_bia_cn, rebuilt from
 # rdi-berkeley/agents-last-exam 2e91edd, with a business-line allocation policy and re-adjudicated
-# gold labels (environment/Dockerfile). Scoring is v1.1's scripts/score_outputs.py, also checking
-# the capital calculation's intermediate values, in a separate verifier.
+# gold labels (environment/Dockerfile). Separate verification also checks completeness,
+# capital intermediates and the audit trail.
 
 schema_version = "0.2"
 artifacts = [
@@ -35,6 +35,9 @@ conversion_notes = [
   "Reference answer: the business lines of 7 of the 60 events are re-derived under the allocation rules (3 of v1.1's labels had no support in the event descriptions); categories are unchanged.",
   "Scorer: alpha, the positive-income sum, the year count, the average and each year's gross income (a loss year as its value or 0) are checked against the parameters; v1.1 checked only the final capital.",
   "Scorer: the CSV may hold extra or reordered columns besides the four required ones, and alpha may be written as a percentage; v1.1 scored a CSV with an added column 0.",
+  "Local revision of 89d4a222: require two valid codes per event and an auditable statement-to-capital reconciliation with signed annual income, even if JSON shows a zero contribution. Keep the binary 54/60 gates; report margins, coverage and failed checks. Private reference errors fail verification.",
+  "Scoring: verify the register and all capital fields first. Review the audit narrative against statement rows, then independently check reported figures and totals. Resolve disagreement with a third review.",
+  "Both prompts clarify the reported loss mechanism, single targets, pass criteria and log contract. Borderline readings use the existing accuracy allowance. Synthetic classification and capital fixtures use the oracle's worked log; archived run logs and original asset files are unchanged.",
 ]
 
 [environment]
@@ -52,6 +55,21 @@ timeout_sec = 600
 cpus = 1
 memory_mb = 2048
 
+[solution.env]
+BIA_REFERENCE_LOG = """
+Sources: operational_risk_events.xlsx, loss_event_categories.xlsx, business_line_mapping.xlsx, business_line_policy.md, capital_calculation_params.xlsx
+EL: match the reported loss mechanism in the description to the category definitions.
+BL: 1 -> 2 -> 3 (activity, then department if unresolved, then BL5).
+GI rows: R3 - R12 - R16
+Operating income before expenses and provisions, less signed banking-book disposals and insurance. Non-operating items are outside this subtotal.
+2021: 2850000000
+2022: 3120000000
+2023: -456000000
+Positive GI sum = 2850000000 + 3120000000 + 0 = 5970000000
+Average = 5970000000 / 3 = 1990000000
+Capital = 0.15 x 1990000000 = 298500000 CNY
+"""
+
 # negative: the untouched start state earns nothing
 [[calibration]]
 name = "untouched"
@@ -67,7 +85,7 @@ expect = { reward = 1 }
 name = "capital-basel-two-year-denominator"
 expect = { reward = 0 }
 
-# positive: Correct gross income with the negative 2023 reported as 0 instead of -456 m; the convention...
+# positive: JSON shows the zero contribution for 2023. The log reconciles the signed loss.
 [[calibration]]
 name = "capital-gi-2023-reported-zero"
 expect = { reward = 1 }
@@ -87,7 +105,7 @@ expect = { reward = 0 }
 name = "capital-gi-net-of-provisions-and-expenses"
 expect = { reward = 0 }
 
-# negative: Gross income taken as the income statement subtotal 营业收入 (2955/3149/104 m): it still holds...
+# negative: The operating income subtotal (2955/3149/104 m) still includes ineligible items.
 [[calibration]]
 name = "capital-gi-operating-income-subtotal"
 expect = { reward = 0 }
@@ -142,7 +160,7 @@ expect = { reward = 0 }
 name = "dept-lookup-gold-el-best-unlisted"
 expect = { reward = 0 }
 
-# negative: Gold EL; BL from Key_Departments, 运营管理部 read as 运营部, unlisted departments to the policy default... (v1.1: 0)
+# negative: Gold EL; department lookup treats operations management as operations and defaults unlisted departments to BL5.
 [[calibration]]
 name = "dept-lookup-gold-el-bl5-fallback"
 expect = { reward = 0 }
@@ -237,17 +255,17 @@ expect = { reward = 0 }
 name = "v11-gold-rekeyed"
 expect = { reward = 0 }
 
-# real run: gpt-6-astra high on the final content (run ec8c1257, 2026-11-18), accepted at 1: business lines 60/60, categories 59/60, gross income derived from the income statements and capital right
+# historical run ec8c1257, different content: 60/60 lines, 59/60 categories, correct income and capital
 [[calibration]]
 name = "run_astra_gi"
 expect = { reward = 1, business_line_correct = 60, category_correct = 59 }
 
-# real run: gpt-5.6-sol max on the final content (run 19561683, 2026-11-18), accepted at 1: business lines 60/60, categories 58/60, capital right
+# historical run 19561683, different content: 60/60 lines, 58/60 categories, correct capital
 [[calibration]]
 name = "run_sol_gi"
 expect = { reward = 1, business_line_correct = 60, category_correct = 58 }
 
-# real run: gpt-5.6-luna none on the final content (run 005ac673, 2026-11-18), accepted at 0: classification within tolerance (59/60, 58/60), but gross income taken from the wrong lines (2021-2023 at 2.964, 3.085 and 0.104 billion, 2023 turned positive), so the capital (307.65 million), the positive sum, the average and all three yearly figures are wrong
+# historical run 005ac673, different content: classification within tolerance, wrong annual income and capital
 [[calibration]]
 name = "run_luna_gi"
 expect = { reward = 0, business_line_correct = 59, category_correct = 58 }

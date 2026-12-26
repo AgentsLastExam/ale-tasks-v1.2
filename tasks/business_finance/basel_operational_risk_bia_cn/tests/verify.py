@@ -1,4 +1,4 @@
-"""Score the three outputs with v1.1's scripts/score_outputs.py, as corrected there.
+"""Score the register, BIA calculation and audit trail in the separate verifier.
 
 assets/reference holds the gold files and the parameters workbook the capital fields are derived from.
 """
