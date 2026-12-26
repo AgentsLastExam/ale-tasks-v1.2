@@ -47,7 +47,7 @@ A missing score is excluded from the denominator. Partial rows cover different t
 
 ## What changed
 
-The [original ALE](https://github.com/rdi-berkeley/agents-last-exam/tree/v1) brought together 152 expert-designed tasks. [v1.1](https://github.com/rdi-berkeley/agents-last-exam/blob/main/docs/releases/v1.1.md) retained 122, revised instructions and graders, and moved several workflows to open-source tools. **v1.2 revisits 119 of those tasks.** The [selection notes](docs/task-changes.md#selection) identifies the three outside this release.
+The [original ALE](https://github.com/rdi-berkeley/agents-last-exam/tree/v1) brought together 152 expert-designed tasks. [v1.1](https://github.com/rdi-berkeley/agents-last-exam/blob/main/docs/releases/v1.1.md) retained 122, revised instructions and graders, and moved several workflows to open-source tools. **v1.2 revisits 119 of those tasks.** See the [selection notes](docs/task-changes.md#selection) for the three tasks excluded from this release.
 
 We used external reviews, calibration cases and real agent submissions to check both directions of grading error. Would a shortcut earn credit? Could a valid solution lose points because it used a different representation? Three examples show how the answers changed the benchmark.
 
