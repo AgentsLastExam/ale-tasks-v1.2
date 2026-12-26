@@ -38,7 +38,8 @@ must show the object is the supplied mesh, unscaled):
   within EXPORT_BOX_TOL of the prop's on every side), and full_scene.obj holds all
   four objects (95% of each one's scene vertices within 2 mm of its vertices); coordinates are
   read as written, z-up metres (Blender's OBJ exporter with Up Z, Forward Y). MTL files,
-  textures, triangles or quads make no difference.
+  textures, triangles or quads make no difference. Each part's triangle surface must also
+  agree in both directions at the same tolerance and coverage.
 
 Appearance, from the verifier's own render: Cycles on the CPU, 64 samples, denoised, default
 light paths, an orthographic top-down camera at the reference framing (2.2 m across 1920 x 1080
@@ -46,7 +47,8 @@ from (0, 0, 2)); only the three props and the table are visible, lit by the scen
 world in its colour management. It counts only if verification_render.png is the scene's own
 render: the verifier renders the scene from its active camera with its own render settings
 (GATE in blender_probe.py) and the two images, reduced to 240 pixels wide, must differ by at most
-GATE_MAX_DE (mean CIE76 colour difference) at the same aspect ratio; otherwise appearance is 0.
+GATE_MAX_DE (mean CIE76 colour difference) at the same aspect ratio. Local regions under the
+saved camera must agree as well (scoring.local_agreement); otherwise appearance is 0.
 Each measure gives full credit up to its first threshold and none beyond its second, linearly
 between; a prop counts only when its geometry passed the shape check, it shows in the render
 (30% of its reference area) and it is lit rather than self-lit: rendered again with every light
@@ -64,9 +66,9 @@ baked ambient occlusion, a fully metallic material, a decimated mesh or a textur
 1024 px keep it at 0.84-1 (the reference solution, the gpt-6-astra and gpt-5.6-sol runs' scenes
 and the calibration variants); the reference render projected onto the prop (its 1.15 mm pixels
 interpolated), also only on its upward faces or on a metallic prop, stays at or below 0.48, and a
-flat colour or a missing texture at 0. A mix of the scan texture and the projected reference
-keeps enough of the scan's detail to pass at half and half (0.76-0.89) and is borderline at a
-quarter scan (0.54-0.70): the check cannot tell such a mix from baked shading.
+flat colour or a missing texture at 0. Fine detail alone can survive a mix with a projection.
+Check the decoded layout of each contributing image separately; the rendered detail test
+assesses the effective mapping rather than requiring particular UV nodes or image paths.
 - colour (0.175): per prop, CIEDE2000 between the mean Lab colour inside its mask in the
   verifier's render and inside the same prop's mask in reference_render.png: PROP_DE.
 - table (0.175): mean colour (a*b* distance) and brightness (|L*| difference) of the open
@@ -117,7 +119,7 @@ NOBODY = 65534
 BUDGET = 2400  # seconds of Blender time for both runs on the deliverable
 REFERENCE_TIMEOUT = 600  # the run on the verifier's own scans alone
 # What blender_probe.py writes to its out/ directory; read into memory when its run ends.
-OUT_FILES = ("stage.txt", "status.json", "geometry.npz", "table_distance.npy", "gate.png",
+OUT_FILES = ("stage.txt", "status.json", "geometry.npz", "sources.npz", "table_distance.npy", "gate.png",
              "main.png", "noprops.png", "unlit.png", "mask.png",
              *(f"{kind}_{n}.{ext}" for n in (1, 2, 3)
                for kind, ext in (("albedo", "npy"), ("mask", "png"), ("ref_albedo", "npy"))))
@@ -492,7 +494,16 @@ def score_geometry(result: dict, status: dict, files: dict[str, bytes]) -> dict:
     table_share = float(np.mean(np.isfinite(distance) & (distance <= TABLE_SURFACE_TOL)))
     table_ok = table_share >= SHARE
     position_checks.append(table_ok)
-    result["camera"] = camera_check(status.get("active_camera"))
+    camera = status.get("active_camera")
+    result["camera"] = camera_check(camera)
+    if camera and "projection" in camera:
+        workspace = {name: arrays[f"{name}_vertices"] for name in PROPS
+                     if f"{name}_vertices" in arrays}
+        workspace["table"] = np.array([[-0.4, -0.6, 0.42], [-0.4, 0.6, 0.42],
+                                       [0.4, -0.6, 0.42], [0.4, 0.6, 0.42]])
+        view = scoring.workspace_view(camera, workspace)
+        result["camera"]["workspace"] = view
+        result["camera"]["ok"] &= view["ok"]
     position_checks.append(result["camera"]["ok"])
     result["props"] = poses
     result["table_geometry"] = {"parts": status.get("table_parts", []), "surface_share": table_share,
@@ -501,6 +512,8 @@ def score_geometry(result: dict, status: dict, files: dict[str, bytes]) -> dict:
     exports = {}
     scene_vertices = {name: arrays.get(f"{name}_vertices", np.zeros((0, 3))) for name in PROPS}
     scene_vertices["table"] = arrays["table_vertices"] if table_ok else np.zeros((0, 3))
+    parts = {name: (scene, arrays[f"{name}_triangles"]) for name, scene in scene_vertices.items()
+             if len(scene)}
     for name in PROPS:
         vertices, triangles, error = scoring.read_obj(OUTPUT / f"{name}.obj")
         scene = scene_vertices[name] if poses[name]["pose"]["shape_ok"] else np.zeros((0, 3))
@@ -512,6 +525,10 @@ def score_geometry(result: dict, status: dict, files: dict[str, bytes]) -> dict:
                                            np.abs(vertices.max(axis=0) - scene.max(axis=0)).max()))
             entry["ok"] = (entry["in_scene"] >= SHARE and entry["covers_scene"] >= SHARE
                            and entry["box_error"] <= EXPORT_BOX_TOL)
+            if entry["ok"]:
+                surface = scoring.export_surfaces({name: parts[name]}, vertices, triangles, EXPORT_TOL)
+                entry["surface"] = surface[name]
+                entry["ok"] = min(surface[name].values()) >= SHARE
         else:
             entry["ok"] = False
         exports[f"{name}.obj"] = entry
@@ -524,6 +541,9 @@ def score_geometry(result: dict, status: dict, files: dict[str, bytes]) -> dict:
             covered[name] = scoring.fraction_within(scene, vertices, EXPORT_TOL) if usable else 0.0
         entry["covers"] = covered
         entry["ok"] = all(value >= SHARE for value in covered.values())
+        if entry["ok"]:
+            entry["surface"] = scoring.export_surfaces(parts, vertices, triangles, EXPORT_TOL)
+            entry["ok"] = all(min(part.values()) >= SHARE for part in entry["surface"].values())
     else:
         entry["ok"] = False
     exports["full_scene.obj"] = entry
@@ -549,6 +569,10 @@ def gate_check(result: dict, gate_status: dict, gate_files: dict[str, bytes],
     if detail.get("no_camera"):
         gate["error"] = "the scene has no active camera"
         return False
+    view = result["camera"].get("workspace")
+    if not view or not view["ok"]:
+        gate["error"] = "the active camera clips or misses the workspace"
+        return False
     if "gate.png" not in gate_files:
         gate["error"] = "the verifier could not render the scene from its camera"
         return False
@@ -571,7 +595,8 @@ def gate_check(result: dict, gate_status: dict, gate_files: dict[str, bytes],
     difference = np.linalg.norm(small(agent) - small(rendered), axis=2)
     gate["mean_de"] = float(difference.mean())
     gate["p90_de"] = float(np.percentile(difference, 90))
-    gate["ok"] = gate["mean_de"] <= GATE_MAX_DE
+    gate["local"] = scoring.local_agreement(agent, rendered, view["regions"])
+    gate["ok"] = gate["mean_de"] <= GATE_MAX_DE and gate["local"]["ok"]
     if not gate["ok"]:
         gate["error"] = "verification_render.png is not a render of scene.blend from its active camera"
     return gate["ok"]
@@ -590,7 +615,9 @@ def texture_checks(result: dict, poses: dict, status: dict, files: dict[str, byt
             spec["props"][name] = {"index": index, "crop": crops[name], "rotation": pose["rotation"],
                                    "origin": pose["origin"],
                                    "mesh": str(INPUT / "meshes" / MESH_DIRS[name] / "textured.obj")}
-    checks = {name: {"passed": False} for name in PROPS}
+    checks = {name: {"passed": False, "tested": False,
+                     "reason": "shape failed" if not poses[name]["pose"]["shape_ok"] else "no albedo crop"}
+              for name in PROPS}
     result["texture"] = checks
     if not spec["props"]:
         return {name: False for name in PROPS}
@@ -601,6 +628,9 @@ def texture_checks(result: dict, poses: dict, status: dict, files: dict[str, byt
                                                  timeout=REFERENCE_TIMEOUT)
     if failure is not None or not status_ref.get("albedo_ref_done"):
         raise RuntimeError(f"the verifier's albedo render of the supplied scans failed: {failure}")
+    with load_array(files, "sources.npz") as images, load_array(reference, "sources.npz") as scans:
+        sources = {name: [{**item, **scoring.scan_source(images[item["key"]], scans[name])}
+                          for item in status["colour_sources"][name]] for name in spec["props"]}
     for name, entry in spec["props"].items():
         index = entry["index"]
         agent = load_array(files, f"albedo_{index}.npy")
@@ -608,7 +638,10 @@ def texture_checks(result: dict, poses: dict, status: dict, files: dict[str, byt
         if f"ref_albedo_{index}.npy" not in reference:
             raise RuntimeError(f"the verifier's albedo render of the {name} scan is missing")
         match = scoring.texture_match(agent, mask, load_array(reference, f"ref_albedo_{index}.npy"))
-        match["passed"] = match["fine"] >= TEXTURE_MIN
+        match["tested"] = True
+        match["sources"] = sources[name]
+        match["sources_ok"] = all(item["ok"] for item in sources[name])
+        match["passed"] = match["sources_ok"] and match["fine"] >= TEXTURE_MIN
         checks[name] = match
     return {name: checks[name]["passed"] for name in PROPS}
 

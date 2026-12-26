@@ -8,6 +8,7 @@ cannot be read as asked gives a failing measure.
 from __future__ import annotations
 
 import io
+import itertools
 import math
 from pathlib import Path
 
@@ -41,7 +42,7 @@ def read_obj(path: Path) -> tuple[np.ndarray, np.ndarray, str | None]:
     vertices: list[list[float]] = []
     triangles: list[list[int]] = []
     for raw in text.splitlines():
-        line = raw.strip()
+        line = raw.partition('#')[0].strip()
         if line.startswith("v ") or line.startswith("v\t"):
             parts = line.split()
             if len(parts) < 4:
@@ -59,6 +60,9 @@ def read_obj(path: Path) -> tuple[np.ndarray, np.ndarray, str | None]:
                 except ValueError:
                     indices = []
                     break
+                if not index or abs(index) > OBJ_MAX_BYTES:
+                    indices = []
+                    break
                 indices.append(index - 1 if index > 0 else len(vertices) + index)
             for k in range(1, len(indices) - 1):
                 triangles.append([indices[0], indices[k], indices[k + 1]])
@@ -74,6 +78,8 @@ def read_obj(path: Path) -> tuple[np.ndarray, np.ndarray, str | None]:
         v = np.where(finite[:, None], v, 0.0)
     if not finite.any():
         return (*empty, "no finite vertex")
+    if np.abs(v).max() > np.finfo(np.float32).max:
+        return (*empty, "coordinate outside Blender's range")
     return v, t, None
 
 
@@ -99,6 +105,81 @@ def fraction_within(points: np.ndarray, targets: np.ndarray, distance: float) ->
         return 0.0
     found, _ = cKDTree(targets).query(points, k=1, distance_upper_bound=distance)
     return float(np.mean(np.isfinite(found)))
+
+
+def near_faces(points, corners, tolerance):
+    """Test perpendicular projections inside triangles and distances to the three edges."""
+    normal = np.cross(corners[..., 1, :] - corners[..., 0, :],
+                      corners[..., 2, :] - corners[..., 0, :])
+    norm = np.linalg.norm(normal, axis=-1)
+    plane = np.abs(np.sum(normal * (points - corners[..., 0, :]), axis=-1))
+    inside = (norm > 0) & (plane <= tolerance * norm)
+    boundary = np.zeros_like(inside)
+    for index in range(3):
+        edge = corners[..., (index + 1) % 3, :] - corners[..., index, :]
+        delta = points - corners[..., index, :]
+        inside &= np.sum(np.cross(edge, delta) * normal, axis=-1) >= 0
+        fraction = np.sum(delta * edge, axis=-1) / np.maximum(np.sum(edge * edge, axis=-1), 1e-30)
+        offset = delta - np.clip(fraction, 0, 1)[..., None] * edge
+        boundary |= np.sum(offset * offset, axis=-1) <= tolerance ** 2
+    return inside | ((norm > 0) & boundary)
+
+
+def surface_share(points, vertices, triangles, tolerance):
+    """Match area samples to actual faces, not sparse vertices or other random samples."""
+    if not len(points) or not len(triangles):
+        return 0.0
+    faces = vertices[triangles]
+    valid = np.any(np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0]), axis=1)
+    faces = faces[valid]
+    if not len(faces):
+        return 0.0
+    centres = faces.mean(axis=1)
+    radii = np.linalg.norm(faces - centres[:, None, :], axis=-1).max(axis=1)
+    bins = np.floor(np.log2(np.maximum(radii, tolerance)))
+    hit = np.zeros(len(points), dtype=bool)
+    for size in np.unique(bins):
+        indices = np.flatnonzero(bins == size)
+        tree = cKDTree(centres[indices])
+        remaining = np.flatnonzero(~hit)
+        for start in range(0, len(remaining), 256):
+            batch = remaining[start:start + 256]
+            for offset in range(0, len(indices), 24):
+                ranks = range(offset + 1, min(len(indices), offset + 24) + 1)
+                distance, nearest = tree.query(points[batch], k=list(ranks))
+                candidates = indices[nearest]
+                rows, cols = np.nonzero(distance <= radii[candidates] + tolerance)
+                close = near_faces(points[batch[rows]], faces[candidates[rows, cols]], tolerance)
+                hit[batch[rows[close]]] = True
+                batch = batch[~hit[batch] & (distance[:, -1] <= 2 ** (size + 1) + tolerance)]
+                if not len(batch):
+                    break
+    return float(hit.mean())
+
+
+def export_surfaces(parts, vertices, triangles, tolerance):
+    """Assign whole faces by their corners, so the tabletop cannot drown out a small prop."""
+    if len(parts) == 1:
+        owners = np.zeros(len(triangles), dtype=int)
+    else:
+        costs = []
+        attached = np.zeros(len(vertices), dtype=bool)
+        for scene, _ in parts.values():
+            distances, _ = cKDTree(scene).query(vertices)
+            inside = ((vertices >= scene.min(axis=0) - tolerance) &
+                      (vertices <= scene.max(axis=0) + tolerance)).all(axis=1)
+            attached |= inside
+            costs.append((distances + (~inside))[triangles].max(axis=1))
+        owners = np.argmin(costs, axis=0)
+        owners[~attached[triangles].any(axis=1)] = -1
+    result = {}
+    for index, (name, (scene, faces)) in enumerate(parts.items()):
+        exported = triangles[owners == index]
+        source = sample_surface(scene, faces, 4096, seed=23)
+        target = sample_surface(vertices, exported, 4096, seed=29)
+        result[name] = {"covers_scene": surface_share(source, vertices, exported, tolerance),
+                        "in_scene": surface_share(target, scene, faces, tolerance)}
+    return result
 
 
 # ---- prop poses ----
@@ -156,11 +237,32 @@ def icp(source: SourceMesh, points: np.ndarray, r: np.ndarray, t: np.ndarray,
     return r, t, distance
 
 
+def unordered_pose(source, vertices):
+    """The scans have distinct principal moments. Test every proper axis sign combination."""
+    original = np.unique(source.vertices, axis=0)
+    placed = np.unique(vertices, axis=0)
+    if len(original) != len(placed):
+        return None
+    basis = np.linalg.eigh(np.cov(original.T))[1]
+    world = np.linalg.eigh(np.cov(placed.T))[1]
+    tree = cKDTree(placed)
+    for signs in itertools.product((-1, 1), repeat=3):
+        rotation = (world * signs) @ basis.T
+        if np.linalg.det(rotation) < 0:
+            continue
+        transformed = (original - original.mean(axis=0)) @ rotation.T + placed.mean(axis=0)
+        distance, indices = tree.query(transformed)
+        if distance.max() <= 1e-5 and len(np.unique(indices)) == len(original):
+            return kabsch(original, placed[indices])
+    return None
+
+
 def fit_pose(source: SourceMesh, vertices: np.ndarray) -> dict:
     """The rigid pose that puts the supplied mesh where the agent's vertices are.
 
     The agent's mesh normally keeps the supplied vertex order (Blender's OBJ importer does), and
-    then the pose is the exact least-squares fit of corresponding vertices. Otherwise (a remeshed,
+    then the pose is the exact least-squares fit of corresponding vertices. Check unordered
+    rigid correspondence as well before approximating the surface. Otherwise (a remeshed,
     decimated or edited object) the supplied surface is fitted to the agent's vertices by
     nearest-point ICP from 72 starting orientations. The shape check then requires the agent's
     geometry to be the supplied mesh: 95% of its vertices within SHAPE_P95 of the fitted surface,
@@ -175,13 +277,17 @@ def fit_pose(source: SourceMesh, vertices: np.ndarray) -> dict:
     if len(vertices) == len(source.vertices):
         r, t = kabsch(source.vertices, vertices)
         residual = np.linalg.norm(source.vertices @ r.T + t - vertices, axis=1)
-        if np.percentile(residual, 95) <= 0.001:
+        if residual.max() <= 1e-5:
             pose = (r, t)
             result["method"] = "corresponding vertices"
-    rng = np.random.default_rng(3)
-    sample = vertices if len(vertices) <= 4000 else vertices[rng.choice(len(vertices), 4000, replace=False)]
     if pose is None:
-        best = None
+        pose = unordered_pose(source, vertices)
+        result["method"] = "unordered vertices"
+    if pose is None:
+        vertices = vertices[np.lexsort(vertices.T)]
+        rng = np.random.default_rng(3)
+        sample = vertices[rng.choice(len(vertices), min(4000, len(vertices)), replace=False)]
+        candidates = []
         coarse = sample[:800]
         centre = sample.mean(axis=0)
         for up in UPS:
@@ -189,11 +295,18 @@ def fit_pose(source: SourceMesh, vertices: np.ndarray) -> dict:
                 r0 = rotation_z(yaw) @ up
                 t0 = centre - r0 @ source.vertices.mean(axis=0)
                 r, t, distance = icp(source, coarse, r0, t0, 12)
-                score = float(np.mean(distance))
-                if best is None or score < best[0]:
-                    best = (score, r, t)
-        r, t, _ = icp(source, sample, best[1], best[2], 30)
-        pose = (r, t)
+                candidates.append((float(distance.mean()), r, t))
+        starts, refined = [], []
+        for _, rotation, origin in sorted(candidates, key=lambda item: item[0]):
+            if any(np.linalg.norm(rotation - previous) < 0.35 for previous in starts):
+                continue
+            starts.append(rotation)
+            rotation, origin, _ = icp(source, sample, rotation, origin, 30)
+            rotation, origin, residual = icp(source, vertices, rotation, origin, 15)
+            refined.append((float(residual.mean()), rotation, origin))
+            if len(refined) == 4:
+                break
+        pose = min(refined, key=lambda item: item[0])[1:]
         result["method"] = "nearest-point fit"
     r, t = pose
     local = (vertices - t) @ r
@@ -239,6 +352,56 @@ def load_rgb(source: Path | bytes, max_pixels: int = 40_000_000) -> tuple[np.nda
         return None, f"not a readable image: {type(error).__name__}"
     alpha = rgba[..., 3:4] / 255.0
     return rgba[..., :3] * alpha + 128.0 * (1.0 - alpha), None
+
+
+def workspace_view(camera, parts):
+    """Project world-space bounds into the saved, square-pixel gate frame (top left origin)."""
+    matrix = np.array(camera["matrix"], dtype=float)
+    matrix[:3, :3] /= np.maximum(np.linalg.norm(matrix[:3, :3], axis=0), 1e-12)
+    if abs(np.linalg.det(matrix)) < 1e-10:
+        return {"ok": False, "error": "singular camera transform"}
+    inverse = np.linalg.inv(matrix)
+    near, far = camera["clip"]
+    regions, clipped, outside = {}, [], []
+    for name, points in parts.items():
+        local = points @ inverse[:, :3].T + inverse[:, 3]
+        depth = -local[:, 2]
+        projected = local @ np.asarray(camera["projection"]).T
+        coords = projected[:, :2] / np.maximum(projected[:, 3:4], 1e-12)
+        coords = 0.5 + coords * [0.5, -0.5]
+        low, high = np.clip([coords.min(axis=0), coords.max(axis=0)], 0, 1)
+        if np.any(low >= high):
+            inside_table = (np.abs(points.mean(axis=0)[:2]) <= [0.4, 0.6]).all()
+            if inside_table:
+                outside.append(name)
+            continue
+        if np.any((depth < near) | (depth > far)):
+            clipped.append(name)
+        regions[name] = [*low, *high]
+    return {"ok": not clipped and not outside and "table" in regions, "clip": camera["clip"],
+            "clipped": clipped, "outside": outside, "regions": regions}
+
+
+def local_agreement(agent, rendered, regions):
+    """Compare the saved view locally, smoothing subpixel and sampling noise before Lab."""
+    height, width = rendered.shape[:2]
+
+    def filtered(rgb):
+        image = Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8))
+        resized = image.resize((width, height), Image.Resampling.LANCZOS)
+        return srgb_to_lab(ndimage.gaussian_filter(np.asarray(resized, float), (1.25, 1.25, 0)))
+
+    difference = np.linalg.norm(filtered(agent) - filtered(rendered), axis=2)
+    patch = ndimage.uniform_filter(difference, size=max(8, round(width / 60)))
+    scores = {}
+    for name, bounds in regions.items():
+        left, top, right, bottom = np.asarray(bounds) * [width, height, width, height]
+        window = np.s_[int(top):math.ceil(bottom), int(left):math.ceil(right)]
+        mean = float(difference[window].mean())
+        peak = float(patch[window].max())
+        scores[name] = {"mean_de": mean, "patch_de": peak,
+                        "ok": mean <= (2.5 if name == "table" else 5.0) and peak <= 9.0}
+    return {"ok": bool(scores) and all(item["ok"] for item in scores.values()), "regions": scores}
 
 
 def srgb_to_lab(rgb: np.ndarray) -> np.ndarray:
@@ -423,6 +586,24 @@ def affine_r2(agent: np.ndarray, reference: np.ndarray) -> float:
     coefficients, *_ = np.linalg.lstsq(design, agent, rcond=None)
     residual = float(((agent - design @ coefficients) ** 2).sum())
     return float(max(0.0, 1.0 - residual / total))
+
+
+def scan_source(image, scan):
+    """Compare texture layout, allowing global channel mixes and smooth nonlinear grades."""
+    if not scan.size or not np.isfinite(scan).all() or np.max(scan) <= 1e-4:
+        raise RuntimeError('the verifier could not decode the supplied scan texture')
+    if image.shape != scan.shape or not np.isfinite(image).all():
+        return {"ok": False, "error": "unreadable colour source"}
+    if np.ptp(image, axis=(0, 1)).max() < 1e-6:
+        return {"ok": True, "constant": True}
+    original = scan.reshape(-1, 3).astype(float)
+    actual = image.reshape(-1, 3).astype(float)
+    active = np.max(original, axis=1) > 1e-4
+    original, actual = original[active], actual[active]
+    actual = (actual - actual.mean(axis=0)) / max(np.ptp(actual, axis=0).max(), 1e-12)
+    features = np.column_stack((original, original ** 2, np.sqrt(np.abs(original))))
+    explained = affine_r2(actual, features)
+    return {"ok": explained >= 0.90, "scan_layout": explained}
 
 
 def texture_match(agent_rgba: np.ndarray, agent_mask: np.ndarray, reference_rgba: np.ndarray,
