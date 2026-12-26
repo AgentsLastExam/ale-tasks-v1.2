@@ -38,6 +38,8 @@ ROWS = [
     ("Requested", "Shot log and continuity report of the whole element"),
     ("For", "Restoration team (picture repair and grading), intertitle reconstruction and English subtitling, QC"),
     ("Timeline", "The access copy's own timeline; its first frame is 00:00:00:00"),
+    ("Timing", "Locate every clear cut and each shot and card, even within groups. Aim for frame accuracy; tenths of seconds are fine. Allow for fades or dissolves and distinguish cards from blank intervals. Use elapsed time, display frames or drop/non-drop timecode. Make the units and end convention clear; the next start may imply the out."),
+    ("Content", "Identify subjects and action across cuts, give each card's wording (transcription or faithful translation; both should agree if supplied), and note continuity and condition. Put the times and descriptions in body paragraphs or tables. Images may supplement, not replace, the text."),
     ("Deliver to", "output/storyboard.docx (Word document)"),
     ("Note", "Log what is on the element; no synopsis or outside sources."),
 ]
