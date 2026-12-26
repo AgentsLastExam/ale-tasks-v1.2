@@ -10,3 +10,9 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+cat >> /media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output/revised_analysis_report.md <<'RECIPE'
+
+```scoring-recipe
+{"features":["*_tm1","dem_female","risk_score_t"],"target":"gagne_sum_t","model":"hist","params":{"max_iter":600,"learning_rate":0.02,"max_leaf_nodes":15,"min_samples_leaf":50,"l2_regularization":1.0,"random_state":0},"folds":5,"holdout":"mean"}
+```
+RECIPE

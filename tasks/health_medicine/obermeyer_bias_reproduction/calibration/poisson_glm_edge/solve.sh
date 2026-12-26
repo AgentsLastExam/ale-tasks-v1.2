@@ -10,3 +10,4 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+python3 "$here/refresh_fit.py" /media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base

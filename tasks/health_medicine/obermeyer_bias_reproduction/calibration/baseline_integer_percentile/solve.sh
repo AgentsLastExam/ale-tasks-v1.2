@@ -10,3 +10,15 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+output=/media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output
+python3 - "$output/full_predictions.csv" >> "$output/revised_analysis_report.md" <<'PY'
+import json
+import sys
+import pandas as pd
+
+minimum = pd.read_csv(sys.argv[1]).revised_score.min()
+print('\nCorrection to the table note: this is a rule, not a fitted model.\n\n```scoring-recipe')
+print(json.dumps(dict(model='column', features=['risk_score_t'], percentile=True, weight=100,
+                      decimals='floor' if minimum == 0 else 'ceil')))
+print('```')
+PY
