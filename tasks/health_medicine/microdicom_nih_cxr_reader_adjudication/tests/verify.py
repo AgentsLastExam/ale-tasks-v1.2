@@ -1,4 +1,4 @@
-"""Score the three adjudication TSVs as v1.1's evaluate() did, on the regenerated cohort.
+"""Score the three adjudication TSVs on the regenerated cohort.
 
 Each file is worth 1/3 and passes or fails as a whole, as in v1.1:
 
@@ -7,16 +7,17 @@ Each file is worth 1/3 and passes or fails as a whole, as in v1.1:
   intersection over union (IoU) of at least 0.50 with the reference box. The reference box is the
   NIH expert box for that image. The correct reader's draft overlaps it with IoU 0.6-0.9 and the
   other reader's draft with IoU below 0.2, so copying the right reader's box passes, as does a
-  redrawn box on the same lesion.
+  redrawn box on the same lesion. Joint reader/box accuracy is diagnostic only.
 - adjudication_log.tsv passes when every selected_reader is reader_a or reader_b, every
   disagreement_type is box_disagreement, and its (case_id, selected_reader, disagreement_type)
-  rows equal the reference's. resolution_basis is free text and not compared.
+  rows equal the reference's. Each resolution_basis must be populated with text,
+  not a placeholder or a repeated decision field. Its wording is not compared.
 - final_impressions.tsv passes when every row has final_finding_label Atelectasis and
   final_impression_label positive_for_atelectasis and its rows equal the reference's. It counts
   only when adjudicated_boxes.tsv passes: both labels are constants the instruction gives, so on
   its own the file earned a third without any adjudication.
 
-Changes from v1.1 besides that gate: columns are found by name, so every required column must be
+Columns are found by name, so every required column must be
 present but their order and further columns are free (v1.1 required the exact header line); and
 files are decoded as UTF-8 with or without the byte-order mark Windows PowerShell 5.1 writes
 (v1.1 rejected the mark, which zeroed all three files).
@@ -27,11 +28,10 @@ Task error; a missing, unreadable or malformed output fails that file.
 
 import csv
 import io
+import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
-
-from orbit_verify import write
 
 HERE = Path(__file__).resolve().parent
 OUTPUT_DIR = Path(r"E:\agenthle\health_medicine\microdicom_nih_cxr_reader_adjudication\base\output")
@@ -46,6 +46,20 @@ LOG_COMPARED = ["case_id", "selected_reader", "disagreement_type"]
 IMPRESSION_COLUMNS = ["case_id", "final_finding_label", "final_impression_label"]
 READERS = {"reader_a", "reader_b"}
 BOX_IOU_THRESHOLD = Decimal("0.50")
+BASIS_PLACEHOLDERS = {
+    "na", "nan", "none", "null", "nil", "unknown", "missing", "blank", "tbd", "todo",
+    "placeholder", "pending", "yes", "no", "ok", "done", "x", "test", "dummy", "tba",
+    "notapplicable", "notavailable", "notprovided", "notrecorded", "nobasis", "norationale",
+    "readera", "readerb", "boxdisagreement", "resolutionbasis", "positiveforatelectasis",
+    "sameasabove", "seeabove", "ditto",
+}
+BASIS_BOILERPLATE = BASIS_PLACEHOLDERS | {
+    "a", "b", "n", "i", "the", "is", "was", "for", "of", "and", "because", "not",
+    "case", "id", "reader", "box", "disagreement", "resolution", "basis", "reason", "rationale",
+    "given", "available", "applicable", "provided", "recorded", "documented", "specified",
+    "selected", "select", "chosen", "chose", "choice", "preferred", "correct", "better",
+    "final", "finding", "impression", "label", "positive", "atelectasis",
+}
 
 
 class Invalid(ValueError):
@@ -144,6 +158,15 @@ def _check_boxes(reference: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return {"passed": not failed, "failed_cases": failed, "cases": cases}
 
 
+def _has_basis(row: dict[str, str]) -> bool:
+    words = re.findall(r"[^\W_]+", row["resolution_basis"].casefold())
+    if "".join(words) in BASIS_PLACEHOLDERS:
+        return False
+    case_words = re.findall(r"[^\W_]+", row["case_id"].casefold())
+    remaining = set(words) - BASIS_BOILERPLATE - set(case_words) - {"".join(case_words)}
+    return any(char.isalpha() for word in remaining for char in word)
+
+
 def _check_log(reference: list[dict[str, str]]) -> dict[str, Any]:
     rows = _read(OUTPUT_DIR / LOG, LOG_COLUMNS)
     for row in rows:
@@ -154,7 +177,13 @@ def _check_log(reference: list[dict[str, str]]) -> dict[str, Any]:
     key = lambda row: tuple(row[name] for name in LOG_COMPARED)  # noqa: E731
     got, want = sorted(map(key, rows)), sorted(map(key, reference))
     differing = sorted({row[0] for row in set(got) ^ set(want)})
-    return {"passed": got == want, "rows": len(rows), "differing_cases": differing}
+    invalid_basis = sorted({row["case_id"] for row in rows if not _has_basis(row)})
+    return {
+        "passed": got == want and not invalid_basis,
+        "rows": len(rows),
+        "differing_cases": differing,
+        "invalid_basis_cases": invalid_basis,
+    }
 
 
 def _check_impressions(reference: list[dict[str, str]]) -> dict[str, Any]:
@@ -190,13 +219,23 @@ def verify() -> dict[str, Any]:
     impressions = _run(_check_impressions, reference_impressions)
     impressions["counted"] = impressions["passed"] and boxes["passed"]
     passed = [boxes["passed"], log["passed"], impressions["counted"]]
+    total = len(reference_boxes)
+    matched = total - len(boxes["failed_cases"]) if "failed_cases" in boxes else None
     return {
         "reward": sum(passed) / 3,
         "files_passed": sum(passed),
+        "reader_box_diagnostic": {
+            "matched": matched,
+            "total": total,
+            "accuracy": matched / total if matched is not None else None,
+        },
         BOXES: boxes,
         LOG: log,
         IMPRESSIONS: impressions,
     }
 
 
-write(verify())
+if __name__ == "__main__":
+    from orbit_verify import write
+
+    write(verify())
