@@ -24,6 +24,10 @@ Required output files:
 - `/media/user/data/agenthle/visual_media/compress_3dgs_scene_ply/base/output/results.json`
 - `/media/user/data/agenthle/visual_media/compress_3dgs_scene_ply/base/output/compression_report.json`
 
+Save each view as JPEG or lossless PNG. Keep the exact manifest filename, including `.jpg`, for either encoding. JPEG quality 75 or higher is recommended. Both encodings must meet the same rendering requirements in `task_prompt.md`.
+
+`results.json` and `compression_report.json` must each be at most 1 MiB (1,048,576 bytes), including optional fields and whitespace. If either file exceeds this limit, the submission scores zero.
+
 Important:
 - the holdout filenames are public
 - the visible JPGs for those holdout names are placeholders only
