@@ -16,7 +16,7 @@ source_variant = "base"
 source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/go_game_reconstruction_1"
 source_snapshot = "2026-10-27"
 conversion_notes = [
-  "Converted to Orbit Task format 0.2: inputs and the Sabaki AppImage in environment/assets, the eight reference positions in tests/assets, the reference game and calibration cases under calibration/.",
+  "Converted to Orbit Task format 0.2: inputs and the Sabaki AppImage in environment/assets, the eight reference positions in tests/assets, the reference game in solution/assets and calibration cases under calibration/.",
   "Runs in a container with a desktop instead of v1.1's shared desktop image; verification runs in a separate container over the candidate SGF, scored from a private copy.",
   "Environment: one Python 3.12 with the standard packages and sgfmill 1.1.1, the task card's SGF library, which v1.1 installed into the wrong interpreter; Sabaki 0.52.2's runtime libraries.",
   "The reference game never reaches the agent's machine: v1.1 decrypted it where the agent could reach it, so a symlink to it scored full marks.",
@@ -26,6 +26,8 @@ conversion_notes = [
   "Instruction: adds \"No passes\" to the constraints and states the rules scored: legal under Chinese rules, the five opening moves, moves without setup stones, main line only, one game per SGF file.",
   "Scorer rewritten: the eight positions still earn 1/8 each, but only for one 19x19 game of exactly 168 moves, without passes or setup stones, alternating from Black and opening with the given moves.",
   "Scorer replays every move under Chinese rules (captures, no suicide, positional superko); v1.1 credited shuffled stones, suicides, passes in place of captures and extra moves after move 168.",
+  "Any legal reconstruction can earn the eight checkpoint credits. RE and RU labels are optional and unscored. Multiple SGFs require reconstructed_game.sgf. Broken verifier inputs fail verification.",
+  "For nonzero board scores, an Orbit LLM Judge checks required incremental Sabaki GUI entry, export and tool restrictions against recorded actions/results and the submitted main line. A method violation earns zero; the board score is retained separately. Unavailable or inconclusive evidence fails verification. Oracle fixtures test board scoring only, not method compliance.",
 ]
 
 [environment]
