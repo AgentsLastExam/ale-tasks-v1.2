@@ -50,7 +50,12 @@ assert len(labels) == 21
 with open(base / "input/label_definitions.tsv", encoding="utf-8", newline="") as f:
     defs = list(csv.DictReader(f, delimiter="\t"))
 assert [d["label"] for d in defs] == labels
-assert all(("High:" in d["definition"]) != (d["definition"] == "The label has its standard meaning.") for d in defs)
+for row in defs:
+    definition = row["definition"]
+    if row["label"] == "BM CD8 + CD4 T cell":
+        assert definition.startswith("Reference name: ") and "High:" not in definition
+    else:
+        assert "High:" in definition or definition == "The label has its standard meaning."
 
 adata = sc.read_h5ad(base / "input/tms_marrow_unlabeled.h5ad")
 assert adata.shape == (14517, 22966) and adata.raw is not None

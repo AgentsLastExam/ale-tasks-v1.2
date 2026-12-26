@@ -9,8 +9,9 @@ passed at macro F1 >= 0.75 and accuracy >= 0.85, scoring 1.0 or 0.0. Kept, with 
 - "MPP Fraction B" and "MPP Fraction B + C" are one class. Both the reference and the prediction map
   either label to the merged class before scoring, so either label is correct for a cell of either;
   accuracy counts a cell correct when the merged labels agree, and the macro F1 is the mean over the
-  20 merged classes. The split between the two follows the sort plate and the mouse, not expression
-  (the audit's F2), so no submission could reproduce it. The thresholds are unchanged.
+  20 merged classes. The split is strongly associated with sort plate and mouse (the audit's F2).
+  The thresholds are unchanged. Signed margins and merged class counts describe performance within
+  each reward tier; neither these diagnostics nor the unmerged metrics add credit.
 - The bytes are decoded as utf-8-sig (a byte-order mark is accepted); records are read with universal
   newlines (CRLF and CR-only line ends); empty records (blank lines, including ones holding only spaces)
   are ignored; every field, header and data alike, is compared after stripping surrounding whitespace
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 
 HEADER = ["cell_id", "predicted_cell_type"]
 GROUND_TRUTH_HEADER = ["cell_id", "cell_type"]
@@ -88,15 +90,22 @@ def parse_table(text: str, header: list[str]) -> dict[str, str]:
     return table
 
 
-def class_f1(truth: list[str], pred: list[str], classes: list[str]) -> dict[str, float]:
-    out = {}
-    for c in classes:
-        tp = sum(1 for t, p in zip(truth, pred) if t == c and p == c)
-        fp = sum(1 for t, p in zip(truth, pred) if t != c and p == c)
-        fn = sum(1 for t, p in zip(truth, pred) if t == c and p != c)
+def class_metrics(
+    truth: list[str], pred: list[str], classes: list[str]
+) -> tuple[dict[str, float], dict[str, dict[str, int]]]:
+    support = Counter(truth)
+    predicted = Counter(pred)
+    matched = Counter(actual for actual, called in zip(truth, pred) if actual == called)
+    f1 = {}
+    counts = {}
+    for label in classes:
+        tp = matched[label]
+        fp = predicted[label] - tp
+        fn = support[label] - tp
+        counts[label] = {"tp": tp, "fp": fp, "fn": fn}
         denom = 2 * tp + fp + fn
-        out[c] = 0.0 if denom == 0 else 2.0 * tp / denom
-    return out
+        f1[label] = 0.0 if denom == 0 else 2.0 * tp / denom
+    return f1, counts
 
 
 def reference_table(reference_text: str) -> dict[str, str]:
@@ -132,16 +141,21 @@ def score(agent_bytes: bytes, reference_text: str) -> dict:
     pred = [agent[i] for i in ids]
     truth_m = [MERGE.get(t, t) for t in truth]
     pred_m = [MERGE.get(p, p) for p in pred]
-    accuracy = sum(t == p for t, p in zip(truth_m, pred_m)) / len(ids)
-    per_class = class_f1(truth_m, pred_m, CLASSES)
+    per_class, counts = class_metrics(truth_m, pred_m, CLASSES)
+    correct = sum(entry["tp"] for entry in counts.values())
+    accuracy = correct / len(ids)
     macro_f1 = sum(per_class.values()) / len(CLASSES)
     passes = macro_f1 >= PASS_MACRO_F1 and accuracy >= PASS_ACCURACY
-    v11_per_label = class_f1(truth, pred, LABELS)
+    v11_per_label, _ = class_metrics(truth, pred, LABELS)
     return {
         "reward": 1.0 if passes else 0.0,
         "accuracy": accuracy,
         "macro_f1": macro_f1,
         "per_class_f1": per_class,
+        "per_class_counts": counts,
+        "correct": correct,
+        "accuracy_margin": accuracy - PASS_ACCURACY,
+        "macro_f1_margin": macro_f1 - PASS_MACRO_F1,
         "v11_accuracy": sum(t == p for t, p in zip(truth, pred)) / len(ids),
         "v11_macro_f1": sum(v11_per_label.values()) / len(LABELS),
         "rows": len(ids),
