@@ -13,6 +13,7 @@
   (assets_prev), liabilities, revenue (first of the usual revenue tags, rev; banks' interest and
   noninterest income, rev_bank), cost of revenue, SG&A (or G&A plus selling and marketing), R&D,
   interest expense, operating income, depreciation and amortization, and gross profit.
+  New snapshots also include bank noninterest expense and revenue net of interest expense where reported.
 - sec_public_float.csv.gz: dei:EntityPublicFloat dated in June, in USD, by CIK and year.
 - rf_monthly.csv: monthly risk-free rate in percent, the last DGS1MO yield of the month before / 12.
 - sample_salt.txt: 32 random hex digits, mixed into the seed that draws the tickers for the
@@ -54,6 +55,8 @@ GROUPS = {
              "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization", "CostOfServices"],
     "sga": ["SellingGeneralAndAdministrativeExpense"],
     "rnd": ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"],
+    "net_revenue": ["RevenuesNetOfInterestExpense"],
+    "noninterest_expense": ["NoninterestExpense", "NonInterestExpense"],
     "interest": ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"],
     "opinc": ["OperatingIncomeLoss"],
     "dep": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",
@@ -111,7 +114,7 @@ def one_company(data, cik):
             row[name] = next((series[t][end] / 1e6 for t in tags if end in series.get(t, {})), None)
         for name, tags in PARTS.items():
             parts = [series.get(t, {}).get(end) for t in tags]
-            row[name] = sum(p or 0 for p in parts) / 1e6 if any(p is not None for p in parts) else None
+            row[name] = sum(parts) / 1e6 if all(p is not None for p in parts) else None
         if row["sga"] is None:
             row["sga"] = row["sga_parts"]
         del row["sga_parts"]
