@@ -18,7 +18,7 @@ We made a separate choice about network access. Web access lets us test how well
 
 We prepared the software and data in advance and **blocked direct agent network access on 118 of 119 tasks**. The [financial data reconstruction task](tasks/business_finance/ff5_public_reconstruction/task.toml) allows a short list of public sources. Graders have their own network policies and run in separate environments except on [Odoo](tasks/business_finance/odoo/), where the grader checks live application state.
 
-With the environments in place, we ran agents against each revision and used their submissions and our partners’ analyses to test the graders. In [cloud cost optimization](tasks/computing_math/cost_optimization_1/), for example, the grader now checks prices and savings against structured records and uses an LLM to assess the business rationale. A mistake on one instance leaves credit for the others intact. The suite includes 6,372 calibration cases to test grading decisions like these. See the [task-by-task change log](docs/task-changes.md) for the full set of revisions.
+With the environments in place, we ran agents against each revision and used their submissions and our partners’ analyses to test the graders. In [cloud cost optimization](tasks/computing_math/cost_optimization_1/), for example, the grader now checks prices and savings against structured records and uses an LLM to assess the business rationale. A mistake on one instance leaves credit for the others intact. The suite includes 6,374 calibration cases to test grading decisions like these. See the [task-by-task change log](docs/task-changes.md) for the full set of revisions.
 
 ### Why release it now?
 
@@ -26,7 +26,7 @@ Agents improved much faster than we anticipated. Our honest assessment is that *
 
 As we build more challenging problems for **ALE v1.5 and v2**, we want v1.2 to serve a different purpose. For teams developing smaller models or testing a new agent harness, it can be a **first exam** that shows which workflows an agent can complete and where it still needs help.
 
-Consider what a high score can hide. Codex 0.146.0 with GPT-6 Astra averaged 93.49 out of 100, yet earned partial credit on 31 of the 119 tasks. On [Kubernetes migration](tasks/computing_math/k8s_migration_1/instruction.md), it scored **96/100**. The application passed all eight functional checks, but the CI/CD workflow failed the deployment and verification checks. A team working on that agent would know exactly which part of the workflow to investigate.
+Consider what a high score can hide. Codex 0.146.0 with GPT-6 Astra averaged 94.50 out of 100, yet earned partial credit on 30 of the 119 tasks. On [Kubernetes migration](tasks/computing_math/k8s_migration_1/instruction.md), it scored **96/100**. The application passed all eight functional checks, but the CI/CD workflow failed the deployment and verification checks. A team working on that agent would know exactly which part of the workflow to investigate.
 
 That’s why we kept refining the tasks even as frontier scores rose. If teams are going to use a few lost points to guide their next experiment, they need to trust what those points mean and be able to inspect the evidence themselves.
 
@@ -38,20 +38,20 @@ The [run index](results/runs.csv) links each task and agent to a single [traject
 
 ## Leaderboard
 
-Snapshot of 27 December 2026 · [Run-level data](results/runs.csv) · [Recompute the tables](results/README.md#recompute-the-tables) · [Known grading limitations](results/README.md#known-grading-limitations)
+Snapshot of 27 December 2026 · [Run-level data](results/runs.csv) · [Recompute the tables](results/README.md#recompute-the-tables) · [Grading updates](results/README.md#grading-updates)
 
 Each row reports one **harness CLI version and model** at high reasoning effort. We used Orbit 0.2.1 and each task’s own time limit, five hours for 118 tasks and eight hours for [Gillespie](tasks/physical_sciences/gillespie_gene_regulatory_network/environment/overrides/input/problem_spec.md#compute-budget). Score is the mean reward on a 0–100 scale. Pass rate is the percentage of scored tasks with a recorded reward of exactly 1. Token counts, agent time and turns are **totals** over the scored tasks in that row. Cached input is included in input. One turn is one answered agent model call. [Judge usage](#configure-the-llm-judge) is counted separately.
 
 <!-- results:start -->
 | Harness (CLI version) | Model | Tasks scored | Score | Pass rate | Input (M) | Cached input (M) | Output (M) | Time (h) | Turns |
 |:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Codex 0.146.0 | GPT-6.3 Astra | 119/119 | 95.72 | 78.2% | 265.24 | 235.96 | 1.88 | 44.0 | 5,086 |
-| Codex 0.146.0 | GPT-6 Astra | 119/119 | 93.49 | 72.3% | 647.06 | 630.28 | 5.18 | 81.0 | 7,939 |
-| Claude Code 2.1.326 | Claude Sonnet 5.5 | 119/119 | 88.72 | 58.8% | 714.00 | 681.59 | 5.58 | 71.3 | 6,150 |
-| Claude Code 2.1.326 | Claude Opus 5.5¹ | 119/119 | 87.25 | 60.5% | 821.79 | 779.05 | 5.70 | 75.8 | 6,310 |
-| Kimi Code 2.3.2 | Kimi K3.1 Pro | 119/119 | 83.42 | 62.2% | 3,246.14 | 3,220.15 | 7.24 | 98.4 | 12,286 |
-| Codex 0.146.0 | DeepSeek V4.1 Flash² | 118/119 | 76.67 | 51.7% | 3,216.10 | 3,139.84 | 26.98 | 156.2 | 27,434 |
-| ZCode 0.17.0 | GLM-5.3 | 119/119 | 75.45 | 55.5% | 1,477.97 | 1,453.13 | 13.79 | 123.0 | 9,880 |
+| Codex 0.146.0 | GPT-6.3 Astra | 119/119 | 95.88 | 79.0% | 265.55 | 236.33 | 1.88 | 43.9 | 5,085 |
+| Codex 0.146.0 | GPT-6 Astra | 119/119 | 94.50 | 73.9% | 658.33 | 641.13 | 5.24 | 81.5 | 8,052 |
+| Claude Code 2.1.326 | Claude Sonnet 5.5 | 119/119 | 88.77 | 58.8% | 695.57 | 663.23 | 5.52 | 69.6 | 6,054 |
+| Claude Code 2.1.326 | Claude Opus 5.5¹ | 119/119 | 88.76 | 62.2% | 816.49 | 772.60 | 5.70 | 75.8 | 6,276 |
+| Kimi Code 2.3.2 | Kimi K3.1 Pro | 119/119 | 83.43 | 62.2% | 3,280.92 | 3,255.24 | 7.33 | 96.2 | 12,380 |
+| Codex 0.146.0 | DeepSeek V4.1 Flash² | 118/119 | 77.66 | 52.5% | 3,302.33 | 3,223.72 | 27.91 | 156.6 | 28,094 |
+| ZCode 0.17.0 | GLM-5.3 | 119/119 | 74.77 | 55.5% | 1,471.78 | 1,446.94 | 13.82 | 123.4 | 9,836 |
 
 <sub>¹ Claude Opus 5.5 refused the [glucose control](tasks/health_medicine/simglucose_safe_basal_control_instance_1/), [protein ensemble scoring](tasks/life_sciences/idp_ensemble_scoring/) and [lenacapavir table extraction](tasks/physical_sciences/lenacapavir_sar_table2_extraction/) tasks. Each counts as zero.</sub>
 
@@ -97,7 +97,7 @@ Open the episode’s `result.json` for the outcome, `verification.json` for the 
 
 [33 of the 119 tasks](docs/llm-judges.md) use an LLM to grade part of the submission. These tasks need judge access even when you run the oracle or evaluate an agent from another provider. The pricing example above uses only programmatic checks.
 
-Across [four complete evaluations](docs/llm-judges.md#observed-usage), grading one agent on all 119 tasks took an average of **182 judge calls, 2.18 million input tokens and 88,000 output tokens**. About 712,000 of those input tokens came from cache. This estimate excludes the agent’s own calls and separate calibration runs.
+Across [four complete evaluations](docs/llm-judges.md#observed-usage), grading one agent on all 119 tasks took an average of **182 judge calls, 2.19 million input tokens and 88,000 output tokens**. About 709,000 of those input tokens came from cache. This estimate excludes the agent’s own calls and separate calibration runs.
 
 The [leaderboard configuration](results/judge.toml) uses GPT-6 Astra with high reasoning effort through the OpenAI Responses API. On the Orbit host, set `ORBIT_OPENAI_API_KEY` in the local `.env`. For a custom endpoint, also set `ORBIT_OPENAI_BASE_URL` to the provider root. Keep credentials out of the task package.
 

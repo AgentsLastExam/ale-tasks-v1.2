@@ -8,15 +8,15 @@ The four examples below each cover all 119 tasks in the [27 December 2026 leader
 
 | Agent evaluated | Judge calls | Input tokens | Cached input tokens | Output tokens |
 |:---|---:|---:|---:|---:|
-| Codex 0.146.0 · GPT-6 Astra | 185 | 2,180,150 | 712,448 | 87,419 |
-| Claude Code 2.1.326 · Claude Sonnet 5.5 | 188 | 2,139,202 | 753,408 | 94,123 |
-| Kimi Code 2.3.2 · Kimi K3.1 Pro | 177 | 2,135,095 | 699,136 | 95,734 |
-| ZCode 0.17.0 · GLM-5.3 | 178 | 2,277,926 | 684,032 | 74,612 |
-| Mean | 182 | 2,183,093 | 712,256 | 87,972 |
+| Codex 0.146.0 · GPT-6 Astra | 185 | 2,182,766 | 712,704 | 87,547 |
+| Claude Code 2.1.326 · Claude Sonnet 5.5 | 188 | 2,141,818 | 737,920 | 94,147 |
+| Kimi Code 2.3.2 · Kimi K3.1 Pro | 177 | 2,137,711 | 682,752 | 95,796 |
+| ZCode 0.17.0 · GLM-5.3 | 178 | 2,280,542 | 702,848 | 74,627 |
+| Mean | 182 | 2,185,709 | 709,056 | 88,029 |
 
 A task can request several judgments. For example, [humanoid control](../tasks/engineering/humanoid_wbc_policy_evaluation/) used 48 calls per run across these four evaluations. A grader can also skip the judge when a required file is missing. Budget separately for calibration, additional attempts or regrading.
 
-To reproduce the totals, use each agent’s entries in the [run index](../results/runs.csv). In each episode’s `trace.transport.jsonl`, count records where `kind` is `call` and `purpose` is `judge`. Sum `input_tokens`, `cache_read_tokens` and `output_tokens` across those records. The [main leaderboard](../README.md#leaderboard) excludes these calls from the agent totals.
+To reproduce the totals, use each agent’s entries in the [run index](../results/runs.csv). Use `regrade/trace.transport.jsonl` for regraded episodes and the original `trace.transport.jsonl` for the rest. In each file, count records where `kind` is `call` and `purpose` is `judge`. Sum `input_tokens`, `cache_read_tokens` and `output_tokens` across those records. The [main leaderboard](../README.md#leaderboard) excludes these calls from the agent totals.
 
 ## Task list
 

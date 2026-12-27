@@ -41,14 +41,13 @@ The leaderboard reports each harness CLI version alongside its model. We used Or
 
 Token counts are shown in millions in the README and as integers in the CSV. All resource totals use the same scored runs as the reward calculation. They exclude verifier model usage and the cost of unsuccessful attempts that produced no score. They do not measure the total cost of collecting the dataset.
 
-## Known grading limitations
+## Grading updates
 
-We report the frozen graders’ scores without manual adjustments. Comparing submissions and replaying individual checks revealed four limitations worth considering when comparing agents.
+All seven agents ran the [five-factor reconstruction](../tasks/business_finance/ff5_public_reconstruction/) again under its revised instructions. For [TP53](../tasks/life_sciences/tp53_locus_variant_histone_browser_svg/) and [Obermeyer](../tasks/health_medicine/obermeyer_bias_reproduction/), only grading changed. We regraded all seven agents’ original files and verified byte-for-byte agreement. The table uses fresh GPT-6.3 Astra attempts on both revised tasks and the regraded submissions for the six other agents.
 
-* **[TP53 genome browser](../tasks/life_sciences/tp53_locus_variant_histone_browser_svg/)**. The grader can mistake grid lines and label backgrounds for variant markers. An axis can also obscure very short bars in the rendered image. Changing only these styling details changed scores on otherwise identical data.
-* **[Obermeyer bias reproduction](../tasks/health_medicine/obermeyer_bias_reproduction/)**. The reference splits tied risk scores in input order. The task leaves tie handling open. Assigning each tie its average rank can produce valid group counts and means that the grader rejects.
-* **[Five-factor reconstruction](../tasks/business_finance/ff5_public_reconstruction/)**. The profitability check can treat missing expense fields as zero. In the bank sample, submissions that account for noninterest expense can therefore fail the match threshold. Failing this check sets the entire reward to zero.
-* **[Silicon absorption](../tasks/physical_sciences/silicon_bse_absorption/)**. Both parts require the screening and Sigma calculation to finish within 12 minutes. One submission hit that limit on its original worker but passed on a different worker with the same CPU and memory limits. A zero on this check can reflect execution speed as well as the submitted method.
+The [silicon absorption](../tasks/physical_sciences/silicon_bse_absorption/) grader gives screening and Sigma 12 minutes. The GPT-6 Astra submission timed out on its original worker. On a different worker with the same limits, two diagnostic checks and the recorded replay all finished in time with the same score. We used the recorded replay for this entry. Scores near a runtime limit can depend on worker performance.
+
+Orbit 0.2.1 rounds these rewards to the nearest thousandth before storing them. For example, a raw reward of 0.999533 is recorded as 1.000 and counts as a pass. A reward of 0.999050 is recorded as 0.999 and earns partial credit.
 
 ## Inspect a run
 
@@ -56,11 +55,13 @@ Use this optional check to audit an individual score or token count against the 
 
 The [run archive](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs) requires separate approval from the task assets. Find the task and model in [runs.csv](runs.csv). The `archive` column gives the file path in that dataset at the [listed revision](runs-revision.txt). The `sha256` column identifies the exact file. The optional `companion` URL points to a separate large artifact or the input files referenced by the record.
 
-For example, download the [Codex 0.146.0 and GPT-6.3 Astra pricing run](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs/blob/c9cba6adfab158d61d4ba0aa57da73097202abee/tasks/business_finance-american_option_pricing_ls/4bbc330c-46c8-4234-94b0-e3d0fd2c6925.tar.gz). From the repository root, pass its local path to the checker.
+For example, download the [Codex 0.146.0 and GPT-6.3 Astra pricing run](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs/blob/b7ef9b71f98ee7376abcb7e4d2620664a20541ad/tasks/business_finance-american_option_pricing_ls/4bbc330c-46c8-4234-94b0-e3d0fd2c6925.tar.gz). From the repository root, pass its local path to the checker.
 
 ```bash
 python3 results/check_run.py ~/Downloads/4bbc330c-46c8-4234-94b0-e3d0fd2c6925.tar.gz
 ```
+
+For a regraded submission, the original episode remains at the root of its archive. The `regrade/` directory holds the replay, including the score used in the table and a manifest linking the original task, the scoring revision and the replay with its file restoration script. Agent time, turns and tokens always come from the original episode.
 
 The checker reads the archive without extracting or executing its contents. It verifies the archive hash, task digest, agent configuration, reward and resource totals. For this example, the reward is **1.0** and 13 model responses account for 213,773 input tokens, including 140,395 cached tokens, and 5,581 output tokens.
 

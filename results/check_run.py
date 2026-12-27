@@ -19,11 +19,22 @@ def index(name, key):
 def measure(archive):
     facts = {key: 0 for key in (*TOKENS, "turns")}
     limits = set()
+    replay = {}
+    snapshots = {}
     for item in archive:
         name = item.name.removeprefix("./")
         if not item.isfile():
             continue
-        if name == "trace.transport.jsonl":
+        if name in ("artifacts/snapshot.json", "regrade/artifacts/snapshot.json"):
+            snapshots[name] = archive.extractfile(item).read()
+        elif name in (
+            "regrade/manifest.json",
+            "regrade/result.json",
+            "regrade/verification.json",
+            "regrade/lock.json",
+        ):
+            replay[name.split("/")[-1]] = json.load(archive.extractfile(item))
+        elif name == "trace.transport.jsonl":
             for line in archive.extractfile(item):
                 call = json.loads(line)
                 if call.get("kind") != "call" or call.get("purpose") == "judge":
@@ -66,6 +77,35 @@ def measure(archive):
         raise ValueError("Agent time limits disagree in the archive")
     if limits:
         facts["agent_timeout_sec"] = limits.pop()
+    if replay:
+        manifest = replay["manifest.json"]
+        grader = replay["lock.json"]
+        outputs = {
+            name: {
+                entry["source"]: entry["content_identity"]
+                for entry in json.loads(raw)["entries"]
+                if entry["kind"] == "file"
+            }
+            for name, raw in snapshots.items()
+        }
+        files = outputs.get("artifacts/snapshot.json")
+        if not files or files != outputs.get("regrade/artifacts/snapshot.json"):
+            raise ValueError("Regraded output differs from the original submission")
+        if (
+            grader["agent"]["harness"] != "oracle"
+            or replay["result.json"]["status"] != "completed"
+            or grader["task"]["name"] != lock["task"]["name"]
+            or grader["task"]["content_digest"] != manifest["replay_digest"]
+            or facts["digest"] != manifest["original_digest"]
+            or facts["reward"] != facts["verified"]
+        ):
+            raise ValueError("The original episode and its regrade disagree")
+        facts.update(
+            digest=manifest["task_digest"],
+            release_digest=manifest["release_digest"],
+            reward=replay["result.json"]["rewards"]["reward"],
+            verified=replay["verification.json"]["reward"],
+        )
     return facts
 
 
@@ -90,6 +130,8 @@ def check(path, runs, tasks):
         verified=reward,
         agent_seconds=float(row["agent_seconds"]),
     )
+    if "release_digest" in actual:
+        expected["release_digest"] = task["release_digest"]
     expected["digest"] = task["digest"]
     expected["agent_timeout_sec"] = int(task["agent_timeout_sec"])
     expected["effort"] = row["effort"]
