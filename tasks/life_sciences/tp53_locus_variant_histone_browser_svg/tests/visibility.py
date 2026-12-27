@@ -11,9 +11,9 @@ from PIL import Image, ImageChops
 RASTER = Path(__file__).with_name('raster.py')
 
 
-def contrast(first, second):
+def contrast(first, second, threshold=12):
     red, green, blue = ImageChops.difference(first, second).split()
-    return ImageChops.lighter(red, ImageChops.lighter(green, blue)).point(lambda level: 255 if level >= 12 else 0)
+    return ImageChops.lighter(red, ImageChops.lighter(green, blue)).point(lambda level: 255 if level >= threshold else 0)
 
 
 class Paint:
@@ -87,8 +87,8 @@ class Paint:
         visible = self.letters.crop(box).histogram()[255]
         return visible >= max(3, 0.72 * self.ink.crop(box).histogram()[255])
 
-    def mask(self, shapes):
-        return contrast(self.full, self.render(shapes))
+    def mask(self, shapes, threshold=12):
+        return contrast(self.full, self.render(shapes), threshold)
 
     def marked(self, xpos, top, bottom):
         if self.line_mask is None:
@@ -108,6 +108,10 @@ class Paint:
                 hit = None
             hits.append((height, bool(hit)))
         high = [hit for height, hit in hits if height >= 0.8 * peak]
-        body = [hit for height, hit in hits if height * self.scale >= 0.3]
+        # An axis stroke can legitimately obscure subpixel signal. Weight by
+        # projected height within the four-pixel probe, capping the influence
+        # of tall peaks so they cannot compensate for a missing signal body.
+        body = [(min(4, h * self.scale), hit) for h, hit in hits if h * self.scale >= 0.3]
         return (any(hit for height, hit in hits if height >= 0.99 * peak)
-                and sum(high) >= 0.9 * len(high) and sum(body) >= 0.85 * len(body))
+                and sum(high) >= 0.9 * len(high)
+                and sum(w for w, hit in body if hit) >= 0.85 * sum(w for w, _ in body))

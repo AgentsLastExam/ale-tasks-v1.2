@@ -218,9 +218,10 @@ def _fraction(raw: str | None) -> float:
 
 # ---------------------------------------------------------------- rendered text
 
+# Keep the bounds estimate in sync with the default 12 px text in librsvg.
 TEXT_ROOT_STATE = {
     "visibility": "visible", "opacity": 1.0, "fill": "black", "stroke": "none",
-    "fill-opacity": "1", "stroke-opacity": "1", "font-size": "16", "text-anchor": "start",
+    "fill-opacity": "1", "stroke-opacity": "1", "font-size": "12", "text-anchor": "start",
     "stroke-width": "1",
 }
 
@@ -442,7 +443,9 @@ def _anchor(elem: ET.Element) -> tuple[float, float]:
     if x is None:
         for child in elem.iter():
             if _local(child.tag) == "tspan" and _first_number(child.get("x")) is not None:
-                x, y = _first_number(child.get("x")), _first_number(child.get("y"))
+                x = _first_number(child.get("x"))
+                if y is None:
+                    y = _first_number(child.get("y"))
                 break
     return ((x or 0.0) + (_first_number(elem.get('dx')) or 0),
             (y or 0.0) + (_first_number(elem.get('dy')) or 0))
@@ -1407,7 +1410,18 @@ def signal_candidates(root: ET.Element, span: tuple[float, float, float] | None 
 def _bar_versions(members: list[tuple], baseline: float, direction: str) -> list[tuple]:
     """A bar group's versions, one per distinct combination of its rect filters."""
     versions, seen = [], set()
-    for aligned in _filtered_bars([entry[:-1] for entry in members], baseline):
+    layouts = _filtered_bars([entry[:-1] for entry in members], baseline)
+    # Gap shading can share the bar stroke and baseline. A stripe fill used
+    # exclusively at panel height also identifies its narrower occurrences.
+    if members:
+        full = max(abs(entry[2] - baseline) for entry in members)
+        widths = sorted(entry[1] - entry[0] for entry in members)
+        wide = {e.get('fill') for l, r, tip, _, e in members
+                if r - l > 4 * widths[len(widths) // 2] and abs(tip - baseline) == full}
+        wide.difference_update(e.get('fill') for _, _, tip, _, e in members if abs(tip - baseline) < full)
+        if wide:
+            layouts.extend(_filtered_bars([row[:-1] for row in members if row[-1].get('fill') not in wide], baseline))
+    for aligned in layouts:
         key = tuple(aligned)
         if aligned and key not in seen:
             seen.add(key)
@@ -1916,8 +1930,12 @@ def readings(version, direction, ruler, declared):
         if index and not _trim_counts(contour, points, ruler):
             continue
         if _positions(contour)[1]:
-            runs = [(left, right, tip) for (left, tip), (right, other) in zip(contour, contour[1:])
-                    if right > left and abs(tip - other) <= 1e-7]
+            # Step renderers may simplify adjacent, nearly equal heights into a
+            # shallow slope. A change under one user unit can represent a
+            # single bin, still subject to the same independent numeric fit.
+            runs = [(left, right, (tip + other) / 2) for (left, tip), (right, other) in zip(contour, contour[1:])
+                    if right > left and (abs(tip - other) <= 1e-7 or
+                                         right - left > 0.16 and abs(tip - other) < 1)]
             if runs and all(abs(first[1] - second[0]) <= 0.16 for first, second in zip(runs, runs[1:])):
                 for edges, values in partitions(runs, direction):
                     if declared is None or cuts == edges:
@@ -2060,7 +2078,12 @@ def numerical_fit(version, root, reference, direction, ruler, items):
             for summary, expected in profiles.items():
                 if summary not in summaries:
                     continue
-                for name, scale in transforms.items():
+                options = transforms
+                if 'log10' in transforms and 0 in expected and any(expected):
+                    # On a log axis a gap can share the lowest plotted level.
+                    floor = min(value for value in expected if value > 0)
+                    options = dict(transforms, log10_floor=lambda value, low=floor: math.log10(value or low))
+                for name, scale in options.items():
                     try:
                         fit = fit_values(observed, expected, scale, sign, base, ticks)
                     except (OverflowError, ZeroDivisionError, ValueError):
@@ -2251,6 +2274,13 @@ def score_svg_bytes(svg_bytes: bytes, profile_for) -> SvgScoreResult:
         return SvgScoreResult(0.10, checks, [problem])
     checks["valid_svg"] = True
     try:
+        # A single plain label cannot show three ticks or a signal. When
+        # neither identity nor provenance is present, avoid sending an
+        # arbitrarily long text run to the rasterizer for no possible credit.
+        if len(root) == 1 and _local(root[0].tag) == 'text' and not len(root[0]):
+            label = root[0].text or ''
+            if not re.search(r'k[ -]?562', label, re.I) and not provenance_check([label])[0]:
+                return SvgScoreResult(0.0, checks, ["isolated text without track or provenance evidence"])
         paint = Paint(root, root_viewport(root))
         shapes = {}
         items = rendered_text(root, paint=paint, shapes=shapes)
@@ -2263,7 +2293,8 @@ def score_svg_bytes(svg_bytes: bytes, profile_for) -> SvgScoreResult:
         centred = offset_labels(rendered_text(root, centred=True, half_widths=half_widths, marks=marks, paint=paint))
         readings_at_marks = mark_rulers(centred, half_widths, marks)
         row = max(readings_at_marks, key=len, default=row) or max(rulers(coordinates), key=len, default=None)
-        checks['track_evidence'], track_note = track_check(items, shapes, paint, locus_span(row), START, END)
+        checks['track_evidence'], track_note = track_check(
+            items, shapes, paint, locus_span(row), START, END, row or [], zip(centred, half_widths))
         checks["graphical_evidence"], signal_note, signal = signal_check(root, profile_for, direction, locus_span(row),
                                                                          reading_fit(row), items=items, paint=paint)
         if checks["graphical_evidence"] and checks["coordinate_evidence"]:
