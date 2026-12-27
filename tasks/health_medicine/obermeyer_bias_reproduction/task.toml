@@ -116,6 +116,16 @@ expect = { reward = 0 }
 name = "csv_nan_scores"
 expect = { reward = 0 }
 
+# Only the health comparison is submitted. Both rows use the stated average ranks.
+[[calibration]]
+name = "average_rank_deciles"
+expect = { reward = [0.066, 0.067], judge_health_mechanism = 1, report_points = 1 }
+
+# The second row instead splits ties in input order while claiming to average them.
+[[calibration]]
+name = "mixed_rank_deciles"
+expect = { reward = 0, judge_health_mechanism = 0, report_points = 0 }
+
 # negative: full_predictions.csv is a symbolic link to the real file (prepare.sh); links are never collected or followed. (v1.1: 0.8292)
 [[calibration]]
 name = "csv_symlink"
