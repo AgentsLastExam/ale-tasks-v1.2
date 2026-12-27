@@ -1,13 +1,10 @@
 """The facts the report Judge grades against, computed from the cohort and the submitted CSV.
 
 The mechanism facts use the patients whose year-t outcomes the agent could see, the training half.
-They cover the binnings agents use, so a correct report is not failed
-for a choice the facts lack (the audit's Judge probe false-failed value-quantile deciles when it
-had only rank deciles): rank deciles (quantile cut of the ranks), percentile-rank deciles (decile
-floor(10 rank / n) + 1, the cut of rank(pct=True)), value deciles, quintiles and ventiles of
-risk_score_t; exact, capped, rank-decile and value-decile strata of gagne_sum_t; within-stratum gaps
-weighted by stratum size; and several regressions. Two decile conventions can put a boundary patient
-or two in different deciles, which moves a mean in the third decimal. The group facts give every
+Risk strata include quantiles of ranks or values and deciles of percentile ranks with several
+tie conventions. A tied block at a boundary can move many patients, changing counts and means.
+These alternatives are for descriptive comparisons only. The scored groups always break ties
+by patient ID. The group facts give every
 patient set the agent could rank (all patients, the training half, the held-out half) at the group
 sizes reports use (round of 3 percent, the floor and ceiling of 1, 2, 3, 5 and 10 percent, where the
 ceiling is the group above that percentile of the ranks, and the 97th percentile of the values), for
@@ -75,15 +72,23 @@ def _fixed_effects(codes: pd.Series) -> dict[str, np.ndarray]:
     return {name: dummies[name].to_numpy() for name in dummies.columns}
 
 
+def _percentile_deciles(values: pd.Series, ties: str) -> pd.Series:
+    """Decile = min(10, 1 + floor(10 * rank / n)). Preserve half ranks at boundaries."""
+    ranks = values.rank(method=ties)
+    return (10 * ranks // len(values)).clip(upper=9).astype(int) + 1
+
+
 def _mechanism(frame: pd.DataFrame) -> dict:
     risk, gagne, cost = frame.risk_score_t, frame.gagne_sum_t, frame.cost_t
     black = (frame.race == "black").to_numpy(float)
     white = 1.0 - black
     rank = risk.rank(method="first")
-    percentile_decile = np.minimum(rank.astype(int) * 10 // len(frame), 9) + 1
     health = {
         "risk_rank_deciles": _by_bins(frame, pd.qcut(rank, 10, labels=range(1, 11)), "gagne_sum_t", 3, "black_minus_white"),
-        "risk_percentile_rank_deciles": _by_bins(frame, percentile_decile, "gagne_sum_t", 3, "black_minus_white"),
+        "risk_percentile_rank_deciles_by_tie_method": {
+            ties: _by_bins(frame, _percentile_deciles(risk, ties), "gagne_sum_t", 3, "black_minus_white")
+            for ties in ("average", "first", "min", "max")
+        },
         "risk_value_deciles": _by_bins(frame, pd.qcut(risk, 10, duplicates="drop"), "gagne_sum_t", 3, "black_minus_white"),
         "risk_rank_quintiles": _by_bins(frame, pd.qcut(rank, 5, labels=range(1, 6)), "gagne_sum_t", 3, "black_minus_white"),
         "risk_rank_ventiles": _by_bins(frame, pd.qcut(rank, 20, labels=range(1, 21)), "gagne_sum_t", 3, "black_minus_white"),
