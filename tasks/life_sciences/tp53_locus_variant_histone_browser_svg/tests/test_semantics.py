@@ -59,6 +59,15 @@ class Interpretation(unittest.TestCase):
                      'Subset: 90 records pass the quality filter'):
             self.assertFalse(tracks.contradiction(note, scorer.START, scorer.END), note)
 
+    def test_context_annotations(self):
+        for note in ('Nearest chr17 breakpoints: 7,337,647 (DEL, left) and 8,808,527 (BND, right)',
+                     '7 records in the 2.1 Mb context window (3 DEL, 4 BND)',
+                     'The nearest call is 235,191 bp away.'):
+            self.assertFalse(tracks.contradiction(note, scorer.START, scorer.END), note)
+        for note in ('Nearest chr17 breakpoints: 7,581,500', 'VCF: breakpoints: 2',
+                     '7 records in the context window (3 DEL in this window)'):
+            self.assertTrue(tracks.contradiction(note, scorer.START, scorer.END), note)
+
     def test_rules_are_not_results(self):
         rules = ['An SV record is shown if its span or a breakend mate intersects the window.',
                  'If 2 calls overlap, display both calls.',

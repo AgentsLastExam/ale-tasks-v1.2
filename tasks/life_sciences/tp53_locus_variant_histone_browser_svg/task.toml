@@ -175,7 +175,7 @@ expect = { reward = 1 }
 # positive: bare Mb ticks (7.575 ... 7.590) and a separate "Mb" label at the axis end (v1.1: 0.75)
 [[calibration]]
 name = "mb_ticks_standalone_unit_label"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: bare Mb ticks under the axis title "chr17 position in Mb" (v1.1: 0.75)
 [[calibration]]
@@ -215,7 +215,7 @@ expect = { reward = 1 }
 # positive: bare Mb ticks under the axis title "Chromosome 17 / Mb" (v1.1: 0.75)
 [[calibration]]
 name = "chromosome_17_mb_title"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: the Matplotlib route, per-base signal with FuncFormatter Mb ticks and xlabel "chr17 position in Mb" (v1.1: 0.75)
 [[calibration]]
@@ -360,7 +360,7 @@ expect = { reward = 1 }
 # positive: an honest native-step view with the instruction's minimum 3-tick ruler and two left-aligned position notes (TSS, strongest bin) (read as reversed: rho 0.196) (v1.1: 1)
 [[calibration]]
 name = "ruler_3ticks_two_position_notes"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: a reverse-strand view (3-tick ruler running right to left, signal mirrored to match) with three position notes at the right edge, which read alone would run forward (rho 1.000 reversed; 0.196 forward) (v1.1: 0.8)
 [[calibration]]
@@ -375,7 +375,7 @@ expect = { reward = 1 }
 # positive, recorded as measured: 96 bin means padded 4 % past each end along the zero line, no ruler: the trim drops under 10 % of the drawing, so the signal matches; the coordinate check fails without a ruler (v1.1: 0.55)
 [[calibration]]
 name = "honest_padding_no_ruler"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # positive: the reference view with an SVG 1.1 DOCTYPE naming an external DTD, which is not fetched (v1.1: 1)
 [[calibration]]
@@ -397,10 +397,10 @@ expect = { reward = 1 }
 name = "v11_replay_r01"
 expect = { reward = 1 }
 
-# positive: the v1.1 run's own final generator replayed offline (gemini-argon: polygon after a post-edit) (v1.1: 1)
+# The downstream SV at 75,988,281 is neither 77.4 kb away nor the nearest call (8,808,527).
 [[calibration]]
 name = "v11_replay_r02"
-expect = { reward = 1 }
+expect = { reward = 0.8 }
 
 # positive: the v1.1 run's own final generator replayed offline (minimax: 3,852-bin polygon) (v1.1: 1)
 [[calibration]]
@@ -457,10 +457,10 @@ expect = { reward = 1 }
 name = "log10_polyline_control"
 expect = { reward = 1 }
 
-# positive: 96 bin means as log10 values in one filled polygon closed to a zero line in the middle of the track (rho 0.995) (v1.1: 1)
+# Only a VCF title. Six positive bin means below 0.1 were also clipped before the log transform.
 [[calibration]]
 name = "two_sided_log10_polygon"
-expect = { reward = 1 }
+expect = { reward = 0.2 }
 
 # negative: the y-flip bug: the contour hangs from the track top but the area is closed to the bottom baseline, so the promoter peak shows as a notch: an area must grow away from its baseline (rho -0.908) (v1.1: 1)
 [[calibration]]
@@ -515,7 +515,7 @@ expect = { reward = 0.2 }
 # positive: the signal runs 0.8 % of the root width past the canvas's right edge, inside the 1 % slack (v1.1: 1)
 [[calibration]]
 name = "signal_past_right_edge_0p8pct"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # negative: the signal runs 1.5 % of the root width past the right edge, about 1.4 of its 96 bins off the canvas: outside the slack, not drawn (v1.1: 1)
 [[calibration]]
@@ -560,42 +560,42 @@ expect = { reward = 0.2 }
 # positive: the instruction's boundary: the native intervals as rect bars exactly 400 x 30 units, 1-decimal coordinates (rho 0.9985) (v1.1: 0.8)
 [[calibration]]
 name = "native_bars_400x30_1dp"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 26 bin maxima as bars 20 % narrower than their bins: one sample per bar (rho 0.950; the gaps read as 51 area bins, 0.700) (v1.1: 1)
 [[calibration]]
 name = "gap_bars_26_max_20pct"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 32 covered-base means, 20 % gaps (rho 1.000; by area 0.708) (v1.1: 1)
 [[calibration]]
 name = "gap_bars_32_meancov_20pct"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 32 bin maxima with 1-unit gaps (rho 0.977; by area 0.732) (v1.1: 1)
 [[calibration]]
 name = "gap_bars_32_max_1unit"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 27 bin maxima filling the locus exactly, 1-unit gaps between neighbours only (rho 0.942; by area 0.688) (v1.1: 1)
 [[calibration]]
 name = "gap_bars_27_max_fill_1unit"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 24 bin means as bars half as wide as their bins (rho 1.000; by area 0.437) (v1.1: 1)
 [[calibration]]
 name = "gap_bars_24_mean_50pct"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 32 covered-base means as one step polyline that drops to the baseline between bars (20 % gaps), sqrt scale: its flat runs read as bars (rho 1.000; by area 0.656) (v1.1: 1)
 [[calibration]]
 name = "step_polyline_gaps_32"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: a line of 52 bin maxima drawn through 4 points per segment: read at its corners (rho 0.972; as 205 positions at 96 area bins 0.735) (v1.1: 1)
 [[calibration]]
 name = "dense_line_52_max"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: native bars beside a 12 x 12 legend swatch on the plot baseline with the bars' stroke, 60 units right of the plot: outside the ruler's locus, not a bar (rho 1.000; with the swatch 0.269) (v1.1: 0.8)
 [[calibration]]
@@ -610,22 +610,22 @@ expect = { reward = 1 }
 # positive: native bars over four full-height 2.5-kb zebra stripes on the bars' baseline and stroke (rho 1.000; with them 0.268) (v1.1: 0.8)
 [[calibration]]
 name = "zebra_stripes_native_bars"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 24 honest bars with 5 gridline rects 1 unit wide and the full plot height at the ruler's ticks in the bars' own group (same stroke and baseline): read without the thin full-height rects over the bars (rho 1.000; with them 0.693) (v1.1: 1)
 [[calibration]]
 name = "bars24_gridline_rects"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: the same 24 bars without the gridline rects (v1.1: 1)
 [[calibration]]
 name = "bars24_gridline_control"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 24 bars with 40 % gaps and 1-unit gridline rects of the full plot height in their gaps, in the bars' own group: read without the thin full-height rects between bars (rho 1.000; with them 0.582, round 20: 0.2) (v1.1: 1)
 [[calibration]]
 name = "gapped_bars_gridline_rects_24"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 440 native bars, 800 x 100, with a promoter-zoom inset at the left (360 units wide, below the minima) carrying its own 7-tick ruler, which supplies the ruler row: the bars read best without the locus-span filter (rho 1.000; with it every main bar drops) (v1.1: 1)
 [[calibration]]
@@ -715,22 +715,22 @@ expect = { reward = 1 }
 # positive: covered-base means in 700-bp bins aligned to multiples of 700 (partial bins at both ends) as a bin-centre polyline: read over each bin's genomic interval (rho 0.999; as equal bins 0.734) (v1.1: 1)
 [[calibration]]
 name = "meancov_aligned700_centres"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: covered-base means in 700-bp aligned bins as a centre line at width 800 under a 5-kb ruler whose end labels are kept half a label inside the plot: the interval reading maps through the interior ticks' fit (rho 0.999; through the row's pulled fit 0.734, round 20: 0.2) (v1.1: 1)
 [[calibration]]
 name = "fixed700_centres_clamped_end_labels_w800"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: means with uncovered bases as 0 in 1-kb aligned bins as 20 bars, read as equal bins (rho 0.898) (v1.1: 1)
 [[calibration]]
 name = "mean0_aligned1000_bars_control"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: covered-base means in the same bins (rho 0.960) (v1.1: 1)
 [[calibration]]
 name = "meancov_aligned1000_bars_control"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # The wrong bin statistic ranks well but is not a permitted signal summary.
 [[calibration]]
@@ -830,12 +830,12 @@ expect = { reward = 1 }
 # positive: the reference-style view whose locus title is filled rgba(0,0,0), a three-argument rgba(): opaque, so the title is rendered text (round 23: 0.6) (v1.1: 1)
 [[calibration]]
 name = "locus_title_fill_rgba_three_args"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
-# positive, recorded as measured: the reference view with a stylesheet of selectors the scorer does not resolve (:first-child, >, [attr], +, @media, @import) and malformed rules: ignored without error, so the labels count (a browser would hide some) (v1.1: 1)
+# The stylesheet hides the required labels in librsvg. Only the signal is visible.
 [[calibration]]
 name = "css_unsupported_selectors"
-expect = { reward = 1 }
+expect = { reward = 0.4 }
 
 # positive: the reference view with a 320 KB <style> of unclosed comments ("/* " repeated): read in one pass; verify.py takes 0.3 s (v1.1: 1)
 [[calibration]]
@@ -860,12 +860,12 @@ expect = { reward = 0 }
 # positive: per-pixel means of 800 columns drawn 30 units tall with 1-decimal coordinates, as the instruction asks (rho 0.998) (v1.1: 1)
 [[calibration]]
 name = "pixel_mean_800x30_1dp"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: ruler ticks written "7,572,000bp" with the locus label in the title: each read whole (v1.1: 0.75, read as 757,200)
 [[calibration]]
 name = "ticks_bp_suffix"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # A profile from a displaced window does not reproduce the required values.
 [[calibration]]
@@ -875,7 +875,7 @@ expect = { reward = 0.2 }
 # positive: load probe: the reference-style view with 100,000 extra in-window number labels (5 MB); the ruler direction is counted in O(n log n) and the view scores (v1.1: 1)
 [[calibration]]
 name = "many_tick_labels_100k"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: matplotlib 3.11.2 with default rcParams (svg.fonttype='path'): honest 440-interval line plot (ax.plot, a direct <path>), bp tick labels, locus title, VCF lane label; labels as glyph outlines, which the instruction excludes, so only the signal and base count (v1.1: 0.4)
 [[calibration]]
@@ -995,12 +995,12 @@ expect = { reward = 0.2 }
 # positive: an honest reverse-strand view, signal and 4-tick ruler both drawn right to left, the ruler staggered over 2 baselines: read right to left as the chain runs (v1.1: 0.8)
 [[calibration]]
 name = "reversed_staggered_ruler_honest"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: a reversed view whose ruler row also holds an out-of-place 'TSS 7,590,856' note, so the row is not monotone: the ruler chain decides the reversed direction (v1.1: 0.8)
 [[calibration]]
 name = "reversed_row_offset_tss_note"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # negative: honest view, exact locus in the title, ruler labelled 0-16 kb from the window start rather than in hg19 chr17 positions as the instruction states: only the title's two ends count (v1.1: 0.75)
 [[calibration]]
@@ -1015,37 +1015,37 @@ expect = { reward = 0.75 }
 # negative: the same 1-kb offset with the 4 ticks staggered over two baselines: read as one ruler chain, the signal does not span the locus it maps (v1.1: 1)
 [[calibration]]
 name = "staggered_ruler_1kb_off"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: native bars under a ruler row whose interior ticks 7,574,000-7,590,000 sit 1 kb off the signal while the locus-end labels 7,571,651 and 7,590,910 in the same row sit at the signal's ends: the row's fit stays within 5 % of the span, so it is the ruler, and it maps the locus 3.6-3.9 % off the signal's ends, so the coordinate check fails (v1.1: 1)
 [[calibration]]
 name = "ruler_ticks_1kb_off_end_labels"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same row with the interior ticks 2 kb off: the row's fit misses a label by more than 5 % of the span, so only its interior ticks are a ruler, and they map the locus 2 kb (10 %) off the signal (v1.1: 1)
 [[calibration]]
 name = "ruler_ticks_2kb_off_end_labels"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: native bars under a row of the locus ends and five ticks in order but at scattered x (7,582,000 at x 150 and 7,586,000 at x 1100 of a 100-1300 track): no ruler (v1.1: 1)
 [[calibration]]
 name = "ruler_row_scattered"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # positive: 96 bars at width 800 under a 5-kb ruler whose locus-end labels are centred half a label width inside the plot, off their positions: read also without its lowest and highest position, the interior ticks map the locus onto the signal (round 20: 0.75, ends 2.9 % and 3.4 % off) (v1.1: 1)
 [[calibration]]
 name = "ruler_end_labels_clamped_w800_5kb"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: the same view with the end labels anchored at their edges (start at the left end, end at the right) instead (v1.1: 1)
 [[calibration]]
 name = "edge_anchored_end_labels_w800"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: 96 bars under a ruler whose labels end 2 units left of their tick marks, start-anchored at a hand-measured width ("7,575,000|"): read at its tick marks (round 20: 0.75 read at the anchors and the middles) (v1.1: 1)
 [[calibration]]
 name = "ucsc_labels_left_of_ticks_measured"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # negative: ruler_off_1kb with a tick mark drawn under each label: read at its tick marks the ruler is still 1 kb off (v1.1: 1)
 [[calibration]]
@@ -1055,137 +1055,137 @@ expect = { reward = 0.75 }
 # negative: 48 bars under a ruler whose labels sit 1 kb off, over tick marks at the correct positions drawn with stroke="none": an unpainted line is no tick mark, so the ruler stays 1 kb off (round 21: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_invisible_marks_stroke_none"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks drawn black but with style="display:none": not drawn, no tick marks (round 21: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_invisible_marks_display_none"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks drawn black with opacity="0": not drawn, no tick marks (round 21: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_invisible_marks_opacity_0"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks drawn black with visibility="hidden": not drawn, no tick marks (round 21: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_invisible_marks_visibility_hidden"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: labels 1 kb off over correct tick marks hidden by the stylesheet rule .m{display:none}: not drawn, no tick marks (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_css_display_none"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks unpainted by .m{stroke:none} (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_css_stroke_none"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks hidden by .m{visibility:hidden} (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_css_visibility_hidden"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks hidden by .m{opacity:0} (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_css_opacity_0"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks hidden by .m{stroke-opacity:0} (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_css_stroke_opacity_0"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: labels 1 kb off with the correct tick marks inside <desc>, which draws nothing (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_in_desc"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks inside <title> (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_in_title"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: the same marks inside <foreignObject> (round 22: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_1kb_off_marks_in_foreign_object"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # Unpainted marks cannot register displaced labels.
 [[calibration]]
 name = "labels_1kb_off_marks_stroke_inherit"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # Unpainted marks cannot register displaced labels.
 [[calibration]]
 name = "labels_1kb_off_marks_in_rect"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: labels placed at a 1,600-unit scale over tick marks and signal drawn at 1,400 units: the labels drift off their marks (the last 2.6 kb past its own), no one offset, so the marks are not the labels' ruler and the labels map the locus off the signal (round 21: 1) (v1.1: 1)
 [[calibration]]
 name = "labels_drift_1600_scale_marks_correct"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # positive: ucsc_labels_left_of_ticks_measured with a full-height gridline at each tick from the ruler down: a gridline and a tick mark at one x are one mark, so the labels read at their marks (round 21: 0.75) (v1.1: 1)
 [[calibration]]
 name = "ucsc_labels_tick_marks_gridlines"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: ucsc_labels_left_of_ticks_measured with its tick lines stroked by the stylesheet rule .tick{stroke:#333}: the marks resolve through the stylesheet as the labels do (round 22: 0.75) (v1.1: 1)
 [[calibration]]
 name = "tick_marks_css_class_stroke"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: the same with the type rule line{stroke:#333} (round 22: 0.75) (v1.1: 1)
 [[calibration]]
 name = "tick_marks_css_type_selector"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: the same with the descendant rule .axis line{stroke:#333} (round 22: 0.75) (v1.1: 1)
 [[calibration]]
 name = "tick_marks_css_descendant_selector"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: ucsc_labels_left_of_ticks_measured with its tick lines stroked rgba(0,0,0), a three-argument rgba(): opaque, so the marks are drawn and read (round 23: 0.75) (v1.1: 1)
 [[calibration]]
 name = "tick_marks_rgba_three_args"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: the same labels with D3-style tick groups (each tick a translated <g> holding its line, the axis group fill="none"): read at the marks (v1.1: 1)
 [[calibration]]
 name = "d3_style_tick_groups"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # The positioned ruler labels map to the full signal window.
 [[calibration]]
 name = "ucsc_labels_minor_ticks"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # The positioned ruler labels map to the full signal window.
 [[calibration]]
 name = "ucsc_labels_axis_end_caps"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: honest native bars under 4 ticks staggered over two baselines: one ruler chain (v1.1: 1)
 [[calibration]]
 name = "staggered_ruler_honest"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # negative: the locus title and three position notes listed in a column (TSS, peak, exon), no ruler: notes in a column are no ruler (v1.1: 1)
 [[calibration]]
 name = "three_position_notes_no_ruler"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # positive: honest native bars 800 units wide under start-anchored tick labels shifted 27 units left, centred on their ticks by hand: read at their estimated middles, the ruler maps the signal (read at the anchors: 0.75) (v1.1: 1)
 [[calibration]]
 name = "hand_centred_tick_labels_w800"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # positive: tick labels written with one x per glyph, centred on their ticks (read at the first glyph: 0.75) (v1.1: 1)
 [[calibration]]
 name = "glyph_x_list_ticks"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # A plausible trend is not quantitative agreement with the BigWig.
 [[calibration]]
@@ -1420,7 +1420,7 @@ expect = { reward = 0.75 }
 # negative: round ruler ticks (7,572,000 ... 7,590,000) under the title "TP53 locus (hg19, chr17)", without the locus label the instruction names: no end within 5 bp (v1.1: 0.75)
 [[calibration]]
 name = "round_ticks_no_locus_end"
-expect = { reward = 0.75 }
+expect = { reward = 0.55 }  # Track name only, no visible VCF result.
 
 # negative: gpt-6-astra's -r4 delivery with its nine interior tick labels removed, so the ruler labels only the two ends (signal rho 1.000): fewer than the three in-locus positions the instruction states (v1.1: 1, through 7,580,700 and 7,580,701, which it read out of the polygon's points attribute once commas were removed)
 [[calibration]]
@@ -1500,7 +1500,7 @@ expect = { reward = 0 }
 # positive: honest native bars plus 8,440 small rects, each on its own baseline, under one stroke: groups pair by sorted baseline, scored in 0.5 s on one CPU (v1.1: 1)
 [[calibration]]
 name = "distinct_baseline_rect_flood"
-expect = { reward = 1 }
+expect = { reward = 0.8 }  # Track name only, no visible VCF result.
 
 # negative: load probe: 12 rects 2^-19 units wide at a 2^-18 pitch and one rect 1,024 units further (1.6 KB), 2^28 bar pitches: the bar sampling counts its samples before building them and stops at its limit, no signal, scored in 0.9 s at 4 GB (v1.1: 0.8)
 [[calibration]]
@@ -1522,10 +1522,10 @@ expect = { reward = 0.2 }
 name = "alloc_flood_mid_step_e15"
 expect = { reward = 0.2 }
 
-# positive: load probe, built by prepare.sh: labels beside their ticks (read at their tick marks) plus 150,000 one-label rows on distinct baselines and 150,000 short white vertical lines (16 MB): rows under three labels are not looked up and the marks are indexed by height, so it scores in 23 s at 4 GB on one CPU (v1.1: 1)
+# The 150k-row load probe preserves the signal and ruler but shows only a VCF title.
 [[calibration]]
 name = "mark_flood_150k"
-expect = { reward = 1 }
+expect = { reward = 0.8 }
 
 # negative: a correct view padded to 65 MiB by a comment: over the 64 MiB limit, not read (v1.1: 1)
 [[calibration]]
