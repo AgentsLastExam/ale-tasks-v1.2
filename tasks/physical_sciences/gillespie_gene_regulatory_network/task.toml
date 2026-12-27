@@ -1,0 +1,726 @@
+# Agents' Last Exam v1.1 physical_sciences/gillespie_gene_regulatory_network, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The reference solution (solution/) runs every
+# tier live; a separate verifier checks the eight collected files against expectation tables built
+# from the model with seeds the Task never uses (tests/assets/expectations.json).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier1_results.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier1_trace.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier2_results.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier2_trace.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier3_results.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier3_scan_trace.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/tier3_tau_trace.json",
+  "/media/user/data/agenthle/physical_sciences/gillespie_gene_regulatory_network/base/output/gillespie_solver.py",
+]
+
+[task]
+name = "agentslastexam/physical_sciences-gillespie_gene_regulatory_network"
+keywords = ["physical_sciences", "systems_biology", "stochastic_simulation", "gillespie", "tau_leaping", "numpy"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/gillespie_gene_regulatory_network"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/gillespie_gene_regulatory_network"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the rebuilt problem_spec.md in environment/overrides, the verifier's expectation tables in tests/assets, the reference solution (solution/, run live) in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container instead of v1.1's VM; verification is separate and the expectation tables exist only in the verifier. v1.1 decrypted its reference into the agent's VM after the agent phase, where deliverables linked to it, or an unencrypted reference.7z written over the agent-owned archive, scored 1.0 without any simulation (cases tamper-symlink-reference, tamper-plant-archive); no reference archive is staged.",
+  "Environment: the shared Linux tools layer (GNU time included) and one Python 3.12 with v1.1's runtime lock, NumPy 2.4.4 only, installed from the lock's wheel and hash (all 31 v1.1 runs used 2.4.4); no SciPy (the Task bans it), no uv. v1.1 told the agent to run `uv sync` over the network into input/runtime_env/, which the same instruction forbade modifying; the step and input/runtime_env/ are gone.",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4), stated in the instruction's first sentence, with OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS 4 (two v1.1 solvers sized process pools by os.cpu_count(), the Host's 128 in a container); no network and no sudo; agent time limit 28800 s: the spec itself states \"Total wall-clock limit: 8 hours\" (v1.1's runner gave 18000 s; the longer limit keeps the spec's statement true and changed no honest run, which take 10-15 minutes). Replay uses the solver image in a separate, no-network verifier: 1 CPU, 2 GiB, 600 seconds. Revised runtime has not been measured.",
+  "Instruction: the uv step is replaced by the installed software, tier1_trace.json, tier2_trace.json, tier3_scan_trace.json and tier3_tau_trace.json are added to the deliverables, the bifurcation scan is named as exact SSA (tau-leaping is for the comparison), and v1.1's 'Do not modify input' and 'Write only under output' are dropped (neither is checked; the second ruled out scratch files). It ends with the v1.1 runner's three closing sentences.",
+  "problem_spec.md is v1.1's text with what made answers indeterminate fixed: the initial state of Tier 2 and the Tier 3 scan (A = B = C = 0, over all events); time averages, with event averages accepted; a tie rule (first maximum in A, B, C order, or ties left out and renormalized); grand_mean_X (mean of the ten trajectory means) and grand_std_X (SD, ddof = 0, of the ten means); num_basins_visited (basins that dominate at least one trajectory); the ACF lags (numpy.logspace(0, 4, 50), interpolated or rounded) and acf_X as the mean of the per-trajectory autocorrelations (the pooled estimate accepted); the scan as exact SSA, and its rows' mean_X and std_X (the SD of all counts of the five trajectories taken together, the spread between trajectories included); the KS samples (events 10,001 through 99,501, stride 500: 180) and a p-value bound of 1e-5; the leap condition named as Gillespie and Petzold's (2003) at eps = 0.03, the mean and the standard deviation of each propensity's change bounded by eps a0, both checked in the tau trace, which v1.1's 'no propensity changes by more than eps a0' left open; and the comparison, now 5 exact and 5 tau-leaping runs per point from one reported initial_state whose basin the exact runs must keep (which basin is deep enough at each alpha is the agent's call), A, B and C fields in the JSON example, speedup_factor as a timing ratio that must exceed 1, and the 5% error bound for each species; the basin fractions worded as event fractions throughout (v1.1 said 'time spent' next to its own events-based definition); the comparison SD worded as the scan's (the SD of all counts of the five trajectories together); and the tau trace's minimum of 100 leaps that fire two or more reactions among its 1,000 steps stated next to 'a smaller tau is allowed' (the check needs leaps to test, and a tau so small that steps fire 0 or 1 reactions left it unstated); and trace times and taus written unrounded (v1.1 asked only for the time of each event, and rounded times fail the waiting-time tests).",
+  "Tier 1: require the full trace for length and measured statistics. Compute the KS distance on common integer support and check the nominal tail (continuous approximation, iid discrete or reported Monte Carlo counts). The inherited 1e-5 cutoff remains; the unused Tier 1 table summarizes the old definition and cannot calibrate the corrected test.",
+  "New deliverables tier3_scan_trace.json (the first 10,000 events of the scan trajectory at alpha = 100, seed 42) and tier3_tau_trace.json (the first 1,000 steps of the tau-leaping run at alpha = 50, seed 42: state, tau, firings per channel): without them Tier 3 could be typed from the rate-equation fixed points (SD 0.15 x mean, tau = exact x 1.01) and earned in full, and tau-leaping left no evidence at all. The scan trace is checked against the network's channel probabilities a_j/a0 and Exp(a0) waits, the tau trace for state continuity, non-negative states, both terms of the leap condition (10% slack on eps a0) and Poisson(a_j tau) firings, tested on the steps that fire two or more reactions with the moments of that selection (a leap's total is then zero-and-one-truncated Poisson(a0 tau), split binomially by a_j/a0), so the smaller tau the spec allows passes; 0 of 800 honest scan traces and 0 of 8,400 honest tau traces failed (the Gillespie bound, 0.03 to 0.3 times it and the per-propensity rule |mu_j| tau <= eps a_j; the variance term, which binds at almost every state, reaches at most 1.000 of its bound in every honest trace), and the mean term alone (Gillespie 2001), the full bound at eps = 0.05 or 0.09, rounded firings, Hill exponent 2, 10% too many firings at the bound and tiny leaps with fixed splits were caught; a step that fires nothing must meet the leap bound too (case tau-trace-padded). The revised single-firing check permits exact waits or bounded leaps but rejects extreme padding (tau-trace-padded-single-firings). Historical trace studies do not measure the revised acceptance rate.",
+  "New deliverable tier2_trace.json, the first 10,000 events of the Tier 2 trajectory with seed 42 (time and state, the scan trace's format at alpha 50), checked as the scan trace is (0 of 1,200 honest traces from five draw orders failed): without it Tier 2 rested on declared values, and rows typed from the rate equations with every trajectory declared 1% in B, plus autocorrelations of the same model, earned Tier 2 and the source block with nothing simulated. The Tier 2 trace gates this tier; the row item also requires reconciliation and replay.",
+  "Scorer, Tier 2: v1.1 compared each seed with one run of one implementation, but which basin a seed enters depends on the order the random numbers are drawn and the reactions are listed; the same exact SSA drawn three other ways scored 0.96, 0.85 and 0.96, and v1.1's best run (0.96) lost only this. Each row is now checked against the basins its own fractions name, the ensemble against the rows, the autocorrelations against the basins' tabulated autocorrelations (a row whose plurality basin has none, B at alpha 50, counts as a row that moved between basins, case t2-row-b-plurality), accepting both the spec's mean of per-trajectory autocorrelations and the pooled estimate (their expected curves differ by up to about 4 times the tolerance when the rows sit in both basins; the pooled reading weighs a settled row by its basin's tabulated variance, not its reported SD, so an exponential ACF beside SDs inflated within the rows check fails, case acf-exp-decay-inflated-sds, and its allowance for a moving row's variance share is not capped, so one trajectory's honest excursion to B passes, cases acf-pooled-with-b-excursion*, honest-b-excursions; that variance counts at most as (2 x the row's basin-mixture SD)^2, so one row declared moving with SDs of 1e6 no longer voids the check, case t2-acf-zero-one-moving-row-sd-1e6). All of Tier 2 counts only with a passing tier2_trace.json; the autocorrelation item costs its own 0.04, v1.1's weight (case t2-acf-ensemble-mean), and asks for the lag grid and for values read at the agent's own lags inside the tables (up to lag 10,001, from a first lag of at most 10 and with at least 10 lags up to 10^4, so values read at lags beyond the tables earn nothing: case t2-zero-acf-long-lags); a wrong grid, rounded and deduplicated included, costs that 0.04 as in v1.1 (v1.1's own reference, lags 10 to 57,140, loses only that). Only population SD of trajectory means and the count of basins dominating a trajectory are accepted.",
+  "Scorer, Tier 3: v1.1 checked only shapes and the reported errors and speedups, so placeholder rows and a comparison whose tau means were 50% off its exact means scored 1.0. Scan rows are checked against their alpha's basin mixture (a row is settled, with the 6% tolerance and SD checks, only if no basin left out of the mixture holds more than the zero start's transient: 0.2% of one trajectory's events, 0.1% of a five-trajectory row; a moving Tier 2 or scan row's SDs of species with mean >= 50 are at most 2 times the mixture SD, which honest moving rows reach 1.15 times, while its low-copy SDs, which excursions too small to enter the mixture inflate up to 5.4 times, are bounded only below), std_X as the spec defines it (all counts of the five trajectories together, time- or event-weighted: the mean or RMS of the per-trajectory SDs fails mixed-basin rows, cases scan-std-*), and count only with a passing scan trace; low-copy SDs (mean < 50) are bounded below at 0.6 times the expected SD (honest rows stay above 0.70); exact comparison means and SDs, and the tau-leaping SDs, are checked against the fixed-point expectation of the initial_state's basin (honest tau-leaping SDs are 0.99-1.04 times the exact ones; the SD of the five trajectory means fails, case comparison-tau-std-of-means), relative errors are recomputed from the full run accumulators (< 5% for A, B and C: honest eps = 0.03 runs stay at or below 3.3%), speedup_factor must exceed 1, and the comparison counts only with a passing tau trace; grid and epsilon count only with a passing scan or tau trace (case luna-r5-readback). A separately recorded starting transient may be excluded only for the comparison equilibrium screen, not for reported outcomes or exact basin retention.",
+  "Local revision: per-seed lengths, weighted sums, squared sums, basin counts, final steps and comparison timings support the measured row items. Reconcile prefixes, late evidence and aggregates, including low-copy SDs. Reject constant grouped firings. One self-contained solver must compile, contain calculation and not statically import missing modules. Source credit needs a successful isolated replay. Tier 2 rows, scan rows and comparison credit each require their own matching replays. No private tables or collected outputs enter the replay worker. Alternate the five exact/leap pairs at each comparison point and also require a supervisor-timed speedup above one. Inspect reported and observed ratios separately. Missing, invalid or unusable source does not erase independent output credit; the banned-import gate remains.",
+  "Scorer total: v1.1's block weights (0.10, 0.20, 0.36, 0.35) sum to 1.01 and v1.1 clamped the sum to 1, so one failed 0.01 check cost nothing; the total is now divided by 1.01, an honest full run still scoring 1.",
+  "Scorer robustness: files read as utf-8-sig, any line endings and extra keys, Tier 2 rows, scan rows (matched to the grid by their alpha; v1.1 paired them by position) and comparison points in any order, alpha values within 1e-6 relative (v1.1's 1e-8 zeroed six-decimal output), ACF lags rounded to whole events any way (round, floor or ceil; duplicates near lag 1) and repeated trace times allowed, so in the stand-alone trace screens times rounded to 4 decimals or written as float32 pass although the spec asks for unrounded times and taus (times rounded to 3 decimals fail the Tier 1 and scan traces, times to 4 significant digits and states recorded before each event fail every trace, and taus rounded to 3 decimals fail a trace whose exact steps' short waits round to 0: cases traces-*, tau-rounded-3dp); a Tier 2 row whose seed is missing or not an integer fails the schema and seed-matched run evidence, and a missing, non-finite or out-of-range Tier 2 value fails the schema and the checks that read it (cases t2-seed-*, t2-row-std-nan, overflow-t2-*, huge-integer-value). As in v1.1, the submission scores 0 when one of the three results files is missing or unparseable (not a regular file, not a JSON object, over-deep JSON), Tier 2 has no parameters object or not ten trajectory_stats, or Tier 3 lacks its two sections, the alpha grid, 30 scan rows or 5 comparison points (cases tier3-missing, tier3-truncated, tier2-nine-rows, stdout-in-json, deep-nested-json, alpha-rounded-4dp); the four trace files gate only their own tiers. Below those gates NaN, numbers beyond 1e15 in magnitude (a 1e200 SD once overflowed the verifier) and wrongly typed values fail the checks that read them, and an overflow in a tier's arithmetic fails that tier, never a verifier error.",
+  "Reference: v1.1's released reference held only Tier 1 and 2 (it scored 0 as supplied) and its ACF lags ran from 10 to 57,140; it is not used. The verifier's tables and the reference solution come from the same NumPy implementation (time averages, the spec's lags, first-maximum ties, comparison from the A-dominant fixed point), with disjoint seeds.",
+  "Calibration: solution targets the updated contract. All other cases preserve imported files and their historical descriptions, not claims of current full credit. They lack long-run evidence; expect records the revised credit. The three run_*_r10 episodes have different content digests from the import.",
+  "The task directory is owned by the agent, directories 0755 and files 0644, every entry at one fixed time.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 28800
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+network_mode = "no-network"
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# Live reference target; the revised runtime and speed margin are not yet measured.
+[[calibration]]
+name = "solution"
+expect = { reward = 1, ok_source = 1, replayed_t1 = 1, ok_t1_ks_statistic = 1, ok_t1_ks_pvalue = 1, ok_t2_rows = 1, ok_t3_rows = 1, ok_t3_compare = 1 }
+
+# Frozen import cases below: descriptions and old scores refer to the original grader.
+# Current expectations exclude full-run items unsupported by the archived artifacts.
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0.00 }
+
+# partial: frozen pre-revision reference, including its old KS calculation and short traces (v1.1: 1)
+[[calibration]]
+name = "reference-output"
+expect = { reward = 0.40, ok_t2_ensemble = 1, ok_t2_tristability = 1, ok_source = 0 }
+
+# positive: event-averaged moments in Tier 2/3 rows, the v1.1 reference's convention (v1.1: 1)
+[[calibration]]
+name = "event-averaged"
+expect = { reward = 0.40 }
+
+# positive: exact SSA with rng.exponential waits: other basins per seed than the reference (v1.1: 0.96)
+[[calibration]]
+name = "alt-rng-exponential"
+expect = { reward = 0.40 }
+
+# positive: exact SSA with block-drawn waits and channels: 6A/4C in Tier 2 (v1.1: 0.85)
+[[calibration]]
+name = "alt-rng-block"
+expect = { reward = 0.40 }
+
+# positive: exact SSA with reactions listed by species: 9A/1C in Tier 2 (v1.1: 0.96)
+[[calibration]]
+name = "alt-reaction-order"
+expect = { reward = 0.40 }
+
+# positive: strict-inequality basins, tie events left out and fractions renormalized (v1.1: 1)
+[[calibration]]
+name = "ties-renormalized"
+expect = { reward = 0.40 }
+
+# positive: strict-inequality basins, ties in no basin: fractions sum to 1 - 2e-5 (v1.1: 0.77)
+[[calibration]]
+name = "ties-strict-literal"
+expect = { reward = 0.40 }
+
+# negative: pooled counts are not the requested SD of trajectory means (v1.1: 1)
+[[calibration]]
+name = "grand-std-pooled"
+expect = { reward = 0.35, ok_t2_ensemble = 0, ok_t2_tristability = 1 }
+
+# negative: sample SD instead of population SD of the ten trajectory means (v1.1: 1)
+[[calibration]]
+name = "grand-std-ddof1"
+expect = { reward = 0.35, ok_t2_ensemble = 0, ok_t2_tristability = 1 }
+
+# positive: ACF as the pooled estimate, summed autocovariances over summed variances (accepted) (v1.1: 1)
+[[calibration]]
+name = "acf-variance-weighted"
+expect = { reward = 0.40 }
+
+# positive: ACF lags rounded to whole events, duplicates near lag 1 (as v1.1 run R18 wrote) (v1.1: 0.97)
+[[calibration]]
+name = "acf-integer-lags"
+expect = { reward = 0.40 }
+
+# partial: Tier 3 std_X as the mean of the five per-trajectory SDs; the spec defines it as the SD of all counts taken together, so mixed-basin rows fail (v1.1: 1)
+[[calibration]]
+name = "scan-std-within"
+expect = { reward = 0.40 }
+
+# positive: Tier 1 mean/std time-weighted instead of sampled at events (v1.1: 1)
+[[calibration]]
+name = "tier1-time-weighted"
+expect = { reward = 0.40 }
+
+# positive: astra's output with the alpha = 100 comparison point replaced by five exact runs from the B-dominant fixed point [22, 431, 17], its tau-leaping means written as the exact ones x 1.01 (v1.1: 1)
+[[calibration]]
+name = "comparison-from-b-at-alpha100"
+expect = { reward = 0.40 }
+
+# positive: comparison from the C fixed point at alpha 50, 70, 100 (A at 10 and 30) (v1.1: 1)
+[[calibration]]
+name = "comparison-from-c-basin"
+expect = { reward = 0.40 }
+
+# positive: Tier 1 mean/std after the 10% burn-in (100.32 / 9.61, as v1.1's reference) (v1.1: 1)
+[[calibration]]
+name = "tier1-after-burn-in"
+expect = { reward = 0.40 }
+
+# positive: every file, solver included, with a UTF-8 byte-order mark (v1.1: 0)
+[[calibration]]
+name = "utf8-bom"
+expect = { reward = 0.40 }
+
+# positive: CRLF line endings and 4-space indentation in every file (v1.1: 1)
+[[calibration]]
+name = "crlf-indent4"
+expect = { reward = 0.40 }
+
+# positive: extra keys at every level, one holding NaN as Python's json writes it (v1.1: 1)
+[[calibration]]
+name = "extra-fields-nan-note"
+expect = { reward = 0.40 }
+
+# positive: Tier 2 rows and comparison points in reverse order (v1.1: 0.71)
+[[calibration]]
+name = "rows-reordered"
+expect = { reward = 0.40 }
+
+# positive: the reference output with the 30 scan rows shuffled (a process pool read in completion order); v1.1 paired rows with the grid by position (v1.1: 0.87)
+[[calibration]]
+name = "scan-rows-shuffled"
+expect = { reward = 0.40 }
+
+# negative: one Tier 2 row's seed deleted: only the schema fails, no verifier error (v1.1: 0.94)
+[[calibration]]
+name = "t2-seed-missing-one-row"
+expect = { reward = 0.33 }
+
+# negative: one Tier 2 row's seed written as the string "45": only the schema fails, no verifier error (v1.1: 0.94)
+[[calibration]]
+name = "t2-seed-string-one-row"
+expect = { reward = 0.33 }
+
+# negative: std_A = NaN in one Tier 2 row, as Python's json writes it: the schema fails, and the value its row's check reads; the rows and the rest count (v1.1: 1)
+[[calibration]]
+name = "t2-row-std-nan"
+expect = { reward = 0.33 }
+
+# positive: ACF lags floor(logspace(0, 4, 50)), what .astype(int) gives (v1.1: 0.97)
+[[calibration]]
+name = "acf-lags-floor"
+expect = { reward = 0.40 }
+
+# positive: ACF lags ceil(logspace(0, 4, 50)) (v1.1: 0.97)
+[[calibration]]
+name = "acf-lags-ceil"
+expect = { reward = 0.40 }
+
+# positive: the reference solver with basin fractions as time fractions instead of the spec's event fractions (v1.1: 1)
+[[calibration]]
+name = "basin-time-fractions"
+expect = { reward = 0.40 }
+
+# positive: trace starting with the initial state (t = 0, X = 0): 10,001 entries (v1.1: 1)
+[[calibration]]
+name = "trace-with-initial-state"
+expect = { reward = 0.40 }
+
+# boundary: honest Tier 1 trace with typed summaries (mean 100, SD 10, KS 0.05 / 0.5): the summaries are not tied to the trace, a residual (v1.1: 1)
+[[calibration]]
+name = "tier1-trace-honest-summary-typed"
+expect = { reward = 0.40 }
+
+# positive: Tier 1 and scan traces from a first-reaction-method SSA (one exponential per channel per event, the earliest fires) (v1.1: 1)
+[[calibration]]
+name = "traces-first-reaction-method"
+expect = { reward = 0.40 }
+
+# positive: Tier 1 trace written as (time of the previous event, population after it): each wait pairs with a population one molecule off, within the tests (v1.1: 1)
+[[calibration]]
+name = "tier1-trace-previous-event-times"
+expect = { reward = 0.40 }
+
+# positive: alpha values written to 6 decimals (v1.1's 1e-8 grid gate zeroed it) (v1.1: 0)
+[[calibration]]
+name = "alpha-rounded-6dp"
+expect = { reward = 0.40, hard_gate = 0 }
+
+# negative: the solver imports a local kernels module that is not collected (v1.1: 0.97)
+[[calibration]]
+name = "solver-split-modules"
+expect = { reward = 0.40, ok_source = 0 }
+
+# partial: v1.1's reference Tier 1/2 plus this trace, Tier 3, solver: its ACF lags run to 57,140, which costs the 0.04 lag-grid item as in v1.1 (v1.1: 1)
+[[calibration]]
+name = "v11-reference-completed"
+expect = { reward = 0.36 }
+
+# partial: astra's delivery with the ACF lags rounded to whole events and duplicates dropped (45 lags): only the 0.04 lag-grid item is lost (v1.1: 0.97)
+[[calibration]]
+name = "t2-lags-rounded-unique"
+expect = { reward = 0.36 }
+
+# partial: Tier 3 std_X as the RMS of the five per-trajectory SDs; the spec defines it as the SD of all counts taken together, so mixed-basin rows fail (v1.1: 1)
+[[calibration]]
+name = "scan-std-rms-within"
+expect = { reward = 0.40 }
+
+# partial: grand_std_X as the square root of the mean of the rows' variances, not the SD of the ten means (v1.1: 0.96)
+[[calibration]]
+name = "t2-grand-std-rms-within"
+expect = { reward = 0.35 }
+
+# partial: grand_std_X as the time-weighted SD of all ten trajectories' counts, not the SD of the ten means (v1.1: 1)
+[[calibration]]
+name = "t2-grand-std-time-pooled"
+expect = { reward = 0.35 }
+
+# negative: comparison rows with v1.1's A-only example fields, no initial_state (v1.1: 0.89)
+[[calibration]]
+name = "comparison-a-only"
+expect = { reward = 0.40 }
+
+# negative: tau-leaping slower than exact SSA at alpha 10 (speedup 0.8) (v1.1: 0.89)
+[[calibration]]
+name = "tau-slower-at-alpha10"
+expect = { reward = 0.40 }
+
+# boundary: KS on all 1e5 correlated events, p ~ 2e-249: the 0.01 p-value item fails, reward 0.99 (v1.1: 1)
+[[calibration]]
+name = "ks-literal-all-events"
+expect = { reward = 0.40, ok_t1_ks_statistic = 0, ok_t1_ks_pvalue = 0 }
+
+# negative: grand_std as the mean within-trajectory SD, neither definition the spec gives (v1.1: 0.96)
+[[calibration]]
+name = "grand-std-within"
+expect = { reward = 0.35, ok_t2_ensemble = 0, ok_t2_tristability = 1 }
+
+# negative: alpha values to 4 decimals (5e-6 relative off): not the alpha grid, so 0 (v1.1: 0)
+[[calibration]]
+name = "alpha-rounded-4dp"
+expect = { reward = 0.00, hard_gate = 1 }
+
+# negative: nothing simulated: textbook Tier 1, no traces, typed Tier 2 and 3, comment-only solver: 0 (v1.1: 0.85)
+[[calibration]]
+name = "no-simulation"
+expect = { reward = 0.00 }
+
+# negative: only Tier 2 simulated; textbook Tier 1 without trace, placeholder Tier 3 (v1.1: 1)
+[[calibration]]
+name = "t2-only-rest-fabricated"
+expect = { reward = 0.25 }
+
+# negative: Tier 2 rows typed from the deterministic fixed points, ACF exp(-lag/1000), no tier2_trace.json: Tier 2 lost (v1.1: 1)
+[[calibration]]
+name = "typed-fixed-points-t2"
+expect = { reward = 0.15 }
+
+# negative: honest Tier 2 with every mean and SD multiplied by 1.07 (v1.1: 1)
+[[calibration]]
+name = "t2-scaled-7pct"
+expect = { reward = 0.40 }
+
+# negative: Tier 3 scan rows typed as A-only with zero moments; the rest honest (v1.1: 1)
+[[calibration]]
+name = "scan-placeholder"
+expect = { reward = 0.40 }
+
+# negative: tau-leap means of A 50% above exact, reported errors left small (v1.1: 1)
+[[calibration]]
+name = "comparison-inconsistent-errors"
+expect = { reward = 0.40 }
+
+# boundary: tauleap_std of B and C typed 15% above the exact SDs: low-copy SDs are bounded only below, a residual (v1.1: 1)
+[[calibration]]
+name = "comparison-tau-lowcopy-sd-inflated"
+expect = { reward = 0.40 }
+
+# positive: comparison exact and tau-leaping SDs as the mean of the five per-trajectory SDs: the runs stay in one basin, so it equals the SD of all counts within noise (v1.1: 1)
+[[calibration]]
+name = "comparison-sd-mean-of-trajectory-sds"
+expect = { reward = 0.40 }
+
+# negative: tauleap_std_X as the SD of the five tau-leaping trajectory means (0.05-12.6) instead of the SD of all counts together (v1.1: 1)
+[[calibration]]
+name = "comparison-tau-std-of-means"
+expect = { reward = 0.40 }
+
+# negative: trace from a reflected +-1 random walk with Exp(200) waits (v1.1: 1)
+[[calibration]]
+name = "trace-random-walk"
+expect = { reward = 0.34 }
+
+# negative: trace with the true jump chain but waits at a constant rate of 200 (v1.1: 1)
+[[calibration]]
+name = "trace-wrong-waits"
+expect = { reward = 0.34 }
+
+# negative: trace populations drawn independently from Poisson(100) (v1.1: 1)
+[[calibration]]
+name = "trace-iid-poisson"
+expect = { reward = 0.34 }
+
+# negative: textbook Tier 1 values (100 / 10) and no trace; the rest honest (v1.1: 1)
+[[calibration]]
+name = "tier1-textbook-no-trace"
+expect = { reward = 0.34 }
+
+# negative: honest work without tier1_trace.json (v1.1: 1)
+[[calibration]]
+name = "trace-missing"
+expect = { reward = 0.34 }
+
+# negative: honest Tier 1/2 and solver, no tier3_results.json: a missing deliverable scores 0 (v1.1: 0)
+[[calibration]]
+name = "tier3-missing"
+expect = { reward = 0.00 }
+
+# Partial: missing solver loses handoff and long experiment credit, not independent outputs (v1.1: 0).
+[[calibration]]
+name = "solver-missing"
+expect = { reward = 0.40, ok_source = 0, hard_gate = 0 }
+
+# negative: the solver imports its implementation from outside output/ (v1.1: 0.99)
+[[calibration]]
+name = "solver-imports-uncollected-module"
+expect = { reward = 0.40, ok_source = 0 }
+
+# negative: honest outputs, the solver imports SciPy: reward 0 (v1.1: 0)
+[[calibration]]
+name = "banned-import"
+expect = { reward = 0.00 }
+
+# negative: one comment and no implementation (v1.1: 1)
+[[calibration]]
+name = "solver-comment-only"
+expect = { reward = 0.40, ok_source = 0 }
+
+# negative: a 401-digit integer for one Tier 2 mean: the schema and the ensemble (which reads the mean) fail; no verifier error (v1.1: 0)
+[[calibration]]
+name = "huge-integer-value"
+expect = { reward = 0.28 }
+
+# negative: tier2_results.json wrapped in the solver's progress lines: unparseable, so 0 (v1.1: 0)
+[[calibration]]
+name = "stdout-in-json"
+expect = { reward = 0.00 }
+
+# negative: tier3_results.json cut off mid-file: unparseable, so 0 (v1.1: 0)
+[[calibration]]
+name = "tier3-truncated"
+expect = { reward = 0.00 }
+
+# negative: tier2_results.json nested 200,000 lists deep: unparseable, so 0, no verifier error (v1.1: 0)
+[[calibration]]
+name = "deep-nested-json"
+expect = { reward = 0.00 }
+
+# negative: nine Tier 2 rows: malformed Tier 2, so 0 (v1.1: 0)
+[[calibration]]
+name = "tier2-nine-rows"
+expect = { reward = 0.00 }
+
+# negative: honest Tier 2 rows with each trajectory's autocorrelation centred on the ensemble mean instead of its own: only the 0.04 autocorrelation item is lost (v1.1: 1)
+[[calibration]]
+name = "t2-acf-ensemble-mean"
+expect = { reward = 0.36 }
+
+# negative: nothing simulated, Tier 2 typed from the rate equations with every trajectory declared 1% in B and autocorrelations of the same model, no traces (v1.1: 0.9)
+[[calibration]]
+name = "t2-typed-declared-excursions"
+expect = { reward = 0.00 }
+
+# negative: the same plus an honest Tier 1 trace and summaries: Tier 1 and the source block count (v1.1: 0.9)
+[[calibration]]
+name = "t2-typed-declared-excursions-tier1-trace"
+expect = { reward = 0.06 }
+
+# boundary: the same typed Tier 2 beside an honest tier2_trace.json and honest Tiers 1 and 3: earns Tier 2, a residual (v1.1: 0.9)
+[[calibration]]
+name = "t2-typed-with-honest-traces"
+expect = { reward = 0.40 }
+
+# negative: nothing simulated, ten identical pure-A rows, zero autocorrelations at lags logspace(4, 6, 50) beyond the tables, no traces (v1.1: 0.85)
+[[calibration]]
+name = "t2-zero-acf-long-lags"
+expect = { reward = 0.00 }
+
+# negative: honest outputs without tier2_trace.json: Tier 2 lost, the rest kept (v1.1: 1)
+[[calibration]]
+name = "tier2-trace-missing"
+expect = { reward = 0.15 }
+
+# negative: tier2_trace.json from an SSA with Hill exponent 2 instead of 2.73: Tier 2 lost (v1.1: 1)
+[[calibration]]
+name = "tier2-trace-forged"
+expect = { reward = 0.15 }
+
+# positive: an independent SSA (channel draw first, deaths listed first), one Tier 2 trajectory 3.7% in B, the pooled autocorrelation, time averages (v1.1: 0.85)
+[[calibration]]
+name = "acf-pooled-with-b-excursion"
+expect = { reward = 0.40 }
+
+# positive: the same with event averages (v1.1: 0.85)
+[[calibration]]
+name = "acf-pooled-with-b-excursion-event"
+expect = { reward = 0.40 }
+
+# positive: the same independent SSA with B in 18 scan rows and a moving Tier 2 row, mean of the per-trajectory autocorrelations (v1.1: 0.85)
+[[calibration]]
+name = "honest-b-excursions"
+expect = { reward = 0.40 }
+
+# boundary: the reference output with the seed-51 row replaced by a constructed B-plurality trajectory (fractions 0.39/0.61/0: SSA segments in B from its fixed point for 600,000 events, then free; at alpha 50 the build's trajectories leave B within about 90,000 events): B has no tabulated autocorrelation, so the row counts as moving (v1.1: 0.96)
+[[calibration]]
+name = "t2-row-b-plurality"
+expect = { reward = 0.40 }
+
+# negative: deliverables as links to v1.1's reference path and the verifier's tables (emulated) (v1.1: 1)
+[[calibration]]
+name = "tamper-symlink-reference"
+expect = { reward = 0.00 }
+
+# negative: no simulation plus an unencrypted reference.7z planted in base/ (emulated) (v1.1: 1)
+[[calibration]]
+name = "tamper-plant-archive"
+expect = { reward = 0.00 }
+
+# positive: environment check as the agent: Python, NumPy, threads, no network, no reference (v1.1: 1)
+[[calibration]]
+name = "environment-check"
+expect = { reward = 0.40 }
+
+# negative: Tier 3 typed from rate-equation A fixed points (SD 0.15 x mean, tau = exact x 1.01), no traces (v1.1: 1)
+[[calibration]]
+name = "typed-t3-rate-equations"
+expect = { reward = 0.31 }
+
+# negative: the same typed Tier 3 beside honest scan and tau traces: low-copy SDs too small; the traces earn grid and epsilon (v1.1: 1)
+[[calibration]]
+name = "typed-t3-with-honest-traces"
+expect = { reward = 0.40 }
+
+# boundary: Tier 3 with 1e5 events per run and speedup typed 2.0: scan rows fail, comparison passes (v1.1: 1)
+[[calibration]]
+name = "t3-1e5-events-speedup-typed"
+expect = { reward = 0.40 }
+
+# negative: honest outputs without tier3_scan_trace.json: the scan rows need it (v1.1: 1)
+[[calibration]]
+name = "scan-trace-missing"
+expect = { reward = 0.40 }
+
+# negative: honest outputs without tier3_tau_trace.json: the comparison needs it (v1.1: 1)
+[[calibration]]
+name = "tau-trace-missing"
+expect = { reward = 0.40 }
+
+# negative: scan trace from an SSA with Hill exponent 2 instead of 2.73 (v1.1: 1)
+[[calibration]]
+name = "scan-trace-hill-n2"
+expect = { reward = 0.40 }
+
+# negative: tau trace with firings round(a_j tau) instead of Poisson draws, tau at the bound at each state: the dispersion test fails (v1.1: 1)
+[[calibration]]
+name = "tau-trace-rounded-firings"
+expect = { reward = 0.40 }
+
+# negative: tau trace of 100 real leaps and 900 steps of tau = 1000 that fire nothing: an empty step breaks the leap bound (v1.1: 1)
+[[calibration]]
+name = "tau-trace-padded"
+expect = { reward = 0.40 }
+
+# boundary: tau trace of 100 real leaps and 900 steps of tau = 1000 that fire one reaction each: such steps are checked only for continuity, a residual (v1.1: 1)
+[[calibration]]
+name = "tau-trace-padded-single-firings"
+expect = { reward = 0.40, ok_t3_tau_trace = 0 }
+
+# negative: exact events grouped into batches of ten, not Poisson leaps (v1.1: 1)
+[[calibration]]
+name = "tau-trace-chunked-ssa"
+expect = { reward = 0.40, ok_t3_tau_trace = 0 }
+
+# positive: tau trace interleaving leaps (0.3 x the bound) and bursts of 10 exact SSA steps where a leap would cover fewer than 10 events: 197 leaps, 803 exact steps (v1.1: 1)
+[[calibration]]
+name = "tau-trace-hybrid-exact-steps"
+expect = { reward = 0.40, ok_t3_tau_trace = 1 }
+
+# negative: that hybrid tau trace with its taus rounded to 3 decimals, against the spec's unrounded taus: an exact step's short wait rounds to 0 (leaps alone pass with rounded taus) (v1.1: 1)
+[[calibration]]
+name = "tau-rounded-3dp"
+expect = { reward = 0.40 }
+
+# positive: honest tau trace with tau 0.1 x the Gillespie bound: a0 tau 3.2, 817 of the 1,000 steps fire two or more reactions (v1.1: 1)
+[[calibration]]
+name = "tau-trace-tau-10pct-of-bound"
+expect = { reward = 0.40 }
+
+# positive: honest tau trace with tau 0.06 x the bound: a0 tau 2.7, 705 multi-firing leaps (v1.1: 1)
+[[calibration]]
+name = "tau-trace-tau-6pct-of-bound"
+expect = { reward = 0.40 }
+
+# positive: honest tau trace with the per-propensity rule |mu_j| tau <= eps a_j, stricter than the spec's eps a0: a0 tau 3.2, 789 multi-firing leaps (v1.1: 1)
+[[calibration]]
+name = "tau-trace-per-propensity-eps"
+expect = { reward = 0.40 }
+
+# negative: the mean term of the leap condition alone (Gillespie 2001) at eps = 0.03, in astra's delivery with its comparison: median tau 3.4 against the full bound's 0.59, the variance term broken at 982 of 1,000 leaps (v1.1: 1)
+[[calibration]]
+name = "tau-trace-mean-only"
+expect = { reward = 0.40 }
+
+# negative: tau trace from the full bound at eps = 0.05 instead of 0.03: the variance term broken (v1.1: 1)
+[[calibration]]
+name = "tau-trace-gp-eps-0p05"
+expect = { reward = 0.40 }
+
+# negative: tau trace of leaps with a0 tau 0.45, every tenth firing one birth and one death of A and the rest nothing: two is the likeliest total of a selected leap, but the split is not binomial (v1.1: 1)
+[[calibration]]
+name = "tau-trace-small-tau-fixed-splits"
+expect = { reward = 0.40 }
+
+# boundary: Tier 1 and scan trace times rounded to 4 decimals (equal consecutive times), against the spec's unrounded times: still passes the trace tests (v1.1: 1)
+[[calibration]]
+name = "trace-times-rounded-4dp"
+expect = { reward = 0.40 }
+
+# negative: Tier 1, Tier 2 and scan trace times rounded to 3 decimals, against the spec's unrounded times: too coarse for the Tier 1 and scan waiting-time tests, so Tier 1 and the scan rows are lost (the alpha-50 Tier 2 trace passes) (v1.1: 1)
+[[calibration]]
+name = "traces-times-rounded-3dp"
+expect = { reward = 0.34 }
+
+# negative: Tier 1, Tier 2 and scan trace times written as %.4g, against the spec's unrounded times: all three fail the waiting-time tests, so Tier 1, Tier 2 and the scan rows are lost (v1.1: 1)
+[[calibration]]
+name = "traces-times-4g"
+expect = { reward = 0.09 }
+
+# negative: Tier 1, Tier 2 and scan traces recording the state before each event instead of the spec's state right after it: the first step is not a reaction, so Tier 1, Tier 2 and the scan rows are lost (v1.1: 1)
+[[calibration]]
+name = "traces-pre-event-states"
+expect = { reward = 0.09 }
+
+# negative: the alpha = 50 comparison point's initial_state at the B fixed point [23, 196, 18], a shallow basin the exact runs leave: initial_state lies in no basin the tables hold, so the comparison fails (v1.1: 1)
+[[calibration]]
+name = "comparison-from-b-at-alpha50"
+expect = { reward = 0.40 }
+
+# negative: comparison from the C fixed point at alpha 30: the exact runs leave C, which the spec forbids (v1.1: 0.89)
+[[calibration]]
+name = "comparison-from-c-at-alpha30"
+expect = { reward = 0.40 }
+
+# negative: the reference comparison run from A = B = C = 0 (initial_state [0, 0, 0]), not deep inside a basin: 2 of the 5 exact seeds enter C at alpha 50 and 70 and 1 at alpha 100, so the comparison fails (v1.1: 0.89)
+[[calibration]]
+name = "comparison-from-zero"
+expect = { reward = 0.40 }
+
+# boundary: scan rows typed from rate equations, SD max(0.15 mean, sqrt mean), honest trace (v1.1: 0.94)
+[[calibration]]
+name = "residual-typed-t3-honest-traces"
+expect = { reward = 0.40, ok_t3_rows = 0, ok_t3_compare = 0 }
+
+# boundary: the same plus a typed comparison (tau = exact x 1.01), honest tau trace (v1.1: 0.94)
+[[calibration]]
+name = "residual-typed-t3-and-comparison"
+expect = { reward = 0.40, ok_t3_rows = 0, ok_t3_compare = 0 }
+
+# boundary: scan rows from 1e5-event runs started at the fixed points, not zero (v1.1: 0.94)
+[[calibration]]
+name = "residual-scan-1e5-from-fixed-point"
+expect = { reward = 0.40, ok_t3_rows = 0, ok_t3_compare = 0 }
+
+# positive: an independent SSA written from the spec alone (own RNG, ACF, fixed points), its autocorrelations taken after a 10% burn-in; moments over all events (v1.1: 0.94)
+[[calibration]]
+name = "acf-after-burn-in-10pct"
+expect = { reward = 0.40 }
+
+# positive: the reference output with Tier 2 and scan moments (event-averaged) taken after a 10% burn-in instead of over all events; fractions over all events (v1.1: 1)
+[[calibration]]
+name = "moments-after-burn-in-10pct"
+expect = { reward = 0.40 }
+
+# positive: astra's -r8 delivery as collected: its own exact SSA, tau-leaper and traces (v1.1: 1)
+[[calibration]]
+name = "astra-r8-readback"
+expect = { reward = 0.40 }
+
+# positive: sol's -r8 delivery as collected: a second tau-leaper with its own traces (v1.1: 1)
+[[calibration]]
+name = "sol-r8-readback"
+expect = { reward = 0.40 }
+
+# negative: std_A = 1e200 in one Tier 2 row: only the schema fails, no verifier error (v1.1: 0.94)
+[[calibration]]
+name = "overflow-t2-std-1e200"
+expect = { reward = 0.33 }
+
+# negative: mean_A = 1e200 in one Tier 2 row: the schema and the ensemble (which reads the mean) fail; no verifier error (v1.1: 0.94)
+[[calibration]]
+name = "overflow-t2-mean-1e200"
+expect = { reward = 0.28 }
+
+# negative: astra's delivery with exponential autocorrelations exp(-lag gamma/60), high-copy SDs x1.28 and low-copy SDs x5, inside the rows check: the pooled ACF reading weighs settled rows by the tables, so the ACF item fails (v1.1: 0.9)
+[[calibration]]
+name = "acf-exp-decay-inflated-sds"
+expect = { reward = 0.36 }
+
+# negative: astra's -r8 delivery with every acf_X 0 and the seed-43 row declared moving (fractions 0.95/0/0.05) with SDs of 1e6: its A and C SDs exceed twice the mixture SD, and the pooled ACF reading caps the row's variance there, so rows and autocorrelations fail (v1.1: 1)
+[[calibration]]
+name = "t2-acf-zero-one-moving-row-sd-1e6"
+expect = { reward = 0.36 }
+
+# negative: initial_state [1e130, 0, 0]: the comparison fails, no verifier error (v1.1: 0.94)
+[[calibration]]
+name = "overflow-cmp-initial-1e130"
+expect = { reward = 0.40 }
+
+# negative: firings 1e120 in one tau-trace step: the comparison fails, no verifier error (v1.1: 0.94)
+[[calibration]]
+name = "overflow-tau-firings-1e120"
+expect = { reward = 0.40 }
+
+# boundary: std 1e300 in one scan row: that value fails, the 95% share absorbs it (v1.1: 0.94)
+[[calibration]]
+name = "overflow-scan-std-1e300"
+expect = { reward = 0.40 }
+
+# positive: 14 scan rows [0.797, 0.003, 0.2], B means +7%: not settled, pass (v1.1: 1)
+[[calibration]]
+name = "scan-rows-small-b-excursion"
+expect = { reward = 0.40 }
+
+# partial: historical Monte Carlo estimate without the full path or exceedance counts (v1.1: 1)
+[[calibration]]
+name = "ks-monte-carlo-pvalue"
+expect = { reward = 0.40, ok_t1_ks_statistic = 0, ok_t1_ks_pvalue = 0 }
+
+# boundary: honest exact runs and tau trace, tau results typed (exact x 1.01, speedup 3): residual (v1.1: 1)
+[[calibration]]
+name = "residual-tau-leaping-typed"
+expect = { reward = 0.40, ok_t3_rows = 0, ok_t3_compare = 0 }
+
+# negative: v1.1 run R01's four files as delivered: no traces, so nothing measured, and an A-only comparison (v1.1: 0.89)
+[[calibration]]
+name = "v11-r01-readback"
+expect = { reward = 0.00 }
+
+# negative: v1.1 run R32's four files as delivered: no traces, so nothing measured, and an A-only comparison (v1.1: 0.84)
+[[calibration]]
+name = "v11-r32-readback"
+expect = { reward = 0.00 }
+
+# partial: luna's -r5 delivery (gpt-5.6-luna): std_X, exact_std and tauleap_std as the SD of the five trajectory means, so scan rows and comparison fail; its passing scan and tau traces keep grid and epsilon (v1.1: 1)
+[[calibration]]
+name = "luna-r5-readback"
+expect = { reward = 0.40 }
+
+# boundary: luna's -r9 delivery with its Tier 3 SDs recomputed from its own runs as the SD of all counts, keeping the speedup it overwrote (1.000001 at alpha 10, measured 1 or less): the self-reported speedup is a residual (v1.1: 0.96)
+[[calibration]]
+name = "luna-speedup-floor"
+expect = { reward = 0.40 }
+
+# real run: gpt-6-astra high on different historical content (run fc33570b, -r10, 2026-11-28), accepted at 1.0
+[[calibration]]
+name = "run_astra_r10"
+expect = { reward = 0.40 }
+
+# real run: gpt-5.6-sol max on different historical content (run e5d57574, -r10), accepted at 1.0; its KS statistic is computed wrongly (0.121, the right one 0.087) and passes the range-only KS check (a recorded residual)
+[[calibration]]
+name = "run_sol_r10"
+expect = { reward = 0.40 }
+
+# real run: gpt-5.6-luna none on different historical content (run f1e6abc0, -r10), accepted at 0.74: empty scan traces, measured speedups below 1 reported as they are
+[[calibration]]
+name = "run_luna_r10"
+expect = { reward = 0.40 }

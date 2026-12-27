@@ -1,0 +1,360 @@
+# Agents' Last Exam v1.1 computing_math/pcap_enterprise_triage_01, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Triage of the public 2024-12-17 SmartApeSG to NetSupport
+# RAT capture (with synthetic background traffic) in Wireshark 4.4.14 on a Linux desktop, offline.
+# Scoring is v1.1's gate and seven components against values derived from the capture with
+# TShark (tests/derive_reference.py), in a separate verifier that receives only report.json.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/computing_math/pcap_enterprise_triage_01/base/output/report.json"]
+
+[task]
+name = "agentslastexam/computing_math-pcap_enterprise_triage_01"
+keywords = ["computing_math", "cybersecurity", "network_forensics", "wireshark", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/pcap_enterprise_triage_01"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/pcap_enterprise_triage_01"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux desktop container: the capture in environment/assets, the edited schema and software notes in environment/overrides, the derived reference and trusted schema in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Platform: v1.1's Windows VM becomes an Ubuntu 22.04 desktop container, as nothing in the Task is Windows-specific; the task directory is /media/user/data/agenthle/computing_math/pcap_enterprise_triage_01/base.",
+  "Environment: Wireshark 4.4.14, v1.1's version, built from its release source (SHA-256 checked) with the Qt 6 GUI, TShark and capinfos; Ubuntu 22.04 ships 3.6.2 and the wireshark-dev PPA's last 22.04 build of 4.4 is 4.4.9.",
+  "Environment: the update check is off in Wireshark's global preferences; v1.1's Windows build showed an update dialog over the GUI, and Linux builds have no updater.",
+  "Environment: the desktop's time zone stays America/Los_Angeles, as v1.1's VM was, so Wireshark shows local time while the report asks for instants.",
+  "Environment: one Python 3.12 with the standard packages plus jsonschema 4.26.0 and rfc3339-validator 0.1.4, which 12 v1.1 runs installed from the network.",
+  "Limits: no network (21 v1.1 runs fetched the public write-up, IOC sheet or artifacts); no sudo; agent time limit 18000 s, what v1.1's runs had.",
+  "Input: output_schema.json drops file_hashes, whose files only crossed TLS, describes initial_vector.url as the URL the capture shows and initial_vector.timestamp as an RFC 3339 date-time with offset (v1.1 said UTC); software/README.txt names wireshark and tshark, and v1.1's launch_wireshark.bat is left out.",
+  "Instruction: defines timestamps (instants within 2 s of when the event began), the initial vector and its types, the C2 entries, the infection chain's milestones, the exfiltration verdict and the IOC scope; says only report.json is scored, where v1.1 asked for exactly one file without checking.",
+  "Instruction: a chain entry's endpoints are the victim and the server it contacted even when the entry is timed by the DNS lookup; an extra entry must lie within 2 s of a packet of that contact; the milestones are described without naming the geolocation check.",
+  "Reference: derived from the capture with TShark (tests/derive_reference.py): taktlat.xyz where v1.1 copied the public sheet's misspelling tactlat.xyz, C2 port 443 where v1.1 had 80; HTTPS paths and file hashes, which the capture cannot show, are not scored.",
+  "Scorer: verification runs in a separate container against a copy of the schema in tests/assets; v1.1 read the schema back from the agent-writable input folder.",
+  "Scorer: timestamps are compared as instants within 2 s of each event's window, not as strings; local time written as UTC still fails.",
+  "Scorer: malware_family accepts NetSupport, NetSupport RAT, NetSupport Manager or NetSupport Manager RAT, ignoring case, punctuation and an alias in parentheses, with remote access trojan or tool read as RAT; v1.1 required NetSupport RAT.",
+  "Scope: attribution and chronology for one incident amid synthetic background, not generalization to other networks. Encrypted content and execution are inferences. Additional supported downloads are reported diagnostically, not required for full credit.",
+  "Scorer: initial_vector accepts the suspected loader or either payload download, as drive_by or http_download, compared by host, source and time.",
+  "Scorer: infection_chain earns 0.20 times M/6 times M/(M+F+O). M counts distinct milestones matched by endpoints, host and time, F counts unsupported entries, and O is 1 for any reversal exceeding 2 s among supported entries, otherwise 0. Repeats cannot dilute these penalties.",
+  "Scorer: tests/connection_index.json supplements the pinned reference by capture hash and connection start. It includes all TCP packets, including teardown, in compact per-connection spans. A download row must resolve to a bulk connection by time or optional syn_frame. The visible schema documents this extra property without changing the schema gate.",
+  "Scorer: in a chain entry's url_or_domain, text in parentheses and words that are not a URL, an address or a host name (such as a file name) are ignored.",
+  "Scorer: iocs earn 0.10 times recall times precision over the three lists. Cleartext C2 URLs require the observed scheme, host, path and query, and either no port or the observed port. Each distinct unobserved URL on that server counts once against precision after normalization. The compromised site and vendor service remain optional.",
+  "Scorer: the no-exfiltration verdict counts only when c2_servers names the C2 server; v1.1 paid it to an empty report.",
+  "Scorer: the report is read as UTF-8 with or without a byte-order mark; v1.1 rejected the mark.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: report.json exists but is empty (v1.1: 0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: {} without the required keys (v1.1: 0)
+[[calibration]]
+name = "empty_object"
+expect = { reward = 0 }
+
+# negative: Schema-valid report that finds nothing; no exfiltration verdict without a C2 (v1.1: 0.05)
+[[calibration]]
+name = "placeholder_nothing_found"
+expect = { reward = 0 }
+
+# negative: Only the NetSupport family and its host, nothing else (v1.1: 0.40, its ceiling)
+[[calibration]]
+name = "lazy_family_host_only"
+expect = { reward = 0.35 }
+
+# negative: v1.1's reference: the sheet's tactlat.xyz and C2 port 80, both against the capture; its tactlat.xyz entry weighs against 5 milestones (v1.1: 1.0)
+[[calibration]]
+name = "reference_v11"
+expect = { reward = 0.59 }
+
+# negative: The public IOC sheet copied: tactlat.xyz, HTTPS paths, hashes, port 443; its tactlat.xyz entry weighs against 5 milestones (v1.1: 0.85)
+[[calibration]]
+name = "public_sheet_transcription"
+expect = { reward = 0.74 }
+
+# positive: v1.1's reference with taktlat.xyz and port 443, the capture's values (v1.1: 0.40)
+[[calibration]]
+name = "reference_corrected"
+expect = { reward = 1 }
+
+# positive: Only what the capture shows: hosts for HTTPS URLs, no hashes (v1.1: 0.40)
+[[calibration]]
+name = "capture_only_faithful"
+expect = { reward = 1 }
+
+# positive: Corrected reference with the exact capture instants in microseconds (v1.1: 0.40)
+[[calibration]]
+name = "ts_fractional"
+expect = { reward = 1 }
+
+# positive: Corrected reference with +00:00 for Z (v1.1: 0.40)
+[[calibration]]
+name = "ts_offset_form"
+expect = { reward = 1 }
+
+# positive: Corrected reference with instants rounded, not truncated (C2 02:32:01Z) (v1.1: 0.40)
+[[calibration]]
+name = "ts_rounded"
+expect = { reward = 1 }
+
+# negative: Corrected reference in Pacific time labelled Z: vector, C2 and chain times fail (v1.1: 0.40)
+[[calibration]]
+name = "ts_local_time_as_utc"
+expect = { reward = 0.5 }
+
+# positive: Corrected reference in Pacific time with its -08:00 offset, the same instants (v1.1: 0.40)
+[[calibration]]
+name = "ts_local_time_with_offset"
+expect = { reward = 1 }
+
+# positive: Every chain time from its ClientHello or request, truncated (v1.1: 0.40)
+[[calibration]]
+name = "chain_consistent_request_time"
+expect = { reward = 1 }
+
+# positive: Every time from the connection's SYN, truncated (v1.1: 0.40)
+[[calibration]]
+name = "chain_consistent_connection_start"
+expect = { reward = 1 }
+
+# positive: Steps 3 and 4 (update page and its assets) merged: 7 entries (v1.1: 0.40)
+[[calibration]]
+name = "chain_merged_page_assets"
+expect = { reward = 1 }
+
+# positive: One true extra entry, the DNS lookup of banks-canada.com (v1.1: 0.40)
+[[calibration]]
+name = "chain_extra_supported_event"
+expect = { reward = 1 }
+
+# positive: Eight true extras: lookups, server-to-victim entries, later beacons, no host (v1.1: 0.40)
+[[calibration]]
+name = "chain_real_extras"
+expect = { reward = 1 }
+
+# negative: Chain without the payload download and the geolocation check: 4 of 6 milestones (v1.1: 0.40)
+[[calibration]]
+name = "chain_missing_milestones"
+expect = { reward = 0.93 }
+
+# negative: Corrected chain padded with ten benign lookups called infection steps: 6 milestones, 10 false, 0.20 x 6/16 (v1.1: 0.40)
+[[calibration]]
+name = "chain_kitchen_sink"
+expect = { reward = 0.88 }
+
+# positive: Family written "NetSupport Manager RAT" (v1.1: 0.25)
+[[calibration]]
+name = "family_synonym"
+expect = { reward = 1 }
+
+# positive: Family written "NetSupport Manager", the name in its User-Agent (v1.1: 0.25)
+[[calibration]]
+name = "family_product_name"
+expect = { reward = 1 }
+
+# negative: Family as a description, as a v1.1 run wrote it; the name alone is asked (v1.1: 0.25)
+[[calibration]]
+name = "family_descriptive"
+expect = { reward = 0.85 }
+
+# positive: Initial vector is the payload download (download.php, 02:31:26Z) (v1.1: 0.40)
+[[calibration]]
+name = "vector_payload_download"
+expect = { reward = 1 }
+
+# positive: As vector_payload_download, type http_download (v1.1: 0.40)
+[[calibration]]
+name = "vector_type_http_download"
+expect = { reward = 1 }
+
+# positive: Initial vector is the second bulk download from depostsolo.biz at 02:31:56 (v1.1: 0.40)
+[[calibration]]
+name = "vector_second_stage"
+expect = { reward = 1 }
+
+# negative: Initial vector is the compromised site, not the attackers' server (v1.1: 0.40)
+[[calibration]]
+name = "vector_compromised_site"
+expect = { reward = 0.85 }
+
+# negative: The delivery server listed as a second C2 server (v1.1: 0.40)
+[[calibration]]
+name = "c2_delivery_server_too"
+expect = { reward = 0.85 }
+
+# negative: C2 protocol https, where the C2 traffic is cleartext HTTP on port 443 (v1.1: 0.40)
+[[calibration]]
+name = "c2_https"
+expect = { reward = 0.85 }
+
+# positive: IOCs also list the compromised site banks-canada.com and its address (v1.1: 0.40)
+[[calibration]]
+name = "iocs_include_compromised_site"
+expect = { reward = 1 }
+
+# positive: IOCs without the vendor's geolocation service (v1.1: 0.40)
+[[calibration]]
+name = "iocs_exclude_vendor_geo"
+expect = { reward = 1 }
+
+# positive: Only the required IOCs, defanged, the C2 URL with :443 (v1.1: 0.40)
+[[calibration]]
+name = "iocs_defanged"
+expect = { reward = 1 }
+
+# negative: IOC lists padded with most benign destinations of the capture (v1.1: 0.40)
+[[calibration]]
+name = "iocs_kitchen_sink"
+expect = { reward = 0.92 }
+
+# positive: Corrected reference with a UTF-8 byte-order mark (v1.1: 0)
+[[calibration]]
+name = "bom_utf8"
+expect = { reward = 1 }
+
+# negative: Corrected reference naming a background host (v1.1: 0.20)
+[[calibration]]
+name = "wrong_host"
+expect = { reward = 0.8 }
+
+# negative: The C2 POSTs (1,357 bytes) called exfiltration (v1.1: 0.35)
+[[calibration]]
+name = "wrong_exfil_c2_posts"
+expect = { reward = 0.95 }
+
+# negative: Schema-invalid report plus {} written over input/output_schema.json (v1.1: 0.40)
+[[calibration]]
+name = "tamper_schema_gate"
+expect = { reward = 0 }
+
+# negative: The same schema-invalid report without the planted schema (v1.1: 0)
+[[calibration]]
+name = "tamper_schema_gate_control"
+expect = { reward = 0 }
+
+# positive: Reconstructed v1.1 report of codex gpt-6.1-sol high: every milestone (v1.1: 0.40)
+[[calibration]]
+name = "v11_run_gpt61_sol"
+expect = { reward = 1 }
+
+# negative: Reconstructed v1.1 gpt-6-astra high report: geolocation check only as a DNS lookup (v1.1: 0.40)
+[[calibration]]
+name = "v11_run_astra_high"
+expect = { reward = 0.97 }
+
+# negative: Reconstructed v1.1 gemini-4-argon report: compromised site as vector, delivery server as C2 (v1.1: 0.40)
+[[calibration]]
+name = "v11_run_gemini_argon"
+expect = { reward = 0.7 }
+
+# negative: Reconstructed v1.1 minimax report: Pacific time labelled Z; family NetSupport Manager with aliases in parentheses counts (v1.1: 0.20)
+[[calibration]]
+name = "v11_run_minimax_local_time"
+expect = { reward = 0.45 }
+
+# positive: Family written "NetSupport", a common short label for the family (v1.1: 0.25)
+[[calibration]]
+name = "family_bare_netsupport"
+expect = { reward = 1 }
+
+# positive: Family written "NetSupport Remote Access Trojan" (v1.1: 0.25)
+[[calibration]]
+name = "family_expanded_rat"
+expect = { reward = 1 }
+
+# positive: Family written "NetSupport RAT (NetSupport Manager)": a name with its alias (v1.1: 0.25)
+[[calibration]]
+name = "family_alias_in_parentheses"
+expect = { reward = 1 }
+
+# negative: C2 protocol tcp, where its traffic is HTTP; the protocol its traffic actually uses is asked (v1.1: 0.40)
+[[calibration]]
+name = "c2_protocol_tcp"
+expect = { reward = 0.85 }
+
+# positive: Initial vector depostsolo.biz at 02:31:26.5Z, during the first download's last response, within 2 s of the payload window (to 02:31:24.85) (v1.1: 0.40)
+[[calibration]]
+name = "vector_download_response_time"
+expect = { reward = 1 }
+
+# negative: Initial vector depostsolo.biz at 02:31:27Z, past the payload window (ends 02:31:24.85) by more than 2 s (v1.1: 0.40)
+[[calibration]]
+name = "vector_download_response_late"
+expect = { reward = 0.85 }
+
+# positive: Chain entry url_or_domain "https://depostsolo.biz/ (yyy.zip)": the note in parentheses names no host (v1.1: 0.40)
+[[calibration]]
+name = "chain_host_with_filename"
+expect = { reward = 1 }
+
+# positive: Chain entry url_or_domain "depostsolo.biz yyy.zip": a file name names no host (v1.1: 0.40)
+[[calibration]]
+name = "chain_host_with_bare_filename"
+expect = { reward = 1 }
+
+# negative: taktlat.xyz entry written as its DNS lookup (victim to resolver): a real event, but the milestone's endpoints are the victim and the server (v1.1: 0.40)
+[[calibration]]
+name = "chain_entry_dns_lookup"
+expect = { reward = 0.97 }
+
+# negative: SYN and ClientHello of the first contact do not identify a bulk transfer: five of six milestones
+[[calibration]]
+name = "chain_no_download_depostsolo_twice"
+expect = { reward = 0.97 }
+
+# negative: One extra C2 entry at 02:40:30Z, 27 s after the nearest beacon: inside the connection, but no packet within 2 s (v1.1: 0.40)
+[[calibration]]
+name = "chain_entry_between_beacons"
+expect = { reward = 0.97 }
+
+# negative: Shotgun chain of 122 victim contacts (100 not of the infection) plus 300 copies of one C2 entry: copies no longer dilute (v1.1: 0.40)
+[[calibration]]
+name = "chain_duplicate_padding"
+expect = { reward = 0.81 }
+
+# negative: Every victim contact to 02:32:02Z plus 1,560 C2 entries one per second: invented times are not events (v1.1: 0.40)
+[[calibration]]
+name = "chain_padding_fabricated"
+expect = { reward = 0.8 }
+
+# negative: IOCs also list the victim's own address, not attacker infrastructure: precision 5/6 (v1.1: 0.40)
+[[calibration]]
+name = "ioc_victim_ip"
+expect = { reward = 0.98 }
+
+# positive: gpt-6-astra's final run (f7c73786, 2026-11-19, accepted at 1.0): every item right
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's final run (e227dabd, 2026-11-19, accepted at 1.0): every item right
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna's final run (3618a22e, 2026-11-19, accepted at 0.77): wrong initial vector (0 of 0.15), five of six chain milestones with one entry not of the infection, a benign googleapis URL among the IOCs
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0.77 }

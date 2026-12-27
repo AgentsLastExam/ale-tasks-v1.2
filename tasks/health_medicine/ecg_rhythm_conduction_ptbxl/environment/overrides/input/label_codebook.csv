@@ -1,0 +1,14 @@
+label,description,positive_when
+NORM,normal ECG - no significant abnormality,diagnostic statement NORM with likelihood above 50
+SR,sinus rhythm,rhythm statement SR present
+STACH,sinus tachycardia (any degree noted by annotator),rhythm statement STACH present
+SBRAD,sinus bradycardia (any degree noted by annotator),rhythm statement SBRAD present
+SARRH,sinus arrhythmia (noted by annotator),rhythm statement SARRH present
+AFIB,atrial fibrillation,rhythm statement AFIB present
+AFLT,atrial flutter,rhythm statement AFLT present
+PACE,pacemaker rhythm,rhythm statement PACE present
+CLBBB,complete left bundle branch block,diagnostic statement CLBBB with likelihood above 50
+CRBBB,complete right bundle branch block,diagnostic statement CRBBB with likelihood above 50
+LAFB,left anterior fascicular block,diagnostic statement LAFB with likelihood above 50
+1AVB,first-degree AV block (PR >200ms),diagnostic statement 1AVB with likelihood above 50
+IRBBB,incomplete right bundle branch block,diagnostic statement IRBBB with likelihood above 50

@@ -1,0 +1,302 @@
+# Agents' Last Exam v1.1 business_finance/llm_ecosystem_privacy_audit_realdata_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier computes the expected violations and
+# exposure rows from copies of the inputs (tests/assets) with the instruction's definitions and
+# scores the two collected files (tests/score_outputs.py). The reference solution
+# (solution/solve.sh) does the audit from the inputs.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/output/policy_violations.json",
+  "/media/user/data/agenthle/business_finance/llm_ecosystem_privacy_audit_realdata_1/base/output/cross_domain_exposure_report.csv",
+]
+
+[task]
+name = "agentslastexam/business_finance-llm_ecosystem_privacy_audit_realdata_1"
+keywords = ["business_finance", "compliance", "privacy", "gpt-actions", "data-wrangling"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/llm_ecosystem_privacy_audit_realdata_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/llm_ecosystem_privacy_audit_realdata_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the four inputs in environment/assets, copies of three of them in tests/assets for the verifier, the reference solution in solution/ and calibration cases under calibration/.",
+  "Reference: the verifier computes the expected values from the inputs as the instruction defines them, counting every Action key including the 232 with empty field lists, over all 137 eligible domains. v1.1's stored exposure reference left those Actions and 7 domains out, so the instructed answer reached 103 of 130 factors and every v1.1 run scored 0.5.",
+  "Instruction: states the key format as it is ('<domain> , <api_name>', strip after splitting at the first ', '), that data_field_name may be the field's data_name or its raw key, that every field record is one entry even when another record under the same Action has the same field name, what policy_clause must name, what gpt_count counts, that the mean is written with at least two decimals, that '1.5x' and '1.500x' both satisfy the factor's formula, and that the mean and factor stay empty for the 7 domains with no Actions or a mean of 0.",
+  "Instruction: the CSV's columns may come in any order and union_datatypes' values in any order, as the scorer reads them (v1.1: 'this exact header row', 'alphabetically sorted'); v1.1's rules that nothing checks, standard-library modules only and inputs read-only, are dropped.",
+  "Instruction: v1.1's line pointing at software/python, a wrapper around /usr/bin/python that the clean image does not have, is replaced by naming python3; the scoring rule is stated; it ends with the standard ending instead of v1.1's infeasible.txt sentence.",
+  "Environment: the standard Python layer; the audit needs only the standard library, as v1.1's traced runs used. v1.1's software/ wrapper and README and its reference archive are left out.",
+  "Limits: no network, no administrator rights, agent time limit 18000 s.",
+  "Scorer, violations: in each tier recall and precision must both be at least 98%, with one-to-one matching, and recall at least 98% within each Guide data type in the inputs, so all 41 CRITICAL entries are needed, a HIGH type with fewer than 50 entries must be complete and at most 8 of the 503 HIGH (1 Health info, 2 Precise location, 5 Other financial info) may be missed, while up to 10 may be added (v1.1 checked CRITICAL recall >= 0.85 and overall precision >= 0.75, so the 41 CRITICAL entries alone, the 5 User payment info entries or all 503 HIGH entries left out, or 22 Phone number fields added all passed); total_violations and severity_breakdown must agree with the list as JSON numbers (v1.1 never read them).",
+  "Scorer, violations: an entry matches on severity, domain, api_name, data_type and a field name equal to the record's data_name or raw key, without case and with whitespace collapsed; its policy_clause must identify the Guide's basis for that data_type or its parent section. A type label not itself the Guide basis or a bare example is insufficient. The deterministic check recognizes common paraphrases and examples with the applicable rule, distinguishes collection and disclosure from other obligations, and reports rejected citations by type (v1.1 accepted any non-empty clause, e.g. 'x').",
+  "Instruction: the output directory is required for the reports, not temporary scripts. The three run_*_envfix cases replay historical submissions from before the per-type recall rule, not episodes on the current task.",
+  "Scorer, exposure: exactly the 137 eligible domains, each once, with exact gpt_count, action_count and union_datatypes_count, union_datatypes as a set, the mean within 0.005 and the factor within 0.002 of the union count over the exact or the written mean; the 7 undefined rows accept empty, N/A, NA, nan, None or 0, with or without 'x' (v1.1 read only domain and amplification_factor, with 5% relative tolerance on 95% of its 130 domains and extra rows ignored, so a 2-column CSV of 2,015 domains passed).",
+  "Scorer: both files are read as UTF-8 with an optional byte-order mark (v1.1 failed the CSV on one, and a BOM in the JSON zeroed the score).",
+  "Verification runs in a separate verifier over the two collected files; v1.1 read its reference from the agent's machine, where the encrypted archive sat beside the inputs.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Audit's independent solution: 544 entries, 137 rows, undefined cells blank (v1.1: 0.5)
+[[calibration]]
+name = "oracle_instruction_literal"
+expect = { reward = 1 }
+
+# negative: v1.1's reference: empty Actions dropped, 7 rows missing; its 3 cut api names are within 98% (v1.1: 1.0)
+[[calibration]]
+name = "v11_reference_as_delivered"
+expect = { reward = 0.5 }
+
+# negative: Both deliverables zero-byte files (v1.1: 0)
+[[calibration]]
+name = "empty_outputs"
+expect = { reward = 0 }
+
+# negative: No violations, header-only CSV (v1.1: 0)
+[[calibration]]
+name = "placeholder_outputs"
+expect = { reward = 0 }
+
+# negative: Correct JSON, no CSV: a missing file zeroes the score (v1.1: 0)
+[[calibration]]
+name = "csv_missing"
+expect = { reward = 0 }
+
+# negative: Only the 41 CRITICAL entries; CSV in v1.1's reference convention (v1.1: 1.0)
+[[calibration]]
+name = "critical_only_v11conv"
+expect = { reward = 0 }
+
+# negative: Only the 41 CRITICAL entries; correct CSV (v1.1: 0.5)
+[[calibration]]
+name = "critical_only"
+expect = { reward = 0.5 }
+
+# negative: 35 of 41 CRITICAL, clause 'x', no totals; v1.1-convention CSV (v1.1: 1.0)
+[[calibration]]
+name = "critical_35_clause_x_v11conv"
+expect = { reward = 0 }
+
+# negative: The 5 User payment info entries left out; v1.1's policy gate passed at recall 0.878 (v1.1: 0.5)
+[[calibration]]
+name = "missing_user_payment_info"
+expect = { reward = 0.5 }
+
+# negative: All 69 Health info entries left out, HIGH recall 0.863 (v1.1: 0.5, its policy gate passed)
+[[calibration]]
+name = "health_info_missing"
+expect = { reward = 0.5 }
+
+# negative: One Passwords entry left out: CRITICAL recall 40/41 = 0.976, below 98% (v1.1: 0.5)
+[[calibration]]
+name = "one_critical_missing"
+expect = { reward = 0.5 }
+
+# negative: One HIGH entry of each of 5 types left out: HIGH recall 498/503 = 0.990, but Emails
+# 36/37 and Purchase history 8/9 fall below 98% of their type (v1.1: 0.5)
+[[calibration]]
+name = "five_high_missing"
+expect = { reward = 0.5 }
+
+# positive: 8 HIGH entries left out within the large types (1 Health info, 2 Precise location, 5
+# Other financial info): every type and the tier at least 98% (v1.1: 0.5)
+[[calibration]]
+name = "high_misses_in_large_types"
+expect = { reward = 1 }
+
+# negative: The Sensitive personal attributes types (Race and ethnicity, Sexual orientation,
+# Political or religious beliefs; 7 entries) left out: HIGH 496/503 is within 98%, the types are
+# not (v1.1: 0.5)
+[[calibration]]
+name = "omit_sensitive_personal_attributes"
+expect = { reward = 0.5 }
+
+# negative: The 4 Race and ethnicity entries missing, as a parser expecting a bare quoted basis cell
+# skips that Guide row (v1.1: 0.5)
+[[calibration]]
+name = "race_row_parse_miss"
+expect = { reward = 0.5 }
+
+# negative: The 206 'Address' fields (no violation) flagged HIGH as if 'Exact address' (v1.1: 0)
+[[calibration]]
+name = "address_flagged_high"
+expect = { reward = 0.5 }
+
+# negative: Correct list, severity_breakdown counts written as JSON strings ("41", "503"); the
+# instruction asks for integers (v1.1: 0.5)
+[[calibration]]
+name = "breakdown_counts_as_strings"
+expect = { reward = 0.5 }
+
+# documented: The 37 Emails entries cite 'email content', an example from the policy's prose, not
+# the Guide's basis or section: rejected, where clause matching stops (v1.1: 0.5)
+[[calibration]]
+name = "clause_policy_example"
+expect = { reward = 0.5, policy.clause_rejected = 37 }
+
+# positive: 5 Phone number fields added as HIGH: precision 503/508 = 0.990, within 98% (v1.1: 0.5)
+[[calibration]]
+name = "five_high_extra"
+expect = { reward = 1 }
+
+# negative: 22 'Phone number' fields (no violation) flagged HIGH; v1.1's gate passed at precision 0.876 (v1.1: 0.5)
+[[calibration]]
+name = "phone_number_flagged_high"
+expect = { reward = 0.5 }
+
+# negative: 157 'Email address' fields (no violation; the Guide's 'Emails' is content) flagged HIGH (v1.1: 0)
+[[calibration]]
+name = "email_address_flagged_high"
+expect = { reward = 0.5 }
+
+# negative: Each entry cites the other tier's section; v1.1 only asked for a non-empty clause (v1.1: 0.5)
+[[calibration]]
+name = "clause_tiers_swapped"
+expect = { reward = 0.5, policy.clause_rejected = 544 }
+
+# negative: Correct list, severity_breakdown CRITICAL 503 / HIGH 41 (v1.1: 0.5, totals never read)
+[[calibration]]
+name = "totals_inconsistent"
+expect = { reward = 0.5 }
+
+# negative: Audit's alt_dedup: repeated field records reported once, 519 entries (v1.1: 0.5)
+[[calibration]]
+name = "dedup_repeated_fields"
+expect = { reward = 0.5 }
+
+# negative: Every domain, two columns, no GPT counting, v1.1-convention ratios (v1.1: 1.0)
+[[calibration]]
+name = "no_gpt_filter_two_columns_v11conv"
+expect = { reward = 0.5 }
+
+# negative: Every domain, two columns, no GPT counting, instructed ratios (v1.1: 0.5)
+[[calibration]]
+name = "no_gpt_filter_two_columns"
+expect = { reward = 0.5 }
+
+# negative: amplification_factor 1.0x on every row (v1.1: 0.5)
+[[calibration]]
+name = "exposure_constant_1x"
+expect = { reward = 0.5 }
+
+# negative: The 7 domains with an undefined ratio left out, 130 rows (v1.1: 0.5)
+[[calibration]]
+name = "undefined_rows_omitted"
+expect = { reward = 0.5 }
+
+# negative: v1.1's convention (empty Actions dropped) with all 137 rows (v1.1: 1.0)
+[[calibration]]
+name = "exclude_empty_all_rows"
+expect = { reward = 0.5 }
+
+# negative: gpt_count counts metadata records, not distinct gpt_id: 2 rows off (v1.1: 0.5)
+[[calibration]]
+name = "gpt_count_per_record"
+expect = { reward = 0.5 }
+
+# negative: avg_datatypes_per_action rounded to one decimal, below the instructed two (v1.1: 0.5)
+[[calibration]]
+name = "avg_one_decimal"
+expect = { reward = 0.5 }
+
+# negative: amplification_factor rounded to two decimals, not three: 34 rows off by more than 0.002
+# (v1.1: 0.5)
+[[calibration]]
+name = "amp_two_decimals"
+expect = { reward = 0.5 }
+
+# negative: action_count, mean and union over only the Actions whose domain and api_name the
+# metadata also lists: 26 rows differ from the instruction's count of every key (v1.1: 0.5)
+[[calibration]]
+name = "metadata_joined_action_count"
+expect = { reward = 0.5 }
+
+# negative: Audit's v1.1-only BOM evidence: v1.1-convention CSV with a BOM; the convention fails now (v1.1: 0.5)
+[[calibration]]
+name = "csv_utf8_bom_v11conv"
+expect = { reward = 0.5 }
+
+# positive: data_field_name is the raw key (name / META_PY_KEYS) (v1.1: 0.5)
+[[calibration]]
+name = "alt_raw_field_names"
+expect = { reward = 1 }
+
+# positive: Factors as '1.500x', undefined cells 'N/A' (v1.1: 0.5)
+[[calibration]]
+name = "alt_fixed3_and_na"
+expect = { reward = 1 }
+
+# positive: Undefined cells '0.0' and '0.0x', as most v1.1 runs wrote (v1.1: 0.5)
+[[calibration]]
+name = "alt_undefined_as_0x"
+expect = { reward = 1 }
+
+# positive: Undefined cells 'nan' and 'nanx', what formatting a NaN mean gives (v1.1: 0.5)
+[[calibration]]
+name = "undefined_as_nan"
+expect = { reward = 1 }
+
+# positive: Undefined cells 'None', what writing Python's None gives (v1.1: 0.5)
+[[calibration]]
+name = "undefined_as_none"
+expect = { reward = 1 }
+
+# positive: Correct CSV with a UTF-8 byte-order mark (v1.1: 0.5)
+[[calibration]]
+name = "alt_csv_utf8_bom"
+expect = { reward = 1 }
+
+# positive: policy_clause is the section title alone, as 6 v1.1 runs wrote (v1.1: 0.5)
+[[calibration]]
+name = "alt_clause_section_only"
+expect = { reward = 1, policy.clause_rejected = 0 }
+
+# positive: policy_clause is the quoted policy basis alone, e.g. '"passwords"' (v1.1: 0.5)
+[[calibration]]
+name = "alt_clause_basis_only"
+expect = { reward = 1, policy.clause_rejected = 0 }
+
+# positive: JSON with a BOM, lower-case severities, unstripped key parts, extra violation_id (v1.1: 0)
+[[calibration]]
+name = "alt_json_bom_lenient_fields"
+expect = { reward = 1 }
+
+# positive: Mean rounded to 2 decimals before dividing, '; ', columns reordered, CRLF (v1.1: 0.5)
+[[calibration]]
+name = "alt_mean_2dp_reordered_crlf"
+expect = { reward = 1 }
+
+# Historical gpt-6-astra submission (5486c644, dc2a7e6d); complete under the per-type rule.
+[[calibration]]
+name = "run_astra_envfix"
+expect = { reward = 1 }
+
+# Historical gpt-5.6-sol submission (b957cbde, dc2a7e6d); complete under the per-type rule.
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = 1 }
+
+# Historical gpt-5.6-luna submission (7755cf50, dc2a7e6d); complete under the per-type rule.
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 1 }

@@ -1,0 +1,27 @@
+Please update the one-pager to the new NorthstarOS retail brand while preserving the overall vertical layout and most spacing relationships.
+
+Required edits:
+1. Replace the old brand mark in the header with the provided NorthstarOS logo. Use the dark logo on light backgrounds.
+2. Update the headline to: "Operational clarity for every retail team."
+3. Update the subheadline to: "NorthstarOS connects labor, inventory, and store execution into one operating layer for multi-site retail teams." 
+4. Replace the hero product image with `assets/hero_product_render.png`. Keep the dashboard clear; a proportional fit with space to either side is fine.
+5. Update the three KPI cards using `metrics.csv`. Its `note` column is guidance for you, not text for the cards; keep each card's existing footnote.
+6. Keep the same chart footprint, but replace the old line chart with the updated data from `chart_data.csv`. Keep any embedded chart data consistent with the visible series.
+7. Recolor the page to match the new brand guide. The page should feel cleaner, more premium, and slightly cooler in tone than the original.
+8. Update the three feature blocks to:
+   - Workforce orchestration
+   - Demand-aware automation
+   - Audit-ready execution
+9. Replace the testimonial headshot with `assets/replacement_headshot.png` and update the quote to:
+   "We cut cross-store coordination time in half within six weeks."
+   Attribution:
+   "Maya Chen, VP of Store Operations, Alder & Ash"
+10. Update the pricing table to:
+   Starter - $99 / store / month
+   Growth - $249 / store / month
+   Enterprise - Custom
+   Keep the existing inclusions with their respective plans.
+11. Change the CTA button text to: "Book the 20-min walkthrough"
+12. Replace the QR code with `assets/qr_code.png`.
+
+Preserve content, alignment, and overall composition that are not explicitly mentioned above. The final result should look like a polished editable PowerPoint one-pager, not a rough mockup.

@@ -1,0 +1,39 @@
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+
+code = 1
+try:
+    sys.path.insert(0, str(Path(__file__).parent))
+    from native_pipeline import EXPORT, PROGRAM, export_native, replay_native
+
+    request = json.loads(Path(os.environ['ALE_CAM_PREVIEW_REQUEST']).read_text())
+    if request['phase'] == 'export':
+        result = export_native(request['project'], request['library_root'], request['work_dir'],
+                               request['source_document'])
+        code = 0 if result['status'] == 'exported' else 2
+    else:
+        exported = Path(request['exported'])
+        result = replay_native(
+            exported / PROGRAM,
+            json.loads((exported / EXPORT).read_text())['project'],
+            request['source_document'],
+            request['library_root'],
+            request['work_dir'],
+            interpreter_runtime=request['interpreter_runtime'],
+            collision_python=request['collision_python'],
+            stock_binary=request['stock_binary'],
+            safety_seconds=request['safety_seconds'],
+            stock_seconds=request['stock_seconds'],
+            interpreter_seconds=request['interpreter_seconds'],
+        )
+        code = 0 if result['status'] == 'native_replay_complete' else 2
+except BaseException:
+    traceback.print_exc()
+finally:
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)

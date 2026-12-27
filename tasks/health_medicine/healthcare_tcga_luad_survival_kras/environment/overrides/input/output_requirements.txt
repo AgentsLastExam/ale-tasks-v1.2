@@ -1,0 +1,41 @@
+Required outputs (all under output/):
+
+1. cohort.csv
+   - One row per patient of the cohort, with at least these columns:
+     patient_id,sample_id,file_id,kras_expression_selected,kras_group,time_days,status,age_at_diagnosis_years,raw_stage,stage_group
+   - patient_id is the case submitter_id (e.g. TCGA-05-4245)
+   - Prefer the full 16-character sample submitter_id (e.g. TCGA-05-4245-01A). Its first 15 characters
+     are accepted for sample_id with the exact file_id. Use the full identifier for sample selection.
+   - file_id is the GDC file_id of the selected STAR-Counts file
+   - kras_expression_selected is KRAS tpm_unstranded from that file
+   - kras_group is high or low; status is 1 (dead) or 0 (alive); raw_stage is the AJCC pathologic stage as recorded (e.g. Stage IIIA); stage_group is early or advanced
+   - No empty identifier and no NA in kras_expression_selected,kras_group,time_days,status,age_at_diagnosis_years,stage_group
+   - Extra columns are allowed
+
+2. km_plot.png
+   - Kaplan-Meier curves of overall survival by KRAS group. Identify high and low and label time
+     (including units) and survival. The plot style, colors, time units and use of a risk table are up to you.
+   - Valid non-trivial PNG, at least 320x240 pixels. Both submitted and regenerated curves
+     must substantially match the corresponding cohort's survival estimates by labeled group.
+
+3. cox_results.json
+   - Must include these top-level sections: cohort_summary, log_rank, cox_model, ph_test
+   - cohort_summary must contain: n_patients, n_events, n_kras_high, n_kras_low, median_kras_expression
+   - log_rank must contain: test_statistic (chi-squared value), p_value
+   - cox_model.coefficients: an object keyed by variable name or rows naming the variable.
+     Variables: kras_group_high, age_at_diagnosis_years, stage_group_advanced.
+     For each give hazard_ratio, p_value, ci_lower_95, ci_upper_95.
+   - ph_test: the cox.zph result (default transform "km") for each of the three terms (kras_group,
+     age_at_diagnosis_years, stage_group): its chi-squared and p-value. The structure is flexible:
+     an object keyed by term, rows that name the term (e.g. term, _row, model_term or rn),
+     parallel columns or statistic/p-value objects keyed by term. Wrappers such as tests and
+     per_variable are optional. Use unambiguous term names and fields such as chisq and p_value.
+     A GLOBAL row may be included. Use the same Cox fit (Efron or Breslow ties) for both sections.
+   - A number may be written as a length-1 array (jsonlite's default). Write full precision:
+     p-values are compared to 1% relative. All synonyms (e.g. p and p_value) and repeated entries
+     for a scored quantity must match the target. Keys within each JSON object must be unique.
+
+4. analysis.R
+   - The R script that produced these outputs; it must regenerate cohort.csv, cox_results.json and
+     km_plot.png offline from the staged inputs alone and exit successfully (status 0).
+     It is also rerun on an altered copy of the inputs (see the instruction).

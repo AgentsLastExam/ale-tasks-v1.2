@@ -1,0 +1,33 @@
+{
+  "required_file": "research_answers.json",
+  "required_top_level_keys": [
+    "q1_multi_broker_reporting",
+    "q2_hft_cost_calculation",
+    "q3_software_naming"
+  ],
+  "required_fields_per_question": [
+    "conclusion",
+    "citation_document",
+    "evidence_snippet",
+    "answer_text"
+  ],
+  "allowed_conclusions": [
+    "Yes",
+    "No",
+    "Unknown"
+  ],
+  "research_fields": {
+    "citation_document": "One of the cited document's citation_aliases in the manifest or its original file name.",
+    "evidence_snippet": "One exact, contiguous Simplified Chinese passage from the cited source supporting the conclusion, at most 1,500 characters excluding whitespace.",
+    "answer_text": "Short English explanation of why the cited provision supports the conclusion (at most 5,000 characters). Keep any further advice consistent with the staged rules and the client facts. Minor inaccuracies in optional details that affect neither the advice nor its cited basis are noted without penalty. For q3_software_naming, explain the language rule and identify any permitted alternative for a name without a settled Chinese rendering."
+  },
+  "structured_fields": {
+    "q1_multi_broker_reporting": {
+      "single_broker_fields": "JSON array of strings: the names of the reporting-form fields the investor may fill in through one broker only, for all three accounts, each written as the staged rules name the field; [] if there are none"
+    },
+    "q2_hft_cost_calculation": {
+      "is_high_frequency": "JSON boolean: whether that account's trading is high-frequency trading under the staged rules",
+      "additional_report_items": "JSON array of strings: every item of information the team must report for that account beyond what every Northbound programmatic trader reports, each worded as in the rule that lists the items; [] if there are none"
+    }
+  }
+}

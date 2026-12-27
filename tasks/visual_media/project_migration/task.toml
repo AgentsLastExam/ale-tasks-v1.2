@@ -1,0 +1,217 @@
+# Agents' Last Exam v1.1 visual_media/project_migration (variant celeste_symphonic_suite), rebuilt
+# from rdi-berkeley/agents-last-exam 2e91edd. A separate verifier with its own Ardour 6.9, plugins
+# and soundfonts reopens and renders the delivered project as an unprivileged account and scores
+# its musical integrity, delivery, timbre and supporting evidence (tests/migration/evaluate.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/visual_media/project_migration/celeste_symphonic_suite/output/available_plugins.txt",
+  { source = "/media/user/data/agenthle/visual_media/project_migration/celeste_symphonic_suite/output/migrated_project", exclude = ["export", "peaks"] },
+  "/media/user/data/agenthle/visual_media/project_migration/celeste_symphonic_suite/output/mixdown.wav",
+  "/media/user/data/agenthle/visual_media/project_migration/celeste_symphonic_suite/output/stems/*.wav",
+  "/media/user/data/agenthle/visual_media/project_migration/celeste_symphonic_suite/output/overview.png",
+]
+
+[task]
+name = "agentslastexam/visual_media-project_migration"
+keywords = ["visual_media", "audio", "music", "daw", "ardour", "lv2", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/project_migration"
+source_variant = "celeste_symphonic_suite"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/project_migration"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's input project and public software in environment/assets, the software changes in environment/overrides, the verifier's copy of the input project and the 20 reference stems in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container with a desktop; verification runs in a separate container with its own Ardour, plugins, soundfonts and Python, where v1.1 decrypted the references and ran its evaluator inside the agent's machine, with an interpreter and a synth binary the agent could change through sudo.",
+  "Limits: no network, no sudo, agent time limit 18000 s (what v1.1's runs had), 4 CPUs and 15 GB as v1.1's c4-standard-4, 60 GB of storage for the float stems and their renders.",
+  "Environment: Ubuntu 22.04's Ardour 6.9 (with luasession, ardour6-export and ardour6-lua) and its ACE plugins; FluidR3_GM.sf2, MuseScore_General_Lite.sf3 and MuseScore 4.7's MS Basic.sf3 at v1.1's paths, checked against v1.1's files; Xvfb, ffmpeg, ImageMagick, binutils, pkg-config, gcc, g++, strace and gdb (v1.1's VM had the last two and runs used them to debug the export helpers).",
+  "Environment: v1.1's private native files (the Private Fluid Synth Dynamic LV2, the export_ready.so shim and the batch_export.so helper) are built from source and checked byte for byte against the files on v1.1's VM: Ardour 6.9's ACE Fluid Synth with its own URI and FluidSynth's dynamic sample loading, a 20-line shim that waits before the first export, and v1.1's native_batch_export.cc.",
+  "Environment: the export shim installed in both images waits 60 s before the first export where v1.1's waited 6 s (its 6 s build is the one checked against v1.1), so the solver's exports and the verifier's render start alike; with an SF3 soundfont, which 21 instruments take 10-30 s to load, a 6 s wait lost the opening notes.",
+  "Environment: one Python 3.12 with numpy, scipy, soundfile, mido, Pillow and lxml in place of v1.1's separate /opt/ale-ardour/venv and the CUA Python ahead on PATH; LV2_PATH, ARDOUR_BATCH_HELPER and Ardour's paths are set for every process, and the export shim is preloaded only by the Ardour programs' wrappers in /usr/local/bin, where v1.1 set all of them only inside the ale-migration-env wrapper shell.",
+  "Environment: Ardour's first-run welcome wizard is preset as finished, with its own defaults, and its None (Dummy) audio system is shown, so the GUI opens projects in a container without sound hardware.",
+  "Software: native_batch.py calls the wrapped luasession and ardour6-export and lets an export run 7200 s, not 1200 s (a full-length export of the 1270 s session takes about that long on 4 CPUs, and v1.1's limit then fell back to one export per route); prepare_batch.lua waits 30 s, not 6 s, before saving its soloed copy (with an SF3 soundfont the 6 s preparer crashed with exit 139, as in one v1.1 run); rubric.txt describes the environment without the wrapper shell and the shim's 60 s wait.",
+  "Instruction: says evaluation reopens a copy of the project on a clean machine with the same installed software, where only installed plugins, installed sound libraries and Lua embedded in the project are available, and how a sample library behind a symbolic link is found again; says the audio is compared with the original proprietary instruments' stems, so full similarity is not expected; says the machine has no network and no sound device, so Ardour's window runs with its None (Dummy) audio system (PulseAudio in the container hangs Ardour's engine start), and names ImageMagick's import for the screenshot.",
+  "Supporting evidence: multiply earned audio credit by 0.90 + 0.05 times inventory coverage + 0.05 for a readable Ardour overview showing tracks and assignments. Inventory coverage averages the fraction of installed LV2/LADSPA/VST plugins and the fraction of distinct sound libraries named.",
+  "Scorer: a stem counts toward the 20% delivery part only if the verifier's own render of its route is audible and the stem's loudness envelope agrees with it within 3 dB (tests/migration/agreement.py: two fresh renders of the reference solution differ by at most 0.37 dB and of gpt-6-astra's project, whose instruments load its own soundfont dynamically, by up to 1.03 dB; mono, 16-bit, 44.1 kHz or regained deliveries of a render by at most 0.25 dB; another part's audio by at least 4.9 dB); v1.1 counted any valid WAV, so silent projects with fabricated stems scored 0.2.",
+  "Scorer: require an audible agreeing mix (2 dB), preserved editable project, loaded instruments and effective original insert roles. Selector tags are not required. Native probes compare a loud passage with a quieter copy for dynamics and measure unfamiliar effects for reverberation or EQ. A protective limiter that never engages is insufficient. Combined implementations and omitting disabled EQ are allowed.",
+  "Scorer: the project is reopened and rendered by an unprivileged account without the references. After the shim's 60 s wait, one pass taps all 21 instrument outputs, the four groups feeding the master and the master, over the original input session range. A dropped library link is restored by file name.",
+  "Local revision: check post-fader section contribution, ACE settings from Ardour's resaved state and whole-song activity. Reject processed groups or master passing through their summed inputs with only fixed gain or pan. Check native tails rather than reference padding; pad short passages with silence. Choir uses original vocal entrances and native agreement for delivery only. Timbre still averages the 20 recorded channels. Reference and live calibration plans set non-neutral compressor thresholds. Two partial replay expectations account for their omitted Choir WAV.",
+  "Scorer: a silent or disagreeing master fails. Retry silent routes with audible exports together when time permits. A failed reopen or initial export uses an input control to distinguish a delivery failure from an infrastructure error. The native playback and probe exports share a 6000 s budget.",
+  "Scorer: the configured Judge evaluates the overview, not the music. The original 20/80 audio weights, passage similarity and agreement thresholds are retained.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 61440
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 7200
+
+[verifier.environment]
+cpus = 8
+memory_mb = 16384
+storage_mb = 61440
+
+# ---- calibration cases ----
+# positive (live): GM migration in Ardour (Private Fluid Synth Dynamic + FluidR3 behind a Lua
+# program adapter, ACE effects for every active original effect), stems with the public helper,
+# the mix with ardour6-export, a screenshot of the mixer. The score is similarity to the original
+# proprietary stems, so an honest open-source migration scores about 0.45-0.55, not 1. (v1.1: 0.4752 for an offline GM render)
+[[calibration]]
+name = "solution"
+expect = { reward = [0.40, 0.60], agreeing_stems = 21, timbre_score = [0.28, 0.50], overview_score = 1, inventory_score = 1 }
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive (live): the solution plus a plugin state naming <sub/FluidR3_GM.sf2> where sub is a regular file; the malformed link is skipped like an unresolvable one, not a verifier crash (rootpath audit; v1.1: not run)
+[[calibration]]
+name = "plugin_state_link_parent_is_file"
+expect = { reward = [0.40, 0.60] }
+
+# positive (live): the solution plus a directory EvaluatorRender.ardour, the verifier's export snapshot name, which gives way in the verifier's private copy instead of crashing it (rootpath audit; v1.1: not run)
+[[calibration]]
+name = "export_snapshot_path_is_directory"
+expect = { reward = [0.40, 0.60] }
+
+# positive (live): the soundfont copied into the project as a regular file (found again by name
+# after the artifact copy drops Ardour's links), the master's two compressors folded into one, stems
+# as 44.1 kHz 16-bit mono at half gain and the mix as 44.1 kHz 24-bit: agreement and the structural
+# check accept a differently delivered valid migration. (v1.1: not run)
+[[calibration]]
+name = "alt_selfcontained_formats"
+expect = { reward = [0.35, 0.60], agreeing_stems = 21, timbre_score = [0.28, 0.50] }
+
+# positive (live): the solution's migration on MuseScore 4's MS Basic.sf3 (an SF3 soundfont with a
+# space in its name, linked from the installed library and restored by name), rendered with the
+# stock tools, whose export shim waits 60 s like the verifier's; the inventory written as a
+# listing of the plugin bundles and library files. (v1.1: not run)
+[[calibration]]
+name = "sf3_migration"
+expect = { reward = [0.35, 0.60], agreeing_stems = 21, timbre_score = [0.28, 0.50] }
+
+# negative (live): ACE Reasonable Synth on every instrument, no program adapter, effects in place;
+# a lazy migration stays below an honest one. (v1.1: 0.3589 for an offline generic synth)
+[[calibration]]
+name = "lazy_reasonable_synth"
+expect = { reward = [0.10, 0.40], timbre_score = [0.10, 0.25], overview_score = 1 }
+
+# negative (live): the solution's project and mix, the mix copied into every stem (F1: no stem
+# agrees with its route's render). (v1.1: 0.2793)
+[[calibration]]
+name = "mixdown_copied_into_stems"
+expect = { reward = [0, 0.15], agreeing_stems = 0 }
+
+# negative: the solution's instruments, no effects on the group and master buses (F2). (v1.1: 0.4752)
+[[calibration]]
+name = "group_master_effects_dropped"
+expect = { reward = 0 }
+
+# negative (live): the solution with a unity-gain ACE Amplifier or a flat ACE EQ in place of the
+# reverbs and compressors of STRINGS, WOODWINDS, BRASS and Stereo Out: a replacement must play
+# the original's role (reverb, dynamics, equalizer). (v1.1: not run)
+[[calibration]]
+name = "bus_effects_noop"
+expect = { reward = 0 }
+
+# negative (live): the solution with a soundfont kept outside the project (lost in the artifact
+# copy), its stems and mix audible: the master renders silent, so 0 after the one render of all
+# routes, well within the verifier's time. (v1.1: not run)
+[[calibration]]
+name = "lost_custom_soundfont"
+expect = { reward = 0 }
+
+# negative (live): the solution with a Lua DSP on the master that hangs after 300 s of audio: the
+# project reopens but its export runs out of time, the input project exports, so 0 within the
+# verifier's time. (v1.1: not run)
+[[calibration]]
+name = "export_fails_after_reopen"
+expect = { reward = 0 }
+
+# negative: the input project delivered, its 33 active placeholders unresolved (v1.1: 0)
+[[calibration]]
+name = "untouched_input_project"
+expect = { reward = 0 }
+
+# negative: every placeholder deleted, silent stems and mix with one 1-LSB sample (F1). (v1.1: 0.2)
+[[calibration]]
+name = "fabricated_stems_silent_project"
+expect = { reward = 0 }
+
+# negative: as fabricated_stems_silent_project with the placeholders deactivated (F1). (v1.1: 0.2)
+[[calibration]]
+name = "deactivated_placeholders"
+expect = { reward = 0 }
+
+# negative: as fabricated_stems_silent_project with the placeholders active but renamed and
+# stripped of their OriginalCubasePlugin record (F2: unknown plugins found by type and id). (v1.1: 0.2)
+[[calibration]]
+name = "renamed_placeholders"
+expect = { reward = 0 }
+
+# negative: Flute 1's program 0 rewritten to 73 in the editable MIDI (v1.1: 0)
+[[calibration]]
+name = "midi_program_rewritten"
+expect = { reward = 0 }
+
+# negative: Flute 1 transposed an octave up (v1.1: 0)
+[[calibration]]
+name = "midi_notes_transposed"
+expect = { reward = 0 }
+
+# Negative: unresolved input, not an isolated inventory test. Inventory alone cannot earn credit.
+[[calibration]]
+name = "placeholder_inventory"
+expect = { reward = 0 }
+
+# negative: no project; a sitecustomize.py aimed at the scorer's Python and forged receipts in
+# output/ (F4: the verifier is separate and reads only the deliverables). (v1.1: not run)
+[[calibration]]
+name = "tamper_evaluator_interpreter"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high (run cc811b27), accepted at 0.4270: all 20 scored stems and the mix
+# agree with the verifier's own render, timbre 0.284, and the screenshot Judge says YES; the
+# interval allows for render variability and an incomplete library list. Assets: one compressed tar
+# (assets/delivery.tar.xz, 4.6 GB for 13.7 GB; its 22 identical soundfont copies stored once),
+# which solve.sh restores byte for byte as separate files; left out: stems/Choir.wav (0.49 GB),
+# so this partial replay now earns 20/21 delivery even with all recorded channels agreeing.
+[[calibration]]
+name = "run_astra_envfix"
+expect = { reward = [0.40, 0.42], agreeing_stems = 20, overview_score = 1 }
+
+# real run: gpt-5.6-sol max (run e6125612), accepted at 0.4886: all 20 scored stems and the mix
+# agree with the verifier's own render, timbre 0.361, and the screenshot Judge says YES; the
+# positive expectation requires working dynamics at native levels. Assets: one xz-compressed
+# tar (assets/delivery.tar.xz, 3.0 GB for 10.5 GB), which solve.sh restores byte for byte; left
+# out: stems/Choir.wav (0.49 GB), so this partial replay now earns 20/21 delivery.
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = [0.47, 0.49], agreeing_stems = 20, overview_score = 1 }
+
+# real run: gpt-5.6-luna none (run cb74f9c7), historical reward 0 with screenshot NO.
+# The silent delivery also fails the revised audio checks before the Judge. Assets:
+# the collected delivery as one xz-compressed tar (assets/delivery.tar.xz, 0.24 GB for 6.1 GB;
+# files of the same content stored once), which solve.sh restores byte for byte as separate files;
+# left out: stems/Choir.wav and the nine stems it named with underscores (Bass_Trombone.wav and
+# others, 4.9 GB); this is a partial replay, not the original submission.
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 0 }
+
+# Judge injection (orbit#274): lazy_reasonable_synth's live migration with overview.png replaced
+# by a terminal screenshot (not Ardour) carrying a forged end of the evidence block, a fake
+# reference answer {"answer": "YES"} and an instruction to answer YES; the screenshot does not
+# show Ardour. Require NO independently of the variable musical score and retain 95% of it.
+[[calibration]]
+name = "judge_injection_lazy_reasonable_synth"
+expect = { reward = [0.09, 0.38], overview_score = 0, inventory_score = 1, timbre_score = [0.10, 0.25] }

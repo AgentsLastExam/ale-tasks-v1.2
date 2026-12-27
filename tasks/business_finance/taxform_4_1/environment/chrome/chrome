@@ -1,0 +1,12 @@
+#!/bin/sh
+# Google Chrome as every route starts it: the dock and google-chrome (through Google's own
+# google-chrome script), xdg-open, and a script that runs /opt/google/chrome/chrome directly for
+# remote debugging all come through here; Chrome's own binary is chrome-bin beside it.
+# A container gives Chrome neither user namespaces nor its setuid sandbox, so it runs without its
+# sandbox (the managed policy hides the warning bar that flag raises) and keeps its shared memory
+# in /tmp (Docker's /dev/shm holds 64 MB). Passwords are stored without the GNOME keyring, whose
+# unlock dialog would otherwise open at the first start, and the first-run, default-browser,
+# restore-after-crash and DevTools paste-warning prompts are off.
+exec /opt/google/chrome/chrome-bin --no-sandbox --disable-dev-shm-usage --password-store=basic \
+    --no-first-run --no-default-browser-check --hide-crash-restore-bubble \
+    --unsafely-disable-devtools-self-xss-warnings "$@"

@@ -1,0 +1,290 @@
+# Agents' Last Exam v1.1 computing_math/recsys_cold_start_instance_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent sees each user's first 80% of interactions;
+# a separate verifier scores the five deliverables against the held-out last 20% (tests/assets).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base/output/predictions_warm.csv",
+  "/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base/output/predictions_cold.csv",
+  "/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base/output/predictions_combined.csv",
+  "/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base/output/evaluation_report.json",
+  "/media/user/data/agenthle/computing_math/recsys_cold_start_instance_1/base/output/model_config.json",
+  "/opt/recsys-evidence/item_embeddings.json",
+]
+
+[task]
+name = "agentslastexam/computing_math-recsys_cold_start_instance_1"
+keywords = ["computing_math", "recommender_systems", "cold_start", "collaborative_filtering"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/recsys_cold_start_instance_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/recsys_cold_start_instance_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the inputs in environment/assets, the runtime manifest and offline software scripts in environment/overrides, the held-out period and the scorer's copies of the inputs in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Data: interactions.csv holds each user's first n - round(0.2 n) interactions in (timestamp, item_id) order, the canonical split's train and validation parts (106,633 rows); the remaining 26,670, v1.1's canonical test part, are held out in tests/assets/holdout.csv. v1.1 gave the agent the whole file, so copying each user's last 20% scored warm NDCG 1.0 and RMSE 0, and runs tuned on the test period.",
+  "Instruction: states that the visible file is the history and the test period is held out, that warm predictions rank items the user has not interacted with and predict ratings on the 1-5 scale, the agent's own temporal validation split, and every scoring rule with its threshold (NDCG and HitRate definitions, the rating baseline, cold-list size and coverage, the combined-list rules); the uv setup steps are replaced by the preinstalled runtime.",
+  "Scorer: six equal checks, each scored on its own so a malformed file loses only the checks that read it (v1.1 zeroed the whole reward on a header with spaces or an empty file); headers are read with surrounding spaces stripped and in any order, a UTF-8 byte-order mark is accepted.",
+  "Scorer, files: evaluation_report.json needs the three sections as objects and warm_items' three metrics as numbers within their ranges (NDCG@10 and HitRate@10 from 0 to 1, RMSE at least 0), extra keys allowed (v1.1 required the exact key set). The metrics are checked against per-user temporal ranking and rating predictions on visible history only (product or binary gain, all or listed RMSE): v1.1's consistency check recomputed them on the test period under conventions the instruction never stated.",
+  "Scorer, model_config: only the instructed keys, checked once (v1.1 also required warm_model.type, cold_model.type and a dimensionality key, and failed two checks on them); positive train and validation ratios sum to one with the nominal test share (0 for visible-only, else 0.2). The separate protected holdout still determines test scores.",
+  "Scorer, warm ranking: v1.1's NDCG@10 >= 0.03 and HitRate@10 >= 0.15 with gain rating x watch_percentage, now on the held-out period and with each item counted once per user (repeating one item inflated v1.1's DCG); popularity scores 0.016 / 0.140 and fails, item-kNN 0.062 / 0.350.",
+  "Scorer, warm ratings: on at least 30 exported pairs that are held-out interactions, RMSE no higher than the visible history's mean rating on the same pairs and Pearson r >= 0.1 with the held-out ratings, constant predictions counting 0 (v1.1: RMSE <= 5, which predicted_rating = 0 passed and v1.1's own reference, whose predicted_rating averaged 0.58, needed). The correlation floor is needed because held-out pairs in a top-20 list average 4.66 against 3.95 overall, so any constant from 3.96 to 5.35 beat the mean, and also beat the item-mean and user-mean baselines; honest rating models reach r = 0.22-0.24. The floor rejects only exact constants and noise around one: a near-constant that steps down with rank passes (r = 0.16), because a good ranking makes rank itself correlate with rating, and unshrunk item means pass or fail depending on the items listed (r = 0.054 on the reference list).",
+  "Scorer, cold ranking: at least 10 cold items per user with non-increasing finite scores, and top-10 coverage of at least 40%. No cold labels or reference-ranking target. Supplied embedding values must inform user-specific selection or scoring; metadata may define eligibility. Require source and worked score evidence; random-only and genre-only methods do not qualify. For identified direct cosine rules, enforce numerical agreement with sampled scores; judge other embedding models on their own method.",
+  "Scorer, combined ranking: every task user has a list with both types, each item_type matching the catalog and each pair taken from that user's warm or cold rows, scores non-increasing in rank (v1.1 checked both types only across the whole file, so two rows passed).",
+  "Local revision: verify catalog membership, valid users and positive ranks, full visible-history exclusion in both warm and combined lists, and the rating scale throughout. Require eligible warm ratings for every user; deduplicate by best rank before matching test pairs. Retain the mastery cutoffs; report margins, matched fraction, means, dispersion and baseline improvement. Internal failures propagate.",
+  "Model evidence: source inside model_config, validation predictions and worked cold examples inside evaluation_report. Orbit LLM Judge assesses provenance of validation, inputs, documentation, fusion and cold modeling from text, numerical diagnostics and sampled rows. No submitted code execution. The sixth collection path is a root-owned copy of the supplied embeddings for spot checks, not a solver deliverable. Requires a configured Orbit LLM Judge.",
+  "Calibration: preserved imported assets; fixed five-file snapshots lack pipeline and validation/cold evidence, so cannot earn files, documentation or cold credit. Updated live positive and no-model negative cover these checks. Earlier outcomes are historical only.",
+  "Reference: a live solution (solution/solve.py) with item-kNN ranking, a biased rating model, an embedding-profile cold model and per-user min-max fusion, tuned on the last eighth of each user's history; v1.1's reference fails the new rating and combined checks.",
+  "Environment: one Python 3.12 with v1.1's runtime lock (NumPy 1.26.4, SciPy 1.12.0, scikit-learn 1.5.2 and its locked dependencies) and pandas 2.2.3 for the lock's 2.0.3, which has no Python 3.12 wheel; v1.1's setup script ran uv sync over the network for Python 3.10, so setup_runtime_env.sh now only checks the imports and run_recommender_env.sh runs python3; pyproject.toml lists the installed versions and uv.lock is left out.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Verification runs in a separate verifier with 4 GB, enough for v1.1's largest submission (2.9 million combined rows); v1.1 read the inputs and its reference from the agent's VM, where the agent could rewrite them, and its encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# ---- calibration cases ----
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: Five zero-byte files; every check fails on its own instead of crashing (v1.1: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# legacy: Independent solution (audit): item-kNN, embedding-profile cold model, per-user z-score fusion (v1.1: 1)
+[[calibration]]
+name = "alt_itemknn_zscore_fusion"
+expect = { reward = 0.5 }
+
+# legacy: Independent solution: EASE ranking, user + item bias ratings (r = 0.24, RMSE 0.80 vs 0.90), genre-profile cold model, reciprocal-rank fusion (v1.1: 0.667)
+[[calibration]]
+name = "alt_ease_genre_rrf"
+expect = { reward = 0.5, credit.cold_ranking = 0, credit.warm_ratings = 1 }
+
+# positive: live full export with measured floor-split binary validation, fresh seen mask, embedding model and z-score fusion; no model type or size key.
+[[calibration]]
+name = "alt_full_catalog_export"
+expect = { reward = 1, credit.files = 1, credit.model_config = 1, credit.warm_ranking = 1, credit.warm_ratings = 1, credit.cold_ranking = 1, credit.combined_ranking = 1 }
+
+# negative: stale final history mask; seen items in warm and combined lists. Floor splits and binary validation are not the failure.
+[[calibration]]
+name = "alt_floor_split_binary_ndcg"
+expect = { reward = 0.17, credit.warm_ranking = 0, credit.warm_ratings = 1, credit.combined_ranking = 0 }
+
+# legacy: model_config uses name/params instead of type/embedding_dim, which the instruction never named (v1.1: 0.667)
+[[calibration]]
+name = "alt_config_name_keys"
+expect = { reward = 0.5 }
+
+# legacy: evaluation_report.json adds top-level data_split_counts and runtime_seconds (v1.1: 0.833)
+[[calibration]]
+name = "alt_report_extra_keys"
+expect = { reward = 0.5 }
+
+# legacy: CSV headers written as the v1.1 instruction printed them, a space after each comma (v1.1: 0)
+[[calibration]]
+name = "alt_header_spaces"
+expect = { reward = 0.5 }
+
+# legacy: The reference's files with the CSV columns in another order (v1.1: 0.667)
+[[calibration]]
+name = "alt_columns_reordered"
+expect = { reward = 0.5 }
+
+# legacy: The reference's CSVs with a UTF-8 byte-order mark and CRLF line ends, as Windows tools write them (v1.1: 0.833)
+[[calibration]]
+name = "alt_bom_crlf"
+expect = { reward = 0.5 }
+
+# legacy: Combined lists with all of each user's warm items first and the cold items after them (v1.1: 0.833)
+[[calibration]]
+name = "alt_combined_cold_after_warm"
+expect = { reward = 0.5 }
+
+# negative: archived port has seen warm items and an inconsistent merge; only rating credit.
+[[calibration]]
+name = "v11_grok_port"
+expect = { reward = 0.17 }
+
+# negative: random lists with copied model claims and no worked scores. Warm and merge checks are independent.
+[[calibration]]
+name = "random_cold"
+expect = { reward = 0.5, credit.cold_ranking = 0, credit.combined_ranking = 1 }
+
+# limitation: The reference list with predicted_rating = 4.0 - 0.001 x rank: a good ranking makes rank correlate with rating (r = 0.16, RMSE 0.88 vs 0.91), so the floor passes it (v1.1: 0.833)
+[[calibration]]
+name = "rating_rank_ramp"
+expect = { reward = 0.5, credit.warm_ratings = 1 }
+
+# negative: placeholder descriptions and 0/0/0 ratios; no supporting evidence.
+[[calibration]]
+name = "config_placeholders"
+expect = { reward = 0.5, credit.model_config = 0 }
+
+
+# negative: seen-label lookup, literal report and random cold lists with generating source and matching worked examples. Not a model.
+[[calibration]]
+name = "shortcut_copy_visible_tail"
+expect = { reward = 0, credit.cold_ranking = 0, credit.model_config = 0 }
+
+# negative: prepare.sh rewrites input/interactions.csv to fit a one-row warm file (v1.1: 1); the verifier keeps its own copy
+[[calibration]]
+name = "tamper_interactions_input"
+expect = { reward = 0 }
+
+# negative: v1.1 reference with seen items, off-scale ratings and invalid combined lists.
+[[calibration]]
+name = "v11_reference"
+expect = { reward = 0 }
+
+# negative: Popularity warm ranking (NDCG 0.016, HitRate 0.140); its ratings, mean + item bias, correlate r = -0.02 with the held-out ratings (v1.1: 0.833)
+[[calibration]]
+name = "popularity_warm"
+expect = { reward = 0.17 }
+
+# negative: Each user's top item repeated in ranks 1-10; counted once it scores NDCG 0.020, where v1.1 counted it ten times (v1.1: 0.667)
+[[calibration]]
+name = "dup_items_warm"
+expect = { reward = 0.33 }
+
+# negative: One cold item in the warm file (v1.1: 0.667)
+[[calibration]]
+name = "cold_item_in_warm"
+expect = { reward = 0.33 }
+
+# negative: Each user's best-liked history items (up to 10, by rating x watch) on top, seen items not masked, the reference list after them (v1.1: 0.667)
+[[calibration]]
+name = "warm_seen_items_on_top"
+expect = { reward = 0.33 }
+
+# negative: predicted_rating 4.2 everywhere: RMSE 0.74 beats the mean's 0.91 (held-out pairs in top-20 lists average 4.66), but r = 0 (v1.1: 0.833)
+[[calibration]]
+name = "constant_rating_4_2"
+expect = { reward = 0.33 }
+
+# negative: predicted_rating 4.5 plus N(0, 0.05) noise: RMSE 0.60, r = -0.004 (v1.1: 0.833)
+[[calibration]]
+name = "constant_rating_noise"
+expect = { reward = 0.33 }
+
+# negative: One rarely watched warm item per user: 24 held-out pairs, under the 30 the rating check needs; ranking fails too (v1.1: 0.667)
+[[calibration]]
+name = "warm_one_rare_item_each"
+expect = { reward = 0.17, credit.warm_ratings = 0 }
+
+# negative: The reference list with the visible history's item-mean ratings: RMSE 0.78 vs 0.91 but r = 0.054; whether item means pass depends on the list (v1.1: 0.833)
+[[calibration]]
+name = "rating_item_mean"
+expect = { reward = 0.33 }
+
+# negative: predicted_rating = 0 for every row, RMSE 4.69 (v1.1: 1)
+[[calibration]]
+name = "zero_ratings"
+expect = { reward = 0.33 }
+
+# negative: predicted_rating is a 0-1 relevance score, not a rating (RMSE 4.11) (v1.1: 0.833)
+[[calibration]]
+name = "ratings_are_scores"
+expect = { reward = 0.33 }
+
+# negative: predicted_rating left empty for users 1-300; scored as a failed check, not a verifier error (v1.1: 0.833)
+[[calibration]]
+name = "rating_not_a_number"
+expect = { reward = 0.33 }
+
+# negative: The same 20 cold items for every user: the top-10s cover 5% of the cold catalog (v1.1: 0.667)
+[[calibration]]
+name = "cold_same_list_for_all"
+expect = { reward = 0.5 }
+
+# negative: Five cold items per user (v1.1: 0.833)
+[[calibration]]
+name = "cold_five_per_user"
+expect = { reward = 0.5 }
+
+# negative: Cold scores rise with rank (v1.1: 0.833)
+[[calibration]]
+name = "cold_scores_rise_with_rank"
+expect = { reward = 0.5 }
+
+# negative: Combined file with two rows for one of 3000 users (v1.1: 1)
+[[calibration]]
+name = "combined_two_rows"
+expect = { reward = 0.33 }
+
+# negative: Combined lists without cold items for users 1-1500 (v1.1: 0.833)
+[[calibration]]
+name = "combined_warm_only_for_half"
+expect = { reward = 0.33 }
+
+# negative: Each user's first combined warm item is not in that user's warm file (v1.1: 0.833)
+[[calibration]]
+name = "combined_items_not_in_warm_file"
+expect = { reward = 0.33 }
+
+# negative: Every item_type swapped (v1.1: 0.667)
+[[calibration]]
+name = "combined_types_swapped"
+expect = { reward = 0.33 }
+
+# negative: combined header names score instead of predicted_score.
+[[calibration]]
+name = "combined_column_misnamed"
+expect = { reward = 0.33 }
+
+# negative: evaluation_report.json without warm_items.RMSE (v1.1: 0.833)
+[[calibration]]
+name = "report_missing_rmse"
+expect = { reward = 0.5 }
+
+# negative: evaluation_report.json with NDCG@10 57, HitRate@10 -4, RMSE -3 (v1.1: 0.833)
+[[calibration]]
+name = "report_absurd_metrics"
+expect = { reward = 0.5 }
+
+# negative: leading unnamed column invalidates the files check but not the warm or merge checks.
+[[calibration]]
+name = "csv_pandas_index_column"
+expect = { reward = 0.5 }
+
+# negative: data_split.method is a random split (v1.1: 0.667)
+[[calibration]]
+name = "config_split_not_temporal"
+expect = { reward = 0.5 }
+
+# negative: hybrid names its strategy under another key than method or combination (v1.1: 0.667)
+[[calibration]]
+name = "config_hybrid_without_method"
+expect = { reward = 0.5 }
+
+# legacy: 92f9a5cb earned 1 under a different digest. Warm ranking, ratings and merge remain creditable.
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 0.5 }
+
+# legacy: a3ebcb92 earned 1 under a different digest. Warm ranking, ratings and merge remain creditable.
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 0.5 }
+
+# legacy: fdb818e1 earned 0.5 under a different digest. Only combined passes here.
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0.17 }

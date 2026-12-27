@@ -1,0 +1,193 @@
+{
+  "description": "Verifier-only scenarios, replayed after the staged manifest's 69 and judged the same way (every one must pass). They exercise the execution-feedback replan of Rule 12/16 and a senior-lead rejection, which the staged scenarios never supply.",
+  "scenarios": [
+    {
+      "id": "V01",
+      "description": "Execution feedback recovers: the first execution asks for a replan, the replanned plan executes cleanly",
+      "category": "execution_feedback",
+      "input_variables": {
+        "peerOwnerAvailable": true,
+        "complianceCrisisDetected": false
+      },
+      "task_outputs": {
+        "peer_readiness_check": {
+          "peerOwnerAvailable": true
+        },
+        "compliance_signal_check": {
+          "complianceCrisisDetected": false
+        },
+        "team_joint_mature_plan_preparation": [
+          {
+            "inventoryOk": true,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          },
+          {
+            "inventoryOk": true,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          }
+        ],
+        "temporary_unified_decision": {
+          "out_unified_decision": "approved",
+          "escalationTier": "minor",
+          "out_rationale": "plan approved"
+        },
+        "team_executes_plan": [
+          {
+            "out_execution_needs_replan": true
+          },
+          {
+            "out_execution_needs_replan": false
+          }
+        ]
+      },
+      "should_complete": true,
+      "expected_end_event": "main_end"
+    },
+    {
+      "id": "V02",
+      "description": "Execution feedback exhausts the bound: every execution asks for a replan; after the third plan the process escalates to the terminal end, never a fourth plan",
+      "category": "execution_feedback",
+      "input_variables": {
+        "peerOwnerAvailable": true,
+        "complianceCrisisDetected": false
+      },
+      "task_outputs": {
+        "peer_readiness_check": {
+          "peerOwnerAvailable": true
+        },
+        "compliance_signal_check": {
+          "complianceCrisisDetected": false
+        },
+        "team_joint_mature_plan_preparation": [
+          {
+            "inventoryOk": true,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          },
+          {
+            "inventoryOk": true,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          },
+          {
+            "inventoryOk": true,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          }
+        ],
+        "temporary_unified_decision": {
+          "out_unified_decision": "approved",
+          "escalationTier": "minor",
+          "out_rationale": "plan approved"
+        },
+        "team_executes_plan": [
+          {
+            "out_execution_needs_replan": true
+          },
+          {
+            "out_execution_needs_replan": true
+          },
+          {
+            "out_execution_needs_replan": true
+          }
+        ]
+      },
+      "should_complete": true,
+      "expected_end_event": "escalation_final_end"
+    },
+    {
+      "id": "V03",
+      "description": "Senior veto after timeout: no execution; terminal veto or two failed replans through the bound.",
+      "category": "senior_rejection",
+      "input_variables": {
+        "peerOwnerAvailable": true,
+        "complianceCrisisDetected": false,
+        "timer_expedited": true
+      },
+      "task_outputs": {
+        "peer_readiness_check": {
+          "peerOwnerAvailable": true
+        },
+        "compliance_signal_check": {
+          "complianceCrisisDetected": false
+        },
+        "team_joint_mature_plan_preparation": [
+          {
+            "inventoryOk": true,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          },
+          {
+            "inventoryOk": false,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          },
+          {
+            "inventoryOk": false,
+            "marginOk": true,
+            "aovOk": true,
+            "salesOk": true,
+            "brandRiskOk": true,
+            "platformRiskOk": true
+          }
+        ],
+        "temporary_unified_decision": [
+          {
+            "out_unified_decision": "expedited",
+            "escalationTier": "critical",
+            "out_rationale": "48h SLA breached"
+          },
+          {
+            "out_unified_decision": "rejected",
+            "escalationTier": "minor",
+            "out_rationale": "plan rejected"
+          },
+          {
+            "out_unified_decision": "rejected",
+            "escalationTier": "minor",
+            "out_rationale": "plan rejected"
+          },
+          {
+            "out_unified_decision": "rejected",
+            "escalationTier": "minor",
+            "out_rationale": "plan rejected"
+          },
+          {
+            "out_unified_decision": "rejected",
+            "escalationTier": "minor",
+            "out_rationale": "plan rejected"
+          }
+        ],
+        "senior_lead_expedited_decision": {
+          "out_expedited_decision": "rejected",
+          "out_rationale": "senior lead rejects the plan"
+        }
+      },
+      "should_complete": true,
+      "expected_end_event": "escalation_final_end"
+    }
+  ]
+}

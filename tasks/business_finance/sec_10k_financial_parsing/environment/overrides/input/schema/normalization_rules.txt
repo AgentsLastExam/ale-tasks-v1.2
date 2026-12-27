@@ -1,0 +1,76 @@
+Normalization Rules:
+
+Scale each printed amount exactly to raw USD, not millions or billions.
+Example: filing states "Revenue: 391,035" with header "in millions"
+→ output 391035000000
+Parenthetical values are negative: "(1,234)" → -1234
+EPS values in USD, rounded to exactly 2 decimal places
+If a field is genuinely not reported in the filing, include it as null (not 0)
+Remove commas and currency symbols before converting to integer
+Use the most recent fiscal year's data if the filing contains
+comparative multi-year tables
+
+Field definitions (which statement line each field takes):
+
+For the eight filings whose
+statements are in Exhibit 13 (input/filings/<stem>_EX13.pdf), read
+them from that exhibit. A field whose line the statement does not
+print is null; do not compute it from other lines.
+
+revenue
+  The income statement's total revenue line: "Total net sales",
+  "Total revenue", "Total revenues", "Total net revenue", "Total
+  revenue, net of interest expense"; where the statement has a single
+  revenue line ("Net sales", "Revenue", "Revenues", "Sales to
+  customers"), that line. Exceptions:
+  - Chevron, Exxon Mobil: the sales line, "Sales and other operating
+    revenues" / "Sales and other operating revenue", not "Total
+    revenues and other income".
+  - Walmart: "Net sales", not "Total revenues" (which adds membership
+    and other income).
+  - Pfizer: "Total revenues" where product revenues and alliance
+    revenues are shown separately.
+
+cost_of_revenue
+  The cost of goods and services sold: "Cost of sales", "Total cost of
+  sales", "Cost of revenue", "Total cost of revenue", "Cost of
+  products sold". UnitedHealth: "Cost of products sold", not medical
+  costs. Null for the banks (Bank of America, JPMorgan Chase) and for
+  Chevron and Exxon Mobil, whose purchases of crude oil and products
+  are not a cost-of-revenue line.
+
+operating_income
+  The operating income line: "Operating income", "Earnings from
+  operations". Null where the income statement has no operating income
+  subtotal.
+
+net_income
+  Net income attributable to the company, after noncontrolling
+  interests and including any discontinued operations: "Net income",
+  "Net earnings", "Net income attributable to ExxonMobil", "Net Income
+  Attributable to Chevron Corporation", "Consolidated net income
+  attributable to Walmart", "Net income attributable to Pfizer Inc.",
+  "Net earnings attributable to UnitedHealth Group common
+  shareholders". Banks: "Net income", not net income applicable to
+  common shareholders.
+
+total_assets
+  "Total assets".
+
+total_liabilities
+  The balance sheet's "Total liabilities" line. Null where the balance
+  sheet prints no such line.
+
+stockholders_equity
+  Total equity, including noncontrolling interests: the "Total equity"
+  line, not the parent-only subtotal ("Total ... shareholders'
+  equity") where the balance sheet shows both. A company without
+  noncontrolling interests: "Total shareholders' equity" / "Total
+  stockholders' equity".
+
+cash_and_equivalents
+  The balance sheet line "Cash and cash equivalents". Null where the
+  balance sheet prints no line of that name.
+
+eps_basic, eps_diluted
+  Basic and diluted earnings per common share, as printed.

@@ -1,0 +1,3 @@
+{
+  "error": "Traceback (most recent call last):\n  File \"/work/adapter/entry.FCMacro\", line 15, in <module>\n    result = run(request)\n             ^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 146, in run\n    return verify(request)\n           ^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 138, in verify\n    raise ValueError(f\"Native profile interpolation differs from source: {dense_profile_error}\")\nValueError: Native profile interpolation differs from source: 0.23034773659149543\n"
+}

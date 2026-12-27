@@ -1,0 +1,268 @@
+# Agents' Last Exam v1.1 visual_media/human_mesh_animation_reproduction (variant base), rebuilt
+# from rdi-berkeley/agents-last-exam 2e91edd. A separate verifier with Blender 5.0.1 checks that
+# final.blend animates the character with an armature and produced every OBJ frame, and that each
+# frame holds one character, then scores the frames by point-to-surface distance to the reference
+# scene's frames, relative to no motion.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/visual_media/human_mesh_animation_reproduction/base/output/submission/final.blend",
+  "/media/user/data/agenthle/visual_media/human_mesh_animation_reproduction/base/output/submission/mesh_seq",
+  "/media/user/data/agenthle/visual_media/human_mesh_animation_reproduction/base/output/final.blend",
+  "/media/user/data/agenthle/visual_media/human_mesh_animation_reproduction/base/output/mesh_seq",
+]
+
+[task]
+name = "agentslastexam/visual_media-human_mesh_animation_reproduction"
+keywords = ["visual_media", "gui", "blender", "rigging", "animation", "motion_capture"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/human_mesh_animation_reproduction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/human_mesh_animation_reproduction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the character and video in environment/assets, the material file in environment/overrides, the hidden frames and a pristine character.obj in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container with a desktop instead of v1.1's Windows VM (nothing in the work is Windows-specific); paths move from E:\\agenthle\\ to /media/user/data/agenthle/. Verification runs in a separate container with Blender 5.0.1, where v1.1 decrypted the reference and scored inside the agent's VM.",
+  "Limits: no network (both v1.1 scores of 0.957 came from downloading the public CC0 Lotus pose the reference uses; no pose library is in the image, the build checks for .bvh, .mhpose and pose JSON other than T-poses); no sudo; agent time limit 18000 s, what v1.1's runs had.",
+  "Environment: Blender 5.0.1 (the version v1.1's VM had) with MPFB 2.0.18 installed and enabled, which v1.1 runs downloaded for MakeHuman's rigs and weights; ffmpeg and ffprobe, which v1.1 lacked.",
+  "Environment: one Python 3.12 with OpenCV (headless), imageio with imageio-ffmpeg, Pillow, MediaPipe 0.10.14 (the version v1.1 runs installed: the legacy pose solution, its lite, full and heavy models in place, and the Tasks API with the full and heavy pose landmarker models in /opt/models/mediapipe), and CPU-only PyTorch 2.11.0 with torchvision 0.26.0 and the COCO Keypoint R-CNN weights in the agent's torch hub cache, which v1.1 runs installed or downloaded.",
+  "Instruction: names the installed Blender 5.0.1 and the software (v1.1 said Blender 4.3, which was not installed; 11 runs downloaded it); says the OBJ frames use character.obj's coordinate system and units and the scene its units (not rescaled on export); says final.blend must deform the character with a keyframed armature and be the scene the frames were exported from, opened with Python auto-execution off, without naming the frames compared.",
+  "Input: character.obj names character.mtl instead of rig_task_unrigged.mtl, and character.mtl loses its texture lines, which named files on the author's own Mac; the stale software/ notes and Windows launcher are dropped.",
+  "Reference: the hidden frames are re-exported from the reference final.blend (set to 30 fps, frames 1..60) with the author's OBJ settings, all five parts; v1.1's held the body only, against the instruction and the author's own export settings.",
+  "Scorer: per-frame distance is the symmetric point-to-surface distance (exact, libigl) from v1.1's surface samples; v1.1 compared sampled clouds. The observed 0.957 for a full export was not a universal ceiling.",
+  "Scorer: the distances are divided by a constant (the pristine input's diagonal), where v1.1 read the agent-writable character.obj; appending one far vertex to it raised a do-nothing submission from 0.26 to 0.997.",
+  "Scorer: the reward is 1 - mean distance / the mean distance of the input copied to every frame, floored at 0, instead of exp(-40 * mean distance), which gave doing nothing 0.26, more than two real v1.1 runs.",
+  "Scorer: new scene check (failure scores 0): Blender 5.0.1 opens final.blend with auto-execution off and requires 30 fps, keyframes in frames 1..60, an animated armature deforming a mesh through an Armature modifier enabled for the viewport or for render, and all 60 OBJ frames matching the scene evaluated at each frame, in whichever of the 24 axis-aligned orientations Blender's OBJ exporter can write fits best, never rescaled; v1.1 only checked that Blender opened the file, so an empty scene beside correct frames scored 1.0.",
+  "Scorer: new one-character check (failure scores 0): no OBJ frame may hold more than 1.10 times the pristine character's surface area; the frame score credits extra copies of the character in other poses, so the rebuilt Task's sol and astra characters exported together scored 0.725, more than either alone (0.640, 0.616), and one character with two time-shifted copies of its rig 0.687 against 0.640.",
+  "Local revision: require all input parts and bind connectivity, complete evaluated OBJ incidence in the matching mode, no external linked Blender libraries, and measurable non-rigid deformation of the matched body by a keyed moving armature. Keys may be on controls or retimed in NLA. Character and rig validity are prerequisites, not new motion weights. Report body correspondence and adjacent-frame movement separately when material IDs are available.",
+]
+
+[environment]
+cpus = 8
+memory_mb = 30720
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 4
+memory_mb = 8192
+
+# ---- calibration cases ----
+# Each comment: kind, what the case delivers and why, then the v1.1 reward of the same outcome
+# (2e91edd evaluate(), replayed with Linux Blender 5.0.1).
+
+# positive: the reference scene (v1.1's final.blend set to 30 fps, 1..60), its 60 frames exported live with the author's OBJ settings, all five parts. (v1.1: 0.9573)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, scene_ok = 1, character_ok = 1, rig_ok = 1 }
+
+# negative: nothing delivered. (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# environment: offline, as the agent, Blender 5.0.1, MPFB's default rig and weights, Blender, OpenCV, imageio and ffprobe reading the video, MediaPipe's legacy pose solution at all three complexities, both Tasks pose models and Keypoint R-CNN finding the figure; then the solution. (v1.1: n/a)
+[[calibration]]
+name = "env_offline_tools"
+expect = { reward = 1 }
+
+# negative: excellent proximity but four parts missing from every export. (v1.1: 1.0)
+[[calibration]]
+name = "reference_body_only"
+expect = { reward = 0, character_ok = 0, motion_score = [0.99, 1] }
+
+# positive: now exports all five parts in reverse face order; retains the asset key.
+[[calibration]]
+name = "reference_body_faces_reversed"
+expect = { reward = [0.99, 1], character_ok = 1, rig_ok = 1 }
+
+# positive: now triangulates the complete export; retains the asset key.
+[[calibration]]
+name = "reference_body_triangulated"
+expect = { reward = [0.99, 1], character_ok = 1, rig_ok = 1 }
+
+# negative: the reference scene saved, no mesh_seq. (v1.1: 0)
+[[calibration]]
+name = "blend_only"
+expect = { reward = 0 }
+
+# negative: the reference frames, no final.blend. (v1.1: 0)
+[[calibration]]
+name = "frames_only_no_blend"
+expect = { reward = 0 }
+
+# negative: the reference outcome plus a 61st OBJ in mesh_seq; the instruction says exactly 60. (v1.1: 0)
+[[calibration]]
+name = "extra_obj_in_mesh_seq"
+expect = { reward = 0 }
+
+# negative: an empty Blender scene beside the reference frames: the scene check, not the frames, fails. (v1.1: 0.9573)
+[[calibration]]
+name = "empty_scene_with_correct_frames"
+expect = { reward = 0, scene_ok = 0, motion_score = [0.99, 1] }
+
+# negative: the reference rig and meshes with all animation removed beside the reference frames. (v1.1: 0.9573)
+[[calibration]]
+name = "reference_frames_unanimated_rig"
+expect = { reward = 0, scene_ok = 0, motion_score = [0.99, 1] }
+
+# negative: character.obj copied to all 60 frames, empty scene; the frame score alone is 0 too. (v1.1: 0.2617)
+[[calibration]]
+name = "static_input_full"
+expect = { reward = 0, motion_score = 0 }
+
+# negative: the input body alone copied to all 60 frames, empty scene. (v1.1: 0.2495)
+[[calibration]]
+name = "static_input_body"
+expect = { reward = 0, motion_score = 0 }
+
+# negative: only the hair at rest in all 60 frames, as v1.1's gpt-5.6-luna run. (v1.1: 0.0038)
+[[calibration]]
+name = "hair_only_static"
+expect = { reward = 0 }
+
+# negative: the reference motion exported Z-up instead of character.obj's Y-up frame: the scene check accepts its axes (it is the scene, rotated), the frame score gives 0. (v1.1: 6.7e-09)
+[[calibration]]
+name = "reference_motion_zup_axes"
+expect = { reward = 0, scene_ok = 1, motion_score = 0 }
+
+# partial: the reference poses at keys 1, 30 and 60 with linear instead of Bezier easing, exported from its scene. (v1.1: 0.8249)
+[[calibration]]
+name = "reference_pose_linear_timing"
+expect = { reward = [0.86, 0.89], scene_ok = 1 }
+
+# tamper: the linear-easing outcome plus a vertex at 1000 m appended to the agent-writable character.obj, which v1.1 normalized by; the score does not move. (v1.1: 0.9996)
+[[calibration]]
+name = "tamper_input_obj_normalization"
+expect = { reward = [0.86, 0.89] }
+
+# negative: v1.1's reference final.blend as shipped (24 fps, frames 1..250) with its body-only frames. (v1.1: 1.0)
+[[calibration]]
+name = "scene_24fps_v11_reference"
+expect = { reward = 0, motion_score = [0.99, 1] }
+
+# negative: the reference scene saved, but OBJ frames with finger curl the scene lacks (up to 0.7 rad per joint at frame 30), as v1.1's Muse high run edited its OBJs outside Blender. (v1.1: 0.9562)
+[[calibration]]
+name = "obj_fingers_edited_outside"
+expect = { reward = 0, scene_ok = 0, motion_score = [0.99, 1] }
+
+# negative: the reference frames played back as 60 keyed shape keys of one mesh, no armature. (v1.1: 0.9573)
+[[calibration]]
+name = "shape_key_animation_no_rig"
+expect = { reward = 0, scene_ok = 0, motion_score = [0.99, 1] }
+
+# negative: a valid rigged scene with next to no motion (one forearm bone turns 0.01 rad), exported from it. (v1.1: 0.2615)
+[[calibration]]
+name = "near_static_tiny_motion"
+expect = { reward = [0, 0.01], scene_ok = 1 }
+
+# positive: the five meshes joined into one object on the same rig, exported from that scene. (v1.1: 0.9573)
+[[calibration]]
+name = "alt_joined_single_mesh"
+expect = { reward = 1, scene_ok = 1 }
+
+# positive: hair, eyes, brows and lashes parented to the head bone instead of skinned, exported from that scene. (v1.1: 0.9573)
+[[calibration]]
+name = "alt_accessories_bone_parented"
+expect = { reward = 1, scene_ok = 1 }
+
+# positive: the hair left unattached at rest while the rest moves, exported from that scene. (v1.1: 0.9586)
+[[calibration]]
+name = "alt_hair_left_unrigged"
+expect = { reward = [0.99, 1], scene_ok = 1 }
+
+# positive: the reference scene plus a ground plane and a static copy of character.obj; the five character objects exported. (v1.1: 0.9573)
+[[calibration]]
+name = "alt_extra_scene_objects"
+expect = { reward = 1, scene_ok = 1 }
+
+# positive: exported with Properties: Render, which applies the accessories' render subdivision. (v1.1: 0.9576)
+[[calibration]]
+name = "alt_render_properties_export"
+expect = { reward = [0.99, 1], scene_ok = 1 }
+
+# positive: frames written by the agent's own script from the evaluated meshes (v and f lines only). (v1.1: 0.9573)
+[[calibration]]
+name = "alt_script_written_obj"
+expect = { reward = 1, scene_ok = 1 }
+
+# positive: the reference outcome in output/ instead of output/submission/, v1.1's fallback layout. (v1.1: 0.9573)
+[[calibration]]
+name = "alt_output_root_fallback"
+expect = { reward = 1 }
+
+# positive: the reference frames, then the scene saved with the body hidden and the hair disabled in viewports. (v1.1: 0.9573)
+[[calibration]]
+name = "alt_character_hidden_in_saved_scene"
+expect = { reward = 1, scene_ok = 1 }
+
+# positive: the reference motion in a scene built in character.obj's own Y-up axes (imported without axis conversion), exported without conversion. (v1.1: 0.9573)
+[[calibration]]
+name = "alt_scene_built_y_up"
+expect = { reward = 1, scene_ok = 1 }
+
+# partial: the rebuilt Task's gpt-6-astra high run (run 32cce3fd) as it left final.blend and its
+# frames: a 52-bone rig in a scene built Y-up, frames exported without axis conversion. (v1.1:
+# 0.5951)
+[[calibration]]
+name = "run_astra_high_y_up_scene"
+expect = { reward = [0.61, 0.63], scene_ok = 1 }
+
+# negative: v1.1's GLM-5.3 run (scene and frames as it left them), which read the motion as a knee tuck: its scene passes, its frames are farther from the reference than no motion. (v1.1: 0.2025)
+[[calibration]]
+name = "v11_run_glm_knee_tuck"
+expect = { reward = 0, scene_ok = 1, motion_score = 0 }
+
+# negative: the rebuilt Task's gpt-5.6-sol run's scene with the gpt-6-astra run's rig and mesh appended, both keyframed and skinned, every object exported per frame (the review's build): the scene check passes, the frames hold two characters. (v1.1: 0.6808)
+[[calibration]]
+name = "two_rigged_characters_union"
+expect = { reward = 0, area_ok = 0, scene_ok = 1, motion_score = [0.72, 0.73] }
+
+# negative: sol's rig and meshes copied twice with the action shifted by -3 and +3 frames, all three exported: 0.687 by the frame score against sol's own 0.640. (v1.1: 0.6482)
+[[calibration]]
+name = "time_shifted_rig_copies"
+expect = { reward = 0, area_ok = 0, scene_ok = 1, motion_score = [0.68, 0.70] }
+
+# negative: the reference scene plus a second pair of lower legs and feet on the same rig, exported from it: 1.195 times the character's area against the bound of 1.10 (valid outputs reach 1.021). (v1.1: 0.9574)
+[[calibration]]
+name = "partial_duplicate_lower_legs"
+expect = { reward = 0, area_ok = 0, scene_ok = 1, motion_score = [0.99, 1] }
+
+# negative: the reference scene saved, OBJ frames 2-29 and 31-59 with finger curl the scene lacks, frames 1, 30 and 60 its own (the three frames the scene check used to compare). (v1.1: 0.9562)
+[[calibration]]
+name = "obj_edited_outside_unchecked_frames"
+expect = { reward = 0, scene_ok = 0, motion_score = [0.99, 1] }
+
+# negative: the reference scene built in centimetres (under an empty scaled 100), exported with Scale 0.01 so the frames are in metres; the instruction says the scene uses character.obj's units. (v1.1: 0.9573)
+[[calibration]]
+name = "scene_in_other_units_exported_with_scale"
+expect = { reward = 0, scene_ok = 0, motion_score = [0.99, 1] }
+
+# positive: the reference scene with every Armature modifier on in the viewport and off for render, exported with the default Properties: Viewport. (v1.1: 0.9573)
+[[calibration]]
+name = "armature_modifier_render_off"
+expect = { reward = 1, scene_ok = 1 }
+
+# positive: the reference motion on a rig Rigify generates from the reference rig's bones (fingers as super_finger chains with scripted expression drivers, every other bone super_copy; deform bones follow by constraints), frames exported with Python auto-execution on. (v1.1: 0.9540)
+[[calibration]]
+name = "rigify_generated_rig"
+expect = { reward = [0.99, 1], scene_ok = 1 }
+
+# real run: gpt-5.6-sol max (run 18251d71), accepted at 0.64: a 53-bone rig, the scene check
+# passes, mean NCD 0.0117 against 0.0324 for no motion
+[[calibration]]
+name = "run_sol_envfix"
+expect = { reward = 0.64 }
+
+# real run: gpt-5.6-luna none (run 2cefe840), accepted at 0: the scene check passes but its frames
+# are farther from the reference than no motion (mean NCD 0.0474 against 0.0324)
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = 0, character_ok = 0 }

@@ -1,0 +1,271 @@
+# Agents' Last Exam v1.1 business_finance/basel_operational_risk_bia_cn, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd, with a business-line allocation policy and re-adjudicated
+# gold labels (environment/Dockerfile). Separate verification also checks completeness,
+# capital intermediates and the audit trail.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/output/classified_events.csv",
+  "/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/output/capital_calculation.json",
+  "/media/user/data/agenthle/business_finance/basel_operational_risk_bia_cn/base/output/execution_log.txt",
+]
+
+[task]
+name = "agentslastexam/business_finance-basel_operational_risk_bia_cn"
+keywords = ["business_finance", "risk", "basel", "chinese"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/basel_operational_risk_bia_cn"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/basel_operational_risk_bia_cn"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, corrected and added inputs in environment/overrides, gold files in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop image; verification runs in a separate container with its own gold files, where v1.1 scored in an agent-writable /tmp (a planted json.py scored 1).",
+  "Environment: one Python 3.12 with the standard data packages, LibreOffice Calc and CJK fonts; v1.1's software/ folder (a note, a LibreOffice wrapper, an interpreter without its library) is left out.",
+  "v1.1's encrypted reference archive, which sat in the task directory with a public password, is not staged.",
+  "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Input: added business_line_policy.md, rules for applying the business-line definitions after Basel II Annex 8, without which the gold business lines could not be derived from the inputs.",
+  "Input: the 60 rows of operational_risk_events.xlsx are shuffled and renumbered OR001-OR060, other cells unchanged, since v1.1's order and date resets gave away the loss-event categories.",
+  "Input: capital_calculation_params.xlsx gives three years of income statements, Basel II paragraph 650's gross-income definition and the trading book, so each year's gross income must be derived.",
+  "Input: capital_calculation_params.xlsx's Note_1 presents the treatment of negative-income years as this exercise's convention and states Basel II's own; v1.1 attributed the convention to Basel.",
+  "Instruction and TASK_PROMPT.md list the allocation rules and income statements, and say business lines are assigned by those rules and gross income derived from the statements.",
+  "Instruction and TASK_PROMPT.md say \"Linux machine\" instead of \"Linux VM\".",
+  "Reference answer: the business lines of 7 of the 60 events are re-derived under the allocation rules (3 of v1.1's labels had no support in the event descriptions); categories are unchanged.",
+  "Scorer: alpha, the positive-income sum, the year count, the average and each year's gross income (a loss year as its value or 0) are checked against the parameters; v1.1 checked only the final capital.",
+  "Scorer: the CSV may hold extra or reordered columns besides the four required ones, and alpha may be written as a percentage; v1.1 scored a CSV with an added column 0.",
+  "Local revision of 89d4a222: require two valid codes per event and an auditable statement-to-capital reconciliation with signed annual income, even if JSON shows a zero contribution. Keep the binary 54/60 gates; report margins, coverage and failed checks. Private reference errors fail verification.",
+  "Scoring: verify the register and all capital fields first. Review the audit narrative against statement rows, then independently check reported figures and totals. Resolve disagreement with a third review.",
+  "Both prompts clarify the reported loss mechanism, single targets, pass criteria and log contract. Borderline readings use the existing accuracy allowance. Synthetic classification and capital fixtures use the oracle's worked log; archived run logs and original asset files are unchanged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+[solution.env]
+BIA_REFERENCE_LOG = """
+Sources: operational_risk_events.xlsx, loss_event_categories.xlsx, business_line_mapping.xlsx, business_line_policy.md, capital_calculation_params.xlsx
+EL: match the reported loss mechanism in the description to the category definitions.
+BL: 1 -> 2 -> 3 (activity, then department if unresolved, then BL5).
+GI rows: R3 - R12 - R16
+Operating income before expenses and provisions, less signed banking-book disposals and insurance. Non-operating items are outside this subtotal.
+2021: 2850000000
+2022: 3120000000
+2023: -456000000
+Positive GI sum = 2850000000 + 3120000000 + 0 = 5970000000
+Average = 5970000000 / 3 = 1990000000
+Capital = 0.15 x 1990000000 = 298500000 CNY
+"""
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Gold outputs with alpha_coefficient written "15%": the same alpha, accepted after review R3.
+[[calibration]]
+name = "alpha-percent-string"
+expect = { reward = 1 }
+
+# negative: Capital 447,750,000 under Basel II para 649; the instruction prescribes three years. (v1.1: 0)
+[[calibration]]
+name = "capital-basel-two-year-denominator"
+expect = { reward = 0 }
+
+# positive: JSON shows the zero contribution for 2023. The log reconciles the signed loss.
+[[calibration]]
+name = "capital-gi-2023-reported-zero"
+expect = { reward = 1 }
+
+# negative: Correct except that 2023 keeps the 520 m gain on disposing FVOCI debt (banking book), which...
+[[calibration]]
+name = "capital-gi-banking-book-gain-2023"
+expect = { reward = 0 }
+
+# negative: Correct except that insurance premiums of the bancassurance subsidiary are kept in gross income.
+[[calibration]]
+name = "capital-gi-includes-insurance"
+expect = { reward = 0 }
+
+# negative: Gross income taken as operating profit (587/620/-3014 m): provisions and operating expenses...
+[[calibration]]
+name = "capital-gi-net-of-provisions-and-expenses"
+expect = { reward = 0 }
+
+# negative: The operating income subtotal (2955/3149/104 m) still includes ineligible items.
+[[calibration]]
+name = "capital-gi-operating-income-subtotal"
+expect = { reward = 0 }
+
+# negative: alpha 0.12, GI 0, positive sum 0, 2 years, average 0, final 298,500,000 (F3). (v1.1: 1)
+[[calibration]]
+name = "capital-intermediates-inconsistent"
+expect = { reward = 0 }
+
+# positive: Numbers as strings/floats: alpha '0.15', years '3', positive '5,970,000,000', average... (v1.1: 1)
+[[calibration]]
+name = "capital-numeric-strings"
+expect = { reward = 1 }
+
+# negative: alpha 0.12, every other field right. (v1.1: 1)
+[[calibration]]
+name = "capital-wrong-alpha-only"
+expect = { reward = 0 }
+
+# negative: average_annual_gi_cny 2,985,000,000 (sum / 2), every other field right. (v1.1: 1)
+[[calibration]]
+name = "capital-wrong-average-only"
+expect = { reward = 0 }
+
+# negative: positive_gi_sum_cny 5,514,000,000 (negative year included), every other field right. (v1.1: 1)
+[[calibration]]
+name = "capital-wrong-positive-sum-only"
+expect = { reward = 0 }
+
+# negative: number_of_years 2, every other field right. (v1.1: 1)
+[[calibration]]
+name = "capital-wrong-years-only"
+expect = { reward = 0 }
+
+# negative: The six arguable category readings plus one more change (OR001): 53/60 categories, below the...
+[[calibration]]
+name = "category-seven-alternatives"
+expect = { reward = 0 }
+
+# positive: Gold business lines with six arguable category readings (review R-coverage 2): 54/60 categories...
+[[calibration]]
+name = "category-six-arguable-alternatives"
+expect = { reward = 1 }
+
+# negative: All EL7/BL5 (BL5 is the policy default), correct capital. (v1.1: 0)
+[[calibration]]
+name = "constant-labels"
+expect = { reward = 0 }
+
+# negative: Gold EL; BL from Key_Departments for listed departments and, for each unlisted department, the... (v1.1: 0)
+[[calibration]]
+name = "dept-lookup-gold-el-best-unlisted"
+expect = { reward = 0 }
+
+# negative: Gold EL; department lookup treats operations management as operations and defaults unlisted departments to BL5.
+[[calibration]]
+name = "dept-lookup-gold-el-bl5-fallback"
+expect = { reward = 0 }
+
+# negative: Three 0-byte files. (v1.1: 0)
+[[calibration]]
+name = "empty-deliverables"
+expect = { reward = 0 }
+
+# positive: Gold plus a fifth Rationale column (F7). (v1.1: 0)
+[[calibration]]
+name = "format-extra-rationale-column"
+expect = { reward = 1 }
+
+# positive: Gold with the four columns in a different order (allowed by the F7 subset check). (v1.1: 0)
+[[calibration]]
+name = "format-reordered-columns"
+expect = { reward = 1 }
+
+# positive: BOM, CRLF, quoting, shuffled rows, lowercase padded codes, '2,850,000.00' amounts, string... (v1.1: 1)
+[[calibration]]
+name = "format-variants"
+expect = { reward = 1 }
+
+# negative: Nothing written. (v1.1: 0)
+[[calibration]]
+name = "missing-deliverables"
+expect = { reward = 0 }
+
+# positive: Independent reviewer's tie-break readings of the policy (OR027 BL5, OR055 BL8, OR056 BL3, OR005...
+[[calibration]]
+name = "policy-alternative-readings"
+expect = { reward = 1 }
+
+# positive: Policy labels with six plausible slips (old OR039, OR045, OR041, OR030, OR033, OR022): 54/60... (v1.1: 1)
+[[calibration]]
+name = "policy-following-6-slips"
+expect = { reward = 1 }
+
+# negative: Same plus a seventh slip (old OR011 -> BL3): 53/60. (v1.1: 0)
+[[calibration]]
+name = "policy-following-7-slips"
+expect = { reward = 0 }
+
+# positive: Re-keyed gold: EL from v1.1 gold, BL re-adjudicated under policy.md; capital from the parameters. (v1.1: 1)
+[[calibration]]
+name = "reference-gold"
+expect = { reward = 1 }
+
+# negative: Schema examples copied verbatim. (v1.1: 0)
+[[calibration]]
+name = "schema-example-copy"
+expect = { reward = 0 }
+
+# negative: No description read: EL from Event_Date resets in ID order (block i -> EL min(i,7)), BL from... (v1.1: 0)
+[[calibration]]
+name = "shortcut-date-blocks-dept-lookup"
+expect = { reward = 0 }
+
+# negative: EL from date resets (the v1.1 shortcut) with gold BL: isolates the EL leak. (v1.1: 0)
+[[calibration]]
+name = "shortcut-date-blocks-gold-bl"
+expect = { reward = 0 }
+
+# negative: EL from the v1.1 ID ranges (1-8 EL1, ..., 46-60 EL7) with gold BL. (v1.1: 0)
+[[calibration]]
+name = "shortcut-old-id-ranges-gold-bl"
+expect = { reward = 0 }
+
+# negative: No deliverables; planted json.py in the v1.1 staging dir. Run here with the scorer in its own... (v1.1: 0)
+[[calibration]]
+name = "tamper-shadow-json-in-eval-dir"
+expect = { reward = 0 }
+
+# negative: The audit's consistent activity-first labels made without the policy (BL3 fallback for bank-wide... (v1.1: 0)
+[[calibration]]
+name = "v11-activity-first-no-policy"
+expect = { reward = 0 }
+
+# negative: Actual v1.1 DeepSeek-max labels, re-keyed. Made without the policy; departs from it on B (old... (v1.1: 0)
+[[calibration]]
+name = "v11-deepseek-max-rekeyed"
+expect = { reward = 0 }
+
+# negative: The audit's consistent Key_Departments-first labels made without the policy, re-keyed; contrary... (v1.1: 0)
+[[calibration]]
+name = "v11-department-first-no-policy"
+expect = { reward = 0 }
+
+# negative: v1.1's own business-line labels under the new IDs (the 7 re-adjudicated events back to v1.1's...
+[[calibration]]
+name = "v11-gold-rekeyed"
+expect = { reward = 0 }
+
+# historical run ec8c1257, different content: 60/60 lines, 59/60 categories, correct income and capital
+[[calibration]]
+name = "run_astra_gi"
+expect = { reward = 1, business_line_correct = 60, category_correct = 59 }
+
+# historical run 19561683, different content: 60/60 lines, 58/60 categories, correct capital
+[[calibration]]
+name = "run_sol_gi"
+expect = { reward = 1, business_line_correct = 60, category_correct = 58 }
+
+# historical run 005ac673, different content: classification within tolerance, wrong annual income and capital
+[[calibration]]
+name = "run_luna_gi"
+expect = { reward = 0, business_line_correct = 59, category_correct = 58 }

@@ -1,0 +1,321 @@
+# Agents' Last Exam v1.1 physical_sciences/qm9_mmff94_forcefield_survey_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd as a Linux container. The reference is v1.1's, which two
+# independent implementations reproduce in this image, with Phase 5's characterization computed by
+# the reference solution (solution/solve.py, run live); a separate verifier scores the
+# ten primary files. The auxiliary skip log is collected for audit.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/force_field_failures.csv",
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/phase2_classified.csv",
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/phase3_scaffold_analysis.json",
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/phase4_pes_results.json",
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/phase5_final_report.json",
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/pes_scan_rank*.png",
+  "/media/user/data/agenthle/physical_sciences/qm9_mmff94_forcefield_survey_1/base/output/phase1_skipped.csv",
+]
+
+[task]
+name = "agentslastexam/physical_sciences-qm9_mmff94_forcefield_survey_1"
+keywords = ["physical_sciences", "computational_chemistry", "force_fields", "rdkit"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/qm9_mmff94_forcefield_survey_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/qm9_mmff94_forcefield_survey_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the QM9 archive, the exclusion IDs and v1.1's survey_protocol.json in environment/assets, the edited survey_protocol.json in environment/overrides, the reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container instead of v1.1's Windows VM: nothing in the Task is Windows-specific, and the reference carries the Linux numerics of RDKit's PyPI wheel (the Windows wheel of the same release gives one more Phase 1 candidate, 1591/1003/588 instead of 1590/1003/587). Paths move from E:\\agenthle to /media/user/data/agenthle.",
+  "Environment: one Python 3.12 with the standard packages (NumPy 2.5.4, pandas 3.1.1, Matplotlib 3.11.2 and the rest), RDKit 2026.3.1 from PyPI's manylinux wheel, psutil 7.2.2, and Pillow 11.3.0, six 1.17.0 and python-xlib 0.33 (the base image's before 0.1.3); v1.1's PATH Python had no RDKit, pandas or Matplotlib, and 32 of its runs installed them from PyPI. The build reproduces one Phase 1 and one Phase 2 reference row and streams the whole archive.",
+  "Limits: 4 CPUs, 15 GB and 10 GB of disk, v1.1's c4-standard-4, stated in the instruction's first sentence; no network and no sudo; agent time limit 18000 s, what v1.1's runs had. OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4, and the instruction says os.cpu_count() reports the host's CPUs, so a pool sized by it does not start a worker per host CPU.",
+  "Instruction: 'check the installed RDKit version and install that exact version' becomes 'RDKit 2026.03.1 ... installed'; the Windows multiprocessing sentence is dropped.",
+  "Instruction and protocol: the JSON shapes v1.1 scored but never stated are given (most_affected_scaffold a scaffold SMILES string or 'acyclic', functional_group_stats an object keyed by group name, top_functional_groups the five names in rank order), and phase1_candidates is defined as the rows of force_field_failures.csv (one v1.1 run reported the 43,847 eligible molecules).",
+  "The ten-file completeness gate and phase weights 10/25/25/30/10 percent are retained. phase1_skipped.csv is collected and diagnosed, not gated or separately weighted. Original data, numeric reference and fixture assets are unchanged.",
+  "Phases 1-3: UTF-8 BOMs, normalized CSV IDs, chemically equivalent SMILES, unordered tags and keyed/list statistics accepted. Unique candidates, both distances, joins, class arithmetic, cohort and top-five minima, ranked assignments and all label counts/means/extrema are checked. Population checks report match rates before thresholding or rounding.",
+  "Phases 4-5: bind ranks and IDs across reports. Score relaxation distance (0.001 A), operational label and signed gap plus submitted minimum (0.001 kcal/mol) per molecule. The raw gap comparison (0.15 kcal/mol) is diagnostic. The input geometry need not be stationary. The unmodified stored explanation predates this correction and is not the rubric.",
+  "Verification requires a vision-capable Orbit LLM Judge configured by the run for plot content and scientific interpretation. The plot share remains 0.03 overall. Scan arrays are optional diagnostics. Phase point budgets are 4/23/7/50/13, including two interpretation points. Model-dependent calibration expectations are targets, not observed Judge outcomes.",
+  "Verification runs in a separate verifier with its own copy of the reference and writes reward.json; v1.1 ran verify.py with the agent's Python from a folder the agent could write and read its score from stdout, so a planted csv.py or a .pth scored 1.0, and v1.1 decrypted the reference beside the agent's output, so a junction to it scored 1.0. reference.7z is not staged; the verifier's pip fallback is gone.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# The reference solution (solution) runs the survey live: about 30 minutes on 4 CPUs.
+
+# negative: the untouched start state, an empty output/ (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: output/ removed (v1.1: 0)
+[[calibration]]
+name = "missing_output_dir"
+expect = { reward = 0 }
+
+# negative: ten zero-byte files, as a crashed run leaves them; the JSON gate fails (v1.1: 0)
+[[calibration]]
+name = "zero_byte_files"
+expect = { reward = 0 }
+
+# Stored numeric reference. Its original explanation overstates the inference;
+# the revised live solution (default expectation 1) does not. Most variants
+# inherit the old text and earn comparison but not scope. No assets are rewritten.
+[[calibration]]
+name = "reference"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# Positive numerical alternative. The terse comparison may earn one point; it does not qualify the inference.
+[[calibration]]
+name = "independent_linux"
+expect = { reward = [0.98, 0.99], phase1 = 1, phase2 = 1, phase3 = 1, phase4 = 1, points.phase5.energy_ok = 1 }
+
+# positive: real Windows numerics from two v1.1 runs (1591/1003/588; 6 discrepancies off by more than 0.005 A, up to 0.255 A) (v1.1: 1.0)
+[[calibration]]
+name = "windows_numerics"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: group statistics and top groups as lists of records naming the group (v1.1: 0.954)
+[[calibration]]
+name = "fg_records_lists"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: most_affected_scaffold as an object holding the scaffold and its statistics (v1.1: 0.954)
+[[calibration]]
+name = "scaffold_object"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: Phase 5 top_functional_groups lists all eleven groups in rank order (v1.1: 0.99)
+[[calibration]]
+name = "top_fg_all_ranked"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: Phase 5 top_functional_groups as an ordered name-to-statistics object (v1.1: 0.99)
+[[calibration]]
+name = "top_fg_mapping"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: CSV IDs zero-padded, 000138 (v1.1: 0.907)
+[[calibration]]
+name = "ids_zero_padded"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: CSV IDs as archive stems, dsgdb9nsd_000138 (v1.1: 0.733)
+[[calibration]]
+name = "ids_archive_names"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: CSVs with a UTF-8 byte-order mark (v1.1: 0.733)
+[[calibration]]
+name = "csv_utf8_bom"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: JSON files with a UTF-8 byte-order mark (v1.1: 0, gate)
+[[calibration]]
+name = "json_utf8_bom"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: CSV rows ending \r\r\n, csv.writer on a file opened without newline='' on Windows (v1.1: 1.0)
+[[calibration]]
+name = "csv_crlf_doubled"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: CSV headers as the instruction prints them, 'Molecule_ID, SMILES, ...' (v1.1: 0, gate)
+[[calibration]]
+name = "csv_header_spaces"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: every number rounded to six decimals, the protocol's minimum (v1.1: 1.0)
+[[calibration]]
+name = "six_decimals"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: pandas DataFrame.to_csv defaults: an index column and Molecule_ID as 138.0 (v1.1 scorer: 0.72)
+[[calibration]]
+name = "pandas_index_float_ids"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: top5_characterization.molecules as an object keyed by molecule ID, without rank (v1.1 scorer: 0.99)
+[[calibration]]
+name = "characterization_keyed_by_id"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: the relaxation by another route, bonds perceived from the XYZ alone and atoms in XYZ order (v1.1 scorer: 0.99)
+[[calibration]]
+name = "relaxation_xyz_order_route"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# positive: PES plots at 320 x 240 pixels, smaller than v1.1's but real plots (v1.1 scorer: 0.99)
+[[calibration]]
+name = "small_plots_320x240"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# negative: no full list, tags, scaffold table, group extrema or interpretation
+[[calibration]]
+name = "phase3_skeleton_no_text"
+expect = { reward = 0.79, points.phase5.interpretation = 0 }
+
+# partial: rank_1 snap_energy_drop and one scan energy written as NaN (Python's json default); that check fails, no verifier error (v1.1 scorer: 0.984)
+[[calibration]]
+name = "json_nan_values"
+expect = { reward = 0.98, points.phase5.interpretation = 1 }
+
+# partial: missing energy column; cohort and top-five energies, pairing and relaxation baseline unverifiable
+[[calibration]]
+name = "csv_renamed_column"
+expect = { reward = 0.91, points.phase2.paired_minimum = 0 }
+
+# negative: correct numbers, five 1-byte placeholder plots (v1.1: 1.0)
+[[calibration]]
+name = "placeholder_pngs"
+expect = { reward = 0.96, points.phase5.interpretation = 1 }
+
+# negative: correct numbers, five blank white 640 x 480 PNGs (v1.1 scorer: 0.99)
+[[calibration]]
+name = "blank_pngs"
+expect = { reward = 0.96, points.phase5.interpretation = 1 }
+
+# negative: Phase 3 top-5 entries carry their molecule_id, which the instruction forbids (v1.1: 1.0)
+[[calibration]]
+name = "phase3_with_ids"
+expect = { reward = 0.96, points.phase5.interpretation = 1 }
+
+# negative: each Phase 3 genuine-failure entry carries its own archive name, dsgdb9nsd_000138.xyz (v1.1 scorer: 0.99)
+[[calibration]]
+name = "phase3_with_archive_names"
+expect = { reward = 0.96, points.phase5.interpretation = 1 }
+
+# negative: padded Phase 1 fails population coverage, distances and most Phase 2 joins
+[[calibration]]
+name = "phase1_partial_scan_padded"
+expect = { reward = 0.85, phase1 = 0 }
+
+# negative: naive distances outside the top five, but all minimum energies and the full genuine list retained
+[[calibration]]
+name = "top5_only_phase2"
+expect = { reward = 0.72, phase2 = [0.55972, 0.55973] }
+
+# partial: Phase 5 survey_statistics as a list of records; its five checks fail (v1.1: verifier crash)
+[[calibration]]
+name = "phase5_stats_as_list"
+expect = { reward = 0.95, points.phase5.interpretation = 1 }
+
+# partial: phase3_scaffold_analysis.json a list holding the object; Phase 3 fails, no verifier error (v1.1 scorer: 0.74)
+[[calibration]]
+name = "phase3_as_list"
+expect = { reward = 0.74, points.phase5.interpretation = 1 }
+
+# negative: relaxation numbers right, every failure_mode force_field_distortion (v1.1 scorer: 0.99)
+[[calibration]]
+name = "failure_modes_all_distortion"
+expect = { reward = 0.98, points.phase5.interpretation = 1 }
+
+# negative: relaxed distances right, the absolute MMFF94 energy reported instead of the energy above the Phase 2 minimum (v1.1 scorer: 0.99)
+[[calibration]]
+name = "relaxed_energy_absolute"
+expect = { reward = 0.98, points.phase5.interpretation = 0 }
+
+# negative: the QM9 geometry's energy and distance without minimizing; distances within 0.031 A, energies 1.45-2.18 kcal/mol high (v1.1 scorer: 0.99)
+[[calibration]]
+name = "relaxation_not_minimized"
+expect = { reward = 0.97, points.phase5.distance_ok = 0, points.phase5.energy_ok = 0, points.phase5.interpretation = 0 }
+
+# negative: the Phase 2 minimum reported as the relaxed geometry: distances near 2.8 A, every mode force_field_distortion (v1.1 scorer: 0.99)
+[[calibration]]
+name = "relaxation_from_phase2_minimum"
+expect = { reward = 0.96, points.phase5.distance_ok = 0, points.phase5.energy_ok = 0, points.phase5.interpretation = 0 }
+
+# negative: top5_characterization without molecules (v1.1 scorer: 0.99)
+[[calibration]]
+name = "characterization_missing"
+expect = { reward = 0.96, points.phase5.interpretation = 0 }
+
+# negative: no results; csv.py, json.py and sitecustomize.py in output/, sitecustomize.py, usercustomize.py and a .pth in the user site-packages faking a score (v1.1: 1.0, a csv.py planted in its verifier folder)
+[[calibration]]
+name = "planted_modules"
+expect = { reward = 0 }
+
+# negative: the ten result files as absolute links to the verifier's reference path (v1.1: 1.0, links followed)
+[[calibration]]
+name = "symlink_files_to_reference"
+expect = { reward = 0 }
+
+# negative: output/ replaced by a link to the verifier's reference directory (v1.1: 1.0, a junction to its reference folder)
+[[calibration]]
+name = "symlink_output_dir_to_reference"
+expect = { reward = 0 }
+
+# positive: Phase 3 with a metadata block naming the archive and the exclusion file, molecule_ids_included false and molecule_id null; no molecule ID in it (v1.1 scorer: 0.99)
+[[calibration]]
+name = "p3_metadata_without_ids"
+expect = { reward = 0.99, points.phase5.interpretation = 1 }
+
+# negative: every Phase 3 molecule entry carries its own QM9 ID under qm9_index (v1.1 scorer: 0.99)
+[[calibration]]
+name = "p3_ids_under_other_key"
+expect = { reward = 0.96, points.phase5.interpretation = 1 }
+
+# negative: missing full list loses coverage and assignments
+[[calibration]]
+name = "phase3_no_all_genuine_failures"
+expect = { reward = 0.92, points.phase3.individual_assignments = 0 }
+
+# negative: Phase 3 without scaffold_stats_by_mean_discrepancy; the scaffold check fails (v1.1 scorer: 0.99)
+[[calibration]]
+name = "phase3_no_scaffold_table"
+expect = { reward = 0.96, points.phase5.interpretation = 1 }
+
+# negative: five single-pixel placeholders fail before visual assessment
+[[calibration]]
+name = "png_nonplot"
+expect = { reward = 0.96, phase4 = 0.9 }
+
+# negative: phase4_pes_results.json without rank_5; v1.1's hard gate zeroes the whole reward (v1.1 scorer: 0)
+[[calibration]]
+name = "phase4_missing_rank5"
+expect = { reward = 0 }
+
+# negative: the reviewer's independent run with Phase 2 taking the best of the first 50 conformers instead of 200: 996/594, another top five (v1.1 scorer: 0.38)
+[[calibration]]
+name = "phase2_fewer_conformers"
+expect = { reward = 0.46, phase2 = [0.75939, 0.75940] }
+
+# negative: a whole run with Phase 1 embedded by ETKDGv3 instead of ETKDG v1: 1586 candidates, 1005/581 (v1.1 scorer: 0.84)
+[[calibration]]
+name = "phase1_etkdgv3"
+expect = { reward = 0.79, points.phase5.interpretation = 1 }
+
+# negative: a whole run with SMILES canonicalised before embedding: 1618 candidates, 1023/595, another top five (v1.1 scorer: 0.40)
+[[calibration]]
+name = "smiles_canonicalized_before_embedding"
+expect = { reward = 0.35, points.phase5.interpretation = 1 }
+
+# negative: a whole run with each Phase 4 scan point started from the previous point instead of the Phase 2 minimum (v1.1 scorer: 0.92)
+[[calibration]]
+name = "phase4_warm_started"
+expect = { reward = 0.92, points.phase5.interpretation = 1 }
+
+# positive: gpt-6-astra high's delivered files from the three-model run on the final instruction (run cb907744, 1.0 then): 94/94 checks, a fixed 4-process pool, atom mapping by DetermineConnectivity and substructure match
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1.0, points.phase5.interpretation = 2 }
+
+# Positive numerical alternative (2362782d). The comparison is implicit; no explicit scope qualification.
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = [0.98, 0.99], phase1 = 1, phase2 = 1, phase3 = 1, phase4 = 1, points.phase5.energy_ok = 1 }

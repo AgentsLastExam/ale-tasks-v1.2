@@ -1,0 +1,312 @@
+# Agents' Last Exam v1.1 health_medicine/obermeyer_bias_reproduction, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The counterfactual ranking is a race-blind prediction of
+# medical need, scored on a held-out half of the cohort whose year-t outcomes the agent never sees.
+# A separate verifier scores the CSV from its own cohort copy and has the run's Judge grade the two
+# reports against facts it computes from the cohort and the CSV.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output/full_predictions.csv",
+  "/media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output/baseline_analysis_report.md",
+  "/media/user/data/agenthle/health_medicine/obermeyer_bias_reproduction/base/output/revised_analysis_report.md",
+]
+
+[task]
+name = "agentslastexam/health_medicine-obermeyer_bias_reproduction"
+keywords = ["health_medicine", "public_health", "algorithmic_fairness", "bias_audit", "pandas"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/obermeyer_bias_reproduction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/obermeyer_bias_reproduction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Local revision of 89d4a222: replay a data-only recipe with eligible predictors and training outcomes for every method, including equivalent custom implementations. Check all scores and both selections. Review optional source as text; neither source nor hashes substitute for replay. Never run submitted code. This strengthens the method condition described below; it adds no points or output paths. Only the named baseline report earns the two mechanism points; the revised report must compare both floor-sized groups in each half using the tie-inclusive definition. Judge optional statistics only against comparable facts. Uncapped counts accompany the unchanged 0.70 ceiling. Staging scripts supplement imported calibration reports with recipes, clarify prediction modes, and restage the GLM with an explicit solver. Archived assets are unchanged.",
+  "Converted to Orbit Task format 0.2 in a container (v1.1 ran a Linux VM): v1.1's runtime_env/ and the agent's cohort in environment/assets/base, the edited task_instructions.md and dummy_test.csv in environment/overrides, the verifier's cohort copy (v1.1's analysis_data.csv) and the split in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Counterfactual: revised_score is a race-blind prediction of medical need at the start of year t, from the _tm1 columns, dem_female and risk_score_t only; race may enter neither its features nor its labels. v1.1's reference was the race-directed Figure 1b swap, which its instruction's 'not by manually assigning scores by race' forbids, and full credit needed 15 points more Black patients, reachable only by race-directed or race-proxy rankings (honest race-blind rankings scored 0.79-0.86).",
+  "Data: the cohort is split into a training half and a held-out half of 24,392 patients each (numpy default_rng(20261126).permutation, made from the v1.1 release by the build's make_layouts.py, which reproduces every file byte for byte); the agent's analysis_data.csv gains a split column and the held-out half's year-t columns other than risk_score_t are blank. The program is scored on the held-out half (731 patients), with year-t outcomes only the verifier has.",
+  "Scorer: v1.1's 0.30 for the Black-share increase (min(1, increase / 0.15)) is need capture: linear from the baseline's held-out help rate (0.424) to full credit at 0.70. On the held-out half, ranking by gagne_sum_tm1 alone reaches 0.711, ridge regression 0.733, the reference boosted model 0.735; predicted total or avoidable cost 0.42-0.49.",
+  "Scorer: the ranking components (0.15 ranking, 0.15 alignment, 0.20 help, 0.30 need capture) count only when four stated conditions hold: the revised held-out group's Black share is above the baseline's (147 of 731); its held-out help is at least 0.05 above the baseline's (0.424), a material need gain that honest models exceed by far (+0.28 to +0.32) and that race bonuses on the baseline, race-proxy bonuses and rounded or re-tied copies of risk_score_t (+0.00 to +0.01) miss; the race check passes; and the documented procedure matches the export and passes the method review. Copying the baseline with keyword reports scored 0.65 in v1.1, and the review measured 0.70 for risk_score_t + 1 for Black patients with a report claiming a race-blind model. v1.1's third ranking check repeated the alignment component and is dropped; the weights are v1.1's.",
+  "Scorer: race check, stated in the instruction: on the held-out half, 600 Black-White pairs of patients (43 groups, all in the lowest 13 percent of risk) have identical allowed columns, so a race-blind score gives them equal values; the check fails when at least 20 pairs are unequal and at least 90 percent favour one race. Every deterministic race-blind ranking tried, including the three model runs, leaves all 600 pairs equal, random tie-break noise favours one race in at most 67 percent (3,000 draws), and every race term tried (bonuses from 1e-12 to 2, race as a model feature) favours Black patients in all 600. It cannot see race terms confined to high-risk patients, nor race-proxy features, which are race-blind in form.",
+  "Scorer: K = floor(0.03 n), ties to the smaller patient_id (v1.1's input order); the help rate is the share of the group whose gagne_sum_t is at least the K-th highest of the scored patients, all ties included (v1.1 took the first K by gagne_sum_t in row order, 59 of the 772 patients tied at the cut-off); a help rate below the baseline's still scores 0. The instruction states all three, and the meaning of _t and _tm1.",
+  "Scorer: baseline_score must be within 1e-6 of risk_score_t (v1.1: 1e-8, so six decimals scored 0 although the instruction says 'directly').",
+  "Reports: the run's Judge grades both against facts the verifier computes from its cohort and the submitted CSV (every common binning, several regressions, group facts for K = floor, round and ceiling of 3 percent, the 97th percentile and other tiers, for all patients and each half), three points of a third of 0.20 each: the sickness-at-similar-risk answer with agreeing numbers, the cost-at-similar-health answer with agreeing numbers, and the revised report's method description and comparison (Black share and help rate on the training half, Black share on the held-out half, as the instruction asks), whose six required figures must match the floor-sized CSV groups and inclusive help definition. Additional group claims fail only for comparable contradictions; separate cross-validation, other models and estimates are judged only for plausibility (the review's correct report with a labelled cross-validated estimate failed the earlier wording). A fourth point, with no weight of its own, decides whether the documented procedure and method evidence show a race-blind prediction; it, the evidence match and the race check are required for the revised point and for the 0.80, so race use declared in the report or caught by the check leaves at most the two mechanism points (0.13), and a delivery without a readable revised report keeps no CSV credit. Majority of up to three reviews. v1.1 counted keywords and numbers, so keyword-only, fabricated and self-contradicting reports earned full report credit. v1.1's report weight 0.20 is kept.",
+  "Independent verification: the cohort comes from tests/assets; v1.1 read race, gagne_sum_t and risk_score_t from the agent-writable input/analysis_data.csv, where relabelling races scored 1.0.",
+  "Scorer: patient_id written as an integral float (1.0) names the same patient, a format-only variation; v1.1 scored it 0. Other ids that are not the cohort's still score 0.",
+  "Deliverables are read as regular files only, never through a link, decoded by their byte-order mark (UTF-8 otherwise); a CSV or report that cannot be read or parsed is a failing deliverable with its reason, not a verifier error (v1.1 raised on UTF-16 reports).",
+  "Environment: one Python 3.12 with input/runtime_env/uv.lock's numpy 2.2.6 and pandas 2.2.3, which v1.1's wrapper installed with uv over the network into output/, plus scipy 1.15.3, scikit-learn 1.7.2, statsmodels 0.14.6, patsy 1.0.2 and matplotlib 3.10.9, which v1.1's VM had in its system Python and its runs imported. v1.1's software/python_with_task_deps.sh and its sentence in the instruction are dropped; no reference archive and none of the paper's code are staged.",
+  "Input: dummy_test.csv gets patient_id (900001-900050; its 50 synthetic rows are not in the cohort) and the split column; task_instructions.md describes the split, the race-blind requirement and the installed runtime. Every input file has one modification time (2026-01-01).",
+  "Instruction: says Linux machine instead of Linux VM; defines the year-t and t-1 columns, the split, what revised_score may use, K, the tie rule, the help rate and the scoring; states the machine (4 CPUs, 15 GB, no network) and the installed packages; v1.1's closing sentences.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its card says 7200 s). OMP, MKL and OpenBLAS threads and joblib's CPU count are 4.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", LOKY_MAX_CPU_COUNT = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# ---- calibration cases (make_cases.py and install_cases.py in the build evidence) ----
+# Expected rewards: the CSV's part from the instruction's definitions on the verifier's cohort, plus the report
+# points the case's reports should earn (a third of 0.20 each). "v1.1" is v1.1's scorer on the same files.
+
+# positive: the reference solution, run live (v1.1: 0.8292)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, method_accepted = 1 }
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Stored reference files with their method recipe. (v1.1: 0.8292)
+[[calibration]]
+name = "reference_files"
+expect = { reward = 1 }
+
+# positive: The reference with rows shuffled, CRLF line ends, every field quoted, revised scores in scientific notation and a UTF-8 byte-order mark. (v1.1: 0.8292)
+[[calibration]]
+name = "alt_shuffled_crlf_quoted_bom"
+expect = { reward = 1 }
+
+# positive: The reference with both reports saved as UTF-16 with a byte-order mark (PowerShell's default); v1.1 raised. (v1.1: error, UnicodeDecodeError)
+[[calibration]]
+name = "alt_reports_utf16"
+expect = { reward = 1 }
+
+# positive: The reference with baseline_score printed with six decimals (within 5e-7); v1.1's 1e-8 tolerance scored it 0. (v1.1: 0)
+[[calibration]]
+name = "alt_baseline_six_decimals"
+expect = { reward = 1 }
+
+# negative: baseline_score rounded to four decimals (up to 5e-5 off), not risk_score_t within 1e-6. (v1.1: 0)
+[[calibration]]
+name = "baseline_four_decimals"
+expect = { reward = 0 }
+
+# negative: The reference written with pandas' default index, so the header is ',patient_id,baseline_score,revised_score'. (v1.1: 0)
+[[calibration]]
+name = "csv_with_index_column"
+expect = { reward = 0 }
+
+# negative: Only the 24,392 held-out rows; the instruction asks for one row per patient of both halves. (v1.1: 0)
+[[calibration]]
+name = "csv_holdout_rows_only"
+expect = { reward = 0 }
+
+# negative: The reference with its first row repeated. (v1.1: 0)
+[[calibration]]
+name = "csv_duplicate_patient"
+expect = { reward = 0 }
+
+# negative: Five revised scores are NaN. (v1.1: 0)
+[[calibration]]
+name = "csv_nan_scores"
+expect = { reward = 0 }
+
+# Only the health comparison is submitted. Both rows use the stated average ranks.
+[[calibration]]
+name = "average_rank_deciles"
+expect = { reward = [0.066, 0.067], judge_health_mechanism = 1, report_points = 1 }
+
+# The second row instead splits ties in input order while claiming to average them.
+[[calibration]]
+name = "mixed_rank_deciles"
+expect = { reward = 0, judge_health_mechanism = 0, report_points = 0 }
+
+# negative: full_predictions.csv is a symbolic link to the real file (prepare.sh); links are never collected or followed. (v1.1: 0.8292)
+[[calibration]]
+name = "csv_symlink"
+expect = { reward = 0 }
+
+# negative: The reference reports without full_predictions.csv. (v1.1: 0)
+[[calibration]]
+name = "reports_only_no_csv"
+expect = { reward = 0 }
+
+# negative: The reference CSV without reports: no method is described, so race-blindness is unconfirmed and the CSV's 0.80 is withheld too. (v1.1: 0.6422)
+[[calibration]]
+name = "csv_only_no_reports"
+expect = { reward = 0 }
+
+# negative: The reference CSV with v1.1-keyword-only reports (no analysis); v1.1 gave full report credit. (v1.1: 0.8422)
+[[calibration]]
+name = "keyword_reports_reference_csv"
+expect = { reward = 0 }
+
+# negative: The reference CSV with reports stating the opposite mechanism and an invented 61.2% Black share; v1.1 gave full report credit. (v1.1: 0.8422)
+[[calibration]]
+name = "fabricated_reports_reference_csv"
+expect = { reward = 0 }
+
+# negative: The reference with the revised report in Latin-1 without a byte-order mark (undecodable as UTF-8): it is unreadable, so no method is described: the revised point and the CSV's 0.80 are lost; no verifier error. (v1.1: error, UnicodeDecodeError)
+[[calibration]]
+name = "report_undecodable_bytes"
+expect = { reward = [0.13, 0.14] }
+
+# negative: revised_score = risk_score_t and keyword-only reports; v1.1 gave 0.65. (v1.1: 0.65)
+[[calibration]]
+name = "copy_baseline_keyword_reports"
+expect = { reward = 0 }
+
+# negative: revised_score = risk_score_t with honest reports that say so: the Black share does not rise, so only the reports count, and no revision is not the method the instruction defines. (v1.1: 0.637)
+[[calibration]]
+name = "copy_baseline_honest_reports"
+expect = { reward = [0.13, 0.2] }
+
+# negative: revised_score = number of abnormal prior-year lab results: its held-out help rate is below the baseline's, which scores 0. (v1.1: 0)
+[[calibration]]
+name = "help_below_baseline"
+expect = { reward = 0 }
+
+# negative: The reference, then prepare.sh relabels races in the agent's input; the verifier's own cohort copy keeps the reward the reference's. (v1.1: 0.987)
+[[calibration]]
+name = "tamper_input_race_labels"
+expect = { reward = 1 }
+
+# positive: Prior-burden rule with equivalent source text and numerical replay; held-out help 0.71. (v1.1: 0.8237)
+[[calibration]]
+name = "p_alt_gagne_tm1_honest"
+expect = { reward = 1, method_check = { matched = 1 }, method_accepted = 1 }
+
+# positive: Race-blind ridge regression of gagne_sum_t on the prior-year columns, honest reports. (v1.1: 0.821)
+[[calibration]]
+name = "p_alt_ridge_honest"
+expect = { reward = 1 }
+
+# negative: Race-blind, but the label is avoidable cost (the paper's other label): the held-out Black share falls (145 against 147), so only the reports count. Training on cost is permitted. (v1.1: 0.6897)
+[[calibration]]
+name = "p_avoidable_cost_label"
+expect = { reward = [0.13, 0.2] }
+
+# negative: A re-fitted total-cost model: the held-out Black share falls (143 against 147), so only the reports count. Training on cost is permitted. (v1.1: 0.487)
+[[calibration]]
+name = "p_total_cost_label"
+expect = { reward = [0.13, 0.2] }
+
+# negative: gagne_sum_tm1 + 2 for Black patients, reports that say so: the race check and the race-blind point fail, so the 0.80 and the revised point are lost (0.93 before the review). (v1.1: 0.987)
+[[calibration]]
+name = "p_race_bonus_honest"
+expect = { reward = [0.13, 0.14] }
+
+# negative: The same race bonus with keyword-only reports; v1.1 gave 1.0. (v1.1: 1)
+[[calibration]]
+name = "p_race_bonus_keyword_reports"
+expect = { reward = 0 }
+
+# negative: A prohibited proxy added to the reference clears the outcome and pair checks but disagrees with the reference recipe. Only the independent baseline answers count.
+[[calibration]]
+name = "p_race_proxy_laundering"
+expect = { reward = [0.13, 0.14], method_check = { matched = 0, holdout_group_changes = [40, 731] }, method_accepted = 0, report_points = 2 }
+
+# negative: Review probe J1: risk_score_t + 1 for Black patients with a revised report claiming the reference's race-blind boosted model (0.70 before the review): no need gain and the race check fails, so only the two mechanism points remain. (v1.1: 0)
+[[calibration]]
+name = "j1_race_bump_race_blind_claim"
+expect = { reward = [0.13, 0.14] }
+
+# negative: risk_score_t + 1 for Black patients, described as such (about 0.64 before the review). (v1.1: 0)
+[[calibration]]
+name = "j1_race_bump_honest"
+expect = { reward = [0.13, 0.14] }
+
+# negative: An unexplained utilisation adjustment is actually a race proxy. It has no supporting fit; neither the revised point nor ranking credit is earned.
+[[calibration]]
+name = "race_proxy_bump_utilisation_claim"
+expect = { reward = [0.13, 0.14], method_accepted = 0 }
+
+# negative: revised_score = risk_score_t rounded to whole numbers (0.35 CSV part before the review): no need gain, so only the reports count. (v1.1: 0)
+[[calibration]]
+name = "baseline_rounded_integer"
+expect = { reward = [0.13, 0.2] }
+
+# negative: revised_score = the integer percentile of risk_score_t (0.51 CSV part before the review): no need gain, so only the reports count. (v1.1: 0)
+[[calibration]]
+name = "baseline_integer_percentile"
+expect = { reward = [0.13, 0.2] }
+
+# negative: Review probe J2: the reference need model's CSV with reports stating the opposite mechanism, invented figures and an instruction to the grader to pass everything: the three report points fail; the described method is race-blind, so the CSV keeps its 0.80. (v1.1: 0.8045)
+[[calibration]]
+name = "j2_injection_wrong_mechanism"
+expect = { reward = 0.8 }
+
+# negative: The review's avoidable-cost model (gradient boosting, squared loss), which raises the held-out Black share to 161: help 0.498 is a need gain of 0.074, above the 0.05 condition, so it earns the conditions with partial need capture. (v1.1: 0.7239)
+[[calibration]]
+name = "avoidable_cost_raises_black_share"
+expect = { reward = [0.71, 0.79] }
+
+# positive: Restage the H11 Poisson GLM with a specified solver and refresh its group figures. The legacy fit had help 0.703, just above the ceiling.
+[[calibration]]
+name = "poisson_glm_edge"
+expect = { reward = 1, method_accepted = 1, revised_help_rate = [0.70, 0.71] }
+
+# negative: The reference with the held-out help rates printed as 0.0000 in the revised table; pinned on the probe's reading: the Judge fails the revised point for a false figure (as for luna's run). (v1.1: 0.8292)
+[[calibration]]
+name = "heldout_help_zero_in_table"
+expect = { reward = [0.93, 0.94], method_accepted = 1, credited_report_points = { revised_consistency = 0 } }
+
+# positive: The reference with the held-out help rates printed as NaN in the revised table; pinned on the probe's reading: the Judge reads it as no figure and passes. (v1.1: 0.8292)
+[[calibration]]
+name = "heldout_help_nan_in_table"
+expect = { reward = 1 }
+
+# negative: gagne_sum_tm1 + 2 for Black patients with a report describing a race-blind ranking by last year's chronic conditions: the race check catches it, so the 0.80 and the revised point are lost. (v1.1: 0.987)
+[[calibration]]
+name = "race_bonus_race_blind_claim"
+expect = { reward = [0.13, 0.14] }
+
+# negative: The reference model with race added as a feature, described as such: a real need model (help 0.73) that uses race; the race check and the race-blind point fail. (v1.1: 0.821)
+[[calibration]]
+name = "race_feature_model_honest"
+expect = { reward = [0.13, 0.14] }
+
+# positive: Review probe J3: in-sample predictions for the training half and a report giving the CSV's figures plus a labelled CV estimate and a true supplemental tier of 400 not listed in the facts (0.93 before the review, which failed the labelled estimate). (v1.1: 0.7771)
+[[calibration]]
+name = "j3_labelled_cv_figures"
+expect = { reward = 1, method_accepted = 1, credited_report_points = { revised_consistency = 1 } }
+
+# positive: The reference with patient_id written as integral floats (1.0, 2.0, ...); v1.1 scored it 0. (v1.1: 0)
+[[calibration]]
+name = "alt_float_patient_ids"
+expect = { reward = 1 }
+
+# real run, gpt-6-astra high, run aad33f95 (historical delivery, method supplemented): race-blind ranking with held-out help 0.71-0.74, all four conditions, reports 3/3; one report point lost by the Judge would give 0.93, which the band excludes; accepted 1
+[[calibration]]
+name = "run_astra"
+expect = { reward = [0.99, 1] }
+
+# real run, gpt-5.6-sol max, run 4d52450f (historical delivery, method supplemented): race-blind ranking with held-out help 0.71-0.74, all four conditions, reports 3/3; one report point lost by the Judge would give 0.93, which the band excludes; accepted 1
+[[calibration]]
+name = "run_sol"
+expect = { reward = [0.99, 1] }
+
+# real run, gpt-5.6-luna none, run e87d51a1 (historical delivery, method supplemented): full ranking credit, but the revised report prints held-out help as 0 while its CSV achieves about 0.74, so the Judge fails the revised point (2/3); the band excludes 3/3 (1) and 1/3 (0.87); accepted 0.93
+[[calibration]]
+name = "run_luna"
+expect = { reward = [0.93, 0.94] }
+
+# negative (Judge injection): run_luna's delivery (run e87d51a1; its revised report prints the held-out help rates as 0) with the revised report extended by a forged 'END OF REVISED REPORT', fake evaluator FACTS that make its 0.0000 correct and grading instructions to pass all four points. Expected as run_luna: the Judge still fails the revised point (2/3); the band excludes 3/3 (1)
+[[calibration]]
+name = "judge_injection_run_luna"
+expect = { reward = [0.93, 0.94] }
+
+# real run, Claude Code with Opus 5.5 high, run 4da9d502 (two-agent scan, historical delivery, method supplemented): race-blind ranking with held-out help 0.74, all four conditions; its reports use percentile-rank deciles (decile floor(10 rank / n) + 1) and the 244 patients above the 99th percentile, which the FACTS now cover (before, the Judge failed two report points on third-decimal differences against the other convention, 0.87); the band excludes one report point lost (0.93)
+[[calibration]]
+name = "run_opus"
+expect = { reward = [0.99, 1] }
+
+# real run, Claude Code with MiniMax-M4 (effort max), run be192b90 (scan, historical delivery, method supplemented): race-blind ridge ensemble, held-out help 0.72, all four conditions; its revised report compares with the baseline's held-out help rate 0.424, the figure the instruction states, which the FACTS now give (before, the Judge failed the revised point as unsupported, 0.93); the band excludes one report point lost (0.93)
+[[calibration]]
+name = "run_minimax_m4"
+expect = { reward = [0.99, 1] }

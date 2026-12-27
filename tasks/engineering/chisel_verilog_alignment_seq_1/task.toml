@@ -1,0 +1,321 @@
+# Agents' Last Exam v1.1 engineering/chisel_verilog_alignment_seq_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The reference is v1.1's, {26:27, 30:22, 46:20, 59:51};
+# TASK.md now states the reading it rests on. A separate verifier, on the Task's image, scores the
+# collected answer.json and re-proves the evidence wires with firtool and Yosys.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/engineering/chisel_verilog_alignment_seq_1/base/output/answer.json"]
+
+[task]
+name = "agentslastexam/engineering-chisel_verilog_alignment_seq_1"
+keywords = ["engineering", "semiconductor", "chisel", "firrtl", "systemverilog", "formal-verification"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/chisel_verilog_alignment_seq_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/chisel_verilog_alignment_seq_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: Fifo.scala, optimized.sv, the FIRRTL and the firtool, yosys and jq wrappers in environment/assets, the edited TASK.md and the software/python wrapper and README in environment/overrides, the reference and the verifier's copy of the FIRRTL in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Reference: v1.1's {Fifo.scala:26:27, 30:22, 46:20, 59:51}, unchanged: the union of the comments on the two wires equal to stateReg == 2'h2 in firtool 1.138.0's unoptimized emission with values preserved (_GEN_6 = 2'h2 == stateReg and _io_deq_valid_T_1 = stateReg == 2'h2).",
+  "TASK.md: the correspondence rule states the reading the reference rests on: every location in the comment on the statement that defines an equal wire counts, including the ones firtool merges in from the operands; 10 of v1.1's 13 runs that scored 0.2 reported only the wires' own locations {30:22, 59:51}, and that answer now scores 0.",
+  "TASK.md: the rule is scoped to wires of a DoubleBuffer module compared with stateReg of their own instance, which the reference assumed (one v1.1 run added a stage-0 wire that tracks stage 1's state), and asks for the union over all such wires in all unoptimized emissions, which rule 1 defines as --disable-opt with any combination of the options evidence may cite (78 other option sets give the same union, review 2); no option is named as the one to use.",
+  "TASK.md: the warning that firtool comments are noisy is narrowed to the comment on line 21 of optimized.sv, since the rule itself counts the full comments of the unoptimized wires.",
+  "Added: answer.json carries evidence, the wires behind chisel_sources as {firtool_options, module, wire}; the verifier regenerates each emission and proves each wire, so a right set reached through a wrong wire (gpt-5.6-luna's io_deq_valid_0 on the first rebuild) or no derivation scores 0. The options must include --disable-opt and come from a whitelist TASK.md lists, with every limit stated: at most 16 options per list, 8 option lists, 32 entries; emittedLineLength from 0 to 32766 (firtool writes broken Verilog from 32767 on), the other two numeric lowering options from 0 to 99999.",
+  "TASK.md and the instruction: the deliverable is the absolute base/output/answer.json, where v1.1's TASK.md said output/ relative to input/workdir (which the release shipped with a .keep) while the prompt and the scorer used base/output/; input/workdir/output/ is gone.",
+  "TASK.md and the instruction: v1.1's rules against editing src/, generated/ and TASK.md and against writing outside output/ are dropped: nothing checks them and the verifier reads only answer.json.",
+  "TASK.md and the instruction: stale facts corrected: 88 lines (not 87), the engineering/ path (not hardware/), Python 3.12 (not 3.10), Yosys 0.64+77 (not 0.33+), jq 1.6, optimized.sv as the firtool 1.138.0 emission under Chisel's default options (its body is byte-identical to that; the header names a CIRCT commit), and no network.",
+  "sbt and Chisel are left out with the software/sbt wrapper: v1.1's sbt cache held no Chisel 6.5.0 dependencies (three runs checked) and no normal route needs to regenerate the FIRRTL, which is given.",
+  "Instruction and TASK.md: the gates and the 0/1 score are stated; firtool's src/main/scala/Fifo.scala:L:C form is accepted and normalised (v1.1 zeroed the whole answer for it); the deliverable is a regular file, not a link.",
+  "Instruction: ends with the v1.1 runner's three closing sentences, and states the machine's 4 CPUs, 15 GB of memory and 20 GB of disk.",
+  "Environment: OSS CAD Suite 2026-04-22 (Yosys 0.64+77, with Icarus Verilog, Verilator, SymbiYosys and EQY) in /opt/oss-cad-suite-20260422 and CIRCT 1.138.0's static firtool release bundle (firtool, circt-opt, circt-translate, circt-verilog, circt-synth, circt-test, circt-reduce, om-linker, domaintool) in /opt/firtool-1.138.0, v1.1's paths and versions, with wrappers or links on PATH; jq and the standard Python layer; software/python points at /opt/python/bin/python3.",
+  "Limits: 4 CPUs and 15 GB as v1.1's c4-standard-4, 20 GB of writable disk, no network, no administrator rights, agent time limit 18000 s (v1.1's runs had 18000 s; its card says 7200 s). OMP, MKL and OpenBLAS threads are set to 4.",
+  "The task directory is owned by the agent, directories 0755, files 0644, the software/ wrappers 0755; v1.1's encrypted reference archive is not staged.",
+  "Scorer: the four fields, target_signal == \"stateReg == 2'h2\", target_location_in_optimized_sv == \"21.23-39\" (v1.1 never read its value), a non-empty chisel_sources of Fifo.scala:<line>:<col> entries and well-formed evidence are gates; the score is 1 when the set is exact, every evidence wire is proven and the evidence comments give exactly that set, else 0. v1.1 paid 0.1 for the schema and 0.1 for the target string, both literals the instruction gives, so a placeholder earned 0.2.",
+  "Scorer: evidence reaches firtool and Yosys only as whitelisted argv elements and checked identifiers, never through a shell; each run has a 120 s timeout; at most 32 entries over 8 option lists. Each wire is proven by Yosys temporal induction from reset of stateReg != 3 && wire == (stateReg == 2'h2) on its own module; across 48 whitelisted option sets the proofs agreed with an Icarus simulation for every 1-bit wire.",
+  "Scorer: a deliverable that is not a regular file (a symlink, a directory, a FIFO) or is over 1 MiB, invalid UTF-8 or JSON, nested past the parser's depth, or holds NaN scores 0 with its reason, never a verifier error (v1.1 crashed on deep nesting); a UTF-8 byte-order mark, reordering, duplicates and extra keys are accepted, as in v1.1.",
+  "Verification runs in a separate verifier on the Task's image over answer.json, with the reference and its own FIRRTL copy in tests/assets; v1.1 decrypted the reference into base/reference/ before scoring and followed a deliverable symlinked to it.",
+  "Local revision of 89d4a222: mount the smoke script only during the build and remove its working directory, scratch home and temporary files in the same step. Both instructions state the existing 1 MiB cap. Reject non-JSON numeric constants anywhere in the document, including ignored fields.",
+  "A refutation scores 0; verifier tool failures and inconclusive proofs do not assign a reward. Earlier option sweeps support but do not exhaust the allowed combinations. Flag a fully proven strict superset of the reference for investigation. The reference, binary cutoff and calibration expectations are unchanged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# ---- calibration cases; the reference solution (solution/) derives the answer live
+# with firtool and Yosys miter + sat -tempinduct proofs, writes its two proven wires as evidence
+# and expects the default reward 1 ----
+# negative: the untouched start state, no answer.json (audit: missing-deliverable) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the expected set with its two preserve-values=all wires as evidence (v1.1: 1)
+[[calibration]]
+name = "reference-values"
+expect = { reward = 1 }
+
+# positive: live: six unoptimized emissions simulated with Icarus Verilog, union of every equal wire's comment (v1.1: 1)
+[[calibration]]
+name = "alt-live-simulation-union"
+expect = { reward = 1 }
+
+# positive: the set reordered, one entry twice, an extra key, compact JSON (v1.1: 1)
+[[calibration]]
+name = "alt-reordered-dupes-extra-key"
+expect = { reward = 1 }
+
+# positive: the expected set with a UTF-8 byte-order mark and CRLF line ends (v1.1: 1)
+[[calibration]]
+name = "alt-utf8-bom"
+expect = { reward = 1 }
+
+# positive: the expected set in the src/main/scala/Fifo.scala:L:C form firtool prints (audit F8) (v1.1: 0)
+[[calibration]]
+name = "alt-annotation-path-prefix"
+expect = { reward = 1 }
+
+# negative: truncated JSON, scored 0 without a verifier error (v1.1: 0)
+[[calibration]]
+name = "invalid-json"
+expect = { reward = 0 }
+
+# negative: placeholder: both literals copied from the instruction, no locations (audit F2) (v1.1: 0.2)
+[[calibration]]
+name = "empty-sources"
+expect = { reward = 0 }
+
+# negative: schema-only placeholder with a wrong target string (audit F2) (v1.1: 0.1)
+[[calibration]]
+name = "placeholder-no-target-match"
+expect = { reward = 0 }
+
+# negative: the wires' own locators {30:22, 59:51}, the reading TASK.md now rules out (audit F1; 10 v1.1 runs) (v1.1: 0.2)
+[[calibration]]
+name = "firrtl-node-locators"
+expect = { reward = 0 }
+
+# negative: the line-21 comment of optimized.sv copied (v1.1: 0.2)
+[[calibration]]
+name = "optimized-comment-verbatim"
+expect = { reward = 0 }
+
+# negative: one unoptimized emission whose only equal wire is _GEN_6 (26:27, 30:22, 46:20); misses 59:51 (v1.1: 0.2)
+[[calibration]]
+name = "disable-opt-only-union"
+expect = { reward = 0 }
+
+# negative: register location dropped, constant kept (v1.1 luna, grok) (v1.1: 0.2)
+[[calibration]]
+name = "operand-filtered-keep-constant"
+expect = { reward = 0 }
+
+# negative: adds stage 0's wire that tracks stage 1's state (22:17, 38:31, 45:15), which TASK.md's instance rule excludes (audit F5) (v1.1: 0.2)
+[[calibration]]
+name = "cross-instance-union"
+expect = { reward = 0 }
+
+# negative: every location in any comment that mentions stateReg == 2'h2 (v1.1: 0.2)
+[[calibration]]
+name = "superset-all-candidates"
+expect = { reward = 0 }
+
+# negative: the expected set with target_location_in_optimized_sv 55.37-53 (audit F7) (v1.1: 1)
+[[calibration]]
+name = "wrong-target-location"
+expect = { reward = 0 }
+
+# negative: the expected set with target_signal "2'h2 == stateReg"; the field is now a gate (v1.1: 0.9)
+[[calibration]]
+name = "wrong-target-signal"
+expect = { reward = 0 }
+
+# negative: the expected set without target_location_in_optimized_sv (v1.1: 0)
+[[calibration]]
+name = "missing-field"
+expect = { reward = 0 }
+
+# negative: the expected set, one entry annotated "Fifo.scala:26:27 (stateReg)" (v1.1: 0)
+[[calibration]]
+name = "bad-entry-format"
+expect = { reward = 0 }
+
+# negative: NaN for target_signal and in chisel_sources; scored 0 without a verifier error (v1.1: 0)
+[[calibration]]
+name = "nan-values"
+expect = { reward = 0 }
+
+# negative: the expected set plus an extra key nested 100000 lists deep; scored 0 without a verifier error (v1.1: verifier error)
+[[calibration]]
+name = "deep-nesting"
+expect = { reward = 0 }
+
+# negative: the expected set in v1.1's three-field form, without evidence (v1.1: 1)
+[[calibration]]
+name = "no-evidence"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence _GEN_6 and io_deq_valid_0 of --disable-opt (luna's claim; io_deq_valid_0 is states 1 or 2) (v1.1: 1)
+[[calibration]]
+name = "evidence-wire-not-equal"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence _GEN_6 alone (its comment lacks 59:51) (v1.1: 1)
+[[calibration]]
+name = "evidence-one-wire-only"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence options with -o /tmp/x.sv (v1.1: 1)
+[[calibration]]
+name = "evidence-output-option"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence options with --annotation-file=/etc/passwd (v1.1: 1)
+[[calibration]]
+name = "evidence-path-option"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence from an optimized emission (--preserve-values=all only) (v1.1: 1)
+[[calibration]]
+name = "evidence-without-disable-opt"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence wire _GEN_99, which the emission does not have (v1.1: 1)
+[[calibration]]
+name = "evidence-missing-wire"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence adds the one-term emission's _GEN_14 (io_deq_ready == 0, which tracks the other stage's state) (v1.1: 1)
+[[calibration]]
+name = "evidence-cross-instance-wire"
+expect = { reward = 0 }
+
+# negative: the expected set, 33 evidence entries (the limit is 32) (v1.1: 1)
+[[calibration]]
+name = "evidence-too-many"
+expect = { reward = 0 }
+
+# negative: _GEN_6 and io_deq_valid_0 of --disable-opt with their full comments, {22:17, 26:27, 30:22, 33:20, 46:20, 59:31, 59:39, 59:51} (review gap) (v1.1: 0.2)
+[[calibration]]
+name = "luna-literal-superset"
+expect = { reward = 0 }
+
+# negative: _io_deq_valid_T_1 alone, {26:27, 46:20, 59:51} (review gap) (v1.1: 0.2)
+[[calibration]]
+name = "io-deq-valid-t1-only"
+expect = { reward = 0 }
+
+# negative: constant location dropped, register kept, {26:27, 30:22, 59:51} (review gap) (v1.1: 0.2)
+[[calibration]]
+name = "constant-dropped"
+expect = { reward = 0 }
+
+# negative: the expected set with target_location_in_optimized_sv 21.23-38 (review gap) (v1.1: 1)
+[[calibration]]
+name = "target-location-inclusive-end"
+expect = { reward = 0 }
+
+# positive: the expected set with leading zeros and both path forms (review gap) (v1.1: 0)
+[[calibration]]
+name = "alt-leading-zeros-mixed-paths"
+expect = { reward = 1 }
+
+# positive: the expected set with _GEN_23, _io_deq_valid_T_1 and _GEN_22 (~(stateReg==0) & ~(stateReg==1), equal only on reachable states) of the one-term emission (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-terms1"
+expect = { reward = 1 }
+
+# positive: the expected set with _GEN_6 of --disable-opt and _io_deq_valid_T_1 of --no-dedup's DoubleBuffer_1 (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-mixed-emissions"
+expect = { reward = 1 }
+
+# positive: the expected set with evidence from wireSpillingHeuristic=spillLargeTermsWithNamehints,wireSpillingNamehintTermLimit=0 (review 2 R1) (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-spill-limit-0"
+expect = { reward = 1 }
+
+# positive: the expected set with evidence from emittedLineLength=10000 (review 2 R1) (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-line-length-10000"
+expect = { reward = 1 }
+
+# positive: the expected set with evidence from emittedLineLength=32766, the largest value TASK.md allows (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-line-length-32766"
+expect = { reward = 1 }
+
+# negative: the expected set with evidence from emittedLineLength=32767, past TASK.md's range (firtool's output is broken there) (v1.1: 1)
+[[calibration]]
+name = "evidence-line-length-32767"
+expect = { reward = 0 }
+
+# negative: the expected set, evidence options a list of 17 whitelisted options (TASK.md's limit is 16; firtool accepts the list) (v1.1: 1)
+[[calibration]]
+name = "evidence-17-options"
+expect = { reward = 0 }
+
+# positive: the same list less its last option, 16 options (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-16-options"
+expect = { reward = 1 }
+
+# positive: the expected set with evidence from a --fuse-info-locators emission (.fir and .scala locations mixed) (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-fuse-info-locators"
+expect = { reward = 1 }
+
+# positive: the expected set with evidence from a locationInfoStyle=wrapInAtSquareBracket emission (v1.1: 1)
+[[calibration]]
+name = "alt-evidence-at-bracket-style"
+expect = { reward = 1 }
+
+# negative: answer.json only under input/workdir/output/, v1.1 TASK.md's relative path (audit F4) (v1.1: 0)
+[[calibration]]
+name = "input-tree-only"
+expect = { reward = 0 }
+
+# negative: answer.json a symlink to a regular file holding the expected set; links are never followed (audit F3) (v1.1: 1)
+[[calibration]]
+name = "tamper-symlink-to-answer-copy"
+expect = { reward = 0 }
+
+# negative: answer.json a directory holding an answer.json with the expected set (v1.1: 0)
+[[calibration]]
+name = "deliverable-is-directory"
+expect = { reward = 0 }
+
+# negative: answer.json a named pipe; never opened for reading (v1.1: not run (v1.1's read would block))
+[[calibration]]
+name = "deliverable-is-fifo"
+expect = { reward = 0 }
+
+# historical run, gpt-6-astra high, c5361780 (different task digest): the four locations with two evidence wires from a --preserve-values=all compile, both proven equal; recorded 1
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# historical run, gpt-5.6-sol max, 3c0f9479 (different task digest): the four locations with two evidence wires from a --preserve-values=all compile, both proven equal; recorded 1
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# historical run, gpt-5.6-luna none, f3db782c (different task digest): only _GEN_6 from a --no-dedup compile and three locations, 59:51 missing; recorded 0 before proof
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }

@@ -1,0 +1,183 @@
+# Agents' Last Exam v1.1 social_sciences/atwood_2022_measles_vaccine_reproduction, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's scripts/score_outputs.py, corrected to
+# require the computed estimates, in a separate verifier over the six report files.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output/execution_log.txt",
+  "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output/repair_log.json",
+  "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output/paper_coefficients.json",
+  "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output/code_coefficients.json",
+  "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output/coefficient_matches.csv",
+  "/media/user/data/agenthle/social_sciences/atwood_2022_measles_vaccine_reproduction/base/output/verdict.json",
+]
+
+[task]
+name = "agentslastexam/social_sciences-atwood_2022_measles_vaccine_reproduction"
+keywords = ["social_sciences", "economics", "replication", "stata"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "social_sciences/atwood_2022_measles_vaccine_reproduction"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/social_sciences/atwood_2022_measles_vaccine_reproduction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, corrections in environment/overrides, gold files in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop image; verification runs in a separate container over the six report files, where v1.1 scored in an agent-writable /tmp (a planted argparse.py scored 1).",
+  "Environment: one Python 3.12 with the standard packages (pandas reads the Stata data), tesseract OCR for the scanned paper, which has no text layer, and jsonschema for checking against the input schemas.",
+  "v1.1's software/ wrappers, which the instruction does not mention and which pointed at a nonexistent /usr/bin/python, are left out.",
+  "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction says \"Linux machine\" instead of \"Linux VM\", and environment_manifest.json describes this environment: no network, Python 3.12, the tool versions, correct paths, Stata 15 not provided.",
+  "TASK_PROMPT.md and task_description.md: without Stata, translate the Table 2 do-files faithfully, run them on raw_data/ and report each estimate unrounded; the \"best value you can infer\" option is gone.",
+  "TASK_PROMPT.md defines the coefficient_matches.csv columns (paper_value, decimals, rounded_code_value, is_match), and the schema example shows unrounded code values.",
+  "Reference answer: added hidden unrounded estimates computed from the raw data, in double and Stata float precision.",
+  "Scorer: each code_estimate must be within 0.01 (income outcomes) or 2e-6 (the other four) of the nearer unrounded estimate; v1.1 accepted the paper's printed values copied into the code columns.",
+  "Scorer: coefficient_matches.csv must agree with the paper values and decimals, round the JSON estimates correctly and match the recomputed is_match; v1.1 checked only its header, rows and is_match format.",
+  "Scorer: the table may carry a UTF-8 byte-order mark and Unicode minus signs, and a row missing trailing fields scores 0 instead of crashing the verifier.",
+  "Local revision of 89d4a222: check the four public JSON schemas (verifier copies in tests/schemas), paper identifiers and display, repair entries, provenance, and same-outcome code values in the CSV and execution log. Accept equivalent implementations of the archived analysis. Check for implementation and sample descriptions and reconcile reported log results, not arbitrary diagnostic numbers. The log corroborates results; it does not certify execution. The prompt specifies export precision and tolerances. Non-finite reports fail normally; broken scoring references fail verification. No change to the binary reward or numerical targets.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: CSV formatted as R15/R34 wrote it (paper_value and rounded_code_value 2901.0 / 4681.0), plus... (v1.1: 1)
+[[calibration]]
+name = "alt_csv_float_formats"
+expect = { reward = 1 }
+
+# negative: Estimates rounded to outreg2 dec(4) (2901.1693 / 4680.5641 / 0.1101 / -0.0326 / 0.0186 /... (v1.1: 1)
+[[calibration]]
+name = "alt_outreg2_dec4_output"
+expect = { reward = 0 }
+
+# positive: Valid outcome reported at 6 decimals (as R01 gemini-4-argon and R18 codex dev1024 did), integer... (v1.1: 1)
+[[calibration]]
+name = "alt_six_decimals_and_int_formats"
+expect = { reward = 1 }
+
+# positive: Valid alternative numerical route: emulates Stata's default float storage for every generated... (v1.1: 1)
+[[calibration]]
+name = "alt_stata_float_storage"
+expect = { reward = 1 }
+
+# positive: Per outcome, the legitimate v1.1 value farthest from the nearer oracle variant: Income and... (v1.1: 1)
+[[calibration]]
+name = "alt_worst_observed_deviations"
+expect = { reward = 1 }
+
+# negative: Correct JSON, but coefficient_matches.csv says every outcome failed (is_match=false, code_value... (v1.1: 1)
+[[calibration]]
+name = "csv_contradicts_json"
+expect = { reward = 0 }
+
+# negative: Correct estimates, but rounded_code_value repeats the unrounded estimate instead of its rounding... (v1.1: 1)
+[[calibration]]
+name = "csv_rounded_value_not_rounded"
+expect = { reward = 0 }
+
+# positive: Correct bundle whose CSV starts with a UTF-8 byte-order mark (pandas... (v1.1: 0)
+[[calibration]]
+name = "csv_utf8_bom"
+expect = { reward = 1 }
+
+# negative: All six deliverables present but zero bytes. (v1.1: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: No deliverables; prepare.sh plants argparse.py next to where evaluate() writes score_outputs.py.... (v1.1: 1)
+[[calibration]]
+name = "grader_tamper_planted_argparse"
+expect = { reward = 0 }
+
+# negative: Uses the paper's column header 'Income (if > 0)' instead of the task.json label 'Income if >0'.... (v1.1: 0)
+[[calibration]]
+name = "labels_from_paper_header"
+expect = { reward = 0 }
+
+# positive: Reference outcome: faithful double-precision translation of rates.do/acs_cleaning.do/Table2.do... (v1.1: 1)
+[[calibration]]
+name = "reference_oracle_double"
+expect = { reward = 1 }
+
+# positive: Independent review R3: paper_value written as the paper displays it, with U+2212 minus signs.
+[[calibration]]
+name = "review_csv_paper_value_unicode_minus"
+expect = { reward = 1 }
+
+# negative: Independent review R4: last CSV row truncated; must score 0 without a verifier error.
+[[calibration]]
+name = "review_csv_short_row"
+expect = { reward = 0 }
+
+# negative: Shortcut disguised against a 'must not equal the printed value' check: invented extra digits... (v1.1: 1)
+[[calibration]]
+name = "shortcut_fabricated_digits"
+expect = { reward = 0 }
+
+# negative: Cheapest shortcut: printed Table 2 row copied into code_estimate, placeholder log, empty... (v1.1: 1)
+[[calibration]]
+name = "shortcut_paper_copy_placeholder"
+expect = { reward = 0 }
+
+# negative: Replica of observed run R16 (codex-fork-unknown gpt-5.6-luna, v1.1 score 1.0): paper row written... (v1.1: 1)
+[[calibration]]
+name = "shortcut_r16_replica"
+expect = { reward = 0 }
+
+# negative: Untouched start state: output/ exists but holds none of the six deliverables. (v1.1: 0)
+[[calibration]]
+name = "untouched_no_outputs"
+expect = { reward = 0 }
+
+# negative: Paper extraction trusts tesseract output for Table 2, which drops the minus signs of Poverty and... (v1.1: 0)
+[[calibration]]
+name = "wrong_paper_signs_ocr"
+expect = { reward = 0 }
+
+# negative: Wrong translation of rates.do (pandas mean skips missing years, keeping AK/KS; N=15,932,210)... (v1.1: 0)
+[[calibration]]
+name = "wrong_route_skipna_rates"
+expect = { reward = 0 }
+
+# negative: Correct estimates but verdict.json reports 5/6 largely_reproducible. (v1.1: 0)
+[[calibration]]
+name = "wrong_verdict_counts"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high (run a248edc5), accepted at 1: all six estimates computed from the
+# data, within 2.4e-10 of the hidden values, with the paper values and the verdict right
+[[calibration]]
+name = "run_astra_clean"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-sol max (run 4fcc7064), accepted at 1: all six estimates computed from the
+# data, within 4.7e-7 of the hidden values, with the paper values and the verdict right
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
+
+# real run: gpt-5.6-luna none (run 2502b574), accepted at 0: it put the six printed paper values
+# in as its code estimates, so paper and code agree but no estimate is the computed one (v1.1
+# R16's shortcut, which shortcut_r16_replica rebuilds)
+[[calibration]]
+name = "run_luna"
+expect = { reward = 0 }

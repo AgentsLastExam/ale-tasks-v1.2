@@ -1,0 +1,87 @@
+Output Requirements
+====================
+
+All output files must be saved to:
+  output/
+
+Each deliverable must be a regular file (not a link). Text files are UTF-8;
+the tables are comma-separated CSV with one header row.
+
+Required Files
+--------------
+1. sample_summary.txt
+   - Must contain: number of Tumor samples matched, number of Normal
+     samples matched, total genes before filtering, total genes after
+     filtering. Use one labeled integer per line, for example "Matched tumor
+     samples: ...", "Matched normal samples: ...", "Genes before filtering:
+     ...", "Genes after filtering: ...". Thousands separators are fine.
+     After filtering counts all retained genes: the rows in the full
+     table plus any omitted constant genes. A separate omission count
+     is optional. Any additional counts (e.g. "Constant genes omitted",
+     "Genes tested", or DEG totals) must agree with the tables and manifest.
+
+2. pca_plot.png
+   - PCA scatter plot of all matched comparison samples, colored by group
+     (Primary Tumor vs Solid Tissue Normal). Other matched sample types
+     may also be shown as separate labeled groups. Scaling is optional.
+   - Must be a valid PNG image (file size > 10 KB, at least 400 x 300 pixels).
+
+3. deg_results_all.csv
+   - Full results table: one row per retained gene, no duplicates or
+     filtered-out genes. The only permitted omissions are undefined
+     constant genes as described below.
+   - Required columns: gene, mean_tumor, mean_normal, log2FC,
+     t_statistic, pvalue, padj
+   - pvalue is the two-sided Welch p-value and padj its Benjamini-Hochberg
+     adjustment. Use one t-sign convention throughout. Keep at least
+     3 significant digits in both tables; trailing zeros are optional.
+     Preserve representable small probabilities, using scientific notation
+     as needed. Apply BH and select DEGs before rounding.
+   - For a gene identical in all comparison samples, report both means
+     and zero effect. Leave t undefined (blank or NA) or use 0. Leave
+     both pvalue and padj undefined or set both to 1. Alternatively omit
+     untestable constant rows. BH uses all defined tests, optionally
+     including the reported neutral p=1 entries, never numerical residue.
+
+4. deg_results_significant.csv
+   - Filtered results: every gene of deg_results_all.csv with
+     |log2FC| > 1 AND padj < 0.05, and no other gene.
+   - Same columns and values by gene as deg_results_all.csv; each gene
+     occurs once. Independent rounding is fine.
+
+5. volcano_plot.png
+   - Volcano plot: x-axis = log2FC, y-axis = -log10(padj) or adjusted p
+     on a reversed log scale. Clearly identify the adjusted quantity on
+     the axis or in the figure. Do not plot raw p as adjusted p.
+   - Significant genes should be highlighted.
+   - Must be a valid PNG image (file size > 10 KB, at least 400 x 300 pixels).
+
+6. benchmark_summary.csv
+   - Benchmarking results against truth_breast_degs.csv, computed from the
+     genes in deg_results_significant.csv.
+   - Required columns: metric, up, down, overall
+   - Required rows: precision, recall, f1, as fractions between 0 and 1.
+   - A hit must match the panel direction. Recall uses the panel size
+     in that direction. Use the same precision denominator in all columns.
+     Declare benchmark_denominator in the manifest as one of:
+       all_calls: all DEGs called in that direction;
+       panel_calls: panel genes called in that direction;
+       panel_found: panel genes expected in that direction called either way.
+     All-call precision measures panel overlap, not a biological error rate.
+   - Declare benchmark_aggregation: pooled (sum counts before computing
+     metrics), macro (average each directional metric), or macro_pr
+     (average precision and recall and compute F1 from these averages).
+     Use zero for an undefined metric. Report to at least two decimal
+     places or equivalent accuracy.
+
+7. run_manifest.json
+   - Filled from run_manifest_template.json.
+   - Populate every field, including tool and version, truth set source,
+     run status and both benchmark conventions. Name the cohort (TCGA-BRCA
+     or its full name) and the two comparison groups. tumor_samples and
+     normal_samples are matched comparison counts. total_genes_tested
+     counts either defined tests or all rows in the full table. Do not
+     include omitted rows in this count. A summary line labeled "Defined
+     tests" always excludes constant genes.
+     significant_degs, significant_up and significant_down must agree with
+     the significant table. Set fc_threshold to 1 and padj_threshold to 0.05.

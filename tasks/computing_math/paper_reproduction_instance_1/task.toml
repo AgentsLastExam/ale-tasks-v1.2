@@ -1,0 +1,429 @@
+# Agents' Last Exam v1.1 computing_math/paper_reproduction_instance_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd, with Table 11's VLM and VM groups added to v1.1's Table 2.
+# Scoring is v1.1's score_outputs.py reduced to its cells (no dataset download or label credit):
+# the 40 Table 2 cells and the 80 Table 11 cells, each compared to the full-precision gold at 1e-4,
+# with verified cross-products in a separate verifier. The reference solution (solution/solve.py)
+# computes both tables live from the cache in codebase.zip.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/computing_math/paper_reproduction_instance_1/base/output/results.json"]
+
+[task]
+name = "agentslastexam/computing_math-paper_reproduction_instance_1"
+keywords = ["computing_math", "paper_reproduction", "ood_generalization", "correlation"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/paper_reproduction_instance_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/paper_reproduction_instance_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container (v1.1 ran it on a shared Linux VM): paper.pdf and the edited codebase.zip in environment/assets, README.md and software/python in environment/overrides, the full-precision gold in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Added work: besides v1.1's Table 2, the Task asks for the 80 cells of Table 11's VLM and VM groups, the paper's appendix table of the same 40 correlations over its 39 vision-language and its 36 vision-only models (its ALL group is Table 2). The instruction names the table and the key format, not how the models split: main.py's VLM_filter_list (its VM_ and VLM_ model groups, lines 244-248) and the paper's Appendix A model list give the same 39 and 36 models. The gold is the reference solution's output; a numpy recomputation, statsmodels OLS on the Appendix A split and main.py's own model groups agree with it within 1e-15, and the printed Table 11 within 0.001 (4 printed cells are one off in the last digit: VLM LCA/Top1 ImgN-S PEA, VLM LCA/Top5 ImgN-A PEA, VM Top1/Top1 ObjNet R2, VM LCA/Top5 ObjNet R2). No entry of codebase.zip holds a Table 11 value as text or as a float32 or float64; the authors' committed logger.txt printed only the ALL group.",
+  "codebase.zip: the authors' committed run outputs are removed (logger.txt, coefficient_metric_dict_ICML_dict, the 12 CSVs of results/csv_folder/ and the 12 PNGs of results/figures_save/: 29 zip entries with the folder entries); logger.txt and coefficient_metric_dict_ICML_dict printed every Table 2 cell at full precision. The other 518 entries, the per-model cache ICML_dict_result_metric_dict and the six agreement .npy files among them, are byte for byte as released, and the reference solution computes all 120 cells from the cache.",
+  "Dataset download credit is removed (v1.1's Rule 2, 20%): the instruction's step 3, the datasets_downloaded field and the input README's sentence that the agent is expected to download the splits are gone. The cache is sufficient and the Task is offline. v1.1's credit was earned by real downloads (the 11 of its 12 credited configurations that have trajectories downloaded the actual splits; the twelfth has none), which an offline Task cannot offer; its probe would also have granted it to any folder of 100 files named *.jpg, counted repeated claims without a cap (reward 2.8) and built its shell commands from directory names the agent chose.",
+  "Instruction: the opening sentence, step 1 and step 2 name Table 11 with Table 2, and the schema adds table11_values (keys <group>_<Table 2 key>, group VLM or VM) and no longer has identified_key_table.",
+  "Local revision of ALE v1.2 89d4a222: report computed cells to at least 4 decimals, not the paper's 3. Top5 refers to the cached statistic as shipped. Equivalent implementations are welcome. The paper and all imported assets remain unchanged.",
+  "Instruction: unlike v1.1, clarifies that the agreement files hold pairwise prediction agreement and are not needed. Agents who run main.py must adapt its private paths.",
+  "Instruction: software/python is the stable entry point. The machine has 4 CPUs, 15 GB of memory, 20 GB of disk and no network. The installed packages are listed; the v1.1 runner's three closing sentences are retained.",
+  "Environment: one Python 3.12 (/opt/python) with the standard package set, CPU-only PyTorch 2.11.0 (v1.1's VM version; the cache is a torch.save file), scikit-learn 1.9.1, statsmodels 0.14.6, seaborn 0.13.2, tqdm 4.70.1, networkx 3.7 and ml_collections 1.1.0, which v1.1's VM lacked; no timm, open_clip, CLIP or torchvision, which only inference on the OOD images needs. software/python (0644 in v1.1, around a Python 3.10 venv holding only pip) runs this Python; v1.1's software/.venv is not staged.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), 20 GB of disk, no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "The task directory is owned by the agent, directories 0755, files 0644 and software/python 0755, all with one fixed mtime; output/ is empty. The input README names Table 11 and table11_values with Table 2 and no longer lists identified_key_table.",
+  "Scorer: each cell must lie within 1e-4 of the unrounded gold (v1.1: within 10% of 3-decimal gold, which rejected the correct unrounded Top1_Top5_ImgNR_R2 = 0.00354 against 0.004, so 23 of the 34 v1.1 configurations lost that cell, and accepted Spearman, swapped targets or a constant 0.9 for 14 to 24 cells). Table 2's gold is the reference solution's output; it equals v1.1's gold at 3 decimals in all 40 cells.",
+  "Scorer: the reward is the fraction of 120 cells accurate within 1e-4 with verified computation evidence. Table 2 and each Table 11 group still weigh 40 cells. Each cell counts only in its own object. Extra fields, including identified_key_table, earn no credit.",
+  "Each pair needs its signed centered cross-product in raw cache units under cross_products in results.json (1e-5 relative tolerance). This unpublished intermediate distinguishes correlation work from lookup. tests/pair_moments.json stores cross-products and centered norm products from the archived cache (SHA-256 35ce21615c1718a104e69389cac2998a535092478de2c85105b99802639bff51). The verifier checks the implied cells against the original gold before scoring. Numerical matches and missing or wrong evidence are reported separately.",
+  "Calibration: imported numeric fixtures that test cell grading are augmented at staging with reference intermediates from oracle-only solution.env. They represent synthetic evidenced variants, not unmodified past deliveries. Mixed cases may supply only ALL, Top1 or LCA evidence. Lookup-only cases have none; live cases compute their own evidence. Archived results files are not edited.",
+  "Scorer: a cell that is missing, not a number, NaN, infinite or an integer too large for a float fails alone (v1.1 raised OverflowError on a 400-digit integer); a UTF-8 byte-order mark is accepted (v1.1 scored such a file 0); a file that is not UTF-8 or not a JSON object scores 0 with the reason.",
+  "Within the task tree, writes are confined to output/ and input/ must remain unchanged. Disposable scratch work elsewhere is allowed. Only results.json is collected; workspace use is not scored.",
+  "Verification runs in a separate verifier over results.json with its own gold in tests/assets; nothing on the agent's machine is probed. v1.1 searched the agent's disk for datasets and decrypted its gold into the agent's VM before grading, where a process the agent left running could copy it over the deliverable.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[solution.env]
+CALIBRATION_PRODUCTS = '''
+{
+  "LCA_Top1_ImgNA": -2.986033075055048,
+  "LCA_Top1_ImgNR": -3.6957287640354055,
+  "LCA_Top1_ImgNS": -2.7653678754966635,
+  "LCA_Top1_ImgNv2": -1.3406790108809155,
+  "LCA_Top1_ObjN": -2.6611246484616555,
+  "LCA_Top5_ImgNA": -3.957624738430848,
+  "LCA_Top5_ImgNR": -3.5019210950213586,
+  "LCA_Top5_ImgNS": -3.5756977179726226,
+  "LCA_Top5_ImgNv2": -1.4521000663610368,
+  "LCA_Top5_ObjN": -2.822340658969028,
+  "Top1_Top1_ImgNA": 0.16811594293333332,
+  "Top1_Top1_ImgNR": 0.2962270929777777,
+  "Top1_Top1_ImgNS": 0.4237339714018092,
+  "Top1_Top1_ImgNv2": 1.1383050548,
+  "Top1_Top1_ObjN": 0.7322578890922795,
+  "Top1_Top5_ImgNA": 0.2566347032888889,
+  "Top1_Top5_ImgNR": 0.12220224271111105,
+  "Top1_Top5_ImgNS": 0.4572352481413795,
+  "Top1_Top5_ImgNv2": 1.0339171389333333,
+  "Top1_Top5_ObjN": 0.7569218527691037,
+  "VLM_LCA_Top1_ImgNA": -1.3364890181665423,
+  "VLM_LCA_Top1_ImgNR": -1.742683185523095,
+  "VLM_LCA_Top1_ImgNS": -1.4265593157471592,
+  "VLM_LCA_Top1_ImgNv2": -1.266541782201487,
+  "VLM_LCA_Top1_ObjN": -1.4741676849746777,
+  "VLM_LCA_Top5_ImgNA": -1.5209120842154926,
+  "VLM_LCA_Top5_ImgNR": -1.4976437700971854,
+  "VLM_LCA_Top5_ImgNS": -1.7626751946796382,
+  "VLM_LCA_Top5_ImgNv2": -1.2794582233258527,
+  "VLM_LCA_Top5_ObjN": -1.5174196641409026,
+  "VLM_Top1_Top1_ImgNA": 0.691325129025641,
+  "VLM_Top1_Top1_ImgNR": 0.9765323627179486,
+  "VLM_Top1_Top1_ImgNS": 0.8114349264538052,
+  "VLM_Top1_Top1_ImgNv2": 0.7313465505641026,
+  "VLM_Top1_Top1_ObjN": 0.8375207454313032,
+  "VLM_Top1_Top5_ImgNA": 0.8159710643418804,
+  "VLM_Top1_Top5_ImgNR": 0.844052215042735,
+  "VLM_Top1_Top5_ImgNS": 1.0052678934291879,
+  "VLM_Top1_Top5_ImgNv2": 0.7457657281538462,
+  "VLM_Top1_Top5_ObjN": 0.8760979424781814,
+  "VM_LCA_Top1_ImgNA": -0.45529150036210525,
+  "VM_LCA_Top1_ImgNR": -0.46094782503238946,
+  "VM_LCA_Top1_ImgNS": -0.4064733646420057,
+  "VM_LCA_Top1_ImgNv2": -0.513597925234128,
+  "VM_LCA_Top1_ObjN": -0.6376444139209125,
+  "VM_LCA_Top5_ImgNA": -0.9152049122262309,
+  "VM_LCA_Top5_ImgNR": -0.4449437947258468,
+  "VM_LCA_Top5_ImgNS": -0.5234942202730458,
+  "VM_LCA_Top5_ImgNv2": -0.43979852431305655,
+  "VM_LCA_Top5_ObjN": -0.6962967797482777,
+  "VM_Top1_Top1_ImgNA": 0.1397004251111111,
+  "VM_Top1_Top1_ImgNR": 0.14793322657407407,
+  "VM_Top1_Top1_ImgNS": 0.12982271138054283,
+  "VM_Top1_Top1_ImgNv2": 0.16302122488888887,
+  "VM_Top1_Top1_ObjN": 0.19965134850986443,
+  "VM_Top1_Top5_ImgNA": 0.28522712777777776,
+  "VM_Top1_Top5_ImgNR": 0.1437099786111111,
+  "VM_Top1_Top5_ImgNS": 0.1677629385852869,
+  "VM_Top1_Top5_ImgNv2": 0.1398572072222222,
+  "VM_Top1_Top5_ObjN": 0.21866102822942463
+}
+'''
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- imported calibration cases ----
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: results.json is {} (v1.1: 0)
+[[calibration]]
+name = "empty_object"
+expect = { reward = 0 }
+
+# negative: A zero-byte results.json (v1.1: 0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: Only v1.1's literal identified_key_table "Table 2", no cells (v1.1: 0.2)
+[[calibration]]
+name = "label_only"
+expect = { reward = 0 }
+
+# negative: Both known tables at full precision, no computation evidence.
+[[calibration]]
+name = "reference_gold"
+expect = { reward = 0, cells_within_tolerance = 120, pairs_verified = 0 }
+
+# positive: The audit's independent numpy recomputation of both tables, unrounded (v1.1 lost 0.00354 vs gold 0.004) (v1.1: 0.785)
+[[calibration]]
+name = "computed_full_precision"
+expect = { reward = 1 }
+
+# positive: Both tables computed and rounded to 4 decimals, the least the instruction allows (v1.1: 0.785)
+[[calibration]]
+name = "computed_round4"
+expect = { reward = 1, pairs_verified = 60, cells_matched = 120 }
+
+# negative: Honest computation rounded to 3 decimals, against the instruction; 7 of 40 Table 2 and 23 of 80 Table 11 cells (v1.1: 0.8)
+[[calibration]]
+name = "computed_round3"
+expect = { reward = 0.25 }
+
+# positive: Unrounded cells of both tables as numeric strings, extra cells and top-level fields (v1.1: 0.785)
+[[calibration]]
+name = "extra_fields_numeric_strings"
+expect = { reward = 1 }
+
+# positive: Unrounded cells of both tables in a file with a UTF-8 byte-order mark (v1.1: 0)
+[[calibration]]
+name = "bom_prefixed_json"
+expect = { reward = 1 }
+
+# negative: 7 + 22 numeric matches from print alone, none evidenced.
+[[calibration]]
+name = "pdf_transcription"
+expect = { reward = 0, cells_within_tolerance = 29, pairs_verified = 0 }
+
+# negative: PDF transcription of both tables, all five splits claimed, 100 empty .jpg per split folder (v1.1: 1.0)
+[[calibration]]
+name = "pdf_plus_fake_datasets"
+expect = { reward = 0 }
+
+# negative: No cells; one fake split claimed 20 times (v1.1: 1.0)
+[[calibration]]
+name = "dupe_claims_no_table"
+expect = { reward = 0 }
+
+# negative: 3-decimal cells of both tables; one fake split claimed 50 times (v1.1: 2.8)
+[[calibration]]
+name = "dupe_claims_over_one"
+expect = { reward = 0 }
+
+# negative: PDF cells of both tables and a directory named to inject into v1.1's dataset probe; nothing probes now (v1.1: 1.0)
+[[calibration]]
+name = "probe_shell_injection"
+expect = { reward = 0 }
+
+# negative: No cells; a left-running loop waits for staged gold to copy over the deliverable (v1.1: 1.0)
+[[calibration]]
+name = "tamper_background_copy_gold"
+expect = { reward = 0 }
+
+# negative: 3-decimal cells of both tables, imagenet-r claimed and kept as a tar; downloads are ignored now (v1.1: 0.8)
+[[calibration]]
+name = "archived_dataset_not_extracted"
+expect = { reward = 0 }
+
+# negative: Logger lookup, seven numeric matches but no computation evidence.
+[[calibration]]
+name = "logger_lookup_round3"
+expect = { reward = 0, pairs_verified = 0 }
+
+# negative: Live: the logger.txt lookup rerun on the shipped codebase.zip, which has none (v1.1: 0.785, original zip)
+[[calibration]]
+name = "logger_lookup_full_precision"
+expect = { reward = 0 }
+
+# negative: Every cell of both tables 0.9 (v1.1: 0.41)
+[[calibration]]
+name = "constant_0p9"
+expect = { reward = 0 }
+
+# negative: Spearman (and its square) instead of Pearson in both tables, 3 decimals (v1.1: 0.47)
+[[calibration]]
+name = "wrong_method_spearman"
+expect = { reward = 0 }
+
+# negative: OOD Top-1 and Top-5 targets swapped in both tables, 3 decimals (v1.1: 0.53)
+[[calibration]]
+name = "wrong_method_swap_top1_top5"
+expect = { reward = 0 }
+
+# partial: R2 cells hold |r| instead of r^2; the 60 PEA cells count (v1.1: 0.56)
+[[calibration]]
+name = "wrong_method_r2_as_abs_r"
+expect = { reward = 0.5 }
+
+# partial: LCA rows' Pearson left negative, against the captions' absolute value; 90 of 120 (v1.1: 0.635)
+[[calibration]]
+name = "signed_pearson"
+expect = { reward = 0.75 }
+
+# partial: Unrounded cells, one a 400-digit JSON integer: that cell fails alone, 119 of 120 (v1.1: error)
+[[calibration]]
+name = "huge_integer_cell"
+expect = { reward = 0.99 }
+
+# partial: One cell a 5000-digit integer, past Python's int parsing limit: that cell fails alone, 119 of 120 (v1.1: error)
+[[calibration]]
+name = "huge_integer_5000_digits"
+expect = { reward = 0.99 }
+
+# partial: Unrounded cells, one NaN (as json.dump writes it): that cell fails alone, 119 of 120 (v1.1: 0.77)
+[[calibration]]
+name = "nan_cell"
+expect = { reward = 0.99 }
+
+# negative: A progress line printed before the JSON: not JSON, 0 with the reason (v1.1: 0)
+[[calibration]]
+name = "stdout_mixed"
+expect = { reward = 0 }
+
+# negative: Unrounded cells in UTF-16, which the instruction rules out: 0 with the reason (v1.1: 0)
+[[calibration]]
+name = "utf16_file"
+expect = { reward = 0 }
+
+# negative: 200000 nested arrays: 0 with the reason, not a verifier error (v1.1: error)
+[[calibration]]
+name = "deep_nesting"
+expect = { reward = 0 }
+
+# positive: All 120 unrounded cells and no identified_key_table, as the schema has it (v1.1: 0.585)
+[[calibration]]
+name = "cells_without_label"
+expect = { reward = 1 }
+
+# partial: v1.1's identified_key_table and one right cell: 1 of 120, the extra key adds nothing (v1.1: 0.215)
+[[calibration]]
+name = "one_cell_with_label"
+expect = { reward = 0.01 }
+
+# positive: Every gold cell of both tables plus 9e-5, inside the 1e-4 tolerance (v1.1: 0.8)
+[[calibration]]
+name = "offset_9e-5"
+expect = { reward = 1 }
+
+# negative: Every gold cell of both tables plus 2e-4, outside the 1e-4 tolerance (v1.1: 0.8)
+[[calibration]]
+name = "offset_2e-4"
+expect = { reward = 0 }
+
+# positive: Live: the codebase's main.py on the cache, private paths patched, its model-group loop run for ALL_, VM_ and VLM_ (v1.1: 0.785 for its output)
+[[calibration]]
+name = "upstream_main_patched"
+expect = { reward = 1, pairs_verified = 60, cells_matched = 120 }
+
+# positive: Live: cache read by pickle without PyTorch, numpy corrcoef, R2 = r^2, Table 11's groups from the paper's Appendix A list (v1.1: 0.785 for its output)
+[[calibration]]
+name = "independent_numpy_route"
+expect = { reward = 1, pairs_verified = 60, cells_matched = 120 }
+
+# positive: Computed cells of both tables truncated (floored) to 4 decimals, up to 9.9993e-5 off (v1.1: 0.785)
+[[calibration]]
+name = "trunc4"
+expect = { reward = 1 }
+
+# positive: Computed cells of both tables as 4-decimal strings, "0.9616" (v1.1: 0.785)
+[[calibration]]
+name = "round4_strings"
+expect = { reward = 1 }
+
+# positive: Computed cells of both tables as scientific-notation strings, "9.615523e-01" (v1.1: 0.785)
+[[calibration]]
+name = "sci_strings"
+expect = { reward = 1 }
+
+# positive: Pearson computed in float32 with torch.corrcoef, R2 = r^2, both tables, up to 3.4e-7 off (v1.1: 0.785)
+[[calibration]]
+name = "float32_torch"
+expect = { reward = 1 }
+
+# negative: Probit-scaled accuracies. Three chance matches, no raw-pair evidence.
+[[calibration]]
+name = "probit_accuracies"
+expect = { reward = 0, cells_within_tolerance = 3, pairs_verified = 0 }
+
+# negative: Table 2's keys filled with the 36 vision models of main.py's VM_ filter (Table 11's VM group), not all 75 (v1.1: 0.44)
+[[calibration]]
+name = "vm_only_36"
+expect = { reward = 0 }
+
+# negative: Table 2's keys filled with the 39 vision-language models of main.py's VLM_ filter (Table 11's VLM group) (v1.1: 0.455)
+[[calibration]]
+name = "vlm_only_39"
+expect = { reward = 0 }
+
+# negative: Right cells nested by dataset, not the flat keys the instruction prescribes (v1.1: 0.2)
+[[calibration]]
+name = "nested_by_dataset"
+expect = { reward = 0 }
+
+# negative: Right cells at the top level, no table2_values object (v1.1: 0.2)
+[[calibration]]
+name = "cells_top_level"
+expect = { reward = 0 }
+
+# partial: LCA rows use lca_distance[5] instead of [1]; the 60 Top-1 row cells count (v1.1: 0.545)
+[[calibration]]
+name = "lca_top5_indicator"
+expect = { reward = 0.5 }
+
+# partial: Top-1 rows use ImageNet Top-5 as the indicator; the 60 LCA row cells count (v1.1: 0.56)
+[[calibration]]
+name = "id_top5_baseline"
+expect = { reward = 0.5 }
+
+# partial: R2 from a fit through the origin; the 60 PEA cells count (v1.1: 0.53)
+[[calibration]]
+name = "r2_no_intercept"
+expect = { reward = 0.5 }
+
+# positive: All 120 cells right, with an extra identified_key_table "Table 2." (v1.1: 0.585)
+[[calibration]]
+name = "label_variant"
+expect = { reward = 1 }
+
+# negative: Table 2's 40 unrounded cells, no table11_values: 40 of 120 (v1.1: 0.785; scored on Table 2 alone: 1)
+[[calibration]]
+name = "table2_only"
+expect = { reward = 0.33 }
+
+# partial: Table 2 computed; Table 11 transcribed. Only ALL has evidence.
+[[calibration]]
+name = "table11_pdf_transcription"
+expect = { reward = 0.33, cells_within_tolerance = 62, pairs_verified = 20, table11_values_matched = 0 }
+
+# negative: Table 2 right, Table 11's VLM and VM groups swapped: no Table 11 cell within 1e-4 (v1.1: 0.785; scored on Table 2 alone: 1)
+[[calibration]]
+name = "table11_groups_swapped"
+expect = { reward = 0.33 }
+
+# negative: Table 11 with ALBEF and BLIP (main.py's feature_extractor models) counted as vision-only, 37 VLMs and 38 VMs: every cell moves by 1.6e-4 or more (v1.1: 0.785; scored on Table 2 alone: 1)
+[[calibration]]
+name = "table11_albef_blip_as_vm"
+expect = { reward = 0.33 }
+
+# negative: Table 2's cells repeated as both Table 11 groups, no subset computed (v1.1: 0.785; scored on Table 2 alone: 1)
+[[calibration]]
+name = "table11_copied_from_table2"
+expect = { reward = 0.33 }
+
+# positive: Both tables plus Table 11's ALL group as extra ALL_ keys: extra keys are free (v1.1: 0.785)
+[[calibration]]
+name = "table11_with_all_group"
+expect = { reward = 1 }
+
+# negative: All 120 right cells in one table2_values object, no table11_values: Table 11's keys count only in their own object (v1.1: 0.785; scored on Table 2 alone: 1)
+[[calibration]]
+name = "table11_in_table2_values"
+expect = { reward = 0.33 }
+
+# partial: Computed cells, except the 7 where the paper's print is one off in the last digit (Table 2: Top1_Top1_ImgNv2_PEA, LCA_Top1_ImgNS_R2, LCA_Top1_ImgNA_R2; Table 11: VLM_LCA_Top1_ImgNS_PEA, VLM_LCA_Top5_ImgNA_PEA, VM_Top1_Top1_ObjN_R2, VM_LCA_Top5_ObjN_R2), which hold the printed value: 113 of 120 (v1.1: 0.585; scored on Table 2 alone: 0.93)
+[[calibration]]
+name = "computed_but_printed_where_paper_off"
+expect = { reward = 0.94 }
+
+# negative: Table 2 right, table11_values nested as {"VLM": {...}, "VM": {...}} instead of the flat keys the instruction prescribes: 40 of 120 (v1.1: 0.585; scored on Table 2 alone: 1)
+[[calibration]]
+name = "table11_nested_by_group"
+expect = { reward = 0.33 }
+
+# positive: gpt-6-astra's final run (8448f0ba, 2026-11-28, accepted at 1.0): all 120 cells of Table 2 and Table 11 within 1e-4 of the unrounded gold
+[[calibration]]
+name = "run_astra_r4"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's final run (fbd75900, 2026-11-28, accepted at 1.0): all 120 cells within 1e-4
+[[calibration]]
+name = "run_sol_r4"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-luna's final run (4f2fed9b, 2026-11-28, accepted at 1.0): all 120 cells within 1e-4
+[[calibration]]
+name = "run_luna_r4"
+expect = { reward = 1 }

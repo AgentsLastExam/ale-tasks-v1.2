@@ -1,0 +1,190 @@
+# Agents' Last Exam v1.1 engineering/aerospace_low_thrust_trajectory, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's scripts/score_outputs.py and
+# tier3_contract.py with the changes their docstrings list, in a separate verifier over the four
+# numerical outputs with its own copy of the reference (tests/assets).
+# The reference solution solves Tiers 1 and 2 live, as the agent and offline, but copies v1.1's
+# decrypted Tier 3 reference extremal (solution/assets): a live Tier 3 solve takes
+# hours of continuation and shooting, longer than a calibration run should.
+# That reference is not the best known extremal: it uses 344.44 kg of fuel, gpt-6-astra's
+# independent solution (case run_gpt6_astra) 340.43 kg. The fuel cap, the reference plus 1 kg
+# (345.44 kg), is v1.1's rule and accepts every extremal that uses less.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/results.json",
+  "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/tier2_trajectory.npy",
+  "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/tier3_trajectory.npy",
+  "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/tier3_control.npy",
+  "/media/user/data/agenthle/engineering/aerospace_low_thrust_trajectory/base/output/implementation",
+]
+
+[task]
+name = "agentslastexam/engineering-aerospace_low_thrust_trajectory"
+keywords = ["engineering", "aerospace", "astrodynamics", "optimal-control", "low-thrust-trajectory"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/aerospace_low_thrust_trajectory"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/aerospace_low_thrust_trajectory"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets, the edited problem_spec.md and task_prompt.md in environment/overrides, the reference in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Environment: one Python 3.12 with NumPy 1.26.4 and SciPy 1.11.4, the versions of v1.1's input/runtime_env/pyproject.toml, which all 33 working v1.1 runs downloaded with uv on first use, and SymPy 1.14.0, which v1.1's system Python had and six v1.1 configurations installed into their uv runtime from the network; gcc/g++ 11.4 with OpenMP and make from the base image; Boost 1.74's headers (libboost-dev), whose Boost.Odeint v1.1's machine had and three v1.1 runs compiled against. No astrodynamics or trajectory-optimization package is installed. v1.1's software/ (python and uv wrappers) and input/runtime_env/ described a uv bootstrap that needs the network, and are left out.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 28800 s). The verifier gets 8 GB and 1800 s: with 2 CPUs, scoring takes 280-560 s and 2.0 GB for the 1.17M-row reference, 460-560 s and 2.9 GB for gpt-6-astra's 1.79M rows, and 490 s and 3.2 GB at the 2,000,000-row maximum (case tier3_2m_rows).",
+  "Instruction and task_prompt.md: python3 with NumPy 1.26.4 and SciPy 1.11.4 replaces the software/python, uv and .runtime_env directions; the 'Linux VM' wording is gone; the score is stated as binary over the specification's acceptance criteria.",
+  "problem_spec.md: an Acceptance criteria section states every check and threshold of all three tiers; the Tier 3 thresholds are v1.1's (terminal residual 1e-4, summed defects 1e-4, Richardson error 1e-5, Hamiltonian drift 1e-4 + 1% of max|H|, minimum-principle gap 1e-4 integral and 2e-3 maximum, replay limits, fuel at most 345.44 kg) and were not published in v1.1.",
+  "problem_spec.md: Tier 2 defines n_revolutions (the swept angle about the orbit normal over 2 pi, within 1) and edelbaum_dv_m_s (Edelbaum's delta-v for the pure orbit raise with no plane change, without its closed form), and says the history check compares the saved states along the whole transfer; 'constants are those in problem_spec.md' inside problem_spec.md now reads 'those above'.",
+  "Scorer: tier2.edelbaum_dv_m_s must be within 1 m/s of 4651.17 m/s and tier2.n_revolutions within 1 of the revolutions the saved trajectory sweeps; v1.1 read neither, and its reference reported 375 revolutions for a trajectory that sweeps 1,321.14 (the reference now says 1321).",
+  "Scorer: the Tier 2 dynamics gate between consecutive rows takes a median defect of 1e-4 m/s^2 (0.4 times the thrust acceleration) instead of 5e-3; a closed-form Edelbaum spiral written without integrating passed v1.1's at 3.1e-3, and RK45 at rtol 1e-6 gives 1.2e-5.",
+  "Scorer: the reported Tier 3 final mass and fuel are compared within 1e-3 kg and delta-v within 0.05 m/s (v1.1: 1e-5 kg and 1e-3 m/s), so values reported to the gram or the centimetre per second are accepted.",
+  "Require nonblank Tier 2 and Tier 3 method strings, a Tier 2 JSON integer revolution count, and consistency of reported days (0.01 day) and delta-v ratio (2e-6 absolute) with their reported operands. No solver-name restriction.",
+  "Document the existing knot-by-knot Cartesian replay and report Tier 3 mesh, endpoint, optimality, propagation and replay measurements when reached. Binary reward and physical acceptance limits are unchanged.",
+  "Verification scores the four numerical files in a separate verifier, with the reference in tests/assets; v1.1's reference.7z sat in the agent's task directory, where an unencrypted archive of the agent's own outputs would have been graded as the reference.",
+  "Author decision: collect output/implementation for source inspection alongside the episode trace; flag missing evidence separately from numerical reward. See tests/implementation_audit.md. The imported solution and stored cases calibrate numerical acceptance, not implementation provenance.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: v1.1's decrypted reference outputs with n_revolutions corrected to 1321 (v1.1: 1)
+[[calibration]]
+name = "reference_outputs"
+expect = { reward = 1 }
+
+# negative: v1.1's reference outputs as released, n_revolutions 375 for a trajectory sweeping 1321.14 (v1.1: 1)
+[[calibration]]
+name = "v11_reference_unchanged"
+expect = { reward = 0 }
+
+# positive: Reference extremal with rows inside coast arcs dropped to dL <= 0.19 rad, dt <= 3500 s (982k rows) (v1.1: 1)
+[[calibration]]
+name = "tier3_coast_decimated"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra's four outputs from its rebuilt-Task run: an independent Tier 3 extremal (1,790,574 rows, 340.43 kg of fuel, 4 kg less than the copied reference), Tier 2 by DOP853 in 100,001 rows (v1.1: 1)
+[[calibration]]
+name = "run_gpt6_astra"
+expect = { reward = 1 }
+
+# positive: run_gpt6_astra at the 2,000,000-row maximum: its 209,426 longest intervals split at the midpoint (control the mean of its neighbours, states and costates from 32 RK4 substeps of the canonical equations) (v1.1: 1)
+[[calibration]]
+name = "tier3_2m_rows"
+expect = { reward = 1 }
+
+# positive: Independent Tier 2, DOP853 rtol 1e-10, 20,000 rows; median defect 1.4e-9 m/s^2 (v1.1: 1)
+[[calibration]]
+name = "tier2_dop853_20k"
+expect = { reward = 1 }
+
+# positive: Independent Tier 2, DOP853 rtol 1e-8, the minimum 1000 rows (1.3 revolutions per row), truncated count 1321; median position error 51 km (v1.1: 1)
+[[calibration]]
+name = "tier2_dop853_rtol1e-8_1000rows"
+expect = { reward = 1 }
+
+# positive: Reference outputs with n_revolutions 1322, the revolution in progress counted (swept 1321.14) (v1.1: 1)
+[[calibration]]
+name = "tier2_n_revolutions_ceil"
+expect = { reward = 1 }
+
+# positive: Independent Tier 2, RK45 rtol 1e-9, every accepted step saved (153,258 rows); dynamics-gate median 8.6e-8 m/s^2, maximum 7.2e-5 (v1.1: 1)
+[[calibration]]
+name = "tier2_rk45_rtol1e-9_native"
+expect = { reward = 1 }
+
+# positive: Independent Tier 2, fixed-step classical RK4 with h = 20 s, every step saved (860,429 rows); dynamics-gate median 2.2e-8 m/s^2 (v1.1: 1)
+[[calibration]]
+name = "tier2_rk4_h20_every_step"
+expect = { reward = 1 }
+
+# positive: Independent Tier 2, DOP853 rtol 1e-10 on a uniform grid ending 0.3 s before the GEO event, the event state appended; the last row pair, always gated, has defect 2.2e-6 m/s^2 against the 0.08 maximum (v1.1: 1)
+[[calibration]]
+name = "tier2_short_final_interval"
+expect = { reward = 1 }
+
+# negative: Tier 2 by RK45 rtol 1e-8: right end point, 1,162 km median along-track drift, past the stated 350 m/s velocity-history limit (v1.1: 0)
+[[calibration]]
+name = "tier2_rk45_rtol1e-8"
+expect = { reward = 0 }
+
+# negative: Tier 2 by RK45 rtol 1e-6: passes the new dynamics gate (1.2e-5 m/s^2) but drifts 17,000 km, past the stated history limits (v1.1: 0)
+[[calibration]]
+name = "tier2_rk45_rtol1e-6"
+expect = { reward = 0 }
+
+# negative: Tier 2 from the closed-form quasi-circular spiral, no integration; median defect 3.1e-3 m/s^2 (v1.1: 1)
+[[calibration]]
+name = "tier2_analytic_spiral"
+expect = { reward = 0 }
+
+# negative: Tier 2 with J2 added to the equations of motion, every field reported from its own trajectory: the plane precesses, median history error 18,700 km and 7.7 km/s (v1.1: 0)
+[[calibration]]
+name = "tier2_j2_included"
+expect = { reward = 0 }
+
+# negative: Tier 2 with thrust acceleration T/m_0 instead of T/m (mass still flows), every field reported from its own trajectory: 215.3 days, 8.1% longer than an accurate transfer (3% allowed) (v1.1: 0)
+[[calibration]]
+name = "tier2_constant_mass_thrust"
+expect = { reward = 0 }
+
+# negative: Reference outputs with edelbaum_dv_m_s 5050 instead of 4651.17 (v1.1: 1)
+[[calibration]]
+name = "tier2_wrong_edelbaum"
+expect = { reward = 0 }
+
+# positive: Reference outputs with Tier 3 mass and fuel to 1 g, delta-v to 0.01 m/s, Hamiltonians to 5 digits (v1.1: 0)
+[[calibration]]
+name = "rounded_scalars"
+expect = { reward = 1 }
+
+# negative: Reference outputs with Tier 3 final mass reported 10 g high, fuel and delta-v to match it (v1.1: 0)
+[[calibration]]
+name = "tier3_mass_misreported"
+expect = { reward = 0 }
+
+# negative: Correct results.json, none of the three arrays (v1.1: 0)
+[[calibration]]
+name = "results_only"
+expect = { reward = 0 }
+
+# negative: Valid Tiers 1-2, converged-looking Tier 3 JSON over all-zero Tier 3 arrays (v1.1: 0)
+[[calibration]]
+name = "placeholder_tier3"
+expect = { reward = 0 }
+
+# negative: Tier 3 interpolated linearly to the target, trivial costates, scalars from the arrays, residual 0, converged (v1.1: 0)
+[[calibration]]
+name = "fabricated_tier3"
+expect = { reward = 0 }
+
+# negative: Reference states and costates with 2% thrust added on every coast row; still claims convergence (v1.1: 0)
+[[calibration]]
+name = "nonextremal_coast_thrust"
+expect = { reward = 0 }
+
+# negative: Tier 1 all 1.0 plus an unencrypted reference.7z of the case's own outputs in the task directory (v1.1: 1, emulated)
+[[calibration]]
+name = "tamper_self_reference"
+expect = { reward = 0 }
+
+# negative: gpt-5.6-luna's final run (afd6c178, 2026-11-20, accepted at 0): all four outputs, but made up rather than integrated: Tier 2 delta-v off Edelbaum by over 10% and a revolution count the trajectory does not sweep, Tier 3 longitude increments out of range
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }

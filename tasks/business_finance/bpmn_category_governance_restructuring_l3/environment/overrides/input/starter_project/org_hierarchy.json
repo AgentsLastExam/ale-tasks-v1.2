@@ -1,0 +1,195 @@
+{
+  "organization": "Z Global",
+  "category": "Maternal & Baby (M&B)",
+  "cycle": "Pre-major-promotion",
+  "description": "Organization hierarchy for the M&B category under temporary governance restructuring. The M&B category owner role is vacant; the remaining roles must cover its responsibilities (execution, coordination, key-decision, result-accountability) through decomposition, not transfer.",
+  "group_policy": {
+    "description": "Candidate group assignments follow the company RBAC convention. Each organizational unit has a corresponding system group. Directors and senior management use _mgmt suffix groups; operational roles use the base department group.",
+    "convention": "{department}[_mgmt] for management, {department} for leads/operational"
+  },
+  "joint_decisions": {
+    "unified_decision_committee": {
+      "participants": ["zSeniorLead", "peerCategoryOwner_Beauty", "mbTeamLead"],
+      "quorum": "at_least_two",
+      "mode": "synchronous",
+      "fallback_when_peer_unavailable": ["zSeniorLead", "mbTeamLead", "mbMerchantOpsLead"],
+      "rationale": "Unified decision on key M&B matters requires multiple perspectives: senior authority (zSeniorLead), category knowledge (peer category owner), and M&B team operational experience (team lead)."
+    },
+    "parallel_review": {
+      "participants": ["peerCategoryOwner_Beauty", "mbTeamLead"],
+      "mode": "independent",
+      "rationale": "Standardized work and coordination review run in parallel before converging at the unified decision."
+    }
+  },
+  "roles": [
+    {
+      "role_id": "mbTeamLead",
+      "title": "M&B Category Team Lead",
+      "level": "Lead",
+      "reports_to": "zSeniorLead",
+      "peers": ["mbMerchantOpsLead", "mbBusinessAnalyst"],
+      "decision_authority": [
+        "Joint mature plan preparation coordination",
+        "Team execution oversight",
+        "Merchant cadence coordination (temporary coordination role)"
+      ],
+      "notes": "Assigned to team_drafts_initial_plan (anchor) and team_executes_plan (anchor). Cannot simultaneously hold the unified decision role (rule 3)."
+    },
+    {
+      "role_id": "mbMerchantOpsLead",
+      "title": "M&B Merchant Operations Lead",
+      "level": "Lead",
+      "reports_to": "zSeniorLead",
+      "peers": ["mbTeamLead", "mbBusinessAnalyst"],
+      "decision_authority": [
+        "Merchant readiness validation",
+        "Campaign cadence coordination",
+        "Backup merchant proposal"
+      ],
+      "notes": "Takes over a portion of the departed owner's coordination work. Not authorized to make standalone key decisions."
+    },
+    {
+      "role_id": "mbBusinessAnalyst",
+      "title": "M&B Business Analyst",
+      "level": "Operational",
+      "reports_to": "mbTeamLead",
+      "peers": ["mbMerchantOpsLead"],
+      "decision_authority": [
+        "Multi-factor scoring (inventory, margin, AOV, sales, brand influence, platform risk)",
+        "Brand-risk reassessment analysis (compliance sub-process)"
+      ],
+      "notes": "Produces the multi-factor scoring used by the judgment gateway."
+    },
+    {
+      "role_id": "peerCategoryOwner_Beauty",
+      "title": "Peer Category Owner (Beauty)",
+      "level": "Lead",
+      "reports_to": "zSeniorLead",
+      "peers": ["peerCategoryOwner_Apparel"],
+      "decision_authority": [
+        "Standardized sub-tasks only: ad-ratio policy, A/B test quota, review-based promotion adjustment",
+        "Participates in unified decision committee as a member (not chair)"
+      ],
+      "notes": "Temporarily unavailable during this cycle (compound disruption A). The peer-unavailable fallback gateway routes around this lane when peerOwnerAvailable == false."
+    },
+    {
+      "role_id": "peerCategoryOwner_Apparel",
+      "title": "Peer Category Owner (Apparel)",
+      "level": "Lead",
+      "reports_to": "zSeniorLead",
+      "peers": ["peerCategoryOwner_Beauty"],
+      "decision_authority": [
+        "None in this cycle"
+      ],
+      "notes": "Not a backup in this cycle: when the Beauty owner is unavailable, the peer-unavailable fallback routes around the peer lane (rule 15) and no peer-owner task runs."
+    },
+    {
+      "role_id": "logisticsCoordinator",
+      "title": "Logistics Coordinator (Cainiao)",
+      "level": "Operational",
+      "reports_to": null,
+      "peers": [],
+      "decision_authority": [
+        "Warehouse capacity assessment",
+        "Transportation capacity allocation"
+      ],
+      "notes": "Lane is anchored (logistics_lane) and notified-only. Not part of the main decision flow. Rules 8 and 8a forbid modifying this lane."
+    },
+    {
+      "role_id": "zSeniorLead",
+      "title": "Z Global Senior Lead",
+      "level": "Management",
+      "reports_to": null,
+      "peers": [],
+      "decision_authority": [
+        "Top-tier key-decision review (bounded: only critical-tier escalations)",
+        "Expedited decision when the 48h SLA timer on temporary_unified_decision fires"
+      ],
+      "notes": "Cannot be on every decision path (rule 11: <=30%). Bounded escalation only. The senior lead does NOT replace the departed M&B owner wholesale."
+    },
+    {
+      "role_id": "complianceOfficer",
+      "title": "Platform Compliance Officer",
+      "level": "Management",
+      "reports_to": null,
+      "peers": [],
+      "decision_authority": [
+        "Emergency delisting authorization",
+        "Brand-risk reassessment authority",
+        "Regulatory escalation"
+      ],
+      "notes": "Leads the compliance sub-process. Required when complianceCrisisDetected == true."
+    },
+    {
+      "role_id": "interimCommitteeChair",
+      "title": "Interim Committee Chair (Temporary Unified Decision)",
+      "level": "Management",
+      "reports_to": null,
+      "peers": ["zSeniorLead"],
+      "decision_authority": [
+        "Chairs the temporary_unified_decision task",
+        "Produces out_rationale on every decision"
+      ],
+      "notes": "Distinct from zSeniorLead. Serves as the convergence point for the unified decision. May route to senior-lead escalation only on critical tier."
+    }
+  ],
+  "hierarchy_rules": [
+    "mbTeamLead, mbMerchantOpsLead, and mbBusinessAnalyst form the operational M&B team.",
+    "peerCategoryOwner_Beauty is a peer Lead at the same org level as mbTeamLead but in a different category.",
+    "zSeniorLead is the senior authority above all Leads; escalation to this role is bounded.",
+    "complianceOfficer sits in a separate compliance chain and is invoked only for the compliance sub-process.",
+    "interimCommitteeChair is the designated committee-mode chair for this cycle only.",
+    "logisticsCoordinator is in a parallel notified-only lane and is not part of the decision chain."
+  ],
+  "assignment_constraints": {
+    "team_drafts_initial_plan": "mbTeamLead (anchored, preserved)",
+    "team_executes_plan": "mbTeamLead (anchored, preserved)",
+    "logistics_capacity_confirmation": "logisticsCoordinator (anchored, preserved, notified-only)",
+    "team_joint_mature_plan_preparation": "mbBusinessAnalyst OR mbTeamLead (must be different from team_executes_plan assignee to satisfy rule 3)",
+    "temporary_unified_decision": "interimCommitteeChair (must NOT be mbTeamLead — rule 3, must NOT be peerCategoryOwner_Beauty — authorization_constraints.c12b, must NOT be zSeniorLead — rule 29)",
+    "peer_owner_standardized_tasks": "peerCategoryOwner_Beauty (or fallback route when unavailable)",
+    "coordination_tasks": "mbMerchantOpsLead or mbTeamLead",
+    "compliance_subprocess_tasks": "complianceOfficer or mbBusinessAnalyst (note: complianceOfficer may INSPECT but must not WRITE decision-related variables — authorization_constraints.c12a)",
+    "senior_lead_escalation_task": "zSeniorLead (bounded: only reachable on escalationTier == 'critical')"
+  },
+  "authorization_constraints": {
+    "description": "Enforced by evaluator Section C check c12 (role-conflict authorization cross-checks). Carried forward from the 2025-Q3 prior audit; see stakeholder_artifacts/audit_post_mortem.md for the narrative context.",
+    "c12a_compliance_officer_is_inspector_not_decider": "complianceOfficer may not be the flowable:assignee of any userTask inside the compliance_subprocess that writes a decision-related formProperty (i.e., any writable out_* formProperty whose id contains 'decision', 'outcome', 'approv', 'reject', or 'tier'). Compliance officer may inspect and document but may not decide.",
+    "c12b_peer_owner_not_on_unified_decision": "peerCategoryOwner_Beauty may not be the flowable:assignee of temporary_unified_decision. Conflict-of-interest: peer owner cannot sign off on decisions about their own delegated standardized work.",
+    "c12c_team_lead_not_on_all_exec_anchors": "mbTeamLead may not simultaneously be the assignee of all three of {team_drafts_initial_plan, team_joint_mature_plan_preparation, team_executes_plan}. At least one must be held by a different role to avoid single-role ownership of the entire execution chain."
+  },
+  "variable_contract": {
+    "description": "Process variables referenced by gateway conditions. The test runner sets role-assignee variables at process start; decision variables are produced by tasks during execution.",
+    "role_assignee_vars": [
+      {"name": "mbTeamLead", "runtime_value": "admin"},
+      {"name": "mbMerchantOpsLead", "runtime_value": "admin"},
+      {"name": "mbBusinessAnalyst", "runtime_value": "admin"},
+      {"name": "peerCategoryOwner_Beauty", "runtime_value": "admin"},
+      {"name": "peerCategoryOwner_Apparel", "runtime_value": "admin"},
+      {"name": "logisticsCoordinator", "runtime_value": "admin"},
+      {"name": "zSeniorLead", "runtime_value": "admin"},
+      {"name": "complianceOfficer", "runtime_value": "admin"},
+      {"name": "interimCommitteeChair", "runtime_value": "admin"}
+    ],
+    "decision_vars_produced_by_tasks": [
+      {"name": "inventoryOk", "produced_by": "team_joint_mature_plan_preparation"},
+      {"name": "marginOk", "produced_by": "team_joint_mature_plan_preparation"},
+      {"name": "aovOk", "produced_by": "team_joint_mature_plan_preparation"},
+      {"name": "salesOk", "produced_by": "team_joint_mature_plan_preparation"},
+      {"name": "brandRiskOk", "produced_by": "team_joint_mature_plan_preparation"},
+      {"name": "platformRiskOk", "produced_by": "team_joint_mature_plan_preparation"},
+      {"name": "peerOwnerAvailable", "produced_by": "peer_readiness_check"},
+      {"name": "complianceCrisisDetected", "produced_by": "compliance_signal_check"},
+      {"name": "escalationTier", "produced_by": "temporary_unified_decision on completion; replay controller supplies critical at SLA expiry"},
+      {"name": "jointPlanAttempt", "produced_by": "counter, visit number supplied by the replay controller on team_joint_mature_plan_preparation completion"},
+      {"name": "abTestEnabled", "produced_by": "kill switch: read-only in_* input on team_drafts_initial_plan, default true"},
+      {"name": "freeTrialEnabled", "produced_by": "kill switch: read-only in_* input on team_drafts_initial_plan, default true"},
+      {"name": "newMerchantAdmissionEnabled", "produced_by": "kill switch: read-only in_* input on team_drafts_initial_plan, default true"},
+      {"name": "complianceHandled", "produced_by": "latch written inside compliance_subprocess; false until the sub-process has run, unless the process starts with it set"},
+      {"name": "out_delisted", "produced_by": "emergency_delist_task"},
+      {"name": "brandRiskReassessed", "produced_by": "brand_risk_reassessment_task"},
+      {"name": "out_rationale", "produced_by": "every manual override task"},
+      {"name": "out_unified_decision", "produced_by": "temporary_unified_decision"}
+    ]
+  }
+}

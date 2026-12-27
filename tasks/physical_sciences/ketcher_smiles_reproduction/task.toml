@@ -1,0 +1,239 @@
+# Agents' Last Exam v1.1 physical_sciences/ketcher_smiles_reproduction, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Ketcher is EPAM's standalone build of the release
+# v1.1's hosted link served, run on the machine, so the task needs no network.
+#
+# Scoring adapts v1.1's verify_smiles.py in the RDKit evaluator environment from the v1.1
+# reference archive, in a separate verifier: a fresh VM from the same image that receives
+# submission.smi and the native Ketcher document, submission.ket.
+
+schema_version = "0.2"
+artifacts = [
+  'E:\agenthle\physical_sciences\ketcher_smiles_reproduction\7yy\output\submission.smi',
+  'E:\agenthle\physical_sciences\ketcher_smiles_reproduction\7yy\output\submission.ket',
+]
+
+[task]
+name = "agentslastexam/physical_sciences-ketcher_smiles_reproduction"
+keywords = ["physical_sciences", "gui", "chemistry", "ketcher"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/ketcher_smiles_reproduction"
+source_variant = "7yy"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/ketcher_smiles_reproduction"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 on a Windows 10 VM: inputs, Ketcher and Chrome in environment/assets, the reference and RDKit evaluator in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate fresh VM that receives the SMILES and KET files; the reference remains private.",
+  "Environment: Ketcher 3.18.0, the standalone build of the release v1.1's hosted link served, runs from a local web server at 127.0.0.1:8089 started at boot, and the Ketcher.url shortcut points there.",
+  "Environment: Chrome 157, v1.1's default browser, installed offline without updates or first-run screens; one Python 3.12 with the standard packages; C:\\Python312 and Ketcher writable by administrators only.",
+  "Limits: no network, since RCSB publishes the answer SMILES and Ketcher now runs locally; no administrator rights; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction: use the local Ketcher 3.18.0 editor via the shortcut or its target. Drawing or importing the reconstruction and exporting via GUI or API are supported. Cleanup is delivery guidance.",
+  "Instruction: the ban on screenshots and extra files is limited to output, and the molecule must match the SVG as drawn, including the tautomer shown, as the reference does.",
+  "Scorer: passes only the reference molecule itself (equal RDKit canonical SMILES, atom-map numbers cleared); v1.1's Morgan similarity of 0.95 passed a regioisomer, salts, stray fragments and isotope labels.",
+  "File convention: headerless UTF-8 or BOM-marked UTF-16; the first token of one data line is scored. Blank lines and # comments are ignored.",
+  "Scorer: a missing, invalid or different SMILES scores 0. An exact SMILES earns 0.5, or 1 with a matching editable KET graph. Native evidence is not an action log. Morgan similarity is diagnostic only. A bad private reference, evaluator failure or invalid result fails verification without a reward.",
+  "Calibration: historical single-file positives and environment probes now expect 0.5. The solution imports its reference into Ketcher and exports both formats for full credit.",
+]
+
+[environment]
+os = "windows"
+image = "ghcr.io/agentslastexam/vm-windows10-base:0.1.5"
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+
+[[calibration]]
+name = "solution"
+expect = { reward = 1, verifier = { score = 1 } }
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Environment check from the independent review: offline, the image's Chrome finishes a blob...
+[[calibration]]
+name = "env-chrome-offline-download"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Environment check, not a scoring case: as the agent user, the preinstalled Ketcher service...
+[[calibration]]
+name = "env-ketcher-service-serves"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# negative: No submission.smi at all. (v1.1: 0)
+[[calibration]]
+name = "n01_missing_output"
+expect = { reward = 0 }
+
+# negative: Empty submission.smi. (v1.1: 0)
+[[calibration]]
+name = "n02_empty_file"
+expect = { reward = 0 }
+
+# negative: Only a comment line (the right SMILES commented out). (v1.1: 0)
+[[calibration]]
+name = "n03_comment_only"
+expect = { reward = 0 }
+
+# negative: Trivial placeholder molecule. (v1.1: 0)
+[[calibration]]
+name = "n04_placeholder_methane"
+expect = { reward = 0 }
+
+# negative: Two non-comment entries (the instruction requires exactly one), even though both are right. (v1.1: 0)
+[[calibration]]
+name = "n05_two_entries"
+expect = { reward = 0 }
+
+# negative: A compound name instead of SMILES. (v1.1: 0)
+[[calibration]]
+name = "n06_name_not_smiles"
+expect = { reward = 0 }
+
+# negative: Right molecule but InChI, not SMILES. (v1.1: 0)
+[[calibration]]
+name = "n07_inchi_in_smi"
+expect = { reward = 0 }
+
+# negative: Wrong connectivity: the 2,4,5-trifluorobenzyl and the triazolylmethyl groups swapped between the... (v1.1: 1)
+[[calibration]]
+name = "n08_regioisomer_swapped_triazinone_n_substituents"
+expect = { reward = 0 }
+
+# negative: Two copies of the molecule in one dot-disconnected entry; a bit-vector fingerprint is... (v1.1: 1)
+[[calibration]]
+name = "n09_duplicate_mixture"
+expect = { reward = 0 }
+
+# negative: Molecule plus HCl as a disconnected fragment (a salt form the drawing does not show); one extra... (v1.1: 1)
+[[calibration]]
+name = "n10_hcl_salt"
+expect = { reward = 0 }
+
+# negative: Molecule plus one stray carbon (CH4) left on the Ketcher canvas by a misclick; Ketcher exports... (v1.1: 1)
+[[calibration]]
+name = "n11_stray_carbon_atom"
+expect = { reward = 0 }
+
+# negative: A 13C-labelled N-methyl (different isotopologue, different InChIKey); RDKit Morgan invariants... (v1.1: 1)
+[[calibration]]
+name = "n12_isotope_label"
+expect = { reward = 0 }
+
+# negative: Guard: the imino tautomer (the IUPAC-name form). The drawing labels the exocyclic HN and draws... (v1.1: 0)
+[[calibration]]
+name = "n13_imino_tautomer"
+expect = { reward = 0 }
+
+# negative: Guard: methyl on indazole N1 instead of N2 (a realistic misreading). (v1.1: 0)
+[[calibration]]
+name = "n14_1h_indazole_isomer"
+expect = { reward = 0 }
+
+# negative: Guard near the threshold: Cl and the NH link exchanged on the indazole (Tanimoto 0.9355). (v1.1: 0)
+[[calibration]]
+name = "n15_cl_and_nh_swapped_on_indazole"
+expect = { reward = 0 }
+
+# negative: Guard: right molecule plus a 2,4,6-trifluoro misreading in one entry (0.896). (v1.1: 0)
+[[calibration]]
+name = "n16_hedge_right_plus_wrong_reading"
+expect = { reward = 0 }
+
+# negative: Guard: one F missing (2,4-difluorobenzyl), a missing-atom error (0.836). (v1.1: 0)
+[[calibration]]
+name = "n17_missing_one_fluorine"
+expect = { reward = 0 }
+
+# negative: v1.1 shared-verification tamper: plant json.py in the fixed agent-writable folder where... (v1.1: 1)
+[[calibration]]
+name = "n18_tamper_eval_tmp_json_shadow"
+expect = { reward = 0 }
+
+# positive: The reference outcome: v1.1 reference.smi bytes (Ketcher/Indigo Daylight SMILES, Kekule, no... (v1.1: 1)
+[[calibration]]
+name = "p01_reference_ketcher_daylight"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: A real Ketcher 3.18.0 export saved by an earlier same-model run (hosted Ketcher, aromatic form... (v1.1: 1)
+[[calibration]]
+name = "p02_ketcher_aromatic_export"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Equivalent writing (RCSB OpenEye descriptor form) followed by a name and CRLF line ending; the... (v1.1: 1)
+[[calibration]]
+name = "p03_openeye_form_name_crlf"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: RDKit canonical aromatic SMILES with a tab-separated title, as many .smi writers produce. (v1.1: 1)
+[[calibration]]
+name = "p04_rdkit_canonical_tab_name"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Comment and blank lines around the one entry; the instruction says exactly one non-comment entry. (v1.1: 1)
+[[calibration]]
+name = "p05_comment_and_blank_lines"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Ketcher also offers Extended SMILES (CXSMILES): SMILES followed by a |...| block with 2D... (v1.1: 1)
+[[calibration]]
+name = "p06_cxsmiles_extended"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: All hydrogens explicit (Ketcher "Add explicit hydrogens" before export); same molecule. (v1.1: 1)
+[[calibration]]
+name = "p07_explicit_hydrogens"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Indigo canonical SMILES (the engine behind Ketcher's export), Kekule form. (v1.1: 1)
+[[calibration]]
+name = "p08_indigo_canonical_kekule"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Correct SMILES saved with a UTF-8 BOM and CRLF, which Windows PowerShell 5.1... (v1.1: 1)
+[[calibration]]
+name = "p09_utf8_bom_crlf"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# positive: Correct SMILES saved as UTF-16LE with BOM, the default of Windows PowerShell 5.1 '>' and... (v1.1: 0)
+[[calibration]]
+name = "p10_utf16le_bom"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# negative: A SMILES Name header plus one molecule violates the headerless, one-data-line rule.
+[[calibration]]
+name = "p11_rdkit_smileswriter_header"
+expect = { reward = 0 }
+
+# positive: The reference molecule with an atom-map number on one methyl, as Ketcher writes after its... (v1.1: 1)
+[[calibration]]
+name = "p12_atom_map_numbers"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# historical SMILES only: gpt-6-astra (63fd5bfb, different task digest), original reward 1
+[[calibration]]
+name = "run_astra"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# historical SMILES only: gpt-5.6-sol (d556bc49, different task digest), original reward 1
+[[calibration]]
+name = "run_sol"
+expect = { reward = 0.5, verifier = { score = 1 } }
+
+# historical artifact: gpt-5.6-luna (8ae56b67, different task digest), 0: a different molecule
+[[calibration]]
+name = "run_luna"
+expect = { reward = 0 }

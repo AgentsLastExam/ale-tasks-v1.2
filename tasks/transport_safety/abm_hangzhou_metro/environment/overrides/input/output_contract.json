@@ -1,0 +1,56 @@
+{
+  "task_id": "transport_safety/abm_hangzhou_metro",
+  "variant": "base",
+  "contract_version": "hangzhou-discrete-event-v2",
+  "simulation_specification": "input/simulation_contract.md",
+  "scenarios": [
+    {"name": "base", "operation_parameters": "input/network_config/operation_parameters.json", "output_directory": "output"},
+    {"name": "congested", "operation_parameters": "input/network_config/operation_parameters_congested.json", "output_directory": "output/congested"}
+  ],
+  "scenario_rule": "Each scenario runs the same model with its own operation parameters and writes every required file to its own output_directory. NetworkX 3.6.1 defines the path order, including ties; the library is optional. Equivalent algorithms must reproduce that order and the specified results for each declared seed.",
+  "scoring": "Each scenario earns half the total independently. It requires a valid manifest, exactly the completed trips with every field correct, and a report consistent with those rows. No partial credit within a scenario.",
+  "encoding": "UTF-8, with or without a byte-order mark, for all required files.",
+  "integer_values": "Integer CSV fields and Total passengers may use decimal or scientific notation if the value is exactly integral. The manifest seed must be a JSON integer.",
+  "required_files": [
+    {
+      "path": "passenger_records.csv",
+      "type": "csv",
+      "columns": [
+        {"name": "card_id", "type": "string"},
+        {"name": "o_station", "type": "string"},
+        {"name": "d_station", "type": "string"},
+        {"name": "start_time", "type": "integer", "unit": "minutes since midnight"},
+        {"name": "end_time_simulate", "type": "integer", "unit": "extended-day minutes since midnight"},
+        {"name": "transfer_times", "type": "integer"},
+        {"name": "end_time_real", "type": "integer", "unit": "minutes since midnight"},
+        {"name": "duration_simulation", "type": "integer", "unit": "minutes"},
+        {"name": "duration_real", "type": "integer", "unit": "minutes"}
+      ],
+      "notes": [
+        "All and only trips completed by the model specified in simulation_contract.md under the declared seed are required.",
+        "Output row order is free; trip identities are unique and exactly aligned to AFC.",
+        "Simulated completion is never wrapped modulo 1440.",
+        "Observed labels may be echoed and evaluated but not used to fit or generate simulation values."
+      ]
+    },
+    {
+      "path": "validation_report.txt",
+      "type": "text",
+      "required_lines": ["R2 = <float>", "RMSE = <float> minutes", "Total passengers = <int>", "std(sim-real) = <float>"],
+      "metrics": "Duration R2, RMSE and population standard deviation, computed on completed rows; all finite.",
+      "units": "Follow the RMSE value with minutes (minute, min or mins also accepted). std(sim-real) is in minutes; its minute label is optional. R2 is dimensionless. Explanatory text may follow. Every repeated metric line must also be correct.",
+      "precision": "Give the exact completed count. Round R2, RMSE and std(sim-real) to nearest, accurate to at least two decimal places; do not truncate. Trailing zeros may be omitted. Extra digits claim extra precision: each value must agree within half a unit of its last printed place (at most 0.005), plus numerical roundoff. Scientific notation is interpreted after applying its exponent."
+    },
+    {
+      "path": "simulation_manifest.json",
+      "type": "json",
+      "keys": {"contract_version": "hangzhou-discrete-event-v2", "seed": "unsigned 64-bit JSON integer"},
+      "additional_keys": false
+    }
+  ],
+  "optional_files": [{"path": "scatter_plot.png", "type": "png"}],
+  "trip_identity_key": ["card_id", "o_station", "d_station", "start_time"],
+  "coverage_expectation": {
+    "target_behavior": "Every completed trip, with unserved demand accounted for by the model specified in simulation_contract.md."
+  }
+}

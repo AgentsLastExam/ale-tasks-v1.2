@@ -1,0 +1,13 @@
+; Godot 4.6 project. Its root is this folder, so the validation scene loads the level as
+; res://exports/atlas_outpost_blockout.gltf. Godot does not import the .blend under blender/.
+
+config_version=5
+
+[application]
+
+config/name="Atlas Outpost Graybox"
+config/features=PackedStringArray("4.6")
+
+[filesystem]
+
+import/blender/enabled=false

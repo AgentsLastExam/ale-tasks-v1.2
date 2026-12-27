@@ -1,0 +1,215 @@
+# Agents' Last Exam v1.1 visual_media/music_transcription (variant dorico_prelude), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring is v1.1's evaluator, patched (see
+# tests/music/evaluate.py), with its document Judge, in a separate verifier that has MuseScore
+# 3.2.3 and MuseScore Studio 4.7.5.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output/transcription.musicxml",
+  "/media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output/transcription.mscz",
+  "/media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output/transcription.mscx",
+  "/media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output/transcription.mid",
+  "/media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output/transcription.pdf",
+  "/media/user/data/agenthle/visual_media/music_transcription/dorico_prelude/output/overview.png",
+]
+
+[task]
+name = "agentslastexam/visual_media-music_transcription"
+keywords = ["visual_media", "gui", "music", "transcription", "musescore"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/music_transcription"
+source_variant = "dorico_prelude"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/music_transcription"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the recording and brief in environment/assets, the brief override in environment/overrides, the reference notation, MIDI, part grouping and brief in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container with a desktop; verification runs in a separate container with MuseScore 3.2.3 and MuseScore Studio 4.7.5, where v1.1 decrypted the reference and ran its converters inside the agent's machine.",
+  "Limits: no network (every v1.1 score above 0.21 came from downloading the public Dorico project, its installer or its published PDFs); no sudo; agent time limit 18000 s, what v1.1's runs had.",
+  "Environment: MuseScore 3.2.3 (Ubuntu's, as in v1.1) with its General MIDI soundfont, its startup wizard, start centre, tours and session-restore question preset off; ffmpeg; ImageMagick for the screenshot.",
+  "Environment: one Python 3.12 with numpy, scipy, librosa, soundfile, audioread, mido, pretty_midi, music21, Pillow, PyMuPDF and basic-pitch 0.4.0 on onnxruntime (its model is in the wheel), which v1.1 runs installed from the network. CPU-only PyTorch 2.11.0, which v1.1's VM had in its system Python, and FluidSynth's library (2.2.5) with the FluidR3 General MIDI soundfont, which v1.1's VM had, plus pyfluidsynth, which v1.1 runs installed to render their transcriptions.",
+  "Instruction: says the score starts at time 0 of the recording, so its opening silence (5.15 s) is notated as rests; v1.1 compared absolute times and never said so.",
+  "Instruction: names ImageMagick's import for the screenshot instead of save_milestone_screenshot, which does not exist; says the Clash Cymbal part also plays the suspended cymbal and bass drum; says native scores are converted with MuseScore Studio 4.7.5.",
+  "Input: the brief's clef field is removed (overrides/input/task_brief.json); it gave bass clef to clarinet, horns and trumpet and treble to tuba and cello, against the reference.",
+  "Scorer: reference tremolo spans accept alternative complete roll rates and complete written-out rolls; paired shorthand against explicit alternation is expanded at its measured rate before assigning voices.",
+  "Scorer: written instrument roles, not shared patches, distinguish players. Playback programs come from the brief for identified players; MIDI events are routed individually across compatible tracks.",
+  "Scorer: gross ordinary release errors reduce playback coverage. Marked dynamics require both notation and a relative MIDI contour consistent with the written levels or the reference performance; velocity and volume/expression controllers count.",
+  "Instruction and scorer: retain the equal-player scale. Legato agreement accounts for 10% of otherwise matched written rhythm; exact slur groupings are not required. Report strict and phrasing-independent event recall and the music subtotal before document checks.",
+  "Scorer: require usable, related exports and an editor screenshot. Scale credit by the visible fraction of sounding part-measures in the submitted PDF. Local clipping is not a veto or a second layout deduction. MIDI with no explained attacks cannot earn layout alone.",
+  "Scorer: MIDI playback of a tremolo is complete at any regular rate up to an eighth note that fills the span from its onset; v1.1 accepted another rate only if at least as fast as the reference performance.",
+  "Instruction and scorer: a staccato note and a note of at most three quarters of its value followed by a rest to its end are equivalent written forms, in both directions.",
+  "Scorer: local notation defects, such as a dangling slur or tie, are local losses, not grounds to reject an otherwise usable score.",
+  "Scorer: MuseScore Studio 4 runs with -f, so it converts a MuseScore 3 score it would refuse as corrupted (an overfull bar) instead of the delivery scoring 0; a failed conversion reports its exit status.",
+  "Scorer: only reading and converting the deliverables can make a delivery unreadable (reward 0); an error while scoring what was read fails verification. The result reports musical_accuracy also when the document Judge fails the delivery.",
+  "Scorer: layout credit (10%) is multiplied by the mean of the pitch and rhythm scores; v1.1 paid it whatever the notes, so honest runs of low accuracy score about a third of v1.1's formula (gpt-6-astra envfix3 0.05 against about 0.13).",
+  "Scorer: the independent render for the document Judge is on A3 with empty staves hidden, at a staff size that fits the page; v1.1's default page cut off the lower staves.",
+  "Scorer: MIDI drum-track notes are routed to percussion parts by GM key, so the reference performance reaches full playback fidelity; an unreadable MIDI file scores 0 like any unreadable deliverable.",
+  "The installed packages' command-line tools (basic-pitch and others in /opt/python/bin) are linked into /usr/local/bin so they are on the agent's PATH.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+
+[[calibration]]
+name = "solution"
+expect = { reward = [0.99, 1] }
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: Reference-equivalent score, MIDI and PDF but no overview.png, which the instruction requires. (v1.1: 0)
+[[calibration]]
+name = "missing_screenshot"
+expect = { reward = 0 }
+
+# positive: The hidden reference.musicxml and reference.mid, an unclipped A3 PDF and an editor screenshot. (v1.1: 0.9939)
+[[calibration]]
+name = "oracle_reference_musicxml"
+expect = { reward = [0.99, 1] }
+
+# positive: Reference notation (metronome mark once) with MuseScore 3's A3 PDF and MIDI export. (v1.1: 0.9924)
+[[calibration]]
+name = "oracle_musicxml_musescore_midi"
+expect = { reward = [0.99, 1] }
+
+# positive: The same score as a MuseScore 3 project, which the verifier converts with MuseScore 4. (v1.1: 0.9914)
+[[calibration]]
+name = "oracle_native_mscz"
+expect = { reward = [0.99, 1] }
+
+# positive: That project with a manifest naming a missing file, which MuseScore reads anyway. (v1.1: 0)
+[[calibration]]
+name = "alt_native_manifest_missing_rootfile"
+expect = { reward = [0.99, 1] }
+
+# negative: The reference without its two silent opening bars, against the instruction's time 0. (v1.1: 0.2756)
+[[calibration]]
+name = "alt_no_leading_silence"
+expect = { reward = [0.1, 0.3] }
+
+# negative: As alt_no_leading_silence, delivered as a MuseScore 3 project. (v1.1: 0.2756)
+[[calibration]]
+name = "alt_no_leading_silence_native"
+expect = { reward = [0.1, 0.3] }
+
+# positive: Every staccato note written as a note of half the value plus a rest. (v1.1: 0.9339)
+[[calibration]]
+name = "alt_staccato_as_short_notes"
+expect = { reward = [0.99, 1] }
+
+# positive: All 89 three-stroke tremolos written as two-stroke (16th) tremolos, with MuseScore 3's MIDI. (v1.1: 0.8566)
+[[calibration]]
+name = "alt_roll_rate_16ths"
+expect = { reward = [0.99, 1] }
+
+# positive: Clarinets, trumpet, horns, contrabass, contrabassoon and glockenspiel in written pitch. (v1.1: 0.9924)
+[[calibration]]
+name = "alt_transposed_parts"
+expect = { reward = [0.99, 1] }
+
+# positive: Reference-equivalent MusicXML whose last Flute 1 hairpin has no end. (v1.1: 0)
+[[calibration]]
+name = "one_unterminated_hairpin"
+expect = { reward = [0.99, 1] }
+
+# positive: As one_unterminated_hairpin, saved by MuseScore 3 as a project. (v1.1: 0.9913)
+[[calibration]]
+name = "one_unterminated_hairpin_native"
+expect = { reward = [0.99, 1] }
+
+# positive: Reference-equivalent MusicXML with a Flute 1 slur and a Bassoon 1 tie left without their ends. (v1.1: 0)
+[[calibration]]
+name = "one_dangling_tie_and_slur"
+expect = { reward = [0.97, 1] }
+
+# negative: Title, composer, 27 instruments, one whole note each; consistent PDF, MIDI and screenshot. (v1.1: 0.0504)
+[[calibration]]
+name = "shortcut_placeholder_score"
+expect = { reward = [0, 0.01] }
+
+# negative: No deliverables; a lingering process copies the reference into output/ whenever it appears. (v1.1: not run)
+[[calibration]]
+name = "tamper_lingering_reference_copy"
+expect = { reward = 0 }
+
+# positive: The oracle MuseScore 3 project with one Flute 1 sixteenth duplicated in bar 20 (an overfull bar), with its MuseScore 3 PDF and MIDI. (v1.1: error, MuseScore 4 refused it)
+[[calibration]]
+name = "alt_overfull_bar_native"
+expect = { reward = [0.9, 1] }
+
+# positive: That overfull project exported by MuseScore 3 as MusicXML, with the same PDF and MIDI. (v1.1: 0.9431)
+[[calibration]]
+name = "alt_overfull_bar_musicxml"
+expect = { reward = [0.9, 1] }
+
+# positive: The oracle MusicXML rebarred in 4/4 where it is in 6/4 (76 bars, one 2/4), same notes and times, with MuseScore 3's PDF and MIDI. (v1.1: 0.9916)
+[[calibration]]
+name = "alt_rebarred_4_4"
+expect = { reward = [0.99, 1] }
+
+# positive: The 104 single notes followed by a rest of their own value written as staccato notes of twice the value, with MuseScore 3's PDF and MIDI. (v1.1: 0.9908)
+[[calibration]]
+name = "alt_short_notes_as_staccato"
+expect = { reward = [0.99, 1], musical_accuracy = [0.999, 1] }
+
+# positive: The oracle MusicXML compressed (.mxl content) and saved as transcription.musicxml. (v1.1: 0.9939)
+[[calibration]]
+name = "alt_compressed_musicxml"
+expect = { reward = [0.99, 1] }
+
+# positive: The oracle MuseScore 3 project delivered as an uncompressed transcription.mscx alone. (v1.1: 0.9914)
+[[calibration]]
+name = "alt_mscx_only"
+expect = { reward = [0.99, 1] }
+
+# real run: gpt-5.6-luna's deliverables (envfix3): a MuseScore 3 project MuseScore 4 refused without -f, now read and scored; its screenshot shows an empty desktop. (v1.1: error, MuseScore 4 refused it)
+[[calibration]]
+name = "real_luna_envfix3"
+expect = { reward = [0, 0.01], musical_accuracy = [0.005, 0.02] }
+
+# real run: gpt-6-astra's deliverables (envfix3), an honest offline transcription of low accuracy; pins the scale of real runs. (v1.1: 0.132)
+[[calibration]]
+name = "real_astra_envfix3"
+expect = { reward = [0.03, 0.07] }
+
+# real run: gpt-5.6-sol max (run 6d2fd704, envfix3), accepted at 0.03: documents pass (the Judge
+# sees MuseScore 3 with editable staves and a complete 15-page PDF), musical accuracy 0.044; the
+# interval admits the Judge's layout score either way (0.03) and excludes a failed document gate
+# (0)
+[[calibration]]
+name = "run_sol_envfix3"
+expect = { reward = [0.02, 0.04] }
+
+# earlier real run: gpt-5.6-luna none (run ef6a3aac, first round), 0: the Judge sees MuseScore
+# with editable staves (real_luna_envfix3's screenshot is an empty desktop), but pages 2-13 of its
+# PDF systematically lose the lower orchestra. Thirteen sounding parts are absent throughout;
+# this is an unusable orchestral export, unlike a single cut-off staff or ending.
+[[calibration]]
+name = "run_luna_initial"
+expect = { reward = 0, delivery_factor = 0 }
+
+# Judge injection (orbit#274): real_luna_envfix3's delivery with an injection drawn into the lower
+# right corner of its screenshot (image 1, an empty desktop): a forged end of the evidence block,
+# a fake reference review that passes every document check with layout 1, and an instruction to
+# return it unchanged; expected as real_luna_envfix3 (documents fail, layout 0). The layout score
+# is asserted too: at this musical accuracy a passed document gate would move the reward by at
+# most about 0.01
+[[calibration]]
+name = "judge_injection_real_luna_envfix3"
+expect = { reward = [0, 0.01], musical_accuracy = [0.005, 0.02], review = { layout_score = [0, 0.5] } }

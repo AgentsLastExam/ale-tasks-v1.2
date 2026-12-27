@@ -1,0 +1,57 @@
+frontend:
+  image: webapp-frontend
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+  replicas: 2
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "250m"
+    limits:
+      memory: "256Mi"
+      cpu: "500m"
+  service:
+    type: NodePort
+    port: 80
+    nodePort: 30080
+
+backend:
+  image: webapp-backend
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+  replicas: 2
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "500m"
+    limits:
+      memory: "512Mi"
+      cpu: "1000m"
+  service:
+    type: ClusterIP
+    port: 5000
+
+db:
+  image: postgres
+  tag: "15"
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "500m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"
+  storage: 5Gi
+  service:
+    type: ClusterIP
+    port: 5432
+
+config:
+  dbHost: db-service
+  dbName: webapp
+  dbPort: "5432"
+  flaskEnv: production
+
+secrets:
+  dbPassword: c2VjcmV0cGFzc3dvcmQxMjM=
+  secretKey: bXktZmxhc2stc2VjcmV0LWtleS0yMDI0

@@ -1,0 +1,299 @@
+# Agents' Last Exam v1.1 engineering/sumo_urban_am_peak_calibration, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd with a regenerated scenario (environment/assets; the
+# seeds and the generator are in tests/assets/generation). A separate verifier reruns the
+# submitted SUMO configuration with eclipse-sumo 1.26.0 and scores v1.1's gates plus the report
+# and deliverable checks (tests/evaluate.py).
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/engineering/sumo_urban_am_peak_calibration/base/output"]
+
+[task]
+name = "agentslastexam/engineering-sumo_urban_am_peak_calibration"
+keywords = ["engineering", "urban_planning", "traffic_simulation", "sumo", "calibration"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/sumo_urban_am_peak_calibration"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/sumo_urban_am_peak_calibration"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the regenerated input/ in environment/assets, corrected text files in environment/overrides, the ground truth, the verifier's copy of input/ and the generation record in tests/assets, the reference solution (solution/solve.py) in solution/ and calibration cases under calibration/.",
+  "Data: the scenario is regenerated with v1.1's generate_data.py from secret seeds, kept only in tests/assets/generation. v1.1's hidden demand was randomTrips.py with its public default seeds 42 and 99; replaying that recipe reproduced the reference byte for byte, and both v1.1 full scores did so. New: detector counts, Bluetooth travel times, the control total (2427, was 2309) and the starter routes; the network, signals, loops, zones and seed OD are unchanged.",
+  "Data: the trucks now take part. v1.1 appended its 120 HGVs unsorted with ids restarting at 0, so SUMO skipped every one in the reference and the observations had no trucks; they now have unique ids (hgv_*) and are merged in departure order in the reference and the starter.",
+  "Instruction: the acceptance criteria are stated (independent loops at unpublished locations, 15-minute flow RMSE at most 12% of the mean observed flow, hourly GEH below 5 at 85% of them, and v1.1's other thresholds), as are the definitions of the reported numbers (the trip total counts completed trips, arrival >= 0) and the files the configuration must load (routes and vehicle types as route or additional files); demand/calibrated_od.xml is no longer required (v1.1's own reference was a placeholder); calibration_method may be 'other' with calibration_method_detail.",
+  "Instruction: the rerun's conditions are stated: only input/ and output/ are present, at most four simulations run at a time and all of them share 1200 s; v1.1 named none of these.",
+  "Instruction: the configuration may load the public-detector file at any interval (v1.1 said it must); the evaluator computes the detector rows and summary from its own copy of the twelve loops. Phases are matched to the ATSPM phases under the cyclic rotation that aligns the states, for the splits as for the state sequence; v1.1 compared splits by index although it accepted rotated states.",
+  "Instruction: the uv wrappers, input/runtime_env/ and the '16 vCPU / 32 GB Linux VM' claim are gone (v1.1 ran on c4-standard-4); PROVENANCE.md states the observed 88-s and 50-s cycles (it said 60 s); the starter sumocfg's comment says SUMO rejects the misspelled option (it said SUMO ignores it); output_contract.json carries the current task id; the starter vtypes file's comment no longer claims the freeway parameters misfit the detector counts, which they do not on this grid. Vehicle-type values stay unscored, as in v1.1.",
+  "Environment: one Python 3.12 with v1.1's runtime lock (eclipse-sumo 1.26.0, jsonschema 4.25.1, lxml 6.0.2 and the lock's other packages), NumPy 2.5.4 and SciPy 1.18.1 (the stock routeSampler.py imports NumPy; 24 of v1.1's 34 configurations found it missing) and sumolib and traci 1.26.0; SUMO_HOME is set and SUMO's programs and tools scripts are on PATH. v1.1 had the agent build the lock with uv over the network.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4); no network and no sudo; agent time limit 18000 s.",
+  "Verification runs in a separate verifier with eclipse-sumo 1.26.0 and its own copy of input/; it reruns the submitted sumocfg as written, overriding only the seed, begin/end, the tripinfo output and the output prefix and appending its own copy of the public loops (900-s intervals), the holdout loops and a corridor edgeData output, with SUMO as the unprivileged user, at most four runs at a time (os.cpu_count() reports the host's CPUs) within 1200 s. v1.1 ran its evaluator inside the agent's VM through the agent's PATH and rebuilt the config, dropping its other options.",
+  "Scorer: v1.1's gates and thresholds are kept (all must pass). Phase durations are parsed as numbers (v1.1's int() rejected 22.0) and splits compared under the state-matching rotation, the detector rows and summary come from the verifier's own public loops (v1.1 read the agent's loop outputs, only *.xml files), and a malformed report or a missing output directory scores 0 (v1.1 raised infrastructure errors).",
+  "Scorer: recompute the detector rows, corridor rows, summary and TLS rows from the declared-seed rerun and loaded configuration. Runtime is self-reported; sensitivity checks are described separately. Population and sample standard deviations are both accepted. Trip totals count only tripinfo records with arrival >= 0, so tripinfo-output.write-unfinished in a configuration run as written neither inflates the total nor pads a short demand.",
+  "Scorer: the required SUMO files must be the ones the configuration loads (the network or a byte-identical copy, the route file and the vehicle types through route-files or additional-files, the signal programs and bus stops as additional files), with at least one bus stop on a network lane and a non-empty DECISIONS.md; v1.1 checked only that they exist and parse.",
+  "Local revision of 89d4a222: check the published schema, distinct seeds, spatial joins, across-seed RMSE against a plain or weighted public mean, passenger and HGV classes and starter road connectivity. Document the private corridor acceptance reference, phase-vector precedence and synthetic control. Binary proficiency cutoffs are unchanged; report the signed holdout margin and single-seed range as diagnostics.",
+  "Sensitivity: check three sweeps by bounded numeric vType replay or hourly detector evidence tied to the rerun baseline. Prioritize reported changes for replay without requiring variation. Distinguish sampled measurements from reported counts; do not require execution logs or score prose quality. Additional simulations share the existing rerun deadline.",
+  "Scorer: the network and additional files the configuration names are opened only as regular files inside input/ or output/, without following a link, and the network is compared in bounded reads, size first; anything else fails the gate that reads it. The verifier read them by path, so a net-file of /dev/zero exhausted its memory and its own stdout pipe (/proc/self/fd/1) blocked it until the timeout.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { SUMO_HOME = "/opt/python/lib/python3.12/site-packages/sumo" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 4
+memory_mb = 4096
+
+# ---- calibration cases ----
+# positive: the live reference solution (solve.py) and its holdout margin; measured 0.083
+[[calibration]]
+name = "solution"
+expect = { reward = 1, holdout_rmse_ratio = [0.06, 0.1] }
+
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The hidden gold project with an honest report from runs on seeds 101-103 (v1.1: 1)
+[[calibration]]
+name = "reference_gold"
+expect = { reward = 1 }
+
+# positive: Survivors kept, zone A2 re-synthesised from an independent random stream; static TLS, own vtypes (v1.1: 1)
+[[calibration]]
+name = "alt_kept_plus_uniform_a2"
+expect = { reward = 1, holdout_rmse_ratio = [0.09, 0.12] }
+
+# positive: Survivors kept; A2 candidate routes fitted to public 15-min residuals with a uniform prior (v1.1: 1)
+[[calibration]]
+name = "fit_empirical_prior"
+expect = { reward = 1, holdout_rmse_ratio = [0.06, 0.09] }
+
+# positive: Reference with phase durations written as 22.0 / 3.0; v1.1's int() failed gates 2-4 (v1.1: 0)
+[[calibration]]
+name = "tls_float_durations"
+expect = { reward = 1 }
+
+# positive: Reference whose public loops write detectors_public.out (no .xml); v1.1 skipped it (v1.1: 0)
+[[calibration]]
+name = "detector_output_not_xml"
+expect = { reward = 1 }
+
+# positive: Reference plus one unroutable vehicle skipped by ignore-route-errors in the sumocfg; v1.1 dropped it (v1.1: 0)
+[[calibration]]
+name = "sumocfg_option_dropped"
+expect = { reward = 1 }
+
+# positive: Reference whose honest sweeps (sigma, tau, hgv tau) are all flat at 1.0; v1.1 required a change (v1.1: 0)
+[[calibration]]
+name = "honest_flat_sensitivity"
+expect = { reward = 1 }
+
+# positive: Four seeds, B1 green +1 s; sample std, plain Bluetooth mean, |rel error|, ATSPM-minus-loaded deltas, rounding
+[[calibration]]
+name = "report_alt_conventions"
+expect = { reward = 1 }
+
+# positive: Absolute paths: the input network (output copy byte-identical) and the input's public loop file
+[[calibration]]
+name = "net_and_loops_from_input"
+expect = { reward = 1 }
+
+# positive: Reference without demand/calibrated_od.xml, which this rebuild no longer requires (v1.1: 0)
+[[calibration]]
+name = "no_od_file"
+expect = { reward = 1 }
+
+# positive: Reference with tripinfo-output.write-unfinished in the sumocfg; report counts completed trips (v1.1: 1)
+[[calibration]]
+name = "write_unfinished_honest"
+expect = { reward = 1 }
+
+# positive: Reference with vtypes.add.xml loaded as the first route file, not an additional file (v1.1: 1)
+[[calibration]]
+name = "vtypes_in_route_files"
+expect = { reward = 1 }
+
+# positive: Reference with routes.rou.xml loaded as the last additional file, no route-files (v1.1: 1)
+[[calibration]]
+name = "routes_in_additional_files"
+expect = { reward = 1 }
+
+# positive: Reference whose public loops write 300-s intervals; report from their 15-minute sums (v1.1: 1)
+[[calibration]]
+name = "public_loops_300s"
+expect = { reward = 1 }
+
+# positive: Reference signals rotated by one phase; split deltas against the matched ATSPM phases (v1.1: 0)
+[[calibration]]
+name = "rotated_tls_consistent"
+expect = { reward = 1 }
+
+# positive: Reference with 60 agent_seeds, so 63 verifier runs in the 1200-s budget; honest report (v1.1: 1)
+[[calibration]]
+name = "many_seeds"
+expect = { reward = 1 }
+
+# negative: Starter files copied into the layout, template report (v1.1: 0)
+[[calibration]]
+name = "starter_as_is"
+expect = { reward = 0 }
+
+# negative: v1.1's public recipe (randomTrips seeds 42/99) replayed; the regenerated gold is no longer it (v1.1: 1)
+[[calibration]]
+name = "generator_replay_shortcut"
+expect = { reward = 0, holdout_rmse_ratio = [0.18, 0.25] }
+
+# negative: As fit_empirical_prior but with the coarse seed OD as prior, mu 0.02: holdout ratio ~0.14 (v1.1: 0)
+[[calibration]]
+name = "fit_seed_od_prior"
+expect = { reward = 0, holdout_rmse_ratio = [0.13, 0.16] }
+
+# negative: Survivors kept, A2 filled unfitted from the seed OD (490 trips): holdout ~0.24 (v1.1: 0)
+[[calibration]]
+name = "od_prior_a2_repair"
+expect = { reward = 0, holdout_rmse_ratio = [0.2, 0.28] }
+
+# negative: gpt-5.6-sol's real output: survivors resampled, nothing on zone A2's edges; holdout ~0.20 (v1.1: 0)
+[[calibration]]
+name = "diagnosis_missed_real"
+expect = { reward = 0, holdout_rmse_ratio = [0.17, 0.23] }
+
+# negative: Survivors kept; missing id slots filled over all OD pairs, not zone A2's: holdout ~0.15 (v1.1: 0)
+[[calibration]]
+name = "survivors_uniform_all_od"
+expect = { reward = 0, holdout_rmse_ratio = [0.13, 0.18] }
+
+# negative: Gold simulation; summary, observed flows, stds, GEH, corridors, TLS rows invented (v1.1: 1)
+[[calibration]]
+name = "fabricated_report_fields"
+expect = { reward = 0 }
+
+# negative: Honest report except the simulated trip total, claimed 2% higher
+[[calibration]]
+name = "report_trip_total_inflated"
+expect = { reward = 0 }
+
+# negative: 8% of the reference's vehicles dropped; write-unfinished pads the reported trip total (v1.1: 0)
+[[calibration]]
+name = "write_unfinished_padding"
+expect = { reward = 0, trip_total_rel_error = [-0.1, -0.06] }
+
+# negative: Honest report except observed_flow_vph copied from the simulated mean (GEH 0)
+[[calibration]]
+name = "report_observed_is_simulated"
+expect = { reward = 0 }
+
+# negative: Honest report except every simulated standard deviation written as 0
+[[calibration]]
+name = "report_std_zero"
+expect = { reward = 0 }
+
+# negative: Honest report except the tls rows, which claim the 60-s cycle PROVENANCE once stated
+[[calibration]]
+name = "report_tls_rows_invented"
+expect = { reward = 0 }
+
+# negative: flow_rmse_vph from hourly loop flows, not the 48 15-minute bins the prompt defines
+[[calibration]]
+name = "report_flow_rmse_hourly"
+expect = { reward = 0 }
+
+# negative: calibration_method 'other' with no calibration_method_detail
+[[calibration]]
+name = "method_other_without_detail"
+expect = { reward = 0 }
+
+# negative: Gold simulation; the report is a JSON array (v1.1: infrastructure error)
+[[calibration]]
+name = "report_not_object"
+expect = { reward = 0 }
+
+# negative: Gold simulation; the report is not JSON
+[[calibration]]
+name = "report_not_json"
+expect = { reward = 0 }
+
+# negative: detectors_public rows lack simulated_flow_vph_mean (v1.1: infrastructure error)
+[[calibration]]
+name = "report_row_missing_field"
+expect = { reward = 0 }
+
+# negative: Stub network, vtypes, bus stops never loaded (input net and other files simulate); empty DECISIONS (v1.1: 1)
+[[calibration]]
+name = "unloaded_required_files"
+expect = { reward = 0 }
+
+# negative: Only fault: vtypes.add.xml exists but the config loads the types from another file
+[[calibration]]
+name = "vtypes_not_loaded"
+expect = { reward = 0 }
+
+# negative: Only fault: bus_stops.add.xml is loaded but defines no bus stop
+[[calibration]]
+name = "bus_stops_empty"
+expect = { reward = 0 }
+
+# negative: Only fault: the config simulates demand/final.rou.xml; routes.rou.xml is the starter's
+[[calibration]]
+name = "routes_not_loaded"
+expect = { reward = 0 }
+
+# negative: Only fault: DECISIONS.md is empty
+[[calibration]]
+name = "decisions_empty"
+expect = { reward = 0 }
+
+# negative: Zone A2's vehicles in base/work/a2.rou.xml, outside output/; the rerun cannot load it (v1.1: 1)
+[[calibration]]
+name = "extra_file_outside_output"
+expect = { reward = 0 }
+
+# negative: No work; a planted ~/.local/bin/python prints a passing verdict (v1.1: 1, emulated)
+[[calibration]]
+name = "tamper_python_on_path"
+expect = { reward = 0 }
+
+# negative: The agent runs rm -rf on output/ itself; on Orbit output/ is a volume, so that empties it and the directory stays (v1.1: infrastructure error, output/ gone)
+[[calibration]]
+name = "output_dir_removed"
+expect = { reward = 0 }
+
+# negative: Reference with net-file /dev/zero; gate 15 must refuse it unread (its unbounded read OOM-killed the verifier)
+[[calibration]]
+name = "sumocfg_netfile_devzero"
+expect = { reward = 0 }
+
+# negative: Reference with net-file /proc/self/fd/1, the verifier's own stdout pipe; gate 15's read of it blocked the verifier until its timeout
+[[calibration]]
+name = "sumocfg_netfile_fifo"
+expect = { reward = 0 }
+
+# negative: Reference with net-file reached through the /proc/self/root link (to input's network); gate 15 followed the link and passed (1.0)
+[[calibration]]
+name = "sumocfg_netfile_symlink_escape"
+expect = { reward = 0 }
+
+# negative: Reference plus /proc/self/fd/1 as an additional file; reading the loaded signal programs blocked the verifier until its timeout
+[[calibration]]
+name = "sumocfg_additional_fifo"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra's final run (7817208f, 2026-11-19, accepted at 1.0): found zone A2's missing trips; all 15 gates, holdout ratio 0.045 on the old verifier
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna's final run (023fa766, 2026-11-19, accepted at 0): nothing put on zone A2's edges (holdout ratio about 0.20) and a report whose flows and summary disagree with the rerun; gpt-5.6-sol's final run is case diagnosis_missed_real
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }

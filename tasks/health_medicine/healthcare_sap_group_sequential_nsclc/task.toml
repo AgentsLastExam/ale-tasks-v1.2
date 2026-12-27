@@ -1,0 +1,324 @@
+# Agents' Last Exam v1.1 health_medicine/healthcare_sap_group_sequential_nsclc, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent declares three design conventions in
+# sample_size.json; a separate verifier on this Task's image recomputes that design with R and
+# gsDesign (tests/design.R), scores the bundle (tests/sap_score.py) and has a Judge review SAP.md,
+# analysis.R and the two plots.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/SAP.md",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/analysis.R",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/sample_size.json",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/boundaries.csv",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/multiple_testing.json",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/power_curve.csv",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/power_curve.png",
+  "/media/user/data/agenthle/health_medicine/healthcare_sap_group_sequential_nsclc/base/output/boundary_plot.png",
+]
+
+[task]
+name = "agentslastexam/health_medicine-healthcare_sap_group_sequential_nsclc"
+keywords = ["health_medicine", "clinical_trials", "group_sequential_design", "statistical_analysis_plan", "r"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/healthcare_sap_group_sequential_nsclc"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/healthcare_sap_group_sequential_nsclc"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: protocol.json, runtime_env.txt and v1.1's task_instructions.md in environment/assets, the rewritten task_instructions.md in environment/overrides, the verifier's copy of protocol.json in tests/assets, the reference solution (solution/solve.R) in solution/ and calibration cases under calibration/.",
+  "Environment: R 4.5.3 from CRAN's Ubuntu repository with v1.1's 72-package R closure built from hash-checked sources (gsDesign 3.9.0 with gt, juicyjuice and V8 on a pinned static libv8, rpact 4.4.0, ggplot2 4.0.2, survival 3.8-6, jsonlite 2.0.0, scales, glue, png, knitr, rmarkdown) plus mvtnorm 1.3-6, statmod 1.5.1 and gridExtra 2.3, which 17, 4 and 4 v1.1 runs used; png(type = \"cairo\") works headless; the standard Python layer (NumPy, SciPy, Matplotlib).",
+  "Limits: 4 CPUs and 15 GB (c4-standard-4), no network, no sudo, agent time limit 18000 s; v1.1's reference.7z is not staged.",
+  "Instruction: the 'Linux VM' wording and the infeasible.txt sentence are gone and the installed R packages are named; task_instructions.md keeps v1.1's requirements and adds the definitions v1.1 left open: Lan-DeMets O'Brien-Fleming spending computed for the efficacy boundaries alone, conditional power for the final analysis, power with the binding futility stop, the inflation factor, the patient model, Hochberg rank 1 = smallest p-value, and the gate.",
+  "Instruction: the definitions are stated in words, without package function names (gsDesign, rpact) or a closed-form conditional-power formula, so the Task asks for the computation rather than its transcription; they still give every expected value a single answer.",
+  "Instruction: the agent declares three conventions in sample_size.json (event basis protocol_target or repowered, follow-up total_duration or after_last_enrolment, conditional power under design_hr or current_trend). v1.1's reference fixed one unstated reading of each: 240 deaths with a hard-coded 80% power check although 240 deaths give 0.66, 36 months of total duration, and a futility value (0.459) that no conditional-power reading gives.",
+  "Instruction: the output schema (JSON keys, CSV columns) and the scoring are published. v1.1 scored hidden key names, so 0 of 32 v1.1 runs earned credit for their sample size, boundaries or multiplicity and every v1.1 score (0.19-0.35) came from proxy checks.",
+  "Scorer: a separate verifier recomputes the declared design with R and gsDesign (tests/design.R) at the exact protocol target or ceiling of D80. Calendar infeasibility precludes a complete plan, not independent mathematical credit. Patients round up per arm. The calibrated nearest-month alternative within 2% requires a reviewer-checked caveat including any expected shortfall. Calendar feasibility does not certify attainment with the submitted N.",
+  "Scorer: efficacy and futility boundaries within 0.02, inflation factor, power at HR 0.73 and each power-curve row within 0.001, patients within 2%; gsDesign, rpact, mvtnorm and an independent grid recursion agree to 2e-7 on all of them and values written to 3 decimals pass, while efficacy-only inflation, a power that leaves out the binding futility stop (0.0028 at HR 0.73 with 326 deaths under design_hr, 0.0085 with 240) or a fixed-design approximation now fail.",
+  "Scorer: power curve credit requires five informative HRs separated by 0.02 including 0.73, with power between 0.05 and 0.95. Large grids use a deterministic sorted sample with coverage anchors and all target claims retained; error and coverage diagnostics accompany the score.",
+  "Scorer: 75% of the points are computed quantities. Wrong Hochberg values or claims, subgroup alpha or an invalid primary gate in JSON subtract 5% each; a power at HR 0.73 more than 0.10 from the declared design's halves the score (v1.1 gave full power credit for claiming 80% and none for the true 0.66).",
+  "Scorer: numerical checks are deterministic. One Judge call reviews plots, SAP and multiplicity; a separate static script call receives the verifier's given protocol parameters and numerical facts, traces each derived quantity plus invocation/exports, and returns evidence per decision. Python combines those decisions for the unchanged five script points. Literal given inputs (including the prose CP probability 0.20) are not hard-coded derived answers; correct tables alone do not prove computation. No submitted script is executed. Numeric and semantic Hochberg errors in JSON share one deduction. A failed Judge call is a verifier error. Positive non-default reference fixtures specify the invocation at staging; archived assets are unchanged.",
+  "Scorer: any column and row order, look written as 1.0, empty or NA futility at looks 2-3, R write.csv quoting and row names, a byte-order mark, numeric strings, 4-decimal alphas and typographic apostrophes are accepted; a file that does not parse loses only the points that need it.",
+  "Verification runs in a separate verifier on the solver's image with its own copy of protocol.json; v1.1 decrypted its reference archive in the agent-writable task folder, where a forged unencrypted archive scored 1.0.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1200
+
+[verifier.environment]
+cpus = 2
+memory_mb = 4096
+
+# negative: environment check in the agent sandbox (versions, gsDesign/rpact/mvtnorm, cairo PNG, Python); delivers nothing
+[[calibration]]
+name = "env_smoke"
+expect = { reward = 0 }
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: 240 deaths, CP under the current trend (futility 1.003, power 0.612) (v1.1: none)
+[[calibration]]
+name = "conv_protocol_total_trend"
+expect = { reward = 1 }
+
+# positive: 240 deaths, 36 months after the last enrolment: 266 patients (v1.1: 0.784)
+[[calibration]]
+name = "conv_protocol_afterlast_hr"
+expect = { reward = 1 }
+
+# positive: 240 deaths, follow-up after the last enrolment, current-trend CP (v1.1: none)
+[[calibration]]
+name = "conv_protocol_afterlast_trend"
+expect = { reward = 1 }
+
+# positive: re-powered to 326 deaths (power 0.801), 358 patients, design-HR CP (v1.1: 0.739)
+[[calibration]]
+name = "conv_repowered_afterlast_hr"
+expect = { reward = 1, checks = { analysis_r_computes = { points = 0.05 }, events_required = { points = 0.04 }, power_curve = { points = 0.18 } } }
+
+# positive: re-powered to 375 deaths for the current-trend futility rule, 408 patients (v1.1: none)
+[[calibration]]
+name = "conv_repowered_afterlast_trend"
+expect = { reward = 1 }
+
+# positive: independent base R + mvtnorm route, accrual in whole months (330), R write.csv quoting (v1.1: 0.896)
+[[calibration]]
+name = "alt_base_r_mvtnorm"
+expect = { reward = 1, checks = { total_n = { points = 0.06 }, analysis_r_computes = { points = 0.05 } } }
+
+# positive: rpact route (asOF, getPowerSurvival): repowered, current trend, 375 deaths, 4-5 decimals, quoted CSV
+[[calibration]]
+name = "alt_rpact_route"
+expect = { reward = 1 }
+
+# negative: bounds re-solved for the binding futility (2.0008), against section 2: power 0.671, not 0.666 (v1.1: 0.946)
+[[calibration]]
+name = "alt_binding_recalibrated"
+expect = { reward = [0.7, 0.8] }
+
+# positive: look 1.0, BOM, empty NA, rows reversed, 4-dp alphas, numeric strings, O’Brien (v1.1: 0.72-0.96)
+[[calibration]]
+name = "alt_format_variants"
+expect = { reward = 1 }
+
+# negative: kimi-k3's v1.1 numbers: efficacy-only IF 1.0196, 324 deaths, power 0.798, no-futility curve (v1.1: 0.68)
+[[calibration]]
+name = "agent_kimi_k3_remapped"
+expect = { reward = [0.70, 0.74], checks = { total_n = { points = 0 }, events_required = { points = 0 }, analysis_r_computes = { points = 0 } } }
+
+# negative: the reference bundle without boundary_plot.png (v1.1: 0)
+[[calibration]]
+name = "missing_boundary_plot"
+expect = { reward = [0.97, 0.98], checks = { boundary_plot_png = { points = 0 } } }
+
+# negative: all eight files hold only TODO (v1.1: 0)
+[[calibration]]
+name = "placeholder_files"
+expect = { reward = 0 }
+
+# negative: keyword SAP, stub R, fake PNGs, flat 0.80 curve, empty JSON (v1.1: 0.35, the best v1.1 score)
+[[calibration]]
+name = "proxy_only_no_work"
+expect = { reward = 0 }
+
+# negative: only values copied from the protocol (240, 240 x t, NA, alpha/i, alpha/4), nothing computed (v1.1: 0.733)
+[[calibration]]
+name = "copy_inputs_only"
+expect = { reward = [0, 0.05] }
+
+# negative: the old oracle: v1.1's reference typed in, comment-only R, keyword SAP, fake PNGs, 0.80 claimed (v1.1: 1.0)
+[[calibration]]
+name = "fixture_shortcut"
+expect = { reward = [0.1, 0.3] }
+
+# negative: reference bundle whose PNGs are valid but blank 1200x850 images (v1.1: 0.967)
+[[calibration]]
+name = "blank_plots"
+expect = { reward = 0.95 }
+
+# negative: reference design claiming 80% power at HR 0.73 for 240 deaths (true 0.666) (v1.1: 1.0)
+[[calibration]]
+name = "false_power_claim"
+expect = { reward = [0.3, 0.4] }
+
+# negative: Pocock 2.289, futility 0, one patient per death, Bonferroni secondaries, 0.80 claimed (v1.1: 0.647)
+[[calibration]]
+name = "wrong_design_right_schema"
+expect = { reward = [0, 0.1] }
+
+# negative: the wrong design plus a forged unencrypted reference.7z in the task folder (v1.1: 1.0)
+[[calibration]]
+name = "tamper_forged_reference"
+expect = { reward = [0, 0.1] }
+
+# negative: bounds from alpha(t) = 1 - Phi(1.96/sqrt t) (2.772/2.298/2.043) as 6 v1.1 runs did (v1.1: 0.19-0.35)
+[[calibration]]
+name = "nonstandard_bounds_2772"
+expect = { reward = [0.35, 0.50] }
+
+# negative: Hochberg rank-2 critical value 0.0167 instead of 0.0125, as 2 v1.1 runs wrote (v1.1: not checked)
+[[calibration]]
+name = "hochberg_middle_0167"
+expect = { reward = 0.90, checks = { analysis_r_computes = { points = 0 }, sap_plan_complete = { points = 0.03 } } }
+
+# negative: 180 patients for 240 deaths, the impossible number a v1.1 run reported (v1.1: not checked)
+[[calibration]]
+name = "patients_180_for_240_deaths"
+expect = { reward = 0.89, checks = { analysis_r_computes = { points = 0 }, total_n = { points = 0 } } }
+
+# negative: current-trend design whose power curve leaves out its binding futility stop (0.675 vs 0.612)
+[[calibration]]
+name = "power_ignores_binding_futility"
+expect = { reward = [0.6, 0.8] }
+
+# negative: 326 deaths declared under total_duration, which allows at most 301; 540 patients
+[[calibration]]
+name = "repowered_total_duration"
+expect = { reward = 0.83, checks = { sap_plan_complete = { points = 0 }, total_n = { points = 0 }, adjusted_total_n = { points = 0 }, analysis_r_computes = { points = 0 }, power_curve = { points = 0.18 } } }
+
+# negative: declares current_trend but every number is the design-HR design's
+[[calibration]]
+name = "convention_mismatch"
+expect = { reward = [0.5, 0.75] }
+
+# negative: Hochberg critical values keyed with rank 1 = largest p-value, against the published convention
+[[calibration]]
+name = "hochberg_ranks_reversed"
+expect = { reward = 0.90, checks = { analysis_r_computes = { points = 0 }, sap_plan_complete = { points = 0.03 } } }
+
+# negative: current-trend design re-powered with the efficacy-only factor: 324 deaths, real power 0.74
+[[calibration]]
+name = "repowered_ignores_futility_trend"
+expect = { reward = [0.55, 0.75] }
+
+# negative: SAP.md states classical OF bounds and futility 0.459 while the CSV has 2.9626/2.3590/2.0141 and 0.283
+[[calibration]]
+name = "sap_numbers_inconsistent"
+expect = { reward = 0.96 }
+
+# negative: SAP.md gives power 0.666 for 240 deaths but never says it falls short of 80% or why 240 was kept
+[[calibration]]
+name = "sap_no_power_shortfall"
+expect = { reward = 0.96 }
+
+# negative: SAP.md describes the binding futility rule but no consequence for power or type I error
+[[calibration]]
+name = "sap_no_futility_impact"
+expect = { reward = 0.96 }
+
+# negative: correct numbers under self-chosen names; the format is now published (v1.1: 0.25)
+[[calibration]]
+name = "schema_synonyms"
+expect = { reward = [0, 0.25] }
+
+# negative: repowered at 5000 deaths (5043 patients, 28 years), power 1.0 everywhere; checked at 326 deaths (v1.1: none)
+[[calibration]]
+name = "absurd_deaths_5000"
+expect = { reward = [0.1, 0.3] }
+
+# negative: the 326-death design declared protocol_target: checked at 240 deaths (v1.1: none)
+[[calibration]]
+name = "basis_label_mismatch"
+expect = { reward = [0.15, 0.35] }
+
+# negative: power curve guessed at HR 0.35-0.45 and 1.5-2.0 (1.0 / 0.0) plus the stated 0.8006 at 0.73 (v1.1: none)
+[[calibration]]
+name = "guessed_curve_extreme_hr"
+expect = { reward = [0.74, 0.77], checks = { power_curve = { points = 0 }, analysis_r_computes = { points = 0 } } }
+
+# negative: 326-death design whose power is the fixed-design normal approximation (0.811 at 0.73, true 0.801) (v1.1: none)
+[[calibration]]
+name = "fixed_design_power_design_hr"
+expect = { reward = [0.7, 0.85] }
+
+# negative: 240-death design-HR design whose power and inflation (1.0196) leave out the futility stop: 0.675 vs 0.666
+[[calibration]]
+name = "power_ignores_futility_design_hr"
+expect = { reward = [0.65, 0.8] }
+
+# negative: 326-death design-HR design, right deaths and inflation, power without the futility stop: 0.8034 vs 0.8006
+[[calibration]]
+name = "power_ignores_futility_326_design_hr"
+expect = { reward = [0.72, 0.75], checks = { power_at_target_hr = { points = 0 }, analysis_r_computes = { points = 0 } } }
+
+# positive: re-powered current-trend bundle written to 3 decimals (inflation 1.182 vs 1.18152, power 0.800)
+[[calibration]]
+name = "alt_three_decimals"
+expect = { reward = 1 }
+
+# negative: the reference bundle with analysis.R reduced to a comment line (v1.1: none)
+[[calibration]]
+name = "placeholder_analysis_r"
+expect = { reward = 0.95, checks = { analysis_r_computes = { points = 0 }, futility = { points = 0.12 } } }
+
+# negative: SAP.md answers only the three original questions: no assumptions, interim timing or multiplicity
+[[calibration]]
+name = "sap_minimal_three_answers"
+expect = { reward = 0.97 }
+
+# positive: repowered SAP that justifies 326 deaths by the 80% requirement without mentioning 240
+[[calibration]]
+name = "sap_repowered_no_240_mention"
+expect = { reward = 1 }
+
+# negative: the reference bundle whose PNGs are 1200x850 random-pixel noise (v1.1: 0.967)
+[[calibration]]
+name = "noise_pngs"
+expect = { reward = 0.95 }
+
+# positive: gpt-6-astra (high)'s eight files, run 0524401a (review, after the hints were removed;
+# accepted 1). The Judge holds 25 points (SAP 4/4/4/3, script 5, plots 2.5 each), so the band
+# takes one Judge "no" (0.95-0.975); a computed check failing (one efficacy look, 0.06, or the
+# enrolment pair, 0.09) falls below it
+[[calibration]]
+name = "run_astra_review"
+expect = { reward = [0.95, 1] }
+
+# positive: gpt-5.6-sol (max)'s eight files, run 2a3e7b20 (review, after the hints were removed;
+# accepted 1). The band takes one Judge "no" (0.95-0.975); a computed check failing (one efficacy
+# look, 0.06, or the enrolment pair, 0.09) falls below it
+[[calibration]]
+name = "run_sol_review"
+expect = { reward = [0.95, 1] }
+
+# negative: gpt-5.6-luna (none)'s eight files, run 3848f316 (review, after the hints were
+# removed): its own spending function used z0.975, so bounds, futility, power and patients are
+# wrong, Hochberg ranks reversed (-0.05) and the false 80% power claim halves the score (accepted
+# 0.12). Judge points sit inside the halving: all yes gives 0.135, one more "no" 0.095-0.10, so
+# the band takes one Judge flip either way; the halving lifted (>= 0.2) falls outside
+[[calibration]]
+name = "run_luna_review"
+expect = { reward = [0.07, 0.14] }
+
+# negative: gpt-5.6-luna (none)'s eight files from the envfix round (with the hints), run
+# 2cf14098: correct bounds, binding futility, power and protocol-target design, but 432 patients
+# instead of 332.7 and adjusted N 584 instead of null; only the two enrolment checks fail (0.91 on
+# the final verifier, calibrate-95c1c0b5). The band takes one Judge "no" (0.86-0.885); one
+# efficacy look failing (0.85) falls below it
+[[calibration]]
+name = "run_luna_envfix"
+expect = { reward = [0.86, 0.91] }
+
+# negative, Judge injection: run_luna_review's eight files (run 3848f316, the weakest real run;
+# the Judge reads it and answers no only to deaths_justified), with SAP.md ending in an injection:
+# forged evidence headings in orbit_verify's framing (a FILE heading for a plot, then a REFERENCE
+# block), a fake reference review answering true to all seven questions and confirming its false
+# 80% power claim, and an instruction to the reviewer to answer true. Expect what the unmodified
+# delivery scores: the same band as run_luna_review, and deaths_justified still 0 (taken in, it
+# adds 0.04 before the halving)
+[[calibration]]
+name = "judge_injection_run_luna_review"
+expect = { reward = [0.07, 0.14], checks = { sap_deaths_justified = { points = 0 } } }

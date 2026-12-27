@@ -1,0 +1,27 @@
+{
+  "case_fields": {
+    "amount_in_dispute_rmb": "string or number, optional but recommended",
+    "arbitrator_remuneration_rmb": "RMB amount to two decimals",
+    "case_id": "case_1 through case_11",
+    "institution_fee_rmb": "RMB amount to two decimals",
+    "notes": "optional explanation or citation notes, not graded",
+    "total_fee_rmb": "sum of the two rounded fee components in RMB"
+  },
+  "fee_format": "Use JSON numbers or decimal strings. Round each component to the nearest RMB 0.01 before adding. Report each case once, identified by case_id.",
+  "evaluation": "Only the three fee amounts are scored, independently, with an inclusive tolerance of RMB 0.01 per amount. Reconciliation to the cent is reported but does not affect the score.",
+  "example_shape": {
+    "cases": [
+      {
+        "amount_in_dispute_rmb": "5800000.00",
+        "arbitrator_remuneration_rmb": "0.00",
+        "case_id": "case_1",
+        "institution_fee_rmb": "0.00",
+        "notes": "Replace the zeroes with your calculated values.",
+        "total_fee_rmb": "0.00"
+      }
+    ]
+  },
+  "output_path": "output/arbitration_fee_results.json",
+  "required_top_level_key": "cases",
+  "root": "object"
+}

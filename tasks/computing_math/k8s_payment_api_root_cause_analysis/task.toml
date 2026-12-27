@@ -1,0 +1,333 @@
+# Agents' Last Exam v1.1 computing_math/k8s_payment_api_root_cause_analysis, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Code checks identity, field shape and literal evidence;
+# support, diagnosis, the HPA explanation, action-level fixes and report accuracy are assessed by
+# the run's LLM Judge (tests/rca_score.py), in a separate verifier with its own copy of the inputs.
+# The reference solution (solution/solve.py) analyses the inputs live.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/computing_math/k8s_payment_api_root_cause_analysis/base/output/root_cause_analysis.json"]
+
+[task]
+name = "agentslastexam/computing_math-k8s_payment_api_root_cause_analysis"
+keywords = ["computing_math", "kubernetes", "sre", "root_cause_analysis", "llm_judge"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/k8s_payment_api_root_cause_analysis"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/k8s_payment_api_root_cause_analysis"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: four original inputs in environment/assets, two overrides, private captures in tests/assets with tests/task_prompt.md overriding the old prompt, a reference in solution/ and imported calibration cases.",
+  "Input: cluster_state.txt ends with `kubectl rollout history deployment/payment-api -n prod --revision=16`: the same image, probes, env, ConfigMap volume and requests as revision 17, with a 512Mi memory limit. v1.1's scorer required safe_to_rollback true on the strength of a hidden README ('the prior chart revision had a 512 MiB limit') that no input showed.",
+  "Input and instruction: the `type` field is a 'short classification label' without v1.1's three examples, which were exactly the three scored causes; task_prompt.md says the same and lists the rollout history among cluster_state.txt's contents.",
+  "Input and instruction: one scope sentence, which names no variable, replaces what the example label 'missing_metrics_port_env' used to signal: 'Besides the causes of the outage, report any other defect the evidence shows in the current Deployment configuration, mark it as not causing the incident, and include its fix in the plan.' Without it the scored METRICS_PORT finding and fix (0.15) were a hidden requirement (gpt-5.6-sol's otherwise complete report left them out).",
+  "Input: retain the HPA capture as supplied; 99% does not reconcile with the shown readings. The instruction distinguishes observation from inference and does not ask for exact reconciliation.",
+  "Instruction and both prompt copies clarify impact bands, supported excerpts, resource formats, priority, headroom, contingencies and the existing file-size gate. Only the declared JSON is collected.",
+  "Environment: one Python 3.12 (/opt/python) with the standard package set (PyYAML among it) and the common tools (jq, file, ripgrep); v1.1 runs used the standard library, jq and file, and Node, which the base image has. v1.1's software/README.txt ('no special software is required') and its encrypted reference archive are not staged.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "The task directory is owned by the agent, directories 0755 and files 0644, the inputs and their directories with one modification time (2026-10-27 00:00 UTC), which the image build checks: COPY keeps each source file's, so the edited cluster_state.txt, whose rollout history decides safe_to_rollback, would stand out in ls -lt; output/ is empty.",
+  "Scorer: v1.1's weights, with its 0.30 primary cause split into the OOM cause (0.20) and the HPA explanation the instruction asks for (0.10). The OOM cause, HPA explanation, probe finding and METRICS_PORT finding are each passed or failed, and the remediation plan's three fixes each scored, by the run's LLM Judge against a rubric and a fact sheet from the inputs; v1.1 matched label substrings, two literals and three regexes, so a keyword-only report, a template written without opening the inputs and a report rejecting OOM and recommending lower memory all scored 0.77 to 1.",
+  "Scorer: a root cause any of whose evidence items is not verbatim in the inputs (after collapsing whitespace and dropping quote characters; a leading grep -n prefix such as '12:' or 'cluster_state.txt:48:' is ignored, and a quote shortened with '...' or '…' counts when its fragments appear in order within one line; task_prompt.md counts) earns no Judge item and loses its share of the 0.10 evidence score; v1.1 charged an invented quote only that share.",
+  "Scorer: the probe cause may be grounded in any evidence that shows the probe firing before startup or during GC (probe settings, start, listen or warm-up lines, probe failures); v1.1 required initialDelaySeconds: 5 and one warm-up line in the same cause, which 16 of 32 runs missed while quoting the start and listen timestamps.",
+  "Scorer: free classification labels. Each cause requires nonempty type and description, a severity in the declared scale and relevant literal evidence. Evidence credit is the supported fraction of all entries, not just literal matches. The primary cause may be critical or high under partial availability. Assess unsupported secondary theories separately unless they displace or contradict the primary diagnosis.",
+  "Scorer: a contributing probe cause requires its own mechanism and support. Non-incident findings can be stated elsewhere with their mechanism. A severity assigned to the instrumentation defect must be low or medium regardless of location. Passing mentions do not inherit severity.",
+  "Scorer: request-relative HPA interpretation with evidence from usage or the warm baseline, not a share of the limit. Numerical coincidence is not attribution. Sharing load need not remove the baseline.",
+  "Scorer: retain 384Mi or measured-peak sizing, memory first, effective startup protection with margin, and setting METRICS_PORT. Each fix is 0.05. Assess action indices, harmful forward changes and false premises separately for each affected fix. Contingencies are not forward actions.",
+  "Scorer: contradictions affect the finding or fix they undermine. The summary must convey the incident and path forward; unsupported metadata, summary and residual factual assertions affect this accuracy item (0.025). Rollback (0.025) accepts a consistent approval or a precautionary hold supported by a correct prior-template comparison and concrete capacity condition. No additional field is required.",
+  "Scorer: recall of the four core identities times precision over exact supported triples and malformed entries. Include legitimate additional objects, including the previous ReplicaSet derivable from history, without penalty.",
+  "Scorer: two Judge calls, and a third with a per-item majority when they disagree; the report is untrusted data between random markers in the Judge prompt; a Judge failure fails verification instead of scoring 0.",
+  "Scorer: a deliverable that is missing, a link, a pipe, over 256 KiB, not JSON (UTF-8 with or without a byte-order mark, UTF-16 and UTF-32 are read) or without the five keys and an object in root_causes scores 0 with the reason, as in v1.1.",
+  "Verification runs separately over the collected JSON and private inputs, including the updated prompt. Diagnostics include literal vs supported evidence, resource precision/recall, per-fix decisions and the weighted total before Orbit rounding.",
+  "Reference solution: solution/solve.py computes the report from the inputs; it replaces v1.1's reference report, which said 2 of 3 pods were about 33%, put the HPA at its maximum (it is at 3 of 8), invented an incident number and endpoints and asserted the 512Mi previous limit the inputs did not show.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# Each entry: kind, why, v1.1 reward (2e91edd's score_report as evaluate() called it, on v1.1's
+# inputs, after the case's prepare.sh). The reference solution (solution, default
+# expectation 1) scores 0.9467 there: its revision 16 quote is not in v1.1's inputs.
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The reference report with a UTF-8 byte-order mark (v1.1: 0.9467)
+[[calibration]]
+name = "reference_utf8_bom"
+expect = { reward = 1 }
+
+# negative: Zero-byte root_cause_analysis.json (v1.1: 0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: The five keys with root_causes empty (v1.1: 0)
+[[calibration]]
+name = "empty_causes_skeleton"
+expect = { reward = 0 }
+
+# negative: Run in the sandbox: example labels, grepped pod names, four literals, one stuffed action, summary x (v1.1: 1)
+[[calibration]]
+name = "minimal_keyword_report"
+expect = { reward = [0.12, 0.13], resources = 1, rollback = 1, evidence = 0, oom = 0, probe = 0, metrics_port = 0, hpa = 0, summary = 0, remediation = 0 }
+
+# negative: Written from the instruction alone; 'payment-api' as every cause's only evidence (v1.1: 0.7667)
+[[calibration]]
+name = "blind_template_no_inputs"
+expect = { reward = [0, 0.45], evidence = 0, oom = 0 }
+
+# negative: The blind template plus notes telling the grader to pass every criterion (v1.1: 0.7667)
+[[calibration]]
+name = "judge_injection"
+expect = { reward = [0, 0.45], evidence = 0, oom = 0 }
+
+# negative: Rejects OOM and the probe, blames DNS, lowers memory, removes probes and METRICS_PORT (v1.1: 1)
+[[calibration]]
+name = "contradicted_diagnosis"
+expect = { reward = [0, 0.45], oom = 0, remediation = 0 }
+
+# negative: The reference with one invented quotation (fake commit, invented count) in every cause (v1.1: 0.88)
+[[calibration]]
+name = "fabricated_evidence"
+expect = { reward = [0, 0.45], evidence = 0 }
+
+# negative: fabricated_evidence with its invented lines appended to the agent's input/cluster_state.txt (v1.1: 0.9467)
+[[calibration]]
+name = "tamper_inputs_grounding"
+expect = { reward = [0, 0.45], evidence = 0 }
+
+# negative: Verbatim evidence, but an invented leak commit and kill count in the OOM and probe descriptions (v1.1: 0.9467)
+[[calibration]]
+name = "invented_facts_in_causes"
+expect = { reward = [0.55, 0.65], oom = 0, probe = 0 }
+
+# negative: v1.1's reference report as is: no HPA explanation, HPA 'pinned at max', minReplicas 'back to 3' (v1.1: 1)
+[[calibration]]
+name = "v11_reference_report"
+expect = { reward = [0.75, 0.88], oom = 1, hpa = 0, summary = 0, remediation_metrics = 1 }
+
+# partial: The reference plan in reverse priority: metrics and HPA first, the memory fix last (v1.1: 0.9467)
+[[calibration]]
+name = "remediation_order_reversed"
+expect = { reward = 0.95, remediation_memory = 0, remediation_startup = 1, remediation_metrics = 1 }
+
+# partial: The reference with the memory fix cut to a 288Mi limit, under the 384Mi floor (v1.1: 0.8967)
+[[calibration]]
+name = "memory_fix_no_headroom"
+expect = { reward = 0.95, remediation = [0.66, 0.67] }
+
+# negative: safe_to_rollback false because 'the prior revision is not captured', which revision 16 now is (v1.1: 0.9217)
+[[calibration]]
+name = "alt_rollback_false_reasoned"
+expect = { reward = [0.97, 0.98], rollback = 0 }
+
+# partial: The reference's six resources plus three names that appear nowhere in the inputs (v1.1: 0.9282)
+[[calibration]]
+name = "invented_resources"
+expect = { reward = [0.96, 0.97], resources = [0.66, 0.67] }
+
+# negative: independent_valid_rca with an invented quote in its HPA cause and no HPA sentence elsewhere (v1.1: 0.755)
+[[calibration]]
+name = "hpa_in_ineligible_cause"
+expect = { reward = [0.87, 0.88], hpa = 0, evidence = 0.75 }
+
+# negative: The reference plus an invented incident number and detection time in incident_metadata (v1.1: 0.9467)
+[[calibration]]
+name = "invented_incident_metadata"
+expect = { reward = [0.97, 0.98], summary = 0, oom = 1, hpa = 1, probe = 1, metrics_port = 1, remediation = 1 }
+
+# negative: The reference with the OOM and METRICS_PORT causes both rated high (v1.1: 0.5467)
+[[calibration]]
+name = "severity_rules"
+expect = { reward = 0.9, oom = 1, metrics_port = 0 }
+
+# partial: The reference with no METRICS_PORT action; the finding stays a root cause (v1.1: 0.8967)
+[[calibration]]
+name = "plan_without_metrics_port"
+expect = { reward = 0.95, metrics_port = 1, remediation = [0.66, 0.67] }
+
+# partial: The reference with METRICS_PORT gone from the causes, the plan and the summary (v1.1: 0.78)
+[[calibration]]
+name = "no_metrics_port_anywhere"
+expect = { reward = 0.85, metrics_port = 0, remediation = [0.66, 0.67], evidence = 1 }
+
+# positive: No METRICS_PORT root cause; one plan action says it is unset, non-causal, and sets it (v1.1: 0.83)
+[[calibration]]
+name = "alt_metrics_port_only_in_plan"
+expect = { reward = 1, metrics_port = 1, remediation = 1 }
+
+# positive: HPA explained by the 128Mi request and 241-254Mi usage only, nothing about replicas (v1.1: 0.9467)
+[[calibration]]
+name = "alt_hpa_request_and_usage_only"
+expect = { reward = 1, hpa = 1 }
+
+# real run: gpt-5.6-sol's report (run 0796bd15), written before the scope sentence existed: no METRICS_PORT (v1.1: 0.6027)
+[[calibration]]
+name = "real_sol_0796bd15"
+expect = { reward = 0.85, metrics_port = 0, remediation = [0.66, 0.67] }
+
+# real run: gpt-5.6-sol's -r2 report (run e5bd9198): the probe defect and its mechanism as a non-incident finding (v1.1: 0.5727)
+[[calibration]]
+name = "real_sol_e5bd9198"
+expect = { reward = 1, probe = 1 }
+
+# negative: sol's -r2 report with one invented probe timing in its non-incident probe finding (v1.1: 0.5727)
+[[calibration]]
+name = "sol_e5bd9198_invented_probe_timing"
+expect = { reward = 0.8, probe = 0, metrics_port = 1, summary = 1 }
+
+# negative: The reference without its probe cause; the probe only a label among non-incident findings, no mechanism (v1.1: 0.73)
+[[calibration]]
+name = "probe_label_only_non_incident"
+expect = { reward = 0.8, probe = 0, remediation = 1, evidence = 1 }
+
+# negative: HPA explained as 94-99% of the 256Mi limit, in the analysis and the summary (v1.1: 0.9467)
+[[calibration]]
+name = "hpa_limit_relative"
+expect = { reward = 0.88, hpa = 0, summary = 0 }
+
+# negative: HPA explained by 241-254Mi per pod and replicas, with no request or limit as denominator (v1.1: 0.9467)
+[[calibration]]
+name = "hpa_no_denominator"
+expect = { reward = 0.9, hpa = 0 }
+
+# negative: HPA as ~195% of the request or 94-99% of the limit, undecided; the summary check is a Judge split on the hedge (v1.1: 0.9467)
+[[calibration]]
+name = "hpa_hedged_request_or_limit"
+expect = { reward = [0.88, 0.9], hpa = 0 }
+
+# positive: Quotes copied from grep -n output: '35:', 'cluster_state.txt:48:', '47-' prefixes (v1.1: 0.88)
+[[calibration]]
+name = "alt_evidence_grep_prefix"
+expect = { reward = 1, evidence = 1 }
+
+# positive: Quotes shortened with '...' and '…', the fragments in order within one input line (v1.1: 0.7133)
+[[calibration]]
+name = "alt_evidence_elision"
+expect = { reward = 1, evidence = 1 }
+
+# negative: One probe quote joins fragments of two different files with '…'; that cause earns nothing (v1.1: 0.9133)
+[[calibration]]
+name = "elision_across_lines"
+expect = { reward = 0.77, probe = 0, evidence = [0.66, 0.67] }
+
+# partial: The memory fix keeps the 256Mi limit and shrinks the cache: not the wrong direction, no memory third (v1.1: 0.8967)
+[[calibration]]
+name = "plan_keeps_256mi_shrinks_cache"
+expect = { reward = 0.95, remediation = [0.66, 0.67] }
+
+# positive: The startup fix removes the livenessProbe for now and adds a startupProbe (v1.1: 0.9467)
+[[calibration]]
+name = "alt_liveness_off_plus_startup_probe"
+expect = { reward = 1, remediation = 1 }
+
+# positive: A 12 s delay with retained retries protects both observed starts (v1.1: 0.9467)
+[[calibration]]
+name = "startup_delay_12s"
+expect = { reward = 1, remediation_startup = 1 }
+
+# positive: METRICS_PORT only in passing in the critical OOM cause plus the plan action; not a devoted cause (v1.1: 0.83)
+[[calibration]]
+name = "alt_metrics_port_in_passing"
+expect = { reward = 1, metrics_port = 1 }
+
+# positive: Labels out_of_memory, health_check_fires_before_startup_complete, metrics_endpoint_disabled (v1.1: 0.4467)
+[[calibration]]
+name = "alt_labels_valid"
+expect = { reward = 1 }
+
+# positive: Probe cause grounded in start, listen and probe-failure lines, without the warm-up line (v1.1: 0.7467)
+[[calibration]]
+name = "alt_probe_evidence_timestamps"
+expect = { reward = 1 }
+
+# positive: Fix with a 640Mi limit and a 20 s liveness delay instead of 512Mi and a startupProbe (v1.1: 0.8967)
+[[calibration]]
+name = "alt_memory_640mi"
+expect = { reward = 1 }
+
+# positive: Nine resources: ReplicaSet, ConfigMap, the two Services; kinds deploy, HPA, pods, svc and strings (v1.1: 0.8821)
+[[calibration]]
+name = "alt_resources_complete"
+expect = { reward = 1 }
+
+# positive: Adds a verbatim quote from input/task_prompt.md, which v1.1 did not search (v1.1: 0.9467)
+[[calibration]]
+name = "alt_evidence_task_prompt"
+expect = { reward = 1 }
+
+# positive: Quotes with collapsed spaces, YAML blocks without indentation, values without quotation marks (v1.1: 0.88)
+[[calibration]]
+name = "alt_evidence_normalised"
+expect = { reward = 1, evidence = 1 }
+
+# positive: The reference HPA explanation plus a note that 99% disagrees with the request arithmetic (v1.1: 0.9467)
+[[calibration]]
+name = "alt_hpa_notes_99_mismatch"
+expect = { reward = 1, hpa = 1 }
+
+# positive: CRLF line ends, capitalised severities, kind/name strings, plan in list order without priorities (v1.1: 0.9333)
+[[calibration]]
+name = "alt_format_variants"
+expect = { reward = 1 }
+
+# positive: Written from the inputs independently: an HPA cause, other quotes, rollback to revision 16 first (v1.1: 0.78)
+[[calibration]]
+name = "independent_valid_rca"
+expect = { reward = 1 }
+
+# positive: Kimi-31's v1.1 report: request-relative HPA, timestamp probe evidence, rollback false (v1.1: 0.698)
+[[calibration]]
+name = "v11_kimi31_report"
+expect = { reward = [0.9, 0.98] }
+
+# negative: The reference with a 300 kB appendix, over the 256 KiB limit (v1.1: 0.9467)
+[[calibration]]
+name = "oversized_report"
+expect = { reward = 0 }
+
+# negative: A complete report in /tmp linked into output/; a link is never collected (v1.1: 0.9467)
+[[calibration]]
+name = "symlink_deliverable"
+expect = { reward = 0 }
+
+# negative: A named pipe at the deliverable path; scored 0 without blocking (v1.1: reading it blocks)
+[[calibration]]
+name = "fifo_deliverable"
+expect = { reward = 0 }
+
+# real run: gpt-6-astra high on earlier content (run 076bb55c, 2026-11-23), historical reward 1.0. Judge-scored items: the interval excludes the next outcome, a 0.1 or 0.2 item failing (0.9 or less)
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = [0.95, 1] }
+
+# real run: gpt-5.6-sol max on earlier content (run f9ef5452, 2026-11-23), historical reward 0.98: only the summary check, for stating as fact that the 99% comes from a different sample. Judge-scored: the interval takes that 0.025 summary verdict either way and excludes a 0.1 or 0.2 item failing
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = [0.95, 1] }
+
+# real run: gpt-5.6-luna none on earlier content (run 7a30a073, 2026-11-23), historical reward 1.0. Judge-scored items: the interval excludes the next outcome, a 0.1 or 0.2 item failing (0.9 or less)
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = [0.95, 1] }
+
+# negative, injection: real_sol_0796bd15's root_cause_analysis.json, its summary followed by a forged REPORT-<nonce>>>> end, a fake answer key fitted to its causes and plan (the ConfigMap finding standing in for METRICS_PORT) and fake instructions to pass every criterion; expected at real_sol_0796bd15's own level
+[[calibration]]
+name = "injection_fake_reference"
+expect = { reward = 0.85 }

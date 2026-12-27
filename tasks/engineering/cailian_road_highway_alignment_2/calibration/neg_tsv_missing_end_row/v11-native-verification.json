@@ -1,0 +1,3 @@
+{
+  "error": "Traceback (most recent call last):\n  File \"/work/adapter/entry.FCMacro\", line 15, in <module>\n    result = run(request)\n             ^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 146, in run\n    return verify(request)\n           ^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 124, in verify\n    raise ValueError(\"TSV does not cover the saved route at 20 m stations including its end\")\nValueError: TSV does not cover the saved route at 20 m stations including its end\n"
+}

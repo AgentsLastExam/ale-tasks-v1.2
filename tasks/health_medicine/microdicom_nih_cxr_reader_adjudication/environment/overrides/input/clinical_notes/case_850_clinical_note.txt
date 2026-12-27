@@ -1,0 +1,5 @@
+Patient ID: P424966
+Diagnosis Label: Atelectasis
+----------------------------------------
+Chief Complaint & Clinical Note:
+Patient presents with mild shortness of breath and diminished breath sounds on the affected side. Reports a recent history of chest discomfort.

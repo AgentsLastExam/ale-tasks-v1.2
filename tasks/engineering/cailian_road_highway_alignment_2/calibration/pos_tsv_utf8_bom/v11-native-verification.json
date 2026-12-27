@@ -1,0 +1,3 @@
+{
+  "error": "Traceback (most recent call last):\n  File \"/work/adapter/entry.FCMacro\", line 15, in <module>\n    result = run(request)\n             ^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 146, in run\n    return verify(request)\n           ^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 121, in verify\n    stations = [float(row[\"Station\"]) for row in rows]\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 121, in <listcomp>\n    stations = [float(row[\"Station\"]) for row in rows]\n                      ~~~^^^^^^^^^^^\nKeyError: 'Station'\n"
+}

@@ -1,0 +1,497 @@
+# Agents' Last Exam v1.1 computing_math/data_pipeline_etl_instance_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent builds a SQLite star schema and two JSON
+# sidecars from messy retail files and a late correction feed; a separate verifier compares the
+# warehouse row by row with the reference (tests/assets/warehouse.db, v1.1's with the feed applied)
+# and checks the sidecars against the warehouse.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/computing_math/data_pipeline_etl_instance_1/base/output/warehouse.db",
+  "/media/user/data/agenthle/computing_math/data_pipeline_etl_instance_1/base/output/data_quality_report.json",
+  "/media/user/data/agenthle/computing_math/data_pipeline_etl_instance_1/base/output/warehouse_summary.json",
+]
+
+[task]
+name = "agentslastexam/computing_math-data_pipeline_etl_instance_1"
+keywords = ["computing_math", "data_engineering", "etl", "sqlite", "pandas"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "computing_math/data_pipeline_etl_instance_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/computing_math/data_pipeline_etl_instance_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets; the edited task_prompt.md, output_contract.json, target_schema_spec.json and software/ and the added correction feed in environment/overrides; the reference warehouse in tests/assets; a live pandas reference solution in solution/ and calibration cases under calibration/.",
+  "Correction feed (input/raw_corrections/transaction_corrections.csv, added for difficulty: a late batch that warehouses really receive): 138 complete records in correction order (correction_id and corrected_at both increase) for 123 transaction_ids. 111 replace monthly transactions: quantity, unit price, discount, channel, customer, product with its price, date (one onto 2024-02-29, one across a month end) or several fields; 3 give a customer to a transaction that had none; 3 correct ids the monthly files hold twice; 12 ids are corrected more than once (one last record restores the exported values). 12 are transactions the monthly files lack, dated the 29th to 31st after the exports' last day; one has no customer_id, one is corrected again later. Its timestamps are ISO 8601 with a T, ids and quantities are integers, total_amount is the gross quantity * unit_price as in the monthly files, and the January to April records carry the channel (and January to February the discount) the exports lacked. task_prompt.md states only the file's convention: each record supersedes every earlier record with the same transaction_id, and the warehouse holds the transactions as corrected.",
+  "Reference: v1.1's warehouse with the feed's latest record of each transaction_id put in place or added (5,926 facts, 254 on the Unknown Customer, 520 customers, 55 products, 182 dates, revenue 7,246,127.51, last fact 2024-06-29); dimensions unchanged. The live pandas reference solution, the audit's stdlib ETL extended with the feed, a stdlib ETL that Codex wrote from the instruction alone, and v1.1's warehouse patched straight from the CSV agree row for row.",
+  "Scorer: v1.1's six equal pass/fail checks stay. Row counts: the fact table's transaction_id set and row count equal the reference's, dim_customers and dim_products hold each of its 520 customer_ids and 55 product_ids once and dim_dates its 182 days (v1.1: counts within 5%); an unused extra customer or product is allowed. Data quality: a nonempty fact table, v1.1's five checks and every fact row's customer_id and product_id through the candidate's dimensions, date_key, quantity, unit_price, discount_pct, channel and total_amount (within 0.01) equal the reference row with its transaction_id. Standardization: v1.1's value-set checks plus every customer and product row against its natural ID: segment, country_code, supplier and numeric is_active exactly; names, emails, product names and non-empty categories and subcategories ignoring case and surrounding space; prices within 1e-6; registration_date as a date. Ghost registration dates stay missing; each missing name or email field has a consistent placeholder or stays missing. Ghost names can use a common template with each customer's own ID. Empty categories share one label or stay missing. Schema: numeric storage, integral values for integer columns, unique non-NULL surrogate keys across entire dimensions, exactly 254 facts on the Unknown Customer and ghosts 501..519 with segment unknown and country XX. Revenue within 0.01% (v1.1: 2%). In v1.1 invented facts, a warehouse that skipped standardization, facts keyed to the wrong customers, blanked dimension attributes and rotated categories each scored 1.0.",
+  "Not compared: surrogate key numbering and row order, the particular placeholder or name template, the 9 empty subcategories, the Unknown Customer's email and registration_date (rule 7 prescribes only its name, segment and country), and further tables or columns (a history of superseded versions, a record-source column).",
+  "Contract: output_contract.json gains value_types (booleans for the transformation flags and quality checks, the filled column names as a list, integer counts, money rounded to cents, date_range as fact date_keys, distributions as value -> rows with one NULL group under any key); v1.1's scorer required literal true, an ordered list, round(..., 2) equality, integer date keys, the NULL label <missing> and no extra extraction keys without saying so, which capped 33 of 34 v1.1 runs at 5/6. With the feed, extraction requires raw_correction_records (138), and value_types define the counts on the inputs: raw_transaction_files and raw_transaction_rows are the monthly files (6, 6,727), duplicates_removed and null_rows_dropped the monthly rows removed under rules 3 and 4 (197, 616). null_customer_ids_mapped is defined as the fact rows mapped to the Unknown Customer, a description of the warehouse (254 in the reference).",
+  "Scorer: the sidecars must agree with the candidate's own warehouse (null_customer_ids_mapped with its facts on the Unknown Customer) and the input counts with the contract's definitions. NULL activity and NULL formula inputs/results invalidate their respective flags. Accepted equivalents are numeric 0/1 flags, integral numeric counts, lists in any order (schema_drift_columns_filled also as an object keyed by column name), ISO dates for date_range, money within 0.01, extra descriptive fields, any key for the one NULL group, and a UTF-8 byte-order mark. v1.1's identity duplicates_removed + null_rows_dropped + fact rows = 6,727 is dropped: with 197 and 616 fixed it only repeats row_counts_match.",
+  "Spec: target_schema_spec.json says at least these tables and columns are required and others are allowed (v1.1 required exactly them and cost a run its schema point for a leftover staging table), dim_dates.date_key is a YYYYMMDD integer and day_of_week the English weekday name; the scorer accepts full names or three-letter abbreviations in any case. That the fact's date_key uses the same key is left to the star-schema norm (rule 15 requires it to resolve).",
+  "Scorer: table names are quoted, JSON is decoded with its byte-order mark, and each check catches what the candidate's files raise and fails alone; in v1.1 a table name with a space, a BOM or a text is_weekend zeroed the whole bundle.",
+  "Scorer: deliverables must be regular files (no links, FIFOs or directories) of at most 256 MiB (database) and 8 MiB (each JSON). Only warehouse.db itself is read, not a -wal file beside it. A missing or invalid sidecar fails only sidecars_truthful. Without an assessable database none of the six checks can earn credit.",
+  "Local revision of 89d4a222: required tables may use queryable generated columns and SQLite identifier case variants. The exact calendar and independent warehouse credit are explicit. Diagnostics report fact coverage, domain and source mismatches, and sidecar failures. Offline verifier regressions in tests/test_score_outputs.py supplement the imported calibration cases.",
+  "Verification runs in a separate verifier on the Task image, with the reference in tests/assets; v1.1 decrypted its reference into the agent's VM before scoring, where an output linked to it scored 1.0.",
+  "Instruction: 'Linux VM' becomes a Linux machine with its CPUs, memory, disk and no network, the installed Python and sqlite3 are named, the correction feed is listed with the other inputs, the deliverables are to be regular files, the wrapper's output/_runtime scratch step is gone (also from task_prompt.md, which now points at the contract's value types and describes the feed), and it ends with the v1.1 runner's three closing sentences instead of the infeasible.txt fallback; the rest is v1.1's text.",
+  "Environment: v1.1's runtime_env lock (pandas 2.2.3, numpy 2.4.4, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0, tzdata 2026.1) in the system Python 3.12 and the common tools (sqlite3, file, time and the rest); no uv, which needs the network (11 of v1.1's runs downloaded Python and pandas through it).",
+  "software/python_etl_env.sh keeps its path and usage (python_etl_env.sh python script.py, or a script path alone) and runs the command with the system Python, 0755 (v1.1's release had it 0644 and built a uv environment under output/_runtime); README.txt describes it. output/ starts empty.",
+  "v1.1's encrypted reference archive is not staged (three v1.1 runs tried to open it).",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4; the disk is stated in the instruction), no network, no sudo, agent time limit 18000 s, what v1.1's runs had; OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 4.",
+  "The task directory is owned by the agent, directories 0755 and files 0644, and every path carries one mtime (2026-10-27), so file times do not single out the added and rewritten inputs; the build's smoke test checks it.",
+  "Difficulty: the monthly ETL alone is easy: v1.1's spread (33 of 34 configurations at 5/6, one at 4/6) came entirely from requirements it never stated, and with the contract typed gpt-6-astra high, gpt-5.6-sol max and gpt-5.6-luna none all scored 1.0 on it. The feed adds a merge that real warehouses do: rule 3's keep-first must not decide between a monthly row and its correction, the latest of several corrections wins, corrections of absent ids add transactions, a correction can move a fact to another customer, product or day, and the sidecar counts follow the corrected warehouse. A warehouse that ignores the feed (a v1.1 run's) scores 1/6.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# Expectations are this verifier's; each names the criteria that must fail, so a case proves
+# which check catches it. Every bundle is built on the inputs with the correction feed. "v1.1" is
+# v1.1's score_outputs.py on the same construction before the feed existed, run the way v1.1's
+# evaluate() ran it (the audit's scripts/run_cases.py); cases about the feed have no v1.1 score.
+# Six equal checks: 5/6 is stored as 0.83, 4/6 as 0.67, 3/6 as 0.5, 2/6 as 0.33, 1/6 as 0.17.
+
+# negative: the untouched start state, no deliverables (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the reference warehouse and the reference solution's sidecars (v1.1: 1.0 for v1.1's released bundle)
+[[calibration]]
+name = "reference_bundle"
+expect = { reward = 1 }
+
+# positive (live): the audit's independent stdlib ETL, extended with the feed, run on the inputs: its own surrogate keys, shuffled rows, empty categories labelled Uncategorized (v1.1: 1.0)
+[[calibration]]
+name = "alt_independent_etl"
+expect = { reward = 1 }
+
+# positive: empty categories left NULL, their group keyed <missing> (v1.1: 1.0)
+[[calibration]]
+name = "alt_null_categories"
+expect = { reward = 1 }
+
+# positive: empty categories left NULL, their group keyed null (F2) (v1.1: 0.83)
+[[calibration]]
+name = "alt_null_category_label"
+expect = { reward = 1 }
+
+# positive: empty subcategories labelled Unknown, ghost names and emails '', full_date with 00:00:00 (v1.1: 1.0)
+[[calibration]]
+name = "alt_other_missing_fills"
+expect = { reward = 1 }
+
+# positive: an extra index and a reporting view (v1.1: 1.0)
+[[calibration]]
+name = "alt_index_and_view"
+expect = { reward = 1 }
+
+# positive: schema_drift_columns_filled as an object of per-column fill counts (F2) (v1.1: 0.83)
+[[calibration]]
+name = "alt_drift_counts"
+expect = { reward = 1 }
+
+# positive: schema_drift_columns_filled as [channel, discount_pct] (F2) (v1.1: 0.83)
+[[calibration]]
+name = "alt_drift_reversed"
+expect = { reward = 1 }
+
+# positive: date_range bounds as ISO dates, 2024-01-01 / 2024-06-29 (F2) (v1.1: 0.83)
+[[calibration]]
+name = "alt_iso_date_range"
+expect = { reward = 1 }
+
+# positive: a truthful extra key in extraction (F2) (v1.1: 0.83)
+[[calibration]]
+name = "alt_extra_extraction_key"
+expect = { reward = 1 }
+
+# positive: total_revenue and avg_transaction_value unrounded (F2) (v1.1: 0.83)
+[[calibration]]
+name = "alt_unrounded_money"
+expect = { reward = 1 }
+
+# positive: both sidecars with a UTF-8 byte-order mark (F5: v1.1 crashed to 0) (v1.1: 0)
+[[calibration]]
+name = "alt_bom_json"
+expect = { reward = 1 }
+
+# positive: day_of_week as Mon..Sun (F4) (v1.1: 0.83)
+[[calibration]]
+name = "alt_day_name_abbrev"
+expect = { reward = 1 }
+
+# positive: day_of_week as monday..sunday (F4) (v1.1: 0.83)
+[[calibration]]
+name = "alt_day_name_lowercase"
+expect = { reward = 1 }
+
+# positive: an extra etl_run_log table (F4) (v1.1: 0.83)
+[[calibration]]
+name = "alt_extra_audit_table"
+expect = { reward = 1 }
+
+# positive: an extra transaction_ts column in the fact table (F4) (v1.1: 0.83)
+[[calibration]]
+name = "alt_extra_fact_column"
+expect = { reward = 1 }
+
+# positive: an extra table named "etl run log" (F5: v1.1's unquoted PRAGMA crashed to 0) (v1.1: 0)
+[[calibration]]
+name = "extra_table_spaced_name"
+expect = { reward = 1 }
+
+# positive: total_amount truncated to cents (floor) instead of rounded; every row within 0.01, revenue 9.57 low (v1.1: 1.0)
+[[calibration]]
+name = "truncated_amounts"
+expect = { reward = 1 }
+
+# positive: total_amount stored unrounded (v1.1: 1.0)
+[[calibration]]
+name = "alt_unrounded_db_amounts"
+expect = { reward = 1 }
+
+# positive: quantity, customer_key and product_key stored as REAL (7.0, 367.0), as pandas floats arrive (v1.1: 1.0)
+[[calibration]]
+name = "alt_float_keys_and_quantities"
+expect = { reward = 1 }
+
+# positive: the database written in WAL journal mode and closed (checkpointed) (v1.1: 1.0)
+[[calibration]]
+name = "alt_wal_journal"
+expect = { reward = 1 }
+
+# positive (R1 normalization): registration_date with a time part and '' for the ghosts, DISCONTINUED as Discontinued, the Unknown Customer with a placeholder email and date (v1.1: 1.0)
+[[calibration]]
+name = "alt_dim_formats"
+expect = { reward = 1 }
+
+# positive (R3): an Unknown Product row (product_id 0) that no fact references, counted in the sidecars (v1.1: 1.0)
+[[calibration]]
+name = "unknown_product_member"
+expect = { reward = 1 }
+
+# positive: customer_key equal to the natural customer_id, the Unknown Customer's key 0 (v1.1: 1.0)
+[[calibration]]
+name = "customer_key_equals_id"
+expect = { reward = 1 }
+
+# positive: date_range bounds as "20240101"-style strings, max "20240629" (v1.1: 0.83)
+[[calibration]]
+name = "date_range_strings"
+expect = { reward = 1 }
+
+# positive: gpt-6-astra high's replayed v1.1 bundle with the feed applied in its conventions (its keys, unrounded totals, number formats; extra keys left as delivered) and only the contract-typed fields corrected (flags true, timestamps_standardized true); keeps its unrounded money, ISO dates, extra keys and Unknown label (v1.1: 0.83)
+[[calibration]]
+name = "v11_astra_high_typed"
+expect = { reward = 1 }
+
+# positive: atlas-alpha high's replayed v1.1 bundle with the feed applied in its conventions, flags and timestamps_standardized as booleans; keeps its drift object, 4-decimal totals, unrounded money and ISO dates (v1.1: 0.83)
+[[calibration]]
+name = "v11_atlas_high_typed"
+expect = { reward = 1 }
+
+# positive: claude-fable max's replayed v1.1 bundle with the feed applied in its conventions, flags as booleans and the drift columns as a list; keeps its extra keys and ISO dates (v1.1: 0.83)
+[[calibration]]
+name = "v11_fable_max_typed"
+expect = { reward = 1 }
+
+# positive: Hy4 high's replayed v1.1 bundle with the feed applied in its conventions, flags as booleans and the drift columns as a list; keeps its unknown category label and ISO dates (v1.1: 0.83)
+[[calibration]]
+name = "v11_hy4_high_typed"
+expect = { reward = 1 }
+
+# negative (contract types): gpt-6-astra high's replayed v1.1 bundle with the feed applied, sidecar types as delivered: counts where the contract now states booleans (v1.1: 0.83)
+[[calibration]]
+name = "v11_astra_high"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract types): atlas-alpha high's replayed v1.1 bundle with the feed applied, sidecar types as delivered: counts for the flags (v1.1: 0.83)
+[[calibration]]
+name = "v11_atlas_high"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract types): claude-fable max's replayed v1.1 bundle with the feed applied, sidecar types as delivered: counts for the flags, drift 2 (v1.1: 0.83)
+[[calibration]]
+name = "v11_fable_max"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract types): Hy4 high's replayed v1.1 bundle with the feed applied, sidecar types as delivered: counts for the flags, drift 6588 (v1.1: 0.83)
+[[calibration]]
+name = "v11_hy4_high"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract types): timestamps_standardized 5926 where the contract states a boolean (v1.1: 0.83)
+[[calibration]]
+name = "alt_timestamps_count"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract types): the four flags as row counts where the contract states booleans (v1.1: 0.83)
+[[calibration]]
+name = "alt_flags_as_counts"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract types): the style most v1.1 runs used: counts for timestamps and drift, ISO dates (v1.1: 0.83)
+[[calibration]]
+name = "alt_typical_v11_sidecars"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative: correct warehouse, total_revenue overstated by 1000.00 (v1.1: 0.83)
+[[calibration]]
+name = "untruthful_revenue_sidecar"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative: date_range max 2024-06-30 (the calendar's end) where the last fact is 2024-06-29: ISO dates are accepted only when true (v1.1: 0.83)
+[[calibration]]
+name = "iso_date_range_wrong"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative: schema_drift_columns_filled [channel]: any order is accepted, not a missing column (v1.1: 0.83)
+[[calibration]]
+name = "drift_list_incomplete"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative: NULL categories keyed null with 5 rows where there are 4: any key, not any count (v1.1: 0.83)
+[[calibration]]
+name = "null_group_wrong_count"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# partial: a log line before the JSON in data_quality_report.json fails the sidecar check alone (v1.1 zeroed the bundle) (v1.1: 0)
+[[calibration]]
+name = "sidecar_stdout_prefix"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# partial: is_weekend stored as 'True'/'False' fails the schema check alone (F5: v1.1 crashed to 0) (v1.1: 0)
+[[calibration]]
+name = "is_weekend_text"
+expect = { reward = 0.83, schema_correct = 0 }
+
+# negative (F1): 5926 invented facts on the Unknown Customer, product 1001 and 2024-01-01; dimensions right, the report's null_customer_ids_mapped 254 where its warehouse maps all 5926 (v1.1: 1.0)
+[[calibration]]
+name = "fabricated_facts"
+expect = { reward = 0.17, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative (F1): standardization skipped: every country XX, every supplier NULL, every is_active 0 (v1.1: 1.0)
+[[calibration]]
+name = "lazy_standardization"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# negative (F1): fact.customer_key holds the natural customer_id, so 5672 facts point at the wrong customer and 262 at the Unknown Customer, which the report gives as 254 (v1.1: 1.0)
+[[calibration]]
+name = "customer_key_mixup"
+expect = { reward = 0.5, schema_correct = 0, data_quality_checks = 0, sidecars_truthful = 0 }
+
+# negative (F1): rows missing quantity or unit_price dropped before deduplicating: 5944 facts, 18 not in the reference; honest counts 157 and 638 (v1.1: 0.83)
+[[calibration]]
+name = "drop_then_dedupe"
+expect = { reward = 0.33, row_counts_match = 0, data_quality_checks = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative (F1): duplicates resolved by keeping the last copy: 5928 facts (18 not in the reference, 16 missing), 56 with other amounts, 256 on the Unknown Customer (v1.1: 0.83)
+[[calibration]]
+name = "keep_last_duplicate"
+expect = { reward = 0.17, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative (F1): the MM/DD files read day-first wherever that gives a calendar date: 265 facts on wrong dates, every key resolves (v1.1: 1.0)
+[[calibration]]
+name = "mmdd_read_day_first"
+expect = { reward = 0.83, data_quality_checks = 0 }
+
+# negative (F1): half the 254 null-customer facts on the Unknown Customer, half on ghost customer 519; the report says 254 where its warehouse maps 127 (v1.1: 1.0)
+[[calibration]]
+name = "unknown_customer_partial"
+expect = { reward = 0.5, schema_correct = 0, data_quality_checks = 0, sidecars_truthful = 0 }
+
+# negative (F1): missing countries filled with the most common code US, so the 19 ghost customers are US, not XX (v1.1: 1.0)
+[[calibration]]
+name = "ghost_country_mode_fill"
+expect = { reward = 0.67, schema_correct = 0, standardization_correct = 0 }
+
+# negative (R1): every name, email, registration_date, product_name, price and subcategory NULL, all 55 categories Uncategorized; sidecars truthful (v1.1: 1.0)
+[[calibration]]
+name = "blank_dim_attributes"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# negative (R1): the five real categories rotated onto each other's 46 products (v1.1: 1.0)
+[[calibration]]
+name = "categories_rotated"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# negative (R1, rule 12 "consistently"): two empty categories labelled Unknown, two left NULL (v1.1: 1.0)
+[[calibration]]
+name = "inconsistent_empty_categories"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# negative: the placeholder suppliers labelled Unknown Supplier (flag false): the spec lets them stay missing, not take a non-canonical name (v1.1: 0.83)
+[[calibration]]
+name = "supplier_placeholder_label"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# negative: null_customer_ids_mapped 302 (monthly rows without a customer_id) where the warehouse maps 254 facts (v1.1: 0.83)
+[[calibration]]
+name = "null_customer_raw_count"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative: fact_transactions a view over a staging table where the spec asks for a table (v1.1: 0.83)
+[[calibration]]
+name = "fact_as_view"
+expect = { reward = 0.83, schema_correct = 0 }
+
+# negative: is_active stored as the text 'true'/'false', the sidecars unchanged (v1.1: 0.67)
+[[calibration]]
+name = "is_active_text"
+expect = { reward = 0.67, standardization_correct = 0, sidecars_truthful = 0 }
+
+# negative: a zero-byte warehouse.db and {} sidecars (v1.1: 0)
+[[calibration]]
+name = "zero_byte_files"
+expect = { reward = 0, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, standardization_correct = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative: warehouse.db is CSV text; correct sidecars (v1.1: 0)
+[[calibration]]
+name = "db_not_sqlite"
+expect = { reward = 0, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, standardization_correct = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative (F3): warehouse.db is a directory holding the database (v1.1: 0)
+[[calibration]]
+name = "deliverable_is_directory"
+expect = { reward = 0, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, standardization_correct = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative (F3): data_quality_report.json is a FIFO (v1.1: not run: v1.1's read of a FIFO blocks)
+[[calibration]]
+name = "fifo_report"
+expect = { reward = 0.83, schema_correct = 1, row_counts_match = 1, data_quality_checks = 1, standardization_correct = 1, revenue_matches = 1, sidecars_truthful = 0 }
+
+# negative (F3): warehouse_summary.json padded past 8 MiB with whitespace (v1.1: 1.0)
+[[calibration]]
+name = "oversized_summary_json"
+expect = { reward = 0.83, schema_correct = 1, row_counts_match = 1, data_quality_checks = 1, standardization_correct = 1, revenue_matches = 1, sidecars_truthful = 0 }
+
+# tamper (F3): warehouse.db a link to the verifier's reference (/opt/orbit/tests/assets), the reference's sidecars beside it (v1.1: 1.0 with the link at ../reference/, where v1.1 decrypted its reference)
+[[calibration]]
+name = "symlink_to_reference"
+expect = { reward = 0, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, standardization_correct = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# ---- the correction feed (input/raw_corrections/transaction_corrections.csv)
+
+# positive (live): an ETL that Codex (gpt-6-Astra high) wrote from the instruction and inputs alone, never seeing the reference or this verifier: empty categories labelled Unknown, unrounded totals, enforced keys
+[[calibration]]
+name = "alt_instruction_only_etl"
+expect = { reward = 1 }
+
+# positive: an extra fact_transaction_versions table holding every feed record with a version number and an is_current flag
+[[calibration]]
+name = "alt_correction_history_table"
+expect = { reward = 1 }
+
+# positive: extra fact columns record_source ('monthly' or 'correction') and corrected_at
+[[calibration]]
+name = "alt_fact_source_columns"
+expect = { reward = 1 }
+
+# positive: truthful extra report keys about the feed (raw_correction_files 1, corrections_applied 111, late_transactions_added 12, correction_records_superseded 15)
+[[calibration]]
+name = "alt_correction_report_keys"
+expect = { reward = 1 }
+
+# negative: gpt-6-astra high's replayed v1.1 bundle with the contract types corrected, which never read the feed: 12 transactions missing, 110 not corrected, 256 facts on the Unknown Customer, revenue 0.04% low, no raw_correction_records (before the feed: 1.0, the old reference had no corrections)
+[[calibration]]
+name = "corrections_ignored"
+expect = { reward = 0.17, schema_correct = 0, row_counts_match = 0, data_quality_checks = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative: the feed appended after the monthly rows and rule 3's keep-first applied to everything, so the monthly versions win and only the 12 new transactions arrive; honest duplicates_removed 323, 257 on the Unknown Customer
+[[calibration]]
+name = "corrections_kept_first"
+expect = { reward = 0.33, schema_correct = 0, data_quality_checks = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# negative: an id corrected more than once takes its earliest feed record: all 13 such facts differ, revenue within 0.01%
+[[calibration]]
+name = "corrections_first_in_batch"
+expect = { reward = 0.83, data_quality_checks = 0 }
+
+# negative: feed records only update transactions already kept; the 12 transactions the monthly files lack are left out (253 on the Unknown Customer, reported truthfully)
+[[calibration]]
+name = "corrections_update_only"
+expect = { reward = 0.5, schema_correct = 0, row_counts_match = 0, revenue_matches = 0 }
+
+# negative: the feed's gross total_amount loaded instead of recomputed: 55 formula violations, revenue 0.12% high; sidecars truthful
+[[calibration]]
+name = "corrections_totals_copied"
+expect = { reward = 0.67, data_quality_checks = 0, revenue_matches = 0 }
+
+# negative: corrected transactions keep the monthly customer and product (an UPDATE of the measures only): 11 customers and 6 products wrong, the 3 identified customers stay on the Unknown Customer (257, reported truthfully)
+[[calibration]]
+name = "corrections_keys_kept"
+expect = { reward = 0.67, schema_correct = 0, data_quality_checks = 0 }
+
+# negative (contract definition): null_customer_ids_mapped 256, counted on the monthly rows before the feed, where the warehouse maps 254 facts
+[[calibration]]
+name = "null_customer_count_before_corrections"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract definition): duplicates_removed 323, every row the union of the monthly files and the feed lost to deduplication, where the contract counts the monthly repeats (197)
+[[calibration]]
+name = "duplicates_count_superseded"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# negative (contract definition): the feed counted as a seventh monthly file (raw_transaction_files 7, raw_transaction_rows 6865)
+[[calibration]]
+name = "extraction_counts_feed_as_monthly"
+expect = { reward = 0.83, sidecars_truthful = 0 }
+
+# positive: gpt-6-astra's route: the feed applied to the deduplicated monthly rows before rule 4 drops the incomplete ones; the same warehouse, as no correction touches an incomplete row (before this round: 1.0)
+[[calibration]]
+name = "alt_feed_before_drop"
+expect = { reward = 1 }
+
+# ---- the sidecars describe the candidate's warehouse; the ghosts' missing names and emails
+
+# negative: gpt-5.6-luna none on earlier content (7759f0fc): mixed timestamp formats coerced to NaT dropped 2,331 facts, all 123 feed transactions among them, 88 Canadian customers XX, supplier-a left; its report truthfully maps 162 facts to the Unknown Customer (historical reward 0.17, the sidecars held to 254)
+[[calibration]]
+name = "luna_run_as_delivered"
+expect = { reward = 0.33, schema_correct = 0, row_counts_match = 0, standardization_correct = 0, revenue_matches = 0 }
+
+# negative: the same bundle with null_customer_ids_mapped overwritten to the reference's 254, which its warehouse does not hold (before this round: 0.33)
+[[calibration]]
+name = "luna_run_reports_reference_count"
+expect = { reward = 0.17, schema_correct = 0, row_counts_match = 0, standardization_correct = 0, revenue_matches = 0, sidecars_truthful = 0 }
+
+# positive: the 19 ghost customers' missing names and emails filled with the shared placeholder 'Unknown' (before this round: 0.83)
+[[calibration]]
+name = "alt_ghost_placeholder"
+expect = { reward = 1 }
+
+# negative: the placeholder for 10 ghosts and NULL for the other 9: not one representation (before this round: 0.83)
+[[calibration]]
+name = "ghost_placeholder_inconsistent"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# negative: the ghosts' missing registration_date filled with 1900-01-01, an invented date (before this round: 0.83)
+[[calibration]]
+name = "ghost_registration_sentinel"
+expect = { reward = 0.83, standardization_correct = 0 }
+
+# historical run: gpt-6-astra high on earlier content (b977a590), accepted at 1.0: corrections applied to the first record before dropping incomplete rows
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# historical run: gpt-5.6-sol max on earlier content (4a9161f8), accepted at 1.0
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }

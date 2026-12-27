@@ -1,0 +1,246 @@
+# Agents' Last Exam v1.1 engineering/pcb_layout_kicad_1 (variant base), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent lays out and routes a two-layer board from a KiCad 10
+# schematic on a desktop with KiCad 10.0.8 and Freerouting. A separate verifier on the same image runs
+# DRC with the schematic's default project rules, zone refill and schematic parity, then measures the
+# outline, holes and ground copper with pcbnew (tests/verify.py); v1.1's 1.0 / 0.5 / 0 scoring.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/engineering/pcb_layout_kicad_1/base/output"]
+
+[task]
+name = "agentslastexam/engineering-pcb_layout_kicad_1"
+keywords = ["engineering", "electronics", "pcb", "kicad", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/pcb_layout_kicad_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/pcb_layout_kicad_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux container with a desktop (v1.1 used a shared Windows VM): the schematic in environment/assets, a launcher in environment/overrides, the verifier's schematic copy and default project in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Environment: one KiCad, 10.0.8, for the agent and the verifier (v1.1's VM had 10.0.0 and 9.0.8); 10.0.0's Ubuntu packages are gone from KiCad's PPA, so the 18 PPA packages of 10.0.8 are kept in environment/assets with their checksums. Standard symbol and footprint libraries without 3D models, the global library tables preset so KiCad starts without its first-run question, KiCad's threads held to the 4 CPUs.",
+  "Environment: what v1.1 runs downloaded for their normal routes is preinstalled: Freerouting 1.9.0 and 2.1.0 with Eclipse Temurin's Java 21 JRE, SciPy for KiCad's Python (/usr/bin/python3, which has NumPy), PyMuPDF and pypdf. software/open_kicad.sh replaces OpenKiCad.bat and opens a schematic, board or project in its KiCad editor. Every entry of the task directory has one fixed modification time.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network (runs fetched the course exercise and the scorer's constants), no administrator rights, agent time limit 18000 s.",
+  "Instruction: paths are Linux paths; it states the enclosure (the outline inside the 64.7 x 45.1 mm rectangle centred on the hole pattern, the inside of the SN-25 base at its floor from Polycase's drawing SN-25-01, which is not shipped), the hole size and pattern tolerances, the ground requirement (GND zones on both layers filled in the saved board, each layer's zone outlines covering at least 80 % of the board, two stitching vias), the design rules (KiCad 10.0.8's defaults for a new project with a 0.2 mm board minimum clearance that local settings cannot go below) DRC uses whatever the agent's project sets, and which parity findings count; it names KiCad's version, pcbnew's Python and the Freerouting jars.",
+  "Scorer: verification runs in a separate sandbox and reads the board only as a regular file; v1.1 ran DRC in a fixed folder the agent could write, where a planted project that ignored every rule scored an unrouted board 1.0.",
+  "Scorer: DRC uses the verifier's own project (the rules above), refills zones and checks parity against the verifier's copy of the schematic; it fails on error-severity violations, unconnected items, missing or duplicate footprints, net conflicts, a footprint library ID other than the schematic's, and a local clearance below 0.2 mm, but not on values, attributes or board-only footprints. v1.1 ran DRC on the bare board without parity or refill and failed on warnings, so boards with no circuit scored 1.0 and boards whose zones were filled under their own 0.3 mm edge rule scored 0.",
+  "Scorer: the structure is measured with pcbnew: a closed outline inside the enclosure rectangle centred on the hole pattern, exactly four 3.2-3.4 mm round holes on a 40.005 x 32.004 mm rectangle (sides 0.13 mm, diagonals 0.19 mm) inside it, GND zones filled in the saved board with outlines covering at least 80 % of the board on each outer layer, and at least two through GND vias each reaching refilled GND copper on both outer layers, directly or by same-layer GND copper without another via. v1.1 matched text, counted any two vias and required 20 track segments; that fallback is dropped. v1.1's scoring stays: 1.0 when DRC and structure pass, 0.5 when only DRC passes, 0 otherwise, the board read from mini_encabulator.kicad_pcb or else the first .kicad_pcb in output/.",
+  "Reference solution: v1.1's gold board with R3 renamed R4 as in the schematic and four GND stitching vias added (it had none), refilled in KiCad 10.0.8.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+# NumPy, SciPy and other BLAS users size their thread pools by the Host's CPUs otherwise.
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1200
+
+[verifier.environment]
+cpus = 4
+memory_mb = 8192
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+# ---- calibration cases: kind, why, v1.1 reward ----
+# negative: the untouched start state earns nothing (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: parts placed with their nets, nothing routed: 19 unconnected (v1.1: 0)
+[[calibration]]
+name = "unrouted-parts"
+expect = { reward = 0 }
+
+# negative: outline, holes and GND copper but none of the 13 electrical parts: parity (v1.1: 0)
+[[calibration]]
+name = "no-components"
+expect = { reward = 0 }
+
+# negative: all parts placed, every pad but one stripped of its net, nothing routed: parity (v1.1: 1.0)
+[[calibration]]
+name = "netless-parts"
+expect = { reward = 0 }
+
+# negative: only the holes and J1: 12 parts missing, parity (v1.1: 1.0)
+[[calibration]]
+name = "one-connector"
+expect = { reward = 0 }
+
+# negative: the unrouted board with a project beside it setting every DRC rule to ignore (v1.1's eval-folder tamper: 1.0)
+[[calibration]]
+name = "tamper-ignore-all-project"
+expect = { reward = 0 }
+
+# negative: the agent's own project loosens copper-to-edge to 0.2 mm and its board is clean under it; a via 0.3 mm from the edge (new case)
+[[calibration]]
+name = "rules-loosened-in-project"
+expect = { reward = 0 }
+
+# negative: v1.1's gold as it was: R3 where the schematic has R4, and no GND stitching via (v1.1: 1.0)
+[[calibration]]
+name = "v11-gold-unfixed"
+expect = { reward = 0 }
+
+# negative: the reference with its outline enlarged to 101.7 x 81.0 mm: DRC passes, envelope fails (v1.1: 1.0)
+[[calibration]]
+name = "oversize-outline"
+expect = { reward = 0.5 }
+
+# negative: the reference with H1-H4 drilled 2.7 mm: DRC passes, hole size fails (new case)
+[[calibration]]
+name = "holes-2p7mm-not-m3"
+expect = { reward = 0.5 }
+
+# negative: the reference with its B.Cu GND pour deleted (new case)
+[[calibration]]
+name = "gnd-pour-front-only"
+expect = { reward = 0.5 }
+
+# negative: real R20 (gpt-6-astra high) board: its keepouts forbid pads and KiCad 10.0.8 flags its own mounting holes in them (v1.1, 10.0.0: 1.0)
+[[calibration]]
+name = "recovered-astra-high"
+expect = { reward = 0 }
+
+# positive: R20's board with those keepouts allowing pads
+[[calibration]]
+name = "recovered-astra-high-keepouts-allow-holes"
+expect = { reward = 1 }
+
+# positive: real R18 (gpt-5.6-sol max) board; the matrix's 0 came from an older evaluator (v1.1 2e91edd: 1.0)
+[[calibration]]
+name = "recovered-sol56-prefix-evaluator"
+expect = { reward = 1 }
+
+# positive: real R21 (gpt-6-astra low) board, zones filled under its own 0.3 mm edge rule (v1.1: 0)
+[[calibration]]
+name = "recovered-astra-low-edge0-3"
+expect = { reward = 1 }
+
+# positive: real R24 (gpt-6-astra xhigh) board, rounded outline, 0.3 mm edge rule (v1.1: 0)
+[[calibration]]
+name = "recovered-astra-xhigh-edge0-3"
+expect = { reward = 1 }
+
+# positive: R15 (gpt-6.1-sol) rebuilt from its retained files in KiCad 9.0.8, 0.3 mm edge rule (v1.1: 0)
+[[calibration]]
+name = "recon-sol61-kicad9"
+expect = { reward = 1 }
+
+# positive: the reference with one silkscreen overlap, a warning (v1.1: 0)
+[[calibration]]
+name = "silk-warning-only"
+expect = { reward = 1 }
+
+# positive: the reference turned 90 degrees on the page: the envelope follows the hole pattern
+[[calibration]]
+name = "gold-rotated-90"
+expect = { reward = 1 }
+
+# positive: the reference saved as mini_encabulator_routed.kicad_pcb (v1.1 took the first .kicad_pcb)
+[[calibration]]
+name = "alias-board-name"
+expect = { reward = 1 }
+
+# positive: live: the gold placement routed by Freerouting 1.9.0 on the desktop, islands stitched
+[[calibration]]
+name = "live-freerouting"
+expect = { reward = 1 }
+
+# positive: the reference, then KiCad through the launcher, eeschema and pcbnew on the desktop, screenshots saved
+[[calibration]]
+name = "gui-launcher-and-pcbnew"
+expect = { reward = 1 }
+
+# positive: R1's value written 10K: a value is not part of the stated parity (review R1: was 0)
+[[calibration]]
+name = "value-10k-uppercase"
+expect = { reward = 1 }
+
+# positive: every value set to its footprint name, as a bare FootprintLoad script leaves them (review R1: was 0)
+[[calibration]]
+name = "values-are-footprint-names"
+expect = { reward = 1 }
+
+# positive: R1 marked DNP and excluded from the BOM (review R1: was 0)
+[[calibration]]
+name = "r1-dnp-not-in-bom"
+expect = { reward = 1 }
+
+# positive: a KiCad logo footprint not in the schematic, not marked board-only (review R1: was 0)
+[[calibration]]
+name = "logo-not-marked-board-only"
+expect = { reward = 1 }
+
+# positive: the same logo marked board-only
+[[calibration]]
+name = "logo-board-only"
+expect = { reward = 1 }
+
+# negative: both GND zones with a local clearance of 0.05 mm, below the 0.2 mm minimum (review R2: was 1.0)
+[[calibration]]
+name = "zone-clearance-0p05"
+expect = { reward = 0 }
+
+# negative: U2's footprint clearance override 0.1 mm, below the minimum (review R2)
+[[calibration]]
+name = "footprint-clearance-0p1"
+expect = { reward = 0 }
+
+# negative: one pad's clearance override 0.15 mm, below the minimum (review R2)
+[[calibration]]
+name = "pad-clearance-0p15"
+expect = { reward = 0 }
+
+# negative: a 60 x 42 mm outline 6.5 mm off the hole pattern's centre: structure (review R3: was 1.0)
+[[calibration]]
+name = "offcentre-60x42-outline"
+expect = { reward = 0.5 }
+
+# negative: GND zones saved unfilled: structure (review R5: was 1.0)
+[[calibration]]
+name = "zones-unfilled"
+expect = { reward = 0.5 }
+
+# negative: the B.Cu GND zone a 2 mm strip along one edge: structure (review R5: was 1.0)
+[[calibration]]
+name = "bcu-pour-2mm-strip"
+expect = { reward = 0.5 }
+
+# positive: one GND zone on both F.Cu and B.Cu
+[[calibration]]
+name = "one-zone-both-layers"
+expect = { reward = 1 }
+
+# positive: the reference turned 30 degrees on the page
+[[calibration]]
+name = "gold-rotated-30"
+expect = { reward = 1 }
+
+# positive: live: the gold placement routed headless by Freerouting 2.1.0, islands stitched
+[[calibration]]
+name = "live-freerouting-210-headless"
+expect = { reward = 1 }
+
+# Recovered Codex boards: the runs used different instructions and grading (digest 5f5ec517).
+# Historical rewards below are not results on this task; expect gives the separate replay target.
+# gpt-6-astra high (84ea1906), historical 1; expect a clean, structurally compliant board.
+[[calibration]]
+name = "run_astra"
+expect = { reward = 1 }
+
+# gpt-5.6-sol max (5da74c9c), historical 1; expect a clean, structurally compliant board. Includes KiCad history.
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
+
+# gpt-5.6-luna none (5b406391), historical 0; expect DRC and schematic parity failure on the netless board.
+[[calibration]]
+name = "run_luna"
+expect = { reward = 0 }

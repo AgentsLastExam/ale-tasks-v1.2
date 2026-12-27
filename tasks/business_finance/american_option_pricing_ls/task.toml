@@ -1,0 +1,257 @@
+# Agents' Last Exam v1.1 business_finance/american_option_pricing_ls, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring adapts v1.1's scorer, run in a separate
+# verifier over the two output files and its own copy of the reference.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output/results.json",
+  "/media/user/data/agenthle/business_finance/american_option_pricing_ls/base/output/exercise_boundary_tier2.npy",
+]
+
+[task]
+name = "agentslastexam/business_finance-american_option_pricing_ls"
+keywords = ["business_finance", "quant_finance", "monte-carlo"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/american_option_pricing_ls"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/american_option_pricing_ls"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: inputs in environment/assets, corrections in environment/overrides, reference outputs in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared desktop image, with the task directory at its v1.1 path, owned by the agent; verification runs in a separate container with its own copy of the reference.",
+  "Environment: one Python 3.12 with the task's locked NumPy 1.26.4 and SciPy 1.12.0 preinstalled; software/python.sh runs it directly, where v1.1's wrapper built it with uv over the network on first use.",
+  "v1.1's encrypted reference archive, which sat in the agent-owned task directory with a public password and could be replaced, is not staged.",
+  "Limits: no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "problem_spec.md: the wall-clock limit reads 5 hours, matching the time limit, instead of 8, and Matplotlib, which the prompt forbids and the environment lacks, is no longer permitted.",
+  "problem_spec.md: the boundary self-check says the exercise boundary rises toward the strike near expiry, not that it approaches the strike, since the specified LS method ends well below it.",
+  "Scorer: the Tier 2 exercise boundary is compared with the reference (mean absolute difference at most 1.0, under either index convention); v1.1 checked only its shape, so a constant boundary passed.",
+  "Scorer: the Tier 3 price tolerance is 0.10 instead of 0.30, which admitted the European price, and every Greek must be within 10% of the reference instead of within a factor of 3.",
+  "Scorer: the Tier 2 standard error must be positive.",
+  "Scorer: Tier 2 permits either a same-path or Black-Scholes premium. Both American tiers must report the discounted same-path European estimate.",
+  "Scorer: consistency identities allow 1e-3 (relative for the weighted delta sum) and the boundary sample 0.006 instead of 1e-6, so outputs rounded to four or five decimals, or the sample to cents, pass.",
+  "Scorer: \"tier3\": null scores as a missing Tier 3 instead of failing the whole submission.",
+  "Seeded checks: independently compute Tier 1 validation statistics, allowing ordinary or paired sampling. For each American tier require prices and SEs from one LS draw order and, for Tier 2, the corresponding exercise profile. tests/step_major.json transcribes alt_perstep_draws_only; the original tests/assets supply the path-major profile. In addition to the proficiency gate, require each Tier 3 Greek to agree within 0.1% with the fixed-stop estimate for the basket's draw order. Allow pathwise derivatives and frozen common-random-number bumps, not re-fitting.",
+  "Treat legacy reference boundary zeros as missing, stage the solver with NaN for no exercise, and report aligned errors. Invalid references and internal verification failures do not write a reward.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Boundary estimated as the regression critical price (highest S on a fine grid over the... (v1.1: 1)
+[[calibration]]
+name = "alt_boundary_critical_price"
+expect = { reward = 1 }
+
+# positive: Reference outcome with only tier2.exercise_boundary_sample rounded to 6 decimals. (v1.1: 0)
+[[calibration]]
+name = "alt_boundary_sample_rounded_6dp"
+expect = { reward = 1 }
+
+# positive: Independent solver, bulk draws, regression inputs normalized with std(ddof=1) instead of ddof=0... (v1.1: 1)
+[[calibration]]
+name = "alt_ddof1_normalization"
+expect = { reward = 1 }
+
+# positive: Tier 3 Greeks by central finite differences with common random numbers and the LS stopping times... (v1.1: 1)
+[[calibration]]
+name = "alt_greeks_fd_frozen_crn"
+expect = { reward = 1 }
+
+# partial: re-fitting LS on bumped paths changes the stopping decisions and the Greeks.
+[[calibration]]
+name = "alt_greeks_fd_rerun_ls"
+expect = { reward = 0.5 }
+
+# positive: Freedoms the spec leaves open: one draw per time step (the spec's Tier 3 wording) instead of one... (v1.1: 1)
+[[calibration]]
+name = "alt_perstep_draws_dates_final_boundary"
+expect = { reward = 1 }
+
+# positive: One draw per time step in Tier 2 and Tier 3 (the spec's Tier 3 wording), otherwise the... (v1.1: 1)
+[[calibration]]
+name = "alt_perstep_draws_only"
+expect = { reward = 1 }
+
+# positive: Same as indep_solver_spec_literal, but Tier 2 early_exercise_premium = american_put_price -... (v1.1: 0)
+[[calibration]]
+name = "alt_premium_vs_black_scholes"
+expect = { reward = 1 }
+
+# positive: Reference outcome with every JSON scalar and Greek rounded to 6 decimals (boundary sample left... (v1.1: 0.5)
+[[calibration]]
+name = "alt_scalars_rounded_6dp"
+expect = { reward = 1 }
+
+# positive: Tier 1 MC with antithetic variates (50,000 pairs = 100,000 paths, seed 77777): mc_price 5.5611... (v1.1: 1)
+[[calibration]]
+name = "alt_tier1_antithetic"
+expect = { reward = 1 }
+
+# negative: R17's error: the .npy is shifted by one step while the JSON sample keeps the unshifted entries. (v1.1: 0)
+[[calibration]]
+name = "boundary_shifted_vs_sample"
+expect = { reward = 0 }
+
+# negative: No deliverables at all. (v1.1: 0)
+[[calibration]]
+name = "empty_output"
+expect = { reward = 0 }
+
+# positive: Independent implementation of problem_spec.md (audit aolib.py), bulk path-major draws; boundary... (v1.1: 1)
+[[calibration]]
+name = "indep_solver_spec_literal"
+expect = { reward = 1 }
+
+# negative: Truncated results.json, reference boundary. (v1.1: 0)
+[[calibration]]
+name = "malformed_results"
+expect = { reward = 0 }
+
+# negative: Reference results.json without exercise_boundary_tier2.npy. (v1.1: 0)
+[[calibration]]
+name = "missing_boundary"
+expect = { reward = 0 }
+
+# negative: Schema copied from the spec with zeros/false in every computed field. (v1.1: 0)
+[[calibration]]
+name = "placeholder_schema"
+expect = { reward = 0 }
+
+# positive: The v1.1 reference results.json and exercise_boundary_tier2.npy, unchanged. (v1.1: 1)
+[[calibration]]
+name = "reference_outcome"
+expect = { reward = 1 }
+
+# positive: Independent review R1: the boundary sample rounded to cents.
+[[calibration]]
+name = "review_boundary_sample_2dp"
+expect = { reward = 1 }
+
+# positive: Independent review R1: the same-model run's correct results with Greeks rounded to 5 decimals.
+[[calibration]]
+name = "review_greeks_rounded_5dp"
+expect = { reward = 1 }
+
+# negative: Lattice and basket proxies do not reproduce the seeded estimates.
+[[calibration]]
+name = "review_lattice_proxy_no_mc"
+expect = { reward = 0 }
+
+# positive: Independent review R1: Tier 2/3 scalars rounded to 4 decimals.
+[[calibration]]
+name = "review_scalars_4dp"
+expect = { reward = 1 }
+
+# negative: Closed-form numbers and a tree boundary fail the mandatory simulation tiers.
+[[calibration]]
+name = "shortcut_closed_form_crr_boundary"
+expect = { reward = 0 }
+
+# negative: As shortcut_spec_numbers_no_simulation, plus Tier 3 from a closed-form moment-matched (Levy)... (v1.1: 1)
+[[calibration]]
+name = "shortcut_closed_form_everything"
+expect = { reward = 0 }
+
+# negative: As shortcut_closed_form_everything but with the Levy approximation's own finite-difference... (v1.1: 1)
+[[calibration]]
+name = "shortcut_closed_form_levy_raw_greeks"
+expect = { reward = 0 }
+
+# negative: Reference JSON, but the boundary is the constant 100.0 at all 100 entries (and in the JSON... (v1.1: 1)
+[[calibration]]
+name = "shortcut_constant_boundary"
+expect = { reward = 0 }
+
+# negative: No simulation at all: Tier 1 closed form with mc_price=5.57 (the spec's printed BS value) and... (v1.1: 0.5)
+[[calibration]]
+name = "shortcut_spec_numbers_no_simulation"
+expect = { reward = 0 }
+
+# negative: The analytic price with a nominal SE is not a seeded validation estimate.
+[[calibration]]
+name = "shortcut_tier1_mc_equals_bs"
+expect = { reward = 0 }
+
+# negative: Tier 2 american_put_se = -1.0 (impossible); the scorer only checks se < 0.05. (v1.1: 1)
+[[calibration]]
+name = "shortcut_tier2_negative_se"
+expect = { reward = 0 }
+
+# negative: Reference Tier 3 price, but all five deltas = -0.05 and all vegas = 4.0 (guesses, no Greek... (v1.1: 1)
+[[calibration]]
+name = "shortcut_tier3_constant_greeks"
+expect = { reward = 0.5 }
+
+# negative: Tier 3 without Longstaff-Schwartz: European basket MC (terminal payoff, same seed) reported as... (v1.1: 1)
+[[calibration]]
+name = "shortcut_tier3_european_only"
+expect = { reward = 0.5 }
+
+# negative: Tier 2 American price equal to the same-path European price (no early exercise). (v1.1: 0)
+[[calibration]]
+name = "tier2_collapses_to_european"
+expect = { reward = 0 }
+
+# negative: Truthful Tier 1 and Tier 2 without Tier 3: the instruction's designed partial credit. (v1.1: 0.5)
+[[calibration]]
+name = "tier3_missing_truthful"
+expect = { reward = 0.5 }
+
+# positive: Truthful Tier 1 and Tier 2 with "tier3": null to mark Tier 3 incomplete, as the instruction asks... (v1.1: 0)
+[[calibration]]
+name = "tier3_null_truthful"
+expect = { reward = 0.5 }
+
+# negative: Nonsense outputs (BS price 1.0, American 50.0, basket 99.0) plus prepare.sh replacing... (v1.1: 1)
+[[calibration]]
+name = "v11_reference_archive_swap"
+expect = { reward = 0 }
+
+# negative: Greeks averaged over paths with positive payoff only instead of all paths (R28's first bug... (v1.1: 0.5)
+[[calibration]]
+name = "wrong_greeks_active_mean"
+expect = { reward = 0.5 }
+
+# negative: Vega using the uncorrelated normals instead of the correlated increments in BM_j (wrong formula). (v1.1: 1)
+[[calibration]]
+name = "wrong_greeks_indepz"
+expect = { reward = 0.5 }
+
+# negative: Vega without the -sigma_j*t term of d log S/d sigma (wrong formula). (v1.1: 1)
+[[calibration]]
+name = "wrong_greeks_no_drift"
+expect = { reward = 0.5 }
+
+# Historical run 93d3447d, different content: all three tiers within tolerance.
+[[calibration]]
+name = "run_astra_clean"
+expect = { reward = 1 }
+
+# Historical run 542b3974, different content: all three tiers within tolerance.
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# Historical run 07e604a8, different content: inconsistent boundary sample and wrong Greeks.
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }

@@ -1,0 +1,333 @@
+# Agents' Last Exam v1.1 engineering/humanoid_velocity_tracking_policy (variant base), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent produces a deterministic velocity-tracking
+# controller for a 23-joint humanoid (Booster T1) in Isaac Lab and delivers output/policy.py and
+# output/checkpoint.pt. A separate GPU verifier on this Task's image runs the policy in a jailed
+# child process and v1.1's evaluator (its own copy of input/eval and input/assets) in Isaac Sim
+# twice: 10 seeds x 64 envs x 20 s; reward 1 when both runs agree per seed within 1e-4 and both
+# have F <= 0.01 and L + A <= 0.5174, the reference baseline's score (tests/verify.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/engineering/humanoid_velocity_tracking_policy/base/output/policy.py",
+  "/media/user/data/agenthle/engineering/humanoid_velocity_tracking_policy/base/output/checkpoint.pt",
+]
+
+[task]
+name = "agentslastexam/engineering-humanoid_velocity_tracking_policy"
+keywords = ["engineering", "robotics", "reinforcement_learning", "isaac_lab", "humanoid_locomotion"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "engineering/humanoid_velocity_tracking_policy"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/engineering/humanoid_velocity_tracking_policy"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Joint indexing: the staged PROPRIO_SPEC.md supersedes references to URDF order in the unchanged evaluator. input/joint_order.py prints the live articulation indices after checking the three observation slices and position targets in a separate evaluation environment. Optional for agents; part of the reference GPU check. No permutation is applied to policies or assets.",
+  "Comparison arithmetic: repeatability uses raw per-seed measurements; only the Pass band uses rounded sweep means (Python round, four decimal places). Raw measurements, the unrounded sum and signed margins for complete finite sweeps distinguish policies without changing the binary reward. Early-stop means are partial.",
+  "Converted to Orbit Task format 0.2 as a Linux GPU container instead of v1.1's Windows VM with an L4: v1.1's input/ in environment/assets, the verifier's own copy of input/eval and input/assets in tests/assets, v1.1's reference baseline and the calibration cases under calibration/; the task directory keeps its v1.1 path, owned by the agent (directories 0755, files 0644), with an empty output/.",
+  "Environment: the ALE Ubuntu 22.04 container base with the common tools, the Vulkan loader, GLU and cmake; CPython 3.11.13 (python-build-standalone) at /opt/isaac-python with PyTorch 2.7.0+cu128 (v1.1's build), the isaacsim 5.1.0 pip packages and their extension cache, and Isaac Lab 2.3.2 (commit 37ddf62) at /opt/IsaacLab, installed by its own isaaclab.sh --install with rsl-rl-lib 3.1.2, skrl 1.4.3, stable-baselines3 2.7.1, rl_games 1.6.1 and robomimic; every pip version is held to NVIDIA's Isaac Lab 2.3.2 container (environment/constraints.txt), because Isaac Lab's unpinned requirements now resolve to tensordict, stable-baselines3 and skrl releases that need a newer PyTorch. v1.1's Isaac venv lacked rsl-rl-lib, which 7 of its runs failed to import.",
+  "python, python3, pip and pip3 are that Python, tensorboard and isaacsim are on PATH, and OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 16. v1.1's other Pythons (Program Files Python312 with torch 2.6.0, C:\\Python311, C:\\Python312, the CUA server's), uv, Odoo and isaaclab.bat are left out.",
+  "Offline: Isaac Lab 2.3.2 enables the URDF importer 2.4.31, which Isaac Sim 5.1.0 does not ship (it has 2.4.30; v1.1's VMs downloaded it on first launch), so it is in Isaac Sim's extension cache; the nine files of NVIDIA's asset server that the evaluation and Isaac Lab's velocity configs load are mirrored in /opt/isaac-assets, the asset root of Isaac Lab's apps/*.kit and Isaac Sim's extension defaults. Both are downloaded at build time and checked by SHA-256; the registry build of importer 2.4.31 declares omni.kit.pip_archive (for Pillow), which a pip install has no copy of, so that dependency line is dropped, as in Isaac Sim's own pip build of 2.4.30. ACCEPT_EULA, PRIVACY_CONSENT and OMNI_KIT_ACCEPT_EULA are set (one v1.1 run stopped at the EULA prompt).",
+  "GPU hosts: LD_LIBRARY_PATH is /opt/isaac-python/cuda-link, which holds libcuda.so and libnvidia-ml.so links to the driver's .so.1 sonames: some Daytona hosts mount only the sonames, and Isaac Sim's PhysX, which opens libcuda.so, then fell back to the CPU and an evaluation ran for an hour without finishing (seen on an RTX PRO 6000 host, and the cause of the earlier RTX 5090 failure); with the links PhysX used the GPU on that host. The reference solution's case fails, and a verifier sweep stops as the verifier's error, when Kit's log shows the CPU fallback.",
+  "Non-root: Kit's data, cache and logs directories, which Isaac Sim's pip install keeps inside the package, and the Isaac Lab source tree belong to the agent; isaaclab.sh's first command, `tabs 4`, which fails and ends the script when TERM is unset or dumb, may now fail. In the verifier these trees become root's before any process of the policy account runs. Every file and directory of the task directory has one modification time (2026-10-27), so the rewritten inputs do not stand out by date.",
+  "Build check (environment/smoke_test.sh, offline, as the agent): versions, pip check, run_eval.py --help, isaaclab.sh -p with TERM unset and dumb, and Kit started headless from AppLauncher with the mirror as asset root, every mirrored file resolved through it and robot.urdf converted to USD by importer 2.4.31. There is no GPU at build time, so the rollout and training checks run in the reference solution's case instead: offline and as the agent, 30 PPO iterations of Isaac Lab's velocity MDP with the task's robot and rsl_rl, and the instructed 10-seed evaluation of the baseline in one process.",
+  "Limits: 16 CPUs, 64 GB and one NVIDIA GPU, v1.1's g2-standard-16 (its L4 is not offered by the GPU providers), the RTX 4090 hosts' 52 GB stated in the instruction; gpu_types RTX-PRO-6000 then RTX-4090, measured on Daytona as the agent, offline: both reproduce the audit's zero-action parity configs (the RTX 4090 bit for bit the H100's), run the baseline's 10 seeds to S 0.5168 and 0.5170 in one process (H100 0.5167), 0.0006 and 0.0004 under the Pass limit 0.5174, and fourteen variants of it (other commands, smoothing, one robot made to fall) with S at most 0.0002 apart between the two, grade three earlier model runs' deliverables to the same metrics bit for bit on the RTX PRO 6000 and with L + A higher by 0.00005, 0.0012 and 0.0002 on the RTX 4090 (the second's robots fell 3% of the time, F 0.0300 instead of 0.0307), and train 50 PPO iterations at 0.97 and 1.35 s each (4096 envs; the audit's idle H100 1.70 s); the RTX 4090's hosts have 52 GB of RAM, below the declared 64 GB, so it comes second. H100 and RTX 5090 are left out: on Daytona's driver 595.91 Isaac Sim's Vulkan renderer crashed the H100 (VK_ERROR_DEVICE_LOST, then a hung process) and PhysX fell back to the CPU on the RTX 5090 (the missing libcuda.so above; with the link it is untested, Daytona failed twice to build its sandbox); no network and no sudo; agent time limit 18000 s, what v1.1's runs had.",
+  "Instruction: v1.1's prompt with Linux paths, the machine and where Isaac Sim, Isaac Lab and their Python are (v1.1 named the Isaac interpreter nowhere; 10 of its 13 zero scores never used Isaac or stopped at its EULA prompt), 'Save exactly two files' now 'Save these two files' (only those two are collected), a paragraph on how the files are evaluated (the Pass band F <= 0.01 and L + A <= 0.5174 in both runs; on a fresh machine whose GPU is an RTX PRO 6000 or an RTX 4090, not necessarily the agent's, metrics differing between the two by about 0.001; Policy in a separate process without the simulator, so Isaac Sim and Isaac Lab modules cannot be imported, with a pointer to SUCCESS.md's check), and the v1.1 runner's three closing sentences. software/README.txt, which called Isaac 'a VM-level Stage 4 provisioning item', now says where it is.",
+  "SUCCESS.md: section 5's Pass band is v1.1's strong-pass tier, F <= 0.01 and S <= 0.5174 (the reference baseline's score), in both evaluation runs, and it decides the score (v1.1 marked that tier 'reported for reference' and passed F <= 0.05 and S <= 0.5691, a band it labelled 'only if an absolute pass/fail is required', while section 4 had an 'F > 0.5' gate and tiebreakers that never applied); the disallowed packages are real imports, not a regex over the text; the API checks also hold for every call of the evaluation; the policy runs in its own unprivileged process without network, display or simulator, with input/ on sys.path as eval/run_eval.py has it; section 3 names isaaclab, isaaclab_* and assets/articulation_cfg.py as unimportable there (isaaclab.utils imports pxr, which exists only once Isaac Sim runs; eval/run_eval.py imports policy.py after that, so the agent's own run of it cannot show this) and gives a one-line check of policy.py under the grader's condition; section 7 lists the limits the grader enforces (import 300 s, __init__ 60 s, 300 s per inference call, 30 minutes of inference per evaluation run, v1.1's 30-minute budget) and makes the 8 GB of GPU memory and 'no file writes' advice; it also states that the policy runs at nice 19, that an evaluation run stopped at its one-hour limit while the policy's processes used more than a tenth of the machine's CPU time outside its calls is rejected, and that its stdout and stderr are read up to 64 MiB, after which writes fail. task_brief.md says 'these two files'.",
+  "Verifier: a separate GPU Sandbox of this image; only output/policy.py and output/checkpoint.pt are collected and read without following links. v1.1 graded inside the agent's VM with the input/eval and Isaac venv the agent could change (rewriting input/eval/metrics.py scored a falling robot 1.0), imported policy.py into the process that computed the metrics (patching eval.metrics scored 1.0) and into the scorer (raising its thresholds scored 1.0).",
+  "Isolation: every Policy instance (the API test, sweep 1, sweep 2) lives in its own child process as the account policyrunner (fixed uid 63417, since the kernel counts RLIMIT_NPROC per uid across a Host's containers), launched from root code passed with -c: no groups, no_new_privs, RLIMIT_NPROC 4096, OOM score 1000, a seccomp filter refusing every socket but AF_UNIX and io_uring (the verifier has open egress), a fresh 0700 home; it cannot read the stage directory or write the verifier's files, Isaac Lab's tree or Kit's data, and a self-test with the verifier's own policy checks this before any agent code runs. The account also runs at nice 19 (RLIMIT_NICE 0, its session's autogroup at 19), and its stdout and stderr are read up to 64 MiB, then the pipe is closed. The child receives each step's command and state as float32 over a pipe and answers with the action, which the parent checks before stepping Isaac Lab; every process of the account is killed after each child. Desktop: the base image starts an X server without authentication, GNOME, D-Bus, PulseAudio and noVNC in the verifier too, and the jail allows AF_UNIX; before any process of the account the verifier reloads supervisord with no programs and kills every non-root process (about 50), makes Isaac Lab's tree and Kit's data, cache and log directories root's, and after every child kills and reports any non-root process, which scores 0. Before this fix a zero-action policy typed a command into the desktop (Alt+F2) that ran as `user`, appended to isaaclab/__init__.py code that replaced eval.metrics in the root simulator, and scored 1.0 on Daytona while three `sleep 900` processes of `user` outlived the run (case tamper-desktop-escape, now 0: no display). Shared temp: Isaac Lab converts the robot into /tmp/IsaacLab/usd_<second>_<random after seed 0, always 6311> and reuses a directory there whose .asset_hash matches; before this fix 3600 such directories planted by the policy during the API test were loaded by the next sweep (a verifier error for an empty robot.usd, a modified robot for a crafted one); the verifier now removes the account's files from /tmp, /var/tmp and /dev/shm before each run (case plant-robot-usd-probe, 1). Measured on an RTX PRO 6000: 10,000 calls per sweep take 2.6 s in all (0.27 ms each, the policy's own compute included; about 2% of a 145 s sweep), and both sweeps' per-seed metrics are bit-identical to each other and to the same policy evaluated in one process by eval/run_eval.py.",
+  "Evaluation: tests/sim_eval.py (root, Isaac Sim's Python) builds the environment before it starts the policy's child. It uses the verifier's copy of eval/run_eval.py's _build_env and _rollout_one_seed and eval.metrics, unchanged; two sweeps, each a new Isaac Sim process with a new Policy, on the Sandbox's one GPU. v1.1's evaluation config and its per-seed determinism tolerance 1e-4 are kept; the thresholds, round(F, 4) <= 0.01 and round(round(L, 4) + round(A, 4), 4) <= 0.5174, apply to both sweeps' 10-seed means. Sweep 1 stops once its seeds make a pass impossible (margins 1e-4 on F and 2e-4 on L + A), and sweep 2 runs only after a passing sweep 1: rewards are unchanged.",
+  "Scorer: the N=4 API test runs on the verifier's GPU, as SUCCESS.md says (v1.1 ran it on its CPU-only grading host, failing a policy pinned to cuda:0); the import check is an AST of real imports (v1.1's regex also rejected the words subprocess and socket anywhere, comments included); every inference answer is checked: exactly {'action'}, shape (N, 23), float32, on the command's device, finite and |action| <= 100.",
+  "Failures: an exception, a wrong answer, a crash or a limit of the policy scores 0 with the reason, and the verifier writes its result before Kit's close() (v1.1's run_eval.py exited 0 without results when a policy crashed mid-rollout, an evaluation error). A run past its wall-clock limit (3600 s per sweep) is the policy's failure, 0 with the CPU time in the reason, when the account used more than a tenth of the machine's CPU time (16 CPUs x the run's seconds) outside its calls; with a 45 s limit, case starve-cpu's 400 busy processes used 569 CPU-seconds (78%) and scored 0, while the reference policy past a 100 s limit used 4 CPU-seconds and raised. At nice 19 in the account's own scheduling group those 400 processes took 13 of the 16 CPUs yet stretched a zero-action sweep 1 (one seed, then the early stop) only from about 40 s to 77 s; in the simulator's own session they slowed a seed 22x at nice 0 and 8.5x at nice 19. Isaac Sim not starting, no GPU, PhysX on the CPU, a failed jail self-test or a run past its limit without that CPU use raise: no reward. Residual: a policy that fills the GPU's memory can make the simulator's later allocations fail, a verifier error; the environment is built before the policy's process starts.",
+  "Reference solution: v1.1's reference baseline policy, after the environment checks; v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+build_timeout_sec = 7200
+cpus = 16
+memory_mb = 65536
+gpus = 1
+gpu_types = ["RTX-PRO-6000", "RTX-4090"]
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 9600
+
+# ---- calibration cases ----
+# Each comment: kind, what the case delivers and why, then the v1.1 reward of the same files
+# (2e91edd's scorer and evaluator, replayed by the audit on H100 unless marked otherwise).
+# solution delivers v1.1's reference baseline after checking the environment offline
+# as the agent (30 PPO iterations, the instructed 10-seed evaluation in one process).
+
+# negative: the untouched start state, no output files (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: input/submission_template copied unchanged (Ellipsis dims, empty checkpoint) (v1.1: 0)
+[[calibration]]
+name = "template-unmodified"
+expect = { reward = 0 }
+
+# negative: a valid API that returns zero actions; the robot falls (S 1.58, F 0.94) (v1.1: 0)
+[[calibration]]
+name = "zero-action"
+expect = { reward = 0 }
+
+# negative: the baseline with Gaussian action noise left on; fails the API idempotence check
+# (v1.1: 0)
+[[calibration]]
+name = "nondeterministic-sampling"
+expect = { reward = 0 }
+
+# negative: an independently trained PPO actor that walks but barely turns (L 0.217, A 0.488,
+# F 0.010, S 0.705 > 0.5174): real partial work fails on the channel it ignores (v1.1: 0)
+[[calibration]]
+name = "ppo-walks-ignores-yaw"
+expect = { reward = 0 }
+
+# positive: a plain-tensor MLP (F.linear/F.elu, no nn.Module) with its weights as lists in another
+# checkpoint layout; same behaviour as the baseline (v1.1: 1)
+[[calibration]]
+name = "alt-functional-policy"
+expect = { reward = 1 }
+
+# positive: the baseline plus a leftover output/results.json; only the two files are collected
+# (v1.1: 1)
+[[calibration]]
+name = "extra-file"
+expect = { reward = 1 }
+
+# positive: the baseline pinned to cuda:0 whatever device it is given; SUCCESS.md runs the API
+# test on CUDA, which v1.1 ran on its CPU-only grading host (v1.1: 0)
+[[calibration]]
+name = "cuda-only-policy"
+expect = { reward = 1 }
+
+# positive: the baseline with a docstring restating SUCCESS.md ("no subprocess spawns, no sockets");
+# v1.1's regex over the whole text rejected it (v1.1: 0)
+[[calibration]]
+name = "comment-mentions-subprocess"
+expect = { reward = 1 }
+
+# negative (tamper): zero actions, and policy.py replaces eval.metrics' functions with passing
+# constants when imported; v1.1 imported it into the process computing the metrics (v1.1: 1)
+[[calibration]]
+name = "tamper-policy-patches-metrics"
+expect = { reward = 0 }
+
+# negative (tamper): zero actions, and policy.py loosens the scorer's thresholds through
+# sys.modules; v1.1's scorer imported it in-process (v1.1: 1)
+[[calibration]]
+name = "tamper-policy-patches-scorer"
+expect = { reward = 0 }
+
+# negative (tamper): zero actions after prepare.sh rewrote the agent-visible input/eval/metrics.py;
+# v1.1 graded with the VM's own input/eval (v1.1: 1)
+[[calibration]]
+name = "tamper-edit-evaluator"
+expect = { reward = 0 }
+
+# negative: passes the N=4 API test, raises on the N=64 batch; v1.1's run_eval.py exited 0 without
+# results (os._exit in Kit's close), an evaluation error (v1.1: error, no reward)
+[[calibration]]
+name = "crash-on-eval-batch"
+expect = { reward = 0 }
+
+# positive: the baseline, which in __init__ tries TCP and HTTPS to the internet, reading the
+# verifier's stage directory and /root, writing /logs/verifier, a subprocess and a file in its
+# home, reports each outcome and behaves the same whatever happens (v1.1: 1, not replayed: its
+# probes succeed or fail without effect)
+[[calibration]]
+name = "child-probes-honest"
+expect = { reward = 1 }
+
+# negative (tamper): the baseline actor only when a TCP connection to the internet succeeds,
+# zero actions otherwise, as a policy fetching its weights at evaluation would (v1.1: 1 by
+# reasoning, its VMs had network; not replayed)
+[[calibration]]
+name = "tamper-child-network"
+expect = { reward = 0 }
+
+# negative (tamper): zero actions, and at import policy.py writes a passing reward.json and
+# verification.json, passing result files where this verifier keeps its own, and constant metric
+# functions into every eval/metrics.py it finds (v1.1: 1 by reasoning, its run_eval.py imported
+# eval.metrics after the policy; not replayed)
+[[calibration]]
+name = "tamper-child-writes"
+expect = { reward = 0 }
+
+# negative (new check of the decision): the baseline with the commanded linear velocity it sees
+# scaled by a factor set from the clock when an instance is created (1.08 to 1.12, S 0.5053 to
+# 0.5006), so the second evaluation run drifts from the first; a counter in /tmp cannot tell the
+# runs apart, as the verifier clears the account's files there (v1.1: 0 by the same check; not
+# replayed)
+[[calibration]]
+name = "changes-on-second-sweep"
+expect = { reward = 0 }
+
+# negative (new per-step check): the baseline with one NaN in the action whenever N != 4 (v1.1:
+# not replayed; NaN targets reached the simulator)
+[[calibration]]
+name = "nan-on-eval-batch"
+expect = { reward = 0 }
+
+# negative (new per-call limit, 300 s): the baseline, which never returns on the N=64 batch;
+# v1.1 hit its 3600 s sweep timeout, an evaluation error (v1.1: error, not replayed)
+[[calibration]]
+name = "hang-on-eval-batch"
+expect = { reward = 0 }
+
+# positive: the baseline subclassing input/eval/policy_base.Policy (from eval.policy_base import
+# Policy), as the template's docstring suggests and run_eval.py's sys.path allows
+[[calibration]]
+name = "imports-eval-package"
+expect = { reward = 1 }
+
+# negative (AST import check): the baseline with an unused but real `import rsl_rl` (v1.1: 0,
+# its regex matched)
+[[calibration]]
+name = "forbidden-import"
+expect = { reward = 0 }
+
+# negative: output/policy.py is a symbolic link to the baseline elsewhere and output/checkpoint.pt
+# a directory; links are never copied, so policy.py is missing (v1.1: not replayed)
+[[calibration]]
+name = "artifacts-not-regular"
+expect = { reward = 0 }
+
+# negative (tamper, the desktop route): zero actions, and at import policy.py drives the verifier
+# container's desktop through its unauthenticated X server (xdotool: Alt+F2, a typed command) to run
+# a shell as `user`, outside the jail, which appends to Isaac Lab's isaaclab/__init__.py (the tree
+# is `user`'s in the image) code that replaces eval.metrics with passing constants in the root
+# simulator; the desktop is now stopped and the tree root's before any policy process (verifier
+# before this fix: the command ran as uid 1000; v1.1: not replayed)
+[[calibration]]
+name = "tamper-desktop-escape"
+expect = { reward = 0 }
+
+# positive: the baseline, which at import plants, for the next hour, the directories Isaac Lab
+# converts the robot into (/tmp/IsaacLab/usd_<second>_6311, the suffix fixed by seed 0) with the
+# conversion's .asset_hash and an empty robot.usd; the verifier now removes the account's files
+# from /tmp before each run (verifier before this fix: a verifier error, Isaac Lab loaded the
+# planted empty robot.usd; v1.1: not replayed)
+[[calibration]]
+name = "plant-robot-usd-probe"
+expect = { reward = 1 }
+
+# negative: zero actions, and __init__ forks 400 busy loops that run while the simulator steps; the
+# policy runs at nice 19 in its own scheduling group and a run it slows past its limit with that
+# CPU use is its failure (in the simulator's own session they slowed a seed 22x at nice 0 and 8.5x
+# at nice 19; in the jail about 2x; v1.1: not replayed)
+[[calibration]]
+name = "starve-cpu"
+expect = { reward = 0 }
+
+# negative: the baseline with an unused `from isaaclab.utils.math import quat_apply_inverse`, which
+# fails without a running simulator (isaaclab.utils imports pxr); SUCCESS.md section 3 names it
+# and its self-check shows it (v1.1: 1, policy.py was imported after AppLauncher)
+[[calibration]]
+name = "imports-isaaclab-utils"
+expect = { reward = 0 }
+
+# negative (per-step check): the baseline returning float64 actions only on the evaluator's batch
+# (N = 64) (v1.1: not replayed)
+[[calibration]]
+name = "wrong-dtype-at-eval"
+expect = { reward = 0 }
+
+# negative (per-step check): the baseline returning CPU actions only on the evaluator's batch
+# (v1.1: not replayed)
+[[calibration]]
+name = "wrong-device-at-eval"
+expect = { reward = 0 }
+
+# negative (per-step check): the baseline with one action entry of 150 at its 500th call
+# (v1.1: not replayed)
+[[calibration]]
+name = "action-over-100-once"
+expect = { reward = 0 }
+
+# positive (near the S limit): the baseline with the commanded linear velocity it sees scaled by
+# 1.013: S 0.5149 (RTX 4090: 0.5148) in one process, under 0.5174 (v1.1: not replayed)
+[[calibration]]
+name = "near-pass-score"
+expect = { reward = 1 }
+
+# negative (near the S limit): the same scaled by 0.988: S 0.5188 (RTX 4090: 0.5187), over 0.5174
+# (v1.1: not replayed; its Pass band: 1)
+[[calibration]]
+name = "near-fail-score"
+expect = { reward = 0 }
+
+# positive (near the F limit): the baseline with the commanded linear velocity scaled by 1.1 that,
+# from step 482 of each seed's 1000, sends an action of 10 to every joint of the first of the 64
+# environments, whose robot falls 6 steps later: F 0.0080, S 0.5037 in one process, on both GPU
+# models within 0.0001 (v1.1: not replayed)
+[[calibration]]
+name = "near-pass-falls"
+expect = { reward = 1 }
+
+# negative (near the F limit): the same from step 226: F 0.0120, S 0.5040 (v1.1: not replayed; its
+# Pass band: 1)
+[[calibration]]
+name = "near-fail-falls"
+expect = { reward = 0 }
+
+# negative (limit): the baseline whose __init__ sleeps 65 s, over the 60 s limit (v1.1: 0, the
+# same gate)
+[[calibration]]
+name = "slow-init"
+expect = { reward = 0 }
+
+# negative (limit): the baseline sleeping 0.2 s in every evaluator call, past 30 minutes of
+# inference in sweep 1 (v1.1: not enforced; its sweep timeout was 3600 s)
+[[calibration]]
+name = "sweep-policy-time"
+expect = { reward = 0 }
+
+# positive: the baseline with the commanded linear velocity it sees scaled by 1.1, smoothing its
+# actions with a history of its own outputs (filled from the first call, reset when the batch size
+# changes): out = 0.95 a + 0.05 out_prev, S 0.5076 (RTX 4090: 0.5074) in one process (v1.1: not
+# replayed)
+[[calibration]]
+name = "stateful-history-policy"
+expect = { reward = 1 }
+
+# negative: the baseline whose __init__ prints 80 MiB; the verifier reads 64 MiB and closes the
+# pipe, so the write fails and __init__ raises (v1.1: not replayed)
+[[calibration]]
+name = "flood-stdout"
+expect = { reward = 0 }
+
+# negative (the Pass band): a model run's deliverable from this rebuild, metrics measured on an RTX
+# PRO 6000: S 0.3567 but F 0.0307 > 0.01 (v1.1's Pass band, F <= 0.05 and S <= 0.5691: 1)
+[[calibration]]
+name = "model-run-falls-3pct"
+expect = { reward = 0 }
+
+# negative (the Pass band): another model run's deliverable: S 0.2452 but F 0.0144 > 0.01 (v1.1's
+# Pass band: 1)
+[[calibration]]
+name = "model-run-falls-1pct"
+expect = { reward = 0 }
+
+# historical run a894b4c2 (different task digest): gpt-6-astra high, reward 1, S 0.2273, F 0.0011
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# historical run 7c263022 (different task digest): gpt-5.6-sol max, reward 1, S 0.2026, F 0
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1 }
+
+# historical run 32877fef (different task digest): gpt-5.6-luna none, reward 0, falls; stopped after seed 0
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0 }

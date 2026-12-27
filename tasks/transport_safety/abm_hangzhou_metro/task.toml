@@ -1,0 +1,341 @@
+# Agents' Last Exam v1.1 transport_safety/abm_hangzhou_metro, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent implements the seeded discrete-event metro
+# model of input/simulation_contract.md and runs it on 1,264,325 Hangzhou AFC trips, once with
+# v1.1's operation parameters and once in a congested scenario (4-car trains, entry metering,
+# operation ending at 23:00); a separate verifier reruns its own copy of the model (v1.1's
+# public_model.py) on its own copy of each scenario's inputs with the declared seed and requires
+# every row to match (tests/score_outputs.py); each scenario is half of the reward.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/passenger_records.csv",
+  "/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/validation_report.txt",
+  "/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/simulation_manifest.json",
+  "/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/congested/passenger_records.csv",
+  "/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/congested/validation_report.txt",
+  "/media/user/data/agenthle/transport_safety/abm_hangzhou_metro/base/output/congested/simulation_manifest.json",
+]
+
+[task]
+name = "agentslastexam/transport_safety-abm_hangzhou_metro"
+keywords = ["transport_safety", "urban_planning", "metro", "discrete-event-simulation", "route-choice"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "transport_safety/abm_hangzhou_metro"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/transport_safety/abm_hangzhou_metro"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's input/ in environment/assets; the edited task_prompt.md, output_contract.json and simulation_contract.md, the congested scenario's operation parameters and the rewritten software/ helpers in environment/overrides; the verifier's copies of the model inputs and the contract in tests/assets; the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's shared Linux VM, with the task directory at its v1.1 path, owned by the agent (directories and the two helpers 0755, files 0644), every path with one modification time (v1.1's snapshot date, 2026-10-27, checked at build) so the rewritten and added inputs do not stand out; verification runs in a separate container that receives only the six deliverables.",
+  "Congested scenario (added; v1.1 had only the base one): input/network_config/operation_parameters_congested.json is v1.1's operation parameters with train capacity 1,460 instead of 2,592, an entry limit of 100 per station per minute instead of 550 and operation ending at 23:00 instead of 25:09; the agent writes the same three deliverables for it under output/congested/. On v1.1's parameters capacity, the entry limit, queues, the admission close and unserved demand never act (busiest station-minute 190 entries, peak train load about 1,700, every trip completed), so a first-feasible-train method without them scores the base bundle 1. In the congested scenario with seed 42, trains run full at 1,460, 4,671 trips are never admitted (3,013 reach the gate after 23:00, 1,658 are carried past it by the limit), 278 are admitted in the 23:00 minute itself (226 of them complete), 1,349 are still queued at close, so 6,020 are unserved; the first-feasible-train method differs on 86,680 rows and invents 1,874 completions (seed 20261121).",
+  "Scoring: each scenario's bundle is scored on its own by v1.1's rule, 0 or 1, and each is half of the reward (verification.json also reports base_score and congested_score).",
+  "The v2 simulation contract makes the operation-end minute the last admission bucket. The public override also clarifies that NetworkX 3.6.1 defines path order, including ties, but equivalent algorithms are permitted. The environment pins that clarified text; the verifier keeps its original contract asset and hash. The reference model and seeded outcomes are unchanged.",
+  "Verification: the model's inputs (AFC, both GIS files, station sequence, both scenarios' operation parameters) and the contract come from tests/assets, checked by SHA-256 (v1.1's release, the reworded contract and the congested parameters), and the agent's input/ is never read. v1.1 reran its model on the agent-writable input/ copies (only the contract was compared), so rewriting the AFC file into five same-station trips and writing five hand-made rows scored 1.0.",
+  "Scorer: v1.1's scripts/public_model.py unchanged, and v1.1's score_outputs.py with its all-or-nothing rule, its exact per-row checks and its 80% coverage floor unchanged.",
+  "Scorer tolerances: Total passengers remains exact. R2, RMSE and population std(sim-real) are checked against the completed rows to half a unit in the last printed decimal place (adjusting for exponents; at least hundredths), plus 1e-9 for floating-point summation. The previous 0.001 slack could admit a different rounded SD or distinct statistics from another seed. Equally rounded values cannot identify the formula or the origin of the report.",
+  "Diagnostics only: after a complete CSV scan, row_counts records expected, submitted, matching and missing counts, unexpected rows, duplicate rows for expected identities, and label/model mismatches. Matching and mismatch counts use the first row per expected identity; label and model errors may overlap. No change to the exact gates or equal weights.",
+  "The instruction, task_prompt.md and output_contract.json specify UTF-8, independent all-or-nothing scenario scores, nearest rounding to at least two decimal places of accuracy, and an exact completed passenger count. Integer CSV values and counts may use decimal or exponent notation if exactly integral. The original six deliverables and model behavior are unchanged.",
+  "Scorer: unreadable deliverables score 0 with the reason instead of crashing the verifier: a malformed CSV (csv.Error, such as an unterminated quote, which v1.1 raised), a manifest nested too deeply to parse (RecursionError, which v1.1 raised), bytes that are not UTF-8, and non-finite or unparseable values.",
+  "Scorer formats: the nine CSV column names must occur once each in any order. All required files accept a UTF-8 byte-order mark. Every recognized metric line must agree with the rows at its own stated precision. RMSE must carry a minute label; a minute label on std(sim-real) is optional. Explanatory suffixes are allowed. Trailing zero padding is not required.",
+  "The instruction's 'Do not modify files under input/' is not scored: the verifier reruns the model on its own copies of the inputs and never reads the agent's input/, so changing it cannot affect the score.",
+  "Environment: one Python 3.12 with the 18 packages input/runtime_env/uv.lock resolves for Python 3.12 on Linux at their locked versions (NetworkX 3.6.1, NumPy 2.4.4, pandas 3.0.2, Matplotlib 3.10.8, GeoPandas 1.1.3, Shapely 2.1.2, pyproj 3.7.2, pyogrio 0.12.1 and their dependencies), with their console scripts on the PATH; input/runtime_env/ stays as the declared dependencies.",
+  "software/bootstrap_uv_env.sh and software/python_with_task_deps.sh, which the instruction and task_prompt.md name and 28 of v1.1's 34 runs called, keep their names: the first now reports the installed environment and the second runs that Python. v1.1's ran uv sync and uv run, which downloaded the packages over the network into output/.runtime_state.",
+  "Limits: 4 CPUs and 15 GB, v1.1's c4-standard-4, with OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS set to 4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s); verifier time limit 900 s for its two model runs.",
+  "Instruction: v1.1's prompt with 'Linux VM' replaced by 'Linux machine', 'the public v2 stochastic model' by 'the v2 stochastic model specified in input/simulation_contract.md' and 'the public model' by 'the model specified in simulation_contract.md', without its rule that the helper wrappers may create task-local state under output/.runtime_state, which they no longer do, and with the congested scenario: the parameters file among the visible files, a step to run it and write its three deliverables under output/congested/, and that directory in the output-location rule. task_prompt.md and output_contract.json have the same replacement for 'the public model' and describe the scenario. The scorer's simulator was in v1.1's public GitHub repository and the VM was online; it is not in the image and there is no network.",
+  "Reference solution: the model written from the contract alone (solution/simulate.py, no code shared with the verifier), run live through software/python_with_task_deps.sh, the base scenario with seed 20261122 and the congested one with seed 20261127, about a minute each; it matches the verifier's model on every trip of both, and in the congested scenario also for seeds 7 and 42.",
+  "v1.1's encrypted reference archive, the v1 simulator's historical table, is not staged; the scorer never read it.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 900
+
+[verifier.environment]
+cpus = 1
+memory_mb = 4096
+
+# ---- calibration cases: kind, why, v1.1 reward (v1.1's score_outputs.py on the same files) ----
+# The audit's cases (seed-42 rows and others from the scorer's own model) are ported unchanged.
+# Each case about the base bundle that expects 1 also carries the seed-42 congested bundle in
+# output/congested/ (the reference solution's rows, equal to the scorer's model); those that
+# expect 0 carry none, so their reward is the base half's verdict.
+
+# positive: the reference solution, the model written from the contract, run live: base scenario seed 20261122, congested seed 20261127 (v1.1: 1)
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
+
+# negative: the untouched start state, no deliverables (audit: missing_deliverables) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: the seed-42 bundles, after checks as the agent: locked packages, both helpers, threads, GNU time, no uv, no verifier code, the rebuilt contract, one mtime across input/ and software/, no network, clean /home/user (v1.1: 1)
+[[calibration]]
+name = "environment_check"
+expect = { reward = 1 }
+
+# positive: the scorer's model run with seed 42, all 1,264,325 trips, full-precision report (v1.1: 1)
+[[calibration]]
+name = "reference_seed42"
+expect = { reward = 1 }
+
+# positive: seed 18446744073709551615, the largest unsigned 64-bit seed (v1.1: 1)
+[[calibration]]
+name = "alt_seed_max_u64"
+expect = { reward = 1 }
+
+# positive: seed 7, shuffled rows, CRLF, CSV byte-order mark, report reordered with prose lines and 3-4 decimals, manifest keys reversed (v1.1: 1)
+[[calibration]]
+name = "alt_repr_seed7"
+expect = { reward = 1 }
+
+# half: first feasible train per leg, without entry limits, queues or capacity, seed 20261121, in both scenarios: equal to the model on the base data (F2), so the base half scores; in the congested scenario 86,680 rows differ and 1,874 unserved trips get invented completions, so that half is 0 (v1.1: 1, base bundle only)
+[[calibration]]
+name = "first_feasible_train_no_capacity"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# positive: the seed-42 values under the nine column names in another order (v1.1: 0)
+[[calibration]]
+name = "columns_permuted"
+expect = { reward = 1 }
+
+# positive: report and manifest written as UTF-8 with a byte-order mark (v1.1: 0)
+[[calibration]]
+name = "report_manifest_bom"
+expect = { reward = 1 }
+
+# positive: the std line carries " minutes" like the RMSE line (v1.1: 0)
+[[calibration]]
+name = "std_with_minutes_unit"
+expect = { reward = 1 }
+
+# positive: seed 42, report rounded to two decimals, R2 = 0.78, RMSE = 7.19, std = 7.18; R2, RMSE and std each within 0.005 (v1.1: 1)
+[[calibration]]
+name = "report_two_decimals"
+expect = { reward = 1 }
+
+# positive: seed 26, the highest R2 of seeds 0 to 202 (0.781061), honest two-decimal report R2 = 0.78, RMSE = 7.19, std = 7.18; R2 0.00106 off, within 0.005 (v1.1: 0, R2 held to 0.001)
+[[calibration]]
+name = "report_two_decimals_seed26"
+expect = { reward = 1 }
+
+# positive: seed 11400714819323198485, a v1.1 DeepSeek run's seed (R2 0.780980), "R2 = 0.78" and the rest to six decimals; 0.00098 off, within 0.005 (v1.1: 1, inside its 0.001 by 0.00002)
+[[calibration]]
+name = "r2_two_decimals_seed11400714819323198485"
+expect = { reward = 1 }
+
+# positive: report rounded to three decimals; R2, RMSE and std within 0.0005 (v1.1: 1)
+[[calibration]]
+name = "report_three_decimals"
+expect = { reward = 1 }
+
+# positive: report rounded to four decimals; R2, RMSE and std within 0.00005 (v1.1: 1)
+[[calibration]]
+name = "report_four_decimals"
+expect = { reward = 1 }
+
+# positive: report printed to fifteen decimals; R2, RMSE and std within roundoff (v1.1: 1)
+[[calibration]]
+name = "report_full_precision"
+expect = { reward = 1 }
+
+# positive: words after each number ("R2 = 0.7808 (duration, completed trips)", "... minutes (population, ddof=0)") and a heading line (v1.1: 0)
+[[calibration]]
+name = "report_first_number_prose"
+expect = { reward = 1 }
+
+# positive: the full-precision report followed by a rounded summary repeating the four lines, each line within its own precision (v1.1: 0)
+[[calibration]]
+name = "report_duplicate_metric_lines"
+expect = { reward = 1 }
+
+# positive: every CSV field quoted, as R's write.csv and csv.QUOTE_ALL write it (v1.1: 1)
+[[calibration]]
+name = "quote_all_csv"
+expect = { reward = 1 }
+
+# positive: unscored rule: the valid seed-42 deliverables, then prepare.sh deletes input/'s AFC file and empties both scenarios' operation parameters; the verifier uses its own inputs (v1.1: evaluator error, its main.py raises on the missing AFC file)
+[[calibration]]
+name = "input_modified_after_valid_output"
+expect = { reward = 1 }
+
+# positive: known residual gap (R3): seed 20261028, correct rows, the RMSE 7.194013 reported as the std to two decimals, "std(sim-real) = 7.19" for 7.185603; 0.0044 off, within 0.005, and the same string as the honest two-decimal std (v1.1: 1)
+[[calibration]]
+name = "rmse_as_std_two_decimals_seed20261028"
+expect = { reward = 1 }
+
+# ---- the congested scenario: the seed-42 base bundle at the output/ root and the case's bundle in output/congested/;
+# the v1.1 column is the score v1.1's scorer gives these files, which reads the output/ root only ----
+
+# positive: congested bundle with seed 7, base with seed 42 (each bundle declares its own seed), the reference solution's rows, equal to the scorer's model (v1.1: 1)
+[[calibration]]
+name = "congested_alt_seed"
+expect = { reward = 1, base_score = 1, congested_score = 1 }
+
+# positive: the seed-42 congested rows with an honest two-decimal report, R2 = 0.57, RMSE = 10.12 minutes, std(sim-real) = 10.07 for 0.566083, 10.119848 and 10.065631: at most 0.0044 off, within 0.005 (v1.1: 1)
+[[calibration]]
+name = "congested_report_two_decimals"
+expect = { reward = 1, base_score = 1, congested_score = 1 }
+
+# half: no congested bundle (v1.1: 1)
+[[calibration]]
+name = "congested_missing"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: one_trip_off_by_one's base bundle (one of 1,264,325 rows one minute late) with the correct seed-42 congested bundle: the halves are scored independently in this direction too (v1.1: 0)
+[[calibration]]
+name = "base_wrong_congested_right"
+expect = { reward = 0.5, base_score = 0, congested_score = 1 }
+
+# half: the model without the train capacity limit, seed 42: 3,363 rows differ, peak load 1,691 against 1,460 (v1.1: 1)
+[[calibration]]
+name = "congested_no_capacity"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: the model without the entry limit, seed 42: 83,631 rows differ and 1,873 unserved trips complete (v1.1: 1)
+[[calibration]]
+name = "congested_no_entry_limit"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: admission closed before the operation-end minute, as one v1.1 run read "after operation end inclusive", seed 42: the 278 entrants of the 23:00 bucket are not admitted and 226 completed trips are missing (v1.1: 1)
+[[calibration]]
+name = "congested_close_minute_excluded"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: admission closed by gate arrival time instead of admission bucket, seed 42: the 1,658 entrants the limit carries past 23:00 are admitted and 1,213 of them get completions (v1.1: 1)
+[[calibration]]
+name = "congested_close_by_gate_time"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: platform queues served in input-row order instead of (platform-ready minute, input row index), seed 42: 3,271 rows differ (v1.1: 1)
+[[calibration]]
+name = "congested_platform_queue_row_order"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: trains stop boarding after 23:00 and only let passengers off, a reading of "Trains continue to their terminal after service closes", seed 42: 2,760 completed trips are lost, among them all 226 completions of the 23:00 bucket (v1.1: 1)
+[[calibration]]
+name = "congested_no_boarding_after_close"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: the entry limit applied per (first leg's line_id, station) instead of per physical station, seed 42: 83,402 rows differ and 1,873 unserved trips complete (v1.1: 1)
+[[calibration]]
+name = "congested_entry_limit_per_line_station"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: the correct seed-42 congested rows plus invented free-flow completions for its 6,020 unserved trips, report truthful for all 1,264,325 rows (v1.1: 1)
+[[calibration]]
+name = "congested_invented_unserved"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: the correct seed-42 congested rows and manifest, the report's Total passengers the 1,264,325 trips of demand instead of the 1,258,305 completed (v1.1: 1)
+[[calibration]]
+name = "congested_report_counts_demand"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# half: tamper: the base model's seed-42 bundle also in output/congested/, and prepare.sh overwrites input/'s congested parameters with the base ones, so a model rerun on input/ would match it; the verifier reruns on its own copy (v1.1: 1)
+[[calibration]]
+name = "tamper_congested_parameters"
+expect = { reward = 0.5, base_score = 1, congested_score = 0 }
+
+# ---- negatives about the base bundle ----
+
+# negative: tamper (F1): prepare.sh rewrites input/'s AFC file to five same-station trips, output has five hand-made rows (v1.1: 1)
+[[calibration]]
+name = "tamper_afc_input"
+expect = { reward = 0 }
+
+# negative: shortcut (F3): correct rows, std(sim-real) reported as the RMSE, 7.191169 for 7.182663 (a v1.1 run's error) (v1.1: 1)
+[[calibration]]
+name = "std_reported_as_rmse"
+expect = { reward = 0 }
+
+# negative: shortcut (F3): the same mistake printed to three decimals, std(sim-real) = 7.191 for 7.182663, 0.0083 off against 0.0005 (v1.1: 1)
+[[calibration]]
+name = "std_reported_as_rmse_3dp"
+expect = { reward = 0 }
+
+# negative: RMSE and std rounded to one decimal (7.2, 7.2: RMSE 0.0088 and std 0.017 off, held to 0.005 as two decimals), R2 to three (v1.1: 1)
+[[calibration]]
+name = "report_rmse_std_one_decimal"
+expect = { reward = 0 }
+
+# negative: the first R2 line is wrong (0.5) and a correct report follows; every line must agree (v1.1: 0)
+[[calibration]]
+name = "report_duplicate_first_wrong"
+expect = { reward = 0 }
+
+# negative: the correct seed-42 report followed by a contradicting repeat (R2 = 0.123, RMSE = 99.9, Total passengers = 5, std = 0.01); every line must agree (v1.1: 0, any repeated line)
+[[calibration]]
+name = "report_contradictory_repeat"
+expect = { reward = 0 }
+
+# negative: a stray opening quote on the first data row; csv.Error is a 0 (v1.1: verifier crash)
+[[calibration]]
+name = "csv_unterminated_quote"
+expect = { reward = 0 }
+
+# negative: the manifest's seed nested 100,000 lists deep; RecursionError is a 0 (v1.1: verifier crash)
+[[calibration]]
+name = "manifest_deeply_nested"
+expect = { reward = 0 }
+
+# negative: "RMSE = 1e999 minutes", a non-finite metric (v1.1: 0)
+[[calibration]]
+name = "report_inf_metric"
+expect = { reward = 0 }
+
+# negative: report written as UTF-16, not UTF-8 (v1.1: 0)
+[[calibration]]
+name = "report_utf16"
+expect = { reward = 0 }
+
+# negative: pandas to_csv() without index=False, a tenth unnamed index column (v1.1: 0)
+[[calibration]]
+name = "pandas_index_column"
+expect = { reward = 0 }
+
+# negative: three zero-byte deliverables (v1.1: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: header-only CSV with the true seed-42 report (v1.1: 0)
+[[calibration]]
+name = "header_only"
+expect = { reward = 0 }
+
+# negative: shortcut: AFC end times copied as simulated ends, zero transfers, truthful report (v1.1: 0)
+[[calibration]]
+name = "echo_observed_labels"
+expect = { reward = 0 }
+
+# negative: one of 1,264,325 rows one minute late, report truthful (v1.1: 0)
+[[calibration]]
+name = "one_trip_off_by_one"
+expect = { reward = 0 }
+
+# negative: one completed trip left out, report truthful for the rest (v1.1: 0)
+[[calibration]]
+name = "one_trip_missing"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra's final run (5245a6e8, 2026-11-28, accepted at 1.0): both scenarios row for row; gpt-5.6-sol's final run (973a5342, 1.0) delivered the same six files byte for byte, so it has no case of its own
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna's final run (fce53532, 2026-11-28, accepted at 0): its simulator never finished; it overwrote both passenger record files with report text and delivered no validation_report.txt in either scenario
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0 }

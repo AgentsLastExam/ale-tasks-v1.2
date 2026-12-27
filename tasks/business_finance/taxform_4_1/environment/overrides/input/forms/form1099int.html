@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Form 1099-INT – Interest Income 2025</title>
+<link rel="stylesheet" href="./shared-form.css">
+<style>
+  :root { --border:#000; --bg:#fff; --field-bg:#ddd8ee; --amount-bg:#ddd8ee; --form-width:920px; --blue:#003366; }
+
+  /* Top bar */
+  .top-bar { display:flex; align-items:center; padding:2px 8px; border-bottom:1px solid var(--border); font-size:8px; gap:12px; min-height:20px; }
+
+  /* Outer grid: inner form + right title panel */
+  .int-outer { display:grid; grid-template-columns:1fr 170px; }
+
+  /* Right title column */
+  .int-title { padding:6px 8px; display:flex; flex-direction:column; justify-content:flex-start; border-left:1px solid var(--border); }
+  .int-title .main-title { font-size:16px; font-weight:900; line-height:1.2; text-align:right; }
+  .int-title .copy-line { font-size:12px; font-weight:800; margin-top:8px; text-align:right; }
+  .int-title .copy-for { font-size:9px; font-weight:700; text-align:right; }
+  .int-title .sub-info { font-size:7px; color:#333; margin-top:6px; text-align:right; line-height:1.5; font-weight:600; }
+
+  /* Inner layout */
+  .int-inner {}
+
+  /* Row 1: Payer block + Payer RTN + OMB/form/year */
+  .int-top { display:grid; grid-template-columns:390px 1fr 140px; min-height:130px; }
+  .int-top > * { border-bottom:1px solid var(--border); }
+  .int-top > :first-child { border-right:1px solid var(--border); }
+  .int-top > :nth-child(2) { border-right:1px solid var(--border); }
+
+  /* Payer info */
+  .payer-block { padding:3px 6px; display:flex; flex-direction:column; }
+  .payer-block .cell-label { font-size:7.5px; color:#333; line-height:1.3; }
+  .payer-block textarea { width:100%; flex:1; background:var(--field-bg); border:none; outline:none; font-family:'Courier Prime',monospace; font-size:10px; padding:2px 3px; resize:none; margin-top:2px; }
+
+  /* Boxes column in top area */
+  .int-top-boxes { display:flex; flex-direction:column; }
+
+  /* OMB/year/form info column */
+  .int-top-info { display:flex; flex-direction:column; }
+  .int-top-info .omb { padding:3px 5px; font-size:7.5px; text-align:center; border-bottom:1px solid var(--border); }
+  .int-top-info .form-name-block { padding:3px 5px; text-align:center; border-bottom:1px solid var(--border); }
+  .int-top-info .form-name-block .fname { font-size:18px; font-weight:900; }
+  .int-top-info .form-name-block .frev { font-size:7px; color:#555; }
+  .int-top-info .cal-year { display:flex; align-items:center; justify-content:center; padding:4px; font-size:8px; gap:4px; }
+  .int-top-info .cal-year input[type="text"] { width:50px; background:var(--field-bg); font-family:'Courier Prime',monospace; font-size:11px; padding:1px 3px; height:18px; text-align:center; }
+
+  /* Generic box cell */
+  .box-cell { border-bottom:1px solid var(--border); padding:2px 5px; min-height:28px; display:flex; flex-direction:column; justify-content:center; }
+  .box-label { font-size:7.5px; color:#333; line-height:1.3; font-weight:600; }
+  .box-label .boxnum { font-weight:800; color:#000; }
+  .box-amt { background:var(--field-bg); margin-top:1px; min-height:18px; display:flex; align-items:center; }
+  .box-amt .dollar { font-size:10px; font-weight:700; padding:0 2px; }
+  .box-amt input[type="text"] { flex:1; text-align:right; background:transparent; border:none; outline:none; font-family:'Courier Prime',monospace; font-size:11px; padding:0 3px; }
+
+  /* Cell input for left column */
+  .cell-label { font-size:7.5px; color:#333; }
+  .cell-input { background:var(--field-bg); margin-top:2px; min-height:18px; display:flex; align-items:center; }
+  .cell-input input[type="text"] { width:100%; background:transparent; border:none; outline:none; font-family:'Courier Prime',monospace; font-size:11px; padding:1px 3px; }
+
+  /* TIN row: payer TIN | recipient TIN | boxes */
+  .int-tin { display:grid; grid-template-columns:195px 195px 1fr 1fr; border-bottom:1px solid var(--border); min-height:40px; }
+  .int-tin > * { border-right:1px solid var(--border); padding:3px 5px; }
+  .int-tin > :last-child { border-right:none; }
+
+  /* Recipient name row + boxes */
+  .int-recip { display:grid; grid-template-columns:390px 1fr 1fr; border-bottom:1px solid var(--border); min-height:40px; }
+  .int-recip > :first-child { border-right:1px solid var(--border); }
+  .int-recip > :nth-child(2) { border-right:1px solid var(--border); }
+
+  /* Street address row + boxes */
+  .int-addr { display:grid; grid-template-columns:390px 1fr 1fr; border-bottom:1px solid var(--border); min-height:40px; }
+  .int-addr > :first-child { border-right:1px solid var(--border); }
+  .int-addr > :nth-child(2) { border-right:1px solid var(--border); }
+
+  /* City row + boxes */
+  .int-city { display:grid; grid-template-columns:390px 1fr 1fr; border-bottom:1px solid var(--border); min-height:40px; }
+  .int-city > :first-child { border-right:1px solid var(--border); }
+  .int-city > :nth-child(2) { border-right:1px solid var(--border); }
+
+  /* FATCA + account row + boxes */
+  .int-fatca { display:grid; grid-template-columns:195px 195px 1fr 1fr; border-bottom:1px solid var(--border); min-height:40px; }
+  .int-fatca > * { border-right:1px solid var(--border); padding:3px 5px; }
+  .int-fatca > :last-child { border-right:none; }
+
+  /* Account + 2nd TIN row + boxes */
+  .int-acct { display:grid; grid-template-columns:310px 80px 1fr 1fr 1fr; border-bottom:1px solid var(--border); min-height:40px; }
+  .int-acct > * { border-right:1px solid var(--border); padding:3px 5px; }
+  .int-acct > :last-child { border-right:none; }
+
+  /* State rows at bottom */
+  .int-state { display:grid; grid-template-columns:1fr 1fr 1fr; border-bottom:1px solid #ccc; min-height:28px; }
+  .int-state > * { border-right:1px solid var(--border); padding:3px 5px; }
+  .int-state > :last-child { border-right:none; }
+
+  /* Dual amount (two lines) */
+  .dual-amt { display:flex; flex-direction:column; gap:1px; }
+  .dual-amt .box-amt { min-height:16px; }
+
+  /* Checkbox inline */
+  .cb-inline { display:flex; align-items:center; gap:3px; font-size:7.5px; }
+
+  /* Footer */
+  .form-footer { padding:3px 8px; font-size:7px; display:flex; justify-content:space-between; color:#555; border-top:1px solid var(--border); }
+</style>
+</head>
+<body>
+<form id="main-form">
+<div class="page" id="page1">
+
+  <!-- Top bar: VOID / CORRECTED -->
+  <div class="top-bar">
+    <label><input type="checkbox" name="void" value="yes"> VOID</label>
+    <label><input type="checkbox" name="corrected" value="yes"> CORRECTED (if checked)</label>
+  </div>
+
+  <!-- Main form body: outer = inner form + right title -->
+  <div class="int-outer">
+    <div class="int-inner">
+
+      <!-- ROW 1: Payer name block | Boxes 1 + Payer RTN | OMB, Year, Form name -->
+      <div class="int-top">
+        <!-- Payer name/address -->
+        <div class="payer-block">
+          <div class="cell-label">PAYER'S name, street address, city or town, state or province, country, ZIP or foreign postal code, and telephone no.</div>
+          <textarea name="payer_name_address" rows="4"></textarea>
+        </div>
+
+        <!-- Boxes: Payer's RTN + Box 1 -->
+        <div class="int-top-boxes">
+          <div class="box-cell" style="border-bottom:1px solid var(--border);">
+            <div class="box-label">Payer's RTN (optional)</div>
+            <div class="box-amt"><input type="text" name="payer_rtn"></div>
+          </div>
+          <div class="box-cell" style="flex:1; border-bottom:1px solid var(--border);">
+            <div class="box-label"><span class="boxnum">1</span> Interest income</div>
+            <div class="box-amt"><span class="dollar">$</span><input type="text" name="box1_interest_income"></div>
+          </div>
+          <div class="box-cell" style="flex:1;">
+            <div class="box-label"><span class="boxnum">2</span> Early withdrawal penalty</div>
+            <div class="box-amt"><span class="dollar">$</span><input type="text" name="box2_early_withdrawal"></div>
+          </div>
+        </div>
+
+        <!-- OMB / Form name / Calendar year -->
+        <div class="int-top-info">
+          <div class="omb">OMB No. 1545-0112</div>
+          <div class="form-name-block">
+            <div class="fname">Form 1099-INT</div>
+            <div class="frev">(Rev. January 2024)</div>
+          </div>
+          <div class="cal-year">
+            <span>For calendar year</span>
+            <input type="text" name="calendar_year" value="2025" maxlength="4">
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: PAYER'S TIN | RECIPIENT'S TIN | Box 3 | Box 4 -->
+      <div class="int-tin">
+        <div>
+          <div class="box-label">PAYER'S TIN</div>
+          <div class="box-amt" style="margin-top:2px;"><input type="text" name="payer_tin"></div>
+        </div>
+        <div>
+          <div class="box-label">RECIPIENT'S TIN</div>
+          <div class="box-amt" style="margin-top:2px;"><input type="text" name="recipient_tin"></div>
+        </div>
+        <div>
+          <div class="box-label"><span class="boxnum">3</span> Interest on U.S. Savings Bonds and Treasury obligations</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box3_us_savings_bonds"></div>
+        </div>
+        <div style="border-right:none;">
+          <div class="box-label"><span class="boxnum">4</span> Federal income tax withheld</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box4_fed_tax_withheld"></div>
+        </div>
+      </div>
+
+      <!-- ROW 3: RECIPIENT'S name | Box 5 | Box 6 -->
+      <div class="int-recip">
+        <div style="padding:3px 6px;">
+          <div class="cell-label">RECIPIENT'S name</div>
+          <div class="cell-input">
+            <input type="text" name="recipient_name">
+          </div>
+        </div>
+        <div style="padding:3px 5px;">
+          <div class="box-label"><span class="boxnum">5</span> Investment expenses</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box5_investment_expenses"></div>
+        </div>
+        <div style="padding:3px 5px;">
+          <div class="box-label"><span class="boxnum">6</span> Foreign tax paid</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box6_foreign_tax_paid"></div>
+        </div>
+      </div>
+
+      <!-- ROW 4: Street address | Box 7 | Box 8 -->
+      <div class="int-addr">
+        <div style="padding:3px 6px;">
+          <div class="cell-label">Street address (including apt. no.)</div>
+          <div class="cell-input">
+            <input type="text" name="recipient_address">
+          </div>
+        </div>
+        <div style="padding:3px 5px;">
+          <div class="box-label"><span class="boxnum">7</span> Foreign country or U.S. territory</div>
+          <div class="box-amt"><input type="text" name="box7_foreign_country"></div>
+        </div>
+        <div style="padding:3px 5px;">
+          <div class="box-label"><span class="boxnum">8</span> Tax-exempt interest</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box8_tax_exempt_interest"></div>
+        </div>
+      </div>
+
+      <!-- ROW 5: City/state/ZIP | Box 9 | Box 10 -->
+      <div class="int-city">
+        <div style="padding:3px 6px;">
+          <div class="cell-label">City or town, state or province, country, and ZIP or foreign postal code</div>
+          <div class="cell-input">
+            <input type="text" name="recipient_city_state_zip">
+          </div>
+        </div>
+        <div style="padding:3px 5px;">
+          <div class="box-label"><span class="boxnum">9</span> Specified private activity bond interest</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box9_private_activity_bond"></div>
+        </div>
+        <div style="padding:3px 5px;">
+          <div class="box-label"><span class="boxnum">10</span> Market discount</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box10_market_discount"></div>
+        </div>
+      </div>
+
+      <!-- ROW 6: FATCA + blank | Box 11 | Box 12 -->
+      <div class="int-fatca">
+        <div style="display:flex; flex-direction:column; justify-content:center;">
+          <div class="box-label">FATCA filing requirement</div>
+          <div style="margin-top:2px;"><input type="checkbox" name="fatca_filing" value="yes"></div>
+        </div>
+        <div></div>
+        <div>
+          <div class="box-label"><span class="boxnum">11</span> Bond premium</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box11_bond_premium"></div>
+        </div>
+        <div style="border-right:none;">
+          <div class="box-label"><span class="boxnum">12</span> Bond premium on Treasury obligations</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box12_bond_premium_treasury"></div>
+        </div>
+      </div>
+
+      <!-- ROW 7: Account number | 2nd TIN not. | Box 13 | Box 14 -->
+      <div class="int-acct">
+        <div>
+          <div class="box-label">Account number (see instructions)</div>
+          <div class="box-amt" style="margin-top:2px;"><input type="text" name="account_number"></div>
+        </div>
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+          <label class="cb-inline"><span class="box-label">2nd TIN not.</span> <input type="checkbox" name="second_tin_not" value="yes"></label>
+        </div>
+        <div>
+          <div class="box-label"><span class="boxnum">13</span> Bond premium on tax-exempt bond</div>
+          <div class="box-amt"><span class="dollar">$</span><input type="text" name="box13_bond_premium_tax_exempt"></div>
+        </div>
+        <div>
+          <div class="box-label"><span class="boxnum">14</span> Tax-exempt and tax credit bond CUSIP no.</div>
+          <div class="box-amt"><input type="text" name="box14_cusip_no"></div>
+        </div>
+        <div style="border-right:none;">
+          <!-- spacer to align with state row below -->
+        </div>
+      </div>
+
+      <!-- ROW 8: State rows (15, 16, 17) -->
+      <div class="int-state">
+        <div>
+          <div class="box-label"><span class="boxnum">15</span> State</div>
+          <div class="dual-amt">
+            <div class="box-amt"><input type="text" name="box15_state_1"></div>
+            <div class="box-amt"><input type="text" name="box15_state_2"></div>
+          </div>
+        </div>
+        <div>
+          <div class="box-label"><span class="boxnum">16</span> State identification no.</div>
+          <div class="dual-amt">
+            <div class="box-amt"><input type="text" name="box16_state_id_1"></div>
+            <div class="box-amt"><input type="text" name="box16_state_id_2"></div>
+          </div>
+        </div>
+        <div>
+          <div class="box-label"><span class="boxnum">17</span> State tax withheld</div>
+          <div class="dual-amt">
+            <div class="box-amt"><span class="dollar">$</span><input type="text" name="box17_state_tax_1"></div>
+            <div class="box-amt"><span class="dollar">$</span><input type="text" name="box17_state_tax_2"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Far-right title column -->
+    <div class="int-title">
+      <div class="main-title">Interest Income</div>
+      <div class="copy-line">Copy B</div>
+      <div class="copy-for">For Recipient</div>
+      <div class="sub-info">
+        This is important tax information and is being furnished to the IRS. If you are required to file a return, a negligence penalty or other sanction may be imposed on you if this income is taxable and the IRS determines that it has not been reported.
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="form-footer">
+    <span>Form <b>1099-INT</b> (Rev. 1-2024)</span>
+    <span>(keep for your records)</span>
+    <span>www.irs.gov/Form1099INT</span>
+    <span>Department of the Treasury - Internal Revenue Service</span>
+  </div>
+
+</div>
+
+<!-- SUBMIT BAR -->
+<div class="submit-bar"><button type="submit">Save Results</button></div>
+
+</form>
+
+<script src="./form-handler.js"></script>
+<script>initTaxForm('form1099int', 1);</script>
+</body>
+</html>

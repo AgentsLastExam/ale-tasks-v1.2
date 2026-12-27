@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Form W-2 – Wage and Tax Statement 2025</title>
+<link rel="stylesheet" href="./shared-form.css">
+<style>
+  :root { --border:#000; --bg:#fff; --field-bg:#ddd8ee; --amount-bg:#ddd8ee; --form-width:820px; --blue:#003366; }
+
+  .w2-form { font-size:9px; }
+
+  .w2-top-row {
+    display:grid;
+    grid-template-columns:80px 60px 1fr 1fr;
+    border-bottom:1px solid var(--border);
+    min-height:36px;
+  }
+  .w2-top-cell {
+    border-right:1px solid var(--border);
+    padding:4px 6px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+  }
+  .w2-top-cell:last-child { border-right:none; }
+  .w2-top-cell .code-22222 { font-family:'Courier Prime',monospace; font-size:14px; font-weight:700; letter-spacing:2px; }
+  .w2-top-cell .void-label { font-size:8px; display:flex; align-items:center; gap:4px; }
+
+  .box-label { font-size:7.5px; font-weight:600; color:#333; margin-bottom:2px; line-height:1.3; }
+  .box-num { font-weight:800; font-size:9px; }
+  .field-input { flex:1; display:flex; align-items:center; }
+  .field-input input[type="text"] {
+    width:100%; background:var(--field-bg); border:none; outline:none;
+    font-family:'Courier Prime',monospace; font-size:11px; padding:2px 4px; height:20px;
+  }
+
+  .w2-cell {
+    border:1px solid var(--border);
+    padding:4px 6px;
+    min-height:32px;
+    display:flex;
+    flex-direction:column;
+  }
+  .w2-cell.tall { min-height:56px; }
+  .w2-cell.xtall { min-height:80px; }
+
+  .w2-left { display:flex; flex-direction:column; border-right:1px solid var(--border); }
+  .w2-left .w2-cell { border:none; border-bottom:1px solid var(--border); }
+  .w2-left .w2-cell:last-child { border-bottom:none; }
+
+  .w2-right { display:flex; flex-direction:column; }
+  .w2-right-row {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    border-bottom:1px solid var(--border);
+  }
+  .w2-right-row:last-child { border-bottom:none; }
+  .w2-right-row .w2-cell { border:none; }
+  .w2-right-row .w2-cell:first-child { border-right:1px solid var(--border); }
+
+  .ssn-segments { display:flex; align-items:center; width:100%; }
+  .ssn-segments input[type="text"] { text-align:center; background:var(--field-bg); border:none; outline:none; font-family:'Courier Prime',monospace; font-size:12px; letter-spacing:1px; height:20px; }
+  .ssn-segments .ssn1 { width:40px; } .ssn-segments .ssn2 { width:30px; } .ssn-segments .ssn3 { width:48px; }
+  .ssn-sep { font-size:14px; font-weight:700; color:#666; padding:0 2px; }
+
+  .ein-segments { display:flex; align-items:center; }
+  .ein-segments input[type="text"] { text-align:center; background:var(--field-bg); border:none; outline:none; font-family:'Courier Prime',monospace; font-size:12px; letter-spacing:1px; height:20px; }
+  .ein-segments .ein1 { width:30px; } .ein-segments .ein2 { width:80px; }
+  .ein-sep { font-size:14px; font-weight:700; color:#666; padding:0 2px; }
+
+  .box12-cell {
+    display:grid;
+    grid-template-columns:30px 1fr;
+    height:100%;
+  }
+  .box12-code {
+    border-right:1px solid #ccc;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    font-size:7px;
+    padding:2px;
+    line-height:1.1;
+  }
+  .box12-code input[type="text"] {
+    width:22px; height:16px; text-align:center; background:var(--field-bg);
+    font-family:'Courier Prime',monospace; font-size:10px; border:none; outline:none; margin-top:2px;
+  }
+  .box12-val {
+    padding:2px 4px;
+    display:flex;
+    align-items:center;
+  }
+  .box12-val input[type="text"] {
+    width:100%; background:var(--field-bg); border:none; outline:none;
+    font-family:'Courier Prime',monospace; font-size:11px; padding:2px 4px; height:18px;
+  }
+
+  .w2-state-row {
+    display:grid;
+    grid-template-columns:50px 120px 1fr 100px 1fr 100px 100px;
+    border-top:1px solid var(--border);
+    min-height:32px;
+  }
+  .w2-state-cell {
+    border-right:1px solid var(--border);
+    padding:3px 4px;
+    display:flex;
+    flex-direction:column;
+  }
+  .w2-state-cell:last-child { border-right:none; }
+  .w2-state-cell .box-label { font-size:7px; font-weight:600; color:#333; line-height:1.2; }
+  .w2-state-cell input[type="text"] {
+    width:100%; background:var(--field-bg); border:none; outline:none;
+    font-family:'Courier Prime',monospace; font-size:10px; padding:1px 3px; height:16px; margin-top:1px;
+  }
+
+  .w2-state-row2 {
+    display:grid;
+    grid-template-columns:50px 120px 1fr 100px 1fr 100px 100px;
+    border-top:1px solid #ccc;
+    min-height:28px;
+  }
+  .w2-state-row2 .w2-state-cell { }
+
+  .w2-footer {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    border-top:2px solid var(--border);
+    min-height:50px;
+  }
+  .w2-footer-left {
+    padding:6px 8px;
+    display:flex;
+    align-items:flex-end;
+    gap:6px;
+    border-right:1px solid var(--border);
+  }
+  .w2-footer-left .form-label { font-size:7px; }
+  .w2-footer-left .form-name { font-size:28px; font-weight:900; line-height:1; }
+  .w2-footer-left .form-title { font-size:11px; font-weight:600; margin-left:6px; }
+  .w2-footer-left .form-year { font-size:28px; font-weight:900; letter-spacing:4px; margin-left:auto; }
+  .w2-footer-right {
+    padding:6px 8px;
+    font-size:7.5px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+  }
+  .w2-footer-right .dept { font-size:8px; font-weight:600; }
+
+  .w2-copy-label {
+    padding:4px 8px;
+    font-size:8px;
+    font-weight:600;
+    border-top:1px dashed var(--border);
+  }
+</style>
+</head>
+<body>
+<form id="main-form">
+<div class="page w2-form" id="page1">
+
+  <!-- Top row: 22222 | VOID | a Employee SSN | Official Use / OMB -->
+  <div class="w2-top-row">
+    <div class="w2-top-cell"><span class="code-22222">22222</span></div>
+    <div class="w2-top-cell"><span class="void-label">VOID <input type="checkbox" name="void" value="yes"></span></div>
+    <div class="w2-top-cell">
+      <div class="box-label"><span class="box-num">a</span> Employee's social security number</div>
+      <div class="field-input">
+        <div class="ssn-segments">
+          <input type="text" name="emp_ssn_1" class="ssn1" maxlength="3">
+          <span class="ssn-sep">–</span>
+          <input type="text" name="emp_ssn_2" class="ssn2" maxlength="2">
+          <span class="ssn-sep">–</span>
+          <input type="text" name="emp_ssn_3" class="ssn3" maxlength="4">
+        </div>
+      </div>
+    </div>
+    <div class="w2-top-cell">
+      <div style="font-size:8px;font-weight:600;">For Official Use Only</div>
+      <div style="font-size:7.5px;">OMB No. 1545-0029</div>
+    </div>
+  </div>
+
+  <!-- Main body: left info + right numbered boxes -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;">
+
+    <!-- LEFT COLUMN: b, c, d, e, f -->
+    <div class="w2-left">
+
+      <!-- b Employer identification number (EIN) -->
+      <div class="w2-cell">
+        <div class="box-label"><span class="box-num">b</span> Employer identification number (EIN)</div>
+        <div class="field-input">
+          <div class="ein-segments">
+            <input type="text" name="ein_1" class="ein1" maxlength="2">
+            <span class="ein-sep">–</span>
+            <input type="text" name="ein_2" class="ein2" maxlength="7">
+          </div>
+        </div>
+      </div>
+
+      <!-- c Employer's name, address, and ZIP code -->
+      <div class="w2-cell xtall">
+        <div class="box-label"><span class="box-num">c</span> Employer's name, address, and ZIP code</div>
+        <div class="field-input" style="flex-direction:column;align-items:stretch;gap:3px;">
+          <input type="text" name="employer_name" style="background:var(--field-bg);">
+          <input type="text" name="employer_address" style="background:var(--field-bg);">
+          <input type="text" name="employer_city_state_zip" style="background:var(--field-bg);">
+        </div>
+      </div>
+
+      <!-- d Control number -->
+      <div class="w2-cell">
+        <div class="box-label"><span class="box-num">d</span> Control number</div>
+        <div class="field-input"><input type="text" name="control_number" style="background:var(--field-bg);"></div>
+      </div>
+
+      <!-- e Employee's first name and initial | Last name | Suff. -->
+      <div class="w2-cell">
+        <div style="display:grid;grid-template-columns:1fr 1fr 50px;gap:0;height:100%;">
+          <div style="padding-right:4px;">
+            <div class="box-label"><span class="box-num">e</span> Employee's first name and initial</div>
+            <div class="field-input"><input type="text" name="emp_first_name" style="background:var(--field-bg);"></div>
+          </div>
+          <div style="border-left:1px solid #ccc;padding-left:4px;">
+            <div class="box-label">Last name</div>
+            <div class="field-input"><input type="text" name="emp_last_name" style="background:var(--field-bg);"></div>
+          </div>
+          <div style="border-left:1px solid #ccc;padding-left:4px;">
+            <div class="box-label">Suff.</div>
+            <div class="field-input"><input type="text" name="emp_suffix" style="background:var(--field-bg);width:40px;" maxlength="4"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- f Employee's address and ZIP code -->
+      <div class="w2-cell tall">
+        <div class="box-label"><span class="box-num">f</span> Employee's address and ZIP code</div>
+        <div class="field-input" style="flex-direction:column;align-items:stretch;gap:3px;">
+          <input type="text" name="emp_address" style="background:var(--field-bg);">
+          <input type="text" name="emp_city_state_zip" style="background:var(--field-bg);">
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: boxes 1-14, 12a-12d -->
+    <div class="w2-right">
+
+      <!-- 1 | 2 -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">1</span> Wages, tips, other compensation</div>
+          <div class="field-input"><input type="text" name="box1_wages"></div>
+        </div>
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">2</span> Federal income tax withheld</div>
+          <div class="field-input"><input type="text" name="box2_fed_tax"></div>
+        </div>
+      </div>
+
+      <!-- 3 | 4 -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">3</span> Social security wages</div>
+          <div class="field-input"><input type="text" name="box3_ss_wages"></div>
+        </div>
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">4</span> Social security tax withheld</div>
+          <div class="field-input"><input type="text" name="box4_ss_tax"></div>
+        </div>
+      </div>
+
+      <!-- 5 | 6 -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">5</span> Medicare wages and tips</div>
+          <div class="field-input"><input type="text" name="box5_medicare_wages"></div>
+        </div>
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">6</span> Medicare tax withheld</div>
+          <div class="field-input"><input type="text" name="box6_medicare_tax"></div>
+        </div>
+      </div>
+
+      <!-- 7 | 8 -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">7</span> Social security tips</div>
+          <div class="field-input"><input type="text" name="box7_ss_tips"></div>
+        </div>
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">8</span> Allocated tips</div>
+          <div class="field-input"><input type="text" name="box8_allocated_tips"></div>
+        </div>
+      </div>
+
+      <!-- 9 | 10 -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">9</span></div>
+          <div class="field-input"><input type="text" name="box9" style="background:#eee;" readonly></div>
+        </div>
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">10</span> Dependent care benefits</div>
+          <div class="field-input"><input type="text" name="box10_dep_care"></div>
+        </div>
+      </div>
+
+      <!-- 11 | 12a -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">11</span> Nonqualified plans</div>
+          <div class="field-input"><input type="text" name="box11_nonqual"></div>
+        </div>
+        <div class="w2-cell" style="border-left:1px solid var(--border);">
+          <div class="box-label"><span class="box-num">12a</span> See instructions for box 12</div>
+          <div class="box12-cell">
+            <div class="box12-code"><span>C<br>o<br>d<br>e</span><input type="text" name="box12a_code" maxlength="2"></div>
+            <div class="box12-val"><input type="text" name="box12a_value"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 13 | 12b -->
+      <div class="w2-right-row">
+        <div class="w2-cell" style="padding:4px 6px;">
+          <div class="box-label"><span class="box-num">13</span></div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:2px;">
+            <label style="display:flex;flex-direction:column;align-items:center;gap:1px;font-size:7px;text-align:center;">
+              Statutory<br>employee
+              <input type="checkbox" name="box13_statutory" value="yes" style="width:15px;height:15px;">
+            </label>
+            <label style="display:flex;flex-direction:column;align-items:center;gap:1px;font-size:7px;text-align:center;">
+              Retirement<br>plan
+              <input type="checkbox" name="box13_retirement" value="yes" style="width:15px;height:15px;">
+            </label>
+            <label style="display:flex;flex-direction:column;align-items:center;gap:1px;font-size:7px;text-align:center;">
+              Third-party<br>sick pay
+              <input type="checkbox" name="box13_thirdparty" value="yes" style="width:15px;height:15px;">
+            </label>
+          </div>
+        </div>
+        <div class="w2-cell" style="border-left:1px solid var(--border);">
+          <div class="box-label"><span class="box-num">12b</span></div>
+          <div class="box12-cell">
+            <div class="box12-code"><span>C<br>o<br>d<br>e</span><input type="text" name="box12b_code" maxlength="2"></div>
+            <div class="box12-val"><input type="text" name="box12b_value"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 14a | 12c -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">14a</span> Other</div>
+          <div class="field-input"><input type="text" name="box14a_other"></div>
+        </div>
+        <div class="w2-cell" style="border-left:1px solid var(--border);">
+          <div class="box-label"><span class="box-num">12c</span></div>
+          <div class="box12-cell">
+            <div class="box12-code"><span>C<br>o<br>d<br>e</span><input type="text" name="box12c_code" maxlength="2"></div>
+            <div class="box12-val"><input type="text" name="box12c_value"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 14b | 12d -->
+      <div class="w2-right-row">
+        <div class="w2-cell">
+          <div class="box-label"><span class="box-num">14b</span> Treasury Tipped Occupation Code(s)</div>
+          <div class="field-input"><input type="text" name="box14b_tipped_code"></div>
+        </div>
+        <div class="w2-cell" style="border-left:1px solid var(--border);">
+          <div class="box-label"><span class="box-num">12d</span></div>
+          <div class="box12-cell">
+            <div class="box12-code"><span>C<br>o<br>d<br>e</span><input type="text" name="box12d_code" maxlength="2"></div>
+            <div class="box12-val"><input type="text" name="box12d_value"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /w2-right -->
+  </div><!-- /main grid -->
+
+  <!-- State/Local row 1: 15-20 -->
+  <div class="w2-state-row">
+    <div class="w2-state-cell">
+      <div class="box-label"><span class="box-num">15</span> State</div>
+      <input type="text" name="box15_state_1" maxlength="2">
+    </div>
+    <div class="w2-state-cell">
+      <div class="box-label">Employer's state ID number</div>
+      <input type="text" name="box15_state_id_1">
+    </div>
+    <div class="w2-state-cell">
+      <div class="box-label"><span class="box-num">16</span> State wages, tips, etc.</div>
+      <input type="text" name="box16_state_wages_1">
+    </div>
+    <div class="w2-state-cell">
+      <div class="box-label"><span class="box-num">17</span> State income tax</div>
+      <input type="text" name="box17_state_tax_1">
+    </div>
+    <div class="w2-state-cell">
+      <div class="box-label"><span class="box-num">18</span> Local wages, tips, etc.</div>
+      <input type="text" name="box18_local_wages_1">
+    </div>
+    <div class="w2-state-cell">
+      <div class="box-label"><span class="box-num">19</span> Local income tax</div>
+      <input type="text" name="box19_local_tax_1">
+    </div>
+    <div class="w2-state-cell">
+      <div class="box-label"><span class="box-num">20</span> Locality name</div>
+      <input type="text" name="box20_locality_1">
+    </div>
+  </div>
+
+  <!-- State/Local row 2 -->
+  <div class="w2-state-row2">
+    <div class="w2-state-cell">
+      <input type="text" name="box15_state_2" maxlength="2">
+    </div>
+    <div class="w2-state-cell">
+      <input type="text" name="box15_state_id_2">
+    </div>
+    <div class="w2-state-cell">
+      <input type="text" name="box16_state_wages_2">
+    </div>
+    <div class="w2-state-cell">
+      <input type="text" name="box17_state_tax_2">
+    </div>
+    <div class="w2-state-cell">
+      <input type="text" name="box18_local_wages_2">
+    </div>
+    <div class="w2-state-cell">
+      <input type="text" name="box19_local_tax_2">
+    </div>
+    <div class="w2-state-cell">
+      <input type="text" name="box20_locality_2">
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="w2-footer">
+    <div class="w2-footer-left">
+      <div>
+        <div class="form-label">Form</div>
+        <span class="form-name">W-2</span>
+      </div>
+      <span class="form-title">Wage and Tax Statement</span>
+      <span class="form-year">2025</span>
+    </div>
+    <div class="w2-footer-right">
+      <div class="dept">Department of the Treasury—Internal Revenue Service</div>
+      <div style="margin-top:3px;">For Privacy Act and Paperwork Reduction<br>Act Notice, see the separate instructions.</div>
+      <div style="margin-top:3px;display:flex;justify-content:space-between;"><span>Cat. No. 10134D</span></div>
+    </div>
+  </div>
+
+  <div class="w2-copy-label">Copy B—To Be Filed With Employee's FEDERAL Tax Return.<br>This information is being furnished to the Internal Revenue Service.</div>
+
+</div>
+
+<!-- SUBMIT BAR -->
+<div class="submit-bar"><button type="submit">Save Results</button></div>
+
+</form>
+
+<script src="./form-handler.js"></script>
+<script src="./ssn-fields.js"></script>
+<script>initTaxForm('formw2', 1);</script>
+</body>
+</html>

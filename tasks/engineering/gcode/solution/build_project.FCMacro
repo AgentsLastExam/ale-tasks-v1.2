@@ -1,0 +1,62 @@
+# Copy the blank to output/machining.FCStd and add one Custom operation per program:
+# $DROPCUTTER/flat.ngc with the 3 mm flat end mill (tool 91) and $DROPCUTTER/ball.ngc with the
+# 2 mm ball end mill (tool 96), both with 10 mm holder overhang (OriginalAssembly.Mount). The
+# programs give feeds in mm/min, as G-code does; a Custom operation's text is in FreeCAD's internal
+# mm/s, so each F word is divided by 60 (the LinuxCNC postprocessor writes mm/min again), and each
+# controller gets a spindle speed: 1200 mm/min is 0.1 mm a tooth at 12000 rpm on the one-flute
+# 3 mm cutter and 0.08 mm at 15000 rpm on the 2 mm ball end.
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import traceback
+
+import FreeCAD
+import FreeCADGui
+
+base = os.environ["BASE"]
+work = Path(os.environ["DROPCUTTER"])
+status = 1
+try:
+    sys.path.insert(0, base + "/software")
+    FreeCADGui.activateWorkbench("CAMWorkbench")
+    from cam_adapter import install
+    from native_simulation import install_tool_binding
+    from tool_library import register_library, restore_document
+    import Path.Op.Custom as Custom
+    import PathScripts.PathUtils as PathUtils
+
+    library = base + "/input/tool-library"
+    install(Path(FreeCAD.getUserCachePath()) / "ale-cam-scans")
+    install_tool_binding()
+    register_library(library)
+    project = base + "/output/machining.FCStd"
+    shutil.copyfile(base + "/input/blank.FCStd", project)
+    document = FreeCAD.openDocument(project)
+    restore_document(document, library)
+    job = [o for o in document.Objects if hasattr(o, "Tools") and hasattr(o, "Operations")][0]
+    for label, number, program, rpm in (("DropCutterFlat", 91, "flat.ngc", 12000), ("DropCutterBall", 96, "ball.ngc", 15000)):
+        controller = [c for c in job.Tools.Group if int(c.ToolNumber) == number][0]
+        controller.OriginalAssembly.Mount.Overhang = 10.0
+        controller.SpindleSpeed = float(rpm)
+        # With 99 controllers, creating an operation would open the chooser dialog.
+        PathUtils.findToolController = lambda obj, proxy, name=None, tc=controller: tc
+        operation = Custom.Create(label, parentJob=job)
+        operation.ToolController = controller
+        operation.Source = "Text"
+        lines = (work / program).read_text().splitlines()
+        per_second = lambda m: "F%.6g" % (float(m.group(1)) / 60)
+        operation.Gcode = [re.sub(r"F([0-9.]+)", per_second, line.strip()) for line in lines if line.strip()]
+    document.recompute()
+    for operation in job.Operations.Group:
+        assert operation.Path.Commands, operation.Name
+        print(operation.Name, len(operation.Path.Commands))
+    document.save()
+    status = 0
+except Exception:
+    traceback.print_exc()
+finally:
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(status)

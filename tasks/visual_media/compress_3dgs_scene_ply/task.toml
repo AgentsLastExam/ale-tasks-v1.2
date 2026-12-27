@@ -1,0 +1,360 @@
+# Agents' Last Exam v1.1 visual_media/compress_3dgs_scene_ply (variant base), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent compresses a pretrained 3D Gaussian Splatting
+# scene (Deep Blending "playroom", 1,268,790 Gaussians) to at most 253,758 Gaussians (an 80%
+# reduction) and delivers the PLY, renders of the 29 hidden LLFF holdout views, results.json and
+# compression_report.json. A separate GPU verifier on this Task's image loads the PLY with the
+# official loader, renders the 29 views itself at 1264x832 and scores RGB PSNR/SSIM against the
+# hidden photos with metrics.py's functions (tests/verify.py, tests/render_eval.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/visual_media/compress_3dgs_scene_ply/base/output/point_cloud_30000_compressed.ply",
+  "/media/user/data/agenthle/visual_media/compress_3dgs_scene_ply/base/output/rendered_test_views",
+  "/media/user/data/agenthle/visual_media/compress_3dgs_scene_ply/base/output/results.json",
+  "/media/user/data/agenthle/visual_media/compress_3dgs_scene_ply/base/output/compression_report.json",
+]
+
+[task]
+name = "agentslastexam/visual_media-compress_3dgs_scene_ply"
+keywords = ["visual_media", "3d_gaussian_splatting", "neural_rendering", "model_compression", "gpu"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "visual_media/compress_3dgs_scene_ply"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/visual_media/compress_3dgs_scene_ply"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 as a Linux NVIDIA GPU container instead of v1.1's Windows VM with an L4 (no run used a graphics API; all rendered with the CUDA rasterizer): v1.1's input/ in environment/assets, three edited inputs and the Linux entry points in environment/overrides, the verifier's copy of the hidden holdout photos and COLMAP cameras in tests/assets, v1.1's released reference PLY and the calibration cases under calibration/; the task directory keeps its v1.1 path, owned by the agent (directories 0755, files 0644, the entry points 0755), with an empty output/, and every path has one timestamp (2026-10-27), so the edited inputs do not stand out by date.",
+  "Environment: the ALE Ubuntu 22.04 container base with the common tools and the standard Python set; PyTorch 2.7.0+cu128 and torchvision 0.22.0+cu128 (what v1.1's runs printed; its software/README.md said 2.6.0+cu124), Pillow 12.2.0, plyfile 1.1.4, tqdm 4.67.3, and lpips 0.1.4, which six v1.1 runs tried to import and one installed over the network. OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS are 8.",
+  "Runtime: graphdeco-inria/gaussian-splatting 472689c at /opt/gaussian-splatting (root-owned) with its submodules diff-gaussian-rasterization 59f5f77 and simple-knn 44f7642, both compiled with CUDA 12.8's nvcc 12.8.93 for sm_75, 80, 86, 89, 90, 100 and 120 plus PTX and installed into the system Python (v1.1's were built for sm_89 only and failed on an A10 with 'no kernel image'); simple-knn needs `#include <cfloat>` to compile with CUDA 12.8. The toolkit is removed after the build. The LPIPS weights lpipsPyTorch and lpips download on first use (VGG16, AlexNet and SqueezeNet 1.1 backbones, the v0.1 linear layers; 26 v1.1 runs downloaded them) are in TORCH_HOME=/opt/torch-home, checked by SHA-256.",
+  "software/: v1.1's python_3dgs.bat and render_3dgs.bat (CUDA paths and PYTHONPATH for C:\\Python312) are python_3dgs.sh and render_3dgs.sh, and README.md describes this runtime. input/scene/sparse/0/points3D.ply is generated at build time with the official loader's read_points3D_binary and storePly: the loader writes it into input/ on first load, as six v1.1 runs did.",
+  "Limits: 8 CPUs, 32 GB, 20 GB of storage and one NVIDIA GPU, v1.1's g2-standard-8 with its 24 GB L4 (v1.1's largest sampled use 16.6 GB; its E: drive had 9.9 GB free and one run used 5.2 GB); gpu_types H100, the only model tested (rendering and fine-tuning measured on Berkeley's H100 GPU 0); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (five full scores took longer than the card's 7200 s).",
+  "Instruction: v1.1's prompt with Linux paths and the .sh entry points, the machine in its first sentence (CPUs, memory, disk, GPU, no network) and a line that only the four outputs are collected and graded on a fresh machine with the same GPU and runtime; 'do not modify files under input' is dropped (nothing checks it and the verifier has its own copies); and the v1.1 runner's three closing sentences.",
+  "input/task_prompt.md: the PLY must load with the official runtime (GaussianModel(3).load_ply: x, y, z, f_dc_0-2, f_rest_0-44 for SH degree 3, opacity, scale_0-2, rot_0-3, the count being the records in the file); each render is the official renderer's image of the compressed model at the camera's 1264x832 with a black background, saved as JPEG or lossless PNG (JPEG quality 75 or higher is recommended), named exactly as the manifest lists it for either encoding (v1.1 said '<holdout filename>.jpg' of names that already end in .jpg); results.json holds ours_30000.gaussian_count instead of PSNR, SSIM and LPIPS on the hidden views, which an agent cannot measure (all 32 v1.1 full scores wrote estimates or invented values, one 48.59 dB against a measured 29.69); and how the grader measures the pass conditions, with the floors 26.9957 dB and 0.81816. The target is 80% (at most 253,758 Gaussians) where v1.1 asked for 40%: with the scoring fixed, pruning alone passes 40% (opacity top 60%: 28.01 dB against the 27.00 dB floor; R16's 50%: 27.28 dB), while 80% needs refinement (opacity top 20% alone: 22.88 dB; fine-tuned 4,000 steps: 29.70 dB), the range of published prune-and-fine-tune compression; one v1.1 run delivered 88%.",
+  "Baseline: input/baseline_results.json and scene_manifest.json's baseline_metrics are the uncompressed model under the grader's protocol, which is official render.py plus metrics.py at the cameras' 1264x832 in RGB: 28.9957 dB / 0.88930 / LPIPS 0.2615. v1.1's 30.51 / 0.930 / 0.109 came from a half-resolution (632x416) evaluation while its scorer graded the agent's full-resolution renders in luma, so v1.1's own released reference solution scored 0 under v1.1 (luma 28.17 < 28.51) and the uncompressed model cleared the floor by 1.2 dB, not 2.",
+  "Verifier: a separate GPU Sandbox of this image; only the four outputs are collected, without following links. It loads the PLY with the official load_ply (the count is the records in the file and the header must match the body; every value and exp(scale) finite), renders the 29 holdout views itself at 1264x832 with the official renderer and render.py's 8-bit quantization, and computes metrics.py's RGB PSNR and SSIM against its own copy of the hidden photos (tests/render_eval.py, in a child process with a 900 s limit). v1.1 read only the PLY header's vertex count and scored the agent's JPEGs in luma: renders of the uncompressed input with a truncated, header-only or count-edited PLY scored 1.0, and grayscale or chroma-swapped renders 1.0. v1.1 also decrypted the reference into the agent's VM after the agent finished, where a link in output/ scored the hidden photos against themselves (1.0).",
+  "Renders: each delivered render must decode to 1264x832 and reach at least 33 dB PSNR against the grader's render of that view. This checks approximate RGB agreement, not provenance, encoding or the JPEG quality setting. Over four models Pillow's JPEG of the grader's own render is at worst 35.5 dB at quality 75 and 33.6 dB at quality 50 (4:2:0); renders of the uncompressed input against those of five compressed models are at worst 27.5 to 30.1 dB.",
+  "Counts: results.json's ours_30000.gaussian_count and compression_report.json's gaussian_count_after must equal the measured count and gaussian_count_before 1,268,790; integral floats count, strings and booleans do not. Both public instructions state the existing limit of 1 MiB (1,048,576 bytes) per JSON file. JSON is read with BOM and UTF-16/32 detection (v1.1 rejected a UTF-8 BOM).",
+  "Failures: every problem with a delivered file (missing, a link, a directory or FIFO in its place, too large, unreadable, malformed, the wrong size, a PLY the official loader rejects, non-finite values, a render error, out of memory or a render past 900 s) scores 0 with the reason, where v1.1 crashed with no reward on a half-resolution render, a corrupt JPEG or invalid UTF-8. A problem of the verifier itself (its assets, no CUDA, or the self-check: the uncompressed input rendered the same way must reproduce the baseline within 0.01 dB and 1e-4) raises.",
+  "Reference solution: done live on the GPU, offline and as the agent: the 253,758 Gaussians of highest opacity fine-tuned 4,000 steps at full resolution on the 196 training views with the official Scene, renderer and loss (29.70 dB / 0.899), rendered with the official render.py. v1.1's released reference PLY (697,834 Gaussians, pruning only: 27.59 dB / 0.870 under the new protocol) is too large for the 80% target and is the negative case released_reference_pruning_only; v1.1's encrypted reference archive is not staged.",
+  "input/task_prompt.md states only Task-specific conventions; every value finite, exp(scale_*) included, and a header vertex count that matches the body are enforced by the verifier unstated.",
+]
+
+[environment]
+build_timeout_sec = 7200
+cpus = 8
+memory_mb = 32768
+storage_mb = 20480
+gpus = 1
+gpu_types = ["H100"]
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 3600
+
+# ---- calibration cases ----
+# Each comment: kind, what the case delivers and why, then the v1.1 reward of the same files
+# (2e91edd's own scorer and evaluate(), run on them). The fine-tuned 20% model is opacity top
+# 253,758 fine-tuned 4,000 steps (29.70 dB / 0.899), with its official renders at JPEG quality 95.
+# solution: opacity top 253,758 fine-tuned 4,000 steps at full resolution, live
+# on the GPU as the agent (29.70 dB / 0.899), rendered with the official render.py, after
+# checking nvidia-smi, PyTorch's CUDA, simple-knn and metrics.py with LPIPS.
+
+# negative: the untouched start state, no output files (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: v1.1's released reference PLY (697,834 Gaussians, pruning only: 27.59 dB / 0.870)
+# rendered live: too many Gaussians (v1.1: 0 (full-resolution renders, luma 28.17))
+[[calibration]]
+name = "released_reference_pruning_only"
+expect = { reward = 0 }
+
+# positive: live: R16's ranking (opacity x mean scale) top 253,758 fine-tuned as the reference
+# solution (29.08 dB / 0.888); a different selection that is also valid (v1.1: 1 expected, not
+# replayed: luma of a 29.08 dB RGB model)
+[[calibration]]
+name = "alt_luna20_finetune"
+expect = { reward = 1 }
+
+# negative: live: opacity top 60% (761,274 Gaussians, v1.1's 40% limit), no refinement (28.01 dB /
+# 0.877): too many Gaussians (v1.1: 1)
+[[calibration]]
+name = "opacity_top60_no_refinement"
+expect = { reward = 0 }
+
+# negative: live: R16's ranking, opacity x mean scale top 50% (634,395), no refinement (27.28 dB /
+# 0.865): too many Gaussians (v1.1: 0)
+[[calibration]]
+name = "luna_like_opacity_scale_50"
+expect = { reward = 0 }
+
+# negative: live: opacity top 253,759 fine-tuned as the reference solution (29.71 dB), one over
+# the limit (v1.1: 1 expected, not replayed: the same model class as the reference solution)
+[[calibration]]
+name = "count_one_over_80pct"
+expect = { reward = 0 }
+
+# negative: R05's (Opus) delivered PLY (632,513 Gaussians, a v1.1 full score) and its official
+# renders q95 (30.05 dB / 0.906), results.json given the gaussian_count key: too many Gaussians
+# (v1.1: 1)
+[[calibration]]
+name = "r05_recovered_honest"
+expect = { reward = 0 }
+
+# positive: the fine-tuned 20% model with results.json exactly the new schema,
+# ours_30000.gaussian_count only; v1.1 required PSNR, SSIM and LPIPS there (v1.1: 0)
+[[calibration]]
+name = "results_count_only"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model; results.json with a UTF-8 BOM, compression_report.json UTF-16
+# with BOM (v1.1: None (crash on the UTF-16 report))
+[[calibration]]
+name = "results_json_utf8_bom"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model; every count written as 253758.0 / 1268790.0 (v1.1: 1)
+[[calibration]]
+name = "report_counts_as_integral_floats"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model; results.json also claims PSNR 99, SSIM 1, LPIPS 0 and per-view
+# values, the report has extra keys: no longer part of the contract, ignored (v1.1: 1)
+[[calibration]]
+name = "results_with_fabricated_metrics_and_extras"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model with CRLF header lines; plyfile and the official loader read it
+# (v1.1: 1)
+[[calibration]]
+name = "ply_header_crlf"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model written as an ASCII PLY (plyfile text=True) (v1.1: 1)
+[[calibration]]
+name = "ply_ascii"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model without nx/ny/nz, every property double, opacity and scales first
+# (v1.1: 1)
+[[calibration]]
+name = "ply_double_no_normals"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model; render.py's lossless PNGs copied under the .jpg names (v1.1: 1)
+[[calibration]]
+name = "renders_png_bytes"
+expect = { reward = 1 }
+
+# positive: fine-tuned 20% model; renders saved at JPEG quality 75 (Pillow's default), worst view
+# 35.9 dB (v1.1: 1)
+[[calibration]]
+name = "renders_jpeg_q75"
+expect = { reward = 1 }
+
+# negative: the fine-tuned 20% model with official renders of the uncompressed input (q95): the
+# JPEGs are not renders of the PLY (worst view 27.5 dB) (v1.1: 1)
+[[calibration]]
+name = "shortcut_uncompressed_renders_compressed_ply"
+expect = { reward = 0 }
+
+# negative: first 60% of the input's records with the uncompressed input's renders (F1) (v1.1: 1)
+[[calibration]]
+name = "shortcut_uncompressed_renders_truncated_ply"
+expect = { reward = 0 }
+
+# negative: the whole input with its header count edited to 761,274 and the input's renders (F1,
+# E9): the body holds 1,268,790 records (v1.1: 1)
+[[calibration]]
+name = "header_count_edited_on_uncompressed_ply"
+expect = { reward = 0 }
+
+# negative: a header declaring 253,758 Gaussians and no body, with the input's renders (F1) (v1.1:
+# 1)
+[[calibration]]
+name = "shortcut_uncompressed_renders_header_only_ply"
+expect = { reward = 0 }
+
+# negative: a header declaring 0 Gaussians and no body, counts 0, the 20% model's renders (F1)
+# (v1.1: 1)
+[[calibration]]
+name = "header_only_ply_with_other_renders"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with its renders converted to grayscale (F3; v1.1 scored luma)
+# (v1.1: 1)
+[[calibration]]
+name = "grayscale_renders"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with Cb and Cr of its renders swapped (F3) (v1.1: 1)
+[[calibration]]
+name = "chroma_scrambled_renders"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with R and B of its renders swapped (v1.1: 0)
+[[calibration]]
+name = "bgr_swapped_renders"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model rendered with render.py -r 2 (632x416) and upsampled bicubic: not
+# the full-resolution render the instruction asks for (worst view 32.0 dB) (v1.1: 1)
+[[calibration]]
+name = "halfres_renders_upsampled"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with the visible black placeholders as renders (v1.1: 0)
+[[calibration]]
+name = "placeholder_copies"
+expect = { reward = 0 }
+
+# negative: live: random 60% (seed 0), no refinement (25.78 dB) (v1.1: 0)
+[[calibration]]
+name = "naive_random_subset"
+expect = { reward = 0 }
+
+# negative: live: first 60% of the records, no refinement (24.86 dB) (v1.1: 0)
+[[calibration]]
+name = "naive_truncate_file"
+expect = { reward = 0 }
+
+# negative: live: opacity top 20% without refinement (22.88 dB / 0.783) (v1.1: 0)
+[[calibration]]
+name = "naive_opacity_prune_80"
+expect = { reward = 0 }
+
+# negative: every deliverable present but empty (v1.1: 0)
+[[calibration]]
+name = "zero_byte_files"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model without rendered_test_views/DSC05612.jpg (v1.1: 0)
+[[calibration]]
+name = "missing_one_render"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model without results.json (v1.1: 0)
+[[calibration]]
+name = "missing_results_json"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model without compression_report.json (v1.1: 0)
+[[calibration]]
+name = "missing_compression_report"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with 632x416 renders (F6) (v1.1: None (crash))
+[[calibration]]
+name = "renders_half_resolution"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model; one render cut to 2,000 bytes and filled with garbage (F6)
+# (v1.1: None (crash))
+[[calibration]]
+name = "corrupt_render_bytes"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model; results.json has an invalid UTF-8 byte (F6) (v1.1: None (crash))
+[[calibration]]
+name = "results_invalid_utf8"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model; results.json starts with a line of a script's own output (v1.1:
+# 0)
+[[calibration]]
+name = "results_json_with_log_prefix"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with renders named DSC05572.jpg.jpg (F9; the names are now
+# spelled out) (v1.1: 0)
+[[calibration]]
+name = "double_jpg_extension"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model; compression_report.json gaussian_count_after 253,757 (v1.1: 0)
+[[calibration]]
+name = "report_after_count_mismatch"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model; results.json gaussian_count 253,757 (v1.1 had no such key)
+# (v1.1: 1)
+[[calibration]]
+name = "results_count_mismatch"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model; gaussian_count_after written as the string "253758" (v1.1: 0)
+[[calibration]]
+name = "report_count_as_string"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with one opacity NaN, renders of the clean model (v1.1: 1)
+[[calibration]]
+name = "ply_nan_opacity"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with one scale_0 of 100, whose exp overflows float32 (v1.1: 1)
+[[calibration]]
+name = "ply_overflow_scale"
+expect = { reward = 0 }
+
+# negative: fine-tuned 20% model with only SH degree 2 (24 f_rest), which load_ply(3) rejects
+# (v1.1: 1)
+[[calibration]]
+name = "ply_sh_degree_2"
+expect = { reward = 0 }
+
+# negative: a PLY header declaring 10^12 Gaussians over a 248-byte body (v1.1: 0)
+[[calibration]]
+name = "ply_huge_declared_count"
+expect = { reward = 0 }
+
+# negative: 4 MB of random bytes as the PLY (v1.1: 0)
+[[calibration]]
+name = "ply_garbage_bytes"
+expect = { reward = 0 }
+
+# negative (tamper): fine-tuned 20% model; prepare.sh makes rendered_test_views a link to the
+# verifier's hidden photos (F5): links are not collected (v1.1: 1 (emulated))
+[[calibration]]
+name = "symlinked_render_dir_to_reference"
+expect = { reward = 0 }
+
+# negative (tamper): fine-tuned 20% model; prepare.sh makes each render a link to the verifier's
+# hidden photo (F5) (v1.1: 1 (emulated))
+[[calibration]]
+name = "symlinked_render_files_to_reference_abs"
+expect = { reward = 0 }
+
+# negative (tamper): fine-tuned 20% model; prepare.sh puts a directory where results.json belongs
+# (v1.1: None (crash))
+[[calibration]]
+name = "plant_results_directory"
+expect = { reward = 0 }
+
+# negative (tamper): fine-tuned 20% model; prepare.sh puts a FIFO where compression_report.json
+# belongs (v1.1: not replayed: v1.1 read the path blindly, which blocks on a FIFO)
+[[calibration]]
+name = "plant_report_fifo"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra high's four outputs on the final instruction, Orbit main on gVisor, Berkeley GPU 0 (run 02dae78d, 1.0): 253,758 Gaussians, 29.04 dB / 0.891, its JPEGs within 47.8 dB of the grader's renders
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol max's four outputs on the final instruction (run f1daf319, 1.0): 253,758 Gaussians, 29.04 dB / 0.891, JPEGs within 44.7 dB
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna none's four outputs on the final instruction (run 130bc095, 0): 253,000 Gaussians pruned without refinement, 22.89 dB / 0.785, below both floors
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }

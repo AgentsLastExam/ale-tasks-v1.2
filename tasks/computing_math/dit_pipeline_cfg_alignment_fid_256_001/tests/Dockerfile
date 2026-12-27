@@ -1,0 +1,47 @@
+FROM ghcr.io/agentslastexam/container-ubuntu22-base:0.1.3
+
+# ---- common tools: identical in every v1.1 Linux Task, so Docker builds them once ----
+# One Python for the agent: python, python3 and pip are the base's /opt/python 3.12.
+# /usr/local goes back to root: the base leaves it to the agent account, and root's PATH
+# finds python3 there (AgentsLastExam/ale#135).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        file unzip zip p7zip-full xz-utils bzip2 jq bc ripgrep tree sqlite3 poppler-utils \
+        xdotool wmctrl xxd time \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s /opt/python/bin/python3 /usr/local/bin/python \
+    && ln -s /opt/python/bin/pip3 /usr/local/bin/pip \
+    && chown -R root:root /usr/local
+# ---- end of the common tools ----
+
+# ---- standard Python packages: identical wherever a Task brings no runtime of its own ----
+RUN python -m pip install --no-cache-dir \
+        numpy==2.5.4 scipy==1.18.1 pandas==3.1.1 matplotlib==3.11.2 openpyxl==3.1.5 pyyaml==6.0.3
+# ---- end of the standard Python packages ----
+
+# The Task's software in the same Python: CPU-only PyTorch 2.11.0, the build v1.1's VM had, and
+# diffusers 0.35.1, the release input/run_sample.sh pins (a later one could ship this very fix),
+# with huggingface_hub, safetensors, Pillow and tqdm, which diffusers and input/sample.py import,
+# every dependency pinned. v1.1's VM had no diffusers, and 25 of its 34 runs installed it from PyPI.
+# No transformers, accelerate or DiT weights: the pipeline needs none of them. The console scripts
+# go on the agent's PATH. tests/Dockerfile has the same lines, so the verifier runs the agent's
+# file in this same Python.
+RUN python -m pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/cpu \
+        torch==2.11.0+cpu \
+    && python -m pip install --no-cache-dir \
+        filelock==4.2.4 typing-extensions==4.16.0 sympy==1.14.0 mpmath==1.3.0 networkx==3.7 \
+        jinja2==3.1.6 markupsafe==3.0.3 fsspec==2026.9.0 setuptools==78.1.0 \
+        diffusers==0.35.1 huggingface-hub==0.36.2 hf-xet==1.8.0 safetensors==0.8.0 pillow==12.2.0 \
+        tqdm==4.67.3 importlib-metadata==10.2.0 zipp==4.1.2 regex==2026.11.19 requests==2.34.2 \
+        certifi==2026.11.20 charset-normalizer==3.5.2 idna==3.20 urllib3==2.8.0 \
+    && python -m pip check \
+    && for tool in torchrun diffusers-cli hf huggingface-cli tqdm; do \
+           ln -s /opt/python/bin/$tool /usr/local/bin/$tool; done
+
+# Numerical libraries use the 4 CPUs the Task declares, not the host's cores.
+ENV OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4
+
+# The account the agent's file runs under during verification (tests/verify.py): no home, no login
+# shell, no group but its own.
+RUN useradd --system --uid 1500 --user-group --no-create-home --home-dir /nonexistent \
+        --shell /usr/sbin/nologin ditcand

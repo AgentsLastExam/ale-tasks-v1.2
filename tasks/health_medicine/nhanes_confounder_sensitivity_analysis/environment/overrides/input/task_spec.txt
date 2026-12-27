@@ -1,0 +1,64 @@
+Clinical confounder sensitivity analysis with H. pylori serology and NSAID exposure.
+
+Inputs:
+- 3.demographics_clean_cycle1.csv
+- 7.questionnaire_clean_cycle1.csv
+- 8.response_clean_cycle1.csv
+- 5.medications_clean_cycle1.csv
+- output_contract.json
+- codebooks/: CDC's NHANES 1999-2000 documentation (codebooks) of the survey components these tables come from; see codebooks/README.txt
+
+Required workflow:
+1. Restrict every source table to SDDSRVYR = 1.
+2. Merge demographics, questionnaire, and response on SEQN_new and SDDSRVYR.
+3. Rename SEQN_new to id.
+4. Keep adults with age >= 45 using RIDAGEYR.
+5. Define:
+   - age = RIDAGEYR
+   - gender = RIAGENDR, kept as the numeric value already present
+   - education = DMDEDUC2 when available, otherwise DMDEDUC, kept as the numeric value already present
+   - bmi = BMXBMI
+   - ulcer from MCQ200 with 1 -> 1, 2 -> 0, everything else -> missing
+6. Define chronic-condition indicators with the same yes/no recoding for:
+   BPQ020, DIQ010, MCQ010, MCQ160A, MCQ160B, MCQ220, and MCQ160C.
+7. IMPORTANT: use MCQ160E only if MCQ160C has no observed yes/no values anywhere in the cohort.
+8. Define MM_count as:
+   hypertension + diabetes + max(heart_failure, chd) + asthma + arthritis + cancer
+   For the cardiac term, take the maximum of the two recoded indicators if both
+   are observed, use the observed indicator (0 or 1) if only one is observed,
+   and use 0 if neither is observed. If any of the other five indicators is
+   missing, MM_count is missing; do not skip or zero-fill those terms.
+9. Build the base analytic cohort using complete-case restriction on:
+   ulcer, MM_count, age, gender, education, bmi
+10. Left join LBXHP1 by id and define hpyl_lbxhp1_log1p = log1p(LBXHP1).
+11. Left join medications by id and define:
+   - nsaid_current = participant-level max of case-insensitive RXDDRUG substring hits
+   - n_meds_records = participant-level medication row count
+12. Use this exact NSAID keyword list:
+   ibuprofen, naproxen, diclofenac, indomethacin, meloxicam, celecoxib, etodolac, ketoprofen, ketorolac, piroxicam, sulindac, nabumetone, flurbiprofen, mefenamic, fenoprofen, tolmetin, oxaprozin, salsalate
+13. Restrict hpyl_nsaid_subset.csv to participants with non-missing LBXHP1.
+14. Fit unweighted logistic regression models with an intercept:
+   - Model A (full sample): ulcer ~ MM_count + age + gender + education + bmi
+   - Model A (LBXHP1 subset): ulcer ~ MM_count + age + gender + education + bmi
+   - Model B: ulcer ~ MM_count + age + gender + education + bmi + log1p(LBXHP1) + nsaid_current
+15. Write exactly these files under output/:
+   - hpyl_nsaid_subset.csv
+   - sensitivity_summary.csv
+
+The sensitivity_summary.csv file must contain exactly these analysis labels:
+- Model A (base; full sample)
+- Model A (base; LBXHP1 non-missing subset)
+- Model B (+H. pylori index, NSAID)
+
+Summary metadata (the same analysis-wide facts in every row):
+Use these standard field values to avoid ambiguity in automated checking:
+  hpylori_variable: LBXHP1
+  hpylori_transform: log1p(LBXHP1)
+  nsaid_rule: Per ID: any RXDDRUG containing a term from step 12 of the brief (case-insensitive)
+  survey_weights_note: Survey weights, PSU and strata: none
+Quote CSV fields containing commas. Case and extra whitespace do not matter.
+The checker also supports common equivalents, not unrestricted prose. For example,
+"RXDDRUG keyword match: " followed by all 18 keywords separated by semicolons
+denotes the participant-level case-insensitive substring rule in steps 11-12;
+"Unweighted; no PSU or strata" denotes the same design exclusions. Do not use
+"unweighted" alone: it does not say whether PSU or strata were used.

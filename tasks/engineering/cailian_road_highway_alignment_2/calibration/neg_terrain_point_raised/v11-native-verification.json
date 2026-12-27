@@ -1,0 +1,3 @@
+{
+  "error": "Traceback (most recent call last):\n  File \"/work/adapter/entry.FCMacro\", line 15, in <module>\n    result = run(request)\n             ^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 146, in run\n    return verify(request)\n           ^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 95, in verify\n    mesh_error = terrain_integrity(terrain, vertices, faces)\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/adapter/native_adapter.py\", line 67, in terrain_integrity\n    raise ValueError(\"Saved native terrain differs from fixed source\")\nValueError: Saved native terrain differs from fixed source\n"
+}

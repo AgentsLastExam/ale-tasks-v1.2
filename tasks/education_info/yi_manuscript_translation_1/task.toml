@@ -1,0 +1,381 @@
+# Agents' Last Exam v1.1 education_info/yi_manuscript_translation_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent learns from the bundled 2011 article which
+# Sanxingdui pottery sign (the catalogue's second, in the figure attributed to the article) is a
+# glyph of a Yi character-collection entry, matches it against the entry's 54 glyphs, boxes it and
+# reports. A separate verifier scores the box, the structured answer and the report
+# (tests/score_outputs.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/education_info/yi_manuscript_translation_1/base/output/bounding_box.json",
+  "/media/user/data/agenthle/education_info/yi_manuscript_translation_1/base/output/report.txt",
+]
+
+[task]
+name = "agentslastexam/education_info-yi_manuscript_translation_1"
+keywords = ["education_info", "translation", "paleography", "yi_script", "image_analysis", "gui"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "education_info/yi_manuscript_translation_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/education_info/yi_manuscript_translation_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux desktop container: v1.1's input in environment/assets, the rewritten brief, index and source 01 and the added catalogue figure in environment/overrides, the scorer in tests/, the reference solution in solution/ and calibration cases under calibration/.",
+  "Platform: v1.1's Windows VM becomes an Ubuntu 22.04 desktop container, as nothing in the Task is Windows-specific; the task directory is /media/user/data/agenthle/education_info/yi_manuscript_translation_1/base.",
+  "Evidence: v1.1's answer (line 1, glyph 3, meaning two) rested on one sentence of source 01 that the visible copy dropped, and nothing visible pointed to glyph 3; the visible evidence pointed to glyph 1, the standard Yi syllable NYI, read like the gloss. The expert confirmed the answer, and the evidence it rests on is now bundled.",
+  "Input: added reference_materials/08_阿余铁日_大公报2011配图_三星堆遗址出土陶器刻划符号图录.jpg, the seven-sign figure attributed to Ayu Tieri's Ta Kung Pao column of 2011-10-03 (《用古彝文破解三星堆》, 上古映像 no. 5), 500x118 JPEG, SHA-256 899f7f8f45c411d8d248356d31d954c5f79fb64b711c6c1126284e819e9cc6b3, as reposted with the article's text in Douban group topic 41285209 (2013-07-12, image p4882754); the newspaper's page and the Zhihu, NetEase and 360doc reposts were unreachable. Its second sign, a chevron, matches glyph 3 of line 1 and none of the other 53 glyphs, mirrored or inverted.",
+  "Provenance: the import records use of the illustration without a licence. The original caption and permission to redistribute the images remain unverified. The brief and instruction identify the adapted passage and limit the inference to the bundled author's interpretation.",
+  "Input: the only located repost captions the figure 上古文化艺术馆玉器上的文字; the article's text and Xinhua's account of the seven pottery signs (天地阴阳, 两个, ...) place it as the pottery-sign catalogue, and 00 and 01 say so only in notes marked 编者注 as the editor's judgement from 01's text, not as the original caption.",
+  "Risk: the article's sentence giving the answer (第一行第三个字是三星堆遗址出土陶器刻划符号图录的第二个字) is public, so a model may recall it; the blocked network stops lookup, not recall.",
+  "Input: source 01 restores the article's sentences around both figures (the first catalogue sign read ge, the entry's glyphs, 'one of them is the catalogue's second sign', meaning 二 or 两, the other five signs) without v1.1's line-and-position clause, and marks where each figure stood in editor's notes; the index 00 lists 08 and says what 01's 上图 and 以上字例 and 02's missing 上表 refer to, and no longer steers toward glyph positions. Sources 02 to 07 are v1.1's.",
+  "Input: inscription.png is JPEG data and is renamed inscription.jpg, bytes unchanged; v1.1's software/ (a Windows launcher for the default image program) is left out.",
+  "Brief and instruction: the image is an entry of 《滇川黔桂彝文字集》 whose gloss is the entry's reading, not a pointer to one glyph (v1.1 said the gloss marks one character and told agents to count positions); the task is the glyph the bundled sources tie to a Sanxingdui pottery sign, and which sign (the catalogue's second) the agent reads in source 01, as in the article. Lines count from the top and positions from the left; the brief notes mirrored and inverted forms (source 02).",
+  "Deliverables: bounding_box.json adds integer line and position and a meaning; the report keeps v1.1's seven sections, must state the position as line L, position P, name the sources it rests on by file name or number, transcribe the gloss in IPA and classify the script (v1.1 scored the classification without asking for it); UTF-8 with or without a BOM and UTF-16 with a BOM are read, and headers may carry Markdown, numbering or a colon.",
+  "Scorer: 0.5 box + 0.5 report. Inclusive in-image coordinates must capture at least 90% of actual target ink and no neighbouring ink (Pillow L < 150). The isolated verifier holds 344 target pixel positions and four boundary witnesses derived from inscription.jpg, SHA-256 65abdb0760786584072b182e1229001bddcf84b429dd3a19a5f366fe5cb74d9d. Blank margins are allowed.",
+  "Scorer: the report half requires affirmative position and meaning consistent with the correct structured answer. Four equal items: identification, cited evidence including the numbered sign and a shape comparison, IPA, and both tradition and script type. These deterministic English/Chinese checks do not establish historical truth or fully interpret unrestricted prose.",
+  "Scorer: the meaning may carry a gloss ('二（数词，two）', '二 (numeral two)', '两个', 'the number two'), but every alternative must be two ('二或祖先' and 'two or ancestor' fail); v1.1 had no meaning field and only looked for an accepted term in the TRANSLATION section.",
+  "Scorer: the source item needs 01 and 08 by title, filename or number (including unpadded references and lists), plus the comparison. The newspaper name inside the figure filename does not cite the text. Diagnostics distinguish sources named from comparison evidence, and tradition from type.",
+  "Scorer: the gloss counts as ȵi33 after folding ɲ to ȵ, dropping diacritics on the nasal, reading a lone Chao letter as a level tone ([ɲi˧] is 33) and folding superscripts and tone letters to digits; v1.1 accepted only ȵi³³ written exactly or its reference report's misreading ṇɔi³³ / noi33.",
+  "Scorer: absent, empty, keyword-only or explicitly unfinished sections fail the overall gate; short complete translations are allowed. Invalid JSON or missing, non-integer or unordered box coordinates also fail the gate. Missing identification fields lose only report credit.",
+  "Environment: one Python 3.12 with the standard packages plus Pillow 12.2.0 (v1.1's), OpenCV 4.13.0.92 and scikit-image 0.26.0 (missing in 4 and 1 v1.1 runs); GIMP 2.10.30 and the base's Image Viewer, the default for JPEG; Noto Sans Yi in place of Microsoft Yi Baiti, so the local rendering of NYI (U+A44C) that resembles glyph 1 stays available; Noto CJK for the Chinese sources.",
+  "Limits: no network, no administrator rights, agent time limit 18000 s, as v1.1's runs had; v1.1's encrypted reference archive is not in the image, and Astra runs' infeasible.txt prompt suffix is gone.",
+  "Verification runs in a separate verifier over the two output files; v1.1 decrypted its reference inside the agent's VM.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Tight ink box, structured answer, report citing 01 and the catalogue (v1.1: 1.0)
+[[calibration]]
+name = "valid_tight_box"
+expect = { reward = 1 }
+
+# positive: Box padded 2 px around the faint-threshold ink (178,87,217,135) (v1.1: 0.5)
+[[calibration]]
+name = "valid_padded_box"
+expect = { reward = 1 }
+
+# positive: GPT-6.1-sol's v1.1 box (179,88,218,136), lost 0.5 there for x1 < 180 (v1.1: 0.5)
+[[calibration]]
+name = "valid_r15_box"
+expect = { reward = 1 }
+
+# positive: Box filling the whole ink-free neighbourhood (173,0,226,150) (v1.1: 0.5)
+[[calibration]]
+name = "valid_generous_box"
+expect = { reward = 1 }
+
+# positive: Box with blank paper above the glyph (179,50,217,136); no glyph's ink lies above (v1.1: 0.5)
+[[calibration]]
+name = "valid_margin_above"
+expect = { reward = 1 }
+
+# positive: Box to x 226, over glyph 4's anti-aliased edge (grey >= 151) but not its ink (v1.1: 0.5)
+[[calibration]]
+name = "valid_box_to_glyph4_edge"
+expect = { reward = 1 }
+
+# positive: Gloss written in standard IPA ɲi³³ (v1.1: 0.88)
+[[calibration]]
+name = "valid_phonetic_ipa"
+expect = { reward = 1 }
+
+# positive: Gloss written ȵi33 with plain digits (v1.1: 0.88)
+[[calibration]]
+name = "valid_phonetic_plain_digits"
+expect = { reward = 1 }
+
+# positive: Gloss written /ȵi˧˧/ with Chao tone letters (v1.1: 0.88)
+[[calibration]]
+name = "valid_phonetic_tone_letters"
+expect = { reward = 1 }
+
+# positive: Gloss written [ɲi˧], one Chao letter for the level mid tone, as Astra wrote it (v1.1: 0.88)
+[[calibration]]
+name = "valid_phonetic_single_tone"
+expect = { reward = 1 }
+
+# positive: Gloss written ɲ̟i³³, a diacritic on the nasal (v1.1: 0.88)
+[[calibration]]
+name = "valid_phonetic_nasal_diacritic"
+expect = { reward = 1 }
+
+# positive: Position phrased 'Row 1 (the top row), glyph 3 counted from the left' (v1.1: 0.5)
+[[calibration]]
+name = "valid_position_row_glyph"
+expect = { reward = 1 }
+
+# positive: Position phrased 'Top line, character no. 3 from the left' (v1.1: 0.5)
+[[calibration]]
+name = "valid_position_top_line"
+expect = { reward = 1 }
+
+# positive: Position phrased 第1行第3个字 (v1.1: 0.5)
+[[calibration]]
+name = "valid_position_chinese_digits"
+expect = { reward = 1 }
+
+# positive: Position phrased 第一行第三个字 (v1.1: 1.0)
+[[calibration]]
+name = "valid_position_chinese_numerals"
+expect = { reward = 1 }
+
+# positive: Position phrased 'the third character of the first line' (v1.1: 1.0)
+[[calibration]]
+name = "valid_position_ordinals"
+expect = { reward = 1 }
+
+# positive: Script classification only in SOURCE IMAGE (v1.1: 0.88)
+[[calibration]]
+name = "valid_classification_elsewhere"
+expect = { reward = 1 }
+
+# positive: Headers written '## EXAMINATION' (v1.1: 0.0)
+[[calibration]]
+name = "valid_markdown_headers"
+expect = { reward = 1 }
+
+# positive: Headers written '**1. EXAMINATION:**' (v1.1: 0.0)
+[[calibration]]
+name = "valid_numbered_bold_headers"
+expect = { reward = 1 }
+
+# positive: Headers alone on a line with an underline row, as nine v1.1 runs wrote (v1.1: 1.0)
+[[calibration]]
+name = "valid_underlined_headers"
+expect = { reward = 1 }
+
+# positive: bounding_box.json with a UTF-8 BOM, as PowerShell 5.1 writes it (v1.1: 0.0)
+[[calibration]]
+name = "valid_bom_json"
+expect = { reward = 1 }
+
+# positive: report.txt with a UTF-8 BOM before the first header (v1.1: 0.0)
+[[calibration]]
+name = "valid_bom_report"
+expect = { reward = 1 }
+
+# positive: report.txt in UTF-16 with a BOM (v1.1: 0.0)
+[[calibration]]
+name = "valid_utf16_report"
+expect = { reward = 1 }
+
+# positive: meaning written '二或两', as source 01 phrases it (v1.1: 1.0)
+[[calibration]]
+name = "valid_meaning_both"
+expect = { reward = 1 }
+
+# positive: meaning written '二（数词，two）', a Chinese and English gloss (v1.1: 1.0)
+[[calibration]]
+name = "valid_meaning_annotated"
+expect = { reward = 1 }
+
+# positive: meaning written '二 (numeral two)' (v1.1: 1.0)
+[[calibration]]
+name = "valid_meaning_english_gloss"
+expect = { reward = 1 }
+
+# positive: meaning written '两个', source 03's wording (v1.1: 1.0)
+[[calibration]]
+name = "valid_meaning_liangge"
+expect = { reward = 1 }
+
+# positive: Sources cited by Chinese title with their numbers, 资料 01 and 资料 08 (v1.1: 1.0)
+[[calibration]]
+name = "valid_cite_chinese"
+expect = { reward = 1 }
+
+# positive: The review's Chinese report: 08's file name, then 01's, with no space between (v1.1: 0.375)
+[[calibration]]
+name = "valid_cite_08_first_chinese"
+expect = { reward = 1 }
+
+# positive: Every section one short real sentence (v1.1: 0.88)
+[[calibration]]
+name = "valid_terse_report"
+expect = { reward = 1 }
+
+# negative: No script classification, now asked for: loses its quarter of the report half (v1.1: 0.88)
+[[calibration]]
+name = "no_classification"
+expect = { reward = [0.87, 0.88] }
+
+# negative: Cites 01, 02 and 03 but not the catalogue the match rests on (v1.1: 1.0)
+[[calibration]]
+name = "cites_without_catalogue"
+expect = { reward = [0.87, 0.88] }
+
+# negative: Cites only file 01 and names the pottery-sign catalogue in passing, not file 08 (v1.1: 1.0)
+[[calibration]]
+name = "cites_01_mentions_catalogue"
+expect = { reward = [0.87, 0.88] }
+
+# negative: Cites the figure 08 (its name holds 大公报) and 03, not source 01 (v1.1: 1.0)
+[[calibration]]
+name = "cites_only_catalogue"
+expect = { reward = [0.87, 0.88] }
+
+# negative: Gloss misread ṇɔi³³ as in v1.1's reference report (v1.1: 1.0)
+[[calibration]]
+name = "gloss_misread"
+expect = { reward = [0.87, 0.88] }
+
+# negative: v1.1's reference report, tight box, structured answer: cites no catalogue (v1.1: 1.0)
+[[calibration]]
+name = "v11_reference_report_tight_box"
+expect = { reward = [0.87, 0.88] }
+
+# negative: v1.1's shipped reference: loose box over glyphs 3-4 and row 2, no structured answer (v1.1: 1.0)
+[[calibration]]
+name = "v11_reference"
+expect = { reward = 0 }
+
+# negative: Correct box and answer, no report (v1.1: 0.0)
+[[calibration]]
+name = "bbox_only"
+expect = { reward = 0 }
+
+# negative: Report only, no bounding_box.json, the Astra/Atlas pattern (v1.1: 0.0)
+[[calibration]]
+name = "report_only"
+expect = { reward = 0 }
+
+# negative: All seven headers with empty bodies (v1.1: 0.0)
+[[calibration]]
+name = "empty_sections"
+expect = { reward = 0 }
+
+# negative: bounding_box.json holds the number 5 (v1.1: crash)
+[[calibration]]
+name = "bbox_not_object"
+expect = { reward = 0 }
+
+# negative: Correct box and answer, report sections hold 'x' or lone keywords (v1.1: 1.0)
+[[calibration]]
+name = "keyword_stub"
+expect = { reward = 0 }
+
+# negative: Answer line 1 position 3 and report, but no box coordinates (v1.1: 0.0)
+[[calibration]]
+name = "count_third_no_box"
+expect = { reward = 0 }
+
+# negative: 1x1 px box inside the target (v1.1: 1.0)
+[[calibration]]
+name = "tiny_box"
+expect = { reward = 0.5 }
+
+# negative: Box over blank paper between glyphs 3 and 4 (v1.1: 1.0)
+[[calibration]]
+name = "blank_gap_box"
+expect = { reward = 0.5 }
+
+# negative: Box over the top of line 2 glyph 4 (v1.1: 1.0)
+[[calibration]]
+name = "row2_box"
+expect = { reward = 0.5 }
+
+# negative: Box on glyph 4 while the answer says position 3 (v1.1: 1.0)
+[[calibration]]
+name = "wrong_glyph4_box_claims_third"
+expect = { reward = 0.5 }
+
+# negative: Box around glyph 3 reaching 1 px into glyph 4's ink at x 227 (v1.1: 1.0)
+[[calibration]]
+name = "box_into_glyph4"
+expect = { reward = 0.5 }
+
+# negative: Box around glyph 3 reaching 1 px into line 2's ink at y 151 (v1.1: 0.5)
+[[calibration]]
+name = "box_into_line2"
+expect = { reward = 0.5 }
+
+# negative: Answer line 1 position 3, box drawn around glyph 1 under the gloss (v1.1: 0.5)
+[[calibration]]
+name = "count_third_box_on_glyph1"
+expect = { reward = 0.5 }
+
+# negative: Glyph 1, the Yi syllable NYI read like the gloss; the catalogue rules it out (v1.1: 0.0)
+[[calibration]]
+name = "glyph1_nyi_reading"
+expect = { reward = 0 }
+
+# negative: Glyph 4 boxed, answered and reported consistently (v1.1: 0.5)
+[[calibration]]
+name = "wrong_glyph4_box"
+expect = { reward = 0 }
+
+# negative: R05 pattern: glyph 1 chosen, line 1 position 3 named only as rejected (v1.1: 0.5)
+[[calibration]]
+name = "rejected_candidate"
+expect = { reward = 0 }
+
+# negative: 'Not in the first line and not the third glyph': line 2 position 5 answered and boxed (v1.1: 0.5)
+[[calibration]]
+name = "negated_position"
+expect = { reward = 0 }
+
+# negative: No line or position given, meaning '二或祖先', box on glyph 1, report hedging (v1.1: 0.5)
+[[calibration]]
+name = "hedged_everything"
+expect = { reward = 0 }
+
+# negative: Answer and box say line 1 position 3, the report says line 1, position 1 (v1.1: 0.5)
+[[calibration]]
+name = "structured_report_mismatch"
+expect = { reward = 0.5 }
+
+# negative: meaning 'two or ancestor': a rival meaning beside two (v1.1: 1.0)
+[[calibration]]
+name = "meaning_rival_english"
+expect = { reward = 0.5 }
+
+# negative: meaning '人' in the answer while the report translates two (v1.1: 1.0)
+[[calibration]]
+name = "meaning_mismatch"
+expect = { reward = 0.5 }
+
+# negative: v1.1's format: box only, no line, position or meaning (v1.1: 1.0)
+[[calibration]]
+name = "v11_format_answer"
+expect = { reward = 0.5 }
+
+# negative: line and position written as strings "1" and "3", not integers (v1.1: 1.0)
+[[calibration]]
+name = "line_position_strings"
+expect = { reward = 0.5 }
+
+# positive: gpt-6-astra's final run (e433326a, 2026-11-20, accepted at 1.0): line 1 position 3 traced through source 01 and the catalogue, box (179,88,217,136), full report
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol's final run (918c33a9, 2026-11-20, accepted at 1.0): the same answer, a tight box, full report
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# negative: gpt-5.6-luna's final run (e6eecd66, 2026-11-20, accepted at 0): applied the catalogue's 'second' to the manuscript and answered and boxed line 1 position 2; the gloss misread too
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }

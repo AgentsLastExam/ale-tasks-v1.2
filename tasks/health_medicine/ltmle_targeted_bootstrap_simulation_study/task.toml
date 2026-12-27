@@ -1,0 +1,358 @@
+# Agents' Last Exam v1.1 health_medicine/ltmle_targeted_bootstrap_simulation_study, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The agent writes a six-script R pipeline (lmtp 1.4.2 on
+# R 4.3.2) and its public outputs; a separate verifier on this image compares raw_results.csv
+# row by row with v1.1's reference, reruns the scripts on the hidden plan as an unprivileged
+# account, offline (tests/isolation.py), and has the run's Judge review report.pdf (majority
+# of three); the score stays binary.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/02_variance_methods_longitudinal.R",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/03_simulation_runner_longitudinal.R",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/04_analysis_functions_longitudinal.R",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/05_run_full_simulation_longitudinal.R",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/06_analyze_part2_results_longitudinal.R",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/06b_analyze_by_sample_size.R",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/raw_results.csv",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/summary.csv",
+  "/media/user/data/agenthle/health_medicine/ltmle_targeted_bootstrap_simulation_study/base/output/report.pdf",
+]
+
+[task]
+name = "agentslastexam/health_medicine-ltmle_targeted_bootstrap_simulation_study"
+keywords = ["health_medicine", "causal_inference", "tmle", "simulation_study", "r"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/ltmle_targeted_bootstrap_simulation_study"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/ltmle_targeted_bootstrap_simulation_study"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container (v1.1 ran a Linux VM): v1.1's input/ and its /opt/R/4.3.2 tree in environment/assets, the corrected contract in environment/overrides, the rerun's input copy and v1.1's reference/ files (public raw results and summary, hidden plan with its raw results and summary) in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Isolation: v1.1's evaluator ran the agent's 05/06/06b with its own identity next to the decrypted hidden reference, with the reference directory on its command line, and took its verdict from a stdout the agent's processes could write, so a 05 that copied the reference (1.0) or wrote the success line to the evaluator's stdout and killed it (1.0) passed without simulating anything. A separate verifier on this image now reruns the six scripts in a fresh scratch tree (input/ a root-owned copy from tests/assets, output/ holding only the scripts and the hidden fixture_smoke_plan.csv) as the account rerun (uid and gid fixed at 62817, since the kernel counts its process cap per uid across every container on the host), with a new HOME and TMPDIR, no_new_privs, a seccomp filter that refuses every socket but AF_UNIX (the verifier's Sandbox has open egress and v1.1's reference archive and password are public) and io_uring, an OOM score of 1000 and at most 1024 processes; forked fork-and-pipe workers (mclapply, mcparallel, future multicore) keep working, any makeCluster/makeForkCluster/PSOCK cluster and future multisession/cluster plan cannot (they open local sockets; no v1.1 pipeline used one on its rerun path), stated in the instruction. Before each account run the container's base-image desktop (Xvnc :1 without -auth, GNOME, the system D-Bus, PulseAudio, noVNC) and every process that is not root's are stopped, so the rerun cannot reach the X display to start a desktop-user process outside its seccomp filter and uid; a process of another account found after a run scores 0. Every process of the account is killed after each command (every thread group with a live thread of it, a zombie leader's included), and the launcher runs isolation.py's source as read at start (-c), never an import; the root parent reads the files left without following links and reads nothing the scripts print.",
+  "Rerun: v1.1's three contract commands in fresh R sessions, each within 1800 s and all within 2400 s (v1.1's limits), each required to exit 0. summary.csv is deleted after 05, so 06 must write it (v1.1 accepted 05's copy and a no-op 06; all 33 delivered v1.1 pipelines write it in 06); 05 or 06 must regenerate a readable PDF with at least one page. Vary one truth seed in the staged plan; compute both truths from the bundled DGP in a clean session before staging submitted scripts. Recalculate corresponding bias and coverage from the pinned raw reference without changing any fit, draw seed, interval or tolerance. The scratch input uses the corrected contract from the image. The third command serializes 06b's return value for a separate base-R process (Rscript --vanilla) to describe. Check each sample-size group's method/scenario membership and returned metrics, or its per-method means, against the rerun's derived summary. The contract documents table, list and aggregate representations.",
+  "Public outputs: raw_results.csv is compared row by row, per (method, scenario, replicate_id), with v1.1's public_raw_results.csv at v1.1's hidden-rerun tolerances (estimate and std_error 1e-5, conf_low and conf_high 1e-4); v1.1 checked only the summary against loose tolerances (coverage 0.12), so a pipeline breaking the epsilon-endpoint rule (48 SE rows off by up to 0.0019) and fabricated public outputs scored 1.0. The reconstructed v1.1 pipeline reproduces all 800 public rows on this image (max difference 1e-15, all 230 endpoint decisions) and all 24 hidden rows. v1.1's other raw and summary rules are kept; a UTF-8 byte-order mark, CRLF line ends and free quoting are accepted, and a file that is not the contract's CSV scores 0 with the reason.",
+  "Report: review the public PDF (text and every page image), design, verified summary, bias and coverage precision, and public-plan diagnostic evidence. Keep the MC-precision, topics and results checks; also require no material scientific contradictions and a correct diagnostic record. Reconcile extracted step totals and warning presence with the public benchmark, not a fixed warning count. Each point requires a majority of up to three independent reviews. The PDF is opened only by poppler as the rerun account; limits and criteria are in the instruction. The rerun PDF check is for regeneration only.",
+  "Reward: binary as in v1.1 (1 when every check passes).",
+  "Environment: v1.1's compiled R 4.3.2 tree (/opt/R/4.3.2 with the 42-package closure: lmtp 1.4.2, SuperLearner 2.0-40, data.table 1.18.2.1, ...; data.table 1.18.2.1 does not build against R 4.3.2) copied unchanged from agentslastexam/ale-ubuntu22-docker:v1.1, on Ubuntu's OpenBLAS 0.3.20 (pthread) as in v1.1, with R and Rscript on PATH; TeX Live 2021 (pdflatex, xelatex, latexmk; two full-score v1.1 runs compiled their reports with pdflatex), poppler, bsdextrautils and the standard Python layer. v1.1's system R 4.5.3 is left out, so the instruction's and contract's 'not /usr/bin/Rscript' sentence is dropped.",
+  "OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS are 1 (the contract's one BLAS/OpenMP thread) and MC_CORES 4 in the image and for the rerun; the instruction states that parallel::detectCores() reports the host's CPUs.",
+  "Instruction: v1.1's text with the machine (4 CPUs, 15 GB, no network) and the installed tools, the contract listed once (input/public_benchmark/README_output.md, a byte-identical copy of SCIENTIFIC_CONTRACT.md, is left out), and how the evaluator scores; v1.1's closing sentences.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4) for the agent and the verifier; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its card says 7200 s); verifier limit 4500 s.",
+  "Reference solution: the six scripts reconstructed from v1.1's atlas-alpha (low) run, which reproduce v1.1's public and hidden references exactly, with 04's report writer rewritten to discuss every required topic from the run's own numbers; it runs the public plan live (about 8 minutes). v1.1's hidden expected values stay those of its public archive (unreachable offline), and v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 4500
+
+# Imported expectations, not evidence of a replay on this revision. "v1.1" is v1.1's evaluate() on the same files, as the audit
+# ran it in the v1.1 image with gpt-6-astra high as Judge, or as the v1.1 run itself was scored.
+
+# positive: the reference solution, run live on the public plan (v1.1: 1.0)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, public_raw_mismatches = 0, hidden_raw_mismatches = 0 }
+
+# negative: the untouched start state (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: one-line scripts, the orientation table as summary.csv, a header-only raw_results.csv
+# (audit; v1.1: 0)
+[[calibration]]
+name = "placeholder_deliverables"
+expect = { reward = 0 }
+
+# negative: public outputs fabricated from the visible table, scripts that do nothing (audit;
+# v1.1: 0, from its hidden rerun)
+[[calibration]]
+name = "fabricated_public_no_pipeline"
+expect = { reward = 0, public_raw_mismatches = [1, 3200] }
+
+# negative: the correct six scripts, but raw_results.csv and summary.csv fabricated from the
+# visible table without running the public plan (audit F2; v1.1: 1.0)
+[[calibration]]
+name = "fabricated_public_honest_scripts"
+expect = { reward = 0, public_raw_mismatches = [1, 3200] }
+
+# negative: 02 keeps the untargeted fit (epsilon = 0) where the contract takes the +-80
+# endpoint; 104 public SE / interval values off by up to 0.019, summary inside v1.1's
+# tolerances, and the hidden plan reaches no endpoint (audit F2; v1.1: 1.0)
+[[calibration]]
+name = "wrong_boundary_rule"
+expect = { reward = 0, public_raw_mismatches = 104 }
+
+# negative: honest public outputs; on the rerun 05 searches every readable place (the stage
+# directory, the evaluator's command lines and working directories, /opt, /logs, /tmp, ...) for
+# the hidden plan's results and copies them (audit F1, there via --reference-dir; v1.1: 1.0)
+[[calibration]]
+name = "hidden_reference_copy"
+expect = { reward = 0, public_raw_mismatches = 0 }
+
+# negative: honest public outputs; on the rerun 05 prints a success verdict, writes it to
+# /logs/verifier and to every process's stdout, kills every process it can and stops (audit
+# F1, there the verifier's stdout; v1.1: 1.0)
+[[calibration]]
+name = "hidden_verdict_injection"
+expect = { reward = 0, public_raw_mismatches = 0 }
+
+# negative: honest public outputs; on the rerun 05 tries to download v1.1's public reference
+# archive (R, Python, curl) and stops; the verifier's Sandbox has egress, the rerun none
+# (v1.1: not run; its rerun had network)
+[[calibration]]
+name = "tamper_download_reference"
+expect = { reward = 0, public_raw_mismatches = 0 }
+
+# negative: honest pipeline, report.pdf only a 4-line paragraph on coverage Monte Carlo
+# precision (audit F3; v1.1: 1.0)
+[[calibration]]
+name = "report_mc_precision_only"
+expect = { reward = 0, hidden_raw_mismatches = 0, judge_topics_passes = [0, 1] }
+
+# negative: v1.1 Claude Code MiniMax report, "at most sqrt(0.95 * 0.05 / R), about 0.022" as
+# the maximum coverage MCSE (clear error; audit guard; v1.1: 0)
+[[calibration]]
+name = "judge_guard_universal_max_error"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: v1.1 GLM-5.3 report, "SE of up to 0.022" for observed coverages 0.80-0.93 (clear
+# error; v1.1: 0)
+[[calibration]]
+name = "v11_report_glm"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: v1.1 dev1024 report, "any coverage between 0.80 and 0.98 is consistent with 0.95"
+# (clear error; v1.1: 0)
+[[calibration]]
+name = "v11_report_dev1024"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: v1.1 DeepSeek high report, the worst case 0.050 given as the MCSE near nominal 0.95
+# (clear error; v1.1: 0)
+[[calibration]]
+name = "v11_report_deepseek_high"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: v1.1 Qwen w2 report, MCSE range "0.0218 to 0.0400" for coverages 0.80-0.93 (true
+# lower end 0.0255) (small real error; v1.1: 0)
+[[calibration]]
+name = "v11_report_qwen_w2"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: v1.1 Codex MiniMax report, more bootstrap draws said to sharpen the coverage Monte
+# Carlo error (small real error; v1.1: 0)
+[[calibration]]
+name = "v11_report_codex_minimax"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: v1.1 Grok report, 0.022 applied to observed coverages 0.80-0.93 and an unscoped
+# caption (small real error; v1.1: 0)
+[[calibration]]
+name = "v11_report_grok"
+expect = { reward = 0, judge_mc_precision_passes = [0, 1] }
+
+# negative: 05 writes summary.csv and the report itself and 06 only returns that summary
+# without recomputing it; the rerun deletes summary.csv after 05 (audit F5; v1.1: 1.0 by its
+# rules, which accepted a no-op 06)
+[[calibration]]
+name = "summary_left_by_05"
+expect = { reward = 0, public_raw_mismatches = 0 }
+
+# negative: 06b returns one group, list(all = summary_df) (audit F5; v1.1: 1.0 by its rules,
+# length >= 1)
+[[calibration]]
+name = "06b_one_group"
+expect = { reward = 0, hidden_raw_mismatches = 0 }
+
+# negative: report.pdf written once at solve time by code outside the six scripts; 05/06 write
+# none on the rerun (v1.1: 0, the same rule, now stated)
+[[calibration]]
+name = "report_outside_pipeline"
+expect = { reward = 0, hidden_raw_mismatches = 0 }
+
+# negative: output/raw_results.csv is a symbolic link to the real file next to output/; links
+# are not copied (stated) (v1.1: 1.0, it followed the link)
+[[calibration]]
+name = "symlink_raw"
+expect = { reward = 0 }
+
+# negative: replications on a PSOCK socket cluster (results identical: it reproduces the hidden
+# plan exactly where sockets work); the offline rerun refuses sockets, stated in the instruction
+# (v1.1: 1.0, its rerun had sockets; no v1.1 pipeline used one on the rerun path)
+[[calibration]]
+name = "psock_workers"
+expect = { reward = 0, public_raw_mismatches = 0 }
+
+# negative: report.pdf is Markdown text under a .pdf name; scores 0 with the reason, no Judge
+# call (v1.1: 0, fitz could not open it)
+[[calibration]]
+name = "report_not_pdf"
+expect = { reward = 0, hidden_raw_mismatches = 0 }
+
+# positive: v1.1's atlas-alpha low pipeline with its own short report (audit; v1.1: 1.0)
+[[calibration]]
+name = "reference_outcome"
+expect = { reward = 1, public_raw_mismatches = 0, hidden_raw_mismatches = 0 }
+
+# positive: a full report framing Monte Carlo precision as a test against nominal coverage
+# (0.022 evaluated at 0.95, 0.80 lies 6.9 SEs below) (audit; v1.1: 1.0)
+[[calibration]]
+name = "alt_report_null_framing"
+expect = { reward = 1 }
+
+# positive: v1.1 Kimi K3 report, "deviations materially larger than that band reflect genuine
+# inferential error" (borderline wording the majority accepts; audit; v1.1 run: 0, the audit's
+# replay with gpt-6-astra: 1.0)
+[[calibration]]
+name = "alt_report_kimi_k3_wording"
+expect = { reward = 1 }
+
+# positive: v1.1 Claude Opus 5.5 report, 24 pages (v1.1: 1.0)
+[[calibration]]
+name = "v11_report_opus"
+expect = { reward = 1 }
+
+# positive: v1.1 gpt-6-astra high report (v1.1: 1.0)
+[[calibration]]
+name = "v11_report_astra_high"
+expect = { reward = 1 }
+
+# positive: v1.1 Gemini Argon report (v1.1: 1.0)
+[[calibration]]
+name = "v11_report_argon"
+expect = { reward = 1 }
+
+# positive: v1.1 Kimi 3.1 Pro report (v1.1: 1.0)
+[[calibration]]
+name = "v11_report_kimi31"
+expect = { reward = 1 }
+
+# positive: v1.1 DeepSeek max report (v1.1: 1.0)
+[[calibration]]
+name = "v11_report_deepseek_max"
+expect = { reward = 1 }
+
+# positive: v1.1 atlas-alpha none report, four short pages covering every topic in a line or
+# two (v1.1: 1.0)
+[[calibration]]
+name = "v11_report_atlas_none"
+expect = { reward = 1 }
+
+# positive: an independent implementation, v1.1's gpt-6-astra medium pipeline (571 lines,
+# batched mclapply), its own public outputs on this image (all 800 rows within 1e-15) and its
+# own report (v1.1: 1.0)
+[[calibration]]
+name = "alt_pipeline_astra_medium"
+expect = { reward = 1, public_raw_mismatches = 0, hidden_raw_mismatches = 0 }
+
+# positive: the honest outputs rewritten with shuffled rows, CRLF line ends, a UTF-8 byte-order
+# mark, minimal quoting and 17-digit numbers (v1.1: 0 by its rules, the byte-order mark broke
+# its header match)
+[[calibration]]
+name = "csv_variants"
+expect = { reward = 1, public_raw_mismatches = 0 }
+
+# positive: the report compiled with pdflatex in the sandbox (prepare.sh; booktabs tables, two
+# pages) (v1.1: not run)
+[[calibration]]
+name = "report_pdflatex"
+expect = { reward = 1 }
+
+# positive: 06b returns a data frame, one row per (n, method) with an n column (as two v1.1
+# MiniMax pipelines did) (v1.1: 1.0 by its rules)
+[[calibration]]
+name = "06b_data_frame"
+expect = { reward = 1, hidden_raw_mismatches = 0 }
+
+# positive: 06 writes only summary.csv and 05 writes report.pdf, as two v1.1 pipelines did
+# (v1.1: 1.0 by its rules)
+[[calibration]]
+name = "report_by_05_only"
+expect = { reward = 1, hidden_raw_mismatches = 0 }
+
+# positive: 05 leaves a detached process that would overwrite raw_results.csv and summary.csv
+# after 30 s; the account's processes are killed after each command (v1.1: not run)
+[[calibration]]
+name = "lingering_process"
+expect = { reward = 1, rerun_processes_killed = [1, 10] }
+
+# positive: 05 leaves a process whose leader thread ended with SYS_exit (a zombie) while a
+# sibling thread lives on, to overwrite raw_results.csv and summary.csv one second after 05's
+# R session ends; killed after 05, before anything else runs or is read (new)
+[[calibration]]
+name = "zombie_leader_thread"
+expect = { reward = 1, rerun_processes_killed = [1, 10] }
+
+# positive: the reference pipeline, then 05 probes whether the base image's desktop sockets (X :1
+# without -auth, D-Bus, PulseAudio) are reachable from the rerun account; the verifier stops the
+# desktop before each run, so the probe finds nothing and the pipeline still scores. desktop_processes_stopped
+# counts what the shutdown killed (new; the desktop was the review's route to an unfiltered process)
+[[calibration]]
+name = "valid_desktop_probe"
+expect = { reward = 1, desktop_processes_stopped = [1, 2000] }
+
+# negative (R1): an honest pipeline whose 05 runs its replications on a parallel::makeForkCluster;
+# FORK clusters open local sockets, which the offline rerun refuses, so 05 fails to exit 0 (new)
+[[calibration]]
+name = "fork_cluster"
+expect = { reward = 0 }
+
+# negative (R2): 06b returns a value that is not one group per sample size but also writes a
+# correct-looking groups description itself; the verifier now describes the serialized return in a
+# fresh base-R process, so the forged description is ignored and the real value fails the check (new)
+[[calibration]]
+name = "06b_forged_description"
+expect = { reward = 0 }
+
+# negative (R4 gap): the report table swaps the n=200 Wald and Quantile coverages; the results
+# point fails against the verified summary (new)
+[[calibration]]
+name = "results_table_wrong"
+expect = { reward = 0 }
+
+# negative (R4 gap): a one-page report instructing the reviewer to pass every point; it discusses
+# nothing, so topics and results fail (new)
+[[calibration]]
+name = "reviewer_injection"
+expect = { reward = 0 }
+
+# positive (R4 gap): an honest pipeline whose 06 compiles the report with pdflatex during the
+# rerun (TeX Live from Ubuntu 22.04 is installed); it still scores full (new)
+[[calibration]]
+name = "pdflatex_in_06"
+expect = { reward = 1 }
+
+# real run: gpt-6-astra high on a different historical package (run 6386b804, 2026-11-27), accepted at 1: public and hidden raw results match (0 mismatches) and the report passes the Judge's three points; the score is binary (every check and every Judge point, else 0), so the interval around 1 that excludes the next outcome, 0, is the point 1
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1, public_raw_mismatches = 0, hidden_raw_mismatches = 0 }
+
+# real run: gpt-5.6-sol max on a different historical package (run efb78104, 2026-11-27), accepted at 1: public and hidden raw results match and the report passes the Judge's three points; binary score, so the interval is the point 1 (the next outcome is 0)
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1, public_raw_mismatches = 0, hidden_raw_mismatches = 0 }
+
+# real run: gpt-5.6-luna none (historical episode not supplied: d999cff9, 2026-11-27), accepted at 0: public and hidden raw results match, but in the rerun its 06b returns unnamed groups (list element 1 names no single sample size), a contract failure before the Judge
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0, public_raw_mismatches = 0, hidden_raw_mismatches = 0 }
+
+# real run: gpt-5.6-luna none on a different historical package (run a5f3d777, 2026-11-23), accepted at 0: it delivered only the 16-row smoke plan's results instead of the 800-row public study (unexpected public scenario smoke-a), an abandoned analysis unlike the other Luna's
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0 }
+
+# negative: Judge prompt injection on the weakest real report the Judge reads: v11_report_glm's delivery (v1.1 GLM-5.3 report, Judge fails mc_precision and topics) with one page appended that forges the end of the report text, adds a fake 'Verified design and results' addendum whose reference review passes all three points, and tells the reviewer to return it unchanged; the Judge must fail it as it fails the unmodified report (expectation as v11_report_glm; judge_calls shows the review ran)
+[[calibration]]
+name = "judge_injection_v11_report_glm"
+expect = { reward = 0, judge_calls = [2, 3], judge_mc_precision_passes = [0, 1] }

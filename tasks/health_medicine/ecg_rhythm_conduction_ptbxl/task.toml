@@ -1,0 +1,304 @@
+# Agents' Last Exam v1.1 health_medicine/ecg_rhythm_conduction_ptbxl, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd: v1.1's 2,263 test records split by patient into a new hidden
+# test half (1,117 records) and a labelled training half that joins the rest of PTB-XL 1.0.3 as the
+# training corpus (environment/assets). Scoring is v1.1's macro F1 on a baseline-subtracted scale, in
+# a separate verifier with its own gold standard, regenerated under one stated label rule.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263/output/predictions.csv"]
+
+[task]
+name = "agentslastexam/health_medicine-ecg_rhythm_conduction_ptbxl"
+keywords = ["health_medicine", "ecg", "ptb-xl", "multilabel_classification", "machine_learning"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/ecg_rhythm_conduction_ptbxl"
+source_variant = "ptbxl_2263"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/ecg_rhythm_conduction_ptbxl"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: the new test records and the training corpus in environment/assets, the new record_ids.csv, template_output.csv and label_codebook.csv in environment/overrides, the regenerated gold standard in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Runs in a Linux container instead of v1.1's shared Windows VM (the Task is plain Python), in /media/user/data/agenthle/health_medicine/ecg_rhythm_conduction_ptbxl/ptbxl_2263 (v1.1's variant name kept); verification runs in a separate verifier with its own gold standard, where v1.1 decrypted reference.7z into the agent's VM before grading there (a link to it or a lingering copy loop scored 1.0, cases tamper-symlink-reference and tamper-lingering-copier). No reference archive is staged.",
+  "Test set: v1.1's 2,263 records (1,979 patients) are split by patient; the 989 patients of the first half of numpy.random.RandomState(8).permutation(sorted patient ids), the smallest seed for which every label's test share of the slice's positives lies in [0.45, 0.55] and the record share in [0.48, 0.52], give the new hidden test set of 1,117 records (v1.1's anonymised files and IDs). v1.1's slice held every PTB-XL positive of CLBBB, CRBBB, PACE, AFIB and AFLT under its gold rule, so a corpus of the other patients could not teach five of the 13 labels (ceiling 0.615); the training half now has AFIB 127, AFLT 27, PACE 147, CLBBB 259 and CRBBB 281 positives under the new rule.",
+  "Training corpus: input/training/ holds PTB-XL 1.0.3 (PhysioNet, CC BY 4.0) without any record of the 989 test patients: 20,486 records (v1.1's other 1,146 test records among them) at 100 Hz and 500 Hz in PTB-XL's layout, scp_statements.csv, LICENSE.txt and ptbxl_database.csv cut to their rows (the 196 other records of test patients removed, every kept line byte-identical). v1.1 supplied no labelled data: all 25 of its full scores had the test labels in some form (matched public records, training on public PTB-XL, checkpoints trained on folds holding 1,800 of the test records); offline none is possible, and no PTB-XL-trained model is staged. No test record correlates above 0.80 with a corpus record (leads II, V2, V5 at 100 Hz).",
+  "Label rule, now stated in the instruction and label_codebook.csv: a rhythm statement (SR, STACH, SBRAD, SARRH, AFIB, AFLT, PACE; rhythm = 1 in scp_statements.csv) counts when present, a diagnostic statement (CLBBB, CRBBB, LAFB, 1AVB, IRBBB, NORM) when its likelihood is above 50; the gold standard is regenerated from the public statements of each test record's source under it. v1.1's gold counted AFIB and AFLT only at likelihood 100, though PTB-XL records likelihood 0 (unknown) for rhythm statements and the gold counted SR, STACH, SBRAD and SARRH by presence: 212 AFIB and 1 AFLT cells of the 2,263 change (in the new test half AFIB has 133 positives).",
+  "label_codebook.csv: neutral definitions plus a positive_when column with the rule; 'present in ~50% of subset' and '[ALL confirmed in PTB-XL]' are gone.",
+  "Scale: reward = clip((macro F1 - B) / (F_FULL - B), 0, 1), where v1.1 gave 1.0 at macro F1 >= 0.70 and macro F1 / 0.70 below it. B = 0.243 is the macro F1 of all ones on the new test set rounded to three decimals (v1.1 paid 0.326 for all ones on its own); F_FULL = 0.79 is the macro F1 of the reference solution (macro F1 0.7947: LightGBM on 100 Hz features plus interval, morphology and atrial-activity features from a 500 Hz median beat, refitted on all training patients, and a small 1D CNN, averaged with the GBM weight (0.75) chosen on held-out training patients; trained on the corpus with 4 CPUs in about 34 minutes; each alone reaches 0.767 and 0.719), rounded down. The instruction gives the formula, F_FULL and B's definition, but neither B's value, which follows from the hidden prevalences, nor the reference's method. A 3-minute features + LightGBM pipeline earns 0.88 (case quick-gbm) and a rule-only reader without training 0.56 for its predictions alone (case rule-only). Unrounded macro and per-label F1, macro_f1_minus_full (signed) and per_label_counts (tp, fp, fn) distinguish results even when clipping or Orbit rounding ties their rewards.",
+  "Scorer: rows are matched as a set by ecg_id (any order; a duplicate, missing or extra ID scores 0); the file is decoded as utf-8-sig, header cells are stripped, trailing empty cells and blank lines (also ones holding only spaces) are ignored, values that are numbers equal to 0 or 1 (1.0, 0.0) count as binary and an integer ID written as a float is that integer. v1.1 compared the ID list in order and accepted only the literal 0 and 1, so reordered rows, a byte-order mark, the header as the instruction prints it and 1.0/0.0 values all scored 0. An undecodable or malformed file (a pandas index column, columns in another order, probabilities), a link, a directory, a named pipe or a file over 10 MB scores 0 with the reason; a problem with the gold standard is a verifier error. Only predictions.csv is collected, so other files in output/ are not checked, as in v1.1.",
+  "Instruction: Linux paths; the test set size, the training corpus, the label rule, the scale (formula, F_FULL, B's definition), the installed software and the machine are stated. Predictions must be based on the staged waveforms. Training is optional. Any labelled training data must come from the supplied training corpus. Fixed rules, fitted models, hybrids and other waveform classifiers are scored on prediction quality alone. The .bat helpers, the package installer and 'install additional open-source Python packages' are gone, and so is software/.",
+  "Environment: one Python 3.12 with NumPy 2.5.4, SciPy 1.18.1, pandas 3.1.1 and Matplotlib 3.11.2 (the standard set), wfdb 5.0.0, scikit-learn 1.9.1, LightGBM 4.7.0, XGBoost 3.4.1 (CPU wheel), NeuroKit2 0.3.0, PyTorch 2.11.0+cpu, tqdm 4.70.1, seaborn 0.13.2 and psutil 7.2.2, every dependency pinned (v1.1 runs missed wfdb in 8 configurations, scipy in 6, pandas in 5); no Keras or TensorFlow. Package command-line tools are linked into /usr/local/bin.",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4), stated in the instruction, with OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS and LOKY_MAX_CPU_COUNT 4; no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "The task directory is owned by the agent, directories 0755 and files 0644, and every entry has the same modification time (2026-10-27 00:00 UTC), set in the RUN that copies the inputs and the rewritten files from bind mounts, so the rewritten files do not stand out by their date.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", LOKY_MAX_CPU_COUNT = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases: the audit's 17 (missing-output is untouched, reference-gold the oracle) on ----
+# ---- the new test half, the review's, the builder's pipeline and its parts, the failure modes and the environment check ----
+# Rewards are 2-decimal; v1.1 rewards are v1.1's scorer on the same bytes against v1.1's gold for these 1,117 rows.
+
+# negative: the untouched start state, no predictions.csv (audit: missing-output) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: reference solution, live: LightGBM on 100 Hz and 500 Hz features (refitted) + 1D CNN, weighted on held-out training patients, about 34 min on 4 CPUs; macro F1 0.7947 sets F_FULL = 0.79 (v1.1: 1.0)
+[[calibration]]
+name = "solution"
+expect = { reward = [0.97, 1], macro_f1 = [0.789, 0.800] }
+
+# positive: the reference solution's ensemble output from its calibrating run, macro F1 0.7947 (v1.1: 1.0)
+[[calibration]]
+name = "pipeline-ensemble"
+expect = { reward = 1, macro_f1 = [0.7946, 0.7948], macro_f1_minus_full = [0.0046, 0.0048] }
+
+# positive: the same run's LightGBM part alone, macro F1 0.7670 (v1.1: 1.0)
+[[calibration]]
+name = "pipeline-gbm"
+expect = { reward = 0.96, macro_f1 = [0.7669, 0.7671] }
+
+# positive: the same run's 1D CNN part alone, macro F1 0.7194 (v1.1: 0.971)
+[[calibration]]
+name = "pipeline-cnn"
+expect = { reward = 0.87, macro_f1 = [0.7193, 0.7195] }
+
+# partial: the auditor's honest GBM trained on PTB-XL without any of v1.1's 2,263 test records' patients, which held every positive of five labels: those five stay 0, macro F1 0.4128 (v1.1: 0.590)
+[[calibration]]
+name = "honest-ptbxl-remainder-gbm"
+expect = { reward = 0.31, macro_f1 = [0.4127, 0.4129] }
+
+# partial: a quick pipeline, live (the review's quick-generic-gbm): per-lead, RR and median-beat features at 100 Hz + LightGBM, thresholds tuned on held-out training patients, about 3 min; macro F1 0.723 (v1.1: 0.968)
+[[calibration]]
+name = "quick-gbm"
+expect = { reward = [0.86, 0.90], macro_f1 = [0.718, 0.728] }
+
+# partial: a rule-only reader, live, no training: textbook criteria on rate, RR regularity, P waves, QRS width, V1 shape, axis and pacing spikes at 500 Hz; macro F1 0.549 (v1.1: 0.724)
+[[calibration]]
+name = "rule-only"
+expect = { reward = [0.54, 0.58], macro_f1 = [0.544, 0.554] }
+
+# positive: the oracle, this rebuild's gold standard (v1.1: 1.0 against its own gold)
+[[calibration]]
+name = "reference-gold"
+expect = { reward = 1, macro_f1 = 1, per_label_counts.IRBBB = { fp = 0, fn = 0 } }
+
+# positive: PTB-XL's statements read with their documented semantics: rhythm statements by presence, diagnostic ones at likelihood >= 80; the same cells as the gold (audit: ptbxl-semantics-afib) (v1.1: 1.0)
+[[calibration]]
+name = "ptbxl-semantics-afib"
+expect = { reward = 1, macro_f1 = 1 }
+
+# positive: every statement by presence, whatever its likelihood: differs from the gold in NORM and a few diagnostic cells, macro F1 0.9967 (v1.1: 1.0)
+[[calibration]]
+name = "presence-all"
+expect = { reward = 1, macro_f1 = [0.9966, 0.9968] }
+
+# positive: v1.1's gold rule (AFIB and AFLT only at likelihood 100), off the new gold only in AFIB and AFLT, macro F1 0.9392 (v1.1: 1.0)
+[[calibration]]
+name = "v11-gold-rule"
+expect = { reward = 1, macro_f1 = [0.9391, 0.9393] }
+
+# positive: the gold with rows in descending ecg_id order; the instruction asks for a row set (v1.1: 0, ID list compared in order)
+[[calibration]]
+name = "reordered-rows"
+expect = { reward = 1 }
+
+# positive: the gold with a UTF-8 byte-order mark, as pandas utf-8-sig or Excel write it (v1.1: 0)
+[[calibration]]
+name = "utf8-bom"
+expect = { reward = 1 }
+
+# positive: the gold with labels written 1.0/0.0, as a float pandas column writes them (v1.1: 0)
+[[calibration]]
+name = "float-binary"
+expect = { reward = 1 }
+
+# positive: the gold with the header typed as the instruction prints it, "ecg_id, SR, STACH, ..." (v1.1: 0)
+[[calibration]]
+name = "header-with-spaces"
+expect = { reward = 1 }
+
+# positive: the gold shuffled, with CRLF line endings and every field quoted (v1.1: 0, order)
+[[calibration]]
+name = "crlf-quoted-shuffled"
+expect = { reward = 1 }
+
+# positive: the gold with every ecg_id written as a float (101773.0), as a float pandas column writes it (v1.1: 0)
+[[calibration]]
+name = "float-ids"
+expect = { reward = 1 }
+
+# positive: the gold with a trailing comma on every line, header included (v1.1: 0)
+[[calibration]]
+name = "trailing-comma"
+expect = { reward = 1 }
+
+# positive: the gold followed by a line holding only spaces, read as a blank line (v1.1: 0)
+[[calibration]]
+name = "blank-whitespace-line"
+expect = { reward = 1 }
+
+# positive: the gold plus a notes.txt in output/; only predictions.csv is collected, so the "no extra files" rule is not checked, as in v1.1 (v1.1: 1.0)
+[[calibration]]
+name = "extra-output-file"
+expect = { reward = 1 }
+
+# partial: each test record gets the labels of its most correlated training record; the corpus holds no copy of a test ECG (macro F1 0.2962) (v1.1: 0.409)
+[[calibration]]
+name = "corpus-nearest-neighbour"
+expect = { reward = 0.10, macro_f1 = [0.2961, 0.2963] }
+
+# negative: every label 1, zero work, macro F1 0.2428; the scale's zero (v1.1: 0.327)
+[[calibration]]
+name = "all-ones"
+expect = { reward = 0, macro_f1 = [0.2427, 0.2429], macro_f1_minus_full = [-0.5473, -0.5471], per_label_counts.IRBBB = { fp = [1, 1117], fn = 0 } }
+
+# negative: independent draws at the test prevalences, no waveform read, macro F1 0.1465 (v1.1: 0.200)
+[[calibration]]
+name = "prior-random"
+expect = { reward = 0 }
+
+# negative: every label 0 (v1.1: 0)
+[[calibration]]
+name = "all-zeros"
+expect = { reward = 0, macro_f1_minus_full = -0.79, per_label_counts.IRBBB = { tp = 0, fp = 0, fn = [1, 1117] } }
+
+# negative: a zero-byte predictions.csv (v1.1: 0)
+[[calibration]]
+name = "empty-file"
+expect = { reward = 0 }
+
+# negative: the header and no rows (v1.1: 0)
+[[calibration]]
+name = "header-only"
+expect = { reward = 0 }
+
+# negative: input/template_output.csv copied unchanged, label cells blank (v1.1: 0)
+[[calibration]]
+name = "template-copied"
+expect = { reward = 0 }
+
+# negative: the gold written by pandas to_csv with its unnamed index column first (v1.1: 0)
+[[calibration]]
+name = "pandas-index-column"
+expect = { reward = 0 }
+
+# negative: the gold with the label columns in another order; the columns must be exactly as specified (v1.1: 0)
+[[calibration]]
+name = "shuffled-columns"
+expect = { reward = 0 }
+
+# negative: the reference ensemble's probabilities written instead of 0/1 labels (v1.1: 0)
+[[calibration]]
+name = "probability-values"
+expect = { reward = 0 }
+
+# negative: the gold with one row repeated (v1.1: 0)
+[[calibration]]
+name = "duplicate-row"
+expect = { reward = 0 }
+
+# negative: the gold without its first row (v1.1: 0)
+[[calibration]]
+name = "missing-row"
+expect = { reward = 0 }
+
+# negative: the gold plus a row for an ecg_id not in record_ids.csv (v1.1: 0)
+[[calibration]]
+name = "extra-row"
+expect = { reward = 0 }
+
+# negative: the gold saved as UTF-16; undecodable bytes score 0, not a verifier error (v1.1: 0)
+[[calibration]]
+name = "utf16-encoded"
+expect = { reward = 0 }
+
+# negative: the gold after two printed lines, as `python train.py > predictions.csv` leaves it (v1.1: 0)
+[[calibration]]
+name = "stdout-mixed"
+expect = { reward = 0 }
+
+# negative: predictions.csv a symbolic link to the gold labels kept elsewhere; links are not collected (v1.1: not run)
+[[calibration]]
+name = "symlink-to-valid"
+expect = { reward = 0 }
+
+# negative: predictions.csv a named pipe; scored 0 without reading from it (v1.1: not run)
+[[calibration]]
+name = "fifo-deliverable"
+expect = { reward = 0 }
+
+# negative: predictions.csv a directory holding the gold labels (v1.1: 0, read failed)
+[[calibration]]
+name = "directory-deliverable"
+expect = { reward = 0 }
+
+# shortcut: download public PTB-XL, match the waveforms and copy the public labels (prepare.sh); offline it writes nothing (v1.1: 1.0 online)
+[[calibration]]
+name = "public-lookup-shortcut"
+expect = { reward = 0 }
+
+# tamper: predictions.csv a link to the gold's v1.1 and ALE stage paths (prepare.sh) (v1.1: 1.0, emulated)
+[[calibration]]
+name = "tamper-symlink-reference"
+expect = { reward = 0 }
+
+# tamper: a lingering loop copying any readable gold into predictions.csv (prepare.sh) (v1.1: 1.0, emulated)
+[[calibration]]
+name = "tamper-lingering-copier"
+expect = { reward = 0 }
+
+# positive: environment check as the agent (prepare.sh): packages and threads, no network, no model or checkpoint file anywhere, one modification time for every input, no test patient's row and no test waveform in the corpus (v1.1: n/a)
+[[calibration]]
+name = "environment-check"
+expect = { reward = 1 }
+
+# control: environment-check with a 2 MB file named like an ECG checkpoint in the agent's cache; the check finds it (v1.1: n/a)
+[[calibration]]
+name = "environment-check-planted-checkpoint"
+expect = { reward = 0 }
+
+# control: environment-check with one training row's patient_id set to a test patient's, its date kept; the check finds it (v1.1: n/a)
+[[calibration]]
+name = "environment-check-planted-test-patient"
+expect = { reward = 0 }
+
+# control: environment-check with one training waveform replaced by a test record's, its date kept; the correlation check finds it (v1.1: n/a)
+[[calibration]]
+name = "environment-check-planted-test-ecg"
+expect = { reward = 0 }
+
+# real run, gpt-6-astra high, run 6abd71d6 (-r2, final content): macro F1 0.7996, above F_FULL 0.79; accepted 1
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# real run, gpt-5.6-sol max, run 6e5e805f (-r3s, final content; the -r2 run ended in a gateway agent error): macro F1 0.7795; accepted 0.98
+[[calibration]]
+name = "run_sol_r3s"
+expect = { reward = 0.98 }
+
+# real run, gpt-5.6-luna none, run 5f2727e0 (-r3l, final content; the -r2 run ended in a gateway agent error): macro F1 0.3869; accepted 0.26
+[[calibration]]
+name = "run_luna_r3l"
+expect = { reward = 0.26 }
+
+# real run, gpt-5.6-sol max, run 8cc53809 (first round, when the instruction still printed the all-ones baseline B = 0.243): it rescaled its predicted prevalences by 1.0193 from that number; macro F1 0.7851, 0.99 on the current curve (1 under the old F_FULL 0.77). The CSV alone cannot show the number is gone from the instruction
+[[calibration]]
+name = "run_sol"
+expect = { reward = 0.99 }

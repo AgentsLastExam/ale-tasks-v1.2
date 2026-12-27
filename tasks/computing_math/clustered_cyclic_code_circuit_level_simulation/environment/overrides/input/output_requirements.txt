@@ -1,0 +1,70 @@
+Required artifacts under output/:
+- logical_error_rates_3codes.csv
+- simulation_manifest.json
+- circuits/row_000.stim through circuits/row_059.stim
+- corrections/row_000.bin through corrections/row_059.bin
+- source/simulate.py and any supporting simulation modules under source/
+
+The CSV must contain exactly these columns, in this order:
+code,n,k,d,p_physical,num_rounds,num_shots,num_failures,p_logical,lfr_per_round,lfr_per_round_per_qubit
+
+Include exactly one row for each (code,p_physical) pair in simulation_grid.csv.
+Use its code,n,k,d,p_physical,num_rounds,num_shots values. Row ordering in the
+CSV is unrestricted. num_failures is an integer from 0 to num_shots. Report
+the three probabilities defined in the notes rounded to at least 12
+significant digits, or retain full floating-point round-trip precision.
+Exact values such as 0, 1 and 0.05 need no trailing-zero padding. Scientific
+notation is accepted. p_physical must round to the same binary64 value as
+the grid entry for that code. Different spellings do not create new rows.
+
+experiment.md defines the physical experiment and the folded decoder model.
+Use grid order (not CSV order) for the files and manifest. Deliver regular
+files, not links; each circuit is UTF-8 text of at most 2,000,000 bytes.
+
+Record the following in simulation_manifest.json (extra keys are fine):
+- sampling_seeds, as in experiment.md.
+- stim_backend: the string stim.Circuit.__module__ from the pinned runtime
+  (Stim 1.15.0, SSE2 in both the solver and verifier).
+- shot_records: 60 objects, each containing fault_columns (the integer
+  decoder column count) and streams (a nonempty list of objects).
+  Each stream describes one fresh compile_detector_sampler: seed (its
+  unsigned 64-bit integer seed) and batches (the positive integer sizes
+  of successive sample calls, with separate_observables=True). The first
+  stream's seed is sampling_seeds[row]. Use distinct seeds across all
+  streams. Concatenate in stream order, then sample-call order, then shot
+  order, even when processing in parallel. Include all 5,000 shots.
+
+Save the sparse binary fault corrections actually used, in this same order
+(at most 64 MiB per file).
+Each .bin file is a sequence of little-endian unsigned 16-bit integers.
+For each shot write the strictly increasing zero-based indices of the set
+bits of the correction in the folded model, followed by 65535. An all-zero
+correction is just 65535. Do not include a header or padding. The sampled
+syndrome must equal the detector projection of the correction; the logical
+projection determines the CSV failure count. No particular tie-breaking
+between equivalent corrections is required.
+
+Keep the full implementation, including local dependencies, under source/.
+Provide a small replay mode in the same implementation. In a fresh copy of
+source/, python3 simulate.py --replay reads one JSON list from stdin. Each
+request has row (grid index), streams and stim_backend (as above), and shots
+(a list of zero-based indices within the concatenated sample). Rebuild the
+row's circuit and decoder, repeat the sample calls, and decode only the
+requested shots. The public input directory at its original absolute path and
+the installed runtime are available; other output and working files are not.
+
+Write one JSON list to stdout in request order. Each response object contains:
+- sample_sha256: lowercase hex SHA-256 of all 5,000 detector rows followed
+  by all 5,000 observable rows, each packed separately in Stim little-bit
+  order with zero padding to the next byte. Hash the two arrays' row-major
+  bytes, with no headers. This checks the rebuilt circuit and sampler.
+- predictions: a hex string with one byte per requested shot in request
+  order, bit i being the prediction for logical observable i (i=0..7).
+
+Replay uses six rows, eight requested shots each, one CPU and 60 seconds
+total. Make your own logical predictions reproducible. Grading checks the
+records and seed replay in addition to circuit equivalence, rates and
+statistical compatibility of counts. Independent decoder comparisons report
+logical prediction differences and help select rows for replay. Differences
+alone do not cost credit: use the specified BP+OSD settings and reproduce
+your own predictions, not someone else's tie-breaking or sampling seeds.

@@ -1,0 +1,6 @@
+# ALE v1.2 leaderboard judge. Set credentials in the Orbit host environment.
+[verification.llm]
+provider = "openai"
+dialect = "openai-responses"
+model = "gpt-6-astra"
+reasoning_effort = "high"

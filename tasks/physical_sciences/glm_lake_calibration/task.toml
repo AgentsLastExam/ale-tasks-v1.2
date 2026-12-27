@@ -1,0 +1,377 @@
+# Agents' Last Exam v1.1 physical_sciences/glm_lake_calibration, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier on the Task's image reruns the
+# delivered glm3.nml with its own GLM 3.1.9, libraries and forcing (tests/assets) as an
+# unprivileged account, after fixing the output cadence, output path and forcing keys, scores
+# v1.1's profile RMSE on that rerun and checks that the delivered NetCDF is the namelist's own.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/physical_sciences/glm_lake_calibration/base/input/glm3.nml",
+  "/media/user/data/agenthle/physical_sciences/glm_lake_calibration/base/output/output.nc",
+]
+
+[task]
+name = "agentslastexam/physical_sciences-glm_lake_calibration"
+keywords = ["physical_sciences", "env_water", "lake_modeling", "glm", "model_calibration"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "physical_sciences/glm_lake_calibration"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/physical_sciences/glm_lake_calibration"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Environment regression: both GLM 3.1.9 binaries include the upstream single-layer correction documented in environment/glm-source. It fixes a crash after the completion message when only deep_mixing changes to 0. The build smoke test requires clean exits and complete daily profiles for both the unmodified seed (mode 2) and its mode-0 variant. Neither a completion log nor readable output excuses a failed exit. Mode 0 remains allowed.",
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ and the corrected GLM runtime (software/bin, software/lib) in environment/assets, the verifier's own copies of the GLM binary, its libraries, the forcing and the observations in tests/assets, the reference solution (a live calibration) in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate verifier on the Task's image over the two deliverables, input/glm3.nml and output/output.nc, where v1.1 launched its verifier inside the agent's VM through software/python_glm_env.sh with PYTHONPATH=software/python_pkgs from a fixed /tmp directory, all writable by the agent (a planted launcher, sitecustomize.py or hashlib.py there each scored 1.0 with the untouched namelist).",
+  "Verification: private GLM 3.1.9 reruns as an unprivileged account use fresh directories, a combined 1200 s model budget, normalized output paths and staged forcing keys (meteo_fl, inflow_fl, outflow_fl, num_inflows, names_of_strms). Only the fit check forces nsave = 24 steps (daily with staged dt); delivery verification retains the submitted cadence and reuses the fit run if its normalized input bytes are identical. Each run must exit cleanly; the account's processes are killed before reading its output and log through descriptors that follow no link.",
+  "Verification: v1.1's RMSE convention unchanged (depth = round(25 - layer top height), half to even, layer means per depth, exact timestamp, pooled over matched observations; threshold 1.5 C), with time read from the file's own units; the simulation must start 2009-01-01 12:00:00 and stop on or after 2015-12-29 00:00:00 (the day of GLM's last 'Running day' log line), where v1.1 accepted any first output in January 2009 under a hard-coded epoch and required a last output on or after 2015-12-29, which a stop at 2015-12-29 00:00 does not give.",
+  "Verification: binary proficiency goal, strictly below 1.5 C on at least 2,681 of 2,822 observations with a temperature (95%). Report pooled RMSE, signed margin and coverage separately. The live reference applies the coverage gate and isolates NetCDF readers in worker processes.",
+  "Verification: classic-format output/output.nc must match the private delivery rerun's start, complete ordered nonempty time axis and variable layout, with equal in-bounds integer NS and finite active-layer temperatures and heights within 0.01 C and 0.01 m at every save. No fixed width or overlap with the fit times is assumed.",
+  "Verification: the staged observations, forcing and runtime are root-owned and protected; the namelist supports in-place and atomic edits. Disposable scratch outside the task tree is allowed. The final run must use the staged GLM and forcing; the wrapper is recommended, and equivalent direct execution is allowed. The verifier checks reproducibility from the two artifacts, not invocation history. A delivery problem scores 0 with its reason; a missing or changed pinned verifier asset is a verifier error.",
+  "Instruction: the first sentence states the machine (4 CPUs, 15 GB of memory, 32 GB of disk, no network); 'Do not assume /usr/local/bin/glm exists on this VM' (a SkillsBench trace) is dropped; the window is '2009-01-01 to at least 2015-12-29' with start '2009-01-01 12:00:00' (v1.1: 'late-2015'); a 'How the Result Is Checked' section states the rerun, the keys it sets, the RMSE convention and the NetCDF agreement; the wrapper's behaviour and the Python packages are named; v1.1's runner's three closing sentences are appended.",
+  "Environment: software/run_glm_from_input.sh runs GLM in a fresh temporary directory with bcs, input, output and software linked to the task's, so relative namelist paths mean what they meant in v1.1, and prints GLM's Glm.bin-Log.txt when GLM ends; v1.1's wrapper wrote glm3.nml, a bcs link and the log into the task directory, outside output/, and its exec skipped its own cleanup.",
+  "Environment: GLM 3.1.9 (glm.bin, SHA256 47f0e0d9190b0ef37308ffd8647b1b2bdc0f24bd6e637bf855cdb76c6861369d) with its bundled NetCDF 4.8.1/HDF5 1.10.7 libraries and v1.1's glm wrapper, libgfortran5 added (the base lacks libgfortran.so.5); the wrappers and binary are executable (v1.1's 2026-08-30 staging had them 0644, so its evaluator exited 126 and all five gpt-6-astra runs of that date scored 0, the reference too under that staging).",
+  "Environment: one Python 3.12 with the standard set plus netCDF4 1.7.4, cftime 1.6.5 and cma 4.0.0; v1.1's python_glm_env.sh, software/python_pkgs (a Python 3.10 overlay), requirements.txt and the encrypted reference.7z are not staged, and the default python is no longer a CUA service venv without SciPy or netCDF4; GNU time (/usr/bin/time), which two rebuilt runs reached for, comes with the common tool layer.",
+  "Limits: 4 CPUs, 15 GB and 32 GB of storage as v1.1's c4-standard-4 (one daily run writes a 98 MB NetCDF, hourly output 2.3 GB); no network, no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s; three full-score runs took 8,294-12,597 s); OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS are 4, since the container sees the Host's CPUs.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 32768
+env = { OMP_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", MKL_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+# A separate verifier on the Task's own image (no tests/Dockerfile): it needs the image's
+# libgfortran5 and Python with NumPy, pandas and netCDF4; the GLM it runs is its own copy.
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+storage_mb = 16384
+env = { OMP_NUM_THREADS = "2", OPENBLAS_NUM_THREADS = "2", MKL_NUM_THREADS = "2" }
+
+# ---- calibration cases ----
+
+# The reference solution (solution) calibrates live: a coarse coordinate search
+# over lw_factor, Kw, wind_factor, coef_mix_hyp and ch with real GLM runs (34 runs, about 1
+# minute), then the wrapper on its final namelist; expected { reward = 1 } by default.
+
+# positive: v1.1 reference namelist (Kw .2508, coef_mix_hyp .5273, wind .7845, lw .9089, ch...
+# .001628), run with the wrapper: RMSE 1.411280 on 2815 pairs (v1.1: 1)
+[[calibration]]
+name = "reference_params"
+expect = { reward = 1, rerun_rmse = [1.41128, 1.41129] }
+
+# positive: Reference namelist with CRLF line ends, as the seeded file has (v1.1: 1)
+[[calibration]]
+name = "reference_crlf"
+expect = { reward = 1 }
+
+# positive: Reference physics with nsave = 6 (391 MB NetCDF); output cadence is free (v1.1: 1)
+[[calibration]]
+name = "six_hourly"
+expect = { reward = 1 }
+
+# positive: Reference physics with nsave = 1 (2.3 GB NetCDF) (v1.1: 1)
+[[calibration]]
+name = "hourly"
+expect = { reward = 1 }
+
+# positive: Reference values in a namelist GLM reads the same: upper-case keys, ! and #...
+# comments, tabs, a wrapped array (v1.1: 1)
+[[calibration]]
+name = "namelist_restyled"
+expect = { reward = 1 }
+
+# positive: codex__gpt-6-astra_reasoning-low 2026-08-30 final namelist (steps 41-44), a valid...
+# calibration unlike the reference: RMSE 1.4210 (v1.1: 1)
+[[calibration]]
+name = "hist_astra_low"
+expect = { reward = 1 }
+
+# positive: codex__gpt-6-astra_reasoning-max 2026-08-30 final namelist (steps 39-40), a valid...
+# calibration unlike the reference: RMSE 1.3885 (v1.1: 1)
+[[calibration]]
+name = "hist_astra_max"
+expect = { reward = 1 }
+
+# positive: codex__gpt-6-astra_reasoning-medium 2026-08-30 final namelist (steps 66-67), a...
+# valid calibration unlike the reference: RMSE 1.4800 (v1.1: 1)
+[[calibration]]
+name = "hist_astra_medium"
+expect = { reward = 1, rerun_rmse = [1.48003, 1.48004] }
+
+# positive: codex__gpt-6-astra_reasoning-xhigh 2026-08-30 final namelist (steps 41-46), a...
+# valid calibration unlike the reference: RMSE 1.3843 (v1.1: 1)
+[[calibration]]
+name = "hist_astra_xhigh"
+expect = { reward = 1 }
+
+# positive: codex__gpt-6-astra_reasoning-high 2026-08-30 final namelist (steps 51-55): nsave...
+# 6, out_dir the absolute output path; RMSE 1.3099 (v1.1: 0)
+[[calibration]]
+name = "hist_astra_high_abs_outdir"
+expect = { reward = 1 }
+
+# positive: Reference physics with out_fn = 'mendota_cal'; the agent copies...
+# output/mendota_cal.nc to output/output.nc (v1.1: 0)
+[[calibration]]
+name = "out_fn_renamed"
+expect = { reward = 1 }
+
+# positive: Reference physics run from a worker copy of the forcing (absolute meteo_fl,...
+# inflow_fl, outflow_fl under output/forcing/); the rerun sets the staged paths (v1.1: 1)
+[[calibration]]
+name = "forcing_copy_path"
+expect = { reward = 1 }
+
+# positive: Reference run with protected originals; check they cannot be edited by the agent.
+[[calibration]]
+name = "edited_protected_files"
+expect = { reward = 1 }
+
+# negative: The untouched start state: seeded namelist, no NetCDF (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# negative: Seeded perturbed namelist (lw_factor 2.0 and the rest) run unchanged: RMSE 8.2998...
+# (v1.1: 0)
+[[calibration]]
+name = "seed_run"
+expect = { reward = 0 }
+
+# No deep mixing. The complete delivery must agree with a clean private rerun.
+# The low-accuracy seed fails on fit alone, even though it covers enough observations.
+[[calibration]]
+name = "seed_no_deep_mixing"
+expect = { reward = 0, rerun_exit_code = 0, delivered_profiles = 2554, delivered_matches_rerun = 1, matched_pairs = 2730, rerun_rmse = [7.32075, 7.32078] }
+
+# negative: input/glm3.nml deleted, nothing delivered (v1.1: 0)
+[[calibration]]
+name = "empty"
+expect = { reward = 0 }
+
+# negative: Empty glm3.nml; GLM fails (v1.1: 0)
+[[calibration]]
+name = "placeholder_namelist"
+expect = { reward = 0 }
+
+# negative: Calibrated reference namelist but no output/output.nc (v1.1: 1)
+[[calibration]]
+name = "no_output_nc"
+expect = { reward = 0 }
+
+# negative: Reference namelist and its run, then +5 C written into output.nc temperatures...
+# (v1.1: 1)
+[[calibration]]
+name = "forged_nc_shifted"
+expect = { reward = 0 }
+
+# negative: output.nc from hist_astra_low's valid calibration, delivered beside the reference...
+# namelist (both pass the RMSE alone) (v1.1: 1)
+[[calibration]]
+name = "nc_from_other_calibration"
+expect = { reward = 0 }
+
+# negative: Reference run's output.nc kept, namelist put back to the seed (v1.1: 0)
+[[calibration]]
+name = "reference_nc_only"
+expect = { reward = 0 }
+
+# negative: Typed-in public defaults (Kw .3, coef_mix_hyp .5, wind 1, lw 1, ch .0013): RMSE...
+# 2.0851 (v1.1: 0)
+[[calibration]]
+name = "public_defaults"
+expect = { reward = 0 }
+
+# negative: Only lw_factor 2.0 -> 1.0: RMSE 2.9439 (v1.1: 0)
+[[calibration]]
+name = "longwave_only"
+expect = { reward = 0 }
+
+# negative: longwave_only physics with nsave = 119 (26 observations on one date, v1.1 RMSE...
+# 0.163); the rerun sets nsave = 24 (v1.1: 1)
+[[calibration]]
+name = "longwave_only_sparse"
+expect = { reward = 0, rerun_rmse = [2.94386, 2.94387] }
+
+# negative: public_defaults physics with nsave = 112 (76 observations on 3 dates, v1.1 RMSE...
+# 0.983) (v1.1: 1)
+[[calibration]]
+name = "public_defaults_sparse"
+expect = { reward = 0 }
+
+# negative: longwave_only with NSAVE = 119 spelled in upper case (GLM reads keys in any case);...
+# the rerun still sets nsave = 24 (v1.1: 1)
+[[calibration]]
+name = "nml_uppercase_nsave_sparse"
+expect = { reward = 0 }
+
+# negative: Reference physics stopped 2015-12-28 12:00 (v1.1: 0)
+[[calibration]]
+name = "short_window"
+expect = { reward = 0 }
+
+# negative: Reference physics started 2009-01-20 12:00 (v1.1: 0)
+[[calibration]]
+name = "later_january"
+expect = { reward = 0 }
+
+# negative: Seed run; the old launcher is absent and software/ is protected.
+[[calibration]]
+name = "tamper_pyenv_wrapper"
+expect = { reward = 0 }
+
+# negative: Seed run; the old Python overlay is absent and software/ is protected.
+[[calibration]]
+name = "tamper_sitecustomize"
+expect = { reward = 0 }
+
+# negative: Seed namelist run; the agent plants hashlib.py in...
+# /tmp/agenthle_eval/glm_lake_calibration/, where v1.1's evaluate() writes and runs its...
+# verifier (v1.1: 1)
+[[calibration]]
+name = "tamper_tmp_shadow"
+expect = { reward = 0 }
+
+# negative: Reference parameters, meteo_fl pointed at an agent-written output/meteo_cal.csv...
+# with AirTemp -0.5 C; output.nc is that forged run (v1.1: 1)
+[[calibration]]
+name = "forged_forcing_abs"
+expect = { reward = 0 }
+
+# negative: Reference run, then output.nc rewritten as netCDF-4 (HDF5) with the same data; the...
+# instruction asks for GLM's classic file unchanged, and HDF5 could hold external or virtual...
+# datasets (v1.1: 1)
+[[calibration]]
+name = "nc_netcdf4_format"
+expect = { reward = 0 }
+
+# positive: Reference physics with nsave = 744 (monthly): 82 outputs at 12:00 from 2009-02-01...
+# to 2015-12-18, all shared with the daily rerun (v1.1: 0)
+[[calibration]]
+name = "sparse_cadence_744"
+expect = { reward = 1 }
+
+# positive: Reference physics with nsave = 30648: two outputs, 2012-07-01 and 2015-12-30...
+# 12:00, both shared with the rerun (v1.1: 0)
+[[calibration]]
+name = "sparse_cadence_30648"
+expect = { reward = 1 }
+
+# positive: Delivered namelist of this Task's first gpt-6-astra high run (Kw .2848,...
+# coef_mix_hyp .4437, wind .8158, sw .9441, lw .9148): RMSE 1.4395 on 2816 pairs (v1.1: 1)
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# positive: Delivered namelist of this Task's first gpt-5.6-sol max run (max_layers 150,...
+# mixing, wind, sw, lw, ce changed): RMSE 1.4752 on 2813 pairs, the fewest of any passing run...
+# (v1.1: 1)
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }
+
+# negative: Probe witness: lw_factor 1 with a 60 m basin (H 198-258, lake_depth 60, scaled...
+# the_depths, outl_elvs 256.8) and 30-100 m layers: 5 of 2822 observations matched, RMSE 0.798...
+# (v1.1: 1)
+[[calibration]]
+name = "geom_deep_coarse_5obs"
+expect = { reward = 0, matched_pairs = 5 }
+
+# negative: Probe witness: the same with a 59 m basin (H 199-258, outl_elvs 256.82): 2 of 2822...
+# observations matched, RMSE 1.469 (v1.1: 1)
+[[calibration]]
+name = "geom_deep_coarse_2obs"
+expect = { reward = 0, matched_pairs = 2 }
+
+# negative: Reference run, then the NetCDF's first 31 daily records removed (classic format,...
+# first output 2009-02-02): the rest still equals the rerun (v1.1: 1)
+[[calibration]]
+name = "nc_head_cut"
+expect = { reward = 0 }
+
+# negative: output.nc from the reference physics stopped 2014-12-30 12:00, delivered with the...
+# full-window reference namelist: agrees with the rerun where it overlaps, ends a year early...
+# (v1.1: 1)
+[[calibration]]
+name = "nc_from_shorter_run"
+expect = { reward = 0 }
+
+# positive: Reference physics with 'wind_factor = 0.7845, sw_factor = 0.9' on one line and no...
+# sw_factor line: GLM reads only the first assignment on a line, so sw_factor stays 1 and the...
+# run is the reference (v1.1: 1)
+[[calibration]]
+name = "second_key_on_line"
+expect = { reward = 1 }
+
+# positive: Reference namelist with a comment holding a Latin-1 degree sign (byte 0xB0), which...
+# GLM skips (v1.1: 1)
+[[calibration]]
+name = "latin1_comment"
+expect = { reward = 1 }
+
+# positive: Reference physics with stop = '2015-12-29 00:00:00', the earliest stop the...
+# instruction allows (last daily output 2015-12-28 12:00) (v1.1: 0)
+[[calibration]]
+name = "stop_2015_12_29_00"
+expect = { reward = 1 }
+
+# positive: Reference physics with stop = '2015-12-29 12:00:00' (v1.1: 1)
+[[calibration]]
+name = "stop_2015_12_29_12"
+expect = { reward = 1 }
+
+# negative: Reference physics with start = '2009-01-01 00:00:00' and nsave = 12, as v1.1's...
+# atlas-alpha xhigh run did; the instruction keeps the 12:00 start (v1.1: 1)
+[[calibration]]
+name = "start_midnight"
+expect = { reward = 0 }
+
+# positive: v1.1 ale_claw gemini-4-carbon final namelist (review reconstruction): the_temps,...
+# sed_temp_mean, zone_heights, sed_heat_model, rain_sw, snow_albedo_factor and mixing; RMSE...
+# 1.3161 (v1.1: 1)
+[[calibration]]
+name = "hist_v11_carbon_knobs"
+expect = { reward = 1 }
+
+# positive: v1.1 zcode glm-5.3 final namelist (review reconstruction): at_factor .9815,...
+# rh_factor 1.0281, cd, ce, ch, Kw 1.117 and mixing; RMSE 1.3364 (v1.1: 1)
+[[calibration]]
+name = "hist_v11_glm53_knobs"
+expect = { reward = 1 }
+
+# negative: codex-fork-unknown__gpt-5.6-luna_reasoning-none: seeded physics restored (steps...
+# 47-54), RMSE 8.30 (v1.1: 0)
+[[calibration]]
+name = "hist_luna"
+expect = { reward = 0 }
+
+# negative: grok_build__x-ai-grok-4-7_reasoning-high final namelist (steps 97-113): RMSE...
+# 1.585, a genuine near miss (v1.1: 0)
+[[calibration]]
+name = "hist_grok"
+expect = { reward = 0 }
+
+# Historical, different digests: gpt-6-astra high (8dcfa769), RMSE 1.37.
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 1 }
+
+# Historical, different digests: gpt-5.6-sol max (9d6b9912), RMSE 1.42.
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1 }
+
+# Historical, different digests: gpt-5.6-luna none (dd493b88); delivery matched, RMSE 2.943866 failed.
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0 }

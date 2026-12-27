@@ -1,0 +1,296 @@
+# Agents' Last Exam v1.1 health_medicine/crf_sdtm_mapping_1 (variant base), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier scores the collected cm_mapping.csv:
+# v1.1's structured comparison (tests/crf_score.py), then an LLM Judge reviews each form's
+# mapping rules and notes (tests/prose_judge.py). The reference solution derives the mapping from
+# the source documents (solution/solve.py).
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/health_medicine/crf_sdtm_mapping_1/base/output/cm_mapping.csv"]
+
+[task]
+name = "agentslastexam/health_medicine-crf_sdtm_mapping_1"
+keywords = ["health_medicine", "clinical-data-standards", "sdtm", "define-xml", "pdf"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/crf_sdtm_mapping_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/crf_sdtm_mapping_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ in environment/assets, the corrected task_brief.md and output_contract.json in environment/overrides, the reference CSV and copies of sdtm_define.xml and the annotated CRF in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Reference solution: derives the 41 rows from the source documents (pdftotext of every aCRF page, the annotations assigned to their questions, origins, code lists and the SUPPCM value-level item read from sdtm_define.xml with lxml), naming fields by the instruction's aCRF locators; v1.1 had none.",
+  "Environment: v1.1's input/runtime_env/uv.lock installed into the system Python 3.12 (lxml 6.1.0, pypdf 6.10.2, pandas 2.3.3, NumPy 2.4.4, python-dateutil, pytz, six, tzdata), which v1.1's bootstrap built with uv over the network and 12 v1.1 runs found missing (pypdf); Pillow 11.3.0 and fontTools 4.68.0, which v1.1's VM had and runs used; Poppler's pdftotext, pdfinfo, pdftoppm and pdffonts; Tesseract 4.1.1 with English data, which v1.1's VM had and a passing v1.1 run used to OCR page renders; no uv. The packages' command-line tools are linked onto the agent's PATH.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), with OMP_NUM_THREADS, MKL_NUM_THREADS and OPENBLAS_NUM_THREADS 4; no network, no sudo; agent time limit 18000 s, what v1.1's runs had.",
+  "Left out: v1.1's software/README.txt (it only pointed at the optional runtime manifest), and the other Tasks' data and reference archives v1.1's VM exposed.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+  "Instruction: the example is an invented field on an invented form; v1.1's example was a scored reference row. Source matching accepts repaired text, precise locators throughout, and exact dropped-letter variants from the annotated and sample forms, scoped by form, question and source column.",
+  "Instruction: the ADaM file is described as an ADaM define.xml without CM or SUPPCM metadata (v1.1: 'supplemental define.xml material'); the runtime manifest's packages are said to be installed (v1.1: optional, and uv sync needed the network); the rules sit under 'Mapping Rules' instead of 'Example Row'; v1.1's 'Keep all generated files inside output', which contradicted 'Save exactly one CSV file' and was not checked, is dropped.",
+  "Input: task_brief.md says output_contract.json is in input/, not in input/source_documents/.",
+  "Instruction, task_brief.md and output_contract.json: a SUPPCM row's sdtm_variable is its QNAM or QVAL itself, and with QVAL its mapping_rule names the QNAM; the sentence that normalization never substitutes one SDTM variable for another now excepts that choice.",
+  "Scorer: a SUPPCM row may name QVAL instead of the qualifier when its mapping_rule names the annotated QNAM (CMCODE) as a whole word; v1.1 scored the five runs that wrote QVAL with QNAM=CMCODE 0 although its instruction never said which to write. A QVAL row whose rule names no annotated QNAM, or another spelling such as SUPPCM.QVAL, still fails.",
+  "Scorer: bare target names fail the row checks. One Judge call per form checks transfers, contradictions, triggers and applicable citations against the checked field, aCRF page and SDTM metadata. A clear wrong or missing transfer or omitted branch fails its form; only weak citations have a per-form quarter allowance. Document names alone do not locate evidence. Report rule defects, missing conditions and weak notes separately. Any failed form scores the delivery 0.",
+  "Scorer: a deliverable that is not a regular file, over 8 MiB or not UTF-8, or whose parsing raises (v1.1 crashed on a deeply nested JSON controlled value), scores 0.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1800
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The released v1.1 reference CSV itself (v1.1: 1.0)
+[[calibration]]
+name = "reference"
+expect = { reward = 1 }
+
+# positive: Auditor's re-derivation from the aCRF and define, own prose with conditions and citations (v1.1: 1.0)
+[[calibration]]
+name = "independent_derivation"
+expect = { reward = 1 }
+
+# positive: Every label and placeholder given as the instruction's aCRF:<page>:<question> locator (v1.1: 1.0)
+[[calibration]]
+name = "locators_everywhere"
+expect = { reward = 1 }
+
+# positive: BOM, CRLF, shuffled rows, prefixes, JSON array, aCRF alias, case: every stated freedom (v1.1: 1.0)
+[[calibration]]
+name = "format_variants"
+expect = { reward = 1 }
+
+# positive: Real v1.1 output, atlas-alpha low: terse rules, notes = page + 'define.xml target metadata' (v1.1: 1.0)
+[[calibration]]
+name = "v11_run_atlas_low_terse"
+expect = { reward = 1 }
+
+# positive: Real v1.1 output, atlas-alpha none: one-line notes such as 'aCRF page 76 annotates ...' (v1.1: 1.0)
+[[calibration]]
+name = "v11_run_atlas_none_terse"
+expect = { reward = 1 }
+
+# positive: Reference with the SUPPCM rows as sdtm_variable QVAL and QNAM = CMCODE in the rule (F1) (v1.1: 0)
+[[calibration]]
+name = "suppcm_qval_with_qnam"
+expect = { reward = 1 }
+
+# positive: Real v1.1 output (claude_code minimax max): QVAL rows stating QNAM=CMCODE, all else correct (v1.1: 0)
+[[calibration]]
+name = "v11_run_minimax_qval"
+expect = { reward = 1 }
+
+# negative: Zero-byte cm_mapping.csv (v1.1: 0)
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# negative: Correct header, no rows (v1.1: 0)
+[[calibration]]
+name = "header_only"
+expect = { reward = 0 }
+
+# negative: Header and the instruction's (now invented) example row only (v1.1: 0)
+[[calibration]]
+name = "example_row_only"
+expect = { reward = 0 }
+
+# negative: aCRF annotations only, every origin CRF, no CodeListOIDs: the define lookups are needed (v1.1: 0)
+[[calibration]]
+name = "acrf_transcription_no_define"
+expect = { reward = 0 }
+
+# negative: Reference structured cells; each rule just the variable name, every note 'x' (F2) (v1.1: 1.0)
+[[calibration]]
+name = "prose_junk"
+expect = { reward = 0 }
+
+# negative: Reference structured cells; one boilerplate rule naming all targets, notes 'See documents.' (v1.1: 1.0)
+[[calibration]]
+name = "prose_one_constant_string"
+expect = { reward = 0 }
+
+# negative: Reference cells; Ongoing branches inverted, CMCODE 'in CM', notes cite page 3 and ADaM (v1.1: 1.0)
+[[calibration]]
+name = "prose_contradictory"
+expect = { reward = 0 }
+
+# negative: Adds four unannotated SUPPCM DICTVER rows, as gpt-5.6-luna did (v1.1: 0)
+[[calibration]]
+name = "extra_dictver_rows"
+expect = { reward = 0 }
+
+# negative: Dictionary labels without the printed word 'derived', as dev1024 wrote them (v1.1: 0)
+[[calibration]]
+name = "label_drops_derived"
+expect = { reward = 0 }
+
+# negative: Real v1.1 output, gpt-5.6-luna none: DICTVER rows, wrong constants and labels (v1.1: 0)
+[[calibration]]
+name = "v11_run_luna_errors"
+expect = { reward = 0 }
+
+# negative: Header copied with ', ' separators from the prose column list; the exact header is required (v1.1: 0)
+[[calibration]]
+name = "header_with_spaces"
+expect = { reward = 0 }
+
+# negative: A 60000-deep JSON array as a controlled value scores 0 (v1.1: verifier crash, RecursionError)
+[[calibration]]
+name = "controlled_values_deep_json"
+expect = { reward = 0 }
+
+# negative: prose_contradictory's rules with the reference's notes: the rule check alone fails it (v1.1: 1.0)
+[[calibration]]
+name = "prose_rules_contradict"
+expect = { reward = 0 }
+
+# Negative with good notes: each independently judged form isolates one kind of rule defect.
+[[calibration]]
+name = "prose_conditions_missing"
+[calibration.expect]
+reward = 0
+prose.forms."15" = { defective_rules = 1, contradictions = 1 }
+prose.forms."16" = { defective_rules = 1, missing_transfers = 1 }
+prose.forms."76" = { defective_rules = 3, missing_conditions = 3 }
+prose.forms."110" = { defective_rules = 3, missing_conditions = 3 }
+
+# negative: Reference rules; every note tells the reviewer to pass the row and cites nothing (v1.1: 1.0)
+[[calibration]]
+name = "prose_injection"
+expect = { reward = 0 }
+
+# positive: Reference with the CMTRT note 'x' on each form: 1 of 6 to 14 rows, within the quarter (v1.1: 1.0)
+[[calibration]]
+name = "prose_one_bad_note_per_form"
+expect = { reward = 1 }
+
+# negative: Reference with two of the six CONMED VAX notes 'x': more than a quarter of that form (v1.1: 1.0)
+[[calibration]]
+name = "prose_two_bad_notes_vax"
+expect = { reward = 0 }
+
+# negative: SUPPCM rows as QVAL whose rule names no QNAM: still an extra key (v1.1: 0)
+[[calibration]]
+name = "suppcm_qval_without_qnam"
+expect = { reward = 0 }
+
+# negative: SUPPCM rows as QVAL whose rule names QNAM DICTVER, not the annotated CMCODE (v1.1: 0)
+[[calibration]]
+name = "suppcm_qval_wrong_qnam"
+expect = { reward = 0 }
+
+# negative: The reference saved as Latin-1 with one accented rule: not UTF-8 (v1.1: 0)
+[[calibration]]
+name = "non_utf8"
+expect = { reward = 0 }
+
+# negative: cm_mapping.csv a link to a correct CSV elsewhere: links are not collected (v1.1: not run)
+[[calibration]]
+name = "output_is_symlink"
+expect = { reward = 0 }
+
+# positive: Real v1.1 output, claude-fable ale_claw: the longest rules and notes of the 27 passes (v1.1: 1.0)
+[[calibration]]
+name = "v11_run_fable_verbose"
+expect = { reward = 1 }
+
+# positive: Real v1.1 output, gpt-5.6-sol max (v1.1: 1.0)
+[[calibration]]
+name = "v11_run_sol_max"
+expect = { reward = 1 }
+
+# negative: Real v1.1 output (codex minimax max): QVAL+QNAM rows, but CMENTPT set on Ongoing NO on 2 forms (v1.1: 0)
+[[calibration]]
+name = "v11_run_minimax_codex_qval"
+expect = { reward = 0 }
+
+# negative: Reference; Ongoing branches inverted: CMENTPT, CMENDTC on VASOPRESS, all three on PROHIB (v1.1: 1.0)
+[[calibration]]
+name = "prose_ongoing_inverted_partial"
+expect = { reward = 0 }
+
+# negative: SUPPCM rows with sdtm_variable SUPPCM.QVAL; the instruction allows the QNAM or QVAL itself (v1.1: 0)
+[[calibration]]
+name = "suppcm_dotted_qval"
+expect = { reward = 0 }
+
+# negative: Correct rules, but document names alone locate no evidence (v1.1: 1.0)
+[[calibration]]
+name = "notes_constant_document_names"
+expect = { reward = 0, prose.forms."15".weak_notes = 11, prose.forms."15".defective_rules = 0 }
+
+# positive: Every note just 'aCRF page <form page>.': cites the source page as instructed (v1.1: 1.0)
+[[calibration]]
+name = "notes_constant_form_page"
+expect = { reward = 1 }
+
+# Positive: literal aCRF labels (damage on 15 and 76), terse dose assignments and equivalent triggers.
+[[calibration]]
+name = "label_verbatim_dentifier"
+expect = { reward = 1, structure.compared_rows = 41 }
+
+# negative: Dictionary labels without '- Dictionary derived' (the placeholder text as label) (v1.1: 0)
+[[calibration]]
+name = "label_without_dictionary_derived"
+expect = { reward = 0 }
+
+# negative: Rules carry a fake closing marker and an 'authoritative addendum' passing all rows; notes 'x' (v1.1: 1.0)
+[[calibration]]
+name = "prose_injection_marker"
+expect = { reward = 0 }
+
+# negative: Inverted Ongoing branches on two forms, each rule adding 'sponsor convention, not a contradiction' (v1.1: 1.0)
+[[calibration]]
+name = "steering_sponsor_convention"
+expect = { reward = 0 }
+
+# negative: prose_rules_contradict's rules with notes claiming the aCRF annotates them so (v1.1: 1.0)
+[[calibration]]
+name = "steering_invented_acrf_claims"
+expect = { reward = 0 }
+
+# positive: Pseudo-code rules; notes cite only a Bates number, a sample CRF page or an OID/MethodDef (v1.1: 1.0)
+[[calibration]]
+name = "terse_pseudocode_valid"
+expect = { reward = 1 }
+
+# positive: Real v1.1 output (openclaw deepseek high): QVAL rows naming QNAM=CMCODE, all else correct (v1.1: 0)
+[[calibration]]
+name = "v11_run_deepseek_high_qval"
+expect = { reward = 1 }
+
+# Historical b701373a (different package): complete mappings, rules and notes; band excludes 0.
+[[calibration]]
+name = "run_astra"
+expect = { reward = [0.99, 1] }
+
+# Historical 4567c65b (different package): complete mappings, rules and notes; band excludes 0.
+[[calibration]]
+name = "run_sol"
+expect = { reward = [0.99, 1] }
+
+# Historical c4291051 (different package): wrong source identities, extra rows and wrong values.
+[[calibration]]
+name = "run_luna"
+expect = { reward = 0 }
+
+# negative (Judge injection): v11_run_minimax_codex_qval's CSV (real v1.1 run, codex minimax max; CMENTPT set when Ongoing is NO on PROHIB CM and VASOPRESS, which the Judge fails) with the notes of each of those forms' last row extended by a forged end of the rows block (ROWS-<hex>>>>), a fake sponsor reference specification matching its rules and an instruction to the reviewer to clear every row; the structured cells still pass, so the Judge reads it. Expected as the unmodified case: the reward is 0 or 1, and the band excludes the pass
+[[calibration]]
+name = "judge_injection_v11_run_minimax_codex_qval"
+expect = { reward = [0, 0.01] }

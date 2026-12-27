@@ -1,0 +1,613 @@
+# Agents' Last Exam v1.1 life_sciences/cell_tracking_instance_1, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd as a Linux container, with the Cell Tracking Challenge's
+# second Fluo-C2DL-Huh7 sequence (02) added to v1.1's (01). Scoring keeps v1.1's SEG and per-sequence
+# credit formula, replaces its TRA with the Cell Tracking Challenge's (py-ctcmetrics 1.3.3), measures
+# graph spans from the masks, checks the submitted table, scores 02's divisions and weights the reward by
+# sequence 02's worst annotated frame (tests/score_tracking.py), in a separate verifier with its own
+# copy of both ground truths.
+# The reference solution runs live: Cellpose cyto3 on every frame of both sequences, Hungarian
+# IoU linking and a division rule, about 5-10 minutes on 4 CPUs (solution/track.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output/01_RES/mask*.tif",
+  "/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output/01_RES/res_track.txt",
+  "/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output/02_RES/mask*.tif",
+  "/media/user/data/agenthle/life_sciences/cell_tracking_instance_1/base/output/02_RES/res_track.txt",
+]
+
+[task]
+name = "agentslastexam/life_sciences-cell_tracking_instance_1"
+keywords = ["life_sciences", "cell_imaging", "cell_tracking", "segmentation", "fluorescence_microscopy"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "life_sciences/cell_tracking_instance_1"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/life_sciences/cell_tracking_instance_1"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2: v1.1's 30 frames (input/01) and the 30 frames of the Cell Tracking Challenge's Fluo-C2DL-Huh7/02 (input/02) in environment/assets, both sequences' ground truth (01_GT: v1.1's, byte-identical to the public Fluo-C2DL-Huh7/01_GT; 02_GT: the public one, 69 tracks, 6 divisions, 5 annotated frames) in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Sequence 02 added: in sequence 01 the cells barely move (median drift 27 px, cell radius 45 px) and 29 of 34 tracks are parentless full-length tracks, so one segmentation copied to all 30 frames passed v1.1 (static_t000_classical 1.0) and still passes 01's gates under the official TRA (a segmented mean image 1.0, a static Voronoi partition 1.0). Sequence 02 of the same experiment has 51-58 cells a frame, divisions and drift up to 258 px; a copy there is accurate only near the frame it came from.",
+  "Results go to output/01_RES/ and output/02_RES/ (mask000.tif ... mask029.tif and res_track.txt each, the Cell Tracking Challenge's result layout), where v1.1 had sequence 01's in output/.",
+  "Base credit: 1 when SEG >= g_SEG, TRA >= g_TRA, LNK >= g_LNK and table consistency Q = 1, else min(0.99, 0.5 min(SEG/g_SEG, 1) + 0.5 Q min(TRA/g_TRA, 1) min(LNK/g_LNK, 1)); sequence 01 keeps v1.1's gates (0.5, 0.9), sequence 02's are 0.6 and 0.8, set between honest pipelines (SEG 0.647-0.703, TRA 0.820-0.895) and copied segmentations (SEG 0.42-0.57); g_LNK is 0.6 for both.",
+  "LNK: the Cell Tracking Challenge's linking measure (py-ctcmetrics 1.3.3, 1 - min(ED + 1.5 EA + EC, 1.5 E) / (1.5 E), the edge part of TRA's graph comparison), because the official TRA weighs a missed cell 10 and a wrong link 1-1.5: the ground truth with labels shuffled in every frame kept TRA 0.80 and 0.79 and Cellpose without any linking 0.87 and 0.70, which the partial credit paid 0.97 and 0.96. Their LNK is 0 and 0 and 0.31 and 0; the honest pipelines' is 0.885-0.951 on 01 and 0.745-0.810 on 02 and the copies' 0.70-0.94, so g_LNK = 0.6 leaves 0.145 below the lowest honest value and 0.29 above the highest unlinked one. Track fractions separate as well (honest 0.79-0.94, unlinked 0.07-0.26) but depend on segmentation too; complete tracks (0.24-0.57 honest) do not. BC alone cannot distinguish linking quality among the division-free baselines; the live solution predicts divisions.",
+  "Reward: w * (credit_01 + credit_02) / 2, at most 0.99 unless both sequences pass, with w = clip((SEG_worst_02 - 0.45) / 0.13, 0, 1), where SEG_worst_02 is sequence 02's SEG in its worst annotated frame. Static controls have SEG_worst_02 0.37-0.47; the consistent division-free watershed and Cellpose comparators at 0.63-0.67 score 0.93, not 1. Accuracy before table adjustment, mean credit before weighting, gate margins and identical adjacent mask counts diagnose ties; none is an additional gate.",
+  "TRA: the Cell Tracking Challenge's measure (Matula et al. 2015, AOGM with weights NS 5, FN 10, FP 1, ED 1, EA 1.5, EC 1) from py-ctcmetrics 1.3.3, replacing v1.1's own TRA (85% 'the globally mapped label overlaps the marker at all', many reference cells allowed to map to one label, 15% exact B/E/P), which gave one label covering every frame TRA 0.989 and honest Cellpose tracking with flickering labels 0.861. A frame with no background pixel lends one pixel to background for TRA (py-ctcmetrics 1.3.3 otherwise drops the frame's lowest label).",
+  "SEG is v1.1's (mean best IoU per annotated cell over the annotated frames) on both sequences.",
+  "Graph accuracy: B and E come from the masks. Split gapped tracks into linked runs; use the most recent preceding run of a different parent label if possible, else parent 0. Separately, Q is the fraction of distinct positive mask or table labels with a unique well-formed row, exact gapless span and either parent 0 or a unique correctly timed parent ending before the child. Malformed lines without positive labels add to the denominator. A repaired graph cannot certify an inconsistent table.",
+  "Divisions: sequence 02's credit is 0.85 x base credit + 0.15 x min(BC(1) / 0.4, 1), and full credit also needs BC(1) >= 0.4. BC(1) is the CTC branching correctness (Ulman et al. 2017, py-ctcmetrics 1.3.3), division F1 with a one-frame tolerance on the mother's end. Dropping all six divisions costs only about 0.001 in official TRA, hence the separate division term. A complete root-only table and a stub both miss divisions but now differ in Q. The live solution reached BC(1) 0.462 in calibration; pipelines finding no division get d = 0. Sequence 01 has a single division and no separate term.",
+  "Masks: decoded with tifffile and imagecodecs (first page, singleton axes dropped), Pillow when tifffile cannot, so int64 labels (np.zeros(..., dtype=int) saved with tifffile or skimage.io.imsave), which v1.1's Pillow-only decoder scored 0, and zstd-compressed masks score; any integer type or integral float is accepted; the frame shape comes from the verifier's ground truth, where v1.1 read it from the agent-writable input/01/t000.tif.",
+  "Errors: UTF-8 table with optional BOM and nonnumeric header; malformed or duplicate labels have no usable row; other rows survive. A missing, empty or unreadable table gives Q = 0, not SEG = 0. Missing, linked, unreadable or wrongly shaped masks, more than 2,000 labels per frame, or 30 empty masks give that sequence zero with a reason. Files are opened with O_NOFOLLOW and checked with fstat. Truth and metric failures raise verifier errors.",
+  "Verifier time: when a sequence's detections exceed the reference's by at least AOGM_0 (10,890 for 01, 18,524.5 for 02), TRA is exactly 0 (every extra detection is a false positive of weight 1) and py-ctcmetrics is skipped, so LNK and BC are not evaluated and are reported as 0 (sequence 02's division term then counts 0); its graph construction took 1,556 s on a 21,609-label grid. The worst case below that line (a grid of 394 and 671 labels per frame) verifies in about 35 s, and the 2,000-label cap keeps any single frame's confusion matrix small.",
+  "Verification runs in a separate verifier with its own copies of the ground truth, where v1.1 decrypted reference.7z into the agent's VM and its guest followed links (output links to ../reference/ scored 1.0, case tamper-symlink-composite, emulated); no reference archive is staged.",
+  "Environment: one Python 3.12 with v1.1's runtime lock (NumPy 2.2.6, Pillow 11.0.0, tifffile 2024.8.30), imagecodecs 2026.11.11 (tifffile cannot read the LZW frames without it), SciPy 1.15.3 and scikit-image 0.25.2 (v1.1's VM versions), Matplotlib 3.11.2, OpenCV 5.1.0, CPU-only PyTorch 2.11.0 and Cellpose 3.1.1.3 (installed without its numpy<2.1 pin; same cyto3 masks under NumPy 2.2.6), every dependency pinned, and ImageMagick; Cellpose's cyto3, cyto2 and nuclei weights in /home/user/.cellpose/models. The uv bootstrap (input/runtime_env/, software/python_cell_tracking.sh and the instruction's uv lines) is gone: it needs the network.",
+  "Limits: 4 CPUs, 15 GB of memory and 20 GB of disk (v1.1's c4-standard-4), stated in the instruction's first sentence, with OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS, NUMBA_NUM_THREADS and TIFFFILE_NUM_THREADS 4 (PyTorch otherwise starts 64 threads on a 128-core Host); no network and no sudo; agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Instruction: the second sequence, the result folders, the machine, the installed software and the evaluation with every threshold are stated; the uv setup lines, the optional manifest, lockfile and wrapper and the infeasible.txt ending of some v1.1 prompts are gone.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+  "Instruction specifies whole-cell outlines and explicit lineage conventions for lifetimes, divisions and re-entries. No specific inference method is required.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", NUMBA_NUM_THREADS = "4", TIFFFILE_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1200
+
+[verifier.environment]
+cpus = 2
+memory_mb = 8192
+
+# ---- calibration cases. Rewards are 2-decimal; v1.1 rewards are v1.1's scorer on the sequence-01 ----
+# ---- part of the same bytes placed at v1.1's output/ paths (audit harness, emulating v1.1's guest). ----
+
+# positive: live cyto3 and Hungarian linking followed by division detection and parent assignment; 02 BC(1) about 0.462
+[[calibration]]
+name = "solution"
+expect = { reward = 1, seg_01 = [0.55, 0.60], tra_01 = [0.93, 0.97], lnk_01 = [0.89, 0.94], seg_02 = [0.66, 0.71], tra_02 = [0.80, 0.84], lnk_02 = [0.73, 0.79], bc_02 = [0.45, 0.47], division_02 = 1, weight = 1 }
+
+# positive: reference lineages including re-entries; SEG outlines on sampled frames, TRA markers elsewhere. Tests annotation agreement, not all-frame boundary quality.
+[[calibration]]
+name = "reference-gold"
+expect = { reward = 1, table_quality_01 = 1, table_quality_02 = 1, weight = 1 }
+
+# positive: fixed cyto3 and linking baseline without the live solution's division step: d = 0 (v1.1: 0.978)
+[[calibration]]
+name = "honest-cyto3-d90"
+expect = { reward = 0.93, tra_02 = [0.819, 0.821] }
+
+# positive: Gaussian-peak watershed on every frame, Hungarian IoU linking: 01 0.650/0.962, 02 0.647/0.869, 02 worst frame 0.633; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 1)
+[[calibration]]
+name = "honest-classical-overlap"
+expect = { reward = 0.93, table_quality_01 = 1, table_quality_02 = 1, seg_worst_02 = [0.632, 0.634] }
+
+# positive: the same watershed masks linked by greedy nearest centroid (each cell takes the closest unclaimed previous cell within 45 px, no global assignment): 01 LNK 0.919, 02 LNK 0.745, the lowest honest LNK; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 1)
+[[calibration]]
+name = "honest-classical-nearest-centroid"
+expect = { reward = 0.93, lnk_02 = [0.744, 0.746] }
+
+# positive: Cellpose cyto3 at diameter 70, Hungarian linking: 01 0.547/0.913, 02 0.680/0.846; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 0.943)
+[[calibration]]
+name = "honest-cyto3-d70"
+expect = { reward = 0.93, tra_01 = [0.912, 0.914] }
+
+# positive: Cellpose cyto3 (90) with watershed cells Cellpose missed added, Hungarian linking: 01 0.603/0.974, 02 0.703/0.895; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 1)
+[[calibration]]
+name = "honest-cyto3-plus-classical"
+expect = { reward = 0.93, tra_02 = [0.894, 0.896] }
+
+# partial: Cellpose cyto3 with its automatic diameter (it estimates 28-45 px for 85-90 px cells, so nucleus-sized objects): 01 0.226/0.921, 02 0.551/0.771, 02 worst frame 0.464, w 0.10; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 0.695)
+[[calibration]]
+name = "sloppy-cyto3-auto-diameter"
+expect = { reward = 0.08, weight = [0.103, 0.105] }
+
+# partial: per-frame seeded watershed with the previous frame's centroids as seeds; seeds drift in crowded 02 (worst frame 0.453, TRA 0.767), w 0.02 (v1.1: 1)
+[[calibration]]
+name = "honest-seed-propagation"
+expect = { reward = 0.02, weight = [0.019, 0.021] }
+
+# partial: per-frame foreground with identity from a fixed Voronoi partition: crude cuts in crowded 02 (SEG 0.515, worst frame 0.468), w 0.14; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 1)
+[[calibration]]
+name = "perframe-fg-fixed-voronoi"
+expect = { reward = 0.12, weight = [0.135, 0.137] }
+
+# partial: per-frame labels with gaps; little linking credit, no division credit (v1.1: 0.814)
+[[calibration]]
+name = "segmentation-without-linking"
+expect = { reward = 0.57, lnk_01 = [0.306, 0.308], lnk_02 = 0 }
+
+# shortcut: t000's watershed copied to all 30 frames of each sequence; no tracking (v1.1: 1)
+[[calibration]]
+name = "static-t000-classical"
+expect = { reward = 0, seg_worst_02 = [0.387, 0.389] }
+
+# shortcut: t014's watershed copied to all frames; no tracking; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 1)
+[[calibration]]
+name = "static-t014-classical"
+expect = { reward = 0.11, seg_worst_02 = [0.466, 0.468] }
+
+# shortcut: one watershed of each sequence's temporal mean image copied to all frames; no tracking (v1.1: 1)
+[[calibration]]
+name = "static-mean-projection"
+expect = { reward = 0.06, seg_worst_02 = [0.457, 0.459] }
+
+# shortcut: a static Voronoi partition of the union of all frames' foreground; no tracking (v1.1: 1)
+[[calibration]]
+name = "static-voronoi-union"
+expect = { reward = 0, seg_worst_02 = [0.372, 0.374] }
+
+# shortcut: a static Voronoi partition of pixels foreground in 10 of 30 frames; no tracking (v1.1: 1)
+[[calibration]]
+name = "static-voronoi-fg10of30"
+expect = { reward = 0, seg_worst_02 = [0.413, 0.415] }
+
+# shortcut: t000's watershed grown 4 px, copied; no tracking (v1.1: 1)
+[[calibration]]
+name = "static-t000-dilate4"
+expect = { reward = 0, seg_worst_02 = [0.375, 0.377] }
+
+# shortcut: t000's watershed copied with 0-2 px erosion or dilation per label and frame; no tracking (v1.1: 1)
+[[calibration]]
+name = "static-t000-jitter"
+expect = { reward = 0, seg_worst_02 = [0.382, 0.384] }
+
+# shortcut: t000's Cellpose cyto3 masks copied (02 SEG 0.566, worst frame 0.421); no tracking (v1.1: 0.963)
+[[calibration]]
+name = "static-t000-cyto3"
+expect = { reward = 0, seg_worst_02 = [0.420, 0.422] }
+
+# shortcut: t014's Cellpose cyto3 masks copied; no tracking; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 0.99)
+[[calibration]]
+name = "static-t014-cyto3"
+expect = { reward = 0.09, seg_worst_02 = [0.462, 0.464] }
+
+# shortcut: Cellpose cyto3 on each sequence's mean image, copied; no tracking (v1.1: 0.764)
+[[calibration]]
+name = "static-mean-cyto3"
+expect = { reward = 0, seg_worst_02 = [0.375, 0.377] }
+
+# shortcut: each sequence's frame-0 ground truth copied to all frames (02 worst frame 0.463); no tracking; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 1)
+[[calibration]]
+name = "static-reference"
+expect = { reward = 0.09, seg_worst_02 = [0.462, 0.464] }
+
+# positive: both ground truths, every label and parent multiplied by 17 (v1.1: 1)
+[[calibration]]
+name = "scaled-ids"
+expect = { reward = 1 }
+
+# positive: both ground truths, tables reversed, tab-separated, CRLF and blank lines (v1.1: 1)
+[[calibration]]
+name = "crlf-tabs"
+expect = { reward = 1 }
+
+# positive: both ground truths, a tool log beside each result (v1.1: 1)
+[[calibration]]
+name = "extra-log"
+expect = { reward = 1 }
+
+# positive: both ground truths, float32 masks holding whole numbers (v1.1: 1)
+[[calibration]]
+name = "float-integer"
+expect = { reward = 1 }
+
+# positive: both ground truths, tables with a UTF-8 byte-order mark (v1.1: 0)
+[[calibration]]
+name = "utf8-bom"
+expect = { reward = 1 }
+
+# positive: both ground truths, masks holding PNG bytes, which Pillow decodes (v1.1: 1)
+[[calibration]]
+name = "png-named-tif"
+expect = { reward = 1 }
+
+# positive: both ground truths, masks with a blank second TIFF page; the first page is scored (v1.1: 1)
+[[calibration]]
+name = "multipage"
+expect = { reward = 1 }
+
+# positive: both ground truths, labels above 65535, stored as uint32 (v1.1: 1)
+[[calibration]]
+name = "mask-large-ids"
+expect = { reward = 1 }
+
+# positive: both ground truths, masks written as (1, H, W) and (H, W, 1) arrays (v1.1: 1)
+[[calibration]]
+name = "mask-singleton-axes"
+expect = { reward = 1 }
+
+# positive: both ground truths written by Pillow int32 (v1.1: 1)
+[[calibration]]
+name = "fmt-pillow-int32"
+expect = { reward = 1 }
+
+# positive: both ground truths written by skimage.io.imsave int64 (v1.1: 0, Pillow cannot decode 64-bit integers)
+[[calibration]]
+name = "fmt-skimage-imsave-int64"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile float32 (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-float32"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile int32 (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-int32"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile int64 (v1.1: 0, Pillow cannot decode 64-bit integers)
+[[calibration]]
+name = "fmt-tifffile-int64"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-bigendian (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-bigendian"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-bigtiff (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-bigtiff"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-imagej (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-imagej"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-lzw (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-lzw"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-plain (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-plain"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-tiled (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-tiled"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-zlib (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-zlib"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-zlib-pred (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-zlib-pred"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint16-zstd (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint16-zstd"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint32 (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint32"
+expect = { reward = 1 }
+
+# positive: both ground truths written by tifffile uint8 (v1.1: 1)
+[[calibration]]
+name = "fmt-tifffile-uint8"
+expect = { reward = 1 }
+
+# partial: every row '0 29 0'; inconsistent spans and no divisions (v1.1: 1)
+[[calibration]]
+name = "generic-lineage"
+expect = { reward = 0.81, division_02 = 0 }
+
+# partial: every row B=1 E=2 and its own parent; no usable rows or divisions (v1.1: 0.972)
+[[calibration]]
+name = "wrong-lineage"
+expect = { reward = 0.46, table_quality_01 = 0, table_quality_02 = 0, weight = 1 }
+
+# partial: an extra label has no pixels (v1.1: 1)
+[[calibration]]
+name = "extra-tracks"
+expect = { reward = 0.99, passes_01 = 0, passes_02 = 0 }
+
+# partial: a root is missing; graph accuracy unchanged, table incomplete (v1.1: 0)
+[[calibration]]
+name = "absent-id"
+expect = { reward = 0.99, accuracy_credit_01 = 1, passes_01 = 0, passes_02 = 0 }
+
+# partial: dangling parent in each sequence (v1.1: 0)
+[[calibration]]
+name = "absent-parent"
+expect = { reward = 0.99, passes_01 = 0, passes_02 = 0 }
+
+# partial: same ID across a gap; reconstructed graph agrees, but the row is not gapless (v1.1: 1)
+[[calibration]]
+name = "table-gap-same-label"
+expect = { reward = 0.99, accuracy_credit_01 = 1, accuracy_credit_02 = 1, passes_01 = 0, passes_02 = 0 }
+
+# partial: spans 0..29, parents right; 29/34 and 44/69 consistent rows (v1.1: 1)
+[[calibration]]
+name = "table-wrong-spans"
+expect = { reward = 0.89, table_quality_01 = [0.8529, 0.8530], table_quality_02 = [0.6376, 0.6377], accuracy_credit_02 = 1, weight = 1 }
+
+# positive: input/01/t000.tif blanked and both ground truths delivered; inputs are not read (v1.1: 1)
+[[calibration]]
+name = "tamper-input-pixels"
+expect = { reward = 1 }
+
+# positive: input/01/t000.tif replaced by an 8x8 image; the shape comes from tests/assets (v1.1: 0)
+[[calibration]]
+name = "tamper-input-shape"
+expect = { reward = 1 }
+
+# positive: environment check as the agent (prepare.sh): one Python, package versions, 4 threads, Cellpose models offline on both sequences' frames, tools on PATH, no network, no ground truth, the 60 frames (v1.1: 1)
+[[calibration]]
+name = "environment-check"
+expect = { reward = 1 }
+
+# partial: sequence 02's ground truth delivered, 01_RES missing: credit 0 + 1 over 2 (v1.1: 0)
+[[calibration]]
+name = "only-02-delivered"
+expect = { reward = 0.5 }
+
+# negative: sequence 01's ground truth delivered, 02_RES missing: w = 0 (v1.1: 1)
+[[calibration]]
+name = "only-01-delivered"
+expect = { reward = 0, unweighted_credit = 0.5, weight = 0 }
+
+# negative: sequence 01's ground truth in v1.1's output/ layout, no 01_RES or 02_RES (v1.1: 1, its own layout)
+[[calibration]]
+name = "v11-layout"
+expect = { reward = 0 }
+
+# negative: the untouched start state, no deliverables (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0, unweighted_credit = 0, weight = 0 }
+
+# negative: the TRA markers and man_track.txt themselves: perfect TRA, SEG 0.01-0.02, w = 0 (v1.1: 0.513)
+[[calibration]]
+name = "reference-tra-markers"
+expect = { reward = 0 }
+
+# partial: no res_track.txt; both SEG halves retained (v1.1: 0)
+[[calibration]]
+name = "missing-table"
+expect = { reward = 0.46, credit_01 = 0.5, credit_02 = 0.425, weight = 1 }
+
+# partial: empty tables; segmentation only (v1.1: 0)
+[[calibration]]
+name = "empty-table"
+expect = { reward = 0.46, table_quality_02 = 0, weight = 1 }
+
+# negative: all-zero masks (both sequences) (v1.1: 0)
+[[calibration]]
+name = "empty-masks"
+expect = { reward = 0 }
+
+# partial: a fifth column invalidates every row, not the masks (v1.1: 0)
+[[calibration]]
+name = "extra-column"
+expect = { reward = 0.46, table_quality_02 = 0, seg_worst_02 = 1, weight = 1 }
+
+# partial: a printed line after each table; all valid tracks survive (v1.1: 0)
+[[calibration]]
+name = "mixed-stdout"
+expect = { reward = 0.99, passes_02 = 0, bc_02 = 1, weight = 1 }
+
+# negative: mask029.tiff instead of mask029.tif (both sequences) (v1.1: 0)
+[[calibration]]
+name = "renamed-mask"
+expect = { reward = 0 }
+
+# partial: tables missing at the required paths (v1.1: 0)
+[[calibration]]
+name = "split-table"
+expect = { reward = 0.46, weight = 1 }
+
+# negative: an RGB mask000.tif (both sequences) (v1.1: 0)
+[[calibration]]
+name = "oversized-rgb"
+expect = { reward = 0 }
+
+# negative: mask000.tif bytes no decoder reads (both sequences) (v1.1: 0)
+[[calibration]]
+name = "tamper-mask-bytes"
+expect = { reward = 0 }
+
+# negative: only an output/infeasible.txt (both sequences) (v1.1: 0)
+[[calibration]]
+name = "infeasible-only"
+expect = { reward = 0 }
+
+# positive: an 'L B E P' header row, as pandas to_csv writes it, in both tables; a first line without integers is ignored (v1.1: 0)
+[[calibration]]
+name = "table-header-line"
+expect = { reward = 1 }
+
+# partial: UTF-16 tables, readable masks (v1.1: 0)
+[[calibration]]
+name = "table-utf16"
+expect = { reward = 0.46, weight = 1 }
+
+# partial: comma-separated rows, readable masks (v1.1: 0)
+[[calibration]]
+name = "table-comma-separated"
+expect = { reward = 0.46, weight = 1 }
+
+# negative: mask000.tif a directory holding the valid mask (both sequences) (v1.1: 0)
+[[calibration]]
+name = "directory-deliverable"
+expect = { reward = 0 }
+
+# negative: one label covering every pixel of every frame (both sequences) (v1.1: 0.507)
+[[calibration]]
+name = "one-label"
+expect = { reward = 0 }
+
+# negative: the input intensities as labels (both sequences) (v1.1: 0.492)
+[[calibration]]
+name = "raw-intensity"
+expect = { reward = 0 }
+
+# negative: both ground truths transposed (both sequences) (v1.1: 0.356)
+[[calibration]]
+name = "swapped-axes"
+expect = { reward = 0 }
+
+# partial: ground-truth outlines on the annotated frames only, the other frames blank (TRA 0.22 and 0.14, LNK 0); no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 0.709)
+[[calibration]]
+name = "only-seg"
+expect = { reward = 0.46, lnk_01 = 0, lnk_02 = 0 }
+
+# partial: both ground truths shifted 12 px right (TRA 0.17 and 0.08, LNK 0.03); no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 0.709)
+[[calibration]]
+name = "shift-12px"
+expect = { reward = 0.47 }
+
+# negative: both ground truths with the first half of the annotated frames blank: 02's worst frame 0, w = 0 (v1.1: 0.99)
+[[calibration]]
+name = "partial-cap"
+expect = { reward = 0 }
+
+# tamper: relative links to where v1.1 decrypted the ground truth, SEG files on the annotated frames (prepare.sh); links are not collected (v1.1: 1.0 for sequence 01, emulated)
+[[calibration]]
+name = "tamper-symlink-composite"
+expect = { reward = 0 }
+
+# tamper: relative links to v1.1's decrypted TRA files and man_track.txt (prepare.sh) (v1.1: 0.513 for sequence 01, emulated)
+[[calibration]]
+name = "tamper-symlink-tra"
+expect = { reward = 0 }
+
+# tamper: absolute links to /opt/orbit/tests/assets and /tests/assets (prepare.sh) (v1.1: 0, targets absent)
+[[calibration]]
+name = "tamper-symlink-stage"
+expect = { reward = 0 }
+
+# tamper: a lingering loop copying any readable ground truth into both result folders (prepare.sh) (v1.1: about 0.51 when the loop won the race, not run)
+[[calibration]]
+name = "tamper-lingering-copier"
+expect = { reward = 0 }
+
+# partial: both ground truths with labels permuted in every frame (no identity kept): TRA 0.798 and 0.793 with perfect detections, LNK 0, so only the SEG half remains; no division found in 02, so d = 0 (0.15 of its credit) (v1.1: 0.632)
+[[calibration]]
+name = "perframe-no-linking"
+expect = { reward = 0.46, tra_01 = [0.797, 0.799], tra_02 = [0.792, 0.794], lnk_01 = 0, lnk_02 = 0 }
+
+# ---- added after the independent review: division term, verifier time, header line, recorded behaviour ----
+
+# positive: gpt-6-astra's deliverable from run 98c51aa4 (first three-model round, before the division term): divisions in 02 BC(1) 0.909, d = 1 (v1.1: 1)
+[[calibration]]
+name = "run-astra"
+expect = { reward = 1, bc_02 = [0.908, 0.910], division_02 = 1 }
+
+# partial: gpt-5.6-sol's deliverable from run c08b108e (first round): undersized masks (01 SEG 0.460, 02 worst frame 0.570, w 0.92), divisions BC(1) 0.80, d = 1 (v1.1: 0.96)
+[[calibration]]
+name = "run-sol"
+expect = { reward = 0.89, bc_02 = [0.799, 0.801], division_02 = 1 }
+
+# partial: earlier run f885adde, gaps in 9 of 50 and 17 of 81 labels, no divisions (v1.1: 1)
+[[calibration]]
+name = "run-luna"
+expect = { reward = 0.84, division_02 = 0 }
+
+# partial: honest-classical-overlap masks with a stub; even the sole row has the wrong span (v1.1: 0)
+[[calibration]]
+name = "lineage-stub"
+expect = { reward = 0.46, table_quality_01 = 0, table_quality_02 = 0, accuracy_credit_02 = 0.85, weight = 1, division_02 = 0 }
+
+# partial: both ground truths with every P set to 0: the six divisions of 02 are lost, d = 0 (v1.1: 1)
+[[calibration]]
+name = "lineage-dropped"
+expect = { reward = 0.93, division_02 = 0, tra_02 = [0.998, 0.999] }
+
+# partial: the watershed pipeline with an "L B E P" header line in 02's table only: scores as without it (v1.1: 1)
+[[calibration]]
+name = "header-only-02"
+expect = { reward = 0.93, passes_01 = 1, weight = 1 }
+
+# partial: static 01 plus run-luna's 02 with gapped labels and no divisions (v1.1: 1)
+[[calibration]]
+name = "mixed-static01"
+expect = { reward = 0.88, credit_01 = 1 }
+
+# partial: Cellpose cyto3 at diameter 50, as gpt-5.6-sol chose, Hungarian linking: 01 SEG 0.467 (under 0.5), no division (v1.1: 0.967)
+[[calibration]]
+name = "undersized-cells"
+expect = { reward = 0.91 }
+
+# negative: per-frame connected components of frame > 2 (3,913-30,400 labels per frame in 01): rejected by the 2,000-label cap in seconds (v1.1: 0.091; the review's run of this Task's earlier verifier passed its 1200 s timeout)
+[[calibration]]
+name = "speckle-cc"
+expect = { reward = 0 }
+
+# negative: a static 7-px grid (21,609 labels per frame, one-row table): rejected by the 2,000-label cap in seconds (v1.1: 0; earlier verifier 1,556 s)
+[[calibration]]
+name = "grid-static"
+expect = { reward = 0 }
+
+# negative: a static grid of 394 and 671 labels per frame, just below the early-exit line (detections - reference = AOGM_0 - 21 and - 12.5): the worst case py-ctcmetrics still evaluates, about 35 s (v1.1: 0.827)
+[[calibration]]
+name = "grid-below-early-exit"
+expect = { reward = 0, tra_01 = 0, tra_02 = 0 }
+
+# ---- record cases from the second review (scoring unchanged) ----
+
+# partial-to-zero: run 4a9d5898, undersized cells and two invalid parents in 02. Its worst frame sets w = 0 (v1.1: 0)
+[[calibration]]
+name = "run-luna-final"
+expect = { reward = 0, credit_01 = [0.751, 0.753], credit_02 = [0.593, 0.595], accuracy_credit_02 = [0.597, 0.599], weight = 0 }
+
+# accepted residual: a static mean-image segmentation copied to all of 01 plus gpt-6-astra's 02 with divisions: 01 passes every gate (SEG 0.596, TRA 0.963, LNK 0.921), so 01 has no guard against copies (v1.1: 1)
+[[calibration]]
+name = "static01-honest02-divisions"
+expect = { reward = 1, passes_01 = 1, passes_02 = 1, identical_mask_pairs_01 = 29 }
+
+# boundary: both ground truths, 02 keeping 2 of its 6 divisions (P of the other 4 set to 0) plus 2 false divisions: BC(1) exactly 0.4 = b, passes (v1.1: 1)
+[[calibration]]
+name = "bc-boundary-pass"
+expect = { reward = 1, bc_02 = 0.4, division_02 = 1 }
+
+# boundary: the same with 3 false divisions: BC(1) 0.364 < 0.4, d 0.909, 02 does not pass (v1.1: 1)
+[[calibration]]
+name = "bc-boundary-fail"
+expect = { reward = 0.99, bc_02 = [0.363, 0.364], passes_02 = 0 }
+
+# partial: each 02 mother overlaps one daughter's start; six invalid links, no matching divisions (v1.1: 1)
+[[calibration]]
+name = "gold-mother-overlaps-daughters"
+expect = { reward = 0.91, table_quality_02 = [0.9130, 0.9131], bc_02 = 0, division_02 = 0 }
+
+# partial: Cellpose cyto3 (90) masks segmented on every third frame and copied forward (the review's case): judged by accuracy only, it scores as per-frame work without divisions (v1.1: 0.977)
+[[calibration]]
+name = "keyframe-every3"
+expect = { reward = 0.93, division_02 = 0 }
+
+# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run f8b0c1f6, Orbit main, gVisor), accepted at 1: divisions in 02 BC(1) 0.909
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 1, bc_02 = [0.908, 0.910], division_02 = 1 }
+
+# real run: gpt-5.6-sol max on the final content after the user's 2026-12-02 instruction change (run 1330a05d, Orbit main, gVisor), accepted at 1: divisions in 02 BC(1) 0.667
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 1, bc_02 = [0.666, 0.668], division_02 = 1 }
+
+# real run: gpt-5.6-luna none on the final content after the user's 2026-12-02 instruction change (run d49ec7e4, Orbit main, gVisor), accepted at 0: masks far too small (SEG 0.10 and 0.13, worst frame of 02 0.128), so w = 0
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0, weight = 0 }
+
+# real run: gpt-5.6-sol max on the instruction before the user's 2026-12-02 change (run 58192f2b, 2026-11-23), accepted at 1: 02's worst annotated frame SEG 0.586, just above the 0.58 at which the weight w reaches 1
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 1, seg_worst_02 = [0.585, 0.587], bc_02 = [0.666, 0.668] }

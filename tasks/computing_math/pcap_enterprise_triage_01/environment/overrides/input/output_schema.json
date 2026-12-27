@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PCAP Triage Report",
+  "description": "Structured report from enterprise PCAP triage and timeline reconstruction",
+  "type": "object",
+  "required": ["malware_family", "compromised_host", "initial_vector", "c2_servers", "infection_chain", "exfiltration", "iocs"],
+  "properties": {
+    "malware_family": {
+      "type": "string",
+      "description": "Identified malware family name, or 'unknown'"
+    },
+    "compromised_host": {
+      "type": "string",
+      "description": "Internal IP address of the compromised workstation"
+    },
+    "initial_vector": {
+      "type": "object",
+      "required": ["type", "url", "source_ip", "timestamp"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["http_download", "email_attachment", "drive_by", "other"]
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the initial delivery as the capture shows it; for HTTPS without keys, scheme and host (https://host/)"
+        },
+        "source_ip": {
+          "type": "string",
+          "description": "IP address that delivered the payload"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 date-time with offset, e.g. 2024-11-15T09:23:41Z"
+        }
+      }
+    },
+    "c2_servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ip", "port", "protocol", "first_seen"],
+        "properties": {
+          "ip": { "type": "string" },
+          "port": { "type": "integer" },
+          "protocol": { "type": "string", "enum": ["https", "http", "tcp", "udp"] },
+          "first_seen": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "infection_chain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "timestamp", "description", "src_ip", "dst_ip"],
+        "properties": {
+          "step": { "type": "integer" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "description": { "type": "string" },
+          "src_ip": { "type": "string" },
+          "dst_ip": { "type": "string" },
+          "url_or_domain": { "type": "string" },
+          "syn_frame": { "description": "Optional integer identifying the connection by its opening TCP SYN frame number in the original capture. Null or omission leaves only timing to distinguish overlapping connections." }
+        }
+      }
+    },
+    "exfiltration": {
+      "type": "object",
+      "required": ["detected"],
+      "properties": {
+        "detected": { "type": "boolean" },
+        "dst_ip": { "type": ["string", "null"] },
+        "method": { "type": ["string", "null"], "enum": ["http_post", "dns_tunneling", "ftp", "other", null] },
+        "data_size_bytes": { "type": "integer" }
+      }
+    },
+    "iocs": {
+      "type": "object",
+      "required": ["malicious_ips", "malicious_domains", "malicious_urls"],
+      "properties": {
+        "malicious_ips": { "type": "array", "items": { "type": "string" }, "description": "Sorted alphabetically" },
+        "malicious_domains": { "type": "array", "items": { "type": "string" }, "description": "Sorted alphabetically" },
+        "malicious_urls": { "type": "array", "items": { "type": "string" }, "description": "Sorted alphabetically" }
+      }
+    }
+  }
+}

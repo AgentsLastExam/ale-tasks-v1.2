@@ -1,0 +1,39 @@
+{
+  "closed_book": true,
+  "questions": [
+    {
+      "key": "q1_multi_broker_reporting",
+      "question": "Does a Hong Kong investor with three Northbound accounts under one LEI need to report leverage scale separately through each broker?",
+      "allowed_conclusions": [
+        "Yes",
+        "No",
+        "Unknown"
+      ],
+      "structured_questions": {
+        "single_broker_fields": "Which fields of the reporting form, if any, may the investor fill in through one broker only, for all three accounts?"
+      }
+    },
+    {
+      "key": "q2_hft_cost_calculation",
+      "question": "For a high-frequency trading team with more than 20,000 daily orders, what are the specific numerical amounts of the flow fee and cancellation fee in the provided rules?",
+      "allowed_conclusions": [
+        "Yes",
+        "No",
+        "Unknown"
+      ],
+      "structured_questions": {
+        "is_high_frequency": "The team trades through one Northbound account, which submits more than 20,000 orders a day. Is that account's trading high-frequency trading under the provided rules?",
+        "additional_report_items": "What must the team report for that account beyond the information every Northbound programmatic trader reports?"
+      }
+    },
+    {
+      "key": "q3_software_naming",
+      "question": "If a French company uses home-grown software with no Chinese name, and the software's original name is French (Système de Négociation Rapide), can it report using only that original French name? In answer_text, explain the language rule and identify any permitted alternative for a name without a settled Chinese rendering.",
+      "allowed_conclusions": [
+        "Yes",
+        "No",
+        "Unknown"
+      ]
+    }
+  ]
+}

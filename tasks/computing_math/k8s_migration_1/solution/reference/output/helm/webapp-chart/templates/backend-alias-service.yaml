@@ -1,0 +1,16 @@
+# The supplied nginx.conf proxies /api/ to http://backend:5000: give the backend that name too.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    app: webapp
+    tier: backend
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5000
+      targetPort: 5000
+  selector:
+    app: webapp
+    tier: backend

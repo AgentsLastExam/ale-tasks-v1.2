@@ -1,0 +1,13 @@
+case_id	reader_id	x	y	width	height	impression
+case_116	reader_b	212	494	108	56	Atelectasis present
+case_152	reader_b	667	743	292	100	Atelectasis present
+case_229	reader_b	671	635	77	262	Atelectasis present
+case_431	reader_b	268	547	246	64	Atelectasis present
+case_502	reader_b	322	658	147	70	Atelectasis present
+case_617	reader_b	269	574	92	188	Atelectasis present
+case_688	reader_b	611	379	121	156	Atelectasis present
+case_776	reader_b	79	555	129	58	Atelectasis present
+case_850	reader_b	218	543	55	100	Atelectasis present
+case_934	reader_b	494	341	199	157	Atelectasis present
+case_944	reader_b	273	546	169	153	Atelectasis present
+case_955	reader_b	736	474	132	102	Atelectasis present

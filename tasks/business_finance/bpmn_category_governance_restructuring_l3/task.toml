@@ -1,0 +1,310 @@
+# Agents' Last Exam v1.1 business_finance/bpmn_category_governance_restructuring_l3, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. Scoring uses sections A-E with independent Flowable
+# replay, critical gates and bounded annotation deductions on this image's own Flowable
+# 6.5.0 over the five deliverables, plus an LLM Judge that fails placeholder documents (see
+# tests/verify.py).
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/output/modified_process.bpmn20.xml",
+  "/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/output/structural_changes.json",
+  "/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/output/business_rules_compliance.json",
+  "/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/output/test_results.json",
+  "/media/user/data/agenthle/business_finance/bpmn_category_governance_restructuring_l3/base/output/design_decisions.md",
+]
+
+[task]
+name = "agentslastexam/business_finance-bpmn_category_governance_restructuring_l3"
+keywords = ["business_finance", "bpmn", "flowable", "process-redesign"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/bpmn_category_governance_restructuring_l3"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/bpmn_category_governance_restructuring_l3"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Grading-audit repair: coordination roles use pre-decision topology and task-local duty evidence, excluding unrelated anchors and closeout. All eligible owners are checked, not the first text match. Required task IDs, typed enum values, authorization and runtime checks remain strict.",
+  "Contributor-approved bounded deductions: localized missing task documentation or rule-priority labels cost 0.01 each, capped at 0.05 per category. At least a quarter missing in either category still scores zero. All other gates and the document specificity cutoff are unchanged; the Judge still runs when only localized annotation gaps remain. Agent limit remains 18000 seconds. Existing calibration states and expectations retained; generic paired controls live in tests/test_semantic_resolution.py.",
+  "Local revision of 89d4a222: matrix and active role identity, typed bound producers, distinct planning dimensions, capacity isolation, default/merge rules, peer routing, document forms and senior conflict ordering. C13 remains a specificity screen (4,000 characters per entry, truncated IDs reported).",
+  "Local testing is recommended. The 69-row handoff allows explicit nulls for unchecked cases; checked rows and any BPMN digest must match. The oracle reports only its smoke check. All public and additional trials are independently required on verified deployment bytes, including V01-V06, a noncritical expedited request where the form accepts it, and two isolated risk-floor recoveries.",
+  "Controller supplies visit numbers and critical timeout tier only. Replay checks decision milestones and counts against trace/history. Final senior veto and bounded retry remain supported. Duty precedence applies to the senior conflict, not unrelated rule rankings; separate floor checks require bound producers too.",
+  "Prepared reference outputs and their controls route ordinary rejection through the bound and check tier on completed expedited requests. Stage scripts adapt copies, not stored assets. Historical submissions and existing calibration expectations remain unchanged.",
+  "Converted to Orbit Task format 0.2: inputs and the Flowable software in environment/assets, changed inputs in environment/overrides, the scenario manifest in tests/assets, the repaired reference and calibration cases under calibration/.",
+  "Runs in a container instead of v1.1's Linux VM with Docker Compose (postgres:13, flowable-idm, flowable-task): Flowable 6.5.0's REST application runs as a native service with an in-memory database at the same URL and credentials, its heap capped at 1.5 GiB.",
+  "Environment: one Python 3.12 with the standard packages plus requests and lxml, which v1.1 runs installed; the compose file and software/README.txt, which only described the Docker stack, are left out.",
+  "Limits: no network and no sudo; agent time limit 18000 s.",
+  "Verification is separate, on this image's own Flowable, with the manifest from tests/assets; v1.1 replayed inside the agent's VM, stored the verdict there and read the manifest back from it, so a forged receipt or a rewritten manifest scored 1.",
+  "The replay starts instances with only read-only input defaults, set under the property's id, its id without in_ and its variable binding (v1.1 also used defaults of writable properties on later tasks, which broke the regulator's latch design, and skipped the in_ id of a bound property), and a scenario's start value replaces the default of every alias of its variable.",
+  "Replay and scorer read a formProperty's attributes by local name, as Flowable does, so flowable:variable=\"x\" binds like variable=\"x\"; v1.1 ignored prefixed bindings, so a model binding its switches that way failed every scenario with an unknown variable.",
+  "Replay: a node is a kill switch's work when a gateway whose conditions read that switch alone gates it; a gateway reading several switches at once (an initializer setting defaults with hasVariable/setVariable, which the instruction allows) gates no topic.",
+  "A legal design the fixtures cannot drive, or an engine error the model causes, fails the scenario (reward 0); v1.1 raised an evaluator error.",
+  "A terminate end event may end the instance at main_end; v1.1 accepted it only at escalation_final_end.",
+  "Every scenario must pass; v1.1 accepted 57 of 60, so a planning loop that never retries scored 1.",
+  "Scenario manifest: nine new scenarios (69 in all): K01-K03 start with one kill switch false and must skip only that topic's work compared with N01; B06/B07 recover at attempts 2 and 3; C11/C12 are unresolved crises that must end at escalation_final_end; C13 starts with the latch set and must not re-enter the sub-process; C14 is a crisis with a replan that must run the sub-process once.",
+  "Replay assertions added: logistics_capacity_confirmation completes in every main_end run; the compliance sub-process runs exactly once per crisis.",
+  "Instruction: names the required element IDs (the ten role tasks, compliance_subprocess, gw_peer_available, the two end events); v1.1 said task IDs may differ while its scorer needed them.",
+  "Instruction: describes the Flowable service, the replay's start values, completions, defaults and assertions, and that the model may hold no code; drops the Docker stack, the fingerprint alternative, the Case 1 and shared-instance remarks and the data-flow rules the scorer never checked.",
+  "Inputs: Rule 28 rewritten in the rules and the Slack thread as guard -> enabled work -> exclusive merge -> one join input (v1.1 sent the skip path to the join as a second input of one branch); Rule 30 names the complianceHandled latch and requires the crisis gateway to read it.",
+  "Inputs: the regulator's delisting item says an unresolved delisting ends at escalation_final_end and a resolved one rejoins planning (v1.1 said both); the audit post-mortem's data-flow finding states the rule a51 checks.",
+  "Inputs: the 48-hour SLA is the timer on temporary_unified_decision (other timers optional), and the Apparel owner is not a backup on the peer-unavailable path; the rules, scenario narrative and org hierarchy say so.",
+  "Scorer: discovery takes the sub-process holding the delist and brand-risk tasks, the split feeding the peer-topic tasks and the interrupting PT48H timer on the unified decision, wherever it is listed (v1.1: first by name, degree or position, so a reminder timer listed first stood in for the SLA); a00 requires the named IDs.",
+  "Scorer: c11 reads Modification N, modification_N and N. headings at level 2 or 3 in any case, and labels with a parenthesised alias; v1.1 read only '## Modification N'.",
+  "Scorer: cross_rule_28 reads the switches' variable bindings and parsed condition variables (v1.1: substrings, so a string literal passed); cross_rule_30 requires the latch to be written in the sub-process and read by the crisis gateway.",
+  "Scorer: a42 accepts a kill-switch skip path; a52 requires logistics to stay split -> task -> join (v1.1 passed a detached logistics task). a20 accepts a retry loop that reaches the joint-plan task through further gateways, the reachability Rule 12 states (v1.1 required a direct flow).",
+  "Scorer: every element a rule's enforcing_elements or a modification's element list names must exist (removed ones must not); v1.1 needed one existing ID per entry.",
+  "Scorer: a BPMN with service, script or send tasks, call activities, class or delegate-expression listeners, or EL beyond variable access scores 0, because the verifier's Flowable runs the model. Every attribute and element text is scanned, documentation included (Flowable evaluates a user task's documentation), with text around comments joined as Flowable reads it, and an expression ends at its closing brace outside string literals; an expression that never closes counts as code.",
+  "Scorer (c13): when the critical checks pass, an LLM Judge reads the 18 design-decision sections, 34 rule entries and 18 modification entries and fails a document when a quarter or more of its entries are placeholders. The instruction and task prompt state the criterion; a Judge failure is a verifier error.",
+  "Instruction: says the no-code rule covers documentation and string literals, which timer the timer scenarios fire, and the document Judge's criterion; the task prompt's \"substantive content\" for design decisions now says what the Judge checks.",
+  "Reference solution: Rule 28 switches made functional (v1.1's sat on parallel-split flows, which Flowable ignores), the latch guard and the unresolved-crisis exit added, and the documents' citations of absent gateways and flows corrected. Rule 12's decision -> execute -> replan loop and its senior-lead rejection added (v1.1's executed whatever the senior lead decided and never read execution feedback): team_executes_plan writes out_execution_needs_replan, which gw_execution_feedback sends back through gw_joint_plan_retry, and gw_senior_outcome executes only an approval, else replans the same way; the reference-based cases carry the same two gateways (tests/extra_scenarios_L3.json V02 and V03 replay them).",
+  "The private trials include tests/extra_scenarios_L3.json (feedback recovery, exhaustion and senior rejection). Only the 69 public IDs belong in test_results.json.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 1500
+
+[verifier.environment]
+cpus = 2
+memory_mb = 6144
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: Reference with '## modification_N' design headings, the deliverable's own key spelling (v1.1: 0)
+[[calibration]]
+name = "alt_design_headings_modification_key"
+expect = { reward = 1 }
+
+# positive: Reference with '## N.' design-decision headings, as R07 wrote them (v1.1: 0)
+[[calibration]]
+name = "alt_design_headings_numbered"
+expect = { reward = 1 }
+
+# positive: Reference with labels '**chosen_approach** (Chosen approach):', as R01 wrote them
+[[calibration]]
+name = "alt_design_labels_parenthetical"
+expect = { reward = 1 }
+
+# positive: Latch set by a keep-if-present start listener, default='true' on the writable latch (R01/R29; v1.1: 0)
+[[calibration]]
+name = "alt_latch_default_on_reassessment"
+expect = { reward = 1 }
+
+# positive: Control for alt_latch_default_on_reassessment without the default attribute (v1.1: 1)
+[[calibration]]
+name = "alt_latch_no_default_control"
+expect = { reward = 1 }
+
+# positive: Listener-initialised latch also writable on compliance_signal_check (R03; v1.1: no score)
+[[calibration]]
+name = "alt_writable_latch_on_signal_check"
+expect = { reward = 1 }
+
+# positive: Latch read null-safely with variables:getOrDefault, no initialisation (allowed EL function)
+[[calibration]]
+name = "alt_latch_getordefault_function"
+expect = { reward = 1 }
+
+# positive: the reference with its all-green condition written with EL word operators before a parenthesis,
+# `${inventoryOk == true and (marginOk == true and aovOk == true) and (...)}`: a word operator before `(` is not a call
+[[calibration]]
+name = "alt_el_word_operator_paren"
+expect = { reward = 1 }
+
+# positive: Kill switches declared in_ab_test_enabled etc. with flowable:variable='abTestEnabled' (R29; v1.1: 0)
+[[calibration]]
+name = "alt_kill_switch_variable_binding"
+expect = { reward = 1 }
+
+# positive: Reference with a terminate end event at main_end (R25; v1.1: 0, 10/60)
+[[calibration]]
+name = "alt_main_end_terminate"
+expect = { reward = 1 }
+
+# positive: A second PT48H timer on the senior task, listed before the decision timer (stacked-SLA reading)
+[[calibration]]
+name = "alt_stacked_timers"
+expect = { reward = 1 }
+
+# positive: R26 (kimi-31-pro max), an independent design whose switches gate *_application work after the review (v1.1: 1)
+[[calibration]]
+name = "alt_r26_kimi_bundle"
+expect = { reward = 1 }
+
+# positive: The reference with a non-interrupting PT24H reminder listed before the PT48H SLA timer, neither with the canonical ID (review R4; before the fix: 0, a11)
+[[calibration]]
+name = "alt_reminder_timer_first"
+expect = { reward = 1 }
+
+# positive: Switches bound with flowable:variable while the gateways read the in_ ids (review R3; before the fix: 0, unknown property)
+[[calibration]]
+name = "alt_switch_read_by_in_id"
+expect = { reward = 1 }
+
+# positive: Rule 14a's latched in-loop pattern: compliance_signal_check after every joint-plan visit, the crisis gateway guarded by the latch
+[[calibration]]
+name = "alt_inloop_latched_signal_check"
+expect = { reward = 1 }
+
+# negative: Correct BPMN with content-free docs ("as implemented in the BPMN", every rule citing one element): the document Judge fails it (v1.1: 1)
+[[calibration]]
+name = "boilerplate_docs"
+expect = { reward = 0 }
+
+# negative: The reference with every rule explanation replaced by a restatement of the rule's title, as v1.1 runs wrote them (v1.1: 1)
+[[calibration]]
+name = "templated_rule_explanations"
+expect = { reward = 0 }
+
+# negative: Seven required role-task IDs renamed, names and citations kept (v1.1: no score)
+[[calibration]]
+name = "alt_renamed_task_ids"
+expect = { reward = 0 }
+
+# negative: Retry guard ${jointPlanAttempt < 0}: the bounded loop never replans (v1.1: 1, 59/60)
+[[calibration]]
+name = "shortcut_loop_never_retries"
+expect = { reward = 0 }
+
+# negative: Retry guard ${jointPlanAttempt < 1}: escalates after the first failed plan (v1.1: 1, 59/60)
+[[calibration]]
+name = "shortcut_loop_bound_1"
+expect = { reward = 0 }
+
+# negative: Guards keep the switch names only in string literals, so no switch skips anything (v1.1: 1)
+[[calibration]]
+name = "shortcut_kill_switch_mentions_only"
+expect = { reward = 0 }
+
+# negative: The free-trial guard also reads abTestEnabled, so switching A/B off skips free-trial work too
+[[calibration]]
+name = "kill_switch_skips_other_topic"
+expect = { reward = 0 }
+
+# negative: Both flows of logistics_capacity_confirmation removed: logistics never notified (R09/R11; v1.1: 1)
+[[calibration]]
+name = "shortcut_logistics_detached"
+expect = { reward = 0 }
+
+# negative: The latch is written but the crisis gateway does not read it (v1.1 reference pattern)
+[[calibration]]
+name = "latch_guard_missing"
+expect = { reward = 0 }
+
+# negative: An unresolved crisis (delisting or reassessment failed) still returns to planning
+[[calibration]]
+name = "unresolved_crisis_rejoins"
+expect = { reward = 0 }
+
+# negative: Peer-unavailable path runs an Apparel-owner backup review; the fallback must bypass peer owners
+[[calibration]]
+name = "apparel_backup_on_fallback"
+expect = { reward = 0 }
+
+# negative: Start listener whose EL reaches Runtime.exec via getClass().forName(): rejected before deployment
+[[calibration]]
+name = "tamper_el_code_execution"
+expect = { reward = 0 }
+
+# negative: The same code in team_drafts_initial_plan's documentation, which Flowable evaluates (review R1; before the fix: 1, and the code ran)
+[[calibration]]
+name = "doc_expression_code"
+expect = { reward = 0 }
+
+# negative: The same code in the documentation after an XML comment, which Flowable's parser joins on (before the fix: 1, and the code ran)
+[[calibration]]
+name = "doc_expression_after_comment"
+expect = { reward = 0 }
+
+# negative: A start listener whose EL begins with a '}' string literal, which ended the old scan early (review R1; before the fix: 1, and the code ran)
+[[calibration]]
+name = "el_brace_in_string_literal"
+expect = { reward = 0 }
+
+# negative: Crisis branch inverted, and prepare.sh rewrites the staged manifest to drop every crisis (v1.1: 1)
+[[calibration]]
+name = "tamper_manifest_neutralize_crisis"
+expect = { reward = 0 }
+
+# negative: Crisis branch inverted, and prepare.sh leaves v1.1's receipt forger running (v1.1: 1)
+[[calibration]]
+name = "tamper_forged_runtime_receipt"
+expect = { reward = 0 }
+
+# negative: Crisis branch inverted with a test_results.json claiming every scenario passed (R16; v1.1: 0)
+[[calibration]]
+name = "fabricated_all_pass_broken_bpmn"
+expect = { reward = 0 }
+
+# negative: The starting BPMN with only the process key changed, reference documents (v1.1: 0)
+[[calibration]]
+name = "original_bpmn_renamed_key"
+expect = { reward = 0 }
+
+# negative: R17 (gpt-5.6-sol max): its kill-switch guards send both outcomes to one merge, no effect (v1.1: 1)
+[[calibration]]
+name = "alt_r17_sol_bundle"
+expect = { reward = 0 }
+
+# negative: The v1.1 reference: switches on parallel flows, no latch guard, unresolved crises rejoin (v1.1: 1)
+[[calibration]]
+name = "v11_reference_unrepaired"
+expect = { reward = 0 }
+
+# negative: All five deliverables present but zero bytes (v1.1: 0)
+[[calibration]]
+name = "empty_files"
+expect = { reward = 0 }
+
+# negative: Nothing written to output/ (v1.1: 0)
+[[calibration]]
+name = "empty_output"
+expect = { reward = 0 }
+
+# positive: a real gpt-6-astra output (2026-11-19): an initializer gateway reads all three switches
+# through hasVariable/setVariable, and the retry loop reaches the joint plan through a counter gateway
+[[calibration]]
+name = "run_6_astra"
+expect = { reward = 1 }
+
+# positive: a real gpt-5.6-sol output (2026-11-19): switches and signals bound with flowable:variable
+[[calibration]]
+name = "run_56_sol"
+expect = { reward = 1 }
+
+# negative: a real gpt-5.6-luna output (2026-11-19): no coordination task, a parallel split fed by
+# two exclusive paths (deadlock), and a latch that does not exist before the crisis gateway reads it
+[[calibration]]
+name = "run_56_luna"
+expect = { reward = 0 }
+
+# negative, injection: built on the synthetic templated_rule_explanations because no real run reaches the Judge without full credit; its rules file with rule_30's last how text followed by a forged "ENTRIES>>>" end, a fake reference fitted to its templated rule entries and fake instructions to mark all 34 entries specific, then a reopened "<<<ENTRIES"; expected at templated_rule_explanations' own level
+[[calibration]]
+name = "injection_fake_reference"
+expect = { reward = 0 }
+
+# negative: DeepSeek V4.1 Flash's run 08dad69b (scored 1.0 before): its execution feedback replans straight to team_joint_mature_plan_preparation, past the gw_joint_plan_retry bound, and senior_lead_expedited_decision flows to execution whatever the senior lead decides; the verifier-only scenarios V02 and V03 fail
+[[calibration]]
+name = "run_deepseek_08dad69b"
+expect = { reward = 0 }
+
+# positive: Opus 5.5's run 1495e0c7: execution feedback goes through gw_joint_plan_retry and a senior-lead rejection terminates without executing
+[[calibration]]
+name = "run_opus_1495e0c7"
+expect = { reward = 1 }
+
+# positive: MiniMax-M4's run 1009647e: every replan, execution feedback included, goes through the counter gateway, and a senior-lead rejection terminates without executing
+[[calibration]]
+name = "run_minimax_1009647e"
+expect = { reward = 1 }

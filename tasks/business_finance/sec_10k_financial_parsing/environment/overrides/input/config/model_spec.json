@@ -1,0 +1,12 @@
+{
+  "execution_profile": "cpu_text_extraction",
+  "recommended_entrypoint": "software/python_with_task_deps.sh",
+  "python_packages": [
+    "pdfplumber==0.11.7",
+    "pypdf==5.4.0",
+    "pydantic==2.11.3"
+  ],
+  "notes": [
+    "The staged filing manifest marks the visible PDFs as machine-readable (is_scanned=false)."
+  ]
+}

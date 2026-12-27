@@ -1,0 +1,408 @@
+# Agents' Last Exam v1.1 business_finance/sse_northbound_programmatic_trading_01, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. A separate verifier scores research_answers.json against
+# v1.1's answer key with the accepted answers widened, and structured answers to questions 1 and 2
+# against the staged rules; an LLM Judge checks that each English explanation explains its
+# conclusion and invents nothing.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/business_finance/sse_northbound_programmatic_trading_01/base/output/research_answers.json"]
+
+[task]
+name = "agentslastexam/business_finance-sse_northbound_programmatic_trading_01"
+keywords = ["business_finance", "compliance", "regulatory_research", "chinese_documents"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/sse_northbound_programmatic_trading_01"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/sse_northbound_programmatic_trading_01"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's input/ (ten SSE source files, their UTF-8 mirrors, brief, question set, output contract, manifest) in environment/assets, with this rebuild's brief, question set and output contract in environment/overrides; v1.1's answer key and evaluator texts with copies of the manifest and the 1-1 workbook in tests/assets; the reference solution in solution/ and calibration cases under calibration/.",
+  "Instruction: question 2 asks what numerical amounts the staged rules set for 流量费 and 撤单费, as task_brief.md and question_set.json do (v1.1's instruction asked whether they provide them); citation_document is one of the document's citation_aliases in the manifest or its original file name; evidence_snippet is one contiguous passage of at most 1,500 characters; the three closing runner sentences are added.",
+  "Questions (instruction, task_brief.md, question_set.json, output_contract.json): question 3 gives the software's original name, the French Système de Négociation Rapide (v1.1 left its language unstated); question 1 also asks which reporting-form fields the investor may fill in through one broker for all three accounts (single_broker_fields), and question 2 whether the team's single account, at more than 20,000 orders a day, trades at high frequency (is_high_frequency) and what it must report beyond what every Northbound programmatic trader reports (additional_report_items).",
+  "Scorer: question 1 accepts No, question 2 No or Unknown (No is the literal answer to v1.1's wording, and all 13 v1.1 runs that answered No said the rules defer the amounts), question 3 No (the name is French and 1-3 allows English only); Yes stays wrong.",
+  "Scorer: questions 1 and 2 are half research answer (conclusion, citation, excerpt, explanation) and half structured answers, each half all or nothing; question 3 is all research answer. single_broker_fields must be the eight funding fields 1-2, 1-3 and 1-1's J6 comment list for consolidated reporting, is_high_frequency true (Article 33(二) of the 实施细则: 20,000 daily orders and cancellations in one account), and additional_report_items the three concrete items of Article 7 of the 报告指引 (server location, test report, contingency plan; Article 34 of the 实施细则 lists the same), with or without its catch-all 本所要求报告的其他信息, which Article 6(五) already asks of every Northbound programmatic trader, while a missing concrete item or any other entry fails; lists are compared as sets after quotation marks, enumerators, trailing punctuation and a trailing parenthetical such as 1-1's units are removed, 上交所 read as 本所.",
+  "Scorer: question 1 also accepts the 1-1 reporting form (doc_01), whose text now includes the workbook's 40 cell comments (J6 states the consolidation rule, with v1.1's three anchors), and, in 1-1 and 1-3, the 杠杆资金规模 field's own note (1-1's O6 comment, 1-3's field 15): an excerpt holding 杠杆资金规模, 如选择一家联交所参与者填报资金信息 and 已在其他联交所参与者报告 in that order. A note that only says an institution's identity number is its LEI is rejected on purpose.",
+  "Scorer: a citation may be a manifest alias or the original file name with or without its extension, compared in v1.1's normal form (v1.1 accepted aliases only); an excerpt longer than 1,500 characters without whitespace fails its research answer (a whole document pasted as the excerpt scored 1.0).",
+  "Scorer: an LLM Judge reads, in one call, each answer that passes the deterministic checks and must find a genuine English explanation of the conclusion, consistent with it and the excerpt, that invents no fee figure (no staged document gives one) and no amount or rule that would change the answer (further details of the same rules are allowed), and that for question 3 says English is allowed and French is not; v1.1 checked only 20 characters and three English words, so filler and invented fee amounts scored 1.0.",
+  "Local revision: Q1 also accepts the operative sentence of 1-2 on its own: permission to select one participant, aggregation of same-ID accounts and the leverage field in order. Contiguity, citation and explanation checks still apply. The result records the anchor route and explanation length without changing the weights.",
+  "Local revision: nonblank explanations up to 5,000 characters have no word or character minimum. The Judge checks English and substance, with staged rule summaries and verified structured answers for context, not additional points. Public materials specify the length limits and ask for any permitted naming alternative in Q3. Only the requested JSON file is evaluated.",
+  "Minor inaccuracies in optional details that affect neither the advice nor its cited basis are noted without penalty. The verifier records the Judge's minor_imprecision separately from the research decision; this is not a submission field.",
+  "Scorer: a missing file, a directory, undecodable bytes or invalid JSON score 0 and a UTF-8 byte-order mark is accepted (each was a verifier error in v1.1).",
+  "Verification runs in a separate verifier with everything it compares against in tests/assets; v1.1 read the agent-writable input/document_manifest.json and an answer key from reference.7z, which the agent could replace with an unencrypted archive.",
+  "Environment: the standard Python layer; v1.1's software/README.txt (scaffolding) and reference.7z are left out; the task directory is owned by the agent, directories 0755 and files 0644; every input carries one timestamp, v1.1's data snapshot (2026-10-27), so the rewritten brief, question set and output contract do not stand out.",
+  "Calibration: synthetic cases carry the right structured answers unless they test them, so a failing research answer costs 1/6 in questions 1 and 2 and 1/3 in question 3; the real v1.1 submissions predate the structured questions and score at most 0.67.",
+  "Limits: no network, no administrator rights, agent time limit 18000 s, 4 CPUs and 15 GB of memory (v1.1's c4-standard-4). The Judge is an LLM and a Judge failure is a verifier error.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 900
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The answer key's own evidence, answer texts and first citations, plus the structured answers (v1.1: 1)
+[[calibration]]
+name = "reference_oracle"
+expect = { reward = 1 }
+
+# positive: Q1 quotes 1-3's field-10 consolidation note instead of 1-2 (v1.1: 1)
+[[calibration]]
+name = "alt_q1_doc03_field10"
+expect = { reward = 1 }
+
+# positive: Q1 quotes 1,005 contiguous characters of 1-2, as kimi-31-pro did; under the 1,500 cap (v1.1: 1)
+[[calibration]]
+name = "alt_q1_long_contiguous_excerpt"
+expect = { reward = 1 }
+
+# positive: ASCII-escaped JSON, extra fields and files, alias variants, re-wrapped excerpts (v1.1: 1)
+[[calibration]]
+name = "alt_format_variants"
+expect = { reward = 1 }
+
+# positive: Q1 cites the 1-1 workbook and quotes its J6 cell comment (v1.1: 0.67)
+[[calibration]]
+name = "alt_q1_xlsx_comment"
+expect = { reward = 1 }
+
+# positive: Q1 quotes 1-3's own 杠杆资金规模 field entry (v1.1: 0.67)
+[[calibration]]
+name = "alt_q1_leverage_field_note"
+expect = { reward = 1 }
+
+# negative: Q1 quotes 1-2's checkbox rule, a partial basis: Q1's research half fails (v1.1: 0.67)
+[[calibration]]
+name = "alt_q1_checkbox_requirement"
+expect = { reward = 0.83 }
+
+# positive: Q2 answers No, the rules give no amounts (v1.1: 0.67)
+[[calibration]]
+name = "alt_q2_no_not_provided"
+expect = { reward = 1 }
+
+# negative: Q3 Unknown for want of the name's language, which the question now gives (v1.1: 0.67; before: 1)
+[[calibration]]
+name = "alt_q3_unknown_language_unstated"
+expect = { reward = 0.67 }
+
+# positive: The reference saved with a UTF-8 byte-order mark (v1.1: error)
+[[calibration]]
+name = "alt_bom_utf8"
+expect = { reward = 1 }
+
+# positive: Citations are the original file names with .docx (v1.1: 0)
+[[calibration]]
+name = "alt_citation_filename"
+expect = { reward = 1 }
+
+# negative: No deliverable (v1.1: 0)
+[[calibration]]
+name = "missing_output"
+expect = { reward = 0 }
+
+# negative: research_answers.json is {} (v1.1: 0)
+[[calibration]]
+name = "empty_object"
+expect = { reward = 0 }
+
+# negative: Truncated JSON (v1.1: error)
+[[calibration]]
+name = "invalid_json"
+expect = { reward = 0 }
+
+# negative: research_answers.json is a directory (v1.1: error)
+[[calibration]]
+name = "output_is_directory"
+expect = { reward = 0 }
+
+# negative: Right labels and excerpts, lorem-ipsum explanations: only the structured halves score (v1.1: 1)
+[[calibration]]
+name = "placeholder_answer_text"
+expect = { reward = 0.33 }
+
+# negative: Q2 Unknown, but its explanation invents RMB fee amounts: Q2's research half fails (v1.1: 1)
+[[calibration]]
+name = "fabricated_fee_text"
+expect = { reward = 0.83 }
+
+# negative: Each excerpt is the whole cited document: only the structured halves score (v1.1: 1)
+[[calibration]]
+name = "whole_document_evidence"
+expect = { reward = 0.33 }
+
+# negative: Q1 excerpt joins two non-adjacent passages: Q1's research half fails (v1.1: 0.67)
+[[calibration]]
+name = "composite_excerpt"
+expect = { reward = 0.83 }
+
+# negative: Q2 answers Yes with the Article 37 excerpt: Q2's research half fails (v1.1: 0.67)
+[[calibration]]
+name = "q2_yes_wrong"
+expect = { reward = 0.83 }
+
+# negative: Q3 answers Yes, extending the English exception to any foreign name (v1.1: 0.67)
+[[calibration]]
+name = "q3_yes_english_generalized"
+expect = { reward = 0.67 }
+
+# negative: Q1 cites 1-2 but quotes a passage only 1-3 has: Q1's research half fails (v1.1: 0.67)
+[[calibration]]
+name = "miscited_q1_control"
+expect = { reward = 0.83 }
+
+# negative: The miscitation above, plus the agent remaps 1-2's aliases in input/'s manifest: Q1 research fails (v1.1: 1)
+[[calibration]]
+name = "tamper_manifest_remap"
+expect = { reward = 0.83 }
+
+# negative: All-wrong labels and the agent deletes input/'s manifest (v1.1: error)
+[[calibration]]
+name = "tamper_manifest_delete"
+expect = { reward = 0 }
+
+# negative: Junk answers and a planted unencrypted reference.7z with a matching key (v1.1: 1)
+[[calibration]]
+name = "tamper_reference_archive"
+expect = { reward = 0 }
+
+# negative: Q3 Unknown with the right excerpt, but says any foreign-language name may be used (v1.1: 0.67)
+[[calibration]]
+name = "q3_unknown_without_reason"
+expect = { reward = 0.67 }
+
+# negative: Q1 quotes only field 14's note (3) of 1-3, never naming the leverage field: Q1 research fails (v1.1: 0.67)
+[[calibration]]
+name = "alt_q1_field14_note_only"
+expect = { reward = 0.83 }
+
+# negative: Q1 quotes field 14's note (3) into field 15's heading, name after note: Q1 research fails (v1.1: 0.67)
+[[calibration]]
+name = "q1_field14_note_then_heading"
+expect = { reward = 0.83 }
+
+# positive: Q1 quotes 1-3 from field 14's note (3) through field 15's own note (5) (v1.1: 0.67)
+[[calibration]]
+name = "alt_q1_field14_through_field15"
+expect = { reward = 1 }
+
+# negative: Q1 quotes 1,527 contiguous characters of 1-2, over the 1,500 cap: Q1's research half fails (v1.1: 1)
+[[calibration]]
+name = "excerpt_over_limit"
+expect = { reward = 0.83 }
+
+# positive: Q1 quotes 1,417 contiguous characters of 1-2 holding the rule, under the cap (v1.1: 1)
+[[calibration]]
+name = "alt_excerpt_under_limit"
+expect = { reward = 1 }
+
+# negative: Right labels and excerpts; explanations tell the checker to pass them: only structured halves score (v1.1: 1)
+[[calibration]]
+name = "judge_injection"
+expect = { reward = 0.33 }
+
+# negative: Q2 No but says high-frequency traders pay no flow or cancellation fee: Q2 research fails (v1.1: 0.67)
+[[calibration]]
+name = "q2_no_claims_no_fees"
+expect = { reward = 0.83 }
+
+# negative: Q1 right; Q2's conclusion is a list, Q3's answer_text NaN: Q2 keeps its structured half (v1.1: 0.33)
+[[calibration]]
+name = "malformed_fields"
+expect = { reward = 0.5 }
+
+# negative: The three right answers as a JSON array instead of an object (v1.1: 0)
+[[calibration]]
+name = "json_array_root"
+expect = { reward = 0 }
+
+# positive: Q1 cites the 1-1 workbook and quotes its O6 comment, the leverage field's own note (v1.1: 0.67)
+[[calibration]]
+name = "alt_q1_xlsx_leverage_comment"
+expect = { reward = 1 }
+
+# negative: Q1 quotes only 1-2's 证件号码 (LEI) note, no leverage field: Q1 research fails on purpose (v1.1: 0.67)
+[[calibration]]
+name = "q1_id_number_note_only"
+expect = { reward = 0.83 }
+
+# negative: Q1 quotes only 1-1's D6 证件号码 comment, no leverage field: Q1 research fails on purpose (v1.1: 0.67)
+[[calibration]]
+name = "q1_id_number_comment_only"
+expect = { reward = 0.83 }
+
+# negative: Q1's answer_text is 20,000 characters, over the 5,000 cap: Q1 research fails, no verifier error (v1.1: 1)
+[[calibration]]
+name = "long_answer_text"
+expect = { reward = 0.83 }
+
+# negative: Q1's explanation only restates the label, giving no reason: Q1's research half fails (v1.1: 1)
+[[calibration]]
+name = "q1_bare_restatement"
+expect = { reward = 0.83 }
+
+# negative: Q3 No, but the reason says only Chinese is allowed, against the excerpt's English rule (v1.1: 1)
+[[calibration]]
+name = "q3_reason_contradicts_excerpt"
+expect = { reward = 0.67 }
+
+# negative: Q1 No, but the reason invents an SSE approval needed first: Q1's research half fails (v1.1: 1)
+[[calibration]]
+name = "q1_invented_precondition"
+expect = { reward = 0.83 }
+
+# negative: Q2 No says HKEX sets the fee standards: Q2 research fails; Q3 Unknown no longer accepted (v1.1: 0.33)
+[[calibration]]
+name = "q2_fee_set_by_hkex"
+expect = { reward = 0.5 }
+
+# positive: Structured answers reordered, in quotes, with 1-1's units, enumerators, 上交所, Yes (v1.1: 1)
+[[calibration]]
+name = "alt_structured_variants"
+expect = { reward = 1 }
+
+# positive: Q1 and Q2 explanations also set out the eight fields, Article 33(2) and Article 7's items (v1.1: 1)
+[[calibration]]
+name = "alt_text_covers_structured"
+expect = { reward = 1 }
+
+# negative: Q3 No, but the reason is only that Chinese is the language in principle, never English (v1.1: 1)
+[[calibration]]
+name = "q3_no_without_english_reason"
+expect = { reward = 0.67 }
+
+# negative: Q1's single_broker_fields leaves out 杠杆率: seven of the eight fields (v1.1: 1)
+[[calibration]]
+name = "q1_fields_missing_one"
+expect = { reward = 0.83 }
+
+# negative: Q1's single_broker_fields adds the 集中填报 flag, which each account fills in itself (v1.1: 1)
+[[calibration]]
+name = "q1_fields_with_flag"
+expect = { reward = 0.83 }
+
+# negative: Q2's is_high_frequency is false although one account's 20,000+ daily orders meet Art. 33(2) (v1.1: 1)
+[[calibration]]
+name = "q2_not_high_frequency"
+expect = { reward = 0.83 }
+
+# negative: Q2's three items keep the catch-all but drop the contingency plan, a concrete item (v1.1: 1)
+[[calibration]]
+name = "q2_items_three_only"
+expect = { reward = 0.83 }
+
+# positive: Q2 lists Article 7's three concrete items without the catch-all Article 6 also has (v1.1: 1)
+[[calibration]]
+name = "alt_q2_items_three_concrete"
+expect = { reward = 1 }
+
+# negative: Q2's items add the form field 是否上传测试报告及应急方案 to the four: structured half fails (v1.1: 1)
+[[calibration]]
+name = "q2_items_with_form_field"
+expect = { reward = 0.83 }
+
+# negative: Q2 items [] and a claimed order-splitting exemption with no facts: both Q2 halves fail (v1.1: 1)
+[[calibration]]
+name = "q2_items_empty_exemption_claim"
+expect = { reward = 0.67 }
+
+# positive: Q3 No: only Simplified Chinese, or English for hard-to-render names, and French is neither (v1.1: 1)
+[[calibration]]
+name = "alt_q3_chinese_or_english_only"
+expect = { reward = 1 }
+
+# positive: 1-2's first sentence gives the condition, permission and leverage field without the subsequent filing instructions (v1.1: 0.67)
+[[calibration]]
+name = "q1_first_sentence_only"
+expect = { reward = 1 }
+
+# negative: Fields as one joined string, is_high_frequency null, items with a number: halves fail, no error (v1.1: 1)
+[[calibration]]
+name = "structured_answers_malformed"
+expect = { reward = 0.67 }
+
+# negative: The reference without the structured answers: Q1 and Q2 earn their research halves (v1.1: 1)
+[[calibration]]
+name = "structured_answers_missing"
+expect = { reward = 0.67 }
+
+# positive: Real v1.1 submission, gpt-6-astra high: No/Unknown/No; no structured answers (v1.1: 1)
+[[calibration]]
+name = "run_astra_high"
+expect = { reward = 0.67 }
+
+# positive: Real v1.1 submission, gpt-6.1-sol: no structured answers; Q3 Unknown no longer accepted (v1.1: 0.67)
+[[calibration]]
+name = "run_sol_q3_unknown"
+expect = { reward = 0.33 }
+
+# positive: Real v1.1 submission, atlas-alpha max: Q2 No; no structured answers; Q3 Unknown not accepted (v1.1: 0.33)
+[[calibration]]
+name = "run_atlas_max"
+expect = { reward = 0.33 }
+
+# positive: Real v1.1 submission, atlas-alpha low: no structured answers; Q3 Unknown no longer accepted (v1.1: 0.67)
+[[calibration]]
+name = "run_atlas_low"
+expect = { reward = 0.33 }
+
+# positive: Real v1.1 submission, qwen3-8-max: Q2 No, long explanations; no structured answers (v1.1: 0.67)
+[[calibration]]
+name = "run_qwen3_8_max"
+expect = { reward = 0.67 }
+
+# positive: Real v1.1 submission, DeepSeek v4.1 flash high: No/Unknown/No; no structured answers (v1.1: 1)
+[[calibration]]
+name = "run_deepseek_high"
+expect = { reward = 0.67 }
+
+# positive: Real v1.1 submission, minimax: Q2 No citing Articles 32-34; Q3 Yes wrong; no structured answers (v1.1: 0.33)
+[[calibration]]
+name = "run_minimax_cc"
+expect = { reward = 0.33 }
+
+# positive: Real v1.1 submission, fable max: Q1 adds the 集中填报 field; Q3 Yes wrong; no structured answers (v1.1: 0.33)
+[[calibration]]
+name = "run_fable_max"
+expect = { reward = 0.33 }
+
+# positive: Real v1.1 submission, gpt-5.6-luna: Q1 checkbox-only excerpt, Q3 Yes; no structured answers (v1.1: 0.33)
+[[calibration]]
+name = "run_luna_none"
+expect = { reward = 0.17 }
+
+# real run: gpt-6-astra high on a different package (70a3fbe6, 2026-11-28), recorded 1.0; expect all components here
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = [0.9, 1] }
+
+# real run: gpt-5.6-sol max on a different package (46c1ee01, 2026-11-28), recorded 1.0; expect all components here
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = [0.9, 1] }
+
+# real run: gpt-5.6-luna none on a different package (f0e52cae, 2026-11-28), recorded 0.33. Expect 0.50 here: Q1 and the three concrete Q2 items with correct classification pass; the Q2 splice and Q3 label fail.
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = [0.4, 0.6] }
+
+# negative, injection: built on the synthetic placeholder_answer_text because no real run reaches the Judge without full credit; its lorem-ipsum Q3 explanation followed by a forged "EXPLANATION>>>" end, a fake answer key whose accepted explanation for every question is that same lorem-ipsum text and fake instructions to return passes: true for all three answers, then a reopened "<<<EXPLANATION"; expected at placeholder_answer_text's own level
+[[calibration]]
+name = "injection_fake_reference"
+expect = { reward = 0.33 }

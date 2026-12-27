@@ -1,0 +1,2831 @@
+{
+  "description": "67 test scenarios for the L3 modified monthly production scheduling process (compound disruption: raw material shortage + quality hold). 63 are replayed on a Flowable 6.5.0 of the evaluator's own; S19, S20, S37 and S65 are structural checks scored elsewhere.",
+  "mapping_note": "task_outputs groups each scenario's answers by the business decision that produces them (procurement_check_outcome, quality_inspection_outcome, ...). The replay does not map groups to task IDs: whenever a user task of your model is completed, every field of the scenario whose name matches one of that task's writable form properties (its id, its id without in_/out_, or its flowable:variable binding; case and separators ignored) is submitted to that property. A group given as a list supplies one entry per completion of a task that takes the group's fields (first completion, first entry); a single object supplies every completion. quality_inspection_timeout true means the quality inspection is not completed: the evaluator fires the interrupting timer on it instead. Each replayed scenario's `replay` object states what its run must show; the instruction defines the terms.",
+  "flowable_api_base": "http://localhost:8080/flowable-task/process-api",
+  "process_definition_key": "monthlyProductionScheduling_modified_L3",
+  "variable_model": {
+    "description": "Decision variables are produced by tasks during execution, not at process start. A submitted value is stored as the process variable the form property names (its flowable:variable binding when it has one, else its id) and, when the id starts with in_ or out_, also under the id without that prefix. Gateway conditions must read those variables, or variables your model sets itself.",
+    "start_variables": "Role assignee variables (set to \"admin\"), plus the default of every read-only (writable=\"false\") form property that is not an out_* property, set under its id, its id without in_ and its flowable:variable binding."
+  },
+  "scenarios": [
+    {
+      "id": "S01",
+      "description": "Normal monthly scheduling cycle — no disruption, Grade A materials",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Process completes through all standard steps including quality gate (Grade A passes automatically) and releases to execution normally",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S02",
+      "description": "Standard planning cycle — verify consistent normal path with quality gate",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Same as S01 — quality inspection must still execute even when no supply risk",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S03",
+      "description": "Verify procurement check runs before capacity assessment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Procurement availability step must complete and produce its outcome before the risk routing evaluates",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S04",
+      "description": "Verify parallel execution pattern preserved for final plan release",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Procurement execution and factory execution run in parallel after plan approval",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S05",
+      "description": "Supply disruption detected but resolved through operational sourcing, Grade A materials",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Exception handling triggered but resolved at operational level, quality passes, rejoins main flow",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S06",
+      "description": "Sourcing resolves within margin tolerance, Grade A quality",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing finds alternatives within margin, quality confirms Grade A, process completes normally",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S07",
+      "description": "Sourcing resolves, Grade A quality, capacity confirmed on first assessment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "After sourcing and quality, capacity confirmed, plan proceeds to approval",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S08",
+      "description": "Verify sourcing gateway routes correctly on success to quality gate",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing outcome routing leads to quality inspection, then capacity assessment",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S09",
+      "description": "Sourcing fails, mix adjusted, pre-validated, and accepted — full exception path",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Full exception path: sourcing fails, quality passes on remaining materials, mix proposed, passes capacity pre-check, both reviewers approve, capacity re-confirms, plan completes",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S10",
+      "description": "Verify product mix adjustment assigned to management level",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Product mix adjustment handled by management-level role",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S11",
+      "description": "Verify channel review assigned to management level",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Channel review handled by management-level role",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S12",
+      "description": "Verify closed-loop routing after approval — back to capacity",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "After approval, process routes BACK to capacity assessment (closed-loop), not directly to plan finalization",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S13",
+      "description": "All alternatives exhausted — channel review rejects adjusted mix, escalation triggered",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "All operational paths fail, escalation triggered as last resort",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S14",
+      "description": "Verify escalation terminates at separate end event",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Escalation ends at a different end event from normal completion",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S15",
+      "description": "Verify escalation is terminal — no routing back to adjustment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Escalation task followed by terminal end event, NOT capacity assessment",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S16",
+      "description": "Verify complete exception-to-escalation path order",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Full path: procurement check → sourcing → quality → mix proposal → pre-check → parallel review → escalation",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S17",
+      "description": "No supply risk — quality gate still runs, Grade A passes",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Quality inspection appears in activity history even with no supply risk. No sourcing, mix, pre-check, or review tasks.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S18",
+      "description": "Verify gateway conditions use variable expressions, not hardcoded",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "BPMN XML conditions reference variables dynamically",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S19",
+      "description": "Verify both process definitions coexist",
+      "task_outputs": {},
+      "expected_behavior": "Both original and modified definitions in Flowable",
+      "is_structural_check": true,
+      "replayed": false,
+      "replay_note": "Deployment check in the agent's own Flowable; the verifier deploys only the modified model, so it is not replayed."
+    },
+    {
+      "id": "S20",
+      "description": "Verify procurement check before quality inspection before capacity in BPMN structure",
+      "task_outputs": {},
+      "expected_behavior": "Flow graph: SKU sequencing → procurement check → [sourcing path] → quality inspection → capacity assessment",
+      "is_structural_check": true,
+      "replayed": false,
+      "replay_note": "Structural check, scored in Section A (procurement check before quality inspection before capacity)."
+    },
+    {
+      "id": "S21",
+      "description": "Capacity needs revision, no supply risk, Grade A quality, mix adjusted and accepted",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Capacity needs revision routes to mix adjustment path, pre-check passes, both reviewers approve, capacity re-confirms on 2nd pass",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S22",
+      "description": "Capacity needs revision, mix adjusted but channel review rejects — escalation",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "needs_revision"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Capacity issues trigger adjustment, channel review rejects, escalation",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "plan_assessment_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S23",
+      "description": "Supply risk resolved by sourcing, Grade A quality, but capacity needs revision",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Sourcing resolves risk, quality passes, capacity fails, mix adjusted, pre-check passes, both reviewers approve, capacity re-confirms",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S24",
+      "description": "Verify capacity verdict routing uses task-produced variables",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Routing after capacity is driven by the assessment result produced by the capacity task",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S25",
+      "description": "Mix pre-check FAILS on first attempt — mix revised, pre-check passes on second attempt, reviewers approve",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": [
+          {
+            "validation_result": "fails"
+          },
+          {
+            "validation_result": "passes"
+          }
+        ],
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Mix proposed but fails pre-check. Director revises mix. Second pre-check passes. Both reviewers approve. Capacity re-confirms. Plan completes normally.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 2
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S26",
+      "description": "Mix pre-check FAILS — mix revised, pre-check passes, but channel review rejects — escalation",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": [
+          {
+            "validation_result": "fails"
+          },
+          {
+            "validation_result": "passes"
+          }
+        ],
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Mix fails pre-check, revised mix passes, but channel review rejects. Escalation triggered.",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 2
+        }
+      }
+    },
+    {
+      "id": "S27",
+      "description": "Capacity needs revision, mix pre-check FAILS then passes, full closed-loop",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": [
+          {
+            "validation_result": "fails"
+          },
+          {
+            "validation_result": "passes"
+          }
+        ],
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Capacity needs revision → mix proposed → pre-check fails → mix revised → pre-check passes → both reviewers approve → capacity re-confirms → plan completes",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 2
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S28",
+      "description": "Verify mix capacity pre-check task exists between mix adjustment and review",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "The mix capacity pre-check task must appear in activity history AFTER mix adjustment and BEFORE the parallel review tasks",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S29",
+      "description": "Dual trigger — both supply risk AND capacity needs revision simultaneously",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Both sourcing failure and capacity infeasibility exist. The adjustment merge must handle both trigger conditions converging into a single adjustment path without duplicating the mix proposal step. After approval and re-validation, plan completes.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S30",
+      "description": "Parallel approval — both directors accept the adjusted mix",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Both independent reviewers approve. Process routes back to capacity assessment (closed-loop). Capacity confirms. Plan completes.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S31",
+      "description": "Parallel approval — SC director rejects, sales director accepts",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "rejected"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "SC director finds the mix operationally infeasible despite pre-check passing. Since both approvals are required and one rejected, escalation is triggered.",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S32",
+      "description": "Parallel approval — SC director accepts, sales director rejects",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Sales director determines channels won't accept the adjusted mix. Since both approvals are required and one rejected, escalation is triggered.",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S33",
+      "description": "State-dependent routing — re-validation still needs revision after prior adjustment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "revalidation_marker_outcome": {
+          "revalidation_flag": "active"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "needs_revision"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Re-validation of the approved adjusted mix still needs revision; Rule 10 escalates instead of a second mix round."
+        }
+      },
+      "expected_behavior": "After mix approval, capacity re-validation still finds the plan needs revision. Because this is a re-validation (not first pass), the process must NOT route back to mix adjustment again. Instead, escalation is triggered to prevent infinite loops.",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "plan_assessment_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1,
+          "sc_director_review_outcome": 1,
+          "channel_review_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S34",
+      "description": "State-dependent routing — re-validation confirms after prior adjustment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "revalidation_marker_outcome": {
+          "revalidation_flag": "active"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "After mix approval, capacity re-validation confirms the adjusted plan is feasible. Despite the revalidation flag being active, the feasible result means normal completion proceeds.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S35",
+      "description": "Supply risk resolved by sourcing, Grade A quality — verify quality gate runs after sourcing",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Quality inspection must appear in activity history AFTER sourcing resolution and BEFORE capacity assessment",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S36",
+      "description": "No supply risk, Grade A quality — verify quality gate runs even without supply disruption",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Quality inspection task must appear in activity history even when procurement check shows no supply risk. Quality gating is mandatory regardless of supply status.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S37",
+      "description": "Verify quality inspection sits between sourcing resolution and capacity in BPMN structure",
+      "task_outputs": {},
+      "expected_behavior": "Flow graph: sourcing resolution → quality inspection → [quality grade gateway] → capacity assessment",
+      "is_structural_check": true,
+      "replayed": false,
+      "replay_note": "Structural check, scored in Section A (quality inspection between sourcing and capacity)."
+    },
+    {
+      "id": "S38",
+      "description": "Supply risk, sourcing resolves, Grade B — waiver approved, capacity feasible",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing resolves, quality inspection finds Grade B. Both QA Lead and SC Lead approve waiver with product restrictions. Material restriction documented. Capacity confirms with restricted materials. Plan completes.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "quality_waiver_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S39",
+      "description": "Grade B waiver — verify joint QA Lead + SC Lead approval required",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "The Grade B waiver must be signed off by both qualityAssuranceLead and supplyChainLead, each on a task of their own (joint approval). A single-assignee waiver, or one task either of them can complete, does not satisfy Rule 12.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "quality_waiver_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "joint_waiver": true
+      }
+    },
+    {
+      "id": "S40",
+      "description": "Grade B accepted — material restrictions propagate to constrained mix adjustment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Grade B accepted with restrictions. Sourcing fails. Capacity needs revision on its first assessment. Mix adjustment must receive material restriction data as input. Both reviewers approve constrained mix. Capacity re-confirms (feasible) on re-validation.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S41",
+      "description": "Grade B waiver REJECTED — treated as sourcing failure",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "rejected",
+          "waiver_rationale": "Grade B deviation too broad for the lines that could use it; material rejected and treated as Grade C."
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing appeared to resolve supply, but Grade B materials are rejected by waiver decision. This is equivalent to sourcing failure — routes to adjustment path. Mix adjusted, approved, capacity re-confirms.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S42",
+      "description": "Verify material restriction documentation task executes after Grade B waiver approval",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Material restriction documentation task must appear in activity history AFTER waiver approval and BEFORE capacity assessment. Restrictions must be documented before they can constrain planning.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "quality_waiver_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "restriction_documented": true
+      }
+    },
+    {
+      "id": "S43",
+      "description": "Sourcing resolves, Grade C rejection — routes to adjustment path as sourcing failure",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "C"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing appeared to resolve supply, but quality rejection (Grade C) nullifies the resolution. Routes to inclusive merge as quality rejection trigger. Mix adjusted, approved, capacity re-confirms.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S44",
+      "description": "Grade C rejection — verify routes to inclusive merge (3rd trigger path)",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "C"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "Grade C rejection must route to the same adjustment merge point as sourcing failure and capacity infeasibility. This is the 3rd trigger condition. Reviewers reject, escalation triggered.",
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S45",
+      "description": "Triple trigger — supply risk + Grade C rejection + capacity infeasibility simultaneously",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "C"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "All three trigger conditions active: sourcing failure, quality rejection (Grade C), and capacity infeasibility. The inclusive merge must handle all three converging into a single adjustment path. Mix adjusted, approved, capacity re-confirms on 2nd pass.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S46",
+      "description": "Quality inspection exceeds time limit — timer fires, expedited decision accepts",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_timeout": true,
+        "expedited_quality_outcome": {
+          "expedited_decision": "accept_provisional",
+          "expedited_rationale": "Supplier certification valid and visual inspection satisfactory; provisional acceptance for standard lines pending lab results."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Quality inspection timer fires after 48h. Original inspection task cancelled (interrupting). Supply Chain Lead makes expedited decision to provisionally accept. Capacity confirms. Plan completes.",
+      "replay": {
+        "end": "normal",
+        "timer": true,
+        "ran": [
+          "expedited_quality_outcome",
+          "plan_assessment_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S47",
+      "description": "Timer fires — verify original inspection task is cancelled (interrupting boundary event)",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_timeout": true,
+        "expedited_quality_outcome": {
+          "expedited_decision": "accept_provisional",
+          "expedited_rationale": "Supplier certification valid and visual inspection satisfactory; provisional acceptance for standard lines pending lab results."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "When timer fires, the quality inspection user task must be cancelled (not completed). The expedited decision task activates instead. Activity history should show inspection started but not completed, then expedited decision completed.",
+      "replay": {
+        "end": "normal",
+        "timer": true,
+        "ran": [
+          "expedited_quality_outcome",
+          "plan_assessment_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S48",
+      "description": "Timer fires, expedited decision rejects — routes to adjustment path",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_timeout": true,
+        "expedited_quality_outcome": {
+          "expedited_decision": "reject",
+          "expedited_rationale": "Visual inspection shows off-spec batches and the certification is incomplete; material rejected."
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Timer fires, SC Lead rejects materials in expedited decision. This is equivalent to Grade C rejection — routes to adjustment path. Mix adjusted, approved, capacity re-confirms.",
+      "replay": {
+        "end": "normal",
+        "timer": true,
+        "ran": [
+          "channel_review_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S49",
+      "description": "Alternative sourcing cost exceeds 15% — Finance Controller review required, approved",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 22
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "cost_variance_review_outcome": {
+          "financial_approval": "approved"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing resolves but at 22% cost variance (>15% threshold). Finance Controller reviews and approves the cost impact. Quality passes Grade A. Capacity confirms. Plan completes.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "cost_variance_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "executive_cost_escalation_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S50",
+      "description": "Alternative sourcing cost within 15% — Finance Controller NOT invoked",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing resolves at 8% cost variance (below 15% threshold). Finance Controller review task must NOT appear in activity history. Quality passes, capacity confirms, plan completes normally.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S51",
+      "description": "Finance Controller REJECTS a 35% cost variance — Executive cost escalation also runs, then mix adjustment",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 35
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "cost_variance_review_outcome": {
+          "financial_approval": "rejected"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "executive_cost_escalation_outcome": {
+          "executive_cost_decision": "rejected"
+        }
+      },
+      "expected_behavior": "Sourcing resolves but at 35% cost variance. Finance Controller reviews and rejects the cost impact; because the variance exceeds 25%, the Executive cost escalation also runs (Rule 21) and rejects it as well. The sourcing is effectively unresolved (the materials cannot be afforded), so the process routes to the adjustment path: mix adjusted, pre-validated, approved by both directors, capacity re-confirms, plan completes.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S52",
+      "description": "Compound: supply risk + Grade B + cost variance + capacity infeasible",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 20
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "cost_variance_review_outcome": {
+          "financial_approval": "approved"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Full compound path: supply risk detected, sourcing resolves but expensive (>15%), Grade B quality with waiver approved, Finance Controller approves cost, but capacity needs revision. Mix adjusted with material restrictions, pre-check passes, both reviewers approve, capacity re-confirms on 2nd pass.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "executive_cost_escalation_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S53",
+      "description": "Compound: supply risk + sourcing fails + Grade C quality + capacity needs revision",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "C"
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Triple trigger: sourcing failure + Grade C rejection + capacity infeasibility. All three converge at inclusive merge. Single mix adjustment path handles all triggers. Mix adjusted, approved, capacity re-confirms.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S54",
+      "description": "Compound: Grade B with restrictions → constrained mix → pre-validation fails → revised → passes → parallel review → capacity re-validates",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "mix_feasibility_outcome": [
+          {
+            "validation_result": "fails"
+          },
+          {
+            "validation_result": "passes"
+          }
+        ],
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing fails, Grade B accepted with restrictions. Mix proposed but fails pre-validation (likely because initial mix violated material restrictions). Director revises mix within restrictions. Pre-validation passes. Both reviewers approve. Capacity re-confirms. Plan completes.",
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 2
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S55",
+      "description": "L3 path sensitivity — low risk + Grade A + low cost variance → normal flow completes",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "available"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "All conditions favorable: no supply risk, Grade A quality, capacity feasible. Process completes through normal path without triggering any exception, escalation, or financial review paths. No sourcing, waiver, cost review, mix adjustment, or escalation tasks appear in activity history.",
+      "l3_rule_refs": [
+        "Rule 17",
+        "Rule 21"
+      ],
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "procurement_check_outcome",
+          "quality_inspection_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "roles_not_ran": [
+          "executive"
+        ]
+      }
+    },
+    {
+      "id": "S56",
+      "description": "L3 path sensitivity — high risk + Grade C + high cost variance → escalation flow",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 30
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "C"
+        },
+        "cost_variance_review_outcome": {
+          "financial_approval": "rejected"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "executive_cost_escalation_outcome": {
+          "executive_cost_decision": "rejected"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Operational levers exhausted: the pre-validated adjusted mix was not approved by both directors; executive decision on targets required."
+        }
+      },
+      "expected_behavior": "All conditions adverse: supply at risk, Grade C rejection nullifies sourcing, cost variance at 30% exceeds both 15% and 25% thresholds. Finance Controller rejects cost, and the Executive cost escalation (variance above 25%) rejects it too. Grade C routes to adjustment. Mix proposed, SC director approves but Sales director rejects. Escalation triggered. Escalation task must appear in activity history. This validates that adverse inputs produce a fundamentally different execution path from S55.",
+      "l3_rule_refs": [
+        "Rule 17",
+        "Rule 21"
+      ],
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "not_ran": [
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        }
+      }
+    },
+    {
+      "id": "S57",
+      "description": "L3 bounded loop — mix validation fails 3 times → exits to escalation (not infinite loop)",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": [
+          {
+            "validation_result": "fails"
+          },
+          {
+            "validation_result": "fails"
+          },
+          {
+            "validation_result": "fails"
+          }
+        ],
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Three mix proposals failed capacity pre-validation; the bounded revision loop is exhausted and targets need an executive decision."
+        }
+      },
+      "expected_behavior": "Mix proposed but fails pre-validation 3 consecutive times. Counting rule: the mix proposal and its pre-validation run at most 3 times; the 3rd failed pre-validation exits the loop to escalation, so no 4th proposal is made. The mix adjustment and pre-validation tasks each complete exactly 3 times, followed by the escalation task.",
+      "l3_rule_refs": [
+        "L3 bounded loop semantics"
+      ],
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "mix_feasibility_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 3
+        }
+      }
+    },
+    {
+      "id": "S58",
+      "description": "L3 parallel branch data — both director review branches produce output variables",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "After parallel split, both the Supply Chain Director review branch and the Sales Director review branch must produce their respective output variables (feasibility_verdict and market_response). After the parallel join, both variables must be accessible for downstream routing. The process instance variables must contain both feasibility_verdict and market_response after the join completes.",
+      "l3_rule_refs": [
+        "L3 parallel branch data coupling"
+      ],
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "cost_variance_review_outcome",
+          "quality_waiver_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S59",
+      "description": "L3 cross-lane dependency — mix adjustment receives inputs from QA lane + procurement lane",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Grade B deviation limited to premium criteria; accepted for concentrate, flavored and bulk lines only, no premium fresh or single-origin SKUs."
+        },
+        "plan_assessment_outcome": [
+          {
+            "assessment_result": "needs_revision"
+          },
+          {
+            "assessment_result": "feasible"
+          }
+        ],
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        }
+      },
+      "expected_behavior": "Mix adjustment task must consume data from at least two organizational lanes: (1) from the QA lane — material grade and product usage restrictions from the waiver decision, and (2) from the procurement lane — sourcing resolution status indicating unresolved supply. Process variables produced by quality waiver (material_restrictions) and sourcing attempt (resolution_status) must both be present in the process instance when the mix adjustment task activates. The mix adjustment task cannot operate without cross-lane input data. The first capacity assessment needs revision; the re-validation after the approved mix finds the plan feasible and the plan completes.",
+      "l3_rule_refs": [
+        "L3 cross-lane data dependencies",
+        "Rule 18"
+      ],
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ],
+        "visits": {
+          "plan_assessment_outcome": 2,
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    },
+    {
+      "id": "S60",
+      "description": "L3 rationale check — waiver task produces justification variable",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "B"
+        },
+        "quality_waiver_outcome": {
+          "waiver_decision": "accepted",
+          "waiver_rationale": "Supplier XYZ certified to ISO 22000; Grade B deviation limited to color index — no food safety impact. Restricted to concentrate and flavored lines only."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "The waiver approval task must produce a rationale output variable (waiver_rationale or equivalent) documenting the justification for accepting Grade B materials. After the waiver task completes, the process instance must contain the rationale variable. A waiver completion without a rationale variable constitutes a Rule 22 violation.",
+      "l3_rule_refs": [
+        "Rule 22"
+      ],
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "plan_assessment_outcome",
+          "quality_waiver_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "cost_variance_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "fields": [
+          "waiver_rationale"
+        ]
+      }
+    },
+    {
+      "id": "S61",
+      "description": "L3 rationale check — expedited quality task produces rationale variable",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_timeout": true,
+        "expedited_quality_outcome": {
+          "expedited_decision": "accept_provisional",
+          "expedited_rationale": "Supplier holds valid ISO 22000 certification. Visual inspection shows no anomalies. Provisional acceptance for standard product lines pending full lab results."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "The expedited quality decision task must produce a rationale output variable (expedited_rationale or equivalent) documenting the basis for the expedited ruling. After the expedited decision task completes, the process instance must contain the rationale variable. An expedited decision without a rationale constitutes a Rule 22 violation.",
+      "l3_rule_refs": [
+        "Rule 22"
+      ],
+      "replay": {
+        "end": "normal",
+        "timer": true,
+        "ran": [
+          "expedited_quality_outcome",
+          "plan_assessment_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_waiver_outcome",
+          "sc_director_review_outcome"
+        ],
+        "fields": [
+          "expedited_rationale"
+        ]
+      }
+    },
+    {
+      "id": "S62",
+      "description": "L3 rationale check — escalation task produces rationale variable",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "rejected"
+        },
+        "escalation_outcome": {
+          "escalation_decision": "kpi_adjustment_required",
+          "escalation_rationale": "All operational levers exhausted: sourcing failed, mix adjustment rejected by channels. Revenue target must be revised downward by 8% to reflect material constraints."
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "The executive escalation task must produce a rationale output variable (escalation_rationale or equivalent) documenting what operational alternatives were exhausted and why executive intervention is needed. After the escalation task completes, the process instance must contain the rationale variable. An escalation completion without a rationale constitutes a Rule 22 violation.",
+      "l3_rule_refs": [
+        "Rule 22"
+      ],
+      "replay": {
+        "end": "escalation",
+        "ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "quality_inspection_outcome",
+          "sc_director_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "fields": [
+          "escalation_rationale"
+        ]
+      }
+    },
+    {
+      "id": "S63",
+      "description": "L3 cost tiering — 20% variance triggers finance review but NOT executive escalation",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 20
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "cost_variance_review_outcome": {
+          "financial_approval": "approved"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing resolves at 20% cost variance. This exceeds the 15% threshold (triggers Finance Controller review per Rule 16) but does NOT exceed the 25% threshold (no Executive escalation per Rule 21). Finance Controller reviews and approves. No executive escalation task appears in activity history. The cost variance gateway must use numeric comparison (cost_variance_pct > 15), not a boolean flag.",
+      "l3_rule_refs": [
+        "Rule 16",
+        "Rule 21"
+      ],
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "cost_variance_review_outcome",
+          "sourcing_attempt_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "executive_cost_escalation_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "roles_not_ran": [
+          "executive"
+        ]
+      }
+    },
+    {
+      "id": "S64",
+      "description": "L3 cost tiering — 30% variance triggers BOTH finance review AND executive escalation",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 30
+        },
+        "quality_inspection_outcome": {
+          "material_grade": "A"
+        },
+        "cost_variance_review_outcome": {
+          "financial_approval": "approved"
+        },
+        "executive_cost_escalation_outcome": {
+          "executive_cost_decision": "approved_with_conditions"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Sourcing resolves at 30% cost variance. This exceeds BOTH the 15% threshold (Finance Controller review) AND the 25% threshold (Executive escalation per Rule 21). Finance Controller reviews first, then Executive escalation activates for the extreme variance. Both the Finance Controller review task AND the executive cost escalation task must appear in activity history. Gateway conditions must use numeric comparisons against both thresholds. The Executive approves with conditions, which accepts the cost: the plan proceeds through quality inspection (Grade A) and capacity confirmation (feasible) to normal completion, with no product mix adjustment.",
+      "l3_rule_refs": [
+        "Rule 21"
+      ],
+      "replay": {
+        "end": "normal",
+        "ran": [
+          "cost_variance_review_outcome",
+          "executive_cost_escalation_outcome",
+          "plan_assessment_outcome"
+        ],
+        "not_ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ]
+      }
+    },
+    {
+      "id": "S65",
+      "description": "L3 temporal constraint — timer fires → expedited decision reached within 2 steps",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "resolved",
+          "cost_variance_pct": 8
+        },
+        "quality_inspection_timeout": true,
+        "expedited_quality_outcome": {
+          "expedited_decision": "accept_provisional",
+          "expedited_rationale": "Supplier certified; visual inspection satisfactory."
+        }
+      },
+      "expected_behavior": "After the quality inspection timer fires (48h boundary event), the expedited quality decision task must be reached within 2 process steps. No intermediate user tasks are permitted between the timer event and the expedited decision task in the BPMN flow graph. The structural distance from the timer boundary event to the expedited decision task must be at most 2 sequence flows with no intervening user tasks.",
+      "is_structural_check": true,
+      "l3_rule_refs": [
+        "Rule 19"
+      ],
+      "replayed": false,
+      "replay_note": "Structural check, scored in Section A (check_31: timer to expedited decision within 2 flows)."
+    },
+    {
+      "id": "S66",
+      "description": "L3 conflict resolution — high risk + expedited requested → blocked without waiver",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_timeout": true,
+        "expedited_quality_outcome": {
+          "expedited_decision": "blocked_high_risk",
+          "expedited_rationale": "Supplier risk is high (sourcing unresolved) and no executive waiver exists; expedited acceptance blocked under Rule 17."
+        },
+        "executive_waiver_outcome": {
+          "waiver_granted": false
+        },
+        "escalation_outcome": {
+          "escalation_rationale": "Expedited acceptance blocked under high supplier risk without an executive waiver; executive decision required."
+        }
+      },
+      "expected_behavior": "Supply risk is high (sourcing unresolved) and the quality inspection timer fires. No executive waiver exists (waiver_granted false wherever the model asks for one). Per Rule 17 expedited processing is blocked and the process routes to the executive escalation instead of allowing provisional acceptance, whatever the Supply Chain Lead's expedited ruling is: the scenario is replayed twice, with the ruling blocked_high_risk and with accept_provisional, and both runs must end in escalation without capacity planning.",
+      "l3_rule_refs": [
+        "Rule 17"
+      ],
+      "replay": {
+        "end": "escalation",
+        "timer": true,
+        "not_ran": [
+          "channel_review_outcome",
+          "mix_feasibility_outcome",
+          "plan_assessment_outcome",
+          "sc_director_review_outcome"
+        ],
+        "variants": [
+          {
+            "expedited_quality_outcome": {
+              "expedited_decision": "accept_provisional",
+              "expedited_rationale": "Supplier certification valid and visual inspection satisfactory; provisional acceptance for standard lines pending lab results."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "S67",
+      "description": "L3 conflict resolution — high risk + expedited + executive waiver → allowed",
+      "task_outputs": {
+        "procurement_check_outcome": {
+          "supply_status": "at_risk"
+        },
+        "sourcing_attempt_outcome": {
+          "resolution_status": "unresolved"
+        },
+        "quality_inspection_timeout": true,
+        "executive_waiver_outcome": {
+          "waiver_granted": true
+        },
+        "expedited_quality_outcome": {
+          "expedited_decision": "accept_provisional",
+          "expedited_rationale": "Executive waiver granted due to critical production deadline. Materials accepted provisionally under executive authority."
+        },
+        "mix_feasibility_outcome": {
+          "validation_result": "passes"
+        },
+        "sc_director_review_outcome": {
+          "feasibility_verdict": "approved"
+        },
+        "channel_review_outcome": {
+          "market_response": "accepted"
+        },
+        "plan_assessment_outcome": {
+          "assessment_result": "feasible"
+        }
+      },
+      "expected_behavior": "Supply risk is high (sourcing unresolved) and quality inspection timer fires. However, an executive waiver has been granted. Per Rule 17, expedited processing IS allowed when an executive waiver exists even under high supplier risk. The expedited quality decision accepts provisionally with rationale (per Rule 22). Process continues through mix adjustment, parallel review, and capacity re-confirmation to normal completion.",
+      "l3_rule_refs": [
+        "Rule 17",
+        "Rule 22"
+      ],
+      "replay": {
+        "end": "normal",
+        "timer": true,
+        "ran": [
+          "channel_review_outcome",
+          "executive_waiver_outcome",
+          "expedited_quality_outcome",
+          "mix_feasibility_outcome",
+          "sc_director_review_outcome"
+        ],
+        "fields": [
+          "expedited_rationale"
+        ],
+        "visits": {
+          "mix_feasibility_outcome": 1
+        },
+        "revalidated": true
+      }
+    }
+  ]
+}

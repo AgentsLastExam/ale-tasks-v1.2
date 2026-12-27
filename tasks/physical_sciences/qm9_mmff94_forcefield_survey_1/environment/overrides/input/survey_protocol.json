@@ -1,0 +1,106 @@
+{
+  "protocol_version": "qm9-mmff94-absolute-v1",
+  "rdkit_version": "2026.03.1",
+  "input": {
+    "archive_molecule_count": 133885,
+    "retained_molecule_count": 130831,
+    "exclude_ids_file": "uncharacterized_ids.json",
+    "exclusions_source": "https://doi.org/10.6084/m9.figshare.978904_D10",
+    "exclusions_source_sha256": "3aa5115d540b356de94791d4a74c3bf1ed91c469ecf52a4f5d7cc0506fe02e24",
+    "smiles": "Second field of the XYZ SMILES line, for the relaxed geometry. Pass this string directly to MolFromSmiles then AddHs; canonicalize only for output identity, never before embedding.",
+    "xyz_number_format": "QM9 uses *^ for scientific notation in some coordinate values; replace it with e.",
+    "pair": "Exactly two N/O/F atoms in the retained XYZ molecule; QM9 distance is the Euclidean distance between their XYZ positions; RDKit pair is the two N/O/F indices after AddHs."
+  },
+  "phase1": {
+    "embedding": "AllChem.ETKDG() (v1), randomSeed=42, numThreads=1, all other defaults.",
+    "optimization": "MMFFOptimizeMolecule(mmffVariant='MMFF94', maxIters=200). Keep the returned geometry for convergence codes 0 or 1.",
+    "inclusion": "abs(RDKit_Dist_A - QM9_Dist_A) >= 1.0 before rounding; Discrepancy_A stores that nonnegative absolute difference.",
+    "failures": "Skip failed SMILES parsing, missing MMFF parameters, or EmbedMolecule returning -1. Write phase1_skipped.csv in output with one Molecule_ID and reason per eligible molecule skipped (additional columns allowed); no fallback embeddings or parameter changes."
+  },
+  "phase2": {
+    "embedding": "ETKDGv3, randomSeed=42, numThreads=1, pruneRmsThresh=-1, numConfs=200; other defaults.",
+    "optimization": "MMFFOptimizeMoleculeConfs(numThreads=1, maxIters=200, mmffVariant='MMFF94'). Select lowest returned energy regardless of convergence code 0/1, ties by returned conformer order.",
+    "classification": "abs(Global_Min_Dist_A - QM9_Dist_A) >= 0.5 means genuine_ff_failure; otherwise sampling_artifact. Use full precision for thresholds and ranking."
+  },
+  "phase3": {
+    "scaffold": "MurckoScaffold.MurckoScaffoldSmiles(mol=MolFromSmiles(source_smiles), includeChirality=True); empty scaffold is 'acyclic'.",
+    "functional_group_smarts": {
+      "alcohol": "[CX4][OX2H]",
+      "aldehyde": "[CX3H1](=O)[#6]",
+      "alkyne": "[CX2]#[CX2]",
+      "aziridine": "[NX3]1[CX4][CX4]1",
+      "bicyclic": "[R;!R1]",
+      "cyclobutane": "[C]1[C][C][C]1",
+      "cyclopropane": "[C]1[C][C]1",
+      "epoxide": "[OX2]1[CX4][CX4]1",
+      "ether": "[OD2]([#6;!$(C=O)])[#6;!$(C=O)]",
+      "ketone": "[#6][CX3](=O)[#6]",
+      "nitrile": "[CX2]#N"
+    },
+    "aggregation": "A molecule contributes once to each matching group, even with multiple matches. Aggregate genuine failures only. Each scaffold/group has count, mean_discrepancy, max_discrepancy, min_discrepancy of absolute residuals. Most affected scaffold and top functional groups rank by descending mean residual, ties by ascending label.",
+    "molecule_ranking": "Descending full-precision residual, ties by ascending QM9 molecule ID. Phase3 outputs omit molecule IDs; entries use rank, smiles, residual_discrepancy, scaffold and functional_groups.",
+    "schema": {
+      "survey_statistics": [
+        "total_phase2_candidates",
+        "genuine_ff_failures",
+        "sampling_artifacts",
+        "artifact_fraction"
+      ],
+      "scaffold_analysis": [
+        "most_affected_scaffold",
+        "scaffold_stats_by_mean_discrepancy",
+        "functional_group_stats"
+      ],
+      "lists": [
+        "top5_worst_molecules",
+        "all_genuine_failures"
+      ]
+    },
+    "artifact_fraction": "sampling_artifacts / total_phase2_candidates",
+    "shapes": {
+      "most_affected_scaffold": "A string: the scaffold SMILES with the highest mean residual, or 'acyclic'.",
+      "scaffold_stats_by_mean_discrepancy": "An object keyed by scaffold SMILES (or 'acyclic'); each value is {count, mean_discrepancy, max_discrepancy, min_discrepancy}.",
+      "functional_group_stats": "An object keyed by functional-group name; each value is {count, mean_discrepancy, max_discrepancy, min_discrepancy}.",
+      "top5_worst_molecules": "A list of the five highest-ranked genuine failures, each {rank, smiles, residual_discrepancy, scaffold, functional_groups}; all_genuine_failures lists every genuine failure in the same form and order."
+    }
+  },
+  "phase4": {
+    "distances": "d[k] = 8.0 - 0.1*k for k=0..55, in descending order.",
+    "initialization": "Start EVERY constrained point independently from an unrounded copy of the Phase2 selected conformer. Do not warm-start from a neighboring scan point. Fresh MMFF94 properties and force field at each point.",
+    "constraint": "MMFFAddDistanceConstraint(first_index, second_index, False, d, d, 10000.0), then Initialize(), then Minimize(maxIts=1000, energyTol=1e-6, forceTol=1e-4). Use the returned geometry, recording non-convergence if any.",
+    "energy": "After constrained minimization, build a fresh MMFF94 force field on the resulting coordinates WITHOUT a constraint and report CalcEnergy(). Thus reported energy excludes artificial restraint energy.",
+    "quantum_forced_energy": "Run the same independent calculation at the exact full-precision QM9 distance, not a rounded grid distance.",
+    "snap": "For interior k=1..54 compute C[k]=(E[k-1]-2*E[k]+E[k+1])/0.01. Choose first k in descending-distance scan order maximizing abs(C[k]); report d[k]. This is a numerical curvature feature, not proof of a physical transition.",
+    "snap_energy_drop": "Signed E[k-1]-E[k+1] at the selected snap index. Preserve the sign; do not take an absolute value.",
+    "delta_e": "quantum_forced_energy - mmff94_global_min_energy, using full precision before rounding.",
+    "heteroatom_pair": "Element symbols joined with '-', e.g. 'N-O'; indices used internally are not this field.",
+    "plot": "Plot all 56 constrained target distances against their computed physical MMFF94 energies; visibly mark the QM9 distance even when outside the grid. PNGs must be readable and at least 200 by 150 pixels. Optional scan_distances and scan_energies arrays alongside data, in scan order, support numerical diagnostics."
+  },
+  "phase5": {
+    "survey_statistics": [
+      "total_molecules_scanned",
+      "phase1_candidates",
+      "genuine_ff_failures",
+      "sampling_artifacts",
+      "artifact_fraction"
+    ],
+    "total_molecules_scanned": "130831, the population remaining after official exclusions, including numerical skips. Distinguish from archive entries (133885).",
+    "phase1_candidates": "The number of data rows in force_field_failures.csv.",
+    "scaffold_analysis": {
+      "most_affected_scaffold": "The Phase 3 most_affected_scaffold string.",
+      "top_functional_groups": "A list of five functional-group names: the five with the highest mean residual, in the Phase 3 ranking order."
+    },
+    "top5_characterization": {
+      "purpose": "For each Phase 4 molecule, assess retention of the QM9 pair separation on relaxation and compare the relaxed and best sampled MMFF94 geometries. The labels are operational, not tests of stationarity at the original coordinates.",
+      "geometry": "Start from the molecule's QM9 XYZ coordinates in angstrom ('*^' read as 'e'). Map each XYZ atom onto the atom it corresponds to in the bond graph of AddHs(MolFromSmiles(second SMILES field)), the molecule of Phases 1-4, with XYZ bonds taken from interatomic distances (for example rdDetermineBonds.DetermineConnectivity). Every element-preserving isomorphism of the bond graph gives the same energy and distance. Set the conformer to these coordinates; do not embed.",
+      "minimization": "props = MMFFGetMoleculeProperties(mol, mmffVariant='MMFF94'); ff = MMFFGetMoleculeForceField(mol, props) with its defaults; ff.Minimize(maxIts=10000, energyTol=1e-6, forceTol=1e-4) once, which must return 0 (converged). MMFFOptimizeMolecule(mol, mmffVariant='MMFF94', maxIters=10000) is the same minimization.",
+      "molecules": "A list of five objects, one per Phase 4 rank, each {rank, molecule_id, qm9_relaxed_heteroatom_distance, qm9_relaxed_energy_above_global_min, failure_mode}; molecule_id as in top5_pes_summary.",
+      "qm9_relaxed_heteroatom_distance": "Distance in angstrom between the two N/O/F atoms of the minimized geometry. Assessment tolerance: 0.001 angstrom.",
+      "qm9_relaxed_energy_above_global_min": "MMFF94 energy (CalcEnergy) of the minimized geometry minus the molecule's Phase 2 Global_Min_Energy_kcal, in kcal/mol, signed. Assessment tolerance on the minimized energy reconstructed using your Phase 2 baseline: 0.001 kcal/mol.",
+      "failure_mode": "'conformer_preference' when abs(qm9_relaxed_heteroatom_distance - QM9 distance) < 0.5 angstrom, otherwise 'force_field_distortion'.",
+      "failure_mode_distinction": "Explain the five outcomes using the sizes of the distance shifts and the signs and magnitudes of the relaxed-minus-sampled MMFF94 energy gaps. Discuss the limits of the geometric and energetic inferences. Rates and mean discrepancies are conditional on screening and retained observations; consider label counts."
+    },
+    "top5_pes_summary": "List of five objects with rank, molecule_id, heteroatom_pair and the seven Phase4 numeric fields, identical to Phase4 values."
+  },
+  "output_precision": "Write numeric values to at least six decimal places or full precision. Do not round intermediate coordinates, energies or classification/ranking values."
+}

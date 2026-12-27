@@ -1,0 +1,218 @@
+# Agents' Last Exam v1.1 health_medicine/public_health_mask_mandate_ratio, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd. The reference is the output of the reference solution
+# (solution/solve.R); a separate verifier scores the collected results.json.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/health_medicine/public_health_mask_mandate_ratio/base/output/results.json"]
+
+[task]
+name = "agentslastexam/health_medicine-public_health_mask_mandate_ratio"
+keywords = ["health_medicine", "epidemiology", "glmm", "r"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "health_medicine/public_health_mask_mandate_ratio"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/health_medicine/public_health_mask_mandate_ratio"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: the county panel, matched pairs and v1.1's schema in environment/assets, the edited task_prompt.md and output_schema.json in environment/overrides, the reference in tests/assets, the reference solution (solution/solve.R) in solution/ and calibration cases under calibration/.",
+  "Reference: the import replaced v1.1's point estimates (0.8963 / 0.7464 / 0.6543 / 0.8219) with targets for the specified model and contrasts. Matching verification records show 0.9376 / 0.7823 / 0.6791 / 0.8578 to four decimals.",
+  "Prompt: the two steps v1.1 left open are fixed, as each other reading moves an estimate past the tolerance: the R percentiles are taken over the analysis frame (days -14..42) after dropping missing R, and the baseline is the mean of the non-missing inc_s over days -14..-1. glmmPQL is named MASS::glmmPQL (v1.1 said nlme).",
+  "Instruction and prompt: v1.1's rules that nothing is written outside output/, that exactly one file is written and that the inputs are not modified are dropped; none is checked or affects the result, and the first ruled out temporary files.",
+  "Instruction: ends with the v1.1 runner's three closing sentences.",
+  "Instruction and prompt: the interaction-only ratio is the fixed-effect mandate/control incidence ratio normalized to day -14, not the full group ratio or proof of causation. Equivalent implementations of the quasi-Poisson PQL analysis are allowed. Verification checks the ratios and both bounds of each log-scale Wald interval, not a software call, family label or declaration of compliance.",
+  "Added: 95% confidence intervals for the day-14, 28 and 42 ratios, Wald intervals on the log scale from the fitted covariance, as the source paper reports its estimates; the prompt names the log scale, since a ratio-scale delta-method interval differs by more than the tolerance.",
+  "Environment: R 4.5.3 with MASS 7.3-65 and nlme 3.1-169 as in v1.1, lattice 0.22-9, dplyr 1.2.1 (v1.1 had 1.1.4) and jsonlite 2.0.0 from the Posit 2026-08-01 snapshot, and the standard Python layer; v1.1's software/README.txt pointed at an Rscript and an installer that did not exist and is left out.",
+  "Limits: no network, no administrator rights, agent time limit 18000 s; 4 CPUs and 8 GB of memory, less than the 15 GB machine v1.1's card names: the reference fit takes about 2 minutes and peaks at 0.3 GB.",
+  "The task directory is owned by the agent, directories 0755 and files 0644.",
+  "Scorer: v1.1's per-value rule (equal at two decimals and within 0.001 at three); the nine keys and the two counts are gates, and the reward is the share of the seven estimates (four ratios, three intervals with both ends) that match. In v1.1 the two counts from matched_pairs.csv accounted for a third of the available credit.",
+  "Scorer: an integral float counts as an integer, and a present but null, non-numeric or NaN estimate loses only itself (in v1.1 one bad value zeroed the file); a UTF-8 byte-order mark is accepted.",
+  "Diagnostics after the gates: absolute errors before rounding, by ratio and interval bound, and the maximum across all ten values when all are numeric and finite. These do not affect credit.",
+  "Scorer: output no float or JSON reader can hold (an integer past the float range, an interval given as an object holding NaN, over-long or over-deep JSON) scores as a failed value, never a verifier error.",
+  "Verification runs in a separate verifier over results.json, with the reference in tests/assets; v1.1's reference archive sat where the agent could replace it.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 8192
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases (make_cases.py) ----
+# negative: the untouched start state earns nothing
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# positive: The reference solution's results written directly
+[[calibration]]
+name = "reference_values"
+expect = { reward = 1 }
+
+# positive: Every estimate rounded to four decimals
+[[calibration]]
+name = "rounded_four_decimals"
+expect = { reward = 1 }
+
+# positive: Counts written as 351.0 and 412.0, which JSON Schema treats as integers
+[[calibration]]
+name = "counts_as_floats"
+expect = { reward = 1 }
+
+# positive: results.json with a UTF-8 byte-order mark, as Windows tools write it
+[[calibration]]
+name = "utf8_bom"
+expect = { reward = 1 }
+
+# negative: R percentiles over the full joined history, which the instruction now rules out; 2 of 7 still match
+[[calibration]]
+name = "alt_full_history_percentiles"
+expect = { reward = 0.29 }
+
+# negative: Baseline mean without skipping missing days, which the instruction now rules out; 1 of 7 matches
+[[calibration]]
+name = "alt_strict_baseline"
+expect = { reward = 0.14 }
+
+# negative: Correct ratios, intervals by the delta method on the ratio scale instead of log-scale Wald
+[[calibration]]
+name = "delta_method_intervals"
+expect = { reward = 0.57 }
+
+# negative: v1.1's retired reference, not the target for the specified analysis
+[[calibration]]
+name = "v11_reference_values"
+expect = { reward = 0 }
+
+# negative: Counts read off matched_pairs.csv, every estimate 1 (v1.1 paid 1/3 for this)
+[[calibration]]
+name = "counts_only_placeholder"
+expect = { reward = 0 }
+
+# negative: One constant ratio 1.0577 for every day, not the graded submission of run 9b6bcfb9
+[[calibration]]
+name = "flat_contrast"
+expect = { reward = 0 }
+
+# negative: Correct estimates, n_unique_counties 411 (the counties a strict-baseline fit keeps, not the 412 in matched_pairs.csv)
+[[calibration]]
+name = "wrong_unique_counties"
+expect = { reward = 0 }
+
+# partial: ratio_week6 written as a string fails alone; the other six estimates still count
+[[calibration]]
+name = "one_estimate_as_string"
+expect = { reward = 0.86 }
+
+# negative: Every estimate NaN; scored as unmatched, not a verifier error
+[[calibration]]
+name = "nan_estimates"
+expect = { reward = 0 }
+
+# negative: Correct values in v1.1's six-key format, without the intervals the instruction asks for
+[[calibration]]
+name = "v11_six_keys"
+expect = { reward = 0 }
+
+# negative: Correct values plus a seventh, uninstructed key
+[[calibration]]
+name = "extra_key"
+expect = { reward = 0 }
+
+# negative: Every value a string; the counts fail the gate
+[[calibration]]
+name = "numbers_as_strings"
+expect = { reward = 0 }
+
+# negative: An empty JSON object
+[[calibration]]
+name = "empty_object"
+expect = { reward = 0 }
+
+# negative: A zero-byte results.json
+[[calibration]]
+name = "empty_file"
+expect = { reward = 0 }
+
+# positive: Every estimate rounded to three decimals, the coarsest precision the scoring rule allows (v1.1: 0, extra keys)
+[[calibration]]
+name = "rounded_three_decimals"
+expect = { reward = 1 }
+
+# positive: An independent base-R implementation run live: date-indexed lags, other row order, basis from the boundary knots (independent review) (v1.1: 0, extra keys)
+[[calibration]]
+name = "independent_base_r"
+expect = { reward = 1 }
+
+# negative: Ratios exp(beta_mask + B(d) beta), the mask_grp main effect added to the contrast (v1.1: 0, extra keys)
+[[calibration]]
+name = "main_effect_included"
+expect = { reward = 0 }
+
+# negative: A fresh bs(1:42, df = 3) basis instead of the fitted one, which step 8 rules out; day 42 still matches, 2 of 7 (v1.1: 0, extra keys)
+[[calibration]]
+name = "fresh_basis"
+expect = { reward = 0.29 }
+
+# negative: Baseline taken after the R trim instead of from all non-missing inc_s on days -14..-1 (v1.1: 0, extra keys)
+[[calibration]]
+name = "baseline_after_trim"
+expect = { reward = 0 }
+
+# negative: Missing R dropped but no percentile trim (v1.1: 0, extra keys)
+[[calibration]]
+name = "no_trim"
+expect = { reward = 0 }
+
+# negative: Every estimate rounded to two decimals; only ratio_week2 still matches, 1 of 7 (v1.1: 0, extra keys)
+[[calibration]]
+name = "two_decimals"
+expect = { reward = 0.14 }
+
+# negative: Correct values with every interval written [upper, lower]; the four ratios count, 4 of 7 (v1.1: 0, extra keys)
+[[calibration]]
+name = "ci_reversed"
+expect = { reward = 0.57 }
+
+# boundary: Baseline from the days left after dropping missing R; only ci_week2's upper bound misses (1.0151 vs 1.0146, across the 1.015 two-decimal edge), 6 of 7 (v1.1: 0, extra keys)
+[[calibration]]
+name = "baseline_after_dropping_missing_r"
+expect = { reward = 0.86 }
+
+# partial: Correct values, ci_week2 written as an object holding NaN; that estimate fails alone, 6 of 7 (was a verifier error) (v1.1: 0, extra keys)
+[[calibration]]
+name = "ci_dict_nan"
+expect = { reward = 0.86 }
+
+# negative: n_pairs a 401-digit integer, past the float range; the count gate fails (was a verifier error) (v1.1: 0, extra keys)
+[[calibration]]
+name = "huge_int"
+expect = { reward = 0 }
+
+# positive: gpt-6-astra (high)'s results.json, run 5cf48d56 (earlier package): both counts and all
+# seven estimates match (accepted 1)
+[[calibration]]
+name = "run_astra"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-sol (max)'s results.json, run 4d1345f5 (earlier package): both counts and all
+# seven estimates match (accepted 1)
+[[calibration]]
+name = "run_sol"
+expect = { reward = 1 }
+
+# positive: gpt-5.6-luna (none)'s results.json, run 9b6bcfb9 (earlier package): both counts and all
+# seven estimates match (accepted 1)
+[[calibration]]
+name = "run_luna"
+expect = { reward = 1 }

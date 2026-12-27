@@ -1,0 +1,14 @@
+{
+  "folioRelease": "Sunflower R1 2025",
+  "jobProfileName": "LIS Legacy MARC Remediation Overlay",
+  "matchProfiles": ["MARC 035$a OCLC to Instance", "MARC 010$a LCCN to Instance", "MARC 020$a ISBN to Instance"],
+  "actionProfiles": ["Update instance", "Create instance", "Create/update holdings", "Create item", "Modify SRS MARC"],
+  "records": [{
+    "record_id": "ocn762045123", "action": "update_instance", "match_key": "oclc",
+    "matched_instance_hrid": "inP102", "source_record_id": "srsP102",
+    "instance": {"source": "MARC", "status": "Cataloged", "title": "Field notes on piers"},
+    "holdings": {"source": "MARC 949 mapping", "callNumber": "TC331.M67", "permanentLocationId": "loc-main-stacks", "holdingsHrid": "hoP102"},
+    "item": {"barcode": "3901111222233", "materialTypeId": "mat-book", "permanentLoanTypeId": "loan-circ", "status": {"name": "Available"}},
+    "srs": {"normalizedOclc": "(OCoLC)762045123", "rdaConverted": false}
+  }]
+}

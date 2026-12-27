@@ -1,0 +1,27 @@
+# input/runtime_env/uv.lock, exported with `uv export --frozen --no-hashes --no-dev --no-emit-project`.
+aiohappyeyeballs==2.6.1
+aiohttp==3.13.5
+aiosignal==1.4.0
+attrs==26.1.0
+cffi==2.0.0
+cryptography==46.0.7
+frozenlist==1.8.0
+growthbook==1.4.10
+idna==3.11
+multidict==6.7.1
+numpy==2.4.4
+packaging==26.0
+pandas==2.3.3
+patsy==1.0.2
+propcache==0.4.1
+pycparser==3.0
+python-dateutil==2.9.0.post0
+pytz==2026.1.post1
+pyyaml==6.0.3
+scipy==1.17.1
+six==1.17.0
+statsmodels==0.14.6
+typing-extensions==4.15.0
+tzdata==2026.1
+urllib3==2.6.3
+yarl==1.23.0

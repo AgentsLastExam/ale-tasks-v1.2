@@ -1,0 +1,79 @@
+TCGA Breast Cancer Differential Gene Expression Analysis
+=========================================================
+
+Task Overview
+-------------
+You are a bioinformatics analyst performing a differential gene expression
+analysis on TCGA Breast Cancer (BRCA) RNA-seq data, comparing Primary Tumor
+vs Solid Tissue Normal samples, then benchmarking your results against a
+curated truth set of known breast cancer biomarkers.
+
+Software
+--------
+Python 3 with: pandas, scipy, statsmodels, matplotlib, scikit-learn
+
+The packages in requirements.txt are preinstalled in the system Python
+(python3), at the versions runtime_env/uv.lock pins for Python 3.11 and later.
+There is no network access, so nothing needs to be installed.
+
+Input Files (in this directory)
+-------------------------------
+- expression_matrix.tsv.gz : TCGA-BRCA HiSeqV2 PANCAN gene expression matrix
+                             (log2-transformed, ~20530 genes x ~1218 samples)
+- clinical_matrix.tsv      : TCGA-BRCA clinical annotation matrix
+                             (~1247 samples with phenotype columns)
+- truth_breast_degs.csv    : Curated truth set of 50 known differentially
+                             expressed genes (25 up + 25 down) from
+                             Dolfini et al. Scientific Reports 2019
+                             (DOI: 10.1038/s41598-019-49297-5)
+- run_manifest_template.json : Template for run metadata output
+- requirements.txt           : Python package dependencies
+
+What You Must Do
+----------------
+1. Load the expression matrix and clinical matrix.
+
+2. Parse the clinical matrix to identify samples by "sample_type" column:
+   - "Primary Tumor" = tumor group
+   - "Solid Tissue Normal" = normal group
+
+3. Match expression matrix sample IDs (columns) with clinical annotation
+   sample IDs ("sampleID" column) to obtain the intersection.
+
+4. Data QC: filter out genes where >80% of matched comparison samples
+   have expression value == 0.
+
+5. Use two-sided Welch tests (unequal variance) comparing Tumor vs Normal.
+   Genes identical across all comparison samples have no defined test.
+   Count them after filtering even if omitted from the full results;
+   see output_requirements.txt for reporting conventions.
+
+6. Calculate log2 fold change for each gene as:
+       log2FC = mean(tumor) - mean(normal)
+   (The expression data is already on a log2 scale.)
+
+7. Apply Benjamini-Hochberg correction across the defined tests, optionally
+   including reported neutral entries, to obtain adjusted p-values (padj).
+
+8. Filter significant DEGs using: |log2FC| > 1 AND padj < 0.05
+
+9. Generate a volcano plot showing -log10(padj) or adjusted p on a
+   reversed log scale vs log2FC. Identify the adjusted quantity and
+   highlight significant genes.
+
+10. Show all matched comparison samples in a PCA plot colored by group.
+    Other matched sample types may be shown separately, never pooled.
+
+11. Benchmark your significant DEGs against truth_breast_degs.csv:
+    - For each truth set gene, check if it appears in your significant
+      DEGs AND whether the direction (up/down) matches.
+    - Compute precision, recall, and F1 score, separately for up-regulated
+      and down-regulated genes, plus overall metrics. Identify one consistent
+      denominator and aggregation in the manifest (output_requirements.txt).
+
+12. Save all outputs to the output/ directory at the task root.
+
+13. Fill in run_manifest.json using the template provided.
+
+Do NOT request confirmation. Execute directly.
+Do NOT perform clustering, annotation, or downstream pathway analysis.

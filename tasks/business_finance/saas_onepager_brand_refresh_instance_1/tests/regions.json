@@ -1,0 +1,78 @@
+{
+ "image_size": {
+  "width": 1530,
+  "height": 2721
+ },
+ "regions": [
+  {
+   "label": "header_brand",
+   "x": 82,
+   "y": 57,
+   "w": 551,
+   "h": 143
+  },
+  {
+   "label": "headline_subheadline",
+   "x": 82,
+   "y": 194,
+   "w": 1020,
+   "h": 327
+  },
+  {
+   "label": "hero_render",
+   "x": 92,
+   "y": 541,
+   "w": 1346,
+   "h": 486
+  },
+  {
+   "label": "kpi_cards",
+   "x": 88,
+   "y": 1061,
+   "w": 1265,
+   "h": 194
+  },
+  {
+   "label": "feature_cards",
+   "x": 88,
+   "y": 1296,
+   "w": 1265,
+   "h": 241
+  },
+  {
+   "label": "chart_panel",
+   "x": 92,
+   "y": 1678,
+   "w": 836,
+   "h": 459
+  },
+  {
+   "label": "testimonial_panel",
+   "x": 969,
+   "y": 1678,
+   "w": 469,
+   "h": 459
+  },
+  {
+   "label": "pricing_table",
+   "x": 92,
+   "y": 2229,
+   "w": 1346,
+   "h": 204
+  },
+  {
+   "label": "cta_button_and_qr",
+   "x": 898,
+   "y": 2500,
+   "w": 490,
+   "h": 102
+  },
+  {
+   "label": "footer_band",
+   "x": 92,
+   "y": 2480,
+   "w": 1346,
+   "h": 159
+  }
+ ]
+}

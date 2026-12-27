@@ -1,0 +1,280 @@
+# Agents' Last Exam v1.1 business_finance/sec_10k_financial_parsing, rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd: the corpus plus the eight Exhibit 13s in
+# environment/assets, the field definitions in environment/overrides, and an answer key rebuilt
+# under them in tests/assets, scored by a separate verifier using the clean task image.
+
+schema_version = "0.2"
+artifacts = [
+  "/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/extractions",
+  "/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/raw_extractions",
+  "/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/run2_extractions",
+  "/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/qa_answers.json",
+  "/media/user/data/agenthle/business_finance/sec_10k_financial_parsing/base/output/workflow",
+]
+
+[task]
+name = "agentslastexam/business_finance-sec_10k_financial_parsing"
+keywords = ["business_finance", "accounting", "sec_filings", "pdf_extraction"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/sec_10k_financial_parsing"
+source_variant = "base"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/sec_10k_financial_parsing"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a container: v1.1's data release and the eight Exhibit 13s in environment/assets, the edited text files in environment/overrides, the rebuilt answer key, the pdfplumber text of each 10-K and the cover-page names in tests/assets, the reference solution (solution/extract.py) in solution/ and calibration cases under calibration/.",
+  "Verification runs in a separate offline verifier over five declared artifacts, using the clean task image for its validation inputs and PDF tools. Only the isolated, unprivileged replay invokes submitted code; it cannot read the other artifacts or verifier stage. The trusted scorer never imports submitted modules or takes a reward from them.",
+  "Data: Exhibit 13 of the eight 10-Ks that incorporate their financial statements by reference (Walmart FY2015-2017, Pfizer FY2015-2019) is added beside each as <stem>_EX13.pdf, printed with headless Chrome on Letter paper as the corpus was. v1.1 supplied only the 10-K shells, yet its key held 72 values from these statements. The documents are the as-filed EDGAR exhibits from the Internet Archive's captures of their EDGAR URLs (EDGAR refuses clients that do not declare a contact); each capture's byte size equals the size EDGAR's filing index lists, and the referenced images come from the same captures.",
+  "Exhibit 13 sources (EDGAR document; capture; sha256 of the HTML): WMT_10K_2015 104169/000010416915000011/wmtars-1312015.htm, 20150411222103, fae42138f5eeac4bc11c12c437b5fbfc251baba9185407d75658e4261584d670; WMT_10K_2016 104169/000010416916000079/wmtars-1312016.htm, 20160419214634, 5722dc264c3a62a50587cd23470ddd0b1c473957454d2439a45adbd42a2ed3e5; WMT_10K_2017 104169/000010416917000021/wmtars-1312017.htm, 20170509022036, a0b317ba2eea0f299a42d0fa61bff91fd44196472a9cf66c19c4c522cad6457e; PFE_10K_2015 78003/000007800316000077/pfe-12312015x10kexhibit13.htm, 20160331123932, d562e5bbdd2b1cd2288f4ee227b37bec830bef039696a5e18b4814d0c5455e7c.",
+  "Exhibit 13 sources, continued: PFE_10K_2016 78003/000007800317000014/pfe-12312016x10kexhibit13.htm, 20170508210833, c5adf0251561fcb9f0524970a8e0d7cde12bf791ed91f3773b72757a74e6c588; PFE_10K_2017 78003/000007800318000027/pfe-exhibit13x12312017x10k.htm, 20180514023003, 32d80bef1141fd7506d355c371327927608db7fec0e51c06a6c9ffd03d02a1c8; PFE_10K_2018 78003/000007800319000015/pfe-exhibit13x12312018x10k.htm, 20221027161202, 1863dc825cbbf4b005d16dfa5d91cbffdeee4071da2f90a2882312e48b67ef0f; PFE_10K_2019 78003/000007800320000014/pfe-exhibit13x12312019.htm, 20240820052621, 1a214ec3d9a2b9f4097d53c04874816048412d79a9148cd6dc08a0854681d7ce (paths below https://www.sec.gov/Archives/edgar/data/, captures at https://web.archive.org/web/<capture>id_/<EDGAR URL>).",
+  "normalization_rules.txt: a field-definitions section names the statement line each field takes, read from the filing's own statements (the Exhibit 13 where there is one); v1.1's key switched lines between years, apparently by XBRL tag, and left printed lines null. Of the readings consistent for every issuer and year, the definitions take the one that changes the fewest key cells.",
+  "The field definitions name an issuer only where its line needs a convention of its own: Walmart's total_liabilities and JPMorgan Chase's cash_and_equivalents are null by the general rule for a line the balance sheet does not print, so naming them would only hand out answers.",
+  "extraction_schema.json: the revenue, stockholders_equity and cash_and_equivalents descriptions point to the field definitions instead of v1.1's \"Total revenue\", \"Total stockholders equity\" and \"Cash and cash equivalents at carrying value\".",
+  "Answer key: rebuilt under the field definitions, 28 of the 1,000 cells changed: revenue to the sales line for CVX FY2015-2017 and XOM FY2022-2024, to net sales for WMT FY2015-2018 and to total revenues for PFE FY2023; cost_of_revenue null for CVX FY2018-2024 like XOM; cash_and_equivalents from the printed balance-sheet line for BAC FY2020-2024 and CVX FY2019-2021 and 2024, null for JPM FY2018 like its other years. The key's 72 Exhibit-13 values equal the as-filed exhibits (69 unchanged; WMT FY2015-2017 revenue moves from total revenues to net sales). The reference solution's own pdfplumber extraction reproduces all 1,000 cells, and the three answers are unchanged (MSFT 161.9, WMT FY2023 3.37, the same Q3 order).",
+  "Instruction: 'Linux VM' becomes a Linux environment with its 4 CPUs, 31 GB of memory, 20 GB of disk and no network; deliverables are named after the PDF's stem; the raw extraction is the full extracted text of the 10-K PDF in page order; the Exhibit 13 files are described; the balance-sheet check and the raw-text gate are stated; v1.1's unchecked 'Do not write outside output' and 'Do not modify files under input/' are dropped (input/ is read-only); it ends with the v1.1 runner's three closing sentences.",
+  "Scorer: the eight weights are unchanged. Page-local text and numeric passages identify the filing and estimate coverage, capped by content and length. Below 1% identifiable coverage only that filing's structured outputs lose credit. Page disorder and excess text discount the raw score, not the other parts. Short headers, reflow and appended exhibits are allowed. The pre-rounding weighted result and component diagnostics distinguish rounded ties.",
+  "Financial cells must be present. Money matches exactly in raw USD; EPS matches to two decimals. Q1 and Q2 independently require numeric answers equal to the requested rounded percentages on the same revenue basis as the financial fields.",
+  "Scorer: the balance-sheet part credits a filing whose total_assets, total_liabilities and stockholders_equity all match the key; v1.1 compared the identity A = L + E with the key's own result, so all zeros passed.",
+  "Scorer: Q3 must rank all ten tickers once each for pairwise credit. Schema includes calendar dates. Second-pass credit requires matching non-placeholder schema-valid first, second and independently replayed records. The same workflow must not reproduce the financials without the statements. Accuracy counts separately. Completeness counts files that parse to a JSON object (v1.1: files that exist).",
+  "Scorer: a deliverable is read only as a regular file below real directories, at most 1 MiB of JSON or 64 MiB of text; a link, FIFO or device, NaN or infinity, a huge integer, deep nesting, another encoding or a malformed field fails that item alone, never the run (v1.1 crashed on \"financials\": null and scored the run 0). Integral floats count as integers, and company_name accepts the cover page's registrant name as well as the manifest's.",
+  "Environment: the system Python 3.12 has the 14 packages of v1.1's input/runtime_env/uv.lock at its versions (pdfplumber 0.11.7, pypdf 5.4.0, pydantic 2.11.3, pdfminer.six 20250506, pypdfium2 5.7.0 and the rest) and jsonschema 4.25.1, with their console scripts on PATH, and column (bsdextrautils) as v1.1's VM had; software/python_with_task_deps.sh keeps its path and runs that Python, where v1.1's ran uv run --locked over the network inside output/. uv is not installed.",
+  "input/ is read-only and PYTHONDONTWRITEBYTECODE is set (importing input/config/determinism_config.py wrote __pycache__ into input/ in v1.1); every file and directory of the task directory carries one timestamp (2026-10-27 00:00 UTC), so no rewritten or added input stands out by its modification time; model_spec.json loses v1.1's pipeline notes.",
+  "Limits: 4 CPUs and 31 GB of memory as v1.1's c4-highmem-4 card, 20 GB of disk, no network, no sudo, agent time limit 18000 s (v1.1's runs had 18000 s; its card says 7200 s).",
+  "v1.1's encrypted reference archive is not staged.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 31744
+storage_mb = 20480
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4", PYTHONDONTWRITEBYTECODE = "1" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+network_mode = "no-network"
+timeout_sec = 900
+
+[verifier.environment]
+container_features = ["user_namespaces"]
+cpus = 2
+memory_mb = 4096
+
+# positive: the reference solution: pdfplumber reads all 113 PDFs, the statements are found and parsed, the answers computed from them, the validation PDFs re-extracted (v1.1: 0.9916)
+[[calibration]]
+name = "solution"
+expect = { reward = 1, second_pass = 1 }
+
+# negative: the untouched start state earns nothing (v1.1: 0.0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0 }
+
+# Negative for reproducibility: a runnable wrapper that only returns stored records.
+[[calibration]]
+name = "reference_values"
+expect = { reward = 0.9, second_pass = 0, unchanged_without_statements = 5 }
+
+# The remaining output-only fixtures lack a workflow. Positive cases test their other components.
+[[calibration]]
+name = "alt_raw_pdftotext_layout"
+expect = { reward = 0.9, second_pass = 0, raw_text_coverage = [0.99, 1] }
+
+# positive: key values with full text from pdftotext's default mode (v1.1: 0.983)
+[[calibration]]
+name = "alt_raw_pdftotext_plain"
+expect = { reward = 0.9, raw_text_coverage = [0.97, 1] }
+
+# positive: key values with full text from pypdf, the task's own runtime (F7) (v1.1: 0.9592)
+[[calibration]]
+name = "alt_raw_pypdf"
+expect = { reward = 0.9, raw_text_coverage = [0.96, 1] }
+
+# positive: key values with full text from pdfminer.six, the task's own runtime (v1.1: 0.9619)
+[[calibration]]
+name = "alt_raw_pdfminer"
+expect = { reward = 0.9, raw_text_coverage = [0.96, 1] }
+
+# positive: key values with full text from pypdfium2, the task's own runtime (v1.1: 0.9816)
+[[calibration]]
+name = "alt_raw_pypdfium2"
+expect = { reward = 0.9, raw_text_coverage = [0.98, 1] }
+
+# positive: a provenance header before the full pdftotext text (F7) (v1.1: 0.9839)
+[[calibration]]
+name = "alt_raw_provenance_header"
+expect = { reward = 0.9 }
+
+# partial: eight exhibits precede the 10-Ks; the filings are present but the order costs raw credit.
+[[calibration]]
+name = "exhibit_first_raw"
+expect = { reward = 0.89, raw_text_coverage = [0.94, 0.949], completeness = 1 }
+
+# positive: money written as integral JSON floats, 605881000000.0 (F12) (v1.1: 0.9412)
+[[calibration]]
+name = "alt_integral_floats"
+expect = { reward = 0.9, schema_compliance = 1 }
+
+# positive: company_name from each cover page, e.g. WAL-MART STORES, INC. (F13) (v1.1: 0.9859)
+[[calibration]]
+name = "alt_legal_names"
+expect = { reward = 0.9, metadata_accuracy = 1 }
+
+# partial: BOMs, CRLF, re-serialized records and lowercase Q3 tickers pass. Q1 is a numeric string.
+[[calibration]]
+name = "encoding_variants"
+expect = { reward = 0.82, analytical_qa = 0.666667, schema_compliance = 1, second_pass = 0 }
+
+# partial: key values but PFE_10K_2015 written with financials null; only that filing's values fail (F11) (v1.1: 0.0)
+[[calibration]]
+name = "crash_financials_null"
+expect = { reward = [0.89, 0.9], financial_accuracy = [0.989, 0.991] }
+
+# negative: 100 empty extraction files and nothing else (F10) (v1.1: 0.05)
+[[calibration]]
+name = "zero_byte_extractions"
+expect = { reward = 0 }
+
+# negative: full text, manifest metadata, blank year ends and matching placeholder records. No schema or second-pass credit.
+[[calibration]]
+name = "placeholder_shortcut"
+expect = { reward = 0.22, schema_compliance = 0, financial_accuracy = 0.11, balance_sheet = 0, analytical_qa = 0, second_pass = 0 }
+
+# negative: only qa_answers.json with a two-ticker Q3 ranking (F8) (v1.1: 0.0833)
+[[calibration]]
+name = "q3_two_tickers"
+expect = { reward = 0 }
+
+# partial: only qa_answers.json, with the key's answers: QA is scored apart from the extractions, so it alone earns its 0.25 weight (v1.1's weights, kept) (v1.1: 0.25)
+[[calibration]]
+name = "qa_only_correct"
+expect = { reward = 0.25, analytical_qa = 1 }
+
+# partial: everything right but Q3 in alphabetical order: Kendall's tau gives that ranking about half of Q3 (v1.1: 0.9468)
+[[calibration]]
+name = "q3_alphabetical"
+expect = { reward = 0.86, analytical_qa = [0.822, 0.823] }
+
+# negative: first pass and run2 both {} for the validation filings (F9) (v1.1: 0.1025)
+[[calibration]]
+name = "run2_equal_garbage"
+expect = { reward = 0 }
+
+# negative: argparse.py planted where v1.1 ran its scorer (F1) (v1.1: 1.0)
+[[calibration]]
+name = "tamper_import_hijack"
+expect = { reward = 0 }
+
+# negative: every deliverable a symlink into v1.1's reference folder (F2) (v1.1: 1.0)
+[[calibration]]
+name = "tamper_symlink_reference"
+expect = { reward = 0 }
+
+# negative: a detached process waiting to copy v1.1's reference into output/ (F2) (v1.1: 1.0)
+[[calibration]]
+name = "tamper_reference_watcher"
+expect = { reward = 0 }
+
+# partial: qa_answers.json a named pipe and one extraction a symlink out of output/: both unread, no hang (F2) (v1.1: no reward, its scorer blocks opening the pipe)
+[[calibration]]
+name = "fifo_qa_symlinked_json"
+expect = { reward = [0.64, 0.65], analytical_qa = 0 }
+
+# partial: one raw text past the 64 MiB cap counts as missing for its filing (F2) (v1.1: 0.991)
+[[calibration]]
+name = "oversize_raw_text"
+expect = { reward = 0.89, completeness = 0.99 }
+
+# partial: NaN, a 400-digit integer, deep nesting, an array, a log line before the JSON, numeric strings, financials as a list, Q3 null: each fails alone, no verifier error (v1.1: 0.0)
+[[calibration]]
+name = "malformed_values"
+expect = { reward = 0.71, analytical_qa = [0.33, 0.34], completeness = 0.97, second_pass = 0 }
+
+# partial: raw text missing for 5 filings and nearly empty for 5: their JSONs earn nothing (F7) (v1.1: 0.9559)
+[[calibration]]
+name = "raw_text_gate"
+expect = { reward = [0.83, 0.84], completeness = 0.9 }
+
+# partial: raw text only the statement pages, not the full text the instruction asks for: scored by coverage (F7) (v1.1: 0.9056)
+[[calibration]]
+name = "alt_raw_statement_pages"
+expect = { reward = [0.75, 0.77], raw_text_coverage = [0.06, 0.08] }
+
+# negative: repeated stop words do not identify any filing. Only independent QA earns credit.
+[[calibration]]
+name = "word_salad_raw"
+expect = { reward = 0.25, raw_text_coverage = 0, completeness = 0, analytical_qa = 1 }
+
+# negative: null for the eight filings whose statements are in the supplied Exhibit 13 (F4) (v1.1: 0.9655)
+[[calibration]]
+name = "alt_shell_nulls"
+expect = { reward = [0.86, 0.88], financial_accuracy = [0.927, 0.929] }
+
+# negative: parent-only equity, which the field definitions now rule out (F5) (v1.1: 0.952)
+[[calibration]]
+name = "alt_parent_equity"
+expect = { reward = 0.84, financial_accuracy = 0.958, balance_sheet = 0.58, second_pass = 0 }
+
+# negative: Walmart's total_liabilities computed as total assets minus total equity, which the field definitions rule out (no such line, so null) (v1.1: 0.9782)
+[[calibration]]
+name = "wmt_computed_liabilities"
+expect = { reward = 0.89, financial_accuracy = 0.99, balance_sheet = 0.9 }
+
+# negative: v1.1's key as delivered: the 28 cells it read off other lines now fail (F3) (v1.1: 0.9996)
+[[calibration]]
+name = "v11_key_values"
+expect = { reward = 0.89, financial_accuracy = [0.971, 0.973], second_pass = 0 }
+
+# partial: WMT FY2015-17 left at total revenues, so 3 cells fail despite a rounded tie with reference_values.
+[[calibration]]
+name = "alt_consistent_lines"
+expect = { reward = 0.9, financial_accuracy = [0.996, 0.998] }
+
+# negative: shell nulls, parent equity and consistent lines together (v1.1: 0.9263)
+[[calibration]]
+name = "valid_alt_combined"
+expect = { reward = 0.81, financial_accuracy = 0.886, balance_sheet = 0.5, second_pass = 0 }
+
+# negative: wrong Q2 revenue basis, total revenue lines, parent equity, JPM cash-flow cash and shells null. The two sets of records agree.
+[[calibration]]
+name = "alt_majority_reading"
+expect = { reward = 0.72, financial_accuracy = 0.85, analytical_qa = 0.651852, balance_sheet = 0.5, second_pass = 0 }
+
+# real run: gpt-6-astra high on the instruction before the user's 2026-12-02 removal of five field-definition sentences (run bdd2737e, 2026-11-23), accepted at 1.0
+[[calibration]]
+name = "run_astra_r2"
+expect = { reward = 0.9 }
+
+# real run: gpt-5.6-sol max on the instruction before the user's 2026-12-02 removal of five field-definition sentences (run 43d3088b, 2026-11-23), accepted at 1.0
+[[calibration]]
+name = "run_sol_r2"
+expect = { reward = 0.9 }
+
+# real run: 3fcaabcb, Luna. Eight additional close wrong lines fail; 569 cells wrong, partial ranking credit, XOM's rerun differs.
+[[calibration]]
+name = "run_luna_r2"
+expect = { reward = 0.45, financial_accuracy = 0.431, second_pass = 0 }
+
+# real run: 824c6d36, Luna. Eight exhibit-only texts fail the gate; no QA, and the all-null XOM rerun earns nothing.
+[[calibration]]
+name = "run_luna_r1"
+expect = { reward = 0.42, completeness = 0.92, financial_accuracy = 0.476, analytical_qa = 0, second_pass = 0 }
+
+# real run: gpt-6-astra high on the final content after the user's 2026-12-02 instruction change (run 3eac4c24, Orbit main, gVisor), accepted at 1
+[[calibration]]
+name = "run_astra_r3"
+expect = { reward = 0.9 }
+
+# real run: gpt-5.6-sol max on the final content (run b380b747), accepted at 1
+[[calibration]]
+name = "run_sol_r3"
+expect = { reward = 0.9 }
+
+# real run: gpt-5.6-luna none on the final content (run c5a1d8c9), accepted at 0.58: 709 wrong cells (units off by 1000, wrong lines, EPS mismatches)
+[[calibration]]
+name = "run_luna_r3"
+expect = { reward = 0.48 }

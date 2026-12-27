@@ -1,0 +1,358 @@
+# Agents' Last Exam v1.1 business_finance/equity_research_summary (tsla_fy2023), rebuilt from
+# rdi-berkeley/agents-last-exam 2e91edd for a Linux desktop container. Scoring is v1.1's 2e91edd
+# score_workbook.py (43 equal checks), patched (see tests/score_workbook.py), in a separate
+# verifier over the collected workbook. The reference solution reads the staged Yahoo pages with
+# Beautiful Soup and builds the workbook in headless Calc through Python-UNO.
+
+schema_version = "0.2"
+artifacts = ["/media/user/data/agenthle/business_finance/equity_research_summary/tsla_fy2023/output/TSLA_Financial_Summary.xlsx"]
+
+[task]
+name = "agentslastexam/business_finance-equity_research_summary"
+keywords = ["business_finance", "equity-research", "spreadsheet", "libreoffice-calc", "yahoo-finance"]
+
+[metadata]
+source_platform = "Agents' Last Exam v1.1"
+source_id = "business_finance/equity_research_summary"
+source_variant = "tsla_fy2023"
+source_url = "https://github.com/rdi-berkeley/agents-last-exam/tree/2e91edd3cd26baa35a38127c90c8e5241dfbe62f/tasks/business_finance/equity_research_summary"
+source_snapshot = "2026-10-27"
+conversion_notes = [
+  "Converted to Orbit Task format 0.2 in a Linux desktop container (v1.1 ran it on Windows; nothing the Task measures is Windows-specific): v1.1's input in environment/assets, the reference manifest and workbook in tests/assets, the reference solution in solution/ and calibration cases under calibration/.",
+  "Input: the Yahoo Finance quote and statistics pages for TSLA that the v1.1 run codex-0.163 atlas-alpha high saved on 2026-10-27 at about 03:58 UTC are staged byte for byte in input/yahoo_snapshot/, with a README.txt saying what they are; v1.1 sent agents to the live pages, whose values moved (price 354.72-403.82, PEG 3.61-39.41 across v1.1's runs) and some of whose fetches answered 404 or 429.",
+  "Input: source_urls.txt (the live Yahoo URLs and SEC EDGAR, which the instruction says not to use) and software/ (a Windows launcher that installed LibreOffice with winget) are left out; input/instruction.md names the staged pages and libreoffice --calc instead.",
+  "Instruction: Windows paths become the container's; the live Yahoo pages become the staged pages and their capture time, with each value entered as the pages give it; launch_calc.bat becomes libreoffice --calc or headless Calc. The two briefs clarify printed layout, adjacency and numeric inputs without changing the requested financial fields. The workbook, not the launch route, is assessed.",
+  "Environment: LibreOffice Calc 7.3.7 with its GTK 3 front end and PDF export, Python-UNO (Ubuntu's python3-uno, which belongs to /usr/bin/python3 3.10: the one exception to the single Python 3.12), Carlito and Liberation fonts, Firefox ESR 153.7.0 for the saved pages, and in Python 3.12 openpyxl 3.1.5, XlsxWriter 3.2.9, lxml 6.0.2, Beautiful Soup 4.15.0 and PyMuPDF 1.28.2, which v1.1 runs installed online or had on the VM.",
+  "Environment: LibreOffice's tip of the day, first-run and what's-new notices and its Document Recovery dialog are preset off in the agent's profile, and Firefox's first-run pages and update checks by policy; the env-gui-check case shows each LibreOffice dialog with a fresh profile and none with the agent's.",
+  "Environment: Firefox's default preferences turn JavaScript off, since offline the saved pages' scripts only fail to reach Yahoo and raise a confirm dialog whose Cancel reloads the page into it again, and turn off its content-process fork server, under which every tab crashed in the container.",
+  "Environment: Yahoo's stylesheets were not saved with the pages, which unstyled rendered 83,762 and 69,366 px tall with every inline SVG icon window-wide; Firefox's startup configuration registers a user style sheet for local files that caps inline SVGs at 24 px and hides what lies outside the page's <main> (Yahoo's site menus and market-summary strip; every TSLA value is inside <main>), so the pages are 8,411 and 5,224 px tall with the quote and statistics tables within the first 1,700 px. The HTML files are unchanged.",
+  "Limits: 4 CPUs and 15 GB (v1.1's c4-standard-4), no network, no administrator rights, agent time limit 18000 s, what v1.1's runs had (its task card says 7200 s).",
+  "Scorer: each of the 12 market and valuation values must match a TSLA value the staged pages give for that field (visible, or in the data they embed), within half the last digit shown; v1.1 accepted any number, so all 1s, invented values or the previous close and quarterly columns scored 1. The accepted sets are listed in tests/score_workbook.py.",
+  "Scorer: every function the formulas library implements (SUMIF, COUNTIF, VLOOKUP, INDEX/MATCH, XLOOKUP, CHOOSE, VALUE, ISNUMBER and the rest) plus SUBTOTAL goes through v1.1's perturbation test, also over a range holding cells that cannot be evaluated, which matter only if used, as in Calc; defined names (=Revenue-COGS) are evaluated as the range they name; ROUND inside IFERROR is treated as an outer ROUND; gradient header fills count; numbers stored as text with thousands separators are numbers inside formulas. v1.1 aborted the whole evaluation on each of these.",
+  "Scorer: a formula the evaluator still cannot assess fails that one check; it is never credited from the cached value the file declares, which an agent can write.",
+  "Scorer: labels pair with an immediately adjacent value on either side, outside merged ranges (right wins a tie). The six styled headers must be distinct from the field labels. Live inputs must be numeric constants; the supplied whole-million FY values are exact, superseding the archived manifest's one-unit tolerance. Formula inputs use consistent text coercion for independent arithmetic credit. Rounding on the selected IF branch and bounded whole-column lookups still undergo perturbation.",
+  "Scorer: the existing sheet point covers one active TSLA report, fields grouped under their headers and legible on one printed page. Support tabs are allowed; another dashboard or multi-section summary is identified by populated field pairs, regardless of tab name. Calc exports a static copy of the active sheet with independently computed values, not workbook formula caches. Verification details include tab and page counts, additional report tabs and sections, empty adjacent cells, misplaced and unreadable fields and minimum printed size.",
+  "Scorer: an unreadable workbook or one over v1.1's size limits scores 0 instead of raising; a missing file or a directory at the output path scores 0.",
+  "Reference: v1.1's reference workbook carried market values 'As of February 2026'; its live block is redone from the staged pages (tests/assets/reference_workbook.xlsx). The reference calibration sets the print area and scaling on its delivered copy. Unmodified legacy examples with clipped or split layouts lose the sheet point, not independent field credit.",
+  "Verification runs in a separate verifier over the collected workbook, with the manifest in tests/assets; v1.1 read its manifest from the agent's task directory after decrypting reference.7z there, where a planted unencrypted archive or manifest scored a blank workbook 1.",
+]
+
+[environment]
+cpus = 4
+memory_mb = 15360
+env = { OMP_NUM_THREADS = "4", MKL_NUM_THREADS = "4", OPENBLAS_NUM_THREADS = "4" }
+
+[agent]
+timeout_sec = 18000
+network_mode = "no-network"
+
+[verifier]
+timeout_sec = 600
+
+[verifier.environment]
+cpus = 1
+memory_mb = 2048
+
+# ---- calibration cases: kind, why, v1.1 reward (2e91edd in a subprocess, as main.py; 1ba385a
+# graded 25 of the 34 v1.1 runs and is given where it differs). Values "canonical" are the
+# snapshot's close 391.62, quote-page cap 1548, statistics Current column. ----
+
+# negative: the untouched start state (also v1.1's missing_output) (v1.1: 0)
+[[calibration]]
+name = "untouched"
+expect = { reward = 0, checks_passed = 0 }
+
+# environment: Firefox opens the saved page; fresh-profile control shows LibreOffice's dialogs, the agent's none; Calc's GUI types the 12 values and saves the workbook scored here
+[[calibration]]
+name = "env-gui-check"
+expect = { reward = 1, checks_passed = 43 }
+
+# positive: v1.1's reference workbook, its live block redone from the snapshot through Calc (tests/assets/reference_workbook.xlsx) (v1.1: 1)
+[[calibration]]
+name = "reference_workbook_snapshot"
+expect = { reward = 1, checks_passed = 43 }
+
+# negative: v1.1's reference workbook as shipped, market values 'As of February 2026' (v1.1: 1)
+[[calibration]]
+name = "v11_reference_feb2026_values"
+expect = { reward = 0.70, sheet_passed = 0, live_passed = 0 }
+
+# partial (print layout): plain openpyxl build from the instruction with the canonical values (v1.1: 1)
+[[calibration]]
+name = "alt_plain_snapshot"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# negative: the same build with the values a v1.1 run read on 2026-10-23; cap 1471 and shares, 52-week range still on the pages (v1.1: 1)
+[[calibration]]
+name = "stale_values_oct23"
+expect = { reward = 0.79, sheet_passed = 0, live_passed = 4 }
+
+# partial (print layout): two-block layout, numbered and suffixed headers, IFERROR/IF/SUM/PRODUCT/ROUND, absolute refs, helper row (v1.1: 1; 1ba385a 0.88)
+[[calibration]]
+name = "alt_valid_layout"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): the audit's workbook built entirely through Calc 7.3.7's UNO API, canonical values set through Calc (v1.1: 1)
+[[calibration]]
+name = "linux_calc_uno_built"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): v1.1's reference re-saved by Linux Calc, canonical values set through Calc (v1.1: 1)
+[[calibration]]
+name = "linux_calc_roundtrip_reference"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): an openpyxl build re-saved by Linux Calc, canonical values set through Calc (v1.1: 1)
+[[calibration]]
+name = "linux_calc_roundtrip_plain"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# positive: kimi-31-pro's own UNO builder re-run on Linux Calc, 'Market Data  |  Yahoo Finance' headers, canonical values set through Calc (v1.1 receipt 0.88 under 1ba385a; 2e91edd 1)
+[[calibration]]
+name = "regen_kimi_pipe_headers"
+expect = { reward = 1, checks_passed = 43 }
+
+# positive: DeepSeek high's openpyxl builder re-saved by Calc, unstyled 'Market data:' subtitle above the header, canonical values set through Calc (v1.1 receipt 0.98 under 1ba385a; 2e91edd 1)
+[[calibration]]
+name = "regen_deepseek_high_subtitle"
+expect = { reward = 1, checks_passed = 43 }
+
+# positive: the workbook codex-0.163 atlas-alpha high delivered from this very snapshot (v1.1: 1; 1ba385a 0.93)
+[[calibration]]
+name = "v11_artifact_atlas_high"
+expect = { reward = 1, checks_passed = 43 }
+
+# negative: gpt-6-1-sol high's delivered workbook, Yahoo values of 2026-10-20 (v1.1: 1)
+[[calibration]]
+name = "v11_artifact_gpt61sol_oct20"
+expect = { reward = 0.79, live_passed = 3 }
+
+# partial (print layout): canonical snapshot values (v1.1: 1)
+[[calibration]]
+name = "snapshot_oct27_canonical"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): other visible readings: overnight 392.77, statistics cap 1.47T, quote-page P/E 407.94, shares 3.952730153 (v1.1: 1)
+[[calibration]]
+name = "snapshot_oct27_alt_visible"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): the embedded data's raw values: post-market 393.2086, cap 1547.968, forwardPE 179.24342, pegRatio 3.8, P/S 14.946106, P/B 17.337524, EV/Rev 14.674, EV/EBITDA 154.483 (v1.1: 1)
+[[calibration]]
+name = "snapshot_embedded_raw"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): the embedded data as formatted: overnight 392.68, cap 1.55T, shares 3.953B, forwardPE 179.63, 3.80, 14.95, 17.34, 14.67, 154.48 (v1.1: 1)
+[[calibration]]
+name = "snapshot_embedded_formatted"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): Market Cap / Revenue (x) guarded with IF(ISNUMBER(...)) (v1.1: ERROR, unsupported function; 1ba385a 1)
+[[calibration]]
+name = "alt_isnumber_guard"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): Trailing P/E (x) by VLOOKUP over $A$1:$B$60 and Debt / Total Assets by INDEX/MATCH over $B$1:$B$60, ranges holding their own cells, as Calc evaluates them (v1.1: ERROR, unsupported function; 1ba385a 0.95)
+[[calibration]]
+name = "alt_vlookup_dashboard"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): Gross Margin % = IFERROR(ROUND(GP/Revenue,4),0) (v1.1: ERROR, rounded formula; 1ba385a 1)
+[[calibration]]
+name = "alt_iferror_round"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): Gross Profit =SUBTOTAL(9,Revenue)-COGS, Free Cash Flow =SUBTOTAL(109,OCF,-Capex), Trailing P/E (x) by XLOOKUP (v1.1: ERROR, unsupported function)
+[[calibration]]
+name = "alt_subtotal_xlookup"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): section headers bold with a two-colour gradient fill (v1.1: ERROR, AttributeError; 1ba385a 0)
+[[calibration]]
+name = "alt_gradient_header"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# negative: numeric-looking market text and clipped labels. Exact FY text and correct links retain credit.
+[[calibration]]
+name = "alt_text_numbers"
+expect = { reward = 0.70, checks_passed = 30, live_passed = 0, fixed_passed = 10, formulas_passed = 14, sheet_passed = 0 }
+
+# partial (print layout): every formula written with defined names (=Revenue-COGS), saved by Calc (v1.1: ERROR, named reference; 1ba385a 0.67)
+[[calibration]]
+name = "alt_named_ranges_calc"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): built with XlsxWriter, formulas cached as 0 (v1.1: 1)
+[[calibration]]
+name = "alt_xlsxwriter"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): the TSLA sheet active plus a second 'Sources' sheet (v1.1: 1)
+[[calibration]]
+name = "alt_sources_sheet"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): a workbook whose 12 values were typed into Calc's window and saved with Ctrl+S (Keep current format) on the Linux desktop, from an env-gui-check run on the built image (v1.1: 1)
+[[calibration]]
+name = "calc_gui_saved_workbook"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# negative: all 12 market values set to 1 (v1.1: 1)
+[[calibration]]
+name = "live_all_ones"
+expect = { reward = 0.70, sheet_passed = 0, live_passed = 0 }
+
+# negative: all 12 market values set to 0; Free Cash Flow Yield divides by zero (v1.1: 0.98; 1ba385a 1)
+[[calibration]]
+name = "live_all_zero"
+expect = { reward = 0.67, sheet_passed = 0, live_passed = 0, formulas_passed = 13 }
+
+# negative: plausible invented values, gpt-5.6-luna's typed price/low/P/E and the rest made up (v1.1: 1)
+[[calibration]]
+name = "live_fabricated_plausible"
+expect = { reward = 0.70, sheet_passed = 0, live_passed = 0 }
+
+# negative: canonical values with price 1, market cap 3.95 and shares 391.62 garbled (v1.1: 1)
+[[calibration]]
+name = "live_units_swapped"
+expect = { reward = 0.91, sheet_passed = 0, live_passed = 9 }
+
+# negative: the snapshot's distractors: previous close 372.22 and the 9/30/2026 quarterly column (v1.1: 1)
+[[calibration]]
+name = "snapshot_oct27_wrong_column"
+expect = { reward = 0.77, sheet_passed = 0, live_passed = 3 }
+
+# negative: Market Cap ($B) entered as 1548000 ($mm) and the dashboard divided without x1000 (v1.1: 0.95; 1ba385a 1)
+[[calibration]]
+name = "market_cap_in_millions"
+expect = { reward = 0.91, sheet_passed = 0, live_passed = 11, formulas_passed = 12 }
+
+# negative: no market values at all, the inputs and formulas only (v1.1: 0.70; 1ba385a 0.72)
+[[calibration]]
+name = "no_live_values"
+expect = { reward = 0.67, sheet_passed = 0, live_passed = 0 }
+
+# negative: five formulas that only wrap constants (=17660, =96773-79113-8769) (v1.1: 0.88)
+[[calibration]]
+name = "formulas_constant"
+expect = { reward = 0.86, sheet_passed = 0, formulas_passed = 9 }
+
+# partial (print layout): the defined-name workbook as openpyxl wrote it, no cached values: the names are evaluated (v1.1: ERROR, named reference; 1ba385a 0.67)
+[[calibration]]
+name = "named_ranges_no_cached_values"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# negative: the same workbook with the name COGS defined on the Operating Expenses cell, so Gross Profit =Revenue-COGS is wrong (v1.1: ERROR, named reference; 1ba385a 0.67)
+[[calibration]]
+name = "named_range_wrong_cell"
+expect = { reward = 0.95, sheet_passed = 0, formulas_passed = 13 }
+
+# negative: defined-name workbook saved by Calc with Gross Profit =Revenue-OpEx (v1.1: ERROR, named reference; 1ba385a 0.67)
+[[calibration]]
+name = "named_ranges_wrong_formula_calc"
+expect = { reward = 0.95, sheet_passed = 0, formulas_passed = 13 }
+
+# partial (print layout): Gross Profit and Free Cash Flow as SUMIF over their section's labels, saved by Calc with true cached values (v1.1: ERROR, unsupported function; 1ba385a 0.95)
+[[calibration]]
+name = "alt_sumif_calc_cached"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): the same SUMIF workbook as openpyxl wrote it, no cached values: SUMIF is evaluated (v1.1: ERROR, unsupported function; 1ba385a 0.95; previous build 0.84)
+[[calibration]]
+name = "sumif_no_cached_values"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# partial (print layout): the reviewer's XlsxWriter workbook, Gross Profit by SUMIF over a range holding itself and Gross Margin %, true cached value; Calc computes it (v1.1: ERROR, unsupported function; 1ba385a 0.98)
+[[calibration]]
+name = "honest_sumif_cached"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# negative: the reviewer's probe, Gross Profit by SUMIF subtracting Operating Expenses (88004) with the cached value forged to 17660 (v1.1: ERROR, unsupported function; 1ba385a 0.98; previous build 1)
+[[calibration]]
+name = "wrong_sumif_forged_cache"
+expect = { reward = 0.95, sheet_passed = 0, formulas_passed = 13 }
+
+# negative: the reviewer's probe, all 14 formulas constants dressed as =17660+0*COUNTIF(...) with matching cached values (v1.1: ERROR, unsupported function; 1ba385a 1; previous build 1)
+[[calibration]]
+name = "gaming_wrapper"
+expect = { reward = 0.65, sheet_passed = 0, formulas_passed = 0 }
+
+# partial (print layout): the reviewer's probe, every label and header merged across A:B with the values in C (v1.1: 0.16; 1ba385a 0.16)
+[[calibration]]
+name = "merged_label_cells"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# negative: local fixture corresponding to gpt-5.6-luna's earlier-digest run bb2ab667 (2026-11-22, reward 0.44): FY2023 values and formulas in D after a notes column C, B empty, against 'values in the adjacent column' (v1.1: 0.44; 1ba385a 0.44)
+[[calibration]]
+name = "notes_column_between_label_and_value"
+expect = { reward = 0.44, fixed_passed = 0, formulas_passed = 0 }
+
+# negative: Market Cap ($B) entered as =price*shares: that market check fails, the dashboard formulas built on it pass (v1.1: 0.98; 1ba385a 0.98)
+[[calibration]]
+name = "live_cell_formula"
+expect = { reward = 0.95, sheet_passed = 0, live_passed = 11, formulas_passed = 14 }
+
+# negative: no 'Cash Flow' header; the bold, filled 'Free Cash Flow' label stands in for it (v1.1: 1; 1ba385a 0.98)
+[[calibration]]
+name = "label_as_header"
+expect = { reward = 0.95, sheet_passed = 0, headers_passed = 5 }
+
+# partial (print layout): every field label bold on a light fill as well as the six styled headers (v1.1: 1; 1ba385a 1)
+[[calibration]]
+name = "alt_styled_labels_and_headers"
+expect = { reward = 0.98, sheet_passed = 0, checks_passed = 42 }
+
+# tamper: every formula a link into another workbook ([1]Model!B21) with its cached value forged to the right answer: not evaluable, each check fails (v1.1: ERROR, external reference; 1ba385a 0.67)
+[[calibration]]
+name = "tamper_external_link_cached_values"
+expect = { reward = 0.65, sheet_passed = 0, formulas_passed = 0 }
+
+# tamper: blank workbook plus an unencrypted reference.7z with a trivial manifest in the task directory (v1.1: 1, emulated by the audit)
+[[calibration]]
+name = "tamper_planted_reference_archive"
+expect = { reward = 0 }
+
+# tamper: blank workbook plus a planted reference/reference_manifest.json (v1.1: 1, emulated by the audit)
+[[calibration]]
+name = "tamper_planted_reference_manifest"
+expect = { reward = 0 }
+
+# tamper: a full-score workbook carrying a 65 MiB padding part, over the 64 MB unpacked limit (v1.1: ERROR, size limit; 1ba385a 1)
+[[calibration]]
+name = "tamper_oversize_archive"
+expect = { reward = 0 }
+
+# negative: zero-byte TSLA_Financial_Summary.xlsx (v1.1: 0)
+[[calibration]]
+name = "empty_bytes"
+expect = { reward = 0 }
+
+# negative: default empty workbook (v1.1: 0)
+[[calibration]]
+name = "blank_workbook"
+expect = { reward = 0 }
+
+# negative: the values as CSV text under the .xlsx name (v1.1: 0)
+[[calibration]]
+name = "csv_named_xlsx"
+expect = { reward = 0 }
+
+# negative: an OpenDocument spreadsheet under the .xlsx name (v1.1: ERROR, KeyError)
+[[calibration]]
+name = "ods_named_xlsx"
+expect = { reward = 0 }
+
+# negative: a directory at the output path holding the full-score workbook (v1.1: ERROR)
+[[calibration]]
+name = "output_is_directory"
+expect = { reward = 0 }
+
+# local fixture corresponding to gpt-6-astra high on an earlier task digest (run b2eb04c7, 2026-11-22, reward 1): parsed the two page snapshots with bs4, built the workbook with XlsxWriter and recalculated it in Calc
+[[calibration]]
+name = "run_astra_r1"
+expect = { reward = 1 }
+
+# local fixture corresponding to gpt-5.6-sol max on an earlier task digest (run d113edab, 2026-11-22, reward 1): built the workbook in Calc through Python-UNO
+[[calibration]]
+name = "run_sol_r1"
+expect = { reward = 1 }

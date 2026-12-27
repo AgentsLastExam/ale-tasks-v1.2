@@ -1,0 +1,13 @@
+name: tasks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: AgentsLastExam/orbit/.github/workflows/task-check.yml@main
