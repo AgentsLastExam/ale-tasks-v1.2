@@ -153,6 +153,35 @@ class Scoring(unittest.TestCase):
             with self.subTest(event=event):
                 self.check(draw(event), .8, 'track_evidence')
 
+    def test_ruler_and_split_grid(self):
+        # The ruler abuts the lane. A grid line breaks around a visible
+        # annotation. Its two segments still reach opposite lane edges.
+        def panel(bg, ink, line, label='VCF: no calls'):
+            frame = f'<rect x="100" y="94" width="600" height="46" fill="{bg}"/>'
+            ticks = ''.join(f'<line x1="{x}" y1="89" x2="{x}" y2="94" stroke="{ink}"/>'
+                            for x in range(120, 690, 25))
+            grid = ''.join(f'<line x1="{x}" y1="{a}" x2="{x}" y2="{b}" stroke="{line}"/>'
+                           for x, a, b in [(250, 94, 140), (550, 94, 140), (400, 94, 102), (400, 126, 140)])
+            return view(before=frame + ticks + grid, lane=label, ruler='centre').replace(
+                'x="100" y="120"', f'x="400" y="120" fill="{ink}" text-anchor="middle"')
+        for palette in [('#fff', '#111', '#ddd'), ('#192a3c', '#fff', '#324357'),
+                        ('#f5e8f1', '#4e2580', '#decadd')]:
+            with self.subTest(palette=palette):
+                self.check(panel(*palette), 1)
+        doc = panel('white', 'black', '#ddd')
+        # The local result and a separate explanatory note can occupy
+        # different parts of the same lane.
+        note = '<text x="400" y="120" text-anchor="middle">Spans checked</text>'
+        self.check(doc.replace('x="400" y="120"', 'x="230" y="120"').replace('</svg>', note + '</svg>'), 1)
+        for wrong in (doc.replace('x="400" y="120"', 'x="230" y="120"'),
+                      doc.replace('y1="126"', 'y1="115"'),
+                      doc.replace('y1="126" x2="400" y2="140" stroke="#ddd"',
+                                  'y1="126" x2="400" y2="140" stroke="red"'),
+                      doc.replace('y1="89" x2="120" y2="94"', 'y1="96" x2="120" y2="104"'),
+                      doc.replace('</svg>', '<circle cx="607" cy="118" r="4"/></svg>')):
+            with self.subTest(document=wrong[:175]):
+                self.check(wrong, .8, 'track_evidence')
+
     def test_local_or_context_lane(self):
         swatch = '<rect x="340" y="109" width="9" height="9"/><text x="353" y="117">DEL</text>'
         legend = swatch + swatch.replace('340', '410').replace('353', '423').replace('DEL', 'INV')

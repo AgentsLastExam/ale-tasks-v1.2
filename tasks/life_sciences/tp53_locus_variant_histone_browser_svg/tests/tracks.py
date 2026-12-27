@@ -162,10 +162,11 @@ def lane_marks(glyphs, panels, shapes, paint, ruler, labels):
     """Distinguish lane annotations from localized variant marks in the final image."""
     if not glyphs:
         return False
-    captions, keys = [], {}
+    captions, annotations, keys = [], [], {}
     for (text, pos), half in labels:
         if not pos:
             continue
+        annotations.append((*pos, half))
         if empty_result(text):
             captions.append((*pos, half))
         if re.fullmatch(KINDS, text, re.I):
@@ -184,7 +185,7 @@ def lane_marks(glyphs, panels, shapes, paint, ruler, labels):
                     legend.setdefault(y, {})[kind] = elem
     swatches = {elem for row in legend.values() if len(row) >= 2 for elem in row.values()}
     ticks = {round(x) for x, _ in ruler}
-    grid, backgrounds, marks = {}, set(), set()
+    grid, fragments, backgrounds, marks = {}, {}, set(), set()
     # Axis end caps form a frame, including when the locus estimate
     # places just one of the caps inside the lane.
     caps = {(round(x), round(t), round(b)) for e, (x, t, r, b) in shapes.items()
@@ -212,10 +213,27 @@ def lane_marks(glyphs, panels, shapes, paint, ruler, labels):
                 and all((round(x), round(top), round(bottom)) in caps for x in (l, r))
                 for l, y, r in axes):
             continue
-        if frames and tag in ('line', 'rect') and width <= 2 and round((left + right) / 2) in ticks:
-            grid[elem] = round((left + right) / 2)
-        else:
-            marks.add(elem)
+        column = round((left + right) / 2)
+        if tag in ('line', 'rect', 'path') and width <= 2 and column in ticks:
+            if frames:
+                grid[elem] = column
+                continue
+            fragments.setdefault(column, []).append(elem)
+        marks.add(elem)
+    # A grid can stop above a caption and resume below it. Only join two
+    # segments registered to the same tick, spanning the lane between them,
+    # with a visible label in the gap. The rendered contrast test still applies.
+    for column, group in fragments.items():
+        if len(group) != 2:
+            continue
+        upper, lower = sorted(group, key=lambda elem: shapes[elem][1])
+        _, top, _, gap_start = shapes[upper]
+        _, gap_end, _, bottom = shapes[lower]
+        if (any(abs(a - top) <= 1.5 and abs(b - bottom) <= 1.5 for a, b in panels.values())
+                and any(gap_start < y < gap_end and abs(column - x) <= half for x, y, half in annotations)):
+            for elem in group:
+                marks.remove(elem)
+                grid[elem] = column
     # A single vertical line is ambiguous even if it lands on a tick.
     if len(set(grid.values())) < 2:
         marks.update(grid)
@@ -293,9 +311,14 @@ def track_check(items, shapes, paint, span, start, end, ruler, labels_with_width
         # lane edges to keep margin badges out of the variant interval.
         left = min(shapes[elem][0] for elem in panels)
         right = max(shapes[elem][2] for elem in panels)
-    bands = [(top - 4, bottom + 4) if bottom - top >= 5 else (top - 12, bottom + 12)
-             for top, bottom in panels.values()]
-    bands.extend((row - 15, row + 6) for row in rows)
+    # Use actual framed lane interiors. A ruler tick that ends at the
+    # outside edge of the frame is not an event inside it. Infer a band
+    # from a label or a thin baseline only when no frame encloses it.
+    frames = [(top, bottom) for top, bottom in panels.values() if bottom - top >= 5]
+    bands = list(frames)
+    bands.extend((top - 12, bottom + 12) for top, bottom in panels.values()
+                 if bottom - top < 5 and not any(a <= top <= b for a, b in frames))
+    bands.extend((row - 15, row + 6) for row in rows if not any(a <= row <= b for a, b in frames))
     glyphs = {elem for elem, (low, top, high, bottom) in shapes.items()
               if elem not in panels and left <= (low + high) / 2 <= right
               and high - low < 0.72 * width and max(high - low, bottom - top) >= 2
