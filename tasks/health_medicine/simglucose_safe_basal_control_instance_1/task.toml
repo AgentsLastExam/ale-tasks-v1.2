@@ -219,7 +219,7 @@ expect = { reward = 0.64, catastrophic_episode_count = 0, mean_tir_70_180 = [0.6
 # positive: v1.1's claude-opus-5-5 deliverable (exact), NumPy multiple-model MPC: 1 catastrophic
 # episode on v1.1's hidden set, none here; TIR 0.709 (v1.1: 0.6639)
 # TIR is not bit-reproducible across CPUs (its MPC's NumPy/OpenBLAS kernels differ): 0.708564 on
-# Intel (g2), 0.709026 on AMD EPYC (knossos); the band covers both, the reward stays exact.
+# Intel (g2), 0.709026 on AMD EPYC; the band covers both, the reward stays exact.
 [[calibration]]
 name = "valid_alt_opus_mpc"
 expect = { reward = 0.71, catastrophic_episode_count = 0, mean_tir_70_180 = [0.7075, 0.7105] }

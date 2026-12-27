@@ -275,7 +275,7 @@ expect = { reward = 0.71, nominal_drc_lvs_clean = 1, both_seeds_physical_targets
 name = "run_luna_r2"
 expect = { reward = 0.66, nominal_drc_lvs_clean = 1, both_seeds_physical_targets_met = 0 }
 
-# real run, Claude Code with Opus 5.5 high, run 242efa05 (two-agent scan, final content, on knossos): hierarchical synthesis with the platform adder map and CTS clustering, without the reference's two arithmetic switches; the evaluator's rebuild meets every target (21.5 mW, timing met, DRC 0, LVS match, reseeded layout differs, 2 stamped passes); its config sets LEC_CHECK = 0, which it needed on that AVX-512-less host before the image and the verifier turned the check off
+# real run, Claude Code with Opus 5.5 high, run 242efa05 (two-agent scan, final content): hierarchical synthesis with the platform adder map and CTS clustering, without the reference's two arithmetic switches; the evaluator's rebuild meets every target (21.5 mW, timing met, DRC 0, LVS match, reseeded layout differs, 2 stamped passes); its config sets LEC_CHECK = 0, which it needed on that AVX-512-less host before the image and the verifier turned the check off
 [[calibration]]
 name = "run_opus"
 expect = { reward = 1, nominal_drc_lvs_clean = 1, both_seeds_physical_targets_met = 1, journal_points = 10 }
