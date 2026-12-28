@@ -42,3 +42,10 @@ RUN install -d -o user -g user ${BASE}/output \
     && chmod 0755 ${BASE}/software/sabaki-v0.52.2-linux-x64.AppImage \
     && chown user:user /media/user/data/agenthle /media/user/data/agenthle/computing_math \
         /media/user/data/agenthle/computing_math/go_game_reconstruction_1
+
+COPY instrument.py entry.js recorder.py /opt/
+COPY entry.conf /etc/supervisor/conf.d/05-sabaki.conf
+RUN cd /opt && app=${BASE}/software/sabaki-v0.52.2-linux-x64.AppImage \
+    && "$app" --appimage-extract >/dev/null && mv squashfs-root sabaki \
+    && python3 -I instrument.py && chmod -R a+rX sabaki \
+    && rm "$app" && ln -s /opt/sabaki/sabaki "$app"

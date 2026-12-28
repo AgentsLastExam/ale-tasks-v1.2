@@ -10,3 +10,5 @@ if [ -d "$here/assets/files" ]; then
   done
 fi
 if [ -f "$here/prepare.sh" ]; then bash "$here/prepare.sh"; fi
+# Match the replay contract while retaining the other slices and the case's test condition.
+cp -R "$here/assets/replay/." /media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/

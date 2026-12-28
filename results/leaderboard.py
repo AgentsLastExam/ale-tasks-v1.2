@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import tomllib
 from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -107,6 +108,15 @@ def summary(key, records, size, marker=""):
     return -score, key, "| " + " | ".join(cells) + " |"
 
 
+def check_limits():
+    for row in read("tasks.csv"):
+        spec = HERE.parent / "tasks" / row["task"] / "task.toml"
+        with spec.open("rb") as f:
+            timeout = tomllib.load(f)["agent"]["timeout_sec"]
+        if int(row["agent_timeout_sec"]) != 18000 or timeout != 18000:
+            raise ValueError(f"Expected a five-hour agent limit for {row['task']}")
+
+
 def render(common=False):
     manifest = list(read("tasks.csv"))
     tasks = {r["task"] for r in manifest}
@@ -173,6 +183,8 @@ def main():
         "--check", action="store_true", help="fail if the README is stale"
     )
     args = parser.parse_args()
+    if args.write or args.check:
+        check_limits()
     tables = render(args.common)
     if not (args.check or args.write):
         print(tables)

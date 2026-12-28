@@ -20,8 +20,8 @@ The order is v1.1's main.py evaluate(), with physical checks:
 6. v1.1's render_human_views.py renders the OBJ's 14 views (Cycles on the CPU, 1024 px, 32
    samples), with the ground cut measured from zero; the reference side is v1.1's frozen renders, because
    the reference model itself was not released.
-7. building/judge.py asks seven of the eight criteria of the Judge, three times each, and takes the
-   majority. Criterion 2 (floor levels, especially in the Tower) also needs the Tower's floor
+7. building/judge.py asks up to seven independent questions. Geometry vetoes skip the
+   corresponding question. Each remaining majority stops after two matching votes. Criterion 2 (floor levels, especially in the Tower) also needs the Tower's floor
    slabs in the OBJ: building/tower_levels.py must find at least two slab levels inside the
    Tower's outline between 17 m and 34 m (the reference shows four, the drawings four); the Judge
    reads curtain-wall transoms as floors, so a Tower without slabs scored full marks. Criterion 4

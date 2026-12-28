@@ -189,7 +189,10 @@ class VisualTests(unittest.TestCase):
                                      (wrong, wrong, "hero_render")):
             self.assertTrue(verify.match(export, render)["ok"])
 
-            def ask(name, prompt, files):
+            def ask(name, prompt, files, schema=None):
+                if schema:
+                    self.assertEqual(set(schema["required"]), {"headline_subheadline", "layout", "polish"})
+                    return {key: {"answer": "YES", "reason": "fixture vote"} for key in schema["required"]}
                 yes = True
                 if name == "onepager_hero_render":
                     self.assertIn("side space", prompt)

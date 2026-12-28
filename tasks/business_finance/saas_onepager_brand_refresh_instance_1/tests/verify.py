@@ -313,8 +313,12 @@ def _render_height(deck: O.Deck) -> int | None:
 
 def _majority(ask, name: str, prompt: str, files: list[str]) -> dict:
     votes = [ask(name, prompt, files) for _ in range(2)]
+    return resolve(votes, lambda: ask(name, prompt, files))
+
+
+def resolve(votes, tiebreak):
     if votes[0]["answer"] != votes[1]["answer"]:
-        votes.append(ask(name, prompt, files))
+        votes.append(tiebreak())
     yes = sum(v["answer"] == "YES" for v in votes)
     return {"yes": yes * 2 > len(votes), "votes": [v["answer"] for v in votes],
             "reasons": [v.get("reason", "") for v in votes]}
@@ -385,6 +389,20 @@ def visual(ask, render_img: Image.Image, reference: Image.Image, original: Image
     for key, img in pages.items():
         paths[key] = str(work / f"{key}.png")
         img.save(paths[key])
+    # Keep both detail crops at native resolution. A smaller overview
+    # supplies position and page boundaries for a second independent view.
+    overview = sub.copy()
+    overview.thumbnail((768, 1366), Image.Resampling.LANCZOS)
+    overview_path = str(work / "overview.png")
+    overview.save(overview_path)
+
+    def region_vote(name, prompt, files):
+        if len(files) != 3:
+            return _majority(ask, name, prompt, files)
+        # Preserve a full-page vote. A disagreement always goes to full resolution.
+        calls = iter([files, [overview_path, *files[1:]], files])
+        return _majority(lambda n, p, _: ask(n, p, next(calls)), name, prompt, files)
+
     jobs = {}
     comparisons = {}
     for label, question in REGION_RUBRIC.items():
@@ -429,10 +447,25 @@ def visual(ask, render_img: Image.Image, reference: Image.Image, original: Image
         files = [paths["submission"], paths["original" if key == "tone" else "reference"]]
         jobs[("global", key)] = (f"{CONTEXT}\n\n{intro}\n\nQuestion: {question}", files)
     suffix = '\nRespond with a JSON object: {"answer": "YES" or "NO", "reason": "<one short sentence>"}.'
+    # These three questions use identical, full-resolution page pairs.
+    # Keep separate responses and break each tie in its own fresh context.
+    pair = [("region", "headline_subheadline"), ("global", "polish"), ("global", "layout")]
+    fields = {k: SCHEMA for _, k in pair}
+    common = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
+    questions = "\n".join(f"{key}: {jobs[group, key][0].rsplit('Question: ', 1)[1]}"
+                          for group, key in pair)
+    prompt = (f"{CONTEXT}\n\n{PAGES}\n\nAnswer each question independently with YES or NO "
+              f"and one short reason. Do not carry a defect over to other criteria.\n{questions}")
     with ThreadPoolExecutor(max_workers=JUDGE_WORKERS) as pool:
-        futures = {key: pool.submit(_majority, ask, f"onepager_{key[1]}", prompt + suffix, files)
-                   for key, (prompt, files) in jobs.items()}
+        paired = [pool.submit(ask, "onepager_pages", prompt, jobs[pair[0]][1], common)
+                  for _ in range(2)]
+        futures = {key: pool.submit(region_vote, f"onepager_{key[1]}", prompt + suffix, files)
+                   for key, (prompt, files) in jobs.items() if key not in pair}
         answers = {key: f.result() for key, f in futures.items()}
+        for key in pair:
+            question, files = jobs[key]
+            answers[key] = resolve([f.result()[key[1]] for f in paired],
+                                   lambda: ask("onepager_" + key[1], question + suffix, files))
     region = {label: answers[("region", label)] for label in REGION_RUBRIC}
     glob = {key: answers[("global", key)] for key in GLOBAL_RUBRIC}
     for label in ("pricing_table", "kpi_cards"):
@@ -565,8 +598,8 @@ def evaluate(ask) -> dict:
 def main() -> None:
     from orbit_verify import judge, write
 
-    def ask(name: str, prompt: str, files: list[str]) -> dict:
-        return judge("llm", name, prompt=prompt, output_schema=SCHEMA, files=files)
+    def ask(name: str, prompt: str, files: list[str], schema=SCHEMA) -> dict:
+        return judge("llm", name, prompt=prompt, output_schema=schema, files=files)
 
     _check_verifier_paths()
     write(finite(evaluate(ask)))

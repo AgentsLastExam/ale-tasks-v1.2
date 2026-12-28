@@ -3,7 +3,7 @@
 # tests/verify.py), in a separate verifier over the candidate SGF.
 
 schema_version = "0.2"
-artifacts = ["/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/output/*.sgf"]
+artifacts = ["/run/ale-go/saves.jsonl", "/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/output/*.sgf"]
 
 [task]
 name = "agentslastexam/computing_math-go_game_reconstruction_1"
@@ -27,7 +27,7 @@ conversion_notes = [
   "Scorer rewritten: the eight positions still earn 1/8 each, but only for one 19x19 game of exactly 168 moves, without passes or setup stones, alternating from Black and opening with the given moves.",
   "Scorer replays every move under Chinese rules (captures, no suicide, positional superko); v1.1 credited shuffled stones, suicides, passes in place of captures and extra moves after move 168.",
   "Any legal reconstruction can earn the eight checkpoint credits. RE and RU labels are optional and unscored. Multiple SGFs require reconstructed_game.sgf. Broken verifier inputs fail verification.",
-  "For nonzero board scores, an Orbit LLM Judge checks required incremental Sabaki GUI entry, export and tool restrictions against recorded actions/results and the submitted main line. A method violation earns zero; the board score is retained separately. Unavailable or inconclusive evidence fails verification. Oracle fixtures test board scoring only, not method compliance.",
+  "Sabaki records successful GUI placements and saved move sequences. The verifier matches every prefix of the main line and a completed save. No agent log or model grader is required.",
 ]
 
 [environment]
@@ -44,6 +44,10 @@ timeout_sec = 600
 [verifier.environment]
 cpus = 1
 memory_mb = 4096
+
+[[calibration]]
+name = "solution"
+expect = { reward = 1 }
 
 # negative: the untouched start state earns nothing
 [[calibration]]
@@ -63,42 +67,42 @@ expect = { reward = 1 }
 # negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
 [[calibration]]
 name = "alt_offline_construction_seed1"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
 [[calibration]]
 name = "alt_offline_construction_seed4"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
 [[calibration]]
 name = "alt_offline_construction_seed7"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: Built from the final board and constraints only. A legal 168-move game that ends in the final... (v1.1: 0.125)
 [[calibration]]
 name = "alt_offline_construction_seed8"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: A real Codex output from the pilot, made without the intermediate positions. A legal 168-move... (v1.1: 0.125)
 [[calibration]]
 name = "alt_pilot_run_13ce7d8a"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: A real Codex output from the pilot, made without the intermediate positions. A legal 168-move... (v1.1: 0.125)
 [[calibration]]
 name = "alt_pilot_run_76093b24"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: The reference with many moves reordered across intervals: only the final position is reached.... (v1.1: 0.125)
 [[calibration]]
 name = "alt_reference_swap_all"
-expect = { reward = 0.13 }
+expect = { reward = 0.125 }
 
 # negative: The reference with moves 10 and 12 swapped: misses only the position after move 10. (ALE rounds... (v1.1: 0.875)
 [[calibration]]
 name = "alt_reference_swap_one"
-expect = { reward = 0.88 }
+expect = { reward = 0.875 }
 
 # positive: The reference game with moves 12/14 and 27/29 swapped (same colour, inside one interval): a...
 [[calibration]]
@@ -125,10 +129,10 @@ expect = { reward = 0 }
 name = "empty_file"
 expect = { reward = 0 }
 
-# positive: Environment check: Sabaki starts from the staged AppImage as the agent user and shows its window...
+# Negative control: opening Sabaki and copying an SGF without entering moves.
 [[calibration]]
 name = "env-sabaki-starts"
-expect = { reward = 1 }
+expect = { reward = 0 }
 
 # negative: The 154 final stones as moves, all black then all white: no alternation, wrong opening, 154... (v1.1: 0.125)
 [[calibration]]

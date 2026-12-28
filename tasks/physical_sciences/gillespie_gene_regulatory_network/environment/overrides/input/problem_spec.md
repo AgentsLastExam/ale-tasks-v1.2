@@ -296,10 +296,6 @@ Use `numpy.random.default_rng(seed)` for all random number generation. This ensu
 
 ## Compute Budget
 
-The tier estimates are illustrative, not minimum runtimes.
-
-- Tier 1: < 1 minute
-- Tier 2: 10-30 minutes (10 trajectories x 10^6 events)
-- Tier 3: 2-6 hours (150 exact SSA trajectories + tau-leaping comparison)
-
-Total wall-clock limit: 8 hours on a standard 4-core machine at ~3 GHz.
+You have 5 hours of wall-clock time for all three tiers combined on a 4-core machine.
+Tier 3 is the most demanding part (150 exact SSA trajectories plus the tau-leaping comparison).
+Plan for it when choosing how to implement and test your simulator.

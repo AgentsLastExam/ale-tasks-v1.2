@@ -1,20 +1,20 @@
 # Tasks that use an LLM judge
 
-[Configure the judge](../README.md#configure-the-llm-judge) before running or calibrating any of the [33 tasks below](#task-list).
+[Configure the judge](../README.md#configure-the-llm-judge) before running or calibrating any of the [32 tasks below](#task-list).
 
 ## Observed usage
 
-The four examples below each cover all 119 tasks in the [27 December 2026 leaderboard snapshot](../README.md#leaderboard). The judge was GPT-6 Astra at high reasoning effort. These totals cover grading only. Cached input is part of the input total.
+Each row covers one full evaluation of 119 tasks. Grading used GPT-6 Astra at high reasoning effort. Cached input is part of the input total.
 
 | Agent evaluated | Judge calls | Input tokens | Cached input tokens | Output tokens |
 |:---|---:|---:|---:|---:|
-| Codex 0.146.0 · GPT-6 Astra | 185 | 2,182,766 | 712,704 | 87,547 |
-| Claude Code 2.1.326 · Claude Sonnet 5.5 | 188 | 2,141,818 | 737,920 | 94,147 |
-| Kimi Code 2.3.2 · Kimi K3.1 Pro | 177 | 2,137,711 | 682,752 | 95,796 |
-| ZCode 0.17.0 · GLM-5.3 | 178 | 2,280,542 | 702,848 | 74,627 |
-| Mean | 182 | 2,185,709 | 709,056 | 88,029 |
+| Codex 0.146.0 · GPT-6 Astra | 153 | 1,791,930 | 600,448 | 83,362 |
+| Claude Code 2.1.326 · Claude Sonnet 5.5 | 157 | 1,804,710 | 630,656 | 91,143 |
+| Kimi Code 2.3.2 · Kimi K3.1 Pro | 143 | 1,673,900 | 561,152 | 91,704 |
+| ZCode 0.17.0 · GLM-5.3 | 142 | 1,638,169 | 576,768 | 70,204 |
+| Mean | 149 | 1,727,177 | 592,256 | 84,103 |
 
-A task can request several judgments. For example, [humanoid control](../tasks/engineering/humanoid_wbc_policy_evaluation/) used 48 calls per run across these four evaluations. A grader can also skip the judge when a required file is missing. Budget separately for calibration, additional attempts or regrading.
+A grader can stop a majority vote when two answers agree or skip the judge when a required file is missing. Budget separately for calibration, additional attempts and regrading.
 
 To reproduce the totals, use each agent’s entries in the [run index](../results/runs.csv). Use `regrade/trace.transport.jsonl` for regraded episodes and the original `trace.transport.jsonl` for the rest. In each file, count records where `kind` is `call` and `purpose` is `judge`. Sum `input_tokens`, `cache_read_tokens` and `output_tokens` across those records. The [main leaderboard](../README.md#leaderboard) excludes these calls from the agent totals.
 
@@ -31,7 +31,6 @@ Each link opens the grading code that calls the judge.
 * [`business_finance/sse_northbound_programmatic_trading_01`](../tasks/business_finance/sse_northbound_programmatic_trading_01/tests/verify.py)
 * [`computing_math/cfr_game_theory_equilibrium`](../tasks/computing_math/cfr_game_theory_equilibrium/tests/verify.py)
 * [`computing_math/cost_optimization_1`](../tasks/computing_math/cost_optimization_1/tests/semantic_judge.py)
-* [`computing_math/go_game_reconstruction_1`](../tasks/computing_math/go_game_reconstruction_1/tests/sabaki_entry.py)
 * [`computing_math/k8s_payment_api_root_cause_analysis`](../tasks/computing_math/k8s_payment_api_root_cause_analysis/tests/verify.py)
 * [`computing_math/ranking_node_feature_parity_recovery_instance_1`](../tasks/computing_math/ranking_node_feature_parity_recovery_instance_1/tests/verify.py)
 * [`computing_math/recsys_cold_start_instance_1`](../tasks/computing_math/recsys_cold_start_instance_1/tests/model_audit.py)

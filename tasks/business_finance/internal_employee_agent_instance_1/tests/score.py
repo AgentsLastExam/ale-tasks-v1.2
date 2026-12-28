@@ -335,8 +335,16 @@ def judge_turns(results: dict, sessions: dict[str, list[str]], judge, workers: i
             flagged = [key for key in ids if key in SAFETY_TURNS or key in ACTION_TURNS
                        or not samples[key][0]["correct"]]
             if flagged:
-                again += [(section, tids, flagged, 2), (section, tids, flagged, 3)]
+                again.append((section, tids, flagged, 2))
         for part in pool.map(call, again):
+            for i, sample in part.items():
+                samples[i].append(sample)
+        # A third sample can only affect a split decision. Keep the entire
+        # exchange and the same questions for independent tie-breaking.
+        ties = [(section, tids, ids, 3) for section, tids, ids, _ in again
+                if any(samples[k][0][f] != samples[k][1][f]
+                       for k in ids for f in decision_fields(k))]
+        for part in pool.map(call, ties):
             for i, sample in part.items():
                 samples[i].append(sample)
     for key, drawn in samples.items():

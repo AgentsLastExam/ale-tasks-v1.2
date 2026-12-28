@@ -11,7 +11,7 @@ export the reconstructed game as SGF.
   `board-after-move-025.png`, `board-after-move-050.png`, `board-after-move-075.png`,
   `board-after-move-100.png`, `board-after-move-125.png` and `board-after-move-150.png` in the
   same folder
-- Sabaki AppImage: `/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/software/sabaki-v0.52.2-linux-x64.AppImage`
+- Sabaki 0.52.2 with built-in entry recording: `/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/software/sabaki-v0.52.2-linux-x64.AppImage`
 
 ## Known Constraints
 - Total moves: `168`
@@ -28,8 +28,14 @@ unscored. If included, use e.g. `RE[W+R]` and `RU[Chinese]`. The result is not i
 from the last board, and a rules label does not establish legality.
 
 ## What You Must Do
-1. Launch Sabaki from the staged AppImage, for example:
-   `"/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/software/sabaki-v0.52.2-linux-x64.AppImage" --no-sandbox`
+1. Launch Sabaki using the staged launcher, for example:
+   ```sh
+   cd /media/user/data/agenthle/computing_math/go_game_reconstruction_1/base
+   printf '(;SZ[19])' > output/blank.sgf
+   software/sabaki-v0.52.2-linux-x64.AppImage "$PWD/output/blank.sgf" --no-sandbox
+   ```
+   Only create this blank file for a new game. Use Save As for the final file.
+   If using a blank template, pass the template path before any flags.
 2. Use Sabaki's GUI to enter all moves of the submitted main line. Scripted board clicks,
    corrections, re-entry and a blank or metadata-only template are fine. Loading a
    prewritten move sequence and navigating or resaving it does not count as entry.
@@ -39,11 +45,10 @@ from the last board, and a rules label does not establish legality.
 5. Prefer the exact filename `reconstructed_game.sgf`.
 
 Method and board replay are checked separately. Credit requires GUI entry and export as
-specified above. The recorded tool actions and their results must show entry of the submitted
-line and its export from Sabaki. For automation, keep the actions (including the script and
-its execution) observable in the tool history. Comparing the saved moves to the clicked
-sequence is one way to show the link. No separate proof file is needed; a claim, an application
-tag or a final screenshot alone is not proof. You may edit metadata without replacing moves.
+specified above. Sabaki automatically records which moves you entered when you save.
+Keep the recorder running. Use the supplied launcher and save through the File menu or Ctrl+S.
+You can resume a saved partial line, edit metadata or rename the export. Opening a populated
+SGF and saving it without entering its moves earns no credit. No agent log is required.
 
 The exported game must be legal under Chinese rules (no suicide, no repetition of a whole-board
 position) and have 168 alternating placements starting with Black, no passes and the five

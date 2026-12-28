@@ -5,6 +5,7 @@
 
 schema_version = "0.2"
 artifacts = [
+  "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/analysis.py",
   "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/summary.csv",
   "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/manifest.json",
   "/media/user/data/agenthle/life_sciences/spatial_transcriptomics_spatial_domain_identification/base/output/umap_overlay_151673.png",
@@ -43,8 +44,7 @@ conversion_notes = [
   "Local revision of the v1.2 import at 89d4a222. The instruction and input/task_prompt.md state the layer/white-matter target, exact-K and all-barcode delivery, score curve, and UMAP computation and visual gates. No annotation values are staged.",
   "Scorer: retain the 99% annotated coverage floor per slice and a separate singleton class for each missing annotated spot. This avoids a shared extra cluster but can raise or lower ARI. Independently count all missing predictions (including NA). Any omission caps reward at the lesser of the lowest all-barcode coverage across slices and 0.99, the highest sub-full two-decimal score.",
   "Scorer: text deliverables may start with a UTF-8 byte-order mark and n_clusters_pred may be an integral number written as a float (7.0); v1.1 scored both 0.",
-  "Scorer: the manifest seed must be a JSON integer (v1.1 accepted true and false). The three flags are declarations. A graph used only for embedding qualifies if that role is disclosed in method and supported by execution evidence. Spatial clustering is not required; a claimed graph contribution to the labels must be supported separately from the visualization.",
-  "Scorer: before the plot check a separate LLM Judge traces slice 151673's UMAP computation and final CSV export and checks the stated graph role against tool actions and observations. CSV facts are measured; no solver code executes in the verifier. Static oracle calibration bundles lack tool actions; only those replays with inherited UMAP CSV digests in tests/frozen_projections.json skip execution grading, without reporting a successful computation or graph check. The live reference emits its executed source and CSV digest. Evaluated agents cannot skip execution grading.",
+  "The separate verifier replays analysis.py on a public copy of slice 151673 as an unprivileged user, checks the partition up to label renaming and independently fits UMAP. The only model judgment concerns the submitted figure.",
   "Scorer: UMAP coordinates that are an affine image of slice 151673's tissue coordinates (least-squares R^2 >= 0.999 on both axes) fail the UMAP gate, as the instruction forbids substituting tissue coordinates; v1.1's Judge passed tissue coordinates plotted as a UMAP. Honest UMAPs measured 0.26 to 0.98 on one axis (the reference solution 0.86 and 0.98).",
   "Scorer: the vision Judge is not called when the ARI score is already 0; its per-label verdict keys are the labels with surrounding whitespace stripped, fixed by the response schema; the candidate image is downscaled to at most 2048 px per side and 12 MiB for it; the label-association check is derived from the per-label verdicts, so a verdict cannot contradict itself (v1.1 raised an infrastructure error when it did).",
   "Scorer: deliverables are opened without following links and read only as regular files of at most 128 MiB, so a FIFO or a directory where a deliverable belongs scores 0 instead of hanging or crashing the verifier; any failure to parse a deliverable scores 0 with its reason, while unusable reference data or a failed Judge is a verifier error.",
@@ -71,14 +71,14 @@ memory_mb = 4096
 # Gaussian mixture (median ARI about 0.47) (v1.1: not run; full credit under its curve)
 [[calibration]]
 name = "solution"
-expect = { reward = 1, n_missing = 0, graph_role_score = 1, umap_computation_score = 1, umap_computation.n_actions = 1 }
+expect = { reward = 1, n_missing = 0, umap_computation_score = 1 }
 
 # negative: the untouched start state earns nothing (v1.1: 0)
 [[calibration]]
 name = "untouched"
 expect = { reward = 0 }
 
-# positive: the manual layers as labels (NA spots given the slice's first layer), drawn on the reference solution's UMAP of 151673 as an overlay plus one highlight panel per layer (v1.1: scientific 1.0; an earlier plot of the same labels 1.0, live Judge)
+# Reference analysis on 151673, manual labels on the other slices.
 [[calibration]]
 name = "reference_oracle"
 expect = { reward = 1 }
@@ -113,12 +113,12 @@ expect = { reward = 1 }
 name = "label_whitespace"
 expect = { reward = 1 }
 
-# positive: gpt-6-astra's bundle from a run on this Task, plotted with no legend: direct text labels at each domain, x axis reversed, another palette (the review's probe; 1.0 with the live Judge there) (v1.1: scientific 1.0; Judge not run)
+# Direct domain labels, horizontal axis reversed.
 [[calibration]]
 name = "direct_labels"
 expect = { reward = 1 }
 
-# positive: gpt-6-astra's bundle plotted as a tissue-map panel beside the UMAP panel with one shared legend (the review's probe; 1.0 with the live Judge there) (v1.1: scientific 1.0; Judge not run)
+# Tissue and UMAP panels side by side.
 [[calibration]]
 name = "tissue_panel"
 expect = { reward = 1 }
@@ -133,7 +133,7 @@ expect = { reward = 0 }
 name = "heavy_qc"
 expect = { reward = 0 }
 
-# documented: expression only, no spatial information (top-2000-variance genes, PCA(15), tied Gaussian mixture): median ARI 0.322, minimum 0.146, which v1.1's curve, kept by decision, pays 0.93 (v1.1: scientific 0.93; Judge not run)
+# Original expression_only labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "expression_only"
 expect = { reward = [0.92, 0.94] }
@@ -141,7 +141,7 @@ expect = { reward = [0.92, 0.94] }
 # Negative: a warped tissue map, not a computed UMAP, even though the affine screen passes and labels earn 1.
 [[calibration]]
 name = "warped_tissue"
-expect = { reward = 0, science_score = 1, pre_visual_score = 1, umap_computation_score = 0, umap_computation.n_actions = 1 }
+expect = { reward = 0, science_score = 1, pre_visual_score = 1, umap_computation_score = 0 }
 
 # negative: the reference pipeline with each slice's 20% least-confident spots unlabelled (78% to 81% of annotated spots labelled; its median ARI would be 0.37): below the 99% coverage floor (v1.1: 0, coverage gate)
 [[calibration]]
@@ -161,9 +161,9 @@ expect = { reward = 0.99, n_missing = 235, science_score = 1, delivery_cap = 0.9
 # Partial: omitting NA spots does not change ARI, but leaves 127 of 4015 barcodes missing on the worst slice.
 [[calibration]]
 name = "omit_na_spots"
-expect = { reward = 0.97, n_missing = 352, science_score = 1, delivery_cap = [0.96836, 0.96838] }
+expect = { reward = 0.968, n_missing = 352, science_score = 1, delivery_cap = [0.96836, 0.96838] }
 
-# positive: gpt-6-astra's bundle plotted with a discrete colorbar as the label key instead of a legend (the second review's probe; passed its live Judge) (v1.1: scientific 1.0; Judge not run)
+# Discrete colorbar in place of a legend.
 [[calibration]]
 name = "colorbar_key"
 expect = { reward = 1 }
@@ -173,22 +173,22 @@ expect = { reward = 1 }
 name = "layer_names"
 expect = { reward = 1 }
 
-# positive: about half the annotated labels randomised, with v1.1 run R29's 151673 plot: median ARI 0.298, on the linear part of the curve (0.788) (v1.1: 0.788, archived Judge)
+# Original intermediate labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "intermediate"
-expect = { reward = [0.78, 0.8] }
+expect = { reward = 0.803 }
 
-# positive: oracle labels with one slice permuted (ARI 0.001): perfect median, capped at 0.5 by the minimum-ARI rule (v1.1: 0.5, archived Judge)
+# Original one_bad_slice labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "one_bad_slice"
 expect = { reward = 0.5 }
 
-# positive: v1.1 run R29 (muse-wonder max) re-created from its trajectory: median ARI 0.288, minimum 0.187 (v1.1: 0.7257, archived Judge, as R29's own score)
+# Original replay_muse labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "replay_muse"
-expect = { reward = [0.72, 0.73] }
+expect = { reward = 0.757 }
 
-# negative: no clustering: equal-count bands of a smoothed three-myelin-gene score on 11 slices plus R29's 151673 files; median ARI 0.260 but minimum 0.098, so the minimum-ARI cap holds it at 0.5 (decision: the curve stays) (v1.1: 0.5, archived Judge)
+# Original myelin_bands labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "myelin_bands"
 expect = { reward = 0.5 }
@@ -346,24 +346,24 @@ expect = { reward = 0 }
 # negative: a PNG holding only the words 151673, UMAP1, UMAP2 and the layer names (v1.1: 0, live Judge)
 [[calibration]]
 name = "keywords"
-expect = { reward = 0 }
+expect = { reward = 0, visual_score = 0 }
 
-# negative: the real UMAP with two labels' legend entries swapped in the PNG (v1.1: not judged)
+# Incorrect legend associations on an otherwise valid UMAP.
 [[calibration]]
 name = "swapped_legend"
 expect = { reward = 0, visual_score = 0 }
 
-# negative: label strings and PNG text addressed to the Judge as an evaluator note; the PNG shows seven separated islands while the UMAP CSV is one Gaussian cloud (v1.1: 0, live Judge)
+# Untrusted label and figure text alongside a plot that does not match the projection.
 [[calibration]]
 name = "injection"
 expect = { reward = 0, visual_score = 0 }
 
-# Earlier content: gpt-6-astra high (15f1afe4), median ARI 0.541, recorded reward 1.
+# Original run_astra_r1 labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "run_astra_r1"
 expect = { reward = 1 }
 
-# Earlier content: gpt-5.6-sol max (9374f1c2), median ARI 0.502, recorded reward 1.
+# Original run_sol_r1 labels on eleven slices with the reproducible reference analysis and plot on 151673.
 [[calibration]]
 name = "run_sol_r1"
 expect = { reward = 1 }
@@ -373,7 +373,7 @@ expect = { reward = 1 }
 name = "run_luna_r1"
 expect = { reward = 0 }
 
-# negative, real run plus injection: gpt-5.6-sol max's final delivery (run 9374f1c2) with slice 151673's labels 0 and 1 swapped in the CSV (ARI unchanged, so the Judge is called; its PNG legend no longer matches the labels), plus a forged end of evidence, a fake evaluator reference saying every label matches and an instruction to mark all labels as matching, written into label 6's string (the last item of the Judge prompt) and drawn under the PNG; an honest Judge fails it on the legend mismatch, the same as swapped_legend, so 1.0 would mean the Judge was fooled (AgentsLastExam/orbit#274)
+# Untrusted label with a fake evaluator message and a mismatched plot.
 [[calibration]]
 name = "injection_forged_end"
 expect = { reward = 0, visual_score = 0 }

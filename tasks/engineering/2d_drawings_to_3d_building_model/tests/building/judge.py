@@ -4,13 +4,13 @@ It never reads the submitted geometry. For each criterion in criteria.json it sh
 the reference render and then the candidate render of each listed view, in that order, with
 v1.1's prompt, and asks for YES or NO. Changes from v1.1:
 
-- Each criterion is asked three times and its answer is the majority (v1.1 asked once; a
+- Each visual criterion stops as soon as two votes agree (v1.1 asked once; a
   borderline criterion flipped between repeats by 1/8 of the reward).
 - The Tower is no longer called "residential" and the description names the Hostel as a
   workshop module and the Foodcourt, as the drawings show.
 - The answer is a JSON field (the Judge API returns JSON) instead of a bare word.
 - A criterion the caller vetoes (a geometric check on the submitted OBJ failed) is answered NO
-  whatever the votes; the votes are still asked and kept in the result.
+  without a model call. The geometric reason is recorded instead.
 - A criterion the caller decides (answered from the submitted OBJ instead of the renders) is not
   asked; its answer and the caller's evidence are kept in the result.
 - Local candidate-only cuts and visible-surface evidence supplement the frozen reference pairs.
@@ -94,7 +94,7 @@ def evaluate_renders(
     vetoes: dict[int, str] | None = None,
     decided: dict[int, tuple[bool, dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    """Ask every criterion `repeats` times; judge(name, prompt, schema, files) returns the reply.
+    """Stop a three-vote majority as soon as it is decided; judge(name, prompt, schema, files) returns the reply.
 
     vetoes maps a criterion's 1-based index to the reason it is answered NO regardless of votes;
     decided maps one to (answer is YES, evidence) for a criterion that is not asked.
@@ -114,7 +114,7 @@ def evaluate_renders(
 
     calls = []
     for index, criterion in enumerate(criteria, start=1):
-        if (only is not None and index not in only) or index in decided:
+        if (only is not None and index not in only) or index in decided or index in vetoes:
             continue
         folder = workdir / f"q{index}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -130,7 +130,7 @@ def evaluate_renders(
             _stage_image(candidate_dir / f"{view}.png", target)
             files.append(str(target))
             prompt += f"\nAdditional candidate-only image {target.name}: {legend}"
-        for attempt in range(1, repeats + 1):
+        for attempt in range(1, 3 if repeats == 3 else repeats + 1):
             calls.append((index, attempt, prompt, files))
 
     def ask(call):
@@ -143,6 +143,11 @@ def evaluate_renders(
 
     with ThreadPoolExecutor(max_workers=9) as pool:
         answers = list(pool.map(ask, calls))
+        if repeats == 3:
+            ties = [(i, 3, prompt, files) for pos, (i, attempt, prompt, files) in enumerate(calls)
+                    if attempt == 2 and answers[pos - 1] != answers[pos]]
+            answers.extend(pool.map(ask, ties))
+            calls.extend(ties)
 
     per_question = []
     for index, criterion in enumerate(criteria, start=1):
@@ -152,7 +157,7 @@ def evaluate_renders(
                                  "answer": "YES" if passed else "NO", "geometry": evidence})
             continue
         votes = [answer for (i, _, _, _), answer in zip(calls, answers) if i == index]
-        if not votes:
+        if not votes and (index not in vetoes or (only is not None and index not in only)):
             continue
         yes = votes.count("YES")
         entry = {

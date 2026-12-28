@@ -21,10 +21,9 @@ Each case is worth 1/8. It earns credit only when all of these hold, otherwise i
   same image, seed and commands) or with the reference rollout's measurements
   (reference.json): each mean within 0.02 m + 2% of the replay's value, and the first step
   above 0.5 m within 3 steps of it, or null where it is null. The patched play.py fixes PyTorch
-  at 4 threads whenever --seed is given, and replay.py does the same, so a seeded playback is
-  bit-identical whatever OMP_NUM_THREADS says, with and without rendering, and on Intel Ice
-  Lake (g2) and Cascade Lake (superserver) CPUs; the replay therefore equals the agent's
-  playback. The tolerance absorbs rounding, a step count from 0 (the schema allows 0), and the
+  at 4 threads whenever --seed is given, and replay.py does the same, but numerical drift
+  between CPU architectures can change a long rollout. Check the replay against the
+  reference before scoring. A mismatch is a verifier error, never a candidate failure. The tolerance absorbs rounding, a step count from 0 (the schema allows 0), and the
   one near-equivalent reading of the definition: the distance between the command's
   anchor_pos_w and robot_anchor_pos_w after each step, which pairs the robot with the next
   reference frame and the last step with the reset; on the seed-28 playbacks that differs from
@@ -32,9 +31,9 @@ Each case is worth 1/8. It earns credit only when all of these hold, otherwise i
   the seed, or with another, misses it on most cases.
 - ordered samples show this checkpoint's playback. Check clear substitutions against
   temporal fingerprints of the shared-length cases, and check the scene and progression
-  against the independently verified rollout with an image Judge (3 votes, majority).
+  against the independently verified rollout with an image Judge (majority of three, stop when decided).
 A credited case then scores 0.7 if its verdict equals the reference label and 0.3 if a
-text-only Judge (3 votes, majority) finds its evidence.observation consistent with the
+text-only Judge (majority of three, stop when decided) finds its evidence.observation consistent with the
 reference description. A Judge that fails is a verification error,
 never a score.
 
@@ -71,7 +70,6 @@ ASSETS = HERE / "assets"
 
 LABEL_WEIGHT = 0.7
 EVIDENCE_WEIGHT = 0.3
-VOTES = 3
 MIN_VIDEO_BYTES = 512
 MAX_REPORT_BYTES = 10 * 1024 * 1024
 ABS_TOL_M = 0.02
@@ -433,6 +431,13 @@ def check_assignments(files: dict, by_id: dict, per_case: dict) -> None:
             per_case[second].setdefault("similar_demos", []).append(first)
 
 
+def majority_votes(ask, *, unanimity=False):
+    votes = [ask(1), ask(2)]
+    if unanimity or votes[0]["answer"] != votes[1]["answer"]:
+        votes.append(ask(3))
+    return votes
+
+
 def video_votes(case: dict, files: list[str], timeline: str, similar: list[dict]) -> list[dict]:
     prompt = VIDEO_PROMPT.format(case_id=case["case_id"], motion=case["video_motion"],
                                  description=case["video_description"],
@@ -450,8 +455,11 @@ def video_votes(case: dict, files: list[str], timeline: str, similar: list[dict]
         schema = {**VIDEO_SCHEMA, "required": [*VIDEO_SCHEMA["required"], "stair_geometry"],
                   "properties": {**VIDEO_SCHEMA["properties"], "stair_geometry": {
                       "type": "string", "enum": ["visible", "absent", "uncertain"]}}}
-    return [judge("llm", f"video {case['case_id']} vote {vote + 1}", prompt=prompt, files=files,
-                  output_schema=schema) for vote in range(VOTES)]
+    # Stair visibility feeds a separate unanimity rule in the text check.
+    return majority_votes(
+        lambda n: judge("llm", f"video {case['case_id']} vote {n}", prompt=prompt,
+                        files=files, output_schema=schema),
+        unanimity=case["motion_file"] == STAIRS_MOTION)
 
 
 def finite(value):
@@ -485,8 +493,9 @@ def judge_votes(case: dict, evidence: dict, stair_geometry: str | None = None) -
     prompt += ("Does the observation describe the decisive behavior without material contradiction? "
                "Give YES or NO and a brief reason citing the evidence. Candidate data:\n"
                + json.dumps(candidate, ensure_ascii=False))
-    return [judge("llm", f"observation {cid} vote {vote + 1}", prompt=prompt,
-                  output_schema=JUDGE_SCHEMA) for vote in range(VOTES)]
+    return majority_votes(
+        lambda n: judge("llm", f"observation {cid} vote {n}", prompt=prompt,
+                        output_schema=JUDGE_SCHEMA))
 
 
 def verify() -> dict:

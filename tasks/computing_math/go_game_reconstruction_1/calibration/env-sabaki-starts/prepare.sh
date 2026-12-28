@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Environment check, run as the agent user: Sabaki starts from the staged AppImage and opens its
-# window on the desktop. Only then is the reference game written, so the reward is 1 exactly when
-# Sabaki starts; otherwise a note goes to output/ and the reward is 0.
+# window. Merely copying a correct SGF afterwards must still score zero.
 set -u
 out=/media/user/data/agenthle/computing_math/go_game_reconstruction_1/base/output
 here=$(cd "$(dirname "$0")" && pwd)
@@ -18,5 +17,5 @@ pkill -P "$pid" 2> /dev/null; kill "$pid" 2> /dev/null
 if [ -n "$found" ]; then
   cp "$here/reference.sgf" "$out/reconstructed_game.sgf"
 else
-  { echo "Sabaki opened no window"; tail -20 /tmp/sabaki-check.log; } > "$out/sabaki-check.txt"
+  echo "Sabaki opened no window" >&2; exit 1
 fi

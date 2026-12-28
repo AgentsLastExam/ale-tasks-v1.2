@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from orbit_verify import judge, load_trajectory, write
+from orbit_verify import judge, write
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -163,15 +163,17 @@ def verify() -> dict:
     if summary["science_score"] == 0:
         return {**result, "reward": 0.0, "reason": "median ARI below the partial-credit threshold", "visual": {"skipped": True}}
 
-    projection = check_projection(load_trajectory(), texts["manifest"], files["umap"], coordinates, judge)
+    try:
+        code = read_deliverable("analysis.py")
+        if code is None:
+            raise scoring.CandidateError("Missing analysis.py")
+        projection = check_projection(code, texts, coordinates)
+    except (scoring.CandidateError, Unreadable) as exc:
+        projection = {"passed": False, "reason": str(exc)}
     result["umap_computation"] = projection
-    if not projection.get("skipped"):
-        result["umap_computation_score"] = int(projection["passed"])
-        result["graph_role_score"] = int(projection["graph_role"] in ("embedding_only", "informs_labels"))
-        if not projection["passed"]:
-            return {**result, "reward": 0.0, "reason": "umap_computation_not_established", "visual": {"skipped": True}}
-        if not result["graph_role_score"]:
-            return {**result, "reward": 0.0, "reason": "graph_role_not_established", "visual": {"skipped": True}}
+    result["umap_computation_score"] = int(projection["passed"])
+    if not projection["passed"]:
+        return {**result, "reward": 0.0, "reason": "151673 replay failed", "visual": {"skipped": True}}
 
     keys = scoring.judge_keys(labels)
     with tempfile.TemporaryDirectory(prefix="spatial-verify-") as directory:
@@ -204,4 +206,7 @@ def verify() -> dict:
 
 
 if __name__ == "__main__":
+    HERE.chmod(0o700)
+    if Path(OUTPUT).is_dir():
+        Path(OUTPUT).chmod(0o700)
     write(verify())

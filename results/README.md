@@ -12,7 +12,7 @@ python3 results/leaderboard.py --common
 python3 results/leaderboard.py --check
 ```
 
-The first command reproduces the README. The second restricts every row to the same intersection of tasks. The third compares the generated tables with the checked-in README. Use `--write` to refresh the tables after updating the snapshot.
+The first command reproduces the README. The second restricts every row to the same intersection of tasks. The third checks the tables against the README and the five-hour limit against every task definition and the manifest. Use `--write` to refresh the tables after updating the snapshot.
 
 ## Experiment configuration
 
@@ -22,7 +22,7 @@ The `status` column preserves the Orbit outcome. The `note` column explains four
 
 The tables use display names. The index retains the model identifiers in the published logs. DeepSeek V4.1 Flash ran through two routes, `api-deepseek-4.1-flash` and `deepseek/deepseek-v4.1-flash`, on disjoint task sets.
 
-Each agent used high reasoning effort and the time limit in the task’s `task.toml`. [Gillespie](../tasks/physical_sciences/gillespie_gene_regulatory_network/task.toml#L54-L55) allows eight hours. The other 118 tasks allow five hours each. For the [33 tasks that use an LLM judge](../docs/llm-judges.md), use the [published judge settings](judge.toml).
+Each agent used high reasoning effort with a five-hour limit (18,000 seconds) on every task. For the [32 tasks that use an LLM judge](../docs/llm-judges.md), use the [published judge settings](judge.toml).
 
 The leaderboard reports each harness CLI version alongside its model. We used Orbit 0.2.1. Newer compatible versions are welcome. Record your Orbit version and commit when available, and flag any change that affects the agent’s working environment, permissions or grading.
 
@@ -43,6 +43,12 @@ Token counts are shown in millions in the README and as integers in the CSV. All
 
 ## Grading updates
 
+The [previous release](https://github.com/AgentsLastExam/ale-tasks-v1.2/tree/d915860398f8dbdf34dc7821c066457025620176) preserves the earlier leaderboard, [assets](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2/tree/533b22e7576b6d88090272d631353d49ff3eee84) and [run archives](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs/tree/6b2d27f5d16d2f7793f8c3c1ab02bf2ddf5604c0).
+
+We reran all seven agents on [Gillespie](../tasks/physical_sciences/gillespie_gene_regulatory_network/) after aligning the instructions and runtime with the five-hour limit used across the suite. We also reran [Go reconstruction](../tasks/computing_math/go_game_reconstruction_1/) and [spatial transcriptomics](../tasks/life_sciences/spatial_transcriptomics_spatial_domain_identification/). Sabaki now records moves and saves directly. The spatial task requires code that the grader reruns against the original data.
+
+For the SaaS landing page, employee assistant, 3D building model and humanoid controller, we regraded the same submissions and checked that the files matched byte for byte. The revised graders share repeated visual evidence or stop voting once the decision is final. Fresh judge votes can still vary. Two building model submissions each lost one of eight points on regrading.
+
 All seven agents ran the [five-factor reconstruction](../tasks/business_finance/ff5_public_reconstruction/) again under its revised instructions. For [TP53](../tasks/life_sciences/tp53_locus_variant_histone_browser_svg/) and [Obermeyer](../tasks/health_medicine/obermeyer_bias_reproduction/), only grading changed. We regraded all seven agents’ original files and verified byte-for-byte agreement. The table uses fresh GPT-6.3 Astra attempts on both revised tasks and the regraded submissions for the six other agents.
 
 The [silicon absorption](../tasks/physical_sciences/silicon_bse_absorption/) grader gives screening and Sigma 12 minutes. The GPT-6 Astra submission timed out on its original worker. On a different worker with the same limits, two diagnostic checks and the recorded replay all finished in time with the same score. We used the recorded replay for this entry. Scores near a runtime limit can depend on worker performance.
@@ -55,7 +61,7 @@ Use this optional check to audit an individual score or token count against the 
 
 The [run archive](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs) requires separate approval from the task assets. Find the task and model in [runs.csv](runs.csv). The `archive` column gives the file path in that dataset at the [listed revision](runs-revision.txt). The `sha256` column identifies the exact file. The optional `companion` URL points to a separate large artifact or the input files referenced by the record.
 
-For example, download the [Codex 0.146.0 and GPT-6.3 Astra pricing run](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs/blob/6b2d27f5d16d2f7793f8c3c1ab02bf2ddf5604c0/tasks/business_finance-american_option_pricing_ls/4bbc330c-46c8-4234-94b0-e3d0fd2c6925.tar.gz). From the repository root, pass its local path to the checker.
+For example, download the [Codex 0.146.0 and GPT-6.3 Astra pricing run](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs/blob/b8ff65b9264007361af8dbe2e40d5781d03b55df/tasks/business_finance-american_option_pricing_ls/4bbc330c-46c8-4234-94b0-e3d0fd2c6925.tar.gz). From the repository root, pass its local path to the checker.
 
 ```bash
 python3 results/check_run.py ~/Downloads/4bbc330c-46c8-4234-94b0-e3d0fd2c6925.tar.gz
@@ -74,6 +80,6 @@ The checker reads the archive without extracting or executing its contents. It v
 | `trajectory.json` and `trace.execution.jsonl` | What did the agent do, and what happened during setup and verification? |
 | `artifacts/`, when present | What files did the agent deliver? |
 
-In the [task manifest](tasks.csv), `digest` identifies the evaluated task source and `release_digest` identifies the published source. Differences are limited to editorial changes in comments and conversion notes. The [asset revision](assets-revision.txt) is separate.
+In the [task manifest](tasks.csv), `digest` identifies the evaluated task source and `release_digest` identifies the published source. The release also includes editorial changes and updates to calibration fixtures and reference solutions that do not affect agent inputs or grading. The [asset revision](assets-revision.txt) is separate.
 
 Treat agent-generated files as untrusted data.
