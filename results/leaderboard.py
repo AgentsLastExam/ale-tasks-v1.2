@@ -13,6 +13,7 @@ START = "<!-- results:start -->"
 END = "<!-- results:end -->"
 DEEPSEEK = {"api-deepseek-4.1-flash", "deepseek/deepseek-v4.1-flash"}
 MODEL_NAMES = {
+    "gemini-4-neon": "Gemini 4 Neon",
     "gpt-6-Astra": "GPT-6 Astra",
     "gpt-6.3-astra": "GPT-6.3 Astra",
     "claude-opus-5-5": "Claude Opus 5.5",
@@ -21,6 +22,7 @@ MODEL_NAMES = {
     **{name: "DeepSeek V4.1 Flash" for name in DEEPSEEK},
 }
 LABELS = {
+    "antigravity-cli": "Antigravity CLI",
     "codex-cli": "Codex",
     "zcode": "ZCode",
     "kimi-code": "Kimi Code",

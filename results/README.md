@@ -45,11 +45,13 @@ Token counts are shown in millions in the README and as integers in the CSV. All
 
 The [previous release](https://github.com/AgentsLastExam/ale-tasks-v1.2/tree/d915860398f8dbdf34dc7821c066457025620176) preserves the earlier leaderboard, [assets](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2/tree/533b22e7576b6d88090272d631353d49ff3eee84) and [run archives](https://huggingface.co/datasets/agents-last-exam/ale-tasks-v1.2-runs/tree/6b2d27f5d16d2f7793f8c3c1ab02bf2ddf5604c0).
 
-We reran all seven agents on [Gillespie](../tasks/physical_sciences/gillespie_gene_regulatory_network/) after aligning the instructions and runtime with the five-hour limit used across the suite. We also reran [Go reconstruction](../tasks/computing_math/go_game_reconstruction_1/) and [spatial transcriptomics](../tasks/life_sciences/spatial_transcriptomics_spatial_domain_identification/). Sabaki now records moves and saves directly. The spatial task requires code that the grader reruns against the original data.
+We reran the original seven agents on [Gillespie](../tasks/physical_sciences/gillespie_gene_regulatory_network/) after aligning the instructions and runtime with the five-hour limit used across the suite. We also reran [Go reconstruction](../tasks/computing_math/go_game_reconstruction_1/) and [spatial transcriptomics](../tasks/life_sciences/spatial_transcriptomics_spatial_domain_identification/). Sabaki now records moves and saves directly. The spatial task requires code that the grader reruns against the original data.
 
 For the SaaS landing page, employee assistant, 3D building model and humanoid controller, we regraded the same submissions and checked that the files matched byte for byte. The revised graders share repeated visual evidence or stop voting once the decision is final. Fresh judge votes can still vary. Two building model submissions each lost one of eight points on regrading.
 
-All seven agents ran the [five-factor reconstruction](../tasks/business_finance/ff5_public_reconstruction/) again under its revised instructions. For [TP53](../tasks/life_sciences/tp53_locus_variant_histone_browser_svg/) and [Obermeyer](../tasks/health_medicine/obermeyer_bias_reproduction/), only grading changed. We regraded all seven agents’ original files and verified byte-for-byte agreement. The table uses fresh GPT-6.3 Astra attempts on both revised tasks and the regraded submissions for the six other agents.
+For Gemini 4 Neon, we used fresh runs on Gillespie, Go reconstruction and spatial transcriptomics and regraded the original submissions for the four tasks above. For the SaaS grader we used a local copy of the pinned LibreOffice 25.2.7.2 build. Two Gemini 4 Neon records were available for glucose control. Both timed out and scored zero. We used the first submitted record for all metrics.
+
+The original seven agents ran the [five-factor reconstruction](../tasks/business_finance/ff5_public_reconstruction/) again under its revised instructions. For [TP53](../tasks/life_sciences/tp53_locus_variant_histone_browser_svg/) and [Obermeyer](../tasks/health_medicine/obermeyer_bias_reproduction/), only grading changed. We regraded all seven agents’ original files and verified byte-for-byte agreement. The table uses fresh GPT-6.3 Astra attempts on both revised tasks and the regraded submissions for the other six original agents.
 
 The [silicon absorption](../tasks/physical_sciences/silicon_bse_absorption/) grader gives screening and Sigma 12 minutes. The GPT-6 Astra submission timed out on its original worker. On a different worker with the same limits, two diagnostic checks and the recorded replay all finished in time with the same score. We used the recorded replay for this entry. Scores near a runtime limit can depend on worker performance.
 
@@ -77,9 +79,9 @@ The checker reads the archive without extracting or executing its contents. It v
 | `result.json` | How did the episode end, how much agent time elapsed and what reward was recorded? |
 | `verification.json` | What evidence did the grader use? |
 | `trace.transport.jsonl` | Which calls went to the agent or judge, and how many tokens did they use? |
-| `trajectory.json` and `trace.execution.jsonl` | What did the agent do, and what happened during setup and verification? |
+| `trajectory.json` or `trajectory.jsonl`, and `trace.execution.jsonl` | What did the agent do, and what happened during setup and verification? |
 | `artifacts/`, when present | What files did the agent deliver? |
 
-In the [task manifest](tasks.csv), `digest` identifies the evaluated task source and `release_digest` identifies the published source. The release also includes editorial changes and updates to calibration fixtures and reference solutions that do not affect agent inputs or grading. The [asset revision](assets-revision.txt) is separate.
+In the [task manifest](tasks.csv), `digest` identifies the evaluated task source and `release_digest` identifies the published source. The checker accepts either source for a direct run and checks both identities for a regrade. The release also includes editorial changes and updates to calibration fixtures and reference solutions that do not affect agent inputs or grading. The [asset revision](assets-revision.txt) is separate.
 
 Treat agent-generated files as untrusted data.

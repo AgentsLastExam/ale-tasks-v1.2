@@ -47,6 +47,7 @@ def measure(archive):
             agent = lock["agent"]
             effort = {
                 "claude-code": "effort",
+                "antigravity-cli": "effort",
                 "kimi-code": "thinking_effort",
             }.get(agent["harness"], "reasoning_effort")
             facts.update(
@@ -132,7 +133,9 @@ def check(path, runs, tasks):
     )
     if "release_digest" in actual:
         expected["release_digest"] = task["release_digest"]
-    expected["digest"] = task["digest"]
+        expected["digest"] = task["digest"]
+    elif actual.get("digest") not in {task["digest"], task["release_digest"]}:
+        raise ValueError(f"{path} does not match the evaluated or published task")
     expected["agent_timeout_sec"] = int(task["agent_timeout_sec"])
     expected["effort"] = row["effort"]
     for key, value in expected.items():
