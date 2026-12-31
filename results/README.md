@@ -22,7 +22,7 @@ The `status` column preserves the Orbit outcome. The `note` column explains four
 
 The tables use display names. The index retains the model identifiers in the published logs. DeepSeek V4.1 Flash ran through two routes, `api-deepseek-4.1-flash` and `deepseek/deepseek-v4.1-flash`, on disjoint task sets.
 
-Each agent used high reasoning effort with a five-hour limit (18,000 seconds) on every task. For the [32 tasks that use an LLM judge](../docs/llm-judges.md), use the [published judge settings](judge.toml).
+Each agent had five hours (18,000 seconds) per task. MiniMax M4 used `max` reasoning effort. All other models used `high`. For the [32 tasks that use an LLM judge](../docs/llm-judges.md), use the [published judge settings](judge.toml).
 
 The leaderboard reports each harness CLI version alongside its model. We used Orbit 0.2.1. Newer compatible versions are welcome. Record your Orbit version and commit when available, and flag any change that affects the agent’s working environment, permissions or grading.
 
@@ -49,7 +49,7 @@ We reran the original seven agents on [Gillespie](../tasks/physical_sciences/gil
 
 For the SaaS landing page, employee assistant, 3D building model and humanoid controller, we regraded the same submissions and checked that the files matched byte for byte. The revised graders share repeated visual evidence or stop voting once the decision is final. Fresh judge votes can still vary. Two building model submissions each lost one of eight points on regrading.
 
-For Gemini 4 Neon, we used fresh runs on Gillespie, Go reconstruction and spatial transcriptomics and regraded the original submissions for the four tasks above. For the SaaS grader we used a local copy of the pinned LibreOffice 25.2.7.2 build. Two Gemini 4 Neon records were available for glucose control. Both timed out and scored zero. We used the first submitted record for all metrics.
+For Gemini 4 Neon and MiniMax M4, we used fresh runs on Gillespie, Go reconstruction and spatial transcriptomics and regraded the original submissions for the four tasks above. For the SaaS grader we used a local copy of the pinned LibreOffice 25.2.7.2 build. Two Gemini 4 Neon records were available for glucose control. Both timed out and scored zero. We used the first submitted record for all metrics.
 
 The original seven agents ran the [five-factor reconstruction](../tasks/business_finance/ff5_public_reconstruction/) again under its revised instructions. For [TP53](../tasks/life_sciences/tp53_locus_variant_histone_browser_svg/) and [Obermeyer](../tasks/health_medicine/obermeyer_bias_reproduction/), only grading changed. We regraded all seven agents’ original files and verified byte-for-byte agreement. The table uses fresh GPT-6.3 Astra attempts on both revised tasks and the regraded submissions for the other six original agents.
 

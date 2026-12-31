@@ -44,9 +44,9 @@ The [run index](results/runs.csv) links each task and agent to a single [traject
 
 ## Leaderboard
 
-Snapshot of 30 December 2026 · [Run-level data](results/runs.csv) · [Recompute the tables](results/README.md#recompute-the-tables) · [Grading updates](results/README.md#grading-updates)
+Snapshot of 31 December 2026 · [Run-level data](results/runs.csv) · [Recompute the tables](results/README.md#recompute-the-tables) · [Grading updates](results/README.md#grading-updates)
 
-Each row reports one **harness CLI version and model** at high reasoning effort. We used Orbit 0.2.1 with a five-hour agent budget for each of the 119 tasks. Score is the mean reward on a 0–100 scale. Pass rate is the percentage of scored tasks with a recorded reward of exactly 1. Token counts, agent time and turns are **totals** over the scored tasks in that row. Cached input is included in input. One turn is one answered agent model call. [Judge usage](#configure-the-llm-judge) is counted separately.
+Each row reports one **harness CLI version and model**. MiniMax M4 used `max` reasoning effort. All other models used `high`. We used Orbit 0.2.1 with a five-hour agent budget for each of the 119 tasks. Score is the mean reward on a 0–100 scale. Pass rate is the percentage of scored tasks with a recorded reward of exactly 1. Token counts, agent time and turns are **totals** over the scored tasks in that row. Cached input is included in input. One turn is one answered agent model call. [Judge usage](#configure-the-llm-judge) is counted separately.
 
 <!-- results:start -->
 | Harness (CLI version) | Model | Tasks scored | Score | Pass rate | Input (M) | Cached input (M) | Output (M) | Time (h) | Turns |
@@ -56,6 +56,7 @@ Each row reports one **harness CLI version and model** at high reasoning effort.
 | Antigravity CLI 1.5.22 | Gemini 4 Neon | 119/119 | 90.73 | 72.3% | 863.79 | 824.22 | 11.06 | 89.9 | 5,964 |
 | Claude Code 2.1.326 | Claude Opus 5.5¹ | 119/119 | 88.76 | 62.2% | 816.07 | 772.08 | 5.67 | 76.0 | 6,286 |
 | Claude Code 2.1.326 | Claude Sonnet 5.5 | 119/119 | 88.60 | 58.8% | 695.93 | 663.57 | 5.53 | 69.6 | 6,064 |
+| Claude Code 2.1.326 | MiniMax M4 | 119/119 | 85.66 | 63.9% | 2,926.37 | 2,894.45 | 21.33 | 145.5 | 14,165 |
 | Kimi Code 2.3.2 | Kimi K3.1 Pro | 119/119 | 83.43 | 62.2% | 3,285.56 | 3,260.10 | 7.35 | 96.1 | 12,422 |
 | Codex 0.146.0 | DeepSeek V4.1 Flash² | 118/119 | 78.11 | 52.5% | 3,293.26 | 3,215.63 | 27.82 | 155.8 | 28,050 |
 | ZCode 0.17.0 | GLM-5.3 | 119/119 | 74.65 | 55.5% | 1,391.64 | 1,367.10 | 13.64 | 122.6 | 9,634 |

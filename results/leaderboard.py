@@ -14,6 +14,7 @@ END = "<!-- results:end -->"
 DEEPSEEK = {"api-deepseek-4.1-flash", "deepseek/deepseek-v4.1-flash"}
 MODEL_NAMES = {
     "gemini-4-neon": "Gemini 4 Neon",
+    "MiniMax-M4": "MiniMax M4",
     "gpt-6-Astra": "GPT-6 Astra",
     "gpt-6.3-astra": "GPT-6.3 Astra",
     "claude-opus-5-5": "Claude Opus 5.5",
@@ -54,7 +55,8 @@ def select(tasks, runs):
         if note not in {"", "model_refusal", "image_size_limit"}:
             raise ValueError(f"Unknown outcome in {path}")
         statuses = {"agent_error"} if note else {"completed", "timeout"}
-        if row["effort"] != "high" or row["status"] not in statuses:
+        effort = "max" if row["model"] == "MiniMax-M4" else "high"
+        if row["effort"] != effort or row["status"] not in statuses:
             raise ValueError(f"Unexpected experiment setting or status in {path}")
         if not 0 <= int(row["cache_read_tokens"]) <= int(row["input_tokens"]):
             raise ValueError(f"Inconsistent input token counts in {path}")
